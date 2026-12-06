@@ -1,6 +1,6 @@
 import type { SqlExecutor } from './db/migrate.js';
 import type { Db } from './db/types.js';
-import { ExpertError } from './experts.js';
+import { ApiError } from './errors.js';
 import type { ExpertStatus } from './experts.js';
 
 export type ReviewItem = {
@@ -86,9 +86,9 @@ export async function reviewExpert(
         expertId,
       ])
     ).rows[0];
-    if (!cur) throw new ExpertError(404, 'not_found', '전문가 프로필이 없어요.');
+    if (!cur) throw new ApiError(404, 'not_found', '전문가 프로필이 없어요.');
     if (cur.status !== 'pending') {
-      throw new ExpertError(409, 'expert.not_pending', '검토 대기 중인 프로필만 처리할 수 있어요.');
+      throw new ApiError(409, 'expert.not_pending', '검토 대기 중인 프로필만 처리할 수 있어요.');
     }
     const next: ExpertStatus = decision.approve ? 'approved' : 'rejected';
     const note = decision.approve ? (decision.note ?? null) : decision.reason;

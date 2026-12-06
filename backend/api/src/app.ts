@@ -5,16 +5,20 @@ import { z } from 'zod';
 import { listExpertsForReview, reviewExpert } from './admin.js';
 import { getCategory, listCategories } from './categories.js';
 import type { Db } from './db/types.js';
+import { ApiError } from './errors.js';
 import {
-  ExpertError,
   createProfile,
   decodeCursor,
+  encodeCursor,
   getOwnProfile,
   getPublicExpert,
   listPublicExperts,
   submitProfile,
   updateProfile,
 } from './experts.js';
+import { ORDER_STATUSES } from './orderStates.js';
+import type { OrderStatus } from './orderStates.js';
+import { cancelOrder, createOrder, getOrderFor, listOrdersFor } from './orders.js';
 import { createService, listOwnServices, listPublicServices, updateService } from './services.js';
 import { findOrCreateUser } from './users.js';
 import type { CurrentUser } from './users.js';
@@ -74,7 +78,25 @@ const updateServiceBody = z
   })
   .strict();
 
-const EXPERT_STATUSES =['draft', 'pending', 'approved', 'rejected', 'suspended'] as const;
+const createOrderBody = z.object({ serviceId: z.string().regex(UUID) }).strict();
+const cancelOrderBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+
+const EXPERT_STATUSES = ['draft', 'pending', 'approved', 'rejected', 'suspended'] as const;
+
+function parseLimit(raw: string | undefined): number {
+  const limit = raw === undefined ? 20 : Number(raw);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new BadRequest('limit은 1~50이에요.');
+  return limit;
+}
+
+function parseCursor(raw: string | undefined): { createdAt: string; id: string } | undefined {
+  if (raw === undefined) return undefined;
+  const cursor = decodeCursor(raw);
+  if (!cursor || !UUID.test(cursor.id) || !PG_TIMESTAMP.test(cursor.createdAt)) {
+    throw new BadRequest('cursor가 올바르지 않아요.');
+  }
+  return cursor;
+}
 
 function fail(c: Context, status: ContentfulStatusCode, code: string, message: string) {
   return c.json({ error: { code, message } }, status);
@@ -137,7 +159,7 @@ export function createApp(deps: AppDeps) {
 
   app.onError((err, c) => {
     if (err instanceof BadRequest) return fail(c, 400, 'validation', err.message);
-    if (err instanceof ExpertError) return fail(c, err.status, err.code, err.message);
+    if (err instanceof ApiError) return fail(c, err.status, err.code, err.message);
     console.error(err);
     return fail(c, 500, 'internal', '잠시 후 다시 시도해 주세요.');
   });
@@ -219,14 +241,8 @@ export function createApp(deps: AppDeps) {
   app.get('/experts', async (c) => {
     const categoryId = c.req.query('categoryId');
     if (categoryId !== undefined && !UUID.test(categoryId)) throw new BadRequest('categoryId가 올바르지 않아요.');
-    const limitRaw = c.req.query('limit');
-    const limit = limitRaw === undefined ? 20 : Number(limitRaw);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new BadRequest('limit은 1~50이에요.');
-    const cursorRaw = c.req.query('cursor');
-    const cursor = cursorRaw === undefined ? undefined : decodeCursor(cursorRaw);
-    if (cursor === null || (cursor && (!UUID.test(cursor.id) || !PG_TIMESTAMP.test(cursor.createdAt)))) {
-      throw new BadRequest('cursor가 올바르지 않아요.');
-    }
+    const limit = parseLimit(c.req.query('limit'));
+    const cursor = parseCursor(c.req.query('cursor'));
     return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor }));
   });
 
@@ -235,6 +251,47 @@ export function createApp(deps: AppDeps) {
     const expert = UUID.test(id) ? await getPublicExpert(deps.db, id) : null;
     if (!expert) return fail(c, 404, 'not_found', '찾을 수 없어요.');
     return c.json({ expert });
+  });
+
+  // 주문 — 구매자와 그 전문가만 본다 ------------------------------------
+  app.use('/orders', requireUser(deps));
+  app.use('/orders/*', requireUser(deps));
+
+  app.post('/orders', async (c) => {
+    const { serviceId } = await readBody(c, createOrderBody);
+    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId) }, 201);
+  });
+
+  app.get('/orders', async (c) => {
+    const role = c.req.query('role') ?? 'buyer';
+    if (role !== 'buyer' && role !== 'expert') throw new BadRequest('role은 buyer 또는 expert예요.');
+    const status = c.req.query('status');
+    if (status !== undefined && !(ORDER_STATUSES as readonly string[]).includes(status)) {
+      throw new BadRequest('status가 올바르지 않아요.');
+    }
+    const limit = parseLimit(c.req.query('limit'));
+    const cursor = parseCursor(c.req.query('cursor'));
+    const { orders, nextCursor } = await listOrdersFor(deps.db, c.get('user').id, {
+      role,
+      status: status as OrderStatus | undefined,
+      limit,
+      cursor,
+    });
+    return c.json({ orders, nextCursor: nextCursor ? encodeCursor(nextCursor) : null });
+  });
+
+  app.get('/orders/:id', async (c) => {
+    const id = c.req.param('id');
+    const order = UUID.test(id) ? await getOrderFor(deps.db, c.get('user').id, id) : null;
+    if (!order) return fail(c, 404, 'not_found', '주문이 없어요.');
+    return c.json({ order });
+  });
+
+  app.post('/orders/:id/cancel', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+    const { reason } = await readBody(c, cancelOrderBody);
+    return c.json({ order: await cancelOrder(deps.db, c.get('user').id, id, reason) });
   });
 
   // 관리자 ---------------------------------------------------------------

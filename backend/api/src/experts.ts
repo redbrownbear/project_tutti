@@ -1,3 +1,4 @@
+import { ApiError } from './errors.js';
 import type { SqlExecutor } from './db/migrate.js';
 import type { Db } from './db/types.js';
 
@@ -24,15 +25,6 @@ export type ProfileInput = {
   categoryIds?: string[] | undefined;
 };
 
-export class ExpertError extends Error {
-  constructor(
-    readonly status: 400 | 403 | 404 | 409,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 type ProfileRow = {
   user_id: string;
@@ -89,7 +81,7 @@ async function replaceCategories(tx: SqlExecutor, userId: string, categoryIds: s
       [unique],
     );
     if (found.rows[0]?.n !== unique.length) {
-      throw new ExpertError(400, 'validation', '없는 분야가 들어 있어요.');
+      throw new ApiError(400, 'validation', '없는 분야가 들어 있어요.');
     }
   }
   await tx.query('delete from expert_categories where expert_id = $1', [userId]);
@@ -124,7 +116,7 @@ export async function createProfile(db: Db, userId: string, input: ProfileInput)
       'insert into expert_profiles (user_id) values ($1) on conflict do nothing returning user_id',
       [userId],
     );
-    if (!inserted.rows[0]) throw new ExpertError(409, 'expert.exists', '이미 전문가 프로필이 있어요.');
+    if (!inserted.rows[0]) throw new ApiError(409, 'expert.exists', '이미 전문가 프로필이 있어요.');
     await applyInput(tx, userId, input);
   });
   return (await getOwnProfile(db, userId))!;
@@ -141,9 +133,9 @@ export async function updateProfile(db: Db, userId: string, input: ProfileInput)
         userId,
       ])
     ).rows[0];
-    if (!cur) throw new ExpertError(404, 'not_found', '전문가 프로필이 없어요.');
-    if (cur.status === 'pending') throw new ExpertError(409, 'expert.under_review', '검토 중에는 고칠 수 없어요.');
-    if (cur.status === 'suspended') throw new ExpertError(403, 'expert.suspended', '정지된 프로필이에요.');
+    if (!cur) throw new ApiError(404, 'not_found', '전문가 프로필이 없어요.');
+    if (cur.status === 'pending') throw new ApiError(409, 'expert.under_review', '검토 중에는 고칠 수 없어요.');
+    if (cur.status === 'suspended') throw new ApiError(403, 'expert.suspended', '정지된 프로필이에요.');
     await applyInput(tx, userId, input);
   });
   return (await getOwnProfile(db, userId))!;
@@ -160,12 +152,12 @@ export async function submitProfile(db: Db, userId: string): Promise<OwnExpertPr
         [userId],
       )
     ).rows[0];
-    if (!cur) throw new ExpertError(404, 'not_found', '전문가 프로필이 없어요.');
+    if (!cur) throw new ApiError(404, 'not_found', '전문가 프로필이 없어요.');
     if (cur.status !== 'draft' && cur.status !== 'rejected') {
-      throw new ExpertError(409, 'expert.not_submittable', '지금은 검토를 요청할 수 없어요.');
+      throw new ApiError(409, 'expert.not_submittable', '지금은 검토를 요청할 수 없어요.');
     }
     if (!cur.headline?.trim() || cur.n === 0) {
-      throw new ExpertError(400, 'expert.incomplete', '한 줄 소개와 전문 분야를 먼저 적어 주세요.');
+      throw new ApiError(400, 'expert.incomplete', '한 줄 소개와 전문 분야를 먼저 적어 주세요.');
     }
     await tx.query(`update expert_profiles set status = 'pending' where user_id = $1`, [userId]);
   });

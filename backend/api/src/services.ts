@@ -1,6 +1,6 @@
 import type { SqlExecutor } from './db/migrate.js';
 import type { Db } from './db/types.js';
-import { ExpertError } from './experts.js';
+import { ApiError } from './errors.js';
 
 export type MediaType = 'audio' | 'video' | 'image' | 'document' | 'other';
 export type ServiceStatus = 'active' | 'paused' | 'deleted';
@@ -74,7 +74,7 @@ export async function listOwnServices(db: SqlExecutor, expertId: string): Promis
 
 async function getService(db: SqlExecutor, id: string): Promise<ExpertService> {
   const row = (await db.query<ServiceRow>(`${SELECT} where s.id = $1`, [id])).rows[0];
-  if (!row) throw new ExpertError(404, 'not_found', '서비스가 없어요.');
+  if (!row) throw new ApiError(404, 'not_found', '서비스가 없어요.');
   return toService(row);
 }
 
@@ -92,7 +92,7 @@ export async function createService(
       await tx.query<{ status: string }>('select status from expert_profiles where user_id = $1', [expertId])
     ).rows[0];
     if (profile?.status !== 'approved') {
-      throw new ExpertError(403, 'expert.not_approved', '승인된 전문가만 서비스를 등록할 수 있어요.');
+      throw new ApiError(403, 'expert.not_approved', '승인된 전문가만 서비스를 등록할 수 있어요.');
     }
     const category = (
       await tx.query<{ media_types: string[] }>(
@@ -101,9 +101,9 @@ export async function createService(
         [expertId, input.categoryId],
       )
     ).rows[0];
-    if (!category) throw new ExpertError(400, 'validation', '내 전문 분야에만 서비스를 등록할 수 있어요.');
+    if (!category) throw new ApiError(400, 'validation', '내 전문 분야에만 서비스를 등록할 수 있어요.');
     if (!category.media_types.includes(input.mediaType)) {
-      throw new ExpertError(400, 'validation', '이 분야에서 받지 않는 파일 종류예요.');
+      throw new ApiError(400, 'validation', '이 분야에서 받지 않는 파일 종류예요.');
     }
     const row = (
       await tx.query<{ id: string }>(
@@ -141,7 +141,7 @@ export async function updateService(
       )
     ).rows[0];
     if (!cur || cur.expert_id !== expertId || cur.status === 'deleted') {
-      throw new ExpertError(404, 'not_found', '서비스가 없어요.');
+      throw new ApiError(404, 'not_found', '서비스가 없어요.');
     }
     await tx.query(
       `update expert_services
