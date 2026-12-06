@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { getCategory, listCategories } from './categories.js';
 import type { SqlExecutor } from './db/migrate.js';
 import { findOrCreateUser } from './users.js';
 import type { CurrentUser } from './users.js';
@@ -24,6 +25,8 @@ export type AppDeps = {
   verifyIdToken: VerifyIdToken;
   db: SqlExecutor;
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function fail(c: Context, status: ContentfulStatusCode, code: string, message: string) {
   return c.json({ error: { code, message } }, status);
@@ -73,6 +76,16 @@ export function createApp(deps: AppDeps) {
     return c.json({ id, uid, email, displayName, roles });
   });
 
+  // 카테고리는 로그인 전에도 둘러볼 수 있다
+  app.get('/categories', async (c) => c.json({ categories: await listCategories(deps.db) }));
+
+  app.get('/categories/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '찾을 수 없어요.');
+    const category = await getCategory(deps.db, id);
+    if (!category) return fail(c, 404, 'not_found', '찾을 수 없어요.');
+    return c.json({ category });
+  });
 
   return app;
 }

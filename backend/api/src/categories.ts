@@ -1,0 +1,55 @@
+import type { SqlExecutor } from './db/migrate.js';
+
+export type Category = {
+  id: string;
+  parentId: string | null;
+  slug: string;
+  name: string;
+  mediaTypes: string[];
+  sortOrder: number;
+};
+
+type CategoryRow = {
+  id: string;
+  parent_id: string | null;
+  slug: string;
+  name: string;
+  media_types: string[];
+  sort_order: number;
+};
+
+const COLUMNS = 'id, parent_id, slug, name, media_types, sort_order';
+
+function toCategory(r: CategoryRow): Category {
+  return {
+    id: r.id,
+    parentId: r.parent_id,
+    slug: r.slug,
+    name: r.name,
+    mediaTypes: r.media_types,
+    sortOrder: r.sort_order,
+  };
+}
+
+/** 켜져 있는 카테고리 전부. 계층은 parentId로 클라이언트가 묶는다. */
+export async function listCategories(db: SqlExecutor): Promise<Category[]> {
+  const { rows } = await db.query<CategoryRow>(
+    `select ${COLUMNS} from categories where is_active order by sort_order, name`,
+  );
+  return rows.map(toCategory);
+}
+
+/** 켜져 있는 카테고리 하나와 그 바로 아래 카테고리들. 없거나 꺼져 있으면 null. */
+export async function getCategory(
+  db: SqlExecutor,
+  id: string,
+): Promise<(Category & { children: Category[] }) | null> {
+  const row = (await db.query<CategoryRow>(`select ${COLUMNS} from categories where id = $1 and is_active`, [id]))
+    .rows[0];
+  if (!row) return null;
+  const children = await db.query<CategoryRow>(
+    `select ${COLUMNS} from categories where parent_id = $1 and is_active order by sort_order, name`,
+    [id],
+  );
+  return { ...toCategory(row), children: children.rows.map(toCategory) };
+}
