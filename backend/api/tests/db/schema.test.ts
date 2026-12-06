@@ -1,0 +1,208 @@
+import { PGlite } from '@electric-sql/pglite';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { applyMigrations, loadMigrations } from '../../src/db/migrate.js';
+
+let db: PGlite;
+
+beforeAll(async () => {
+  db = new PGlite();
+  const applied = await applyMigrations(db, await loadMigrations());
+  expect(applied).toContain('0001_init.sql');
+});
+
+// 테스트마다 트랜잭션 하나 — 끝나면 되돌려 다음 테스트가 빈 표에서 시작한다
+beforeEach(async () => {
+  await db.exec('begin');
+  return async () => {
+    await db.exec('rollback');
+  };
+});
+
+async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
+  const { rows } = await db.query<T>(sql, params);
+  return rows[0] as T;
+}
+
+/**
+ * 실패해야 하는 문장을 savepoint 안에서 실행한다. 실패한 문장이 바깥 트랜잭션을
+ * 깨뜨리지 않게 savepoint로 되돌리고, 오류 메시지가 pattern과 맞는지 본다.
+ */
+async function rejects(sql: string, params: unknown[], pattern: RegExp) {
+  await db.exec('savepoint t');
+  let error: unknown;
+  try {
+    await db.query(sql, params);
+  } catch (e) {
+    error = e;
+  }
+  await db.exec('rollback to savepoint t');
+  expect(error, `should fail: ${sql}`).toBeInstanceOf(Error);
+  expect((error as Error).message).toMatch(pattern);
+}
+
+const CHECK = /check constraint/i;
+const UNIQUE = /unique|duplicate key/i;
+
+async function newUser(uid: string) {
+  return one<{ id: string }>('insert into users (firebase_uid) values ($1) returning id', [uid]);
+}
+
+/** 사용자 · 전문가 · 서비스 · 주문 · 제출물까지 한 벌 만든다. */
+async function seedOrder() {
+  const buyer = await newUser('buyer-uid');
+  const expert = await newUser('expert-uid');
+  await db.query(`insert into expert_profiles (user_id, status) values ($1, 'approved')`, [expert.id]);
+  const cat = await one<{ id: string }>(
+    `insert into categories (slug, name, media_types) values ('vocal', '보컬', '{audio,video}') returning id`,
+  );
+  const svc = await one<{ id: string }>(
+    `insert into expert_services (expert_id, category_id, title, media_type, price_krw)
+     values ($1, $2, '보컬 피드백', 'audio', 30000) returning id`,
+    [expert.id, cat.id],
+  );
+  const order = await one<{ id: string }>(
+    `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw)
+     values ($1, $2, $3, '{"title":"보컬 피드백","price_krw":30000}', 30000) returning id`,
+    [buyer.id, expert.id, svc.id],
+  );
+  const file = await one<{ id: string }>(
+    `insert into media_files (owner_id, purpose, storage_path, file_type, mime_type, file_size)
+     values ($1, 'submission', 'submissions/a.m4a', 'audio', 'audio/mp4', 1000) returning id`,
+    [buyer.id],
+  );
+  const sub = await one<{ id: string }>(
+    `insert into submissions (order_id, submitter_id, media_file_id, seq) values ($1, $2, $3, 1) returning id`,
+    [order.id, buyer.id, file.id],
+  );
+  return { buyer, expert, svc, order, file, sub };
+}
+
+describe('migrations', () => {
+  it('re-running applies nothing', async () => {
+    expect(await applyMigrations(db, await loadMigrations())).toEqual([]);
+  });
+});
+
+describe('0001_init schema', () => {
+  it('seeds file_retention_days = 7 and no undecided policy values', async () => {
+    const { rows } = await db.query<{ key: string; value: unknown }>('select key, value from app_settings');
+    expect(rows).toEqual([{ key: 'file_retention_days', value: 7 }]);
+    const fee = await one<{ n: number }>('select count(*)::int as n from fee_policies');
+    expect(fee.n).toBe(0);
+  });
+
+  it('firebase_uid is unique', async () => {
+    await newUser('dup');
+    await rejects('insert into users (firebase_uid) values ($1)', ['dup'], UNIQUE);
+  });
+
+  it('one user can hold both user and expert roles', async () => {
+    const u = await newUser('both');
+    await db.query(`insert into user_roles (user_id, role) values ($1, 'user'), ($1, 'expert')`, [u.id]);
+    const { rows } = await db.query<{ role: string }>(
+      'select role from user_roles where user_id = $1 order by role',
+      [u.id],
+    );
+    expect(rows.map((r) => r.role)).toEqual(['expert', 'user']);
+    await rejects(`insert into user_roles (user_id, role) values ($1, 'owner')`, [u.id], CHECK);
+  });
+
+  it('rejects an unknown order status', async () => {
+    const { order } = await seedOrder();
+    await rejects(`update orders set status = 'shipped' where id = $1`, [order.id], CHECK);
+    await db.query(`update orders set status = 'paid' where id = $1`, [order.id]);
+  });
+
+  it('rejects an order where buyer is the expert', async () => {
+    const { expert, svc } = await seedOrder();
+    await rejects(
+      `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw)
+       values ($1, $1, $2, '{}', 1)`,
+      [expert.id, svc.id],
+      CHECK,
+    );
+  });
+
+  describe('comments target_type', () => {
+    const sql = (cols: string, vals: string) =>
+      `insert into comments (submission_id, author_id, ${cols}) values ($1, $2, ${vals})`;
+
+    it('accepts time, position and general comments', async () => {
+      const { sub, expert } = await seedOrder();
+      const p = [sub.id, expert.id];
+      await db.query(sql('target_type, at_ms, end_ms, body', `'time', 1500, 3000, '여기 음정'`), p);
+      await db.query(sql('target_type, position_x, position_y, body', `'position', 0.2, 1, '손 모양'`), p);
+      await db.query(sql('target_type, body', `'general', '전체적으로 좋아요'`), p);
+    });
+
+    it('rejects a time comment without at_ms', async () => {
+      const { sub, expert } = await seedOrder();
+      await rejects(sql('target_type, body', `'time', 'x'`), [sub.id, expert.id], CHECK);
+    });
+
+    it('rejects a time range that ends before it starts', async () => {
+      const { sub, expert } = await seedOrder();
+      await rejects(sql('target_type, at_ms, end_ms, body', `'time', 3000, 1000, 'x'`), [sub.id, expert.id], CHECK);
+    });
+
+    it('rejects a position outside 0..1', async () => {
+      const { sub, expert } = await seedOrder();
+      await rejects(
+        sql('target_type, position_x, position_y, body', `'position', 1.2, 0.5, 'x'`),
+        [sub.id, expert.id],
+        CHECK,
+      );
+    });
+
+    it('rejects a position comment missing y', async () => {
+      const { sub, expert } = await seedOrder();
+      await rejects(sql('target_type, position_x, body', `'position', 0.5, 'x'`), [sub.id, expert.id], CHECK);
+    });
+
+    it('rejects a general comment carrying a time', async () => {
+      const { sub, expert } = await seedOrder();
+      await rejects(sql('target_type, at_ms, body', `'general', 10, 'x'`), [sub.id, expert.id], CHECK);
+    });
+
+    it('rejects a comment with neither text nor voice', async () => {
+      const { sub, expert } = await seedOrder();
+      await rejects(sql('target_type, body', `'general', '   '`), [sub.id, expert.id], CHECK);
+    });
+  });
+
+  it('rejects a duplicate payment webhook event', async () => {
+    const ins = `insert into payment_events (provider, event_id, event_type, payload)
+                 values ('toss', 'evt-1', 'PAYMENT', '{}')`;
+    await db.query(ins);
+    await rejects(ins, [], UNIQUE);
+  });
+
+  it('settlement net must equal gross minus fee', async () => {
+    const { order, expert } = await seedOrder();
+    const ins = `insert into settlements (order_id, expert_id, gross_krw, fee_krw, net_krw) values ($1, $2, 30000, 3000, $3)`;
+    await rejects(ins, [order.id, expert.id, 28000], CHECK);
+    await db.query(ins, [order.id, expert.id, 27000]);
+  });
+
+  it('a deleted media file must record deleted_at', async () => {
+    const { file } = await seedOrder();
+    await rejects(`update media_files set status = 'deleted' where id = $1`, [file.id], CHECK);
+    await db.query(`update media_files set status = 'deleted', deleted_at = now() where id = $1`, [file.id]);
+  });
+
+  it('audit_logs cannot be changed or deleted', async () => {
+    await db.query(`insert into audit_logs (action) values ('test')`);
+    await rejects(`update audit_logs set action = 'x'`, [], /append-only/);
+    await rejects(`delete from audit_logs`, [], /append-only/);
+  });
+
+  it('updated_at trigger overwrites a client-set value', async () => {
+    const u = await newUser('ts');
+    await db.query(`update users set updated_at = now() - interval '1 day' where id = $1`, [u.id]);
+    const r = await one<{ fresh: boolean }>(
+      `select updated_at > now() - interval '1 minute' as fresh from users where id = $1`,
+      [u.id],
+    );
+    expect(r.fresh).toBe(true);
+  });
+});

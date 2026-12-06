@@ -19,6 +19,7 @@
     "hono": "^4.13.23"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^22.20.7",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
