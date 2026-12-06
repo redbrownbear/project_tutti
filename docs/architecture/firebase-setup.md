@@ -2,6 +2,10 @@
 
 Firebase 프로젝트는 곧 하나의 Google Cloud 프로젝트다. Cloud Run, Cloud SQL, Cloud Storage, Cloud Scheduler를 같은 프로젝트에 둔다. 리전은 서울 `asia-northeast3`로 통일한다.
 
+## 0. 프로젝트
+- dev: 프로젝트 이름 · ID `project-masters-dev`, 프로젝트 번호 `280254626815`
+- prod: 출시 전 별도 생성
+
 ## 1. 요금제
 - [x] Blaze(종량제) 요금제 전환
 - [ ] GCP 콘솔 > 결제 > 예산 및 알림에서 월 예산 알림 설정
@@ -43,7 +47,7 @@ Firebase 프로젝트는 곧 하나의 Google Cloud 프로젝트다. Cloud Run, 
 - 현재 프로젝트는 dev, 출시 전 prod 프로젝트 별도 생성 권장
 
 ## 정해야 할 것
-1. Firebase 프로젝트 ID
+1. ~~Firebase 프로젝트 ID~~ → `project-masters-dev` (dev)
 2. Android 패키지명 / iOS 번들 ID
 3. MVP 로그인 방식
 4. 현재 프로젝트를 dev 전용으로 쓸지
