@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
+import { listExpertsForReview, reviewExpert } from './admin.js';
 import { getCategory, listCategories } from './categories.js';
 import type { Db } from './db/types.js';
 import {
@@ -48,6 +49,10 @@ const profileBody = z
     categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
   })
   .strict();
+
+const approveBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
+const rejectBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+const EXPERT_STATUSES = ['draft', 'pending', 'approved', 'rejected', 'suspended'] as const;
 
 function fail(c: Context, status: ContentfulStatusCode, code: string, message: string) {
   return c.json({ error: { code, message } }, status);
@@ -96,6 +101,14 @@ function requireUser(deps: AppDeps): MiddlewareHandler<AppEnv> {
     await next();
   };
 }
+
+/** requireUser 뒤에 붙인다. 관리자 역할은 DB(user_roles)로만 판단한다. */
+const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (!c.get('user').roles.includes('admin')) {
+    return fail(c, 403, 'auth.forbidden', '관리자만 쓸 수 있어요.');
+  }
+  await next();
+};
 
 export function createApp(deps: AppDeps) {
   const app = new Hono<AppEnv>();
@@ -172,6 +185,30 @@ export function createApp(deps: AppDeps) {
     const expert = UUID.test(id) ? await getPublicExpert(deps.db, id) : null;
     if (!expert) return fail(c, 404, 'not_found', '찾을 수 없어요.');
     return c.json({ expert });
+  });
+
+  // 관리자 ---------------------------------------------------------------
+  app.use('/admin/*', requireUser(deps), requireAdmin);
+
+  app.get('/admin/experts', async (c) => {
+    const status = c.req.query('status') ?? 'pending';
+    if (!(EXPERT_STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
+    const experts = await listExpertsForReview(deps.db, status as (typeof EXPERT_STATUSES)[number], 100);
+    return c.json({ experts });
+  });
+
+  app.post('/admin/experts/:id/approve', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
+    const { note } = await readBody(c, approveBody);
+    return c.json(await reviewExpert(deps.db, c.get('user').id, id, { approve: true, note }));
+  });
+
+  app.post('/admin/experts/:id/reject', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
+    const { reason } = await readBody(c, rejectBody);
+    return c.json(await reviewExpert(deps.db, c.get('user').id, id, { approve: false, reason }));
   });
 
   return app;

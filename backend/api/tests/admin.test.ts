@@ -1,0 +1,145 @@
+import type { PGlite } from '@electric-sql/pglite';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import type { VerifyIdToken } from '../src/app.js';
+import { freshDb } from './helpers.js';
+
+const fakeVerify: VerifyIdToken = async (token) => {
+  const m = /^ok:(.+)$/.exec(token);
+  if (!m?.[1]) throw new Error('invalid token');
+  return { uid: m[1], email: `${m[1]}@example.com` };
+};
+
+let db: PGlite;
+let app: ReturnType<typeof createApp>;
+let adminId: string;
+let vocalId: string;
+
+function call(method: string, path: string, uid?: string, body?: unknown) {
+  const headers: Record<string, string> = {};
+  if (uid) headers.Authorization = `Bearer ok:${uid}`;
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  return app.request(path, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+}
+
+async function json<T = Record<string, unknown>>(res: Response): Promise<T> {
+  return (await res.json()) as T;
+}
+
+/** 검토 요청까지 마친 전문가 지원자의 id. */
+async function pendingExpert(uid: string): Promise<string> {
+  const res = await call('POST', '/experts/profile', uid, { headline: `${uid} 소개`, categoryIds: [vocalId] });
+  const id = (await json<{ profile: { id: string } }>(res)).profile.id;
+  expect((await call('POST', '/experts/profile/submit', uid)).status).toBe(200);
+  return id;
+}
+
+beforeAll(async () => {
+  db = await freshDb();
+  app = createApp({ verifyIdToken: fakeVerify, db });
+  vocalId = (await db.query<{ id: string }>(`select id from categories where slug = 'music-vocal'`)).rows[0]!.id;
+  // 첫 관리자는 DB에서 직접 지정한다(관리자를 만드는 API는 두지 않는다)
+  adminId = (await json<{ id: string }>(await call('GET', '/auth/me', 'admin-1'))).id;
+  await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
+});
+
+describe('admin access', () => {
+  it('401 without login, 403 for a normal user', async () => {
+    expect((await call('GET', '/admin/experts')).status).toBe(401);
+    const res = await call('GET', '/admin/experts', 'normal-1');
+    expect(res.status).toBe(403);
+    expect(await json(res)).toMatchObject({ error: { code: 'auth.forbidden' } });
+  });
+
+  it('an expert role is not enough', async () => {
+    const id = (await json<{ id: string }>(await call('GET', '/auth/me', 'expert-only'))).id;
+    await db.query(`insert into user_roles (user_id, role) values ($1, 'expert')`, [id]);
+    expect((await call('GET', '/admin/experts', 'expert-only')).status).toBe(403);
+  });
+});
+
+describe('expert review', () => {
+  it('lists pending profiles oldest first with contact and categories', async () => {
+    const a = await pendingExpert('rv-a');
+    const b = await pendingExpert('rv-b');
+    await call('POST', '/experts/profile', 'rv-draft', { headline: '작성 중' });
+    const res = await call('GET', '/admin/experts', 'admin-1');
+    expect(res.status).toBe(200);
+    const { experts } = await json<{ experts: { id: string; email: string; categories: { slug: string }[] }[] }>(res);
+    const ids = experts.map((e) => e.id);
+    expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b));
+    expect(experts.find((e) => e.id === a)).toMatchObject({
+      email: 'rv-a@example.com',
+      categories: [{ slug: 'music-vocal' }],
+    });
+    const drafts = await json<{ experts: { id: string }[] }>(await call('GET', '/admin/experts?status=draft', 'admin-1'));
+    expect(drafts.experts.length).toBeGreaterThan(0);
+    expect(ids).not.toContain(drafts.experts[0]!.id);
+    expect((await call('GET', '/admin/experts?status=weird', 'admin-1')).status).toBe(400);
+  });
+
+  it('approve makes the expert public, grants the expert role and writes an audit log', async () => {
+    const id = await pendingExpert('ap-1');
+    expect((await call('GET', `/experts/${id}`)).status).toBe(404);
+
+    const res = await call('POST', `/admin/experts/${id}/approve`, 'admin-1', { note: '경력 확인' });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ status: 'approved' });
+
+    expect((await call('GET', `/experts/${id}`)).status).toBe(200);
+    expect(await json(await call('GET', '/auth/me', 'ap-1'))).toMatchObject({ roles: ['expert', 'user'] });
+    const own = await json<{ profile: unknown }>(await call('GET', '/experts/profile', 'ap-1'));
+    expect(own.profile).toMatchObject({ status: 'approved', reviewNote: '경력 확인' });
+
+    const log = await db.query<{ actor_id: string; action: string; detail: unknown }>(
+      `select actor_id, action, detail from audit_logs where target_id = $1`,
+      [id],
+    );
+    expect(log.rows).toEqual([
+      { actor_id: adminId, action: 'expert.approve', detail: { from: 'pending', to: 'approved', note: '경력 확인' } },
+    ]);
+  });
+
+  it('reject needs a reason, shows it to the applicant and grants no role', async () => {
+    const id = await pendingExpert('rj-1');
+    for (const body of [{}, { reason: '   ' }]) {
+      expect((await call('POST', `/admin/experts/${id}/reject`, 'admin-1', body)).status).toBe(400);
+    }
+    const res = await call('POST', `/admin/experts/${id}/reject`, 'admin-1', { reason: '증빙 자료가 필요해요' });
+    expect(await json(res)).toEqual({ status: 'rejected' });
+    const own = await json<{ profile: unknown }>(await call('GET', '/experts/profile', 'rj-1'));
+    expect(own.profile).toMatchObject({ status: 'rejected', reviewNote: '증빙 자료가 필요해요' });
+    expect(await json(await call('GET', '/auth/me', 'rj-1'))).toMatchObject({ roles: ['user'] });
+    const log = await db.query<{ action: string }>(`select action from audit_logs where target_id = $1`, [id]);
+    expect(log.rows.map((r) => r.action)).toEqual(['expert.reject']);
+  });
+
+  it('only pending profiles can be reviewed, once', async () => {
+    const id = await pendingExpert('once-1');
+    expect((await call('POST', `/admin/experts/${id}/approve`, 'admin-1', {})).status).toBe(200);
+    const again = await call('POST', `/admin/experts/${id}/reject`, 'admin-1', { reason: '늦음' });
+    expect(again.status).toBe(409);
+    expect(await json(again)).toMatchObject({ error: { code: 'expert.not_pending' } });
+
+    const draft = (await json<{ profile: { id: string } }>(
+      await call('POST', '/experts/profile', 'once-draft', { headline: 'x' }),
+    )).profile.id;
+    expect((await call('POST', `/admin/experts/${draft}/approve`, 'admin-1', {})).status).toBe(409);
+  });
+
+  it('two approvals at the same time process once', async () => {
+    const id = await pendingExpert('race-ap');
+    const results = await Promise.all([
+      call('POST', `/admin/experts/${id}/approve`, 'admin-1', {}),
+      call('POST', `/admin/experts/${id}/approve`, 'admin-1', {}),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const log = await db.query<{ n: number }>(`select count(*)::int as n from audit_logs where target_id = $1`, [id]);
+    expect(log.rows[0]?.n).toBe(1);
+  });
+
+  it('404 for unknown or malformed ids', async () => {
+    expect((await call('POST', '/admin/experts/00000000-0000-0000-0000-000000000000/approve', 'admin-1', {})).status).toBe(404);
+    expect((await call('POST', '/admin/experts/nope/approve', 'admin-1', {})).status).toBe(404);
+  });
+});
