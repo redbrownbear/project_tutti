@@ -1,0 +1,164 @@
+import type { SqlExecutor } from './db/migrate.js';
+import type { Db } from './db/types.js';
+import { ExpertError } from './experts.js';
+
+export type MediaType = 'audio' | 'video' | 'image' | 'document' | 'other';
+export type ServiceStatus = 'active' | 'paused' | 'deleted';
+
+export type ExpertService = {
+  id: string;
+  expertId: string;
+  category: { id: string; slug: string; name: string };
+  title: string;
+  description: string | null;
+  mediaType: MediaType;
+  priceKrw: number;
+  status: ServiceStatus;
+};
+
+type ServiceRow = {
+  id: string;
+  expert_id: string;
+  category_id: string;
+  category_slug: string;
+  category_name: string;
+  title: string;
+  description: string | null;
+  media_type: MediaType;
+  price_krw: string | number;
+  status: ServiceStatus;
+};
+
+const SELECT = `
+  select s.id, s.expert_id, s.category_id, c.slug as category_slug, c.name as category_name,
+         s.title, s.description, s.media_type, s.price_krw, s.status
+    from expert_services s join categories c on c.id = s.category_id`;
+
+function toService(r: ServiceRow): ExpertService {
+  return {
+    id: r.id,
+    expertId: r.expert_id,
+    category: { id: r.category_id, slug: r.category_slug, name: r.category_name },
+    title: r.title,
+    description: r.description,
+    mediaType: r.media_type,
+    // bigint는 문자열로 오기도 한다. 가격 상한이 안전한 정수 범위 안이라 숫자로 바꿔도 된다
+    priceKrw: Number(r.price_krw),
+    status: r.status,
+  };
+}
+
+/** 승인된 전문가의 판매 중인 서비스. 전문가가 공개 상태가 아니면 빈 목록이 아니라 null. */
+export async function listPublicServices(db: SqlExecutor, expertId: string): Promise<ExpertService[] | null> {
+  const visible = await db.query(
+    `select 1 from expert_profiles p join users u on u.id = p.user_id
+      where p.user_id = $1 and p.status = 'approved' and u.status = 'active'`,
+    [expertId],
+  );
+  if (visible.rows.length === 0) return null;
+  const { rows } = await db.query<ServiceRow>(
+    `${SELECT} where s.expert_id = $1 and s.status = 'active' order by s.created_at`,
+    [expertId],
+  );
+  return rows.map(toService);
+}
+
+/** 내 서비스 전부(지운 것 제외). */
+export async function listOwnServices(db: SqlExecutor, expertId: string): Promise<ExpertService[]> {
+  const { rows } = await db.query<ServiceRow>(
+    `${SELECT} where s.expert_id = $1 and s.status <> 'deleted' order by s.created_at`,
+    [expertId],
+  );
+  return rows.map(toService);
+}
+
+async function getService(db: SqlExecutor, id: string): Promise<ExpertService> {
+  const row = (await db.query<ServiceRow>(`${SELECT} where s.id = $1`, [id])).rows[0];
+  if (!row) throw new ExpertError(404, 'not_found', '서비스가 없어요.');
+  return toService(row);
+}
+
+/**
+ * 서비스를 등록한다. 승인된 전문가만, 내가 등록한 전문 분야에만, 그 분야가 받는 파일 종류로만.
+ * 가격은 서버가 저장한 값이 주문 금액의 기준이 된다.
+ */
+export async function createService(
+  db: Db,
+  expertId: string,
+  input: { categoryId: string; title: string; description?: string | undefined; mediaType: MediaType; priceKrw: number },
+): Promise<ExpertService> {
+  const id = await db.transaction(async (tx) => {
+    const profile = (
+      await tx.query<{ status: string }>('select status from expert_profiles where user_id = $1', [expertId])
+    ).rows[0];
+    if (profile?.status !== 'approved') {
+      throw new ExpertError(403, 'expert.not_approved', '승인된 전문가만 서비스를 등록할 수 있어요.');
+    }
+    const category = (
+      await tx.query<{ media_types: string[] }>(
+        `select c.media_types from expert_categories ec join categories c on c.id = ec.category_id
+          where ec.expert_id = $1 and c.id = $2 and c.is_active`,
+        [expertId, input.categoryId],
+      )
+    ).rows[0];
+    if (!category) throw new ExpertError(400, 'validation', '내 전문 분야에만 서비스를 등록할 수 있어요.');
+    if (!category.media_types.includes(input.mediaType)) {
+      throw new ExpertError(400, 'validation', '이 분야에서 받지 않는 파일 종류예요.');
+    }
+    const row = (
+      await tx.query<{ id: string }>(
+        `insert into expert_services (expert_id, category_id, title, description, media_type, price_krw)
+         values ($1, $2, $3, $4, $5, $6) returning id`,
+        [expertId, input.categoryId, input.title, input.description ?? null, input.mediaType, input.priceKrw],
+      )
+    ).rows[0]!;
+    return row.id;
+  });
+  return getService(db, id);
+}
+
+/**
+ * 내 서비스를 고친다. 남의 서비스는 있는지도 알려 주지 않게 404.
+ * 분야 · 파일 종류는 바꾸지 않는다 — 바꾸려면 새 서비스로 등록한다. 지운 서비스는 되살리지 않는다.
+ * 가격을 바꿔도 이미 만든 주문은 주문 당시 사본(service_snapshot)을 따른다.
+ */
+export async function updateService(
+  db: Db,
+  expertId: string,
+  serviceId: string,
+  input: {
+    title?: string | undefined;
+    description?: string | undefined;
+    priceKrw?: number | undefined;
+    status?: ServiceStatus | undefined;
+  },
+): Promise<ExpertService> {
+  await db.transaction(async (tx) => {
+    const cur = (
+      await tx.query<{ expert_id: string; status: ServiceStatus }>(
+        'select expert_id, status from expert_services where id = $1 for update',
+        [serviceId],
+      )
+    ).rows[0];
+    if (!cur || cur.expert_id !== expertId || cur.status === 'deleted') {
+      throw new ExpertError(404, 'not_found', '서비스가 없어요.');
+    }
+    await tx.query(
+      `update expert_services
+          set title       = coalesce($2, title),
+              description = case when $3 then $4 else description end,
+              price_krw   = coalesce($5, price_krw),
+              status      = coalesce($6, status)
+        where id = $1`,
+      [
+        serviceId,
+        input.title ?? null,
+        input.description !== undefined,
+        input.description ?? null,
+        input.priceKrw ?? null,
+        input.status ?? null,
+      ],
+    );
+  });
+  return getService(db, serviceId);
+}
