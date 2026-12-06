@@ -71,6 +71,19 @@ orders 1─0..1 settlements *─1 fee_policies
 expert_profiles 1─* payout_accounts
 ```
 
+## 카테고리 초안 (확정 전)
+
+`database/migrations/0002_seed_categories.sql`. 기획서 1장의 6분야와 하위 분야를 넣었다. **슬러그와 허용 미디어 유형은 초안**이라 확인 후 고친다(이미 적용된 DB는 새 마이그레이션으로 고친다).
+
+| 분야 | 하위 분야(슬러그 · 허용 미디어) |
+| --- | --- |
+| 음악 `music` | 보컬 `music-vocal` 오디오·영상 / 악기 연주 `music-instrument` 오디오·영상 / 작곡 `music-composition` 오디오·문서 |
+| 운동 `fitness` | 헬스 `fitness-gym` 영상·이미지 / 필라테스 · 요가 · 골프 · 스포츠 영상 |
+| 스피치 `speech` | 아나운싱 · 발표 · 발성 · 말하기 오디오·영상 |
+| 취미 `hobby` | 그림 · 사진 이미지 / 공예 · 요리 이미지·영상 |
+| 웹툰 `webtoon` | 콘티 · 연출 이미지·문서 / 작화 이미지 / 스토리 문서 |
+| 연기 `acting` | 연기 · 오디션 영상 / 독백 영상·오디오 / 보이스 오디오 |
+
 ## 일부러 넣지 않은 것
 
 - `assignments`(기획서 12장): 주문이 처음부터 전문가를 정해서 만들어지므로(`orders.expert_id`) 따로 배정 표가 필요 없다. 전문가가 주문을 수락 · 거절하는 단계가 생기면 그때 더한다 — 확인 필요.

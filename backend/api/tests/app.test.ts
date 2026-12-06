@@ -102,42 +102,38 @@ describe('categories', () => {
   let musicId: string;
 
   beforeAll(async () => {
-    const music = await db.query<{ id: string }>(
-      `insert into categories (slug, name, sort_order) values ('music', '음악', 1) returning id`,
-    );
+    const music = await db.query<{ id: string }>(`select id from categories where slug = 'music'`);
     musicId = music.rows[0]!.id;
     await db.query(
-      `insert into categories (slug, name, sort_order, parent_id, media_types) values
-         ('vocal', '보컬', 2, $1, '{audio,video}'),
-         ('composition', '작곡', 1, $1, '{audio}'),
-         ('hidden', '숨김', 3, $1, '{}')`,
+      `insert into categories (slug, name, sort_order, parent_id, is_active) values ('music-hidden', '숨김', 99, $1, false)`,
       [musicId],
     );
-    await db.query(`update categories set is_active = false where slug = 'hidden'`);
-    await db.query(`insert into categories (slug, name, sort_order) values ('sports', '운동', 2)`);
   });
 
-  it('GET /categories lists active categories without login, ordered', async () => {
+  it('GET /categories lists the seeded active categories without login, ordered', async () => {
     const res = await app.request('/categories');
     expect(res.status).toBe(200);
     const { categories } = (await res.json()) as { categories: { slug: string; parentId: string | null }[] };
-    expect(categories.map((c) => c.slug)).toEqual(['music', 'composition', 'vocal', 'sports']);
-    expect(categories.find((c) => c.slug === 'vocal')?.parentId).toBe(musicId);
+    const top = categories.filter((c) => c.parentId === null).map((c) => c.slug);
+    expect(top).toEqual(['music', 'fitness', 'speech', 'hobby', 'webtoon', 'acting']);
+    expect(categories).toHaveLength(30);
+    expect(categories.map((c) => c.slug)).not.toContain('music-hidden');
+    expect(categories.find((c) => c.slug === 'music-vocal')?.parentId).toBe(musicId);
   });
 
-  it('GET /categories/:id returns the category with active children', async () => {
+  it('GET /categories/:id returns the category with active children in order', async () => {
     const res = await app.request(`/categories/${musicId}`);
     expect(res.status).toBe(200);
     const { category } = (await res.json()) as {
       category: { slug: string; children: { slug: string; mediaTypes: string[] }[] };
     };
     expect(category.slug).toBe('music');
-    expect(category.children.map((c) => c.slug)).toEqual(['composition', 'vocal']);
-    expect(category.children[1]?.mediaTypes).toEqual(['audio', 'video']);
+    expect(category.children.map((c) => c.slug)).toEqual(['music-vocal', 'music-instrument', 'music-composition']);
+    expect(category.children[0]?.mediaTypes).toEqual(['audio', 'video']);
   });
 
   it('404 for an unknown, inactive or malformed id', async () => {
-    const hidden = await db.query<{ id: string }>(`select id from categories where slug = 'hidden'`);
+    const hidden = await db.query<{ id: string }>(`select id from categories where slug = 'music-hidden'`);
     for (const id of ['00000000-0000-0000-0000-000000000000', hidden.rows[0]!.id, 'not-a-uuid']) {
       const res = await app.request(`/categories/${id}`);
       expect(res.status).toBe(404);
