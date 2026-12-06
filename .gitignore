@@ -14,6 +14,7 @@ Thumbs.db
 *.p12
 *-service-account*.json
 serviceAccount*.json
+secret.txt
 
 # Node
 node_modules/
