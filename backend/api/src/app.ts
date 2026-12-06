@@ -1,5 +1,9 @@
 import { Hono } from 'hono';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { SqlExecutor } from './db/migrate.js';
+import { findOrCreateUser } from './users.js';
+import type { CurrentUser } from './users.js';
 
 /** 서버가 Firebase ID 토큰을 확인한 결과. 사용자 식별은 이 값만 쓴다. */
 export type VerifiedToken = {
@@ -12,37 +16,41 @@ export type VerifyIdToken = (idToken: string) => Promise<VerifiedToken>;
 
 type AppEnv = {
   Variables: {
-    auth: VerifiedToken;
+    user: CurrentUser;
   };
 };
 
 export type AppDeps = {
   verifyIdToken: VerifyIdToken;
+  db: SqlExecutor;
 };
 
-function unauthorized(message: string) {
-  return { error: { code: 'auth.unauthorized', message } };
+function fail(c: Context, status: ContentfulStatusCode, code: string, message: string) {
+  return c.json({ error: { code, message } }, status);
 }
 
 /**
- * Authorization: Bearer <ID 토큰>을 확인한다.
- * 클라이언트가 보낸 사용자 id는 믿지 않고, 확인된 토큰의 uid만 컨텍스트에 둔다.
+ * Authorization: Bearer <ID 토큰>을 확인하고 그 uid의 사용자를 DB에서 찾거나 만든다.
+ * 클라이언트가 보낸 사용자 id는 믿지 않고, 확인된 토큰의 uid만 쓴다.
  */
-function requireAuth(verifyIdToken: VerifyIdToken): MiddlewareHandler<AppEnv> {
+function requireUser(deps: AppDeps): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const header = c.req.header('authorization') ?? '';
-    const match = /^Bearer\s+(.+)$/i.exec(header);
+    const match = /^Bearer\s+(.+)$/i.exec(c.req.header('authorization') ?? '');
     const token = match?.[1]?.trim();
     if (!token) {
-      return c.json(unauthorized('로그인이 필요해요.'), 401);
+      return fail(c, 401, 'auth.unauthorized', '로그인이 필요해요.');
     }
     let verified: VerifiedToken;
     try {
-      verified = await verifyIdToken(token);
+      verified = await deps.verifyIdToken(token);
     } catch {
-      return c.json(unauthorized('로그인 정보가 올바르지 않거나 만료됐어요.'), 401);
+      return fail(c, 401, 'auth.unauthorized', '로그인 정보가 올바르지 않거나 만료됐어요.');
     }
-    c.set('auth', verified);
+    const user = await findOrCreateUser(deps.db, verified);
+    if (user.status !== 'active') {
+      return fail(c, 403, 'auth.inactive', '이용이 제한된 계정이에요.');
+    }
+    c.set('user', user);
     await next();
   };
 }
@@ -50,15 +58,21 @@ function requireAuth(verifyIdToken: VerifyIdToken): MiddlewareHandler<AppEnv> {
 export function createApp(deps: AppDeps) {
   const app = new Hono<AppEnv>();
 
+  app.onError((err, c) => {
+    console.error(err);
+    return fail(c, 500, 'internal', '잠시 후 다시 시도해 주세요.');
+  });
+  app.notFound((c) => fail(c, 404, 'not_found', '찾을 수 없어요.'));
+
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
 
-  app.use('/auth/*', requireAuth(deps.verifyIdToken));
+  app.use('/auth/*', requireUser(deps));
 
   app.get('/auth/me', (c) => {
-    const { uid, email } = c.get('auth');
-    // TODO: PostgreSQL users · user_roles에서 사용자와 역할을 찾거나 만든다.
-    return c.json({ uid, email });
+    const { id, uid, email, displayName, roles } = c.get('user');
+    return c.json({ id, uid, email, displayName, roles });
   });
+
 
   return app;
 }
