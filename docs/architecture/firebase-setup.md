@@ -28,7 +28,8 @@ Firebase 프로젝트는 곧 하나의 Google Cloud 프로젝트다. Cloud Run, 
 - [ ] FCM API (V1) 사용, 서버 발송은 서비스 계정
 
 ## 5. Hosting
-- [ ] 사이트 2개 (예: tutti-web, tutti-admin), firebase.json hosting 배열 + target으로 apps/web, apps/admin 배포
+- [ ] 사이트 2개 만들기 — `firebase.json` hosting 배열(target `web` → apps/web, `admin` → apps/admin)과 `.firebaserc` 연결은 저장소에 있다. 사이트 이름은 가안(`project-masters-dev` 기본 사이트 · `project-masters-dev-admin`)이라 실제로 만든 이름으로 `.firebaserc`를 고친다
+- 로컬 확인: `firebase emulators:start --only hosting` / 배포: `firebase deploy --only hosting:web` · `hosting:admin`
 
 ## 6. 사용하지 않는 것
 - Firestore, Realtime Database 미사용 (만들었다면 규칙 전부 거부)
