@@ -4,7 +4,8 @@ import { ApiError } from '../../lib/errors.js';
 import { readBody } from '../../lib/http.js';
 import { findOrCreateUser } from '../users/service.js';
 import { requireUser } from './middleware.js';
-import { socialUid, verifySocialLogin } from './social.js';
+import { resolveSocialUid } from './identities.js';
+import { verifySocialLogin } from './social.js';
 import type { SocialCredential, SocialProvider } from './social.js';
 
 const token = z.string().trim().min(1).max(2048);
@@ -45,7 +46,8 @@ export function registerAuthRoutes(app: App, deps: AppDeps) {
     app.post(`/auth/${provider}`, async (c) => {
       const body = (await readBody(c, loginBody)) as SocialCredential;
       const profile = await verifySocialLogin(deps.socialLogin, provider, body);
-      const uid = socialUid(provider, profile.providerUserId);
+      // 같은 사람이 카카오 · 네이버를 둘 다 쓰면(확인된 이메일이 같으면) 한 회원으로 잇는다
+      const uid = await resolveSocialUid(deps.db, profile);
       const user = await findOrCreateUser(deps.db, { uid, email: profile.email });
       if (user.status !== 'active') throw new ApiError(403, 'auth.inactive', '이용이 제한된 계정이에요.');
       if (!user.displayName && profile.nickname) {

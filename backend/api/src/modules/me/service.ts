@@ -85,6 +85,7 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
     );
     await tx.query(`update expert_profiles set status = 'suspended' where user_id = $1 and status <> 'suspended'`, [userId]);
     await tx.query(`delete from favorites where user_id = $1`, [userId]);
+    await tx.query(`delete from user_identities where user_id = $1`, [userId]);
     await tx.query(`delete from push_tokens where user_id = $1`, [userId]);
     await tx.query(
       `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'user.withdraw', 'user', $2, $3)`,
