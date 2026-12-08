@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import { cancelSettlementForRefund, createSettlement } from '../settlements/service.js';
 
 export const ORDER_STATUSES = [
   'pending_payment',
@@ -114,5 +115,8 @@ export async function transitionOrder(
     `insert into order_status_history (order_id, from_status, to_status, actor_id, reason) values ($1, $2, $3, $4, $5)`,
     [orderId, cur.status, to, by.userId, by.reason ?? null],
   );
+  // 정산: 피드백을 보낸 순간 확정(시안), 환불로 가면 지급 전 정산은 취소
+  if (to === 'feedback_completed') await createSettlement(tx, orderId);
+  if (to === 'refund_requested') await cancelSettlementForRefund(tx, orderId);
   return { from: cur.status, to };
 }

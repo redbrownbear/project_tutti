@@ -11,6 +11,7 @@ import { registerExpertProfileRoutes, registerPublicExpertRoutes } from './modul
 import { registerJobRoutes } from './modules/jobs/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
 import { registerPaymentRoutes } from './modules/payments/routes.js';
+import { registerSettlementRoutes } from './modules/settlements/routes.js';
 import { registerServiceRoutes } from './modules/services/routes.js';
 import { registerSubmissionRoutes } from './modules/submissions/routes.js';
 import { registerUploadRoutes } from './modules/uploads/routes.js';
@@ -62,6 +63,7 @@ export function createApp(deps: AppDeps) {
   registerSubmissionRoutes(app, deps);
   registerCommentRoutes(app, deps);
   registerUploadRoutes(app, deps);
+  registerSettlementRoutes(app, deps);
   registerAdminRoutes(app, deps);
   registerJobRoutes(app, deps);
 

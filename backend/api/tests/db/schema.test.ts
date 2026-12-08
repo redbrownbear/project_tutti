@@ -84,7 +84,7 @@ describe('migrations', () => {
 });
 
 describe('0001_init schema', () => {
-  it('seeds only approved policy values (file retention 7, crit · feedback values from the mock) and no fee policy', async () => {
+  it('seeds only approved policy values (file retention 7, crit · feedback values from the mock) and mock fee policies', async () => {
     const { rows } = await db.query<{ key: string; value: unknown }>('select key, value from app_settings order by key');
     expect(rows).toEqual([
       { key: 'feedback_headline_max_chars', value: 40 },
@@ -92,9 +92,14 @@ describe('0001_init schema', () => {
       { key: 'file_retention_days', value: 7 },
       { key: 'order_auto_confirm_days', value: 7 },
       { key: 'order_feedback_deadline_hours', value: 120 },
+      { key: 'settlement_payout_day', value: 10 },
     ]);
-    const fee = await one<{ n: number }>('select count(*)::int as n from fee_policies');
-    expect(fee.n).toBe(0);
+    const fee = await db.query<any>('select product_type, rate_bp, fixed_krw::int as fixed from fee_policies order by product_type');
+    expect(fee.rows).toEqual([
+      { product_type: 'crit', rate_bp: 0, fixed: 10000 },
+      { product_type: 'lesson', rate_bp: 1500, fixed: 0 },
+      { product_type: 'note', rate_bp: 1500, fixed: 0 },
+    ]);
   });
 
   it('firebase_uid is unique', async () => {

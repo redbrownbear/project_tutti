@@ -1,0 +1,254 @@
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { ApiError } from '../../lib/errors.js';
+import { getSetting } from '../../lib/settings.js';
+
+export type SettlementStatus = 'pending' | 'payable' | 'paid' | 'failed' | 'held' | 'cancelled';
+
+export type Settlement = {
+  id: string;
+  orderId: string;
+  expertId: string;
+  orderTitle: string | null;
+  productType: string;
+  grossKrw: number;
+  feeKrw: number;
+  netKrw: number;
+  status: SettlementStatus;
+  confirmedAt: string;
+  payableAt: string | null;
+  paidAt: string | null;
+  failureReason: string | null;
+};
+
+type Row = {
+  id: string;
+  order_id: string;
+  expert_id: string;
+  order_title: string | null;
+  product_type: string | null;
+  gross_krw: string | number;
+  fee_krw: string | number;
+  net_krw: string | number;
+  status: SettlementStatus;
+  confirmed_at: string;
+  payable_at: string | null;
+  paid_at: string | null;
+  failure_reason: string | null;
+};
+
+const SELECT = `
+  select st.id, st.order_id, st.expert_id, o.service_snapshot->>'title' as order_title,
+         coalesce(o.service_snapshot->>'kind', 'crit') as product_type,
+         st.gross_krw, st.fee_krw, st.net_krw, st.status, st.confirmed_at::text, st.payable_at::text,
+         st.paid_at::text, st.failure_reason
+    from settlements st join orders o on o.id = st.order_id`;
+
+function toSettlement(r: Row): Settlement {
+  return {
+    id: r.id,
+    orderId: r.order_id,
+    expertId: r.expert_id,
+    orderTitle: r.order_title,
+    productType: r.product_type ?? 'crit',
+    grossKrw: Number(r.gross_krw),
+    feeKrw: Number(r.fee_krw),
+    netKrw: Number(r.net_krw),
+    status: r.status,
+    confirmedAt: r.confirmed_at,
+    payableAt: r.payable_at,
+    paidAt: r.paid_at,
+    failureReason: r.failure_reason,
+  };
+}
+
+/** 수수료 = 정액 + 금액 × 정률. 주문 금액을 넘지 않는다. */
+export function computeFee(grossKrw: number, policy: { rate_bp: number; fixed_krw: number }): number {
+  return Math.min(grossKrw, policy.fixed_krw + Math.floor((grossKrw * policy.rate_bp) / 10000));
+}
+
+/**
+ * 주문의 정산을 만든다(이미 있으면 그대로). 지금 적용 중인 수수료 정책(상품 유형 전용 → 전체 순)이 없으면 만들지 않고
+ * false — 정책이 생기면 예약 작업(backfillSettlements)이 채운다.
+ * 지급 예정일은 정책값 settlement_payout_day(다음 달 N일, 한국 시간)가 있을 때만 잡는다.
+ */
+export async function createSettlement(tx: SqlExecutor, orderId: string): Promise<boolean> {
+  const order = (
+    await tx.query<{ expert_id: string; amount_krw: string | number; kind: string }>(
+      `select expert_id, amount_krw, coalesce(service_snapshot->>'kind', 'crit') as kind from orders where id = $1`,
+      [orderId],
+    )
+  ).rows[0];
+  if (!order) return false;
+  const policy = (
+    await tx.query<{ id: string; rate_bp: number; fixed_krw: string | number }>(
+      `select id, rate_bp, fixed_krw from fee_policies
+        where effective_from <= now() and (effective_to is null or effective_to > now())
+          and (product_type = $1 or product_type is null)
+        order by (product_type is null), effective_from desc limit 1`,
+      [order.kind],
+    )
+  ).rows[0];
+  if (!policy) return false;
+  const gross = Number(order.amount_krw);
+  const fee = computeFee(gross, { rate_bp: policy.rate_bp, fixed_krw: Number(policy.fixed_krw) });
+  const day = await getSetting<number>(tx, 'settlement_payout_day');
+  const payableSql =
+    typeof day === 'number' && day >= 1 && day <= 28
+      ? `(date_trunc('month', now() at time zone 'Asia/Seoul') + interval '1 month' + make_interval(days => ${Math.floor(day) - 1})) at time zone 'Asia/Seoul'`
+      : 'null';
+  await tx.query(
+    `insert into settlements (order_id, expert_id, fee_policy_id, gross_krw, fee_krw, net_krw, payable_at)
+     values ($1, $2, $3, $4, $5, $6, ${payableSql})
+     on conflict (order_id) do nothing`,
+    [orderId, order.expert_id, policy.id, gross, fee, gross - fee],
+  );
+  return true;
+}
+
+/**
+ * 주문이 환불로 가면 아직 지급하지 않은 정산은 취소한다. 이미 지급한 정산은 그대로 두고 보류 사유를 남긴다
+ * (시안: 지급 뒤 환불은 다음 정산에서 차감 — 차감 방식은 지급 절차가 정해지면 붙인다).
+ */
+export async function cancelSettlementForRefund(tx: SqlExecutor, orderId: string): Promise<void> {
+  await tx.query(
+    `update settlements set status = 'cancelled' where order_id = $1 and status in ('pending', 'payable', 'held')`,
+    [orderId],
+  );
+  await tx.query(
+    `update settlements set failure_reason = '지급 뒤 환불 — 다음 정산에서 차감 필요' where order_id = $1 and status = 'paid'`,
+    [orderId],
+  );
+}
+
+/** 예약 작업: 정책이 없어서 못 만든 정산을 채우고, 지급 예정일이 지난 정산을 지급 대상으로 옮긴다. */
+export async function runSettlementJobs(db: Db): Promise<{ created: number; madePayable: number }> {
+  const missing = await db.query<{ id: string }>(
+    `select o.id from orders o
+      where o.delivered_at is not null and o.status in ('feedback_completed', 'completed')
+        and not exists (select 1 from settlements s where s.order_id = o.id)
+      order by o.delivered_at limit 100`,
+  );
+  let created = 0;
+  for (const { id } of missing.rows) {
+    if (await db.transaction((tx) => createSettlement(tx, id))) created++;
+  }
+  const payable = await db.query<{ id: string }>(
+    `update settlements set status = 'payable' where status = 'pending' and payable_at <= now() returning id`,
+  );
+  return { created, madePayable: payable.rows.length };
+}
+
+/** 선생님 본인 정산 목록과 상태별 합계. */
+export async function listMySettlements(db: SqlExecutor, expertId: string) {
+  const { rows } = await db.query<Row>(`${SELECT} where st.expert_id = $1 order by st.confirmed_at desc, st.id desc limit 200`, [
+    expertId,
+  ]);
+  const totals = (
+    await db.query<{ status: SettlementStatus; net: string }>(
+      `select status, coalesce(sum(net_krw), 0)::text as net from settlements where expert_id = $1 group by status`,
+      [expertId],
+    )
+  ).rows;
+  const sum = (s: SettlementStatus) => Number(totals.find((t) => t.status === s)?.net ?? 0);
+  return {
+    settlements: rows.map(toSettlement),
+    totals: { pendingKrw: sum('pending'), payableKrw: sum('payable'), paidKrw: sum('paid') },
+  };
+}
+
+export async function getMySettlement(db: SqlExecutor, expertId: string, id: string): Promise<Settlement | null> {
+  const row = (await db.query<Row>(`${SELECT} where st.id = $1 and st.expert_id = $2`, [id, expertId])).rows[0];
+  return row ? toSettlement(row) : null;
+}
+
+export async function listSettlementsForAdmin(db: SqlExecutor, status: SettlementStatus | undefined) {
+  const { rows } = await db.query<Row>(
+    `${SELECT} ${status ? 'where st.status = $1' : ''} order by st.confirmed_at desc, st.id desc limit 200`,
+    status ? [status] : [],
+  );
+  return rows.map(toSettlement);
+}
+
+/** 관리자가 실제 이체를 마친 뒤 지급 완료로 기록한다. 지급 대상(payable)만, 감사 로그를 남긴다. */
+export async function markSettlementPaid(db: Db, adminId: string, id: string, note?: string): Promise<Settlement> {
+  await db.transaction(async (tx) => {
+    const cur = (await tx.query<{ status: SettlementStatus }>('select status from settlements where id = $1 for update', [id]))
+      .rows[0];
+    if (!cur) throw new ApiError(404, 'not_found', '정산이 없어요.');
+    if (cur.status !== 'payable') throw new ApiError(409, 'settlement.not_payable', '지급 대상인 정산만 지급 완료로 바꿀 수 있어요.');
+    await tx.query(`update settlements set status = 'paid', paid_at = now(), paid_by = $2, paid_note = $3 where id = $1`, [
+      id,
+      adminId,
+      note ?? null,
+    ]);
+    await tx.query(
+      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'settlement.mark_paid', 'settlement', $2, $3)`,
+      [adminId, id, JSON.stringify({ note: note ?? null })],
+    );
+  });
+  return (await db.query<Row>(`${SELECT} where st.id = $1`, [id])).rows.map(toSettlement)[0]!;
+}
+
+export type FeePolicy = {
+  id: string;
+  productType: string | null;
+  rateBp: number;
+  fixedKrw: number;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  note: string | null;
+};
+
+export async function listFeePolicies(db: SqlExecutor): Promise<FeePolicy[]> {
+  const { rows } = await db.query<{
+    id: string;
+    product_type: string | null;
+    rate_bp: number;
+    fixed_krw: string | number;
+    effective_from: string;
+    effective_to: string | null;
+    note: string | null;
+  }>(
+    `select id, product_type, rate_bp, fixed_krw, effective_from::text, effective_to::text, note
+       from fee_policies order by effective_from desc`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    productType: r.product_type,
+    rateBp: r.rate_bp,
+    fixedKrw: Number(r.fixed_krw),
+    effectiveFrom: r.effective_from,
+    effectiveTo: r.effective_to,
+    note: r.note,
+  }));
+}
+
+/**
+ * 새 수수료 정책을 지금부터 적용한다. 같은 상품 유형의 이전 정책은 지금 끝낸다. 이미 만든 정산은 그대로(만든 때의 정책).
+ */
+export async function createFeePolicy(
+  db: Db,
+  adminId: string,
+  input: { productType: 'crit' | 'lesson' | 'note' | null; rateBp: number; fixedKrw: number; note?: string | undefined },
+): Promise<FeePolicy[]> {
+  await db.transaction(async (tx) => {
+    await tx.query(
+      `update fee_policies set effective_to = now()
+        where product_type is not distinct from $1 and (effective_to is null or effective_to > now())`,
+      [input.productType],
+    );
+    const row = (
+      await tx.query<{ id: string }>(
+        `insert into fee_policies (product_type, rate_bp, fixed_krw, effective_from, note, created_by)
+         values ($1, $2, $3, now(), $4, $5) returning id`,
+        [input.productType, input.rateBp, input.fixedKrw, input.note ?? null, adminId],
+      )
+    ).rows[0]!;
+    await tx.query(
+      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'fee_policy.create', 'fee_policy', $2, $3)`,
+      [adminId, row.id, JSON.stringify(input)],
+    );
+  });
+  return listFeePolicies(db);
+}

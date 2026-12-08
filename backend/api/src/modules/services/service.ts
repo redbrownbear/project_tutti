@@ -4,11 +4,14 @@ import { ApiError } from '../../lib/errors.js';
 
 export type MediaType = 'audio' | 'video' | 'image' | 'document' | 'other';
 export type ServiceStatus = 'active' | 'paused' | 'deleted';
+/** 상품 유형: 크리틱 · 1:1 레슨 · 코멘트 노트 */
+export type ServiceKind = 'crit' | 'lesson' | 'note';
 
 export type ExpertService = {
   id: string;
   expertId: string;
   category: { id: string; slug: string; name: string };
+  kind: ServiceKind;
   title: string;
   description: string | null;
   mediaType: MediaType;
@@ -22,6 +25,7 @@ type ServiceRow = {
   category_id: string;
   category_slug: string;
   category_name: string;
+  kind: ServiceKind;
   title: string;
   description: string | null;
   media_type: MediaType;
@@ -31,7 +35,7 @@ type ServiceRow = {
 
 const SELECT = `
   select s.id, s.expert_id, s.category_id, c.slug as category_slug, c.name as category_name,
-         s.title, s.description, s.media_type, s.price_krw, s.status
+         s.kind, s.title, s.description, s.media_type, s.price_krw, s.status
     from expert_services s join categories c on c.id = s.category_id`;
 
 function toService(r: ServiceRow): ExpertService {
@@ -39,6 +43,7 @@ function toService(r: ServiceRow): ExpertService {
     id: r.id,
     expertId: r.expert_id,
     category: { id: r.category_id, slug: r.category_slug, name: r.category_name },
+    kind: r.kind,
     title: r.title,
     description: r.description,
     mediaType: r.media_type,
@@ -85,7 +90,14 @@ async function getService(db: SqlExecutor, id: string): Promise<ExpertService> {
 export async function createService(
   db: Db,
   expertId: string,
-  input: { categoryId: string; title: string; description?: string | undefined; mediaType: MediaType; priceKrw: number },
+  input: {
+    categoryId: string;
+    kind?: ServiceKind | undefined;
+    title: string;
+    description?: string | undefined;
+    mediaType: MediaType;
+    priceKrw: number;
+  },
 ): Promise<ExpertService> {
   const id = await db.transaction(async (tx) => {
     const profile = (
@@ -107,9 +119,9 @@ export async function createService(
     }
     const row = (
       await tx.query<{ id: string }>(
-        `insert into expert_services (expert_id, category_id, title, description, media_type, price_krw)
-         values ($1, $2, $3, $4, $5, $6) returning id`,
-        [expertId, input.categoryId, input.title, input.description ?? null, input.mediaType, input.priceKrw],
+        `insert into expert_services (expert_id, category_id, kind, title, description, media_type, price_krw)
+         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+        [expertId, input.categoryId, input.kind ?? 'crit', input.title, input.description ?? null, input.mediaType, input.priceKrw],
       )
     ).rows[0]!;
     return row.id;

@@ -150,7 +150,7 @@ describe('크리틱 주문 흐름', () => {
 
     const r = await runJobs();
     expect(r.status).toBe(200);
-    expect(await w.json(r)).toEqual({ overdueRefunded: 1, autoConfirmed: 0, refundsRetried: 0, errors: 0 });
+    expect(await w.json(r)).toMatchObject({ overdueRefunded: 1, autoConfirmed: 0, refundsRetried: 0, errors: 0 });
     expect((await order(late)).status).toBe('refunded');
     expect((await order(fine)).status).toBe('submitted');
     // 다시 돌려도 두 번 환불하지 않는다
