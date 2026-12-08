@@ -3,6 +3,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import { requireUser } from '../auth/middleware.js';
+import { saveOrderFeedback } from './feedback.js';
 import { ORDER_STATUSES } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
 import {
@@ -19,6 +20,12 @@ import {
 
 const createOrderBody = z.object({ serviceId: z.string().regex(UUID) }).strict();
 const cancelOrderBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+const feedbackBody = z
+  .object({
+    rating: z.number().min(0).max(100).nullable().optional(),
+    headline: z.string().max(500).nullable().optional(),
+  })
+  .strict();
 const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
 /** 주문 — 구매자와 그 전문가만 본다. */
@@ -84,4 +91,12 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
     });
   withReason('/orders/:id/revision-request', requestRevision);
   withReason('/orders/:id/report-issue', reportOrderIssue);
+
+  // 평점 · 한줄평(선생님, 작성 중). 쪽별 필기 이미지는 /submissions/:id/comments(첨부 + 쪽 번호)
+  app.put('/orders/:id/feedback', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+    const body = await readBody(c, feedbackBody);
+    return c.json({ feedback: await saveOrderFeedback(deps.db, c.get('user').id, id, body) });
+  });
 }

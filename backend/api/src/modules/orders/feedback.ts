@@ -1,0 +1,67 @@
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { ApiError } from '../../lib/errors.js';
+import { getSetting } from '../../lib/settings.js';
+
+/** 주문 한 건에 대한 선생님의 평점 · 한줄평(선택). 쪽별 필기 이미지는 공통 코멘트에 있다. */
+export type OrderFeedback = { rating: number | null; headline: string | null; updatedAt: string };
+
+type RatingRule = { max: number; step: number };
+
+/** 선생님이 평점 · 한줄평을 쓴다(작성 중일 때만, 덮어쓰기). null을 보내면 지운다. 범위 · 길이는 정책값. */
+export async function saveOrderFeedback(
+  db: Db,
+  expertId: string,
+  orderId: string,
+  input: { rating?: number | null | undefined; headline?: string | null | undefined },
+): Promise<OrderFeedback> {
+  await db.transaction(async (tx) => {
+    const o = (
+      await tx.query<{ expert_id: string; status: string }>('select expert_id, status from orders where id = $1 for update', [
+        orderId,
+      ])
+    ).rows[0];
+    if (!o || o.expert_id !== expertId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+    if (o.status !== 'in_review') {
+      throw new ApiError(409, 'comment.not_in_review', '작성 중일 때만 평점 · 한줄평을 쓸 수 있어요.');
+    }
+    const cur = (
+      await tx.query<{ rating: string | null; headline: string | null }>(
+        'select rating::text, headline from order_feedbacks where order_id = $1',
+        [orderId],
+      )
+    ).rows[0];
+    const rating = input.rating === undefined ? (cur?.rating == null ? null : Number(cur.rating)) : input.rating;
+    const headline = input.headline === undefined ? (cur?.headline ?? null) : input.headline?.trim() || null;
+
+    if (rating !== null) {
+      const rule = await getSetting<RatingRule>(tx, 'feedback_rating');
+      if (!rule) throw new ApiError(409, 'feedback.rating_disabled', '평점 설정이 아직 없어요.');
+      const steps = rating / rule.step;
+      if (rating < 0 || rating > rule.max || Math.abs(steps - Math.round(steps)) > 1e-9) {
+        throw new ApiError(400, 'validation', `평점은 0~${rule.max}, ${rule.step} 단위예요.`);
+      }
+    }
+    if (headline !== null) {
+      const max = await getSetting<number>(tx, 'feedback_headline_max_chars');
+      if (typeof max !== 'number') throw new ApiError(409, 'feedback.headline_disabled', '한줄평 설정이 아직 없어요.');
+      if ([...headline].length > max) throw new ApiError(400, 'validation', `한줄평은 ${max}자까지예요.`);
+    }
+    await tx.query(
+      `insert into order_feedbacks (order_id, author_id, rating, headline) values ($1, $2, $3, $4)
+       on conflict (order_id) do update set rating = excluded.rating, headline = excluded.headline`,
+      [orderId, expertId, rating, headline],
+    );
+  });
+  return (await readFeedback(db, orderId))!;
+}
+
+export async function readFeedback(db: SqlExecutor, orderId: string): Promise<OrderFeedback | null> {
+  const row = (
+    await db.query<{ rating: string | null; headline: string | null; updated_at: string }>(
+      'select rating::text, headline, updated_at::text from order_feedbacks where order_id = $1',
+      [orderId],
+    )
+  ).rows[0];
+  return row ? { rating: row.rating === null ? null : Number(row.rating), headline: row.headline, updatedAt: row.updated_at } : null;
+}

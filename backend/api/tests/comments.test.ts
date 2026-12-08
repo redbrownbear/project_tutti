@@ -65,11 +65,15 @@ describe('review flow', () => {
 });
 
 describe('writing comments', () => {
-  it('time comments on audio, sorted by time, visible to buyer', async () => {
-    const { submissionId } = await submitted('audio');
+  it('time comments on audio, sorted by time, visible to buyer only after delivery', async () => {
+    const { orderId, submissionId } = await submitted('audio');
     expect((await post(submissionId, { targetType: 'time', atMs: 5000, endMs: 9000, body: '호흡' })).status).toBe(201);
     expect((await post(submissionId, { targetType: 'time', atMs: 1000, body: '도입' })).status).toBe(201);
     expect((await post(submissionId, { targetType: 'general', body: '전체적으로 좋아요' })).status).toBe(201);
+    // 작성 중(임시 저장)에는 수강생에게 안 보인다
+    const draft = await w.call('GET', `/submissions/${submissionId}/comments`, 'c-buyer');
+    expect((await w.json(draft)).comments).toEqual([]);
+    expect((await w.call('POST', `/orders/${orderId}/review/finish`, 'w-expert')).status).toBe(200);
     const res = await w.call('GET', `/submissions/${submissionId}/comments`, 'c-buyer');
     expect(res.status).toBe(200);
     const { comments } = await w.json(res);
@@ -118,16 +122,20 @@ describe('writing comments', () => {
 });
 
 describe('voice feedback', () => {
-  it('attaches the expert own uploaded voice file, playable by the buyer', async () => {
-    const { submissionId } = await submitted('audio');
+  it('attaches the expert own uploaded voice file, playable by the buyer after delivery', async () => {
+    const { orderId, submissionId } = await submitted('audio');
     const voice = await w.upload('w-expert', { purpose: 'voice_feedback', fileName: 'v.m4a', mimeType: 'audio/mp4' });
     const res = await post(submissionId, { targetType: 'time', atMs: 2000, voiceFileId: voice });
     expect(res.status).toBe(201);
     expect((await w.json(res)).comment.voice).toMatchObject({ mediaId: voice });
+    expect((await w.call('GET', `/media/${voice}/access`, 'c-buyer')).status).toBe(404);
+    expect((await w.call('GET', `/media/${voice}/access`, 'w-expert')).status).toBe(200);
+    // 같은 음성은 다른 코멘트에 또 못 붙인다
+    const dup = await post(submissionId, { targetType: 'general', voiceFileId: voice });
+    expect((await w.json(dup)).error.code).toBe('comment.voice_used');
+    await w.call('POST', `/orders/${orderId}/review/finish`, 'w-expert');
     expect((await w.call('GET', `/media/${voice}/access`, 'c-buyer')).status).toBe(200);
     expect((await w.call('GET', `/media/${voice}/access`, 'c-stranger')).status).toBe(404);
-    // 같은 음성은 다른 코멘트에 또 못 붙인다
-    expect((await post(submissionId, { targetType: 'general', voiceFileId: voice })).status).toBe(409);
   });
 
   it('rejects voice files that are not the expert own voice uploads', async () => {

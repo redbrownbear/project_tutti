@@ -17,6 +17,8 @@ const createBody = z
     positionY: unit.optional(),
     body: body.optional(),
     voiceFileId: z.string().regex(UUID).optional(),
+    attachmentFileId: z.string().regex(UUID).optional(),
+    pageNo: z.number().int().min(1).max(500).optional(),
   })
   .strict();
 
@@ -28,6 +30,8 @@ const patchBody = z
     positionY: unit.optional(),
     body: body.nullable().optional(),
     voiceFileId: z.string().regex(UUID).nullable().optional(),
+    attachmentFileId: z.string().regex(UUID).nullable().optional(),
+    pageNo: z.number().int().min(1).max(500).nullable().optional(),
   })
   .strict();
 

@@ -3,6 +3,8 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { refundOrder } from '../payments/service.js';
 import type { TossClient } from '../payments/toss.js';
+import { readFeedback } from './feedback.js';
+import type { OrderFeedback } from './feedback.js';
 import { transitionOrder } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
 
@@ -39,6 +41,8 @@ export type Order = {
 
 export type OrderDetail = Order & {
   myRole: 'buyer' | 'expert';
+  /** 평점 · 한줄평. 수강생에게는 피드백이 도착한 뒤에만 보인다 */
+  feedback: OrderFeedback | null;
   history: { from: OrderStatus | null; to: OrderStatus; at: string; byMe: boolean; reason: string | null }[];
 };
 
@@ -167,9 +171,11 @@ export async function getOrderFor(db: SqlExecutor, userId: string, id: string): 
        from order_status_history where order_id = $1 order by id`,
     [id],
   );
+  const isBuyer = order.buyerId === userId;
   return {
     ...order,
-    myRole: order.buyerId === userId ? 'buyer' : 'expert',
+    myRole: isBuyer ? 'buyer' : 'expert',
+    feedback: isBuyer && !order.deliveredAt ? null : await readFeedback(db, id),
     history: rows.map((h) => ({
       from: h.from_status,
       to: h.to_status,
