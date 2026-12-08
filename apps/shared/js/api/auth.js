@@ -58,14 +58,16 @@ export async function signInWithEmail(email, password) {
 }
 
 /**
- * Google 로그인(관리자 웹). hd는 계정 선택 창을 회사 도메인으로 좁히는 표시일 뿐이고,
- * 실제로 회사 계정인지는 서버가 토큰으로 다시 확인한다.
+ * Google 로그인(관리자 웹). 이미 로그인된 계정이 있으면 먼저 로그아웃하고, 매번 계정 선택 창을 띄운다
+ * (브라우저에 다른 Google 계정이 로그인돼 있어도 그 계정으로 바로 들어가지 않게).
+ * 회사 계정인지는 서버가 토큰으로 다시 확인한다.
  */
-export async function signInWithGoogle({ hd } = {}) {
+export async function signInWithGoogle() {
   const auth = await getFirebaseAuth();
   if (!auth) throw new Error("Firebase 웹 설정이 비어 있어 로그인할 수 없어요 (js/config.js).");
   const mod = await import(`${FIREBASE_SDK}/firebase-auth.js`);
+  if (auth.currentUser) await mod.signOut(auth);
   const provider = new mod.GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: "select_account", ...(hd ? { hd } : {}) });
+  provider.setCustomParameters({ prompt: "select_account" });
   return mod.signInWithPopup(auth, provider);
 }
