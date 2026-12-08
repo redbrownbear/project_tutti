@@ -1,0 +1,120 @@
+import { createHmac } from 'node:crypto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { fakeToss, makeWorld } from './fixtures.js';
+import type { World } from './fixtures.js';
+
+const LK = { url: 'wss://test.livekit.cloud', apiKey: 'APIkey', apiSecret: 'secret-xyz' };
+
+function decode(token: string) {
+  const [h, p, s] = token.split('.');
+  const sig = createHmac('sha256', LK.apiSecret).update(`${h}.${p}`).digest('base64url');
+  return { valid: sig === s, header: JSON.parse(Buffer.from(h!, 'base64url').toString()), payload: JSON.parse(Buffer.from(p!, 'base64url').toString()) };
+}
+
+describe('화상 레슨 입장(LiveKit)', () => {
+  let w: World;
+  const B = 'vd-buyer';
+  const E = 'w-expert';
+  const OTHER = 'vd-other';
+  let svc: string;
+  const inMin = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+
+  async function setup(liveKit: typeof LK | null = LK) {
+    const t = fakeToss();
+    w = await makeWorld({ payments: { toss: t.toss, clientKey: 'ck' }, ...(liveKit ? { liveKit } : {}) });
+    const vocal = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
+    const res = await w.call('POST', '/expert-services', E, {
+      categoryId: vocal,
+      kind: 'lesson',
+      title: '보컬 화상 레슨',
+      mediaType: 'audio',
+      priceKrw: 50000,
+      lessonOptions: { offline: { priceKrw: 70000, location: '연습실' }, online: { priceKrw: 50000 }, durationMin: 60, weekdays: [0, 1, 2, 3, 4, 5, 6] },
+    });
+    svc = (await w.json(res)).service.id;
+  }
+  beforeEach(async () => {
+    await setup();
+    // 정책값(관리자 정책)은 마이그레이션이 넣지 않는다 — 테스트에서 넣는다
+    await setPolicy(10, 30);
+  });
+  const setPolicy = (before: number, after: number) =>
+    w.db.query(
+      `insert into app_settings (key, value) values ('lesson_room_open_before_min', $1), ('lesson_room_close_after_min', $2)
+       on conflict (key) do update set value = excluded.value`,
+      [JSON.stringify(before), JSON.stringify(after)],
+    );
+
+  async function booked(mode: 'online' | 'offline' = 'online') {
+    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode, startsAt: inMin(60 * 24) } });
+    const id = (await w.json(res)).order.id as string;
+    await w.call('POST', `/orders/${id}/lesson/confirm`, E);
+    const p = (await w.json(await w.call('POST', '/payments/prepare', B, { orderId: id }))).payment;
+    await w.call('POST', '/payments/confirm', B, { paymentKey: `pk_${id}`, orderId: p.providerOrderId, amount: p.amountKrw });
+    return id;
+  }
+  const startIn = (id: string, min: number) =>
+    w.db.query(`update lesson_bookings set starts_at = now() + make_interval(mins => $2) where order_id = $1`, [id, min]);
+  const join = (id: string, uid: string) => w.call('POST', `/orders/${id}/lesson/room`, uid);
+
+  it('예약 레슨 상세에 입장 가능 시간(정책값 예: 10분 전 ~ 끝나고 30분)', async () => {
+    const id = await booked();
+    const o = (await w.json(await w.call('GET', `/orders/${id}`, B))).order;
+    expect(o.status).toBe('scheduled');
+    const start = Date.parse(o.lesson.startsAt);
+    expect(Date.parse(o.lesson.room.opensAt)).toBe(start - 10 * 60_000);
+    expect(Date.parse(o.lesson.room.closesAt)).toBe(start + 90 * 60_000);
+    const off = await booked('offline');
+    expect((await w.json(await w.call('GET', `/orders/${off}`, B))).order.lesson.room).toBeNull();
+  });
+
+  it('입장 시간 안이면 수강생 · 선생님 모두 같은 방 토큰을 받는다', async () => {
+    const id = await booked();
+    await startIn(id, 5);
+    const a = await w.json(await join(id, B));
+    const b = await w.json(await join(id, E));
+    expect(a.url).toBe(LK.url);
+    expect(a.room).toBe(`lesson-${id}`);
+    expect(b.room).toBe(a.room);
+    const ta = decode(a.token);
+    expect(ta.valid).toBe(true);
+    expect(ta.header.alg).toBe('HS256');
+    expect(ta.payload).toMatchObject({ iss: LK.apiKey, sub: a.identity, video: { room: a.room, roomJoin: true, canPublish: true } });
+    expect(ta.payload.video.roomRecord).toBeUndefined();
+    expect(ta.payload.exp).toBeGreaterThan(ta.payload.nbf);
+    expect(decode(b.token).payload.sub).not.toBe(ta.payload.sub);
+  });
+
+  it('남의 주문 · 이른 입장 · 지난 레슨 · 오프라인 · 결제 전은 막는다', async () => {
+    const id = await booked();
+    expect((await join(id, OTHER)).status).toBe(404);
+    expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_not_open');
+    await startIn(id, -120);
+    expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_closed');
+
+    const off = await booked('offline');
+    await startIn(off, 0);
+    expect((await w.json(await join(off, B))).error.code).toBe('lesson.not_online');
+
+    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60) } });
+    const unpaid = (await w.json(res)).order.id as string;
+    await startIn(unpaid, 0);
+    expect((await w.json(await join(unpaid, B))).error.code).toBe('lesson.room_closed');
+  });
+
+  it('레슨을 완료하면 더 들어갈 수 없다 · 정책값을 지우면 결제 완료 동안 언제든', async () => {
+    const id = await booked();
+    await w.db.query(`delete from app_settings where key in ('lesson_room_open_before_min', 'lesson_room_close_after_min')`);
+    expect((await join(id, B)).status).toBe(200);
+    await startIn(id, -61);
+    await w.call('POST', `/orders/${id}/lesson/complete`, E);
+    expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_closed');
+  });
+
+  it('LiveKit 키가 없으면 503 준비 중', async () => {
+    await setup(null);
+    const id = await booked();
+    await startIn(id, 0);
+    expect((await w.json(await join(id, B))).error.code).toBe('video.unavailable');
+  });
+});

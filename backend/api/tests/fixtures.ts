@@ -8,6 +8,7 @@ import type { PaymentDeps } from '../src/modules/payments/service.js';
 import { TossError } from '../src/modules/payments/toss.js';
 import type { TossClient, TossPayment } from '../src/modules/payments/toss.js';
 import { freshDb } from './helpers.js';
+import type { LiveKitConfig } from '../src/modules/video/livekit.js';
 
 export const fakeVerify: VerifyIdToken = async (token) => {
   const m = /^ok:(.+)$/.exec(token);
@@ -29,10 +30,10 @@ export type World = Awaited<ReturnType<typeof makeWorld>>;
  * 승인된 전문가 · 판매 중인 서비스(유형별) · 관리자가 있는 앱.
  * 주문은 결제가 아직 없어서 상태 전이표를 직접 거쳐 제출 대기로 옮긴다.
  */
-export async function makeWorld(opts: { limits?: boolean; payments?: PaymentDeps; jobsToken?: string; push?: PushSender } = {}) {
+export async function makeWorld(opts: { limits?: boolean; payments?: PaymentDeps; jobsToken?: string; push?: PushSender; liveKit?: LiveKitConfig } = {}) {
   const db: PGlite = await freshDb();
   const storage = createMemoryStorage();
-  const app = createApp({ verifyIdToken: fakeVerify, db, storage, payments: opts.payments, jobsToken: opts.jobsToken, push: opts.push });
+  const app = createApp({ verifyIdToken: fakeVerify, db, storage, payments: opts.payments, jobsToken: opts.jobsToken, push: opts.push, liveKit: opts.liveKit });
   if (opts.limits !== false) {
     await db.query(`insert into app_settings (key, value) values ('upload_limits', $1)`, [
       JSON.stringify(TEST_UPLOAD_LIMITS),

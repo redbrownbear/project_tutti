@@ -19,6 +19,8 @@ export const POLICY_KEYS = {
   feedback_headline_max_chars: { label: '한줄평 최대 글자 수', schema: posInt },
   lesson_response_hours: { label: '레슨 답변 기한(시간)', schema: pos },
   lesson_free_cancel_hours: { label: '레슨 무료 취소(시작 몇 시간 전까지)', schema: pos },
+  lesson_room_open_before_min: { label: '화상 레슨 입장(시작 몇 분 전부터)', schema: posInt },
+  lesson_room_close_after_min: { label: '화상 레슨 입장 마감(끝나고 몇 분까지)', schema: posInt },
   note_price_range: {
     label: '코멘트 노트 가격 범위(원)',
     schema: z

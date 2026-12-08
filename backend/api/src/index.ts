@@ -39,6 +39,12 @@ const tossSecret = env('TOSS_SECRET_KEY');
 const tossClientKey = env('TOSS_CLIENT_KEY');
 const payments = tossSecret && tossClientKey ? { toss: createTossClient(tossSecret), clientKey: tossClientKey } : undefined;
 
+// LiveKit Cloud(화상 레슨). 비어 있으면 입장 API만 503 '준비 중'. 비밀은 Secret Manager에서
+const lkUrl = env('LIVEKIT_URL');
+const lkKey = env('LIVEKIT_API_KEY');
+const lkSecret = env('LIVEKIT_API_SECRET');
+const liveKit = lkUrl && lkKey && lkSecret ? { url: lkUrl, apiKey: lkKey, apiSecret: lkSecret } : undefined;
+
 // 개발 환경은 시작할 때 아직 적용하지 않은 마이그레이션을 적용한다(파일마다 트랜잭션 하나).
 if (process.env.MIGRATE_ON_START === '1') {
   const applied = await applyMigrations(db, await loadMigrations());
@@ -50,6 +56,7 @@ const app = createApp({
   db,
   socialLogin,
   payments,
+  liveKit,
   // 웹 푸시를 눌렀을 때 열 주소의 앞부분
   push: createFcmSender(projectId, env('WEB_BASE_URL') ?? 'https://lesson-link.co/'),
   jobsToken: env('JOBS_TOKEN'),

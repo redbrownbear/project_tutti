@@ -3,6 +3,8 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
 import { transitionOrder } from './orderStates.js';
+import { lessonRoomWindow } from '../video/service.js';
+import type { RoomWindow } from '../video/service.js';
 
 /** 1:1 레슨 예약. 주문 하나에 하나. */
 export type LessonBooking = {
@@ -15,6 +17,8 @@ export type LessonBooking = {
   confirmedAt: string | null;
   rejectReason: string | null;
   completedAt: string | null;
+  /** 화상 레슨 입장 가능 시간(온라인만). 입장은 POST /orders/:id/lesson/room */
+  room: RoomWindow | null;
 };
 
 export async function readLessonBooking(db: SqlExecutor, orderId: string): Promise<LessonBooking | null> {
@@ -47,6 +51,7 @@ export async function readLessonBooking(db: SqlExecutor, orderId: string): Promi
     confirmedAt: r.confirmed_at,
     rejectReason: r.reject_reason,
     completedAt: r.completed_at,
+    room: r.mode === 'online' ? await lessonRoomWindow(db, r.starts_at, r.duration_min) : null,
   };
 }
 
