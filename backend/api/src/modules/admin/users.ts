@@ -4,7 +4,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { BadRequest, fail, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
 import type { ExpertStatus } from '../experts/service.js';
@@ -220,22 +220,20 @@ export function registerAdminUserRoutes(app: App, deps: AppDeps) {
   });
 
   app.get('/admin/users/:id', async (c) => {
-    const id = c.req.param('id');
-    const user = UUID.test(id) ? await getUserForAdmin(deps.db, id) : null;
+    const id = idParam(c, '회원이 없어요.');
+    const user = await getUserForAdmin(deps.db, id);
     if (!user) return fail(c, 404, 'not_found', '회원이 없어요.');
     return c.json({ user });
   });
 
   app.post('/admin/users/:id/suspend', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '회원이 없어요.');
+    const id = idParam(c, '회원이 없어요.');
     const { reason } = await readBody(c, suspendBody);
     return c.json({ user: await setUserStatus(deps.db, c.get('user').id, id, 'suspended', reason) });
   });
 
   app.post('/admin/users/:id/activate', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '회원이 없어요.');
+    const id = idParam(c, '회원이 없어요.');
     const { reason } = await readBody(c, activateBody);
     return c.json({ user: await setUserStatus(deps.db, c.get('user').id, id, 'active', reason) });
   });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
-import { fail, readBody, UUID } from '../../lib/http.js';
+import { fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import { createSubmission, getSubmissionFor, listSubmissionsFor } from './service.js';
 
@@ -17,22 +17,21 @@ export function registerSubmissionRoutes(app: App, deps: AppDeps) {
   app.use('/submissions/*', requireUser(deps));
 
   app.post('/orders/:id/submissions', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+    const id = idParam(c, '주문이 없어요.');
     const input = await readBody(c, createBody);
     return c.json({ submission: await createSubmission(deps.db, c.get('user').id, id, input) }, 201);
   });
 
   app.get('/orders/:id/submissions', async (c) => {
-    const id = c.req.param('id');
-    const submissions = UUID.test(id) ? await listSubmissionsFor(deps.db, c.get('user').id, id) : null;
+    const id = idParam(c, '주문이 없어요.');
+    const submissions = await listSubmissionsFor(deps.db, c.get('user').id, id);
     if (!submissions) return fail(c, 404, 'not_found', '주문이 없어요.');
     return c.json({ submissions });
   });
 
   app.get('/submissions/:id', async (c) => {
-    const id = c.req.param('id');
-    const submission = UUID.test(id) ? await getSubmissionFor(deps.db, c.get('user').id, id) : null;
+    const id = idParam(c, '제출물이 없어요.');
+    const submission = await getSubmissionFor(deps.db, c.get('user').id, id);
     if (!submission) return fail(c, 404, 'not_found', '제출물이 없어요.');
     return c.json({ submission });
   });

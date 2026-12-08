@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
-import { BadRequest, fail, readBody, UUID } from '../../lib/http.js';
+import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import {
   createFeePolicy,
@@ -31,8 +31,8 @@ export function registerSettlementRoutes(app: App, deps: AppDeps) {
   app.get('/settlements', async (c) => c.json(await listMySettlements(deps.db, c.get('user').id)));
 
   app.get('/settlements/:id', async (c) => {
-    const id = c.req.param('id');
-    const st = UUID.test(id) ? await getMySettlement(deps.db, c.get('user').id, id) : null;
+    const id = idParam(c, '정산이 없어요.');
+    const st = await getMySettlement(deps.db, c.get('user').id, id);
     if (!st) return fail(c, 404, 'not_found', '정산이 없어요.');
     return c.json({ settlement: st });
   });
@@ -47,8 +47,7 @@ export function registerAdminSettlementRoutes(app: App, deps: AppDeps) {
   });
 
   app.post('/admin/settlements/:id/mark-paid', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '정산이 없어요.');
+    const id = idParam(c, '정산이 없어요.');
     const { note } = await readBody(c, paidBody);
     return c.json({ settlement: await markSettlementPaid(deps.db, c.get('user').id, id, note) });
   });

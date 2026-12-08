@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
-import { BadRequest, fail, readBody, UUID } from '../../lib/http.js';
+import { BadRequest, idParam, readBody } from '../../lib/http.js';
 import { requireAdmin, requireUser } from '../auth/middleware.js';
 import { registerAdminNoteRoutes } from '../notes/routes.js';
 import { registerAdminSettingRoutes } from '../settings/admin.js';
@@ -32,15 +32,13 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
   });
 
   app.post('/admin/experts/:id/approve', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
+    const id = idParam(c, '전문가 프로필이 없어요.');
     const { note } = await readBody(c, approveBody);
     return c.json(await reviewExpert(deps.db, c.get('user').id, id, { approve: true, note }));
   });
 
   app.post('/admin/experts/:id/reject', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
+    const id = idParam(c, '전문가 프로필이 없어요.');
     const { reason } = await readBody(c, rejectBody);
     return c.json(await reviewExpert(deps.db, c.get('user').id, id, { approve: false, reason }));
   });

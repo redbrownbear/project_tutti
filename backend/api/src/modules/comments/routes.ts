@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
-import { fail, readBody, UUID } from '../../lib/http.js';
+import { fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import { createComment, deleteComment, listComments, updateComment } from './service.js';
 
@@ -40,29 +40,26 @@ export function registerCommentRoutes(app: App, deps: AppDeps) {
   app.use('/comments/*', requireUser(deps));
 
   app.post('/submissions/:id/comments', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '제출물이 없어요.');
+    const id = idParam(c, '제출물이 없어요.');
     const input = await readBody(c, createBody);
     return c.json({ comment: await createComment(deps.db, c.get('user').id, id, input) }, 201);
   });
 
   app.get('/submissions/:id/comments', async (c) => {
-    const id = c.req.param('id');
-    const comments = UUID.test(id) ? await listComments(deps.db, c.get('user').id, id) : null;
+    const id = idParam(c, '제출물이 없어요.');
+    const comments = await listComments(deps.db, c.get('user').id, id);
     if (!comments) return fail(c, 404, 'not_found', '제출물이 없어요.');
     return c.json({ comments });
   });
 
   app.patch('/comments/:id', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '피드백이 없어요.');
+    const id = idParam(c, '피드백이 없어요.');
     const patch = await readBody(c, patchBody);
     return c.json({ comment: await updateComment(deps.db, c.get('user').id, id, patch) });
   });
 
   app.delete('/comments/:id', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '피드백이 없어요.');
+    const id = idParam(c, '피드백이 없어요.');
     await deleteComment(deps.db, c.get('user').id, id);
     return c.body(null, 204);
   });

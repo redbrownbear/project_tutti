@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { z } from 'zod';
+import { ApiError } from './errors.js';
 import { decodeCursor } from './pagination.js';
 import type { Cursor } from './pagination.js';
 
@@ -12,6 +13,13 @@ export class BadRequest extends Error {}
 
 export function fail(c: Context, status: ContentfulStatusCode, code: string, message: string) {
   return c.json({ error: { code, message } }, status);
+}
+
+/** 경로의 id. UUID 모양이 아니면 없는 것과 똑같이 404를 던진다. */
+export function idParam(c: Context, notFoundMessage: string, name = 'id'): string {
+  const v = c.req.param(name);
+  if (!v || !UUID.test(v)) throw new ApiError(404, 'not_found', notFoundMessage);
+  return v;
 }
 
 export function parseLimit(raw: string | undefined): number {

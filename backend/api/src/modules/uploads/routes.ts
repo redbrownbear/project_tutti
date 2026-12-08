@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
-import { fail, readBody, UUID } from '../../lib/http.js';
+import { idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import { completeUpload, mediaAccess, presignUpload, UPLOAD_PURPOSES } from './service.js';
 
@@ -39,8 +39,7 @@ export function registerUploadRoutes(app: App, deps: AppDeps) {
   });
 
   app.get('/media/:id/access', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '파일이 없어요.');
+    const id = idParam(c, '파일이 없어요.');
     return c.json(await mediaAccess(deps.db, deps.storage, c.get('user').id, id));
   });
 }

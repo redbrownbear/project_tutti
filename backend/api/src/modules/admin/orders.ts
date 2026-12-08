@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
-import { BadRequest, fail, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
 import { readFeedback } from '../orders/feedback.js';
@@ -296,16 +296,15 @@ export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
   });
 
   app.get('/admin/orders/:id', async (c) => {
-    const id = c.req.param('id');
-    const order = UUID.test(id) ? await getOrderForAdmin(deps.db, id) : null;
+    const id = idParam(c, '주문이 없어요.');
+    const order = await getOrderForAdmin(deps.db, id);
     if (!order) return fail(c, 404, 'not_found', '주문이 없어요.');
     return c.json({ order });
   });
 
   // 관리자 환불: 상태 전이표가 허용하는 상태에서만(결제 뒤 ~ 확정 뒤). 결제사 취소가 실패하면 환불 대기로 남는다.
   app.post('/admin/orders/:id/refund', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+    const id = idParam(c, '주문이 없어요.');
     const { reason } = await readBody(c, refundBody);
     const adminId = c.get('user').id;
     const status = await refundOrder(deps.db, deps.payments?.toss, id, { actor: 'admin', userId: adminId, reason }, (tx) =>
@@ -316,8 +315,7 @@ export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
 
   // 환불 대기(결제사 취소 실패 등)를 지금 다시 시도한다
   app.post('/admin/orders/:id/retry-refund', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+    const id = idParam(c, '주문이 없어요.');
     const order = await getOrderRow(deps.db, id);
     if (!order) return fail(c, 404, 'not_found', '주문이 없어요.');
     if (order.status !== 'refund_requested') return fail(c, 409, 'order.not_refund_requested', '환불 대기 주문이 아니에요.');

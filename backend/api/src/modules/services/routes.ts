@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
-import { fail, readBody, UUID } from '../../lib/http.js';
+import { fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import { createService, listOwnServices, listPublicServices, updateService } from './service.js';
 
@@ -52,16 +52,15 @@ export function registerServiceRoutes(app: App, deps: AppDeps) {
   });
 
   app.patch('/expert-services/:id', async (c) => {
-    const id = c.req.param('id');
-    if (!UUID.test(id)) return fail(c, 404, 'not_found', '서비스가 없어요.');
+    const id = idParam(c, '서비스가 없어요.');
     const input = await readBody(c, updateServiceBody);
     return c.json({ service: await updateService(deps.db, c.get('user').id, id, input) });
   });
 
   // 승인된 전문가의 판매 중인 서비스 — 로그인 없이 볼 수 있다
   app.get('/experts/:id/services', async (c) => {
-    const id = c.req.param('id');
-    const services = UUID.test(id) ? await listPublicServices(deps.db, id) : null;
+    const id = idParam(c, '찾을 수 없어요.');
+    const services = await listPublicServices(deps.db, id);
     if (!services) return fail(c, 404, 'not_found', '찾을 수 없어요.');
     return c.json({ services });
   });
