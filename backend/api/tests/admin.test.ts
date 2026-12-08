@@ -37,7 +37,7 @@ async function pendingExpert(uid: string): Promise<string> {
 beforeAll(async () => {
   db = await freshDb();
   app = createApp({ verifyIdToken: fakeVerify, db });
-  vocalId = (await db.query<{ id: string }>(`select id from categories where slug = 'music-vocal'`)).rows[0]!.id;
+  vocalId = (await db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
   // 첫 관리자는 DB에서 직접 지정한다(관리자를 만드는 API는 두지 않는다)
   adminId = (await json<{ id: string }>(await call('GET', '/auth/me', 'admin-1'))).id;
   await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
@@ -70,7 +70,7 @@ describe('expert review', () => {
     expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b));
     expect(experts.find((e) => e.id === a)).toMatchObject({
       email: 'rv-a@example.com',
-      categories: [{ slug: 'music-vocal' }],
+      categories: [{ slug: 'music-voice' }],
     });
     const drafts = await json<{ experts: { id: string }[] }>(await call('GET', '/admin/experts?status=draft', 'admin-1'));
     expect(drafts.experts.length).toBeGreaterThan(0);

@@ -65,7 +65,7 @@ describe('my expert profile', () => {
       displayName: '김보컬',
       headline: '10년 차 보컬 트레이너',
       bio: '발성부터 봐 드려요',
-      categoryIds: [cat['music-vocal'], cat['speech-vocalization']],
+      categoryIds: [cat['music-voice'], cat['acting-speech']],
     });
     expect(res.status).toBe(201);
     const { profile } = await json<{ profile: Record<string, unknown> }>(res);
@@ -74,8 +74,8 @@ describe('my expert profile', () => {
       headline: '10년 차 보컬 트레이너',
       status: 'draft',
       categories: [
-        { slug: 'music-vocal', name: '보컬' },
-        { slug: 'speech-vocalization', name: '발성' },
+        { slug: 'music-voice', name: '성악' },
+        { slug: 'acting-speech', name: '발성 · 화술' },
       ],
     });
     const again = await call('GET', '/experts/profile', 'e-create');
@@ -118,17 +118,17 @@ describe('my expert profile', () => {
     await call('POST', '/experts/profile', 'e-patch', {
       headline: '처음',
       bio: '소개 글',
-      categoryIds: [cat['music-vocal']],
+      categoryIds: [cat['music-voice']],
     });
     const res = await call('PATCH', '/experts/profile', 'e-patch', {
       headline: '바뀐 소개',
-      categoryIds: [cat['fitness-yoga'], cat['fitness-yoga']],
+      categoryIds: [cat['dance-ballet'], cat['dance-ballet']],
     });
     expect(res.status).toBe(200);
     expect((await json<{ profile: unknown }>(res)).profile).toMatchObject({
       headline: '바뀐 소개',
       bio: '소개 글',
-      categories: [{ slug: 'fitness-yoga' }],
+      categories: [{ slug: 'dance-ballet' }],
     });
   });
 
@@ -145,7 +145,7 @@ describe('my expert profile', () => {
     });
 
     it('moves draft to pending, then blocks edits and resubmits', async () => {
-      await call('POST', '/experts/profile', 'e-sub', { headline: '소개', categoryIds: [cat['hobby-drawing']] });
+      await call('POST', '/experts/profile', 'e-sub', { headline: '소개', categoryIds: [cat['dance-kpop']] });
       const res = await call('POST', '/experts/profile/submit', 'e-sub');
       expect(res.status).toBe(200);
       expect((await json<{ profile: { status: string } }>(res)).profile.status).toBe('pending');
@@ -157,7 +157,7 @@ describe('my expert profile', () => {
     });
 
     it('a rejected profile can be fixed and resubmitted', async () => {
-      await call('POST', '/experts/profile', 'e-rej', { headline: '소개', categoryIds: [cat['hobby-photo']] });
+      await call('POST', '/experts/profile', 'e-rej', { headline: '소개', categoryIds: [cat['dance-jazz']] });
       await db.query(
         `update expert_profiles p set status = 'rejected', review_note = '경력 증빙 필요'
            from users u where u.id = p.user_id and u.firebase_uid = 'e-rej'`,
@@ -185,17 +185,17 @@ describe('public experts', () => {
   let pendingId: string;
 
   beforeAll(async () => {
-    golfA = await approvedExpert('p-golf-a', ['fitness-golf'], '골프A');
-    golfB = await approvedExpert('p-golf-b', ['fitness-golf', 'speech-speaking'], '골프B');
-    yoga = await approvedExpert('p-yoga', ['fitness-yoga'], '요가');
+    golfA = await approvedExpert('p-golf-a', ['sports-golf'], '골프A');
+    golfB = await approvedExpert('p-golf-b', ['sports-golf', 'ceo-presentation'], '골프B');
+    yoga = await approvedExpert('p-yoga', ['sports-taekwondo'], '요가');
     const pending = await call('POST', '/experts/profile', 'p-pending', {
       headline: '대기',
-      categoryIds: [cat['fitness-golf']],
+      categoryIds: [cat['sports-golf']],
     });
     pendingId = (await json<{ profile: { id: string } }>(pending)).profile.id;
     await call('POST', '/experts/profile/submit', 'p-pending');
     // 승인됐지만 계정이 정지된 전문가는 보이지 않아야 한다
-    const banned = await approvedExpert('p-banned', ['fitness-golf'], '정지');
+    const banned = await approvedExpert('p-banned', ['sports-golf'], '정지');
     await db.query(`update users set status = 'suspended' where id = $1`, [banned]);
   });
 
@@ -216,12 +216,12 @@ describe('public experts', () => {
 
   it('filters by a sub category or its parent, approved and active only', async () => {
     const bySub = await json<{ experts: { id: string }[] }>(
-      await call('GET', `/experts?categoryId=${cat['fitness-golf']}`),
+      await call('GET', `/experts?categoryId=${cat['sports-golf']}`),
     );
     expect(bySub.experts.map((e) => e.id).sort()).toEqual([golfA, golfB].sort());
 
     const byParent = await json<{ experts: { id: string }[] }>(
-      await call('GET', `/experts?categoryId=${cat['fitness']}`),
+      await call('GET', `/experts?categoryId=${cat['sports']}`),
     );
     expect(byParent.experts.map((e) => e.id).sort()).toEqual([golfA, golfB, yoga].sort());
   });
@@ -231,7 +231,7 @@ describe('public experts', () => {
     let cursor: string | null = null;
     let pages = 0;
     do {
-      const q: string = `/experts?categoryId=${cat['fitness']}&limit=2${cursor ? `&cursor=${cursor}` : ''}`;
+      const q: string = `/experts?categoryId=${cat['sports']}&limit=2${cursor ? `&cursor=${cursor}` : ''}`;
       const page: { experts: { id: string }[]; nextCursor: string | null } = await json(await call('GET', q));
       seen.push(...page.experts.map((e) => e.id));
       cursor = page.nextCursor;

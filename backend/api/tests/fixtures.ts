@@ -50,8 +50,8 @@ export async function makeWorld(opts: { limits?: boolean } = {}) {
 
   const cat = async (slug: string) =>
     (await db.query<{ id: string }>('select id from categories where slug = $1', [slug])).rows[0]!.id;
-  const vocal = await cat('music-vocal');
-  const comic = await cat('webtoon-storyboard'); // 이미지 · 문서
+  const vocal = await cat('music-voice');
+  const comic = await cat('music-piano'); // 이미지 · 문서
   const adminId = await userId('w-admin');
   await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
   const profile = await json<{ profile: { id: string } }>(

@@ -45,7 +45,7 @@ async function newOrder(uid: string, sid = serviceId): Promise<OrderJson> {
 beforeAll(async () => {
   db = await freshDb();
   app = createApp({ verifyIdToken: fakeVerify, db });
-  const vocal = (await db.query<{ id: string }>(`select id from categories where slug = 'music-vocal'`)).rows[0]!.id;
+  const vocal = (await db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
   const adminId = (await json<{ id: string }>(await call('GET', '/auth/me', 'ord-admin'))).id;
   await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
   const profile = await json<{ profile: { id: string } }>(
@@ -106,7 +106,7 @@ describe('creating orders', () => {
   it('404 for paused, unknown or malformed services', async () => {
     const paused = await json<{ service: { id: string } }>(
       await call('POST', '/expert-services', 'ord-expert', {
-        categoryId: (await db.query<{ id: string }>(`select id from categories where slug = 'music-vocal'`)).rows[0]!.id,
+        categoryId: (await db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id,
         title: '쉬는 서비스',
         mediaType: 'audio',
         priceKrw: 10000,

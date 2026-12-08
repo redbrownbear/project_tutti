@@ -36,7 +36,7 @@ async function approvedExpert(uid: string, slugs: string[]): Promise<string> {
 }
 
 const vocalService = () => ({
-  categoryId: cat['music-vocal'],
+  categoryId: cat['music-voice'],
   title: '보컬 1곡 피드백',
   description: '구간별로 짚어 드려요',
   mediaType: 'audio',
@@ -51,7 +51,7 @@ beforeAll(async () => {
   }
   const adminId = (await json<{ id: string }>(await call('GET', '/auth/me', 'svc-admin'))).id;
   await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
-  expertId = await approvedExpert('svc-expert', ['music-vocal', 'hobby-drawing']);
+  expertId = await approvedExpert('svc-expert', ['music-voice', 'dance-kpop']);
 });
 
 describe('registering services', () => {
@@ -65,7 +65,7 @@ describe('registering services', () => {
     const { service } = await json<{ service: Record<string, unknown> }>(res);
     expect(service).toMatchObject({
       expertId,
-      category: { slug: 'music-vocal', name: '보컬' },
+      category: { slug: 'music-voice', name: '성악' },
       title: '보컬 1곡 피드백',
       mediaType: 'audio',
       priceKrw: 30000,
@@ -74,7 +74,7 @@ describe('registering services', () => {
   });
 
   it('403 for someone who is not an approved expert', async () => {
-    await call('POST', '/experts/profile', 'svc-draft', { headline: 'x', categoryIds: [cat['music-vocal']] });
+    await call('POST', '/experts/profile', 'svc-draft', { headline: 'x', categoryIds: [cat['music-voice']] });
     for (const uid of ['svc-nobody', 'svc-draft']) {
       const res = await call('POST', '/expert-services', uid, vocalService());
       expect(res.status, uid).toBe(403);
@@ -83,11 +83,11 @@ describe('registering services', () => {
   });
 
   it('400 outside my categories or for a media type the category does not take', async () => {
-    const other = await call('POST', '/expert-services', 'svc-expert', { ...vocalService(), categoryId: cat['fitness-golf'] });
+    const other = await call('POST', '/expert-services', 'svc-expert', { ...vocalService(), categoryId: cat['sports-golf'] });
     expect(other.status).toBe(400);
     const wrongType = await call('POST', '/expert-services', 'svc-expert', {
       ...vocalService(),
-      categoryId: cat['hobby-drawing'],
+      categoryId: cat['dance-kpop'],
       mediaType: 'audio',
     });
     expect(wrongType.status).toBe(400);
@@ -132,7 +132,7 @@ describe('updating and listing services', () => {
   });
 
   it("someone else's service looks like it does not exist", async () => {
-    await approvedExpert('svc-other', ['music-vocal']);
+    await approvedExpert('svc-other', ['music-voice']);
     for (const uid of ['svc-other', 'svc-nobody']) {
       expect((await call('PATCH', `/expert-services/${serviceId}`, uid, { priceKrw: 1 })).status, uid).toBe(404);
     }
@@ -177,5 +177,24 @@ describe('updating and listing services', () => {
     )).profile.id;
     expect((await call('GET', `/experts/${draft}/services`)).status).toBe(404);
     expect((await call('GET', '/experts/nope/services')).status).toBe(404);
+  });
+});
+
+describe('open categories (오픈 예정 분야)', () => {
+  it('lists closed fields with isOpen=false and refuses services there', async () => {
+    const { categories } = await json<{ categories: { slug: string; isOpen: boolean }[] }>(await call('GET', '/categories'));
+    expect(categories.find((c) => c.slug === 'music')?.isOpen).toBe(true);
+    expect(categories.find((c) => c.slug === 'music-piano')?.isOpen).toBe(true);
+    expect(categories.find((c) => c.slug === 'dance')?.isOpen).toBe(false);
+    expect(categories.find((c) => c.slug === 'dance-ballet')?.isOpen).toBe(false);
+
+    await approvedExpert('svc-dancer', ['dance-ballet']);
+    const res = await call('POST', '/expert-services', 'svc-dancer', {
+      categoryId: cat['dance-ballet'],
+      title: '발레 바리에이션 피드백',
+      mediaType: 'video',
+      priceKrw: 50000,
+    });
+    expect(res.status).toBe(400);
   });
 });

@@ -97,7 +97,7 @@ export async function createService(
     const category = (
       await tx.query<{ media_types: string[] }>(
         `select c.media_types from expert_categories ec join categories c on c.id = ec.category_id
-          where ec.expert_id = $1 and c.id = $2 and c.is_active`,
+          where ec.expert_id = $1 and c.id = $2 and c.is_active and c.is_open`,
         [expertId, input.categoryId],
       )
     ).rows[0];
