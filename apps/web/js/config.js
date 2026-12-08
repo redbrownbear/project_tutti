@@ -7,8 +7,6 @@ window.APP_CONFIG = {
     projectId: "project-masters-dev",
     appId: "1:280254626815:web:00638bc8919bc96d4f05ca",
     messagingSenderId: "280254626815",
-    // 웹 푸시 키(공개 값): Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서. 비어 있으면 푸시를 켜지 않는다
-    vapidKey: "BNGzbmVUKqdC4VuRDmXztEgYpt4GPvx9_NM7tSrrPHfhaC6V_ZAVoj9nxvYbP_9D1ftmqmEo7lia5RobWuPH8Bo",
   },
   apiBaseUrl: "https://lessonnote-api-280254626815.asia-northeast3.run.app",
 };
