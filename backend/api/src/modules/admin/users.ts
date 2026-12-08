@@ -1,0 +1,242 @@
+// 관리자 회원 메뉴 — 검색 · 상세 · 이용 정지 / 해제.
+import { z } from 'zod';
+import type { App, AppDeps } from '../../lib/context.js';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { ApiError } from '../../lib/errors.js';
+import { BadRequest, fail, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { encodeCursor } from '../../lib/pagination.js';
+import type { Cursor } from '../../lib/pagination.js';
+import type { ExpertStatus } from '../experts/service.js';
+import type { OrderStatus } from '../orders/orderStates.js';
+import type { Role } from '../users/service.js';
+import { audit } from './service.js';
+
+const ROLES = ['user', 'expert', 'admin'] as const;
+const USER_STATUSES = ['active', 'suspended', 'deleted'] as const;
+type UserStatus = (typeof USER_STATUSES)[number];
+
+export type AdminUser = {
+  id: string;
+  email: string | null;
+  displayName: string | null;
+  /** 로그인 방법: kakao · naver · google 등(Firebase uid 앞부분으로 판단) */
+  provider: string;
+  status: UserStatus;
+  roles: Role[];
+  expertStatus: ExpertStatus | null;
+  buyerOrders: number;
+  createdAt: string;
+};
+
+export type AdminUserDetail = AdminUser & {
+  deletedAt: string | null;
+  recentOrders: {
+    id: string;
+    as: 'buyer' | 'expert';
+    title: string;
+    amountKrw: number;
+    status: OrderStatus;
+    createdAt: string;
+  }[];
+  /** 이용 정지 · 해제 기록(최신 먼저) */
+  statusLog: { action: string; reason: string | null; at: string }[];
+};
+
+type UserRow = {
+  id: string;
+  firebase_uid: string;
+  email: string | null;
+  display_name: string | null;
+  status: UserStatus;
+  roles: Role[];
+  expert_status: ExpertStatus | null;
+  buyer_orders: string | number;
+  created_at: string;
+  deleted_at: string | null;
+};
+
+const SELECT = `
+  select u.id, u.firebase_uid, u.email, u.display_name, u.status, u.created_at::text, u.deleted_at::text,
+         coalesce((select array_agg(r.role order by r.role) from user_roles r where r.user_id = u.id), '{}') as roles,
+         (select p.status from expert_profiles p where p.user_id = u.id) as expert_status,
+         (select count(*) from orders o where o.buyer_id = u.id) as buyer_orders
+    from users u`;
+
+function providerOf(uid: string): string {
+  const m = /^(kakao|naver):/.exec(uid);
+  return m?.[1] ?? 'firebase';
+}
+
+function toUser(r: UserRow): AdminUser {
+  return {
+    id: r.id,
+    email: r.email,
+    displayName: r.display_name,
+    provider: providerOf(r.firebase_uid),
+    status: r.status,
+    roles: r.roles,
+    expertStatus: r.expert_status,
+    buyerOrders: Number(r.buyer_orders),
+    createdAt: r.created_at,
+  };
+}
+
+export async function listUsersForAdmin(
+  db: SqlExecutor,
+  opts: { q?: string | undefined; role?: Role | undefined; status?: UserStatus | undefined; limit: number; cursor?: Cursor | undefined },
+): Promise<{ users: AdminUser[]; nextCursor: string | null }> {
+  const params: unknown[] = [opts.limit + 1];
+  const where: string[] = [];
+  if (opts.q) {
+    if (UUID.test(opts.q)) {
+      params.push(opts.q);
+      where.push(`u.id = $${params.length}::uuid`);
+    } else {
+      params.push(`%${opts.q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
+      where.push(`(u.email ilike $${params.length} or u.display_name ilike $${params.length})`);
+    }
+  }
+  if (opts.role) {
+    params.push(opts.role);
+    where.push(`exists (select 1 from user_roles r where r.user_id = u.id and r.role = $${params.length})`);
+  }
+  if (opts.status) {
+    params.push(opts.status);
+    where.push(`u.status = $${params.length}`);
+  }
+  if (opts.cursor) {
+    params.push(opts.cursor.createdAt, opts.cursor.id);
+    where.push(`(u.created_at, u.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
+  }
+  const { rows } = await db.query<UserRow>(
+    `${SELECT} ${where.length ? `where ${where.join(' and ')}` : ''} order by u.created_at desc, u.id desc limit $1`,
+    params,
+  );
+  const page = rows.slice(0, opts.limit).map(toUser);
+  const last = page[page.length - 1];
+  return {
+    users: page,
+    nextCursor: rows.length > opts.limit && last ? encodeCursor({ createdAt: last.createdAt, id: last.id }) : null,
+  };
+}
+
+export async function getUserForAdmin(db: SqlExecutor, id: string): Promise<AdminUserDetail | null> {
+  const row = (await db.query<UserRow>(`${SELECT} where u.id = $1`, [id])).rows[0];
+  if (!row) return null;
+  const orders = await db.query<{
+    id: string;
+    buyer_id: string;
+    title: string | null;
+    amount_krw: string | number;
+    status: OrderStatus;
+    created_at: string;
+  }>(
+    `select id, buyer_id, service_snapshot->>'title' as title, amount_krw, status, created_at::text
+       from orders where buyer_id = $1 or expert_id = $1
+      order by created_at desc, id desc limit 20`,
+    [id],
+  );
+  const log = await db.query<{ action: string; reason: string | null; created_at: string }>(
+    `select action, detail->>'reason' as reason, created_at::text
+       from audit_logs where target_type = 'user' and target_id = $1
+      order by id desc limit 20`,
+    [id],
+  );
+  return {
+    ...toUser(row),
+    deletedAt: row.deleted_at,
+    recentOrders: orders.rows.map((o) => ({
+      id: o.id,
+      as: o.buyer_id === id ? 'buyer' : 'expert',
+      title: o.title ?? '',
+      amountKrw: Number(o.amount_krw),
+      status: o.status,
+      createdAt: o.created_at,
+    })),
+    statusLog: log.rows.map((l) => ({ action: l.action, reason: l.reason, at: l.created_at })),
+  };
+}
+
+/**
+ * 이용 정지 · 해제. 정지된 회원은 다음 요청부터 로그인 확인에서 막힌다(auth 미들웨어).
+ * 관리자 계정과 탈퇴한 회원은 바꾸지 않는다(관리자는 DB에서 역할을 먼저 거둔다).
+ */
+export async function setUserStatus(
+  db: Db,
+  adminId: string,
+  userId: string,
+  next: 'active' | 'suspended',
+  reason: string | undefined,
+): Promise<AdminUserDetail> {
+  await db.transaction(async (tx) => {
+    const cur = (
+      await tx.query<{ status: UserStatus; is_admin: boolean }>(
+        `select status, exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'admin') as is_admin
+           from users u where id = $1 for update`,
+        [userId],
+      )
+    ).rows[0];
+    if (!cur) throw new ApiError(404, 'not_found', '회원이 없어요.');
+    if (cur.status === 'deleted') throw new ApiError(409, 'user.deleted', '탈퇴한 회원이에요.');
+    if (cur.is_admin) throw new ApiError(409, 'user.is_admin', '관리자 계정은 정지할 수 없어요.');
+    if (cur.status === next) {
+      throw new ApiError(409, 'user.same_status', next === 'suspended' ? '이미 정지된 회원이에요.' : '정지된 회원이 아니에요.');
+    }
+    await tx.query('update users set status = $2 where id = $1', [userId, next]);
+    await audit(tx, {
+      actorId: adminId,
+      action: next === 'suspended' ? 'user.suspend' : 'user.activate',
+      targetType: 'user',
+      targetId: userId,
+      detail: { from: cur.status, to: next, reason: reason ?? null },
+    });
+  });
+  return (await getUserForAdmin(db, userId))!;
+}
+
+const suspendBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+const activateBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+
+/** /admin/* 미들웨어(관리자 확인) 뒤에서 등록한다. */
+export function registerAdminUserRoutes(app: App, deps: AppDeps) {
+  app.get('/admin/users', async (c) => {
+    const role = c.req.query('role');
+    const status = c.req.query('status');
+    if (role !== undefined && !(ROLES as readonly string[]).includes(role)) throw new BadRequest('role이 올바르지 않아요.');
+    if (status !== undefined && !(USER_STATUSES as readonly string[]).includes(status)) {
+      throw new BadRequest('status가 올바르지 않아요.');
+    }
+    const q = c.req.query('q')?.trim().slice(0, 100);
+    return c.json(
+      await listUsersForAdmin(deps.db, {
+        q: q || undefined,
+        role: role as Role | undefined,
+        status: status as UserStatus | undefined,
+        limit: parseLimit(c.req.query('limit')),
+        cursor: parseCursor(c.req.query('cursor')),
+      }),
+    );
+  });
+
+  app.get('/admin/users/:id', async (c) => {
+    const id = c.req.param('id');
+    const user = UUID.test(id) ? await getUserForAdmin(deps.db, id) : null;
+    if (!user) return fail(c, 404, 'not_found', '회원이 없어요.');
+    return c.json({ user });
+  });
+
+  app.post('/admin/users/:id/suspend', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '회원이 없어요.');
+    const { reason } = await readBody(c, suspendBody);
+    return c.json({ user: await setUserStatus(deps.db, c.get('user').id, id, 'suspended', reason) });
+  });
+
+  app.post('/admin/users/:id/activate', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '회원이 없어요.');
+    const { reason } = await readBody(c, activateBody);
+    return c.json({ user: await setUserStatus(deps.db, c.get('user').id, id, 'active', reason) });
+  });
+}

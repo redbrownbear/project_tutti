@@ -5,7 +5,9 @@ import { requireAdmin, requireUser } from '../auth/middleware.js';
 import { registerAdminNoteRoutes } from '../notes/routes.js';
 import { registerAdminSettingRoutes } from '../settings/admin.js';
 import { registerAdminSettlementRoutes } from '../settlements/routes.js';
+import { registerAdminOrderRoutes } from './orders.js';
 import { listExpertsForReview, reviewExpert } from './service.js';
+import { registerAdminUserRoutes } from './users.js';
 
 const approveBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
 const rejectBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
@@ -43,6 +45,8 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
     return c.json(await reviewExpert(deps.db, c.get('user').id, id, { approve: false, reason }));
   });
 
+  registerAdminUserRoutes(app, deps);
+  registerAdminOrderRoutes(app, deps);
   registerAdminSettlementRoutes(app, deps);
   registerAdminNoteRoutes(app, deps);
   registerAdminSettingRoutes(app, deps);
