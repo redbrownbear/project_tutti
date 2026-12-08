@@ -4,6 +4,7 @@ import { BadRequest, fail, parseCursor, parseLimit, readBody, UUID } from '../..
 import { encodeCursor } from '../../lib/pagination.js';
 import { requireUser } from '../auth/middleware.js';
 import { saveOrderFeedback } from './feedback.js';
+import { completeLesson, confirmLesson, rejectLesson } from './lessons.js';
 import { ORDER_STATUSES } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
 import {
@@ -18,7 +19,20 @@ import {
   startReview,
 } from './service.js';
 
-const createOrderBody = z.object({ serviceId: z.string().regex(UUID) }).strict();
+const createOrderBody = z
+  .object({
+    serviceId: z.string().regex(UUID),
+    // 1:1 레슨만: 방식 · 희망 시각(ISO) · 남길 말
+    lesson: z
+      .object({
+        mode: z.enum(['offline', 'online']),
+        startsAt: z.string().datetime({ offset: true }),
+        note: z.string().trim().max(500).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
 const cancelOrderBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
 const feedbackBody = z
   .object({
@@ -34,8 +48,8 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   app.use('/orders/*', requireUser(deps));
 
   app.post('/orders', async (c) => {
-    const { serviceId } = await readBody(c, createOrderBody);
-    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId) }, 201);
+    const { serviceId, lesson } = await readBody(c, createOrderBody);
+    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId, lesson) }, 201);
   });
 
   app.get('/orders', async (c) => {
@@ -91,6 +105,24 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
     });
   withReason('/orders/:id/revision-request', requestRevision);
   withReason('/orders/:id/report-issue', reportOrderIssue);
+
+  // 1:1 레슨(선생님): 예약 확정 · 거절(사유) · 레슨 완료
+  const lessonStep = (path: string, fn: (db: AppDeps['db'], uid: string, id: string) => Promise<void>) =>
+    app.post(path, async (c) => {
+      const id = c.req.param('id');
+      if (!id || !UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+      await fn(deps.db, c.get('user').id, id);
+      return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
+    });
+  lessonStep('/orders/:id/lesson/confirm', confirmLesson);
+  lessonStep('/orders/:id/lesson/complete', completeLesson);
+  app.post('/orders/:id/lesson/reject', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+    const { reason } = await readBody(c, reasonBody);
+    await rejectLesson(deps.db, c.get('user').id, id, reason);
+    return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
+  });
 
   // 평점 · 한줄평(선생님, 작성 중). 쪽별 필기 이미지는 /submissions/:id/comments(첨부 + 쪽 번호)
   app.put('/orders/:id/feedback', async (c) => {

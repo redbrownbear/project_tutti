@@ -1,5 +1,6 @@
 import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
+import { expireLessonRequests } from '../orders/lessons.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import { processRefund, refundOrder } from '../payments/service.js';
 import type { TossClient } from '../payments/toss.js';
@@ -13,6 +14,7 @@ export type OrderJobResult = {
   refundsRetried: number;
   settlementsCreated: number;
   settlementsPayable: number;
+  lessonRequestsExpired: number;
   errors: number;
 };
 
@@ -22,6 +24,7 @@ export type OrderJobResult = {
  *  1. 마감 초과: 접수 · 작성 중인데 마감이 지난 주문 → 자동 전액 환불
  *  2. 자동 확정: 도착 후 정책 기간이 지났고 문제 신고가 없는 주문 → 확정(정책값이 없으면 하지 않음)
  *  3. 환불 재시도: 결제사 취소가 실패해 환불 대기로 남은 주문
+ *  5. 레슨: 답변 기한이 지난 예약 요청 취소
  *  4. 정산: 정책이 없어 못 만든 정산 채우기 · 지급 예정일이 지난 정산을 지급 대상으로
  */
 export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promise<OrderJobResult> {
@@ -31,6 +34,7 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
     refundsRetried: 0,
     settlementsCreated: 0,
     settlementsPayable: 0,
+    lessonRequestsExpired: 0,
     errors: 0,
   };
 
@@ -107,6 +111,7 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
   const st = await runSettlementJobs(db);
   result.settlementsCreated = st.created;
   result.settlementsPayable = st.madePayable;
+  result.lessonRequestsExpired = await expireLessonRequests(db);
   return result;
 }
 

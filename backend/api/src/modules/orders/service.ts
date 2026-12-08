@@ -3,7 +3,11 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { refundOrder } from '../payments/service.js';
 import type { TossClient } from '../payments/toss.js';
+import { getSetting } from '../../lib/settings.js';
+import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
+import { readLessonBooking, requireLessonFreeCancel } from './lessons.js';
+import type { LessonBooking } from './lessons.js';
 import type { OrderFeedback } from './feedback.js';
 import { transitionOrder } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
@@ -43,6 +47,8 @@ export type Order = {
 
 export type OrderDetail = Order & {
   myRole: 'buyer' | 'expert';
+  /** 1:1 레슨 예약 정보(레슨 주문만) */
+  lesson: LessonBooking | null;
   /** 평점 · 한줄평. 수강생에게는 피드백이 도착한 뒤에만 보인다 */
   feedback: OrderFeedback | null;
   history: { from: OrderStatus | null; to: OrderStatus; at: string; byMe: boolean; reason: string | null }[];
@@ -100,7 +106,14 @@ function toOrder(r: OrderRow): Order {
  * 주문을 만든다. 금액은 클라이언트가 보낸 값이 아니라 지금 서비스 가격으로 서버가 정하고,
  * 그때의 서비스 내용을 사본으로 남긴다. 결제 전(pending_payment) 상태로 시작한다.
  */
-export async function createOrder(db: Db, buyerId: string, serviceId: string): Promise<Order> {
+export type LessonRequest = { mode: 'offline' | 'online'; startsAt: string; note?: string | undefined };
+
+export async function createOrder(
+  db: Db,
+  buyerId: string,
+  serviceId: string,
+  lesson?: LessonRequest | undefined,
+): Promise<Order> {
   const id = await db.transaction(async (tx) => {
     const svc = (
       await tx.query<{
@@ -114,8 +127,9 @@ export async function createOrder(db: Db, buyerId: string, serviceId: string): P
         category_slug: string;
         category_name: string;
         display_name: string | null;
+        lesson_options: LessonOptions | null;
       }>(
-        `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw,
+        `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options,
                 c.id as category_id, c.slug as category_slug, c.name as category_name, u.display_name
            from expert_services s
            join expert_profiles p on p.user_id = s.expert_id
@@ -127,8 +141,26 @@ export async function createOrder(db: Db, buyerId: string, serviceId: string): P
     ).rows[0];
     if (!svc) throw new ApiError(404, 'not_found', '주문할 수 있는 서비스가 아니에요.');
     if (svc.expert_id === buyerId) throw new ApiError(400, 'order.own_service', '내 서비스는 주문할 수 없어요.');
+    if (svc.kind === 'note') throw new ApiError(409, 'order.kind_not_ready', '코멘트 노트 구매는 준비 중이에요.');
+    if ((svc.kind === 'lesson') !== (lesson !== undefined)) {
+      throw new ApiError(400, 'validation', svc.kind === 'lesson' ? '레슨 예약 정보가 필요해요.' : '레슨 상품이 아니에요.');
+    }
 
-    const priceKrw = Number(svc.price_krw);
+    // 레슨은 고른 방식(대면 · 온라인)의 가격, 그 밖에는 서비스 가격
+    let priceKrw = Number(svc.price_krw);
+    let booking: { mode: 'offline' | 'online'; location: string | null; durationMin: number } | null = null;
+    if (lesson) {
+      const opt = svc.lesson_options!;
+      const mode = lesson.mode === 'offline' ? opt.offline : opt.online;
+      if (!mode) throw new ApiError(400, 'validation', '이 선생님은 그 방식의 레슨을 열지 않았어요.');
+      if (!(Date.parse(lesson.startsAt) > Date.now())) throw new ApiError(400, 'validation', '레슨 시간은 지금 이후여야 해요.');
+      priceKrw = mode.priceKrw;
+      booking = {
+        mode: lesson.mode,
+        location: lesson.mode === 'offline' ? (opt.offline?.location ?? null) : null,
+        durationMin: opt.durationMin,
+      };
+    }
     const snapshot: ServiceSnapshot = {
       serviceId,
       kind: svc.kind,
@@ -139,17 +171,27 @@ export async function createOrder(db: Db, buyerId: string, serviceId: string): P
       category: { id: svc.category_id, slug: svc.category_slug, name: svc.category_name },
       expertDisplayName: svc.display_name,
     };
+    // 레슨은 선생님 확정을 기다린 뒤 결제, 그 밖에는 바로 결제 대기
+    const firstStatus: OrderStatus = lesson ? 'awaiting_confirmation' : 'pending_payment';
     const row = (
       await tx.query<{ id: string }>(
-        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw)
-         values ($1, $2, $3, $4, $5) returning id`,
-        [buyerId, svc.expert_id, serviceId, JSON.stringify(snapshot), priceKrw],
+        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status)
+         values ($1, $2, $3, $4, $5, $6) returning id`,
+        [buyerId, svc.expert_id, serviceId, JSON.stringify(snapshot), priceKrw, firstStatus],
       )
     ).rows[0]!;
     await tx.query(
-      `insert into order_status_history (order_id, from_status, to_status, actor_id) values ($1, null, 'pending_payment', $2)`,
-      [row.id, buyerId],
+      `insert into order_status_history (order_id, from_status, to_status, actor_id) values ($1, null, $3, $2)`,
+      [row.id, buyerId, firstStatus],
     );
+    if (booking && lesson) {
+      const hours = await getSetting<number>(tx, 'lesson_response_hours');
+      await tx.query(
+        `insert into lesson_bookings (order_id, mode, starts_at, duration_min, location, buyer_note, respond_by)
+         values ($1, $2, $3, $4, $5, $6, ${typeof hours === 'number' && hours > 0 ? `now() + make_interval(secs => ${Math.round(hours * 3600)})` : 'null'})`,
+        [row.id, booking.mode, lesson.startsAt, booking.durationMin, booking.location, lesson.note ?? null],
+      );
+    }
     return row.id;
   });
   return (await getOrderRow(db, id))!;
@@ -180,6 +222,7 @@ export async function getOrderFor(db: SqlExecutor, userId: string, id: string): 
     ...order,
     myRole: isBuyer ? 'buyer' : 'expert',
     feedback: isBuyer && !order.deliveredAt ? null : await readFeedback(db, id),
+    lesson: await readLessonBooking(db, id),
     history: rows.map((h) => ({
       from: h.from_status,
       to: h.to_status,
@@ -224,8 +267,8 @@ export async function listOrdersFor(
 }
 
 /**
- * 수강생이 주문을 취소한다. 결제 전이면 그냥 취소, 결제 뒤에는 선생님이 작성을 시작하기 전(제출 대기 · 접수)까지만
- * 전액 환불로 취소한다. 작성을 시작한 뒤에는 취소할 수 없다.
+ * 수강생이 주문을 취소한다. 결제 전(레슨 확정 대기 포함)이면 그냥 취소, 결제 뒤에는 선생님이 작성을 시작하기 전
+ * (제출 대기 · 접수)까지만 전액 환불로 취소한다. 확정된 레슨은 무료 취소 기한 안에서만 환불된다.
  */
 export async function cancelOrder(
   db: Db,
@@ -238,7 +281,7 @@ export async function cancelOrder(
     await db.query<{ buyer_id: string; status: OrderStatus }>('select buyer_id, status from orders where id = $1', [id])
   ).rows[0];
   if (!cur || cur.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
-  if (cur.status === 'pending_payment') {
+  if (cur.status === 'pending_payment' || cur.status === 'awaiting_confirmation') {
     await db.transaction((tx) => transitionOrder(tx, id, 'cancelled', { actor: 'buyer', userId: buyerId, reason }));
   } else {
     await refundOrder(db, toss, id, { actor: 'buyer', userId: buyerId, reason: reason || '수강생 취소' }, async (tx) => {
@@ -248,6 +291,10 @@ export async function cancelOrder(
           [id],
         )
       ).rows[0]!;
+      if (o.status === 'scheduled') {
+        await requireLessonFreeCancel(tx, id);
+        return;
+      }
       if (o.review_started_at || o.status === 'in_review' || o.status === 'revision_requested') {
         throw new ApiError(409, 'order.review_started', '선생님이 작성을 시작해서 취소할 수 없어요.');
       }

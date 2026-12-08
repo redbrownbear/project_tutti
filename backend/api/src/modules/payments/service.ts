@@ -197,13 +197,21 @@ export async function applyTossPayment(db: Db, toss: TossClient, p: TossPayment)
   return outcome.status;
 }
 
-/** 결제 전 주문이면 결제 완료 → 제출 대기로 옮긴다. 이미 취소 등으로 결제를 받을 수 없으면 false. */
+/** 결제 전 주문이면 결제 완료 → 제출 대기(레슨은 예약 확정)로 옮긴다. 이미 취소 등으로 결제를 받을 수 없으면 false. */
 async function markOrderPaid(tx: SqlExecutor, orderId: string): Promise<boolean> {
-  const order = (await tx.query<{ status: OrderStatus }>('select status from orders where id = $1 for update', [orderId]))
-    .rows[0];
+  const order = (
+    await tx.query<{ status: OrderStatus; kind: string }>(
+      `select status, coalesce(service_snapshot->>'kind', 'crit') as kind from orders where id = $1 for update`,
+      [orderId],
+    )
+  ).rows[0];
   if (order?.status !== 'pending_payment') return false;
   await transitionOrder(tx, orderId, 'paid', { actor: 'system', userId: null, reason: '결제 승인' });
-  await transitionOrder(tx, orderId, 'waiting_submission', { actor: 'system', userId: null });
+  // 레슨은 예약 확정(scheduled), 크리틱 · 노트는 제출 대기
+  await transitionOrder(tx, orderId, order.kind === 'lesson' ? 'scheduled' : 'waiting_submission', {
+    actor: 'system',
+    userId: null,
+  });
   return true;
 }
 

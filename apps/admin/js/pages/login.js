@@ -47,9 +47,14 @@ function render(el, next, notice) {
         cred = await signInWithGoogle();
       } catch (e2) {
         if (/popup-closed|cancelled-popup/i.test(e2?.code ?? "")) return;
-        err.textContent = /popup-blocked/i.test(e2?.code ?? "")
+        const code = e2?.code ?? "";
+        err.textContent = /popup-blocked/i.test(code)
           ? "팝업이 막혔어요. 주소창 옆에서 팝업을 허용해 주세요."
-          : (e2?.message ?? "로그인하지 못했어요.");
+          : /operation-not-allowed/i.test(code)
+            ? "Firebase에서 Google 로그인이 꺼져 있어요. Authentication › 로그인 방법에서 Google을 켜 주세요."
+            : /unauthorized-domain/i.test(code)
+              ? "이 주소가 Firebase 승인된 도메인에 없어요. Authentication › 설정 › 승인된 도메인에 추가해 주세요."
+              : (e2?.message ?? "로그인하지 못했어요.");
         return;
       }
       session.user = cred.user;
