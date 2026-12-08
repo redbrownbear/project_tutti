@@ -3,6 +3,7 @@
 전문가 피드백 플랫폼. 사용자가 결과물(오디오·영상·이미지·문서)을 제출하면 해당 분야 전문가가 시간·위치를 짚어 텍스트/음성 피드백을 남깁니다.
 
 - 기준 기획서: [docs/planning/tutti-mvp-plan.md](docs/planning/tutti-mvp-plan.md)
+- MVP 전체 구조(기능 지도 · 화면 · 남은 일): [docs/architecture/mvp-structure.md](docs/architecture/mvp-structure.md)
 - Firebase / GCP 설정: [docs/architecture/firebase-setup.md](docs/architecture/firebase-setup.md)
 - 개발 지침(Claude 포함): [CLAUDE.md](CLAUDE.md)
 
