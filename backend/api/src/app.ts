@@ -9,6 +9,7 @@ import { registerCategoryRoutes } from './modules/categories/routes.js';
 import { registerCommentRoutes } from './modules/comments/routes.js';
 import { registerExpertProfileRoutes, registerPublicExpertRoutes } from './modules/experts/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
+import { registerPaymentRoutes } from './modules/payments/routes.js';
 import { registerServiceRoutes } from './modules/services/routes.js';
 import { registerSubmissionRoutes } from './modules/submissions/routes.js';
 import { registerUploadRoutes } from './modules/uploads/routes.js';
@@ -54,6 +55,7 @@ export function createApp(deps: AppDeps) {
   registerServiceRoutes(app, deps);
   registerPublicExpertRoutes(app, deps);
   registerOrderRoutes(app, deps);
+  registerPaymentRoutes(app, deps);
   registerSubmissionRoutes(app, deps);
   registerCommentRoutes(app, deps);
   registerUploadRoutes(app, deps);

@@ -4,6 +4,7 @@ import { applyMigrations, loadMigrations } from './lib/db/migrate.js';
 import { createPool } from './lib/db/pool.js';
 import { createCustomTokenIssuer, createFirebaseVerifier } from './lib/firebase.js';
 import { createGcsStorage } from './lib/storage.js';
+import { createTossClient } from './modules/payments/toss.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -32,6 +33,11 @@ const socialLogin = {
   createCustomToken: createCustomTokenIssuer(projectId),
 };
 
+// 토스페이먼츠 키(dev는 테스트 키). 비어 있으면 결제 API만 503 '준비 중'
+const tossSecret = env('TOSS_SECRET_KEY');
+const tossClientKey = env('TOSS_CLIENT_KEY');
+const payments = tossSecret && tossClientKey ? { toss: createTossClient(tossSecret), clientKey: tossClientKey } : undefined;
+
 // 개발 환경은 시작할 때 아직 적용하지 않은 마이그레이션을 적용한다(파일마다 트랜잭션 하나).
 if (process.env.MIGRATE_ON_START === '1') {
   const applied = await applyMigrations(db, await loadMigrations());
@@ -42,6 +48,7 @@ const app = createApp({
   verifyIdToken: createFirebaseVerifier(projectId),
   db,
   socialLogin,
+  payments,
   storage: bucket ? createGcsStorage(projectId, bucket) : undefined,
   corsOrigins: [
     ...defaultCorsOrigins,

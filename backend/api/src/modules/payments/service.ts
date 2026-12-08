@@ -1,0 +1,258 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { ApiError } from '../../lib/errors.js';
+import { transitionOrder } from '../orders/orderStates.js';
+import type { OrderStatus } from '../orders/orderStates.js';
+import { TossError } from './toss.js';
+import type { TossClient, TossPayment } from './toss.js';
+
+export type PaymentDeps = {
+  toss: TossClient;
+  /** 결제창(위젯)을 여는 공개 키. 클라이언트에 그대로 내려준다 */
+  clientKey: string;
+};
+
+export type PaymentStatus = 'ready' | 'done' | 'canceled' | 'partial_canceled' | 'failed';
+
+export type PreparedPayment = {
+  paymentId: string;
+  /** 토스에 넘길 주문번호. 우리 주문 id와 따로 둔다(결제 시도마다 다를 수 있게) */
+  providerOrderId: string;
+  amountKrw: number;
+  orderName: string;
+  customerKey: string;
+  clientKey: string;
+};
+
+type PaymentRow = {
+  id: string;
+  order_id: string;
+  provider_order_id: string;
+  payment_key: string | null;
+  amount_krw: string | number;
+  canceled_krw: string | number;
+  status: PaymentStatus;
+};
+
+const PAYMENT_COLS = 'id, order_id, provider_order_id, payment_key, amount_krw, canceled_krw, status';
+
+/** 토스 주문번호: 영문 · 숫자 · -_ 6~64자 */
+function newProviderOrderId(): string {
+  return `ln_${randomBytes(15).toString('base64url')}`;
+}
+
+/**
+ * 결제를 준비한다. 금액은 주문에 서버가 정해 둔 값만 쓴다. 결제 전 주문에 이미 준비된 결제가 있으면 그대로 돌려준다
+ * (결제창을 다시 열어도 주문번호가 늘지 않게).
+ */
+export async function preparePayment(
+  db: Db,
+  deps: PaymentDeps,
+  buyerId: string,
+  orderId: string,
+): Promise<PreparedPayment> {
+  return db.transaction(async (tx) => {
+    const order = (
+      await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; title: string }>(
+        `select buyer_id, status, amount_krw, service_snapshot->>'title' as title from orders where id = $1 for update`,
+        [orderId],
+      )
+    ).rows[0];
+    if (!order || order.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+    if (order.status !== 'pending_payment') {
+      throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
+    }
+    const amount = Number(order.amount_krw);
+    if (amount <= 0) throw new ApiError(409, 'payment.zero_amount', '결제 금액이 없는 주문이에요.');
+
+    let pay = (
+      await tx.query<PaymentRow>(
+        `select ${PAYMENT_COLS} from payments where order_id = $1 and status = 'ready' order by created_at desc limit 1`,
+        [orderId],
+      )
+    ).rows[0];
+    if (!pay || Number(pay.amount_krw) !== amount) {
+      pay = (
+        await tx.query<PaymentRow>(
+          `insert into payments (order_id, provider, provider_order_id, amount_krw) values ($1, 'toss', $2, $3)
+           returning ${PAYMENT_COLS}`,
+          [orderId, newProviderOrderId(), amount],
+        )
+      ).rows[0]!;
+    }
+    return {
+      paymentId: pay.id,
+      providerOrderId: pay.provider_order_id,
+      amountKrw: amount,
+      orderName: (order.title ?? '레슨링크 주문').slice(0, 100),
+      customerKey: buyerId,
+      clientKey: deps.clientKey,
+    };
+  });
+}
+
+/**
+ * 결제창에서 돌아온 값으로 결제를 승인한다. 금액은 서버에 준비해 둔 값과 같아야 하고,
+ * 같은 결제를 두 번 승인해도(새로고침 · 웹훅과 겹침) 한 번만 반영된다.
+ */
+export async function confirmPayment(
+  db: Db,
+  deps: PaymentDeps,
+  buyerId: string,
+  input: { paymentKey: string; providerOrderId: string; amount: number },
+): Promise<{ orderId: string; status: PaymentStatus }> {
+  const pay = (
+    await db.query<PaymentRow & { buyer_id: string }>(
+      `select p.id, p.order_id, p.provider_order_id, p.payment_key, p.amount_krw, p.canceled_krw, p.status, o.buyer_id
+         from payments p join orders o on o.id = p.order_id where p.provider_order_id = $1`,
+      [input.providerOrderId],
+    )
+  ).rows[0];
+  if (!pay || pay.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '결제 정보가 없어요.');
+  if (pay.status === 'done') {
+    if (pay.payment_key === input.paymentKey) return { orderId: pay.order_id, status: pay.status };
+    throw new ApiError(409, 'payment.already_done', '이미 결제된 주문이에요.');
+  }
+  if (pay.status !== 'ready') throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 상태가 아니에요.');
+  if (input.amount !== Number(pay.amount_krw)) {
+    throw new ApiError(400, 'payment.amount_mismatch', '결제 금액이 주문 금액과 달라요.');
+  }
+
+  let result: TossPayment;
+  try {
+    result = await deps.toss.confirm(
+      { paymentKey: input.paymentKey, orderId: input.providerOrderId, amount: input.amount },
+      `confirm-${pay.id}`,
+    );
+  } catch (err) {
+    if (err instanceof TossError && err.code === 'ALREADY_PROCESSED_PAYMENT') {
+      result = await deps.toss.get(input.paymentKey);
+    } else if (err instanceof TossError && err.httpStatus < 500) {
+      await db.query(`update payments set raw = $2 where id = $1 and status = 'ready'`, [
+        pay.id,
+        JSON.stringify({ lastError: { code: err.code, message: err.message } }),
+      ]);
+      throw new ApiError(402, 'payment.failed', err.message);
+    } else {
+      throw new ApiError(502, 'payment.provider_error', '결제사와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    }
+  }
+  const status = await applyTossPayment(db, deps.toss, result);
+  return { orderId: pay.order_id, status: status ?? pay.status };
+}
+
+/**
+ * 토스에서 받은 결제 상태를 우리 DB에 반영한다(승인 응답 · 웹훅 모두 이 함수를 거친다).
+ * 결제 행을 잠그고 처리해 동시에 와도 한 번만 반영된다. 반영할 결제가 없으면 null.
+ * 승인됐는데 주문이 더는 결제를 받을 수 없거나 금액이 다르면 바로 전액 취소한다.
+ */
+export async function applyTossPayment(db: Db, toss: TossClient, p: TossPayment): Promise<PaymentStatus | null> {
+  const outcome = await db.transaction(async (tx) => {
+    const pay = (
+      await tx.query<PaymentRow>(`select ${PAYMENT_COLS} from payments where provider_order_id = $1 for update`, [
+        p.orderId,
+      ])
+    ).rows[0];
+    if (!pay) return null;
+    if (pay.payment_key && pay.payment_key !== p.paymentKey) return { status: pay.status, cancel: null };
+    const raw = JSON.stringify(p);
+
+    if (p.status === 'DONE') {
+      if (pay.status !== 'ready') return { status: pay.status, cancel: null };
+      await tx.query(
+        `update payments set status = 'done', payment_key = $2, approved_at = $3, raw = $4 where id = $1`,
+        [pay.id, p.paymentKey, p.approvedAt, raw],
+      );
+      if (p.totalAmount !== Number(pay.amount_krw)) {
+        return { status: 'done' as const, cancel: { payId: pay.id, reason: '결제 금액 불일치' } };
+      }
+      const ok = await markOrderPaid(tx, pay.order_id);
+      return ok
+        ? { status: 'done' as const, cancel: null }
+        : { status: 'done' as const, cancel: { payId: pay.id, reason: '결제할 수 없는 주문' } };
+    }
+
+    if (p.status === 'CANCELED' || p.status === 'PARTIAL_CANCELED') {
+      const status: PaymentStatus = p.status === 'CANCELED' ? 'canceled' : 'partial_canceled';
+      const canceled = Math.min(Number(pay.amount_krw), Math.max(0, p.totalAmount - p.balanceAmount));
+      await tx.query(
+        `update payments set status = $2, canceled_krw = greatest(canceled_krw, $3), payment_key = $4, raw = $5 where id = $1`,
+        [pay.id, status, canceled, p.paymentKey, raw],
+      );
+      return { status, cancel: null };
+    }
+
+    if ((p.status === 'ABORTED' || p.status === 'EXPIRED') && pay.status === 'ready') {
+      await tx.query(`update payments set status = 'failed', raw = $2 where id = $1`, [pay.id, raw]);
+      return { status: 'failed' as const, cancel: null };
+    }
+    return { status: pay.status, cancel: null };
+  });
+  if (!outcome) return null;
+  if (outcome.cancel) {
+    const canceled = await toss.cancel(p.paymentKey, { cancelReason: outcome.cancel.reason }, `cancel-${outcome.cancel.payId}`);
+    return applyTossPayment(db, toss, canceled);
+  }
+  return outcome.status;
+}
+
+/** 결제 전 주문이면 결제 완료 → 제출 대기로 옮긴다. 이미 취소 등으로 결제를 받을 수 없으면 false. */
+async function markOrderPaid(tx: SqlExecutor, orderId: string): Promise<boolean> {
+  const order = (await tx.query<{ status: OrderStatus }>('select status from orders where id = $1 for update', [orderId]))
+    .rows[0];
+  if (order?.status !== 'pending_payment') return false;
+  await transitionOrder(tx, orderId, 'paid', { actor: 'system', userId: null, reason: '결제 승인' });
+  await transitionOrder(tx, orderId, 'waiting_submission', { actor: 'system', userId: null });
+  return true;
+}
+
+/**
+ * 토스 웹훅. 본문은 믿지 않고 paymentKey로 토스에 다시 물어본 결제 상태만 반영한다
+ * (결제 상태 웹훅에는 서명이 없다). 같은 알림이 여러 번 와도 한 번만 처리한다.
+ */
+export async function handleTossWebhook(db: Db, toss: TossClient, body: unknown): Promise<void> {
+  const b = (body ?? {}) as { eventType?: unknown; createdAt?: unknown; data?: { paymentKey?: unknown; status?: unknown } };
+  const eventType = typeof b.eventType === 'string' ? b.eventType : 'UNKNOWN';
+  const paymentKey = typeof b.data?.paymentKey === 'string' ? b.data.paymentKey : null;
+  const eventId = createHash('sha256')
+    .update(`${eventType}|${String(b.createdAt)}|${paymentKey}|${String(b.data?.status)}`)
+    .digest('hex');
+
+  const inserted = (
+    await db.query<{ id: string }>(
+      `insert into payment_events (provider, event_id, event_type, payload) values ('toss', $1, $2, $3)
+       on conflict (provider, event_id) do nothing returning id`,
+      [eventId, eventType, JSON.stringify(body ?? {})],
+    )
+  ).rows[0];
+  if (!inserted) {
+    const prev = (
+      await db.query<{ processed_at: string | null }>(
+        `select processed_at::text from payment_events where provider = 'toss' and event_id = $1`,
+        [eventId],
+      )
+    ).rows[0];
+    if (prev?.processed_at) return; // 이미 처리한 알림
+  }
+
+  const finish = (error: string | null) =>
+    db.query(
+      `update payment_events set processed_at = case when $2::text is null then now() else null end, process_error = $2
+        where provider = 'toss' and event_id = $1`,
+      [eventId, error],
+    );
+
+  if (eventType !== 'PAYMENT_STATUS_CHANGED' || !paymentKey) {
+    await finish(null);
+    return;
+  }
+  try {
+    const actual = await toss.get(paymentKey);
+    await applyTossPayment(db, toss, actual);
+    await finish(null);
+  } catch (err) {
+    await finish(err instanceof Error ? err.message.slice(0, 500) : 'error');
+    throw err;
+  }
+}
