@@ -4,6 +4,7 @@
 const FIREBASE_SDK = "https://www.gstatic.com/firebasejs/13.4.0";
 
 let authPromise = null;
+let currentAuth = null; // 준비가 끝난 Auth(동기로 꺼내 쓰기 위해)
 
 /** 설정이 있으면 Firebase Auth를 한 번만 준비한다. 없으면 null. */
 export function getFirebaseAuth(config = globalThis.window?.APP_CONFIG?.firebase) {
@@ -11,7 +12,8 @@ export function getFirebaseAuth(config = globalThis.window?.APP_CONFIG?.firebase
   authPromise ??= (async () => {
     const { initializeApp } = await import(`${FIREBASE_SDK}/firebase-app.js`);
     const { getAuth } = await import(`${FIREBASE_SDK}/firebase-auth.js`);
-    return getAuth(initializeApp(config));
+    currentAuth = getAuth(initializeApp(config));
+    return currentAuth;
   })();
   return authPromise;
 }
@@ -57,17 +59,34 @@ export async function signInWithEmail(email, password) {
   return mod.signInWithEmailAndPassword(auth, email, password);
 }
 
+/** Google 로그인 전에 SDK를 미리 받아 둔다(로그인 화면을 그릴 때 부른다). */
+let authModule = null;
+export async function prepareGoogleSignIn() {
+  const auth = await getFirebaseAuth();
+  if (!auth) return null;
+  authModule ??= await import(`${FIREBASE_SDK}/firebase-auth.js`);
+  return auth;
+}
+
 /**
  * Google 로그인(관리자 웹). 이미 로그인된 계정이 있으면 먼저 로그아웃하고, 매번 계정 선택 창을 띄운다
  * (브라우저에 다른 Google 계정이 로그인돼 있어도 그 계정으로 바로 들어가지 않게).
  * 회사 계정인지는 서버가 토큰으로 다시 확인한다.
+ * Safari는 클릭과 팝업 사이에 기다림이 끼면 팝업을 막으므로, SDK를 미리 받아 뒀으면 기다리지 않고 바로 연다.
  */
-export async function signInWithGoogle() {
-  const auth = await getFirebaseAuth();
-  if (!auth) throw new Error("Firebase 웹 설정이 비어 있어 로그인할 수 없어요 (js/config.js).");
-  const mod = await import(`${FIREBASE_SDK}/firebase-auth.js`);
-  if (auth.currentUser) await mod.signOut(auth);
+export function signInWithGoogle() {
+  const auth = authModule ? currentAuth : null;
+  if (auth && !auth.currentUser) return authModule.signInWithPopup(auth, googleProvider(authModule));
+  return (async () => {
+    const a = await prepareGoogleSignIn();
+    if (!a) throw new Error("Firebase 웹 설정이 비어 있어 로그인할 수 없어요 (js/config.js).");
+    if (a.currentUser) await authModule.signOut(a);
+    return authModule.signInWithPopup(a, googleProvider(authModule));
+  })();
+}
+
+function googleProvider(mod) {
   const provider = new mod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  return mod.signInWithPopup(auth, provider);
+  return provider;
 }

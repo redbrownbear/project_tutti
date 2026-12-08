@@ -2,7 +2,7 @@
 // 로그인 방법 · 도메인 · 관리자 역할(user_roles)을 보고 정한다.
 // 버튼을 누를 때마다 Google 계정 선택 창을 띄우고, 들어올 수 없는 계정이면 바로 로그아웃해 둔다.
 import { isAdmin, refreshMe, session, whenReady } from "../session.js";
-import { signInWithGoogle, signOut } from "../shared/api/auth.js";
+import { prepareGoogleSignIn, signInWithGoogle, signOut } from "../shared/api/auth.js";
 import { busy, html } from "../shared/ui.js";
 
 const domain = window.APP_CONFIG?.adminGoogleDomain ?? "";
@@ -30,6 +30,8 @@ export async function loginPage(el, { query }) {
     session.me = null;
   }
   render(el, next, notice);
+  // Safari 팝업 차단을 피하려고 SDK를 미리 받아 둔다(버튼을 누르면 기다림 없이 바로 창을 연다)
+  prepareGoogleSignIn().catch(() => {});
 }
 
 function render(el, next, notice) {
