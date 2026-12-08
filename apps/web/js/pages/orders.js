@@ -1,8 +1,9 @@
 // 내 코멘트(주문) 목록 · 주문 상세. 상세는 수강생 · 선생님 모두 쓴다(서버가 myRole을 알려 준다).
 import { api } from "../api.js";
 import { startPayment } from "../pay-flow.js";
+import { uploadOne } from "../upload.js";
 import { ACTIVE, DONE, MEDIA_TYPE, ORDER_STEPS, ORDER_STATUS, statusChip } from "../labels.js";
-import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { busy, bytesText, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 
 const TABS = [
   ["all", "전체", () => true],
@@ -90,6 +91,7 @@ export async function orderPage(el, { params }) {
                 )}</div>`
               : html`<p class="sub">${o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "결제한 뒤에 자료를 올릴 수 있어요." : "올린 자료가 없어요."}</p>`
           }</div>
+          ${followUp(o)}
           <div class="pn"><h3>상태 기록</h3><div class="tl">${[...(o.history ?? [])].reverse().map(
             (h) => html`<div><b>${ORDER_STATUS[h.to]?.[role === "expert" ? 1 : 0] ?? h.to}</b><small>${dateText(h.at, true)}${h.byMe ? " · 내가 함" : ""}${h.reason ? ` · ${h.reason}` : ""}</small></div>`,
           )}</div></div>
@@ -101,6 +103,12 @@ export async function orderPage(el, { params }) {
   );
   if (!data) return;
   const o = data.order;
+  el.querySelector("[data-img]")?.addEventListener("click", (e) =>
+    busy(e.currentTarget, async () => {
+      const { url } = await api.mediaAccess(e.currentTarget.dataset.img);
+      window.open(url, "_blank", "noopener");
+    }),
+  );
   el.querySelector("#acts")?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
@@ -137,8 +145,39 @@ export async function orderPage(el, { params }) {
         toast("보완을 요청했어요");
         reload();
       },
-      ask: () => api.askFollowUp(o.id),
-      review: () => api.review(o.id),
+      ask: async () => {
+        const v = await confirmDialog({ title: "추가 질문하기", body: "코멘트에 대해 한 번 더 물어볼 수 있어요. 질문은 한 번만 할 수 있어요.", fields: [{ key: "q", label: "질문", type: "textarea", required: true }], ok: "보내기" });
+        if (!v) return;
+        await api.askFollowUp(o.id, v.q.trim());
+        toast("질문을 보냈어요. 답이 오면 알려 드려요");
+        reload();
+      },
+      answer: async () => {
+        const v = await confirmDialog({ title: "추가 질문에 답하기", body: esc(o.question?.question ?? ""), fields: [{ key: "a", label: "답변", type: "textarea", required: true }, { key: "img", label: "필기 이미지(선택)", type: "file", accept: "image/*" }], ok: "답 보내기" });
+        if (!v) return;
+        const f = v.img?.[0];
+        const fileId = f ? await uploadOne(f, undefined, undefined, "feedback_page") : undefined;
+        await api.answerFollowUp(o.id, v.a.trim(), fileId);
+        toast("답변을 보냈어요");
+        reload();
+      },
+      review: async () => {
+        const v = await confirmDialog({
+          title: "리뷰 쓰기",
+          body: "선생님 프로필에 이름 일부를 가리고 보여요.",
+          fields: [
+            { key: "stars", label: "별점", type: "select", value: "5", options: [["5", "★★★★★ 5"], ["4", "★★★★ 4"], ["3", "★★★ 3"], ["2", "★★ 2"], ["1", "★ 1"]] },
+            { key: "tags", label: "태그(쉼표로 구분, 선택)", placeholder: "꼼꼼해요, 바로 써먹어요" },
+            { key: "body", label: "후기(선택)", type: "textarea" },
+          ],
+          ok: "올리기",
+        });
+        if (!v) return;
+        const tags = (v.tags ?? "").split(",").map((t) => t.trim()).filter(Boolean).slice(0, 8);
+        await api.review(o.id, { stars: Number(v.stars), tags, ...(v.body?.trim() ? { body: v.body.trim() } : {}) });
+        toast("리뷰를 올렸어요. 고마워요!");
+        reload();
+      },
       issue: async () => {
         const v = await confirmDialog({ title: "코멘트에 문제가 있어요", body: "운영팀이 확인하는 동안 자동 확정이 멈춰요.", fields: [{ key: "reason", label: "어떤 문제인가요?", type: "textarea", required: true }], ok: "알리기", danger: true });
         if (!v) return;
@@ -164,8 +203,10 @@ function actions(o, subs) {
   if (o.myRole === "expert") {
     if (o.status === "submitted") return html`<button type="button" class="b dk w" data-act="start">작성 시작</button>${view}<button type="button" class="b w" data-act="fix">자료 보완 요청</button>`;
     if (o.status === "in_review") return html`${view}<button type="button" class="b dk w" data-act="finish">작성 완료하고 보내기</button><p class="note">코멘트를 하나 이상 남겨야 보낼 수 있어요.</p>`;
+    if (o.question && !o.question.answer) return html`${view}<button type="button" class="b dk w" data-act="answer">추가 질문에 답하기</button>`;
     return view || html`<p class="note">지금 할 일이 없어요.</p>`;
   }
+  const askBtn = o.question ? "" : html`<button type="button" class="b w" data-act="ask">추가 질문하기</button>`;
   switch (o.status) {
     case "pending_payment":
       return html`<button type="button" class="b dk w" data-act="pay">${won(o.amountKrw)} 결제하기</button><button type="button" class="b rd w" data-act="cancel">신청 취소</button>`;
@@ -176,10 +217,25 @@ function actions(o, subs) {
     case "in_review":
       return html`<p class="note">선생님이 작성하고 있어요. 도착하면 알림으로 알려 드려요.</p>`;
     case "feedback_completed":
-      return html`${view}<button type="button" class="b dk w" data-act="complete">확정하기</button><button type="button" class="b w" data-act="ask">추가 질문하기</button><button type="button" class="b w" data-act="issue">코멘트에 문제가 있어요</button>`;
+      return html`${view}<button type="button" class="b dk w" data-act="complete">확정하기</button>${askBtn}<button type="button" class="b w" data-act="issue">코멘트에 문제가 있어요</button>`;
     case "completed":
-      return html`${view}<button type="button" class="b w" data-act="review">리뷰 쓰기</button>`;
+      return html`${view}${o.review ? "" : html`<button type="button" class="b dk w" data-act="review">리뷰 쓰기</button>`}${askBtn}`;
     default:
       return view || html`<p class="note">—</p>`;
   }
+}
+
+/** 추가 질문 · 답변, 내가 쓴 리뷰 */
+function followUp(o) {
+  const q = o.question;
+  const r = o.review;
+  return html`${q
+    ? html`<div class="pn"><h3>추가 질문</h3><div class="tl"><div><b>Q. ${q.question}</b><small>${dateText(q.askedAt, true)}</small></div>${
+        q.answer
+          ? html`<div><b style="white-space:pre-line">A. ${q.answer}</b><small>${dateText(q.answeredAt, true)}</small>${q.answerFileId ? html`<p><button type="button" class="lnk" data-img="${q.answerFileId}" style="background:none;border:0;padding:0;color:var(--ink);text-decoration:underline">필기 이미지 보기</button></p>` : ""}</div>`
+          : html`<div><small>${o.myRole === "expert" ? "답을 기다리고 있어요." : "선생님 답을 기다리고 있어요."}</small></div>`
+      }</div></div>`
+    : ""}${r
+    ? html`<div class="pn"><h3>${o.myRole === "expert" ? "받은 리뷰" : "내 리뷰"}</h3><p><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</b> ${r.tags.map((t) => html`<span class="chip">${t}</span> `)}</p>${r.body ? html`<p class="quote" style="white-space:pre-line">${r.body}</p>` : ""}</div>`
+    : ""}`;
 }

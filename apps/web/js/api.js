@@ -37,7 +37,7 @@ export const api = {
   expertServices: (id) => client.get(`/experts/${id}/services`, pub),
   expertFilters: notReady("상세 필터(출신 학교 · 출강 학교 · 나이 · 입상 · 정렬)"), // TODO
   expertMedia: notReady("선생님 소개 영상"), // TODO
-  expertReviews: notReady("선생님 리뷰 · 평점"), // TODO
+  expertReviews: (id) => client.get(`/experts/${id}/reviews`, pub),
   schools: notReady("학교 목록"), // TODO
   favorites: () => client.get("/me/favorites"),
   favoriteIds: () => client.get("/me/favorites/ids"),
@@ -53,8 +53,9 @@ export const api = {
   startReview: (id) => client.post(`/orders/${id}/review/start`, {}),
   finishReview: (id) => client.post(`/orders/${id}/review/finish`, {}),
   requestFix: (id, reason) => client.post(`/orders/${id}/revision-request`, { reason }),
-  askFollowUp: notReady("추가 질문"), // TODO
-  review: notReady("리뷰 쓰기"), // TODO
+  askFollowUp: (id, question) => client.post(`/orders/${id}/question`, { question }),
+  answerFollowUp: (id, answer, fileId) => client.post(`/orders/${id}/question/answer`, fileId ? { answer, fileId } : { answer }),
+  review: (id, body) => client.post(`/orders/${id}/review`, body),
   reportFeedback: (id, reason) => client.post(`/orders/${id}/report-issue`, { reason }),
 
   // 파일 · 제출 · 피드백

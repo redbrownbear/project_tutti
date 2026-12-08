@@ -137,7 +137,9 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", da
             ? html`<textarea class="inp" data-k="${f.key}" placeholder="${f.placeholder ?? ""}">${f.value ?? ""}</textarea>`
             : f.type === "select"
               ? html`<select class="inp" data-k="${f.key}">${f.options.map((o) => html`<option value="${o[0]}"${o[0] === f.value ? raw(" selected") : ""}>${o[1]}</option>`)}</select>`
-              : html`<input class="inp" data-k="${f.key}" type="${f.type ?? "text"}" value="${f.value ?? ""}" placeholder="${f.placeholder ?? ""}">`}
+              : f.type === "file"
+                ? html`<input class="inp" data-k="${f.key}" type="file" accept="${f.accept ?? ""}">`
+                : html`<input class="inp" data-k="${f.key}" type="${f.type ?? "text"}" value="${f.value ?? ""}" placeholder="${f.placeholder ?? ""}">`}
         </label>`,
       )}
       <p class="err" data-err></p>
@@ -152,7 +154,12 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", da
       if (e.target.closest("[data-ok]")) {
         const values = {};
         for (const f of fields) {
-          const v = ov.querySelector(`[data-k="${f.key}"]`).value.trim();
+          const input = ov.querySelector(`[data-k="${f.key}"]`);
+          if (f.type === "file") {
+            values[f.key] = [...(input.files ?? [])];
+            continue;
+          }
+          const v = input.value.trim();
           if (f.required && !v) {
             ov.querySelector("[data-err]").textContent = `${f.label}을(를) 입력해 주세요.`;
             return;

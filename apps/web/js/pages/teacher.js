@@ -1,8 +1,8 @@
-// 선생님 프로필 — 공개 프로필 · 판매 중인 상품. 소개 영상 · 학력 · 리뷰 · 레슨은 서버 준비 전이라 '준비 중'.
+// 선생님 프로필 — 공개 프로필 · 판매 중인 상품. 소개 영상 · 학력 · 레슨은 서버 준비 전이라 '준비 중'.
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { session, whenReady } from "../session.js";
-import { busy, confirmDialog, html, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 
 export async function teacherPage(el, { params }) {
   const data = await view(
@@ -40,7 +40,16 @@ export async function teacherPage(el, { params }) {
   // 서버에 아직 없는 부분은 같은 '준비 중' 모양으로 보여 준다
   view(el.querySelector("#media"), () => api.expertMedia(params.id), () => null);
   view(el.querySelector("#creds"), () => api.expertFilters(params.id), () => null);
-  view(el.querySelector("#reviews"), () => api.expertReviews(params.id), () => null);
+  view(el.querySelector("#reviews"), () => api.expertReviews(params.id), ({ reviews, summary }) =>
+    reviews.length
+      ? html`<p style="margin-bottom:14px"><b style="font-size:22px">★ ${summary.averageStars ?? "-"}</b> <span class="sub">리뷰 ${summary.reviewCount}개 · 받은 코멘트 ${summary.completedCount}건</span></p>
+        <div class="tl">${reviews.map(
+          (r) => html`<div><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} <small style="display:inline">${r.author} · ${r.serviceTitle} · ${dateText(r.createdAt)}</small></b>
+            ${r.tags.length ? html`<p class="chips" style="margin:6px 0">${r.tags.map((t) => html`<span class="chip">${t}</span>`)}</p>` : ""}
+            ${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}</div>`,
+        )}</div>`
+      : state.empty("아직 리뷰가 없어요", summary.completedCount ? `받은 코멘트 ${summary.completedCount}건` : ""),
+  );
   view(el.querySelector("#lesson"), () => api.lessons(params.id), () => null);
   // 찜: 로그인했으면 지금 상태를 받아 버튼에 보여 주고, 누르면 바꾼다
   const favBtn = el.querySelector("#fav");
