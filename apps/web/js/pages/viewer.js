@@ -37,6 +37,8 @@ export async function viewerPage(el, { params }) {
   const { s } = data;
   let comments = data.comments ?? [];
   const canWrite = s.order.myRole === "expert" && s.order.status === "in_review";
+  // 수강생은 코멘트가 도착하기 전에는 필기 · 평점을 받지 못한다(서버가 주지 않음) — '없어요' 대신 기다리는 안내
+  const waiting = s.order.myRole !== "expert" && !["feedback_completed", "completed"].includes(s.order.status);
   const playerEl = el.querySelector("#player");
   let media = null;
   let pos = null;
@@ -51,7 +53,7 @@ export async function viewerPage(el, { params }) {
     pagesEl.innerHTML = String(html`
       ${feedback?.rating != null || feedback?.headline
         ? html`<div class="kv" style="margin-bottom:14px">${feedback.rating != null ? html`<div style="font-family:var(--wm);font-size:34px">${feedback.rating}<small class="note" style="font-size:14px"> / 10</small></div>` : ""}${feedback.headline ? html`<p class="quote">“${feedback.headline}”</p>` : ""}</div>`
-        : canWrite ? "" : html`<p class="note" style="margin-bottom:10px">평점 · 한줄평은 남기지 않았어요.</p>`}
+        : canWrite || waiting ? "" : html`<p class="note" style="margin-bottom:10px">평점 · 한줄평은 남기지 않았어요.</p>`}
       ${canWrite
         ? html`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:14px"><select class="inp" id="rt" style="width:auto"><option value="">평점 없음</option>${RATINGS.map((r) => html`<option value="${r}" ${feedback?.rating === r ? raw("selected") : ""}>${r}</option>`)}</select>
             <input class="inp" id="hl" maxlength="40" placeholder="한줄평(40자)" value="${feedback?.headline ?? ""}" style="flex:1;min-width:200px"><button type="button" class="b sm dk" id="saveFb">평점 저장</button></div>
@@ -59,7 +61,7 @@ export async function viewerPage(el, { params }) {
         : ""}
       ${pages.length
         ? html`${pages.map((c, i) => html`<figure style="margin:0 0 14px"><figcaption class="note">${c.pageNo}쪽${canWrite ? html` · <button type="button" class="lnk" data-del="${c.id}">지우기</button>` : ""}</figcaption>${urls[i] ? html`<img src="${urls[i]}" alt="${c.pageNo}쪽 필기" style="width:100%;border:1px solid var(--line)">` : html`<p class="sub">이미지를 열 수 없어요(보관 기간이 지났을 수 있어요).</p>`}</figure>`)}`
-        : state.empty(canWrite ? "아직 올린 필기 쪽이 없어요" : "필기한 악보가 없어요")}`);
+        : state.empty(canWrite ? "아직 올린 필기 쪽이 없어요" : waiting ? "코멘트가 도착하면 여기에서 볼 수 있어요" : "필기한 악보가 없어요")}`);
     pagesEl.querySelector("#saveFb")?.addEventListener("click", (e) =>
       busy(e.currentTarget, async () => {
         const rv = pagesEl.querySelector("#rt").value;
@@ -99,7 +101,7 @@ export async function viewerPage(el, { params }) {
               ${c.body ?? (c.voice ? "음성 코멘트" : "")}
               <br><small class="note">${dateText(c.createdAt, true)}</small>${canWrite ? html` <button type="button" class="lnk" data-del="${c.id}">지우기</button>` : ""}</div>`,
           )}</div>`
-        : state.empty(canWrite ? "아직 남긴 코멘트가 없어요" : "아직 코멘트가 없어요"),
+        : state.empty(canWrite ? "아직 남긴 코멘트가 없어요" : waiting ? "선생님 코멘트를 기다리고 있어요" : "아직 코멘트가 없어요"),
     );
   }
   drawComments();
