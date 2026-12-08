@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail } from '../../lib/http.js';
 import { dispatchPush } from '../push/service.js';
+import { runFileJobs } from './files.js';
 import { runOrderJobs } from './service.js';
 
 /**
@@ -9,6 +10,7 @@ import { runOrderJobs } from './service.js';
  * 사용자 로그인과는 따로다(사람이 부르는 API가 아님).
  *  - /jobs/orders: 몇 분마다(마감 환불 · 자동 확정 · 환불 재시도 · 정산 · 레슨 요청 만료)
  *  - /jobs/push:   1분마다(알림 푸시 발송)
+ *  - /jobs/files:  하루 몇 번(파일 만료 · 원본 삭제)
  */
 export function registerJobRoutes(app: App, deps: AppDeps) {
   app.use('/jobs/*', async (c, next) => {
@@ -26,5 +28,10 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
   app.post('/jobs/push', async (c) => {
     if (!deps.push) return fail(c, 503, 'push.unavailable', '푸시 발송이 설정되지 않았어요.');
     return c.json(await dispatchPush(deps.db, deps.push));
+  });
+
+  app.post('/jobs/files', async (c) => {
+    if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    return c.json(await runFileJobs(deps.db, deps.storage));
   });
 }
