@@ -49,6 +49,7 @@ a { color: inherit; }
 /* 공통 */
 .eyebrow { font-family: var(--wm); font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: var(--au2); }
 .pgh { padding: 44px 0 26px; }
+.wrap.pgh { padding-left: 40px; padding-right: 40px; }
 .pgh h1 { font-family: var(--serif); font-weight: 500; font-size: 32px; line-height: 1.4; margin-top: 8px; }
 .pgh p { color: var(--sub); margin-top: 10px; max-width: 720px; }
 .back { background: none; border: 0; color: var(--sub); font-size: 13.5px; text-decoration: none; display: inline-block; margin-bottom: 16px; }
@@ -266,7 +267,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 @media (max-width: 1000px) {
-  .wrap, .hd-in { padding-left: 24px; padding-right: 24px; }
+  .wrap, .wrap.pgh, .hd-in { padding-left: 24px; padding-right: 24px; }
   .hd-in { gap: 20px; }
   .mn { gap: 22px; min-width: 0; overflow-x: auto; }
   .hme span { max-width: 120px; }
