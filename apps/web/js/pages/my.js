@@ -1,7 +1,6 @@
-// 마이 — 마이 홈 · 내 정보 · 결제 내역 · 찜 · 알림 · 내 파일 · 설정 · 고객센터. 모두 서버(/me/*)에서 받은 값만 그린다.
+// 마이 — 마이 홈 · 내 정보 · 결제 내역 · 찜 · 내 파일 · 설정 · 고객센터. 모두 서버(/me/*)에서 받은 값만 그린다.
 import { api } from "../api.js";
 import { markReprompt } from "../login-flow.js";
-import { enablePush, pushPermission } from "../push.js";
 import { isTeacher, logout, refreshMe, session, whenReady } from "../session.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { EXPERT_STATUS, MEDIA_TYPE, statusChip } from "../labels.js";
@@ -11,12 +10,11 @@ const MENU = [
   ["profile", "#/my/profile", "내 정보"],
   ["payments", "#/my/payments", "결제 내역"],
   ["favorites", "#/my/favorites", "찜한 선생님"],
-  ["notifications", "#/my/notifications", "알림"],
   ["files", "#/my/files", "내 파일 관리"],
   ["settings", "#/my/settings", "설정"],
   ["help", "#/help", "고객센터"],
 ];
-const TITLE = { home: ["마이", "My Page"], profile: ["내 정보", "Profile"], payments: ["결제 내역", "Payments"], favorites: ["찜한 선생님", "Favorites"], notifications: ["알림", "Notifications"], files: ["내 파일 관리", "Files"], settings: ["설정", "Settings"], help: ["고객센터", "Help"] };
+const TITLE = { home: ["마이", "My Page"], profile: ["내 정보", "Profile"], payments: ["결제 내역", "Payments"], favorites: ["찜한 선생님", "Favorites"], files: ["내 파일 관리", "Files"], settings: ["설정", "Settings"], help: ["고객센터", "Help"] };
 
 // 화면에서 고르는 보기(서버는 글자로 저장한다). 목록은 정해지면 바꾼다
 const GOALS = ["입시", "콩쿠르", "오디션", "전공 실기", "연주회 준비", "취미"];
@@ -64,16 +62,11 @@ async function paged(el, load, key, render, empty) {
 const BODY = {
   async home(el) {
     el.innerHTML = String(html`<div class="pn"><h3>최근 신청</h3><div id="recent"></div><p style="margin-top:12px"><a class="lnk" href="#/orders">전체 보기</a></p></div>
-      <div class="pn"><h3>새 알림</h3><div id="noti"></div><p style="margin-top:12px"><a class="lnk" href="#/my/notifications">알림 모두 보기</a></p></div><div id="tban"></div>`);
+      <div id="tban"></div>`);
     view(el.querySelector("#recent"), () => api.orders({ role: "buyer", limit: 3 }), ({ orders }) =>
       orders.length
         ? html`<div class="lst">${orders.map((o) => html`<a href="#/orders/${o.id}">${raw(statusChip(o.status))}<div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.expertDisplayName ?? ""} 선생님 · ${dateText(o.createdAt)} 신청</small></div><span class="chev"></span></a>`)}</div>`
         : state.empty("아직 신청이 없어요", "", html`<a class="b" href="#/">선생님 찾기</a>`),
-    );
-    view(el.querySelector("#noti"), () => api.notifications({ limit: 3 }), ({ notifications, unread }) =>
-      notifications.length
-        ? html`${unread ? html`<p class="note" style="margin-bottom:6px">읽지 않은 알림 ${unread}개</p>` : ""}${notiList(notifications)}`
-        : state.empty("새 알림이 없어요"),
     );
     const ex = session.expert;
     el.querySelector("#tban").innerHTML = String(
@@ -160,14 +153,6 @@ const BODY = {
     });
   },
 
-  async notifications(el) {
-    el.innerHTML = '<div class="pn"><p style="text-align:right;margin-bottom:6px"><button type="button" class="b sm" id="all">모두 읽음</button></p><div id="nl"></div></div>';
-    const listEl = el.querySelector("#nl");
-    const draw = () => paged(listEl, (cursor) => api.notifications({ cursor }), "notifications", (items) => notiList(items), state.empty("알림이 없어요"));
-    await draw();
-    el.querySelector("#all").addEventListener("click", (e) => busy(e.currentTarget, async () => (await api.readNotifications(), draw())));
-  },
-
   async files(el) {
     el.innerHTML = '<div class="pn"><p class="note" style="margin-bottom:8px">연주 · 악보 파일이에요. 진행 중인 주문에 낸 파일은 주문이 끝난 뒤에 지울 수 있어요.</p><div id="fl"></div></div>';
     const listEl = el.querySelector("#fl");
@@ -191,62 +176,9 @@ const BODY = {
   },
 
   async settings(el) {
-    el.innerHTML = String(html`<div class="pn"><h3>알림</h3><div id="noti"></div></div>
-      <div class="pn"><h3>약관 · 정보</h3><div class="lst"><a href="#/terms"><div class="gr">서비스 이용약관</div><span class="chev"></span></a><a href="#/privacy"><div class="gr">개인정보 처리방침</div><span class="chev"></span></a><a href="#/refund"><div class="gr">환불 정책</div><span class="chev"></span></a></div></div>
+    // 알림 설정은 잠시 뺐다(사용자 요청 2026-12-08). 서버 API(/me/notification-settings)는 그대로 있다
+    el.innerHTML = String(html`<div class="pn"><h3>약관 · 정보</h3><div class="lst"><a href="#/terms"><div class="gr">서비스 이용약관</div><span class="chev"></span></a><a href="#/privacy"><div class="gr">개인정보 처리방침</div><span class="chev"></span></a><a href="#/refund"><div class="gr">환불 정책</div><span class="chev"></span></a></div></div>
       <div class="pn"><h3>계정</h3><div class="lst"><button type="button" id="out"><div class="gr">로그아웃</div><span class="chev"></span></button><button type="button" id="leave"><div class="gr" style="color:var(--red)">회원 탈퇴</div><span class="chev"></span></button></div></div>`);
-    const ROWS = [
-      ["browser", "브라우저 알림", "코멘트 도착 · 자료 요청 · 결제 알림"],
-      ["alimtalk", "카카오 알림톡", "주문 진행 상황을 알림톡으로 받아요"],
-      ["marketing", "마케팅 정보 받기", "이벤트 · 할인 소식(선택)"],
-      ["night", "야간 알림 받기", "밤 9시 ~ 아침 8시에도 받아요(선택)"],
-    ];
-    const notiEl = el.querySelector("#noti");
-    await view(notiEl, () => api.notificationSettings(), ({ settings: s }) =>
-      html`<div class="lst">${ROWS.map(([k, t, d]) => html`<label style="cursor:pointer"><div class="gr"><b>${t}</b><small>${d}${(k === "marketing" && s.marketingAgreedAt) || (k === "night" && s.nightAgreedAt) ? ` · ${dateText(s[`${k}AgreedAt`])} 동의` : ""}</small></div><input type="checkbox" data-k="${k}" ${s[k] ? raw("checked") : ""} style="width:20px;height:20px"></label>`)}</div>`,
-    );
-    // 이 브라우저의 푸시 권한. 계정 설정(브라우저 알림)과 따로라서, 켜져 있어도 이 기기가 허용하지 않았으면 안내한다
-    const deviceEl = document.createElement("div");
-    notiEl.after(deviceEl);
-    const PUSH_TEXT = {
-      granted: "이 브라우저에서 알림을 받고 있어요.",
-      denied: "이 브라우저가 알림을 막아 두었어요. 주소창 왼쪽 자물쇠 → 알림 허용으로 바꿔 주세요.",
-      unsupported: "이 브라우저는 알림을 받을 수 없어요. 아이폰은 사파리 공유 → 홈 화면에 추가한 뒤 열어 주세요.",
-    };
-    const drawDevice = () => {
-      const p = pushPermission();
-      deviceEl.innerHTML = String(
-        p === "default"
-          ? html`<p class="note">이 브라우저에서는 아직 알림을 허용하지 않았어요. <button type="button" class="b sm" id="pushOn">이 브라우저에서 알림 받기</button></p>`
-          : html`<p class="note">${PUSH_TEXT[p] ?? ""}</p>`,
-      );
-    };
-    drawDevice();
-    deviceEl.addEventListener("click", (e) => {
-      const b = e.target.closest("#pushOn");
-      if (b) busy(b, async () => {
-        const r = await enablePush({ ask: true });
-        if (r === "granted") toast("이 브라우저에서 알림을 받아요");
-        drawDevice();
-      });
-    });
-    notiEl.addEventListener("change", async (e) => {
-      const c = e.target.closest("[data-k]");
-      if (!c) return;
-      c.disabled = true;
-      try {
-        await api.updateNotificationSettings({ [c.dataset.k]: c.checked });
-        toast("알림 설정을 바꿨어요");
-        if (c.dataset.k === "browser" && c.checked && pushPermission() === "default") {
-          await enablePush({ ask: true }).catch(() => {});
-          drawDevice();
-        }
-      } catch (err) {
-        c.checked = !c.checked;
-        toast(err?.message ?? "바꾸지 못했어요");
-      } finally {
-        c.disabled = false;
-      }
-    });
     el.querySelector("#out").addEventListener("click", (e) => busy(e.currentTarget, logout));
     el.querySelector("#leave").addEventListener("click", async (e) => {
       const v = await confirmDialog({
@@ -298,21 +230,11 @@ const BODY = {
   },
 };
 
-function notiList(items) {
-  return html`<div class="lst">${items.map((n) => html`<a href="${n.link ?? "#/my/notifications"}" data-noti="${n.id}" style="${n.readAt ? "" : "font-weight:600"}">${n.readAt ? "" : html`<span class="st y">새 알림</span>`}<div class="gr"><b>${n.title}</b><small>${n.body ? `${n.body} · ` : ""}${dateText(n.createdAt, true)}</small></div><span class="chev"></span></a>`)}</div>`;
-}
-
-// 알림을 누르면 읽음으로 바꾸고 그 화면으로 간다(실패해도 이동은 한다)
-document.addEventListener("click", (e) => {
-  const a = e.target.closest("[data-noti]");
-  if (a) api.readNotifications([a.dataset.noti]).catch(() => {});
-});
-
 /** 1:1 문의 쓰기. orderId를 주면 그 주문에 대한 문의 */
 export async function askInquiry(btn, after, { orderId, category = "etc", title = "" } = {}) {
   const v = await confirmDialog({
     title: "1:1 문의",
-    body: "운영팀이 확인하고 답변하면 알림으로 알려 드려요.",
+    body: "운영팀이 확인하고 답변하면 고객센터의 1:1 문의에서 볼 수 있어요.",
     fields: [
       { key: "category", label: "종류", type: "select", options: INQ_CAT, value: category },
       { key: "title", label: "제목", required: true, value: title },

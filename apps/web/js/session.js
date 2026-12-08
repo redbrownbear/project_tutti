@@ -1,6 +1,6 @@
 // 로그인 상태와 내 정보. 화면은 여기서 받은 값만 쓰고, 사용자 id를 서버에 보내 무엇을 정하지 않는다.
 import { api } from "./api.js";
-import { disablePush, enablePush } from "./push.js";
+import { disablePush } from "./push.js";
 import { onAuthChange, signOut } from "./shared/api/auth.js";
 
 const listeners = new Set();
@@ -61,7 +61,7 @@ onAuthChange(async (user) => {
   session.user = user ?? null;
   await refreshMe();
   // 이미 알림을 허용한 브라우저면 토큰을 새로 등록해 둔다(토큰은 가끔 바뀐다). 권한은 여기서 묻지 않는다
-  if (user) enablePush().catch(() => {});
+  // 브라우저 푸시 등록은 알림 기능을 잠시 뺀 동안 하지 않는다(사용자 요청 2026-12-08)
   if (!session.ready) {
     session.ready = true;
     readyResolve();
