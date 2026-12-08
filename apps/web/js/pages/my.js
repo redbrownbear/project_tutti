@@ -1,5 +1,6 @@
 // 마이 — 마이 홈 · 내 정보 · 결제 내역 · 찜 · 알림 · 내 파일 · 설정 · 고객센터. 모두 서버(/me/*)에서 받은 값만 그린다.
 import { api } from "../api.js";
+import { enablePush, pushPermission } from "../push.js";
 import { isTeacher, logout, refreshMe, session, whenReady } from "../session.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { EXPERT_STATUS, MEDIA_TYPE, statusChip } from "../labels.js";
@@ -199,6 +200,31 @@ const BODY = {
     await view(notiEl, () => api.notificationSettings(), ({ settings: s }) =>
       html`<div class="lst">${ROWS.map(([k, t, d]) => html`<label style="cursor:pointer"><div class="gr"><b>${t}</b><small>${d}${(k === "marketing" && s.marketingAgreedAt) || (k === "night" && s.nightAgreedAt) ? ` · ${dateText(s[`${k}AgreedAt`])} 동의` : ""}</small></div><input type="checkbox" data-k="${k}" ${s[k] ? raw("checked") : ""} style="width:20px;height:20px"></label>`)}</div>`,
     );
+    // 이 브라우저의 푸시 권한. 계정 설정(브라우저 알림)과 따로라서, 켜져 있어도 이 기기가 허용하지 않았으면 안내한다
+    const deviceEl = document.createElement("div");
+    notiEl.after(deviceEl);
+    const PUSH_TEXT = {
+      granted: "이 브라우저에서 알림을 받고 있어요.",
+      denied: "이 브라우저가 알림을 막아 두었어요. 주소창 왼쪽 자물쇠 → 알림 허용으로 바꿔 주세요.",
+      unsupported: "이 브라우저는 알림을 받을 수 없어요. 아이폰은 사파리 공유 → 홈 화면에 추가한 뒤 열어 주세요.",
+    };
+    const drawDevice = () => {
+      const p = pushPermission();
+      deviceEl.innerHTML = String(
+        p === "default"
+          ? html`<p class="note">이 브라우저에서는 아직 알림을 허용하지 않았어요. <button type="button" class="b sm" id="pushOn">이 브라우저에서 알림 받기</button></p>`
+          : html`<p class="note">${PUSH_TEXT[p] ?? ""}</p>`,
+      );
+    };
+    drawDevice();
+    deviceEl.addEventListener("click", (e) => {
+      const b = e.target.closest("#pushOn");
+      if (b) busy(b, async () => {
+        const r = await enablePush({ ask: true });
+        if (r === "granted") toast("이 브라우저에서 알림을 받아요");
+        drawDevice();
+      });
+    });
     notiEl.addEventListener("change", async (e) => {
       const c = e.target.closest("[data-k]");
       if (!c) return;
@@ -206,6 +232,10 @@ const BODY = {
       try {
         await api.updateNotificationSettings({ [c.dataset.k]: c.checked });
         toast("알림 설정을 바꿨어요");
+        if (c.dataset.k === "browser" && c.checked && pushPermission() === "default") {
+          await enablePush({ ask: true }).catch(() => {});
+          drawDevice();
+        }
       } catch (err) {
         c.checked = !c.checked;
         toast(err?.message ?? "바꾸지 못했어요");

@@ -26,6 +26,8 @@ export const api = {
   withdraw: (reason) => client.delete("/me", { body: reason ? { reason } : {} }),
   notificationSettings: () => client.get("/me/notification-settings"),
   updateNotificationSettings: (body) => client.put("/me/notification-settings", body),
+  registerPushToken: (token) => client.post("/me/push-tokens", { token, platform: "web" }),
+  removePushToken: (token) => client.delete("/me/push-tokens", { body: { token } }),
 
   // 분야 · 선생님
   categories: () => client.get("/categories", pub),
