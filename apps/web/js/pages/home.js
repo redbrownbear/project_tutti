@@ -31,6 +31,33 @@ export async function homePage(el, ctx) {
     return;
   }
   const sel = { gen: ctx.query.gen && genres.some((g) => g.id === ctx.query.gen) ? ctx.query.gen : genres[0].id, inst: ctx.query.inst ?? "" };
+  // 상세 필터(이름 · 학교 · 성별 · 나이대 · 교수 · 경력 확인 · 정렬)
+  const f = { q: "", schoolId: "", gender: "", ageBand: "", professor: "", verified: "", sort: "recent" };
+  const schools = (await api.schools().catch(() => ({ schools: [] }))).schools ?? [];
+  const filterEl = document.createElement("form");
+  filterEl.className = "ffilter";
+  filterEl.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px;align-items:center";
+  filterEl.innerHTML = String(html`<input class="inp" name="q" placeholder="선생님 이름" style="flex:1;min-width:140px;width:auto">
+    <select class="inp" name="schoolId" style="width:auto"><option value="">학교 전체</option>${schools.map((s) => html`<option value="${s.id}">${s.name}</option>`)}</select>
+    <select class="inp" name="gender" style="width:auto"><option value="">성별</option><option value="female">여성</option><option value="male">남성</option></select>
+    <select class="inp" name="ageBand" style="width:auto"><option value="">나이대</option>${[20, 30, 40, 50, 60].map((a) => html`<option value="${a}">${a}대</option>`)}</select>
+    <label class="note" style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="professor" value="1">교수진</label>
+    <label class="note" style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="verified" value="1">경력 확인됨</label>
+    <select class="inp" name="sort" style="width:auto;margin-left:auto"><option value="recent">최신 등록</option><option value="rating">평점 높은</option><option value="reviews">리뷰 많은</option><option value="comments">코멘트 많이 한</option><option value="price">가격 낮은</option></select>`);
+  genEl.after(filterEl);
+  let qTimer;
+  const readFilters = () => {
+    const fd = new FormData(filterEl);
+    for (const k of Object.keys(f)) f[k] = String(fd.get(k) ?? "").trim();
+    if (!f.sort) f.sort = "recent";
+  };
+  filterEl.addEventListener("submit", (e) => e.preventDefault());
+  filterEl.addEventListener("change", () => (readFilters(), drawList()));
+  filterEl.addEventListener("input", (e) => {
+    if (e.target.name !== "q") return;
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => (readFilters(), drawList()), 350);
+  });
 
   function drawFilters() {
     const kids = all.filter((c) => c.parentId === sel.gen);
@@ -52,14 +79,16 @@ export async function homePage(el, ctx) {
     let experts = [];
     let cursor = null;
     const more = async () => {
-      const r = await api.experts({ categoryId, cursor: cursor ?? undefined, limit: 24 });
+      const query = { categoryId, cursor: cursor ?? undefined, limit: 24 };
+      for (const [k, v] of Object.entries(f)) if (v && !(k === "sort" && v === "recent")) query[k] = v;
+      const r = await api.experts(query);
       experts = experts.concat(r.experts ?? []);
       cursor = r.nextCursor;
     };
     await view(listEl, more, () => render());
     function render() {
       const n = experts.length;
-      if (!n) return state.empty("조건에 맞는 선생님이 아직 없어요", "다른 분야를 골라 보세요.");
+      if (!n) return state.empty("조건에 맞는 선생님이 아직 없어요", "다른 분야나 조건을 골라 보세요.");
       return html`<div class="mlabel"><span>THE MASTERS</span><b>${P2(n)}<em>명${cursor ? "+" : ""}</em></b></div>
         <div class="tgrid">${experts.map((t, k) => card(t, k, n))}</div>
         ${cursor ? html`<p style="text-align:center;margin-top:20px"><button type="button" class="b" data-more>더 보기</button></p>` : ""}`;
@@ -98,5 +127,6 @@ function card(t, k, n) {
     <div><div class="nm">${name}</div><i class="ln"></i>
     ${cats.length > 1 ? html`<div class="affl">${cats.slice(1, 4).map((c) => html`<span class="aff">${c}</span>`)}</div>` : raw("")}
     <div class="cr">${t.headline ?? ""}</div>
+    ${t.verified ? html`<div style="margin-top:8px"><span class="st g">경력 확인됨</span></div>` : ""}
     <div class="ft">프로필 보기 ›</div></div></a>`;
 }

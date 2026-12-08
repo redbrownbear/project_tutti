@@ -1,9 +1,10 @@
 // 선생님으로 시작하기 — 프로필(활동 이름 · 직함 · 소개 · 분야)을 쓰고 심사를 신청한다.
-// 인증 서류(학력 · 재직 · 입상) · 소개 영상 · 가격 · 접수량은 서버 준비 전.
+// 저장한 뒤에는 학교 · 인증 서류 · 소개 영상도 올릴 수 있다.
 import { api } from "../api.js";
 import { EXPERT_STATUS } from "../labels.js";
 import { refreshMe } from "../session.js";
 import { busy, html, state, toast, view } from "../shared/ui.js";
+import { renderCredentialEditor } from "./credentials.js";
 
 export async function joinPage(el) {
   const data = await view(
@@ -51,7 +52,8 @@ export async function joinPage(el) {
     },
   );
   if (!data) return;
-  view(el.querySelector("#docs"), () => api.expertDocuments(), () => null);
+  if (data.profile) renderCredentialEditor(el.querySelector("#docs"), { editable: data.profile.status !== "pending" && data.profile.status !== "suspended" });
+  else el.querySelector("#docs").innerHTML = String(html`<p class="sub">먼저 저장하면 학교 · 서류 · 영상을 올릴 수 있어요.</p>`);
   let profile = data.profile;
   const picked = new Set((profile?.categories ?? []).map((c) => c.id));
   el.onclick = (e) => {
@@ -75,8 +77,10 @@ export async function joinPage(el) {
   };
   el.querySelector("#save")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
+      const first = !profile;
       await save();
       toast("저장했어요");
+      if (first) joinPage(el);
     }),
   );
   el.querySelector("#submit")?.addEventListener("click", (e) =>

@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { refreshMe, session } from "../session.js";
 import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { renderCredentialEditor } from "./credentials.js";
 import { renderMyNotes } from "./notes.js";
 import { renderOrderList } from "./orders.js";
 
@@ -229,10 +230,10 @@ export async function proProfilePage(el) {
         <label class="lab">직함</label><input class="inp" id="hl" maxlength="100" value="${p.headline ?? ""}">
         <label class="lab">선생님 한마디</label><textarea class="inp" id="bio" maxlength="2000">${p.bio ?? ""}</textarea>
         <p style="margin-top:16px;text-align:right"><a class="b" href="#/teachers/${p.id}">수강생에게 보이는 프로필</a> <button type="button" class="b dk" id="save">저장</button></p></div>
-      <div class="pn"><h3>소개 영상 · 인증 서류</h3><div id="docs"></div></div>
+      <div class="pn"><h3>경력 · 인증 서류 · 소개 영상</h3><div id="docs"></div></div>
     </div><aside><div class="pn"><h3>접수 설정</h3><div id="quota"></div></div>
       <a class="b w" href="#/">수강생으로 전환</a></aside></div></div>`);
-  view(el.querySelector("#docs"), () => api.expertDocuments(), () => null);
+  renderCredentialEditor(el.querySelector("#docs"));
   renderIntake(el.querySelector("#quota"));
   el.querySelector("#save").addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {

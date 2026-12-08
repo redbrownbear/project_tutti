@@ -1,6 +1,7 @@
-// 선생님 프로필 — 공개 프로필 · 코멘트 상품 · 1:1 레슨 예약 · 코멘트 노트 · 리뷰. 소개 영상 · 학력은 서버 준비 전이라 '준비 중'.
+// 선생님 프로필 — 공개 프로필 · 경력(확인된 서류 · 학교) · 소개 영상 · 코멘트 상품 · 1:1 레슨 예약 · 코멘트 노트 · 리뷰.
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
+import { credentialsView, mediaView } from "./credentials.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 
@@ -17,7 +18,7 @@ export async function teacherPage(el, { params }) {
       return html`<section class="tph"><span class="gl" aria-hidden="true">${name[0]}</span><div class="wrap">
       <a class="back" href="#/">선생님 찾기</a>
       <div class="tp">${(t.categories ?? []).map((c) => c.name).join(" · ")}</div>
-      <h1>${name}</h1><p class="ttl">${t.headline ?? ""}</p></div></section>
+      <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">경력 확인됨</span>` : ""}</h1><p class="ttl">${t.headline ?? ""}</p></div></section>
       <div class="wrap"><div class="cols" style="padding-top:34px"><div>
         <div class="pn"><h3>선생님 한마디</h3>${t.bio ? html`<p class="quote" style="white-space:pre-line">${t.bio}</p>` : html`<p class="sub">아직 소개 글이 없어요.</p>`}</div>
         <div class="pn"><h3>연주 · 수업 영상</h3><div id="media"></div></div>
@@ -40,8 +41,10 @@ export async function teacherPage(el, { params }) {
   );
   if (!data) return;
   // 서버에 아직 없는 부분은 같은 '준비 중' 모양으로 보여 준다
-  view(el.querySelector("#media"), () => api.expertMedia(params.id), () => null);
-  view(el.querySelector("#creds"), () => api.expertFilters(params.id), () => null);
+  view(el.querySelector("#creds"), () => api.expertCredentials(params.id), (c) => {
+    el.querySelector("#media").innerHTML = String(mediaView(c.media));
+    return credentialsView(c);
+  });
   view(el.querySelector("#reviews"), () => api.expertReviews(params.id), ({ reviews, summary }) =>
     reviews.length
       ? html`<p style="margin-bottom:14px"><b style="font-size:22px">★ ${summary.averageStars ?? "-"}</b> <span class="sub">리뷰 ${summary.reviewCount}개 · 받은 코멘트 ${summary.completedCount}건</span></p>

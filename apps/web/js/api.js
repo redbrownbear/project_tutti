@@ -35,10 +35,9 @@ export const api = {
   experts: (query) => client.get("/experts", { ...pub, query }),
   expert: (id) => client.get(`/experts/${id}`, pub),
   expertServices: (id) => client.get(`/experts/${id}/services`, pub),
-  expertFilters: notReady("상세 필터(출신 학교 · 출강 학교 · 나이 · 입상 · 정렬)"), // TODO
-  expertMedia: notReady("선생님 소개 영상"), // TODO
+  expertCredentials: (id) => client.get(`/experts/${id}/credentials`, pub),
   expertReviews: (id) => client.get(`/experts/${id}/reviews`, pub),
-  schools: notReady("학교 목록"), // TODO
+  schools: (q) => client.get("/schools", { ...pub, query: q ? { q } : undefined }),
   favorites: () => client.get("/me/favorites"),
   favoriteIds: () => client.get("/me/favorites/ids"),
   setFavorite: (expertId, on) => (on ? client.put(`/me/favorites/${expertId}`) : client.delete(`/me/favorites/${expertId}`)),
@@ -80,7 +79,13 @@ export const api = {
   myServices: () => client.get("/experts/profile/services"),
   createService: (body) => client.post("/expert-services", body),
   updateService: (id, body) => client.patch(`/expert-services/${id}`, body),
-  expertDocuments: notReady("인증 서류 올리기(학력 · 재직 · 입상)"), // TODO
+  expertDocuments: () => client.get("/experts/profile/credentials"),
+  updateExpertDetails: (body) => client.patch("/experts/profile/details", body),
+  setExpertSchools: (schools) => client.put("/experts/profile/schools", { schools }),
+  addExpertDocument: (body) => client.post("/experts/profile/documents", body),
+  deleteExpertDocument: (id) => client.delete(`/experts/profile/documents/${id}`),
+  addExpertMedia: (body) => client.post("/experts/profile/media", body),
+  deleteExpertMedia: (id) => client.delete(`/experts/profile/media/${id}`),
   settlements: () => client.get("/settlements"),
   acceptQuota: () => client.get("/experts/profile/intake"),
   setAcceptQuota: (body) => client.put("/experts/profile/intake", body),
