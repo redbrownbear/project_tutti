@@ -4,6 +4,7 @@ import type { Db } from './db/types.js';
 import type { FileStorage } from './storage.js';
 import type { SocialLoginDeps } from '../modules/auth/social.js';
 import type { PaymentDeps } from '../modules/payments/service.js';
+import type { PushSender } from '../modules/push/service.js';
 
 /** 서버가 Firebase ID 토큰을 확인한 결과. 사용자 식별은 이 값만 쓴다. */
 export type VerifiedToken = {
@@ -30,6 +31,8 @@ export type AppDeps = {
   socialLogin?: SocialLoginDeps | undefined;
   /** 토스페이먼츠. 없으면(키를 넣기 전) 결제 API는 503 '준비 중' */
   payments?: PaymentDeps | undefined;
+  /** FCM 푸시 발송. 없으면 /jobs/push는 503(알림함에는 그대로 쌓인다) */
+  push?: PushSender | undefined;
   /** 예약 작업(/jobs/*) 호출 토큰. 없으면 예약 작업 API는 503 */
   jobsToken?: string | undefined;
   /**

@@ -1,20 +1,30 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail } from '../../lib/http.js';
+import { dispatchPush } from '../push/service.js';
 import { runOrderJobs } from './service.js';
 
 /**
  * 예약 작업 — Cloud Scheduler가 X-Jobs-Token 헤더(비밀 값)를 붙여 부른다. 토큰이 설정되지 않았으면 503.
  * 사용자 로그인과는 따로다(사람이 부르는 API가 아님).
+ *  - /jobs/orders: 몇 분마다(마감 환불 · 자동 확정 · 환불 재시도 · 정산 · 레슨 요청 만료)
+ *  - /jobs/push:   1분마다(알림 푸시 발송)
  */
 export function registerJobRoutes(app: App, deps: AppDeps) {
-  app.post('/jobs/orders', async (c) => {
+  app.use('/jobs/*', async (c, next) => {
     if (!deps.jobsToken) return fail(c, 503, 'jobs.unavailable', '예약 작업이 설정되지 않았어요.');
     const given = Buffer.from(c.req.header('x-jobs-token') ?? '');
     const want = Buffer.from(deps.jobsToken);
     if (given.length !== want.length || !timingSafeEqual(given, want)) {
       return fail(c, 401, 'auth.unauthorized', '토큰이 올바르지 않아요.');
     }
-    return c.json(await runOrderJobs(deps.db, deps.payments?.toss));
+    await next();
+  });
+
+  app.post('/jobs/orders', async (c) => c.json(await runOrderJobs(deps.db, deps.payments?.toss)));
+
+  app.post('/jobs/push', async (c) => {
+    if (!deps.push) return fail(c, 503, 'push.unavailable', '푸시 발송이 설정되지 않았어요.');
+    return c.json(await dispatchPush(deps.db, deps.push));
   });
 }
