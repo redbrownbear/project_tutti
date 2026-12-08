@@ -3,9 +3,12 @@ import { dashboardPage } from "./pages/dashboard.js";
 import { expertsPage } from "./pages/experts.js";
 import { loginPage } from "./pages/login.js";
 import { notesPage } from "./pages/notes.js";
+import { ordersPage } from "./pages/orders.js";
+import { paymentsPage } from "./pages/payments.js";
 import { policiesPage } from "./pages/policies.js";
 import { settlementsPage } from "./pages/settlements.js";
 import { readyPage } from "./pages/ready.js";
+import { usersPage } from "./pages/users.js";
 import { api } from "./api.js";
 
 export const MENU = [
@@ -13,7 +16,7 @@ export const MENU = [
   {
     group: "회원",
     items: [
-      { path: "/users", label: "회원", title: "회원", desc: "수강생 · 선생님 검색과 이용 정지", load: api.users },
+      { path: "/users", label: "회원", title: "회원", ready: true, desc: "수강생 · 선생님 검색과 이용 정지", page: usersPage },
       { path: "/experts", label: "선생님 심사", ready: true, title: "선생님 심사", desc: "프로필을 보고 승인하거나 반려해요", page: expertsPage },
       { path: "/videos", label: "소개 영상 검수", title: "소개 영상 검수", desc: "선생님 프로필에 올라가는 소개 영상", load: api.introVideos },
     ],
@@ -22,8 +25,8 @@ export const MENU = [
     group: "거래",
     items: [
       { path: "/notes", label: "코멘트 노트", title: "코멘트 노트", ready: true, desc: "선생님이 올린 필기 악보 검수 · 판매 중지", page: notesPage },
-      { path: "/orders", label: "주문", title: "주문", desc: "주문 검색과 상태 이력", load: api.orders },
-      { path: "/payments", label: "결제 · 환불", title: "결제 · 환불", desc: "결제 내역과 환불 요청 처리", load: api.payments },
+      { path: "/orders", label: "주문", title: "주문", ready: true, desc: "주문 검색 · 상태 이력 · 관리자 환불", page: ordersPage },
+      { path: "/payments", label: "결제 · 환불", title: "결제 · 환불", ready: true, desc: "결제 내역과 결제 취소가 안 된 환불 다시 시도", page: paymentsPage },
       { path: "/settlements", label: "정산", title: "정산", ready: true, desc: "지급일이 된 정산을 보내고 지급 완료로 기록해요", page: settlementsPage },
     ],
   },

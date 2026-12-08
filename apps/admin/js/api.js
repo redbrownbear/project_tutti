@@ -26,16 +26,22 @@ export const api = {
   introVideos: notReady("GET /admin/intro-videos — 소개 영상 검수"), // TODO
 
   // 회원
-  users: notReady("GET /admin/users — 회원 검색 · 상세 · 정지"), // TODO
+  users: (query = {}) => client.get("/admin/users", { query }),
+  user: (id) => client.get(`/admin/users/${id}`),
+  suspendUser: (id, reason) => client.post(`/admin/users/${id}/suspend`, { reason }),
+  activateUser: (id, reason) => client.post(`/admin/users/${id}/activate`, reason ? { reason } : {}),
 
   // 거래
   dashboard: notReady("GET /admin/dashboard — 오늘 주문 · 매출 · 지연 건"), // TODO
-  orders: notReady("GET /admin/orders — 주문 검색 · 상태 이력"), // TODO
+  orders: (query = {}) => client.get("/admin/orders", { query }),
+  order: (id) => client.get(`/admin/orders/${id}`),
+  refundOrder: (id, reason) => client.post(`/admin/orders/${id}/refund`, { reason }),
+  retryRefund: (id) => client.post(`/admin/orders/${id}/retry-refund`, {}),
   notes: (status = "pending") => client.get("/admin/notes", { query: { status } }),
   notePages: (id) => client.get(`/admin/notes/${id}/pages`),
   approveNote: (id, note) => client.post(`/admin/notes/${id}/approve`, note ? { note } : {}),
   reviewNote: (id, action, reason) => client.post(`/admin/notes/${id}/${action}`, { reason }),
-  payments: notReady("GET /admin/payments — 결제 · 환불 처리"), // TODO
+  payments: (query = {}) => client.get("/admin/payments", { query }),
   settlements: (status) => client.get("/admin/settlements", { query: status ? { status } : {} }),
   markSettlementPaid: (id, note) => client.post(`/admin/settlements/${id}/mark-paid`, note ? { note } : {}),
 
