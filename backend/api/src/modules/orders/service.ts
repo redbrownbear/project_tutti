@@ -8,6 +8,7 @@ import type { TossClient } from '../payments/toss.js';
 import { getSetting } from '../../lib/settings.js';
 import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
+import { assertAccepting } from '../experts/intake.js';
 import { readLessonBooking, requireLessonFreeCancel } from './lessons.js';
 import type { LessonBooking } from './lessons.js';
 import type { OrderFeedback } from './feedback.js';
@@ -155,6 +156,7 @@ export async function createOrder(
     if ((svc.kind === 'lesson') !== (lesson !== undefined)) {
       throw new ApiError(400, 'validation', svc.kind === 'lesson' ? '레슨 예약 정보가 필요해요.' : '레슨 상품이 아니에요.');
     }
+    if (svc.kind === 'crit') await assertAccepting(tx, svc.expert_id);
 
     // 레슨은 고른 방식(대면 · 온라인)의 가격, 그 밖에는 서비스 가격
     let priceKrw = Number(svc.price_krw);
@@ -252,6 +254,7 @@ export async function listOrdersFor(
   opts: {
     role: 'buyer' | 'expert';
     status?: OrderStatus | undefined;
+    kind?: 'crit' | 'lesson' | 'note' | undefined;
     limit: number;
     cursor?: { createdAt: string; id: string } | undefined;
   },
@@ -261,6 +264,10 @@ export async function listOrdersFor(
   if (opts.status) {
     params.push(opts.status);
     where.push(`status = $${params.length}`);
+  }
+  if (opts.kind) {
+    params.push(opts.kind);
+    where.push(`coalesce(service_snapshot->>'kind', 'crit') = $${params.length}`);
   }
   if (opts.cursor) {
     params.push(opts.cursor.createdAt, opts.cursor.id);

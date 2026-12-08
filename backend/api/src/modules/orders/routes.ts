@@ -69,11 +69,14 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
     if (status !== undefined && !(ORDER_STATUSES as readonly string[]).includes(status)) {
       throw new BadRequest('status가 올바르지 않아요.');
     }
+    const kind = c.req.query('kind');
+    if (kind !== undefined && !['crit', 'lesson', 'note'].includes(kind)) throw new BadRequest('kind가 올바르지 않아요.');
     const limit = parseLimit(c.req.query('limit'));
     const cursor = parseCursor(c.req.query('cursor'));
     const { orders, nextCursor } = await listOrdersFor(deps.db, c.get('user').id, {
       role,
       status: status as OrderStatus | undefined,
+      kind: kind as 'crit' | 'lesson' | 'note' | undefined,
       limit,
       cursor,
     });

@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
-import { listExpertReviews } from '../reviews/service.js';
 import { requireUser } from '../auth/middleware.js';
+import { listExpertReviews } from '../reviews/service.js';
+import { getIntake, setIntake } from './intake.js';
 import {
   createProfile,
   getOwnProfile,
@@ -19,6 +20,10 @@ const profileBody = z
     bio: z.string().trim().max(2000).optional(),
     categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
   })
+  .strict();
+
+const intakeBody = z
+  .object({ weeklyLimit: z.number().int().min(1).max(1000).nullable().optional(), paused: z.boolean().optional() })
   .strict();
 
 /** 내 전문가 프로필 — 상태와 관계없이 본인만 본다. `/experts/:id`보다 먼저 등록한다. */
@@ -42,6 +47,17 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
     return c.json({ profile: await updateProfile(deps.db, c.get('user').id, input) });
   });
 
+  // 접수 설정: 주간 한도(null = 없음) · 잠시 멈춤
+  app.get('/experts/profile/intake', async (c) => {
+    const intake = await getIntake(deps.db, c.get('user').id);
+    if (!intake) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
+    return c.json({ intake });
+  });
+  app.put('/experts/profile/intake', async (c) => {
+    const input = await readBody(c, intakeBody);
+    return c.json({ intake: await setIntake(deps.db, c.get('user').id, input) });
+  });
+
   app.post('/experts/profile/submit', async (c) => {
     return c.json({ profile: await submitProfile(deps.db, c.get('user').id) });
   });
@@ -62,6 +78,14 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
     const expert = await getPublicExpert(deps.db, id);
     if (!expert) return fail(c, 404, 'not_found', '찾을 수 없어요.');
     return c.json({ expert });
+  });
+
+  // 지금 코멘트 접수를 받는지(멈춤 · 이번 주 마감). 한도 숫자는 공개하지 않는다
+  app.get('/experts/:id/intake', async (c) => {
+    const id = idParam(c, '찾을 수 없어요.');
+    if (!(await getPublicExpert(deps.db, id))) return fail(c, 404, 'not_found', '찾을 수 없어요.');
+    const i = (await getIntake(deps.db, id))!;
+    return c.json({ accepting: i.accepting, paused: i.paused });
   });
 
   // 공개 리뷰 · 평균 별점 · 받은 코멘트 수
