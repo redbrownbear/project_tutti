@@ -46,7 +46,9 @@ export function createApp(deps: AppDeps) {
 
   app.notFound((c) => fail(c, 404, 'not_found', '찾을 수 없어요.'));
 
+  // Cloud Run 앞단이 /healthz를 가로채므로 /health도 둔다
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
+  app.get('/health', (c) => c.json({ status: 'ok' }));
 
   // 등록 순서가 곧 우선순위다: 내 프로필(/experts/profile)을 공개 상세(/experts/:id)보다 먼저
   registerAuthRoutes(app, deps);
