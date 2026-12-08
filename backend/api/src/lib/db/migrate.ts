@@ -14,7 +14,7 @@ export type Migration = { name: string; sql: string };
 
 export const defaultMigrationsDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../../../database/migrations',
+  '../../../../../database/migrations',
 );
 
 /** `NNNN_이름.sql` 파일을 이름 순서대로 읽는다. */

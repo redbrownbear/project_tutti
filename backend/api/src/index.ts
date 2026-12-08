@@ -1,7 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
-import { createPool } from './db/pool.js';
-import { createFirebaseVerifier } from './firebase.js';
+import { createPool } from './lib/db/pool.js';
+import { createFirebaseVerifier } from './lib/firebase.js';
 
 function required(name: string): string {
   const value = process.env[name];

@@ -1,6 +1,8 @@
-import { ApiError } from './errors.js';
-import type { SqlExecutor } from './db/migrate.js';
-import type { Db } from './db/types.js';
+import { ApiError } from '../../lib/errors.js';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { encodeCursor } from '../../lib/pagination.js';
+import type { Cursor } from '../../lib/pagination.js';
 
 export type ExpertStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
 
@@ -170,24 +172,6 @@ export async function getPublicExpert(db: SqlExecutor, id: string): Promise<Publ
   const row = (await db.query<ProfileRow>(`${PROFILE_SELECT} where p.user_id = $1 and ${PUBLIC_WHERE}`, [id]))
     .rows[0];
   return row ? toPublic(row) : null;
-}
-
-type Cursor = { createdAt: string; id: string };
-
-export function encodeCursor(c: Cursor): string {
-  return Buffer.from(JSON.stringify([c.createdAt, c.id])).toString('base64url');
-}
-
-export function decodeCursor(s: string): Cursor | null {
-  try {
-    const v: unknown = JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
-    if (Array.isArray(v) && typeof v[0] === 'string' && typeof v[1] === 'string') {
-      return { createdAt: v[0], id: v[1] };
-    }
-  } catch {
-    // 아래에서 null
-  }
-  return null;
 }
 
 /**

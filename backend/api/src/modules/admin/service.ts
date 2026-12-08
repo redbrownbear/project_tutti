@@ -1,7 +1,7 @@
-import type { SqlExecutor } from './db/migrate.js';
-import type { Db } from './db/types.js';
-import { ApiError } from './errors.js';
-import type { ExpertStatus } from './experts.js';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { ApiError } from '../../lib/errors.js';
+import type { ExpertStatus } from '../experts/service.js';
 
 export type ReviewItem = {
   id: string;

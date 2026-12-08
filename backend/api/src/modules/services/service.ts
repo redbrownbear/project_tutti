@@ -1,6 +1,6 @@
-import type { SqlExecutor } from './db/migrate.js';
-import type { Db } from './db/types.js';
-import { ApiError } from './errors.js';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { ApiError } from '../../lib/errors.js';
 
 export type MediaType = 'audio' | 'video' | 'image' | 'document' | 'other';
 export type ServiceStatus = 'active' | 'paused' | 'deleted';

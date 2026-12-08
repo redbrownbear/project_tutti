@@ -1,5 +1,5 @@
-import type { SqlExecutor } from './db/migrate.js';
-import { ApiError } from './errors.js';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import { ApiError } from '../../lib/errors.js';
 
 export const ORDER_STATUSES = [
   'pending_payment',

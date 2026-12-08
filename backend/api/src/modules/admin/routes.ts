@@ -1,0 +1,36 @@
+import { z } from 'zod';
+import type { App, AppDeps } from '../../lib/context.js';
+import { BadRequest, fail, readBody, UUID } from '../../lib/http.js';
+import { requireAdmin, requireUser } from '../auth/middleware.js';
+import { listExpertsForReview, reviewExpert } from './service.js';
+
+const approveBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
+const rejectBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+
+const EXPERT_STATUSES = ['draft', 'pending', 'approved', 'rejected', 'suspended'] as const;
+
+/** 관리자 — 관리자 역할(user_roles)만. */
+export function registerAdminRoutes(app: App, deps: AppDeps) {
+  app.use('/admin/*', requireUser(deps), requireAdmin);
+
+  app.get('/admin/experts', async (c) => {
+    const status = c.req.query('status') ?? 'pending';
+    if (!(EXPERT_STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
+    const experts = await listExpertsForReview(deps.db, status as (typeof EXPERT_STATUSES)[number], 100);
+    return c.json({ experts });
+  });
+
+  app.post('/admin/experts/:id/approve', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
+    const { note } = await readBody(c, approveBody);
+    return c.json(await reviewExpert(deps.db, c.get('user').id, id, { approve: true, note }));
+  });
+
+  app.post('/admin/experts/:id/reject', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
+    const { reason } = await readBody(c, rejectBody);
+    return c.json(await reviewExpert(deps.db, c.get('user').id, id, { approve: false, reason }));
+  });
+}

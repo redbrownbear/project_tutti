@@ -1,5 +1,5 @@
-import type { SqlExecutor } from './db/migrate.js';
-import type { VerifiedToken } from './app.js';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { VerifiedToken } from '../../lib/context.js';
 
 export type Role = 'user' | 'expert' | 'admin';
 

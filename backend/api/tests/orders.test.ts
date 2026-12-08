@@ -2,7 +2,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import type { VerifyIdToken } from '../src/app.js';
-import { canTransition, transitionOrder } from '../src/orderStates.js';
+import { canTransition, transitionOrder } from '../src/modules/orders/orderStates.js';
 import { freshDb } from './helpers.js';
 
 const fakeVerify: VerifyIdToken = async (token) => {

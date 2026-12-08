@@ -1,0 +1,57 @@
+import { z } from 'zod';
+import type { App, AppDeps } from '../../lib/context.js';
+import { fail, readBody, UUID } from '../../lib/http.js';
+import { requireUser } from '../auth/middleware.js';
+import { createService, listOwnServices, listPublicServices, updateService } from './service.js';
+
+// 가격 상한은 정책이 아니라 입력 오류를 막는 안전선(1억 원). 실제 가격 정책은 정해지면 따로 둔다
+const MAX_PRICE_KRW = 100_000_000;
+const priceKrw = z.number().int().min(0).max(MAX_PRICE_KRW);
+const createServiceBody = z
+  .object({
+    categoryId: z.string().regex(UUID),
+    title: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(2000).optional(),
+    mediaType: z.enum(['audio', 'video', 'image', 'document', 'other']),
+    priceKrw,
+  })
+  .strict();
+const updateServiceBody = z
+  .object({
+    title: z.string().trim().min(1).max(100).optional(),
+    description: z.string().trim().max(2000).optional(),
+    priceKrw: priceKrw.optional(),
+    status: z.enum(['active', 'paused', 'deleted']).optional(),
+  })
+  .strict();
+
+/** 전문가 서비스. `/experts/profile/*` 미들웨어 뒤에 등록해야 내 서비스 목록이 로그인을 거친다. */
+export function registerServiceRoutes(app: App, deps: AppDeps) {
+  app.get('/experts/profile/services', async (c) => {
+    return c.json({ services: await listOwnServices(deps.db, c.get('user').id) });
+  });
+
+  // 등록 · 수정 — 본인 것만
+  app.use('/expert-services', requireUser(deps));
+  app.use('/expert-services/*', requireUser(deps));
+
+  app.post('/expert-services', async (c) => {
+    const input = await readBody(c, createServiceBody);
+    return c.json({ service: await createService(deps.db, c.get('user').id, input) }, 201);
+  });
+
+  app.patch('/expert-services/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '서비스가 없어요.');
+    const input = await readBody(c, updateServiceBody);
+    return c.json({ service: await updateService(deps.db, c.get('user').id, id, input) });
+  });
+
+  // 승인된 전문가의 판매 중인 서비스 — 로그인 없이 볼 수 있다
+  app.get('/experts/:id/services', async (c) => {
+    const id = c.req.param('id');
+    const services = UUID.test(id) ? await listPublicServices(deps.db, id) : null;
+    if (!services) return fail(c, 404, 'not_found', '찾을 수 없어요.');
+    return c.json({ services });
+  });
+}

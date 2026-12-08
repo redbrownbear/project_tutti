@@ -1,0 +1,54 @@
+import { z } from 'zod';
+import type { App, AppDeps } from '../../lib/context.js';
+import { BadRequest, fail, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { encodeCursor } from '../../lib/pagination.js';
+import { requireUser } from '../auth/middleware.js';
+import { ORDER_STATUSES } from './orderStates.js';
+import type { OrderStatus } from './orderStates.js';
+import { cancelOrder, createOrder, getOrderFor, listOrdersFor } from './service.js';
+
+const createOrderBody = z.object({ serviceId: z.string().regex(UUID) }).strict();
+const cancelOrderBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+
+/** 주문 — 구매자와 그 전문가만 본다. */
+export function registerOrderRoutes(app: App, deps: AppDeps) {
+  app.use('/orders', requireUser(deps));
+  app.use('/orders/*', requireUser(deps));
+
+  app.post('/orders', async (c) => {
+    const { serviceId } = await readBody(c, createOrderBody);
+    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId) }, 201);
+  });
+
+  app.get('/orders', async (c) => {
+    const role = c.req.query('role') ?? 'buyer';
+    if (role !== 'buyer' && role !== 'expert') throw new BadRequest('role은 buyer 또는 expert예요.');
+    const status = c.req.query('status');
+    if (status !== undefined && !(ORDER_STATUSES as readonly string[]).includes(status)) {
+      throw new BadRequest('status가 올바르지 않아요.');
+    }
+    const limit = parseLimit(c.req.query('limit'));
+    const cursor = parseCursor(c.req.query('cursor'));
+    const { orders, nextCursor } = await listOrdersFor(deps.db, c.get('user').id, {
+      role,
+      status: status as OrderStatus | undefined,
+      limit,
+      cursor,
+    });
+    return c.json({ orders, nextCursor: nextCursor ? encodeCursor(nextCursor) : null });
+  });
+
+  app.get('/orders/:id', async (c) => {
+    const id = c.req.param('id');
+    const order = UUID.test(id) ? await getOrderFor(deps.db, c.get('user').id, id) : null;
+    if (!order) return fail(c, 404, 'not_found', '주문이 없어요.');
+    return c.json({ order });
+  });
+
+  app.post('/orders/:id/cancel', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+    const { reason } = await readBody(c, cancelOrderBody);
+    return c.json({ order: await cancelOrder(deps.db, c.get('user').id, id, reason) });
+  });
+}

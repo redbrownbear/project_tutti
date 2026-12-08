@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { applyMigrations, loadMigrations } from '../../src/db/migrate.js';
+import { applyMigrations, loadMigrations } from '../../src/lib/db/migrate.js';
 
 let db: PGlite;
 

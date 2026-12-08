@@ -1,0 +1,65 @@
+import { z } from 'zod';
+import type { App, AppDeps } from '../../lib/context.js';
+import { BadRequest, fail, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { requireUser } from '../auth/middleware.js';
+import {
+  createProfile,
+  getOwnProfile,
+  getPublicExpert,
+  listPublicExperts,
+  submitProfile,
+  updateProfile,
+} from './service.js';
+
+const profileBody = z
+  .object({
+    displayName: z.string().trim().min(1).max(30).optional(),
+    headline: z.string().trim().max(100).optional(),
+    bio: z.string().trim().max(2000).optional(),
+    categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
+  })
+  .strict();
+
+/** 내 전문가 프로필 — 상태와 관계없이 본인만 본다. `/experts/:id`보다 먼저 등록한다. */
+export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
+  app.use('/experts/profile', requireUser(deps));
+  app.use('/experts/profile/*', requireUser(deps));
+
+  app.get('/experts/profile', async (c) => {
+    const profile = await getOwnProfile(deps.db, c.get('user').id);
+    if (!profile) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
+    return c.json({ profile });
+  });
+
+  app.post('/experts/profile', async (c) => {
+    const input = await readBody(c, profileBody);
+    return c.json({ profile: await createProfile(deps.db, c.get('user').id, input) }, 201);
+  });
+
+  app.patch('/experts/profile', async (c) => {
+    const input = await readBody(c, profileBody);
+    return c.json({ profile: await updateProfile(deps.db, c.get('user').id, input) });
+  });
+
+  app.post('/experts/profile/submit', async (c) => {
+    return c.json({ profile: await submitProfile(deps.db, c.get('user').id) });
+  });
+}
+
+/** 공개 전문가 목록 · 상세 — 승인된 전문가만, 로그인 없이 볼 수 있다. */
+export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
+  app.get('/experts', async (c) => {
+    const categoryId = c.req.query('categoryId');
+    if (categoryId !== undefined && !UUID.test(categoryId)) throw new BadRequest('categoryId가 올바르지 않아요.');
+    const limit = parseLimit(c.req.query('limit'));
+    const cursor = parseCursor(c.req.query('cursor'));
+    return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor }));
+  });
+
+  app.get('/experts/:id', async (c) => {
+    const id = c.req.param('id');
+    const expert = UUID.test(id) ? await getPublicExpert(deps.db, id) : null;
+    if (!expert) return fail(c, 404, 'not_found', '찾을 수 없어요.');
+    return c.json({ expert });
+  });
+}

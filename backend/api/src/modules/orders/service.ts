@@ -1,6 +1,6 @@
-import type { SqlExecutor } from './db/migrate.js';
-import type { Db } from './db/types.js';
-import { ApiError } from './errors.js';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { ApiError } from '../../lib/errors.js';
 import { transitionOrder } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
 

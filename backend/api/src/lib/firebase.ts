@@ -1,6 +1,6 @@
 import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import type { VerifyIdToken } from './app.js';
+import type { VerifyIdToken } from './context.js';
 
 /**
  * 서비스 계정 키 파일 없이 기본 자격 증명을 쓴다.

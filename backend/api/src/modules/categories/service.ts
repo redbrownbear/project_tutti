@@ -1,4 +1,4 @@
-import type { SqlExecutor } from './db/migrate.js';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
 
 export type Category = {
   id: string;
