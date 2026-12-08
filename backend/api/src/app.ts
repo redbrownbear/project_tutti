@@ -13,6 +13,7 @@ import { registerJobRoutes } from './modules/jobs/routes.js';
 import { registerMeRoutes } from './modules/me/routes.js';
 import { registerPushRoutes } from './modules/push/routes.js';
 import { registerNoteRoutes } from './modules/notes/routes.js';
+import { registerOpsRoutes } from './modules/ops/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
 import { registerPaymentRoutes } from './modules/payments/routes.js';
 import { registerSettlementRoutes } from './modules/settlements/routes.js';
@@ -72,6 +73,7 @@ export function createApp(deps: AppDeps) {
   registerSettlementRoutes(app, deps);
   registerNoteRoutes(app, deps);
   registerMeRoutes(app, deps);
+  registerOpsRoutes(app, deps);
   registerPushRoutes(app, deps);
   registerAdminRoutes(app, deps);
   registerJobRoutes(app, deps);

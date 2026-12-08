@@ -4,6 +4,7 @@ import { BadRequest, idParam, readBody } from '../../lib/http.js';
 import { requireAdmin, requireUser } from '../auth/middleware.js';
 import { registerAdminCredentialRoutes } from '../experts/credentialRoutes.js';
 import { registerAdminNoteRoutes } from '../notes/routes.js';
+import { registerAdminOpsRoutes } from '../ops/routes.js';
 import { registerAdminSettingRoutes } from '../settings/admin.js';
 import { registerAdminSettlementRoutes } from '../settlements/routes.js';
 import { registerAdminOrderRoutes } from './orders.js';
@@ -47,6 +48,7 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
 
   registerAdminUserRoutes(app, deps);
   registerAdminCredentialRoutes(app, deps);
+  registerAdminOpsRoutes(app, deps);
   registerAdminOrderRoutes(app, deps);
   registerAdminSupportRoutes(app, deps);
   registerAdminSettlementRoutes(app, deps);
