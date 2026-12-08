@@ -37,7 +37,7 @@ export async function renderOrderList(el, { role, tab = "all", base, kind }) {
           })
         : state.empty(
             role === "expert" ? "이 상태의 요청이 없어요" : "여기에는 아직 신청이 없어요",
-            role === "expert" ? "" : "선생님을 골라 연주와 악보를 보내 보세요.",
+            role === "expert" ? "" : kind === "lesson" ? "선생님 프로필에서 1:1 레슨을 요청해 보세요." : "선생님을 골라 연주와 악보를 보내 보세요.",
             role === "expert" ? "" : html`<a class="b" href="#/">선생님 찾기</a>`,
           )
     }${cursor ? html`<p style="text-align:center;margin-top:16px"><button type="button" class="b" data-more>더 보기</button></p>` : ""}</div>`;
