@@ -1,0 +1,46 @@
+import { z } from 'zod';
+import type { App, AppDeps } from '../../lib/context.js';
+import { fail, readBody, UUID } from '../../lib/http.js';
+import { requireUser } from '../auth/middleware.js';
+import { completeUpload, mediaAccess, presignUpload, UPLOAD_PURPOSES } from './service.js';
+
+// 크기 상한은 정책(app_settings)이 정하고, 여기 값은 말이 안 되는 입력만 막는 안전선(10GB)
+const presignBody = z
+  .object({
+    purpose: z.enum(UPLOAD_PURPOSES),
+    fileName: z.string().trim().min(1).max(200),
+    mimeType: z.string().trim().min(3).max(100),
+    sizeBytes: z.number().int().min(1).max(10 * 1024 ** 3),
+  })
+  .strict();
+
+const completeBody = z
+  .object({
+    mediaId: z.string().regex(UUID),
+    durationMs: z.number().int().min(0).max(24 * 3600 * 1000).optional(),
+    width: z.number().int().min(1).max(100_000).optional(),
+    height: z.number().int().min(1).max(100_000).optional(),
+  })
+  .strict();
+
+/** 파일 올리기 · 보기. 원본은 비공개 버킷, 주고받기는 짧은 Signed URL로만. */
+export function registerUploadRoutes(app: App, deps: AppDeps) {
+  app.use('/uploads/*', requireUser(deps));
+  app.use('/media/*', requireUser(deps));
+
+  app.post('/uploads/presign', async (c) => {
+    const input = await readBody(c, presignBody);
+    return c.json(await presignUpload(deps.db, deps.storage, c.get('user').id, input), 201);
+  });
+
+  app.post('/uploads/complete', async (c) => {
+    const input = await readBody(c, completeBody);
+    return c.json({ media: await completeUpload(deps.db, deps.storage, c.get('user').id, input) });
+  });
+
+  app.get('/media/:id/access', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '파일이 없어요.');
+    return c.json(await mediaAccess(deps.db, deps.storage, c.get('user').id, id));
+  });
+}

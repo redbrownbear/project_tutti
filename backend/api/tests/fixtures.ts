@@ -1,0 +1,109 @@
+import type { PGlite } from '@electric-sql/pglite';
+import { createApp } from '../src/app.js';
+import type { VerifyIdToken } from '../src/app.js';
+import { createMemoryStorage } from '../src/lib/storage.js';
+import { transitionOrder } from '../src/modules/orders/orderStates.js';
+import { freshDb } from './helpers.js';
+
+export const fakeVerify: VerifyIdToken = async (token) => {
+  const m = /^ok:(.+)$/.exec(token);
+  if (!m?.[1]) throw new Error('invalid token');
+  return { uid: m[1], email: null };
+};
+
+/** 테스트용 업로드 상한. 실제 값은 정책이 정해지면 운영 설정으로 넣는다. */
+export const TEST_UPLOAD_LIMITS = {
+  audio: { maxBytes: 50_000_000, mimeTypes: ['audio/mpeg', 'audio/mp4', 'audio/aac'], extensions: ['mp3', 'm4a', 'aac'] },
+  video: { maxBytes: 500_000_000, mimeTypes: ['video/mp4', 'video/quicktime'], extensions: ['mp4', 'mov'] },
+  image: { maxBytes: 20_000_000, mimeTypes: ['image/jpeg', 'image/png'], extensions: ['jpg', 'jpeg', 'png'] },
+  document: { maxBytes: 20_000_000, mimeTypes: ['application/pdf'], extensions: ['pdf'] },
+};
+
+export type World = Awaited<ReturnType<typeof makeWorld>>;
+
+/**
+ * 승인된 전문가 · 판매 중인 서비스(유형별) · 관리자가 있는 앱.
+ * 주문은 결제가 아직 없어서 상태 전이표를 직접 거쳐 제출 대기로 옮긴다.
+ */
+export async function makeWorld(opts: { limits?: boolean } = {}) {
+  const db: PGlite = await freshDb();
+  const storage = createMemoryStorage();
+  const app = createApp({ verifyIdToken: fakeVerify, db, storage });
+  if (opts.limits !== false) {
+    await db.query(`insert into app_settings (key, value) values ('upload_limits', $1)`, [
+      JSON.stringify(TEST_UPLOAD_LIMITS),
+    ]);
+  }
+
+  async function call(method: string, path: string, uid?: string, body?: unknown) {
+    const headers: Record<string, string> = {};
+    if (uid) headers.Authorization = `Bearer ok:${uid}`;
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    return app.request(path, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  }
+  async function json<T = Record<string, any>>(res: Response): Promise<T> {
+    return (await res.json()) as T;
+  }
+  async function userId(uid: string): Promise<string> {
+    return (await json<{ id: string }>(await call('GET', '/auth/me', uid))).id;
+  }
+
+  const cat = async (slug: string) =>
+    (await db.query<{ id: string }>('select id from categories where slug = $1', [slug])).rows[0]!.id;
+  const vocal = await cat('music-vocal');
+  const comic = await cat('webtoon-storyboard'); // 이미지 · 문서
+  const adminId = await userId('w-admin');
+  await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
+  const profile = await json<{ profile: { id: string } }>(
+    await call('POST', '/experts/profile', 'w-expert', { displayName: '김코치', headline: '보컬 · 웹툰 코치', categoryIds: [vocal, comic] }),
+  );
+  const expertId = profile.profile.id;
+  await call('POST', '/experts/profile/submit', 'w-expert');
+  await call('POST', `/admin/experts/${expertId}/approve`, 'w-admin', {});
+  const services: Record<string, string> = {};
+  for (const mediaType of ['audio', 'video', 'image', 'document'] as const) {
+    const res = await call('POST', '/expert-services', 'w-expert', {
+      categoryId: mediaType === 'audio' || mediaType === 'video' ? vocal : comic,
+      title: `${mediaType} 피드백`,
+      mediaType,
+      priceKrw: 30000,
+    });
+    if (res.status !== 201) throw new Error(`service ${mediaType} ${res.status} ${await res.text()}`);
+    services[mediaType] = (await json<{ service: { id: string } }>(res)).service.id;
+  }
+
+  /** 구매자의 주문을 만들고 결제 확인 · 제출 대기까지 옮긴다. */
+  async function orderReady(buyer: string, mediaType: keyof typeof services = 'audio'): Promise<string> {
+    const res = await call('POST', '/orders', buyer, { serviceId: services[mediaType] });
+    const orderId = (await json<{ order: { id: string } }>(res)).order.id;
+    await db.transaction(async (tx) => {
+      await transitionOrder(tx, orderId, 'paid', { actor: 'system', userId: null });
+      await transitionOrder(tx, orderId, 'waiting_submission', { actor: 'system', userId: null });
+    });
+    return orderId;
+  }
+
+  /** presign → 저장소에 올린 것처럼 → complete. 업로드된 media id. */
+  async function upload(
+    uid: string,
+    file: { purpose?: string; fileName?: string; mimeType?: string; sizeBytes?: number } = {},
+  ): Promise<string> {
+    const body = {
+      purpose: file.purpose ?? 'submission',
+      fileName: file.fileName ?? 'take1.mp3',
+      mimeType: file.mimeType ?? 'audio/mpeg',
+      sizeBytes: file.sizeBytes ?? 1000,
+    };
+    const pres = await call('POST', '/uploads/presign', uid, body);
+    if (pres.status !== 201) throw new Error(`presign ${pres.status} ${await pres.text()}`);
+    const { mediaId } = await json<{ mediaId: string }>(pres);
+    const path = (await db.query<{ storage_path: string }>('select storage_path from media_files where id = $1', [mediaId]))
+      .rows[0]!.storage_path;
+    storage.put(path, body.sizeBytes, body.mimeType);
+    const done = await call('POST', '/uploads/complete', uid, { mediaId });
+    if (done.status !== 200) throw new Error(`complete ${done.status} ${await done.text()}`);
+    return mediaId;
+  }
+
+  return { db, app, storage, call, json, userId, expertId, adminId, services, orderReady, upload };
+}

@@ -1,6 +1,7 @@
 import type { Hono } from 'hono';
 import type { CurrentUser } from '../modules/users/service.js';
 import type { Db } from './db/types.js';
+import type { FileStorage } from './storage.js';
 
 /** 서버가 Firebase ID 토큰을 확인한 결과. 사용자 식별은 이 값만 쓴다. */
 export type VerifiedToken = {
@@ -15,6 +16,8 @@ export type VerifyIdToken = (idToken: string) => Promise<VerifiedToken>;
 export type AppDeps = {
   verifyIdToken: VerifyIdToken;
   db: Db;
+  /** 파일 저장소. 없으면 파일 API는 503을 돌려준다(버킷을 만들기 전 · 파일을 쓰지 않는 테스트). */
+  storage?: FileStorage | undefined;
 };
 
 export type AppEnv = {
