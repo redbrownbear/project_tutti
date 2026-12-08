@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { startPayment } from "../pay-flow.js";
 import { uploadOne } from "../upload.js";
-import { ACTIVE, DONE, MEDIA_TYPE, ORDER_STEPS, ORDER_STATUS, statusChip } from "../labels.js";
+import { ACTIVE, DONE, LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STATUS, statusChip } from "../labels.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 
 const TABS = [
@@ -12,11 +12,11 @@ const TABS = [
 ];
 
 /** 주문 목록 — role: buyer(내 코멘트) / expert(받은 요청) */
-export async function renderOrderList(el, { role, tab = "all", base }) {
+export async function renderOrderList(el, { role, tab = "all", base, kind }) {
   let orders = [];
   let cursor = null;
   const load = async () => {
-    const r = await api.orders({ role, cursor: cursor ?? undefined, limit: 50 });
+    const r = await api.orders({ role, kind, cursor: cursor ?? undefined, limit: 50 });
     orders = orders.concat(r.orders ?? []);
     cursor = r.nextCursor;
   };
@@ -47,7 +47,7 @@ export async function renderOrderList(el, { role, tab = "all", base }) {
     const t = e.target.closest("[data-tab]");
     if (t) {
       tab = t.dataset.tab;
-      history.replaceState(null, "", `#${base}?tab=${tab}`);
+      history.replaceState(null, "", `#${base}${base.includes("?") ? "&" : "?"}tab=${tab}`);
       listEl.innerHTML = String(draw());
     }
     if (e.target.closest("[data-more]")) {
@@ -68,29 +68,32 @@ export async function orderPage(el, { params }) {
     el,
     async () => {
       const { order } = await api.order(params.id);
-      const subs = ["pending_payment", "paid", "waiting_submission", "cancelled"].includes(order.status)
+      const subs = ["pending_payment", "paid", "waiting_submission", "cancelled"].includes(order.status) || ["lesson", "note"].includes(order.service?.kind)
         ? []
         : ((await api.submissions(order.id)).submissions ?? []);
       return { order, subs };
     },
     ({ order: o, subs }) => {
       const role = o.myRole;
-      const idx = ORDER_STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
+      const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : ORDER_STEPS;
+      const idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
       const back = role === "expert" ? html`<a class="back" href="#/pro/requests">받은 요청</a>` : html`<a class="back" href="#/orders">내 코멘트</a>`;
       return html`<div class="wrap"><div class="pgh">${back}<div>${raw(statusChip(o.status, role))}</div>
         <h1>${o.service?.title ?? "코멘트"}</h1>
         <p>${role === "expert" ? "수강생 요청" : `${o.service?.expertDisplayName ?? ""} 선생님`} · ${o.service?.category?.name ?? ""} · ${dateText(o.createdAt)} 신청</p></div>
         <div class="cols"><div>
           ${o.status === "cancelled" ? html`<div class="alert gd" style="margin-bottom:16px"><b>취소된 신청이에요</b></div>` : ""}
-          <div class="pn"><h3>진행 상태</h3><div class="steps">${ORDER_STEPS.map((s, i) => html`<div class="${i <= idx ? "on" : ""}${i === idx ? " cur" : ""}">${s[0]}</div>`)}</div></div>
-          <div class="pn"><h3>올린 자료 <small>${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></h3>${
+          <div class="pn"><h3>진행 상태</h3><div class="steps">${STEPS.map((s, i) => html`<div class="${i <= idx ? "on" : ""}${i === idx ? " cur" : ""}">${s[0]}</div>`)}</div></div>
+          ${o.lesson ? lessonPanel(o) : ""}
+          ${o.service?.kind === "note" ? html`<div class="pn"><h3>코멘트 노트</h3>${["paid", "completed"].includes(o.status) ? html`<a class="b dk" href="#/notes/${o.noteId}">노트 보기</a>` : html`<p class="sub">결제하면 바로 모든 쪽이 열려요.</p>`}</div>` : ""}
+          ${o.service?.kind === "lesson" || o.service?.kind === "note" ? "" : html`<div class="pn"><h3>올린 자료 <small>${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></h3>${
             subs.length
               ? html`<div>${subs.map(
                   (s) => html`<a class="up" href="#/submissions/${s.id}" style="text-decoration:none"><div class="gr"><b>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</b>
                     <small>${bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small></div><span class="chev"></span></a>`,
                 )}</div>`
               : html`<p class="sub">${o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "결제한 뒤에 자료를 올릴 수 있어요." : "올린 자료가 없어요."}</p>`
-          }</div>
+          }</div>`}
           ${followUp(o)}
           <div class="pn"><h3>상태 기록</h3><div class="tl">${[...(o.history ?? [])].reverse().map(
             (h) => html`<div><b>${ORDER_STATUS[h.to]?.[role === "expert" ? 1 : 0] ?? h.to}</b><small>${dateText(h.at, true)}${h.byMe ? " · 내가 함" : ""}${h.reason ? ` · ${h.reason}` : ""}</small></div>`,
@@ -143,6 +146,32 @@ export async function orderPage(el, { params }) {
         if (!v) return;
         await api.requestFix(o.id, v.reason.trim());
         toast("보완을 요청했어요");
+        reload();
+      },
+      lconfirm: async () => {
+        if (!(await confirmDialog({ title: "레슨 확정", body: "확정하면 수강생에게 결제 안내가 가요.", ok: "확정" }))) return;
+        await api.confirmLesson(o.id);
+        toast("레슨을 확정했어요");
+        reload();
+      },
+      lreject: async () => {
+        const v = await confirmDialog({ title: "예약 거절", body: "다른 시간이 괜찮다면 사유에 적어 주세요.", fields: [{ key: "reason", label: "사유", type: "textarea", required: true }], ok: "거절하기", danger: true });
+        if (!v) return;
+        await api.rejectLesson(o.id, v.reason.trim());
+        toast("예약을 거절했어요");
+        reload();
+      },
+      ldone: async () => {
+        if (!(await confirmDialog({ title: "레슨 완료", body: "완료하면 정산이 확정돼요.", ok: "완료" }))) return;
+        await api.completeLesson(o.id);
+        toast("레슨을 완료했어요");
+        reload();
+      },
+      lcancel: async () => {
+        const v = await confirmDialog({ title: "레슨 취소", body: "무료 취소 기한 안이면 전액 환불돼요. 기한이 지났으면 고객센터로 문의해 주세요.", fields: [{ key: "reason", label: "취소 사유(선택)", type: "textarea" }], ok: "취소하기", danger: true });
+        if (!v) return;
+        await api.cancelOrder(o.id, v.reason || undefined);
+        toast("레슨을 취소했어요");
         reload();
       },
       ask: async () => {
@@ -200,6 +229,7 @@ export async function orderPage(el, { params }) {
 function actions(o, subs) {
   const latest = subs[subs.length - 1];
   const view = latest ? html`<a class="b w" href="#/submissions/${latest.id}">${o.myRole === "expert" ? "자료 보고 코멘트 쓰기" : "코멘트 보기"}</a>` : "";
+  if (o.service?.kind === "lesson") return lessonActions(o);
   if (o.myRole === "expert") {
     if (o.status === "submitted") return html`<button type="button" class="b dk w" data-act="start">작성 시작</button>${view}<button type="button" class="b w" data-act="fix">자료 보완 요청</button>`;
     if (o.status === "in_review") return html`${view}<button type="button" class="b dk w" data-act="finish">작성 완료하고 보내기</button><p class="note">코멘트를 하나 이상 남겨야 보낼 수 있어요.</p>`;
@@ -238,4 +268,33 @@ function followUp(o) {
     : ""}${r
     ? html`<div class="pn"><h3>${o.myRole === "expert" ? "받은 리뷰" : "내 리뷰"}</h3><p><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</b> ${r.tags.map((t) => html`<span class="chip">${t}</span> `)}</p>${r.body ? html`<p class="quote" style="white-space:pre-line">${r.body}</p>` : ""}</div>`
     : ""}`;
+}
+
+/** 레슨 예약 정보 */
+function lessonPanel(o) {
+  const l = o.lesson;
+  return html`<div class="pn"><h3>레슨 예약</h3><dl class="kv"><dt>방식</dt><dd>${l.mode === "offline" ? "대면" : "온라인"}</dd><dt>시간</dt><dd>${dateText(l.startsAt, true)} · ${l.durationMin}분</dd>
+    ${l.location ? html`<dt>장소</dt><dd>${l.location}</dd>` : ""}${l.respondBy && o.status === "awaiting_confirmation" ? html`<dt>답변 기한</dt><dd>${dateText(l.respondBy, true)}</dd>` : ""}
+    ${l.rejectReason ? html`<dt>거절 사유</dt><dd>${l.rejectReason}</dd>` : ""}</dl>${l.buyerNote ? html`<p class="quote" style="margin-top:12px;white-space:pre-line">${l.buyerNote}</p>` : ""}</div>`;
+}
+
+function lessonActions(o) {
+  if (o.myRole === "expert") {
+    if (o.status === "awaiting_confirmation") return html`<button type="button" class="b dk w" data-act="lconfirm">레슨 확정</button><button type="button" class="b rd w" data-act="lreject">거절</button>`;
+    if (o.status === "pending_payment") return html`<p class="note">수강생 결제를 기다리고 있어요.</p>`;
+    if (o.status === "scheduled") return html`<button type="button" class="b dk w" data-act="ldone">레슨 완료</button><p class="note">레슨 시작 시각이 지난 뒤에 완료할 수 있어요.</p>`;
+    return html`<p class="note">지금 할 일이 없어요.</p>`;
+  }
+  switch (o.status) {
+    case "awaiting_confirmation":
+      return html`<p class="note">선생님 확정을 기다리고 있어요. 확정되면 결제할 수 있어요.</p><button type="button" class="b rd w" data-act="cancel">요청 취소</button>`;
+    case "pending_payment":
+      return html`<button type="button" class="b dk w" data-act="pay">${won(o.amountKrw)} 결제하기</button><button type="button" class="b rd w" data-act="cancel">취소</button>`;
+    case "scheduled":
+      return html`<p class="note">레슨이 예정돼 있어요.</p><button type="button" class="b w" data-act="lcancel">레슨 취소</button>`;
+    case "completed":
+      return o.review ? html`<p class="note">레슨을 마쳤어요.</p>` : html`<button type="button" class="b dk w" data-act="review">리뷰 쓰기</button>`;
+    default:
+      return html`<p class="note">—</p>`;
+  }
 }

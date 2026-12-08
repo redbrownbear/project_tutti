@@ -2,7 +2,8 @@
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { refreshMe, session } from "../session.js";
-import { busy, confirmDialog, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { renderMyNotes } from "./notes.js";
 import { renderOrderList } from "./orders.js";
 
 export async function proHomePage(el) {
@@ -20,8 +21,15 @@ export async function proHomePage(el) {
       ? html`<div class="lst">${todo.map((o) => html`<a href="#/orders/${o.id}"><span class="st ${o.status === "submitted" ? "k" : "y"}">${o.status === "submitted" ? "새 요청" : "작성 중"}</span><div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.category?.name ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
       : state.empty("지금 처리할 요청이 없어요");
   });
-  view(el.querySelector("#lq"), () => api.lessons(), () => null);
-  view(el.querySelector("#st"), () => api.settlements(), () => null);
+  view(el.querySelector("#lq"), () => api.lessons("expert"), ({ orders }) => {
+    const ls = orders.filter((o) => o.status === "awaiting_confirmation" || o.status === "scheduled");
+    return ls.length
+      ? html`<div class="lst">${ls.map((o) => html`<a href="#/orders/${o.id}"><span class="st ${o.status === "scheduled" ? "k" : "y"}">${o.status === "scheduled" ? "레슨 예정" : "예약 요청"}</span><div class="gr"><b>${o.service?.title ?? "레슨"}</b><small>${won(o.amountKrw)} · ${dateText(o.createdAt)} 요청</small></div><span class="chev"></span></a>`)}</div>`
+      : state.empty("새 레슨 요청이 없어요");
+  });
+  view(el.querySelector("#st"), () => api.settlements(), ({ totals }) =>
+    html`<dl class="kv"><dt>지급 예정</dt><dd>${won(totals.pendingKrw)}</dd><dt>지급 대상</dt><dd>${won(totals.payableKrw)}</dd><dt>지급 완료</dt><dd>${won(totals.paidKrw)}</dd></dl><p style="margin-top:12px"><a class="lnk" href="#/pro/settle">정산 내역 보기</a></p>`,
+  );
 }
 
 export async function proRequestsPage(el, { query }) {
@@ -33,22 +41,64 @@ const STATUS = { active: ["판매 중", "g"], paused: ["판매 멈춤", "m"], de
 
 export async function proServicesPage(el) {
   el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Products</div><h1>상품 관리</h1><p>수강생이 신청하는 코멘트 상품이에요. 가격 정책이 정해지면 정책 범위 안에서만 정할 수 있게 바뀌어요.</p></div>
-    <div style="padding-bottom:80px"><p style="text-align:right;margin-bottom:12px"><button type="button" class="b dk" id="add">+ 상품 추가</button></p><div id="list"></div>
-    <div class="pn" style="margin-top:16px"><h3>코멘트 노트 · 레슨 상품</h3><div id="more"></div></div></div></div>`);
+    <div style="padding-bottom:80px"><p style="text-align:right;margin-bottom:12px"><button type="button" class="b" id="addLesson">+ 1:1 레슨 상품</button> <button type="button" class="b dk" id="add">+ 코멘트 상품</button></p><div id="list"></div>
+    <div class="pn" style="margin-top:16px"><h3>코멘트 노트</h3><div id="more"></div></div></div></div>`);
   const listEl = el.querySelector("#list");
   let categories = session.expert?.categories ?? [];
   const draw = () =>
     view(listEl, () => api.myServices(), ({ services }) => {
       const shown = services.filter((s) => s.status !== "deleted");
       return shown.length
-        ? html`<div class="tblw"><table class="tbl"><thead><tr><th>상품</th><th>분야</th><th>자료</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
-            (s) => html`<tr><td><b>${s.title}</b></td><td>${s.category?.name ?? ""}</td><td>${MEDIA_TYPE[s.mediaType] ?? s.mediaType}</td><td>${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r">${won(s.priceKrw)}</td>
+        ? html`<div class="tblw"><table class="tbl"><thead><tr><th>상품</th><th>분야</th><th>종류</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
+            (s) => html`<tr><td><b>${s.title}</b></td><td>${s.category?.name ?? ""}</td><td>${s.kind === "lesson" ? lessonText(s.lessonOptions) : `코멘트 · ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}`}</td><td>${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r">${won(s.priceKrw)}</td>
               <td class="r" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-desc="${s.description ?? ""}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("아직 만든 상품이 없어요", "상품을 추가하면 프로필에 보여요.");
     });
   draw();
-  view(el.querySelector("#more"), () => api.notes(), () => null);
+  renderMyNotes(el.querySelector("#more"));
+  el.querySelector("#addLesson").addEventListener("click", async () => {
+    if (!categories.length) {
+      await refreshMe();
+      categories = session.expert?.categories ?? [];
+    }
+    if (!categories.length) return toast("프로필에 가르치는 분야가 없어요. 마이페이지에서 먼저 분야를 정해 주세요.");
+    const v = await confirmDialog({
+      title: "1:1 레슨 상품 추가",
+      body: "대면 · 온라인 중 여는 방식의 가격을 넣어 주세요(안 여는 방식은 비워 두세요).",
+      fields: [
+        { key: "categoryId", label: "분야", type: "select", options: categories.map((c) => [c.id, c.name]), value: categories[0].id },
+        { key: "title", label: "상품 이름", required: true, placeholder: "예: 1:1 레슨 60분" },
+        { key: "durationMin", label: "레슨 길이(분)", type: "number", required: true, value: 60 },
+        { key: "offline", label: "대면 가격(원)", type: "number" },
+        { key: "location", label: "대면 장소", placeholder: "예: 서초동 연습실" },
+        { key: "online", label: "온라인 가격(원)", type: "number" },
+        { key: "weekdays", label: "가능 요일(예: 월,수,금)" },
+        { key: "timeNote", label: "가능 시간 안내", placeholder: "예: 평일 저녁 7시 이후" },
+        { key: "description", label: "설명", type: "textarea" },
+      ],
+      ok: "추가",
+    });
+    if (!v) return;
+    if (v.offline == null && v.online == null) return toast("대면이나 온라인 중 하나는 가격을 넣어 주세요.");
+    if (v.offline != null && !v.location) return toast("대면 레슨은 장소가 필요해요.");
+    const DAYS = "일월화수목금토";
+    const lessonOptions = {
+      durationMin: v.durationMin,
+      weekdays: [...new Set((v.weekdays ?? "").split(/[,\s]+/).map((d) => DAYS.indexOf(d.trim()[0])).filter((i) => i >= 0))].sort(),
+      ...(v.offline != null ? { offline: { priceKrw: v.offline, location: v.location } } : {}),
+      ...(v.online != null ? { online: { priceKrw: v.online } } : {}),
+      ...(v.timeNote ? { timeNote: v.timeNote } : {}),
+    };
+    await busy(null, async () => {
+      const prices = [v.offline, v.online].filter((x) => x != null);
+      const body = { kind: "lesson", categoryId: v.categoryId, title: v.title, mediaType: "other", priceKrw: Math.min(...prices), lessonOptions };
+      if (v.description) body.description = v.description;
+      await api.createService(body);
+      toast("레슨 상품을 추가했어요");
+      draw();
+    });
+  });
 
   el.querySelector("#add").addEventListener("click", async () => {
     if (!categories.length) {
@@ -105,9 +155,69 @@ export async function proServicesPage(el) {
   });
 }
 
+const SETTLE = {
+  pending: ["지급 예정", "y"],
+  payable: ["지급 대상", "k"],
+  paid: ["지급 완료", "g"],
+  failed: ["지급 실패", "r"],
+  held: ["보류", "r"],
+  cancelled: ["취소", "m"],
+};
+const PRODUCT = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노트" };
+
 export async function proSettlePage(el) {
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Settlement</div><h1>정산</h1></div><div style="padding-bottom:80px"><div class="pn"><div id="st"></div></div></div></div>`);
-  await view(el.querySelector("#st"), () => api.settlements(), () => null);
+  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Settlement</div><h1>정산</h1><p>코멘트를 보내거나 레슨을 마치면 수수료를 뺀 금액이 정산돼요. 지급일이 지나면 운영팀이 계좌로 보내요.</p></div><div style="padding-bottom:80px" id="st"></div></div>`);
+  await view(el.querySelector("#st"), () => api.settlements(), ({ settlements, totals }) =>
+    html`<div style="display:flex;margin-bottom:20px;gap:12px;flex-wrap:wrap">${[
+      ["지급 예정", totals.pendingKrw],
+      ["지급 대상", totals.payableKrw],
+      ["지급 완료", totals.paidKrw],
+    ].map(([k, v]) => html`<div class="pn" style="flex:1;min-width:160px;margin:0"><small class="note">${k}</small><b style="display:block;font-size:24px;margin-top:6px">${won(v)}</b></div>`)}</div>
+    ${settlements.length
+      ? html`<div class="tblw"><table class="tbl"><thead><tr><th>확정일</th><th>주문</th><th>종류</th><th class="r">금액</th><th class="r">수수료</th><th class="r">정산액</th><th>상태</th><th>지급일</th></tr></thead><tbody>${settlements.map(
+          (s) => html`<tr><td>${dateText(s.confirmedAt)}</td><td><a href="#/orders/${s.orderId}">${s.orderTitle ?? "주문"}</a></td><td>${PRODUCT[s.productType] ?? s.productType}</td><td class="r">${won(s.grossKrw)}</td><td class="r">${won(s.feeKrw)}</td><td class="r"><b>${won(s.netKrw)}</b></td>
+            <td>${raw(`<span class="st ${SETTLE[s.status]?.[1] ?? "m"}">${SETTLE[s.status]?.[0] ?? s.status}</span>`)}</td><td>${s.paidAt ? dateText(s.paidAt) : s.payableAt ? `${dateText(s.payableAt)} 예정` : ""}</td></tr>`,
+        )}</tbody></table></div>`
+      : state.empty("아직 정산 내역이 없어요", "코멘트를 보내면 여기에 쌓여요.")}
+    <p class="note" style="margin-top:14px">정산 계좌 등록 · 변경은 본인 확인 절차가 정해진 뒤에 열려요. 그 전에는 고객센터로 알려 주세요.</p>`,
+  );
+}
+
+function lessonText(o) {
+  if (!o) return "1:1 레슨";
+  const m = [o.offline ? `대면 ${won(o.offline.priceKrw)}` : "", o.online ? `온라인 ${won(o.online.priceKrw)}` : ""].filter(Boolean).join(" · ");
+  return `레슨 ${o.durationMin}분 · ${m}`;
+}
+
+/** 접수 설정 — 주간 한도 · 잠시 멈춤 */
+function renderIntake(box) {
+  const draw = () =>
+    view(box, () => api.acceptQuota(), ({ intake: i }) => {
+      const tag = i.paused ? ["잠시 멈춤", "r"] : i.accepting ? ["받는 중", "g"] : ["이번 주 마감", "y"];
+      return html`<p style="margin-bottom:12px">${raw(`<span class="st ${tag[1]}">${tag[0]}</span>`)} <small class="note">이번 주 ${i.thisWeekCount}건${i.weeklyLimit ? ` / ${i.weeklyLimit}건` : ""}</small></p>
+        <label class="lab">주간 접수 한도(비우면 한도 없음)</label><input class="inp" id="wl" type="number" min="1" max="1000" value="${i.weeklyLimit ?? ""}">
+        <p class="note" style="margin:6px 0 12px">한도를 채우면 그 주(월요일 0시 기준)는 새 코멘트 신청을 자동으로 마감해요.</p>
+        <div style="display:grid;gap:8px"><button type="button" class="b w" id="wlSave">한도 저장</button>
+        <button type="button" class="b w ${i.paused ? "dk" : ""}" id="pause" data-to="${i.paused ? "0" : "1"}">${i.paused ? "접수 다시 받기" : "접수 잠시 멈추기"}</button></div>`;
+    });
+  draw();
+  box.addEventListener("click", (e) => {
+    const save = e.target.closest("#wlSave");
+    const pause = e.target.closest("#pause");
+    if (save)
+      busy(save, async () => {
+        const raw = box.querySelector("#wl").value.trim();
+        await api.setAcceptQuota({ weeklyLimit: raw === "" ? null : Number(raw) });
+        toast("저장했어요");
+        draw();
+      });
+    if (pause)
+      busy(pause, async () => {
+        await api.setAcceptQuota({ paused: pause.dataset.to === "1" });
+        toast(pause.dataset.to === "1" ? "새 신청을 잠시 받지 않아요" : "다시 신청을 받아요");
+        draw();
+      });
+  });
 }
 
 export async function proProfilePage(el) {
@@ -123,7 +233,7 @@ export async function proProfilePage(el) {
     </div><aside><div class="pn"><h3>접수 설정</h3><div id="quota"></div></div>
       <a class="b w" href="#/">수강생으로 전환</a></aside></div></div>`);
   view(el.querySelector("#docs"), () => api.expertDocuments(), () => null);
-  view(el.querySelector("#quota"), () => api.acceptQuota(), () => null);
+  renderIntake(el.querySelector("#quota"));
   el.querySelector("#save").addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
       const v = (id) => el.querySelector(id).value.trim();

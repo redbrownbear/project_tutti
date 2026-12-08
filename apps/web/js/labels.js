@@ -31,6 +31,18 @@ export const ORDER_STEPS = [
   ["확정", ["completed"]],
 ];
 
+/** 레슨 · 노트 진행 막대 */
+export const LESSON_STEPS = [
+  ["예약 요청", ["awaiting_confirmation", "pending_payment", "paid", "scheduled", "completed"]],
+  ["확정", ["pending_payment", "paid", "scheduled", "completed"]],
+  ["결제", ["paid", "scheduled", "completed"]],
+  ["레슨 완료", ["completed"]],
+];
+export const NOTE_STEPS = [
+  ["결제", ["paid", "completed"]],
+  ["노트 열림", ["paid", "completed"]],
+];
+
 export const ACTIVE = ["awaiting_confirmation", "pending_payment", "paid", "waiting_submission", "submitted", "in_review", "revision_requested", "scheduled", "refund_requested"];
 export const DONE = ["feedback_completed", "completed"];
 

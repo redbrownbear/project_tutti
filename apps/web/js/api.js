@@ -81,12 +81,28 @@ export const api = {
   createService: (body) => client.post("/expert-services", body),
   updateService: (id, body) => client.patch(`/expert-services/${id}`, body),
   expertDocuments: notReady("인증 서류 올리기(학력 · 재직 · 입상)"), // TODO
-  settlements: notReady("정산 내역 · 정산 계좌"), // TODO
-  acceptQuota: notReady("주간 접수량 · 접수 멈춤"), // TODO
+  settlements: () => client.get("/settlements"),
+  acceptQuota: () => client.get("/experts/profile/intake"),
+  setAcceptQuota: (body) => client.put("/experts/profile/intake", body),
+  expertIntake: (id) => client.get(`/experts/${id}/intake`, pub),
 
   // 레슨 · 노트 · 결제
-  lessons: notReady("1:1 레슨"), // TODO
-  notes: notReady("코멘트 노트"), // TODO
+  lessons: (role = "buyer") => client.get("/orders", { query: { role, kind: "lesson", limit: 50 } }),
+  createLessonOrder: (serviceId, lesson) => client.post("/orders", { serviceId, lesson }),
+  confirmLesson: (id) => client.post(`/orders/${id}/lesson/confirm`, {}),
+  rejectLesson: (id, reason) => client.post(`/orders/${id}/lesson/reject`, { reason }),
+  completeLesson: (id) => client.post(`/orders/${id}/lesson/complete`, {}),
+  notes: (query) => client.get("/notes", { ...pub, query }),
+  note: (id) => client.get(`/notes/${id}`, pub),
+  myNotes: () => client.get("/notes/mine"),
+  purchasedNotes: () => client.get("/notes/purchased"),
+  createNote: (body) => client.post("/notes", body),
+  updateNote: (id, body) => client.patch(`/notes/${id}`, body),
+  notePages: (id) => client.get(`/notes/${id}/pages`),
+  setNotePage: (id, pageNo, fileId) => client.put(`/notes/${id}/pages/${pageNo}`, { fileId }),
+  deleteNotePage: (id, pageNo) => client.delete(`/notes/${id}/pages/${pageNo}`),
+  noteStep: (id, step) => client.post(`/notes/${id}/${step}`, {}),
+  purchaseNote: (id) => client.post(`/notes/${id}/purchase`, {}),
   preparePayment: (orderId) => client.post("/payments/prepare", { orderId }),
   confirmPayment: (body) => client.post("/payments/confirm", body),
   payments: (query) => client.get("/me/payments", { query }),

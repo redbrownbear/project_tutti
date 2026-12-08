@@ -5,6 +5,7 @@ import { joinPage } from "./pages/join.js";
 import { lessonsPage } from "./pages/lessons.js";
 import { loginPage } from "./pages/login.js";
 import { myPage } from "./pages/my.js";
+import { notePage, proNotePage } from "./pages/notes.js";
 import { orderPage, ordersPage } from "./pages/orders.js";
 import { proHomePage, proProfilePage, proRequestsPage, proServicesPage, proSettlePage } from "./pages/pro.js";
 import { requestPage } from "./pages/request.js";
@@ -21,7 +22,8 @@ export const routes = [
   { path: "/orders/:id", page: orderPage, auth: true },
   { path: "/orders/:id/submit", page: submitPage, auth: true },
   { path: "/submissions/:id", page: viewerPage, auth: true },
-  { path: "/lessons", page: lessonsPage },
+  { path: "/lessons", page: lessonsPage, auth: true },
+  { path: "/notes/:id", page: notePage },
   { path: "/my", page: myPage("home"), auth: true },
   { path: "/my/profile", page: myPage("profile"), auth: true },
   { path: "/my/payments", page: myPage("payments"), auth: true },
@@ -35,6 +37,7 @@ export const routes = [
   { path: "/pro/requests", page: proRequestsPage, teacher: true },
   { path: "/pro/services", page: proServicesPage, teacher: true },
   { path: "/pro/settle", page: proSettlePage, teacher: true },
+  { path: "/pro/notes/:id", page: proNotePage, teacher: true },
   { path: "/pro/profile", page: proProfilePage, teacher: true },
   { path: "/terms", page: docPage("서비스 이용약관") },
   { path: "/privacy", page: docPage("개인정보 처리방침") },
