@@ -2,6 +2,9 @@
 import { dashboardPage } from "./pages/dashboard.js";
 import { expertsPage } from "./pages/experts.js";
 import { loginPage } from "./pages/login.js";
+import { notesPage } from "./pages/notes.js";
+import { policiesPage } from "./pages/policies.js";
+import { settlementsPage } from "./pages/settlements.js";
 import { readyPage } from "./pages/ready.js";
 import { api } from "./api.js";
 
@@ -18,10 +21,10 @@ export const MENU = [
   {
     group: "거래",
     items: [
-      { path: "/notes", label: "코멘트 노트", title: "코멘트 노트", desc: "선생님이 보낸 코멘트 검수", load: api.feedbackNotes },
+      { path: "/notes", label: "코멘트 노트", title: "코멘트 노트", ready: true, desc: "선생님이 올린 필기 악보 검수 · 판매 중지", page: notesPage },
       { path: "/orders", label: "주문", title: "주문", desc: "주문 검색과 상태 이력", load: api.orders },
       { path: "/payments", label: "결제 · 환불", title: "결제 · 환불", desc: "결제 내역과 환불 요청 처리", load: api.payments },
-      { path: "/settlements", label: "정산", title: "정산", desc: "선생님 정산 · 지급", load: api.settlements },
+      { path: "/settlements", label: "정산", title: "정산", ready: true, desc: "지급일이 된 정산을 보내고 지급 완료로 기록해요", page: settlementsPage },
     ],
   },
   {
@@ -36,7 +39,7 @@ export const MENU = [
   {
     group: "설정",
     items: [
-      { path: "/policies", label: "정책", title: "정책", desc: "가격 범위 · 마감 · 보관 기간 · 수수료 — 정해지면 여기서 바꿔요", load: api.policies },
+      { path: "/policies", label: "정책", title: "정책", ready: true, desc: "가격 범위 · 마감 · 보관 기간 · 수수료 — 정해지면 여기서 바꿔요", page: policiesPage },
       { path: "/categories", label: "분야 · 노출", title: "분야 · 노출", desc: "장르 · 악기 추가와 노출 순서", load: api.categories },
       { path: "/schools", label: "출강 학교", title: "출강 학교", desc: "선생님 프로필에 고르는 학교 목록", load: api.schools },
       { path: "/audit-logs", label: "운영 기록", title: "운영 기록", desc: "관리자가 한 작업 기록", load: api.auditLogs },

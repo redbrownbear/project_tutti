@@ -33,6 +33,11 @@ describe('코멘트 노트', () => {
       expect((await w.call('PUT', `/notes/${id}/pages/${p}`, E, { fileId: f })).status).toBe(200);
     }
     expect((await w.call('POST', `/notes/${id}/submit`, E)).status).toBe(200);
+    // 검수 중에는 관리자만 모든 쪽을 본다(일반 회원은 404)
+    const adminPages = await w.json(await w.call('GET', `/admin/notes/${id}/pages`, 'w-admin'));
+    expect(adminPages.pages.map((x: { pageNo: number }) => x.pageNo)).toEqual([1, 2, 3]);
+    expect(adminPages.pages.every((x: { url: string | null }) => typeof x.url === 'string')).toBe(true);
+    expect((await w.call('GET', `/admin/notes/${id}/pages`, B)).status).toBe(403);
     expect((await w.call('POST', `/admin/notes/${id}/approve`, 'w-admin', {})).status).toBe(200);
     return { id, files };
   }

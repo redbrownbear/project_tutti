@@ -3,6 +3,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import {
+  adminNotePages,
   createNote,
   deleteNotePage,
   getNoteOnSale,
@@ -123,6 +124,12 @@ export function registerAdminNoteRoutes(app: App, deps: AppDeps) {
     const status = c.req.query('status') ?? 'pending';
     if (!(STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
     return c.json({ notes: await listNotesForAdmin(deps.db, status as NoteStatus) });
+  });
+  app.get('/admin/notes/:id/pages', async (c) => {
+    const nid = id(c.req.param('id'));
+    const r = nid ? await adminNotePages(deps.db, deps.storage, nid) : null;
+    if (!r) return fail(c, 404, 'not_found', '노트가 없어요.');
+    return c.json(r);
   });
   app.post('/admin/notes/:id/approve', async (c) => {
     const nid = id(c.req.param('id'));
