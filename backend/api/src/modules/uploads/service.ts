@@ -210,7 +210,7 @@ export async function mediaAccess(db: SqlExecutor, storage: FileStorage | undefi
       `select ${MEDIA_COLUMNS},
               (m.owner_id = $2
                or exists (select 1 from submissions s join orders o on o.id = s.order_id
-                           where s.media_file_id = m.id and $2 in (o.buyer_id, o.expert_id))
+                           where m.id in (s.media_file_id, s.score_file_id) and $2 in (o.buyer_id, o.expert_id))
                or exists (select 1 from comments c join submissions s on s.id = c.submission_id
                             join orders o on o.id = s.order_id
                            where c.voice_file_id = m.id and c.deleted_at is null

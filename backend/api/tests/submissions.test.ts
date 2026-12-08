@@ -115,3 +115,52 @@ describe('submitting', () => {
     expect((await w.call('GET', `/media/${mediaId}/access`, 's-buyer')).status).toBe(410);
   });
 });
+
+describe('score attachment (악보)', () => {
+  const pdf = { fileName: 'score.pdf', mimeType: 'application/pdf' };
+
+  it('submits a performance with a score; the expert can open the score', async () => {
+    const orderId = await w.orderReady('sc-buyer');
+    const mediaId = await w.upload('sc-buyer');
+    const scoreMediaId = await w.upload('sc-buyer', pdf);
+    const res = await w.call('POST', `/orders/${orderId}/submissions`, 'sc-buyer', { mediaId, scoreMediaId });
+    expect(res.status).toBe(201);
+    const { submission } = await w.json(res);
+    expect(submission.media).toMatchObject({ id: mediaId, fileType: 'audio' });
+    expect(submission.score).toMatchObject({ id: scoreMediaId, fileType: 'document', expired: false, fileSize: 1000 });
+    const asExpert = await w.json(await w.call('GET', `/submissions/${submission.id}`, 'w-expert'));
+    expect(asExpert.submission.score.id).toBe(scoreMediaId);
+    expect((await w.call('GET', `/media/${scoreMediaId}/access`, 'w-expert')).status).toBe(200);
+    expect((await w.call('GET', `/media/${scoreMediaId}/access`, 'sc-stranger')).status).toBe(404);
+  });
+
+  it('score is optional and shows as null', async () => {
+    const orderId = await w.orderReady('sc-buyer');
+    const res = await w.call('POST', `/orders/${orderId}/submissions`, 'sc-buyer', { mediaId: await w.upload('sc-buyer') });
+    expect(res.status).toBe(201);
+    expect((await w.json(res)).submission.score).toBeNull();
+  });
+
+  it('rejects a score that is not PDF or image, the same file twice, or an already used file', async () => {
+    const orderId = await w.orderReady('sc-buyer');
+    const mediaId = await w.upload('sc-buyer');
+    const audioScore = await w.upload('sc-buyer');
+    let res = await w.call('POST', `/orders/${orderId}/submissions`, 'sc-buyer', { mediaId, scoreMediaId: audioScore });
+    expect(res.status).toBe(400);
+    expect((await w.json(res)).error.code).toBe('submission.score_type_mismatch');
+    res = await w.call('POST', `/orders/${orderId}/submissions`, 'sc-buyer', { mediaId, scoreMediaId: mediaId });
+    expect(res.status).toBe(400);
+
+    const scoreMediaId = await w.upload('sc-buyer', { fileName: 'p1.jpg', mimeType: 'image/jpeg' });
+    expect(
+      (await w.call('POST', `/orders/${orderId}/submissions`, 'sc-buyer', { mediaId, scoreMediaId })).status,
+    ).toBe(201);
+    const other = await w.orderReady('sc-buyer');
+    res = await w.call('POST', `/orders/${other}/submissions`, 'sc-buyer', {
+      mediaId: await w.upload('sc-buyer'),
+      scoreMediaId,
+    });
+    expect(res.status).toBe(409);
+    expect(await orderStatus(other)).toBe('waiting_submission');
+  });
+});

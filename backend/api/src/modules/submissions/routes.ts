@@ -7,6 +7,7 @@ import { createSubmission, getSubmissionFor, listSubmissionsFor } from './servic
 const createBody = z
   .object({
     mediaId: z.string().regex(UUID),
+    scoreMediaId: z.string().regex(UUID).optional(),
     note: z.string().trim().max(1000).optional(),
   })
   .strict();
