@@ -4,6 +4,8 @@ import type { VerifyIdToken } from '../src/app.js';
 import { createMemoryStorage } from '../src/lib/storage.js';
 import { transitionOrder } from '../src/modules/orders/orderStates.js';
 import type { PaymentDeps } from '../src/modules/payments/service.js';
+import { TossError } from '../src/modules/payments/toss.js';
+import type { TossClient, TossPayment } from '../src/modules/payments/toss.js';
 import { freshDb } from './helpers.js';
 
 export const fakeVerify: VerifyIdToken = async (token) => {
@@ -26,18 +28,18 @@ export type World = Awaited<ReturnType<typeof makeWorld>>;
  * 승인된 전문가 · 판매 중인 서비스(유형별) · 관리자가 있는 앱.
  * 주문은 결제가 아직 없어서 상태 전이표를 직접 거쳐 제출 대기로 옮긴다.
  */
-export async function makeWorld(opts: { limits?: boolean; payments?: PaymentDeps } = {}) {
+export async function makeWorld(opts: { limits?: boolean; payments?: PaymentDeps; jobsToken?: string } = {}) {
   const db: PGlite = await freshDb();
   const storage = createMemoryStorage();
-  const app = createApp({ verifyIdToken: fakeVerify, db, storage, payments: opts.payments });
+  const app = createApp({ verifyIdToken: fakeVerify, db, storage, payments: opts.payments, jobsToken: opts.jobsToken });
   if (opts.limits !== false) {
     await db.query(`insert into app_settings (key, value) values ('upload_limits', $1)`, [
       JSON.stringify(TEST_UPLOAD_LIMITS),
     ]);
   }
 
-  async function call(method: string, path: string, uid?: string, body?: unknown) {
-    const headers: Record<string, string> = {};
+  async function call(method: string, path: string, uid?: string, body?: unknown, extra: Record<string, string> = {}) {
+    const headers: Record<string, string> = { ...extra };
     if (uid) headers.Authorization = `Bearer ok:${uid}`;
     if (body !== undefined) headers['content-type'] = 'application/json';
     return app.request(path, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -108,3 +110,59 @@ export async function makeWorld(opts: { limits?: boolean; payments?: PaymentDeps
 
   return { db, app, storage, call, json, userId, expertId, adminId, services, orderReady, upload };
 }
+
+/** 토스 흉내: 승인한 결제를 기억하고, 같은 멱등 키로 다시 오면 같은 결과를 준다 */
+export function fakeToss() {
+  const payments = new Map<string, TossPayment>();
+  const calls: { op: string; key?: string }[] = [];
+  let failNext: TossError | null = null;
+  const toss: TossClient = {
+    async confirm(input, key) {
+      calls.push({ op: 'confirm', key });
+      if (failNext) {
+        const e = failNext;
+        failNext = null;
+        throw e;
+      }
+      const existing = payments.get(input.paymentKey);
+      if (existing) return existing;
+      const p: TossPayment = {
+        paymentKey: input.paymentKey,
+        orderId: input.orderId,
+        status: 'DONE',
+        totalAmount: input.amount,
+        balanceAmount: input.amount,
+        approvedAt: '2026-12-08T15:00:00+09:00',
+      };
+      payments.set(input.paymentKey, p);
+      return p;
+    },
+    async get(paymentKey) {
+      calls.push({ op: 'get' });
+      const p = payments.get(paymentKey);
+      if (!p) throw new TossError(404, 'NOT_FOUND_PAYMENT', '없음');
+      return p;
+    },
+    async cancel(paymentKey, input, key) {
+      calls.push({ op: 'cancel', key });
+      const p = payments.get(paymentKey)!;
+      const amt = input.cancelAmount ?? p.balanceAmount;
+      const next: TossPayment = {
+        ...p,
+        balanceAmount: p.balanceAmount - amt,
+        status: p.balanceAmount - amt === 0 ? 'CANCELED' : 'PARTIAL_CANCELED',
+      };
+      payments.set(paymentKey, next);
+      return next;
+    },
+  };
+  return {
+    toss,
+    payments,
+    calls,
+    failWith: (e: TossError) => {
+      failNext = e;
+    },
+  };
+}
+

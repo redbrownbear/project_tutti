@@ -198,7 +198,7 @@ describe('cancelling', () => {
     expect(await json(again)).toMatchObject({ error: { code: 'order.invalid_transition' } });
   });
 
-  it('a paid order cannot be cancelled by the buyer yet (refund policy undecided)', async () => {
+  it('the buyer cannot cancel a paid order before it moves to waiting for submission', async () => {
     const order = await newOrder('buyer-paid');
     await db.transaction((tx) => transitionOrder(tx, order.id, 'paid', { actor: 'system', userId: null }));
     const res = await call('POST', `/orders/${order.id}/cancel`, 'buyer-paid', {});

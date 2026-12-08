@@ -256,3 +256,66 @@ export async function handleTossWebhook(db: Db, toss: TossClient, body: unknown)
     throw err;
   }
 }
+
+export type RefundBy = { actor: 'buyer' | 'admin' | 'system'; userId: string | null; reason: string };
+
+/**
+ * 주문을 환불 대기(refund_requested)로 옮기고 결제사 취소를 시도한다. 결제사 취소가 실패하면 환불 대기로 남고,
+ * 예약 작업(retryRefunds)이 다시 시도한다. check는 같은 트랜잭션에서 주문을 잠근 뒤 부르는 추가 확인.
+ */
+export async function refundOrder(
+  db: Db,
+  toss: TossClient | undefined,
+  orderId: string,
+  by: RefundBy,
+  check?: (tx: SqlExecutor) => Promise<void>,
+): Promise<OrderStatus> {
+  await db.transaction(async (tx) => {
+    await tx.query('select id from orders where id = $1 for update', [orderId]);
+    await check?.(tx);
+    await transitionOrder(tx, orderId, 'refund_requested', by);
+  });
+  return processRefund(db, toss, orderId, by.reason);
+}
+
+/** 환불 대기 주문의 결제를 결제사에서 전액 취소하고 refunded로 옮긴다. 취소하지 못하면 refund_requested 그대로. */
+export async function processRefund(
+  db: Db,
+  toss: TossClient | undefined,
+  orderId: string,
+  reason: string,
+): Promise<OrderStatus> {
+  const order = (
+    await db.query<{ status: OrderStatus; amount_krw: string | number }>(
+      'select status, amount_krw from orders where id = $1',
+      [orderId],
+    )
+  ).rows[0];
+  if (order?.status !== 'refund_requested') return order?.status ?? 'refund_requested';
+
+  const pay = (
+    await db.query<PaymentRow>(
+      `select ${PAYMENT_COLS} from payments
+        where order_id = $1 and status in ('done', 'partial_canceled', 'canceled') and payment_key is not null
+        order by approved_at desc nulls last limit 1`,
+      [orderId],
+    )
+  ).rows[0];
+  if (pay && Number(pay.canceled_krw) < Number(pay.amount_krw)) {
+    if (!toss) return 'refund_requested';
+    try {
+      const canceled = await toss.cancel(pay.payment_key!, { cancelReason: reason.slice(0, 200) }, `refund-${orderId}`);
+      await applyTossPayment(db, toss, canceled);
+    } catch (err) {
+      console.error('refund failed', orderId, err);
+      return 'refund_requested';
+    }
+  } else if (!pay && Number(order.amount_krw) > 0) {
+    // 결제 기록이 없는데 금액이 있는 주문 — 관리자가 확인할 때까지 그대로 둔다
+    return 'refund_requested';
+  }
+  await db.transaction((tx) =>
+    transitionOrder(tx, orderId, 'refunded', { actor: 'system', userId: null, reason: '결제 취소 완료' }),
+  );
+  return 'refunded';
+}

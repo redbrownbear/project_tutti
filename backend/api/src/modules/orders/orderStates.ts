@@ -1,5 +1,6 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
+import { getSetting } from '../../lib/settings.js';
 
 export const ORDER_STATUSES = [
   'pending_payment',
@@ -7,6 +8,7 @@ export const ORDER_STATUSES = [
   'waiting_submission',
   'submitted',
   'in_review',
+  'revision_requested',
   'feedback_completed',
   'completed',
   'cancelled',
@@ -20,16 +22,29 @@ export type Actor = 'buyer' | 'expert' | 'admin' | 'system';
 
 /**
  * 주문 상태 전이표 — 상태 변경은 모두 이 표를 거친다. 표에 없는 전이는 거부한다.
- * 정책이 미정인 전이(자동 완료 시점, 결제 후 취소 · 환불 조건, 환불 거절 뒤 돌아갈 상태 등)는
- * 아직 넣지 않았다. 정해지면 이 표에 줄을 더한다.
+ * 크리틱 흐름(시안): 접수(submitted) → 작성 중(in_review) → (보완 요청) → 도착(feedback_completed) → 확정(completed).
+ * 환불은 refund_requested(결제사 취소 대기)를 거쳐 refunded가 된다.
+ *  - 수강생 취소 · 환불: 선생님이 작성을 시작하기 전(제출 대기 · 접수)만. 접수 상태라도 작성을 시작한 적이 있으면
+ *    서비스에서 막는다(보완 요청 뒤 다시 낸 경우).
+ *  - 마감 초과 자동 환불(system), 관리자 환불(admin)
+ *  - 자동 확정(system)은 정책값이 있을 때만 예약 작업이 한다.
  */
 export const TRANSITIONS: Partial<Record<OrderStatus, Partial<Record<OrderStatus, readonly Actor[]>>>> = {
   pending_payment: { paid: ['system'], cancelled: ['buyer', 'system'] },
-  paid: { waiting_submission: ['system'] },
-  waiting_submission: { submitted: ['buyer'] },
-  submitted: { in_review: ['expert'] },
-  in_review: { feedback_completed: ['expert'] },
-  feedback_completed: { completed: ['buyer'] },
+  paid: { waiting_submission: ['system'], refund_requested: ['admin', 'system'] },
+  waiting_submission: { submitted: ['buyer'], refund_requested: ['buyer', 'admin', 'system'] },
+  submitted: {
+    in_review: ['expert'],
+    revision_requested: ['expert'],
+    refund_requested: ['buyer', 'admin', 'system'],
+  },
+  in_review: {
+    feedback_completed: ['expert'],
+    revision_requested: ['expert'],
+    refund_requested: ['admin', 'system'],
+  },
+  revision_requested: { submitted: ['buyer'], in_review: ['buyer'], refund_requested: ['admin'] },
+  feedback_completed: { completed: ['buyer', 'system'], refund_requested: ['admin'] },
   refund_requested: { refunded: ['admin', 'system'] },
 };
 
@@ -41,7 +56,39 @@ const STAMP: Partial<Record<OrderStatus, string>> = {
   paid: 'paid_at',
   completed: 'completed_at',
   cancelled: 'cancelled_at',
+  refunded: 'refunded_at',
 };
+
+/**
+ * 상태가 바뀔 때 함께 바꾸는 마감 · 시각 칸.
+ *  - 접수(제출 대기 → 접수): 마감 = 지금 + 정책 시간(정책값 없으면 마감 없음)
+ *  - 보완 요청: 남은 시간을 적어 두고 마감을 멈춤 / 다시 내면 남은 시간만큼 이어짐
+ *  - 작성 시작: review_started_at(처음 한 번) / 도착: delivered_at, 마감 해제
+ */
+async function timingUpdate(tx: SqlExecutor, from: OrderStatus, to: OrderStatus): Promise<string[]> {
+  if (from === 'waiting_submission' && to === 'submitted') {
+    const hours = await getSetting<number>(tx, 'order_feedback_deadline_hours');
+    return typeof hours === 'number' && hours > 0 ? [`due_at = now() + make_interval(secs => ${Math.round(hours * 3600)})`] : [];
+  }
+  if (to === 'revision_requested') {
+    return [
+      `deadline_remaining_s = case when due_at is null then null else greatest(0, floor(extract(epoch from due_at - now())))::bigint end`,
+      'due_at = null',
+    ];
+  }
+  if (from === 'revision_requested') {
+    const sets = [
+      `due_at = case when deadline_remaining_s is null then null else now() + make_interval(secs => deadline_remaining_s) end`,
+      'deadline_remaining_s = null',
+    ];
+    if (to === 'in_review') sets.push('review_started_at = coalesce(review_started_at, now())');
+    return sets;
+  }
+  if (to === 'in_review') return ['review_started_at = coalesce(review_started_at, now())'];
+  if (to === 'feedback_completed') return ['delivered_at = now()', 'due_at = null'];
+  if (to === 'refund_requested' || to === 'completed') return ['due_at = null'];
+  return [];
+}
 
 /**
  * 주문 상태를 바꾸고 기록을 남긴다. 반드시 트랜잭션 안에서 부른다 — 행을 잠그고 지금 상태를 다시 읽어,
@@ -61,7 +108,8 @@ export async function transitionOrder(
     throw new ApiError(409, 'order.invalid_transition', '지금 주문 상태에서는 할 수 없는 일이에요.');
   }
   const stamp = STAMP[to];
-  await tx.query(`update orders set status = $2${stamp ? `, ${stamp} = now()` : ''} where id = $1`, [orderId, to]);
+  const sets = ['status = $2', ...(stamp ? [`${stamp} = now()`] : []), ...(await timingUpdate(tx, cur.status, to))];
+  await tx.query(`update orders set ${sets.join(', ')} where id = $1`, [orderId, to]);
   await tx.query(
     `insert into order_status_history (order_id, from_status, to_status, actor_id, reason) values ($1, $2, $3, $4, $5)`,
     [orderId, cur.status, to, by.userId, by.reason ?? null],

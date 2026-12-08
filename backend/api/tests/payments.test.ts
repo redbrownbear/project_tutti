@@ -1,63 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TossError } from '../src/modules/payments/toss.js';
-import type { TossClient, TossPayment } from '../src/modules/payments/toss.js';
-import { makeWorld } from './fixtures.js';
+import { fakeToss, makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';
-
-/** 토스 흉내: 승인한 결제를 기억하고, 같은 멱등 키로 다시 오면 같은 결과를 준다 */
-function fakeToss() {
-  const payments = new Map<string, TossPayment>();
-  const calls: { op: string; key?: string }[] = [];
-  let failNext: TossError | null = null;
-  const toss: TossClient = {
-    async confirm(input, key) {
-      calls.push({ op: 'confirm', key });
-      if (failNext) {
-        const e = failNext;
-        failNext = null;
-        throw e;
-      }
-      const existing = payments.get(input.paymentKey);
-      if (existing) return existing;
-      const p: TossPayment = {
-        paymentKey: input.paymentKey,
-        orderId: input.orderId,
-        status: 'DONE',
-        totalAmount: input.amount,
-        balanceAmount: input.amount,
-        approvedAt: '2026-12-08T15:00:00+09:00',
-      };
-      payments.set(input.paymentKey, p);
-      return p;
-    },
-    async get(paymentKey) {
-      calls.push({ op: 'get' });
-      const p = payments.get(paymentKey);
-      if (!p) throw new TossError(404, 'NOT_FOUND_PAYMENT', '없음');
-      return p;
-    },
-    async cancel(paymentKey, input, key) {
-      calls.push({ op: 'cancel', key });
-      const p = payments.get(paymentKey)!;
-      const amt = input.cancelAmount ?? p.balanceAmount;
-      const next: TossPayment = {
-        ...p,
-        balanceAmount: p.balanceAmount - amt,
-        status: p.balanceAmount - amt === 0 ? 'CANCELED' : 'PARTIAL_CANCELED',
-      };
-      payments.set(paymentKey, next);
-      return next;
-    },
-  };
-  return {
-    toss,
-    payments,
-    calls,
-    failWith: (e: TossError) => {
-      failNext = e;
-    },
-  };
-}
 
 describe('결제(토스)', () => {
   let w: World;
