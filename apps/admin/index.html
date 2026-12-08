@@ -2,27 +2,25 @@
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=1280" />
     <meta name="robots" content="noindex,nofollow" />
-    <title>tutti 관리자</title>
+    <title>Lesson Note admin</title>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@500;600&family=Noto+Serif+KR:wght@500;600;700&display=swap" />
     <link rel="stylesheet" href="/css/style.css" />
   </head>
   <body>
-    <header class="top">
-      <h1>tutti 관리자</h1>
-    </header>
-    <nav class="nav">
-      <a href="#/experts">전문가 검토</a>
-      <a href="#/users">사용자</a>
-      <a href="#/orders">주문</a>
-      <a href="#/payments">결제</a>
-      <a href="#/settlements">정산</a>
-      <a href="#/reports">신고</a>
-      <a href="#/media-failures">삭제 실패</a>
-      <a href="#/categories">카테고리</a>
-      <a href="#/audit-logs">작업 기록</a>
-    </nav>
-    <main id="app"></main>
+    <div class="app">
+      <aside class="side">
+        <div class="brand"><b>Lesson Note</b><em>admin</em><span>레슨 운영 도구</span></div>
+        <nav class="nav" id="nav"></nav>
+        <div class="me" id="me"></div>
+      </aside>
+      <div class="wrap">
+        <header class="top"><h1 id="ttl"></h1><div class="desc" id="tds"></div></header>
+        <main id="main"></main>
+      </div>
+    </div>
     <script src="/js/config.js"></script>
     <script type="module" src="/js/main.js"></script>
   </body>

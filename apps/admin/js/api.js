@@ -1,5 +1,6 @@
-// 관리자 웹이 부르는 API. 관리자 권한은 서버가 user_roles로 확인한다.
-// notReady(...)는 아직 서버에 없는 API — 백엔드가 생기면 실제 호출로 바꾼다(docs/planning/backend-gap.md).
+// 관리자 웹이 부르는 API. 관리자 권한은 서버가 user_roles로 확인한다(admin 역할이 없으면 403).
+// notReady(...)는 아직 서버에 없는 API — 화면은 '준비 중'으로 보여 주고, 서버가 생기면 실제 호출로 바꾼다
+// (docs/planning/backend-gap.md).
 import { getIdToken } from "./shared/api/auth.js";
 import { createApiClient, notReady } from "./shared/api/client.js";
 
@@ -20,21 +21,28 @@ export const api = {
   experts: (status = "pending") => client.get("/admin/experts", { query: { status } }),
   approveExpert: (id, note) => client.post(`/admin/experts/${id}/approve`, note ? { note } : {}),
   rejectExpert: (id, reason) => client.post(`/admin/experts/${id}/reject`, { reason }),
-  expertDocuments: notReady("인증 서류 확인"), // TODO
+  expertDocuments: notReady("GET /admin/experts/:id/documents — 학력 · 재직 · 입상 서류"), // TODO
+  introVideos: notReady("GET /admin/intro-videos — 소개 영상 검수"), // TODO
 
-  // 그 밖의 운영 — 모두 서버에 아직 없음
-  dashboard: notReady("대시보드"), // TODO
-  users: notReady("GET /admin/users"), // TODO
-  orders: notReady("GET /admin/orders"), // TODO
-  payments: notReady("GET /admin/payments"), // TODO
-  settlements: notReady("GET /admin/settlements"), // TODO
-  noteReviews: notReady("노트 검수"), // TODO
-  categories: notReady("카테고리 · 분야"), // TODO
-  preRegistrations: notReady("오픈예정 사전 등록"), // TODO
-  schedules: notReady("일정"), // TODO
-  lessonChanges: notReady("레슨 변경 요청"), // TODO
-  policies: notReady("정책값"), // TODO
-  reports: notReady("GET /admin/reports"), // TODO
-  mediaFailures: notReady("GET /admin/media/deletion-failures"), // TODO
-  auditLogs: notReady("GET /admin/audit-logs"), // TODO
+  // 회원
+  users: notReady("GET /admin/users — 회원 검색 · 상세 · 정지"), // TODO
+
+  // 거래
+  dashboard: notReady("GET /admin/dashboard — 오늘 주문 · 매출 · 지연 건"), // TODO
+  orders: notReady("GET /admin/orders — 주문 검색 · 상태 이력"), // TODO
+  feedbackNotes: notReady("GET /admin/feedback-notes — 코멘트 노트 검수"), // TODO
+  payments: notReady("GET /admin/payments — 결제 · 환불 처리"), // TODO
+  settlements: notReady("GET /admin/settlements — 정산 · 지급"), // TODO
+
+  // 운영
+  reports: notReady("GET /admin/reports — 리뷰 · 분쟁 · 신고"), // TODO
+  inquiries: notReady("GET /admin/inquiries — 1:1 문의 · 공지"), // TODO
+  mediaFailures: notReady("GET /admin/media/deletion-failures — 보관 기간 지난 파일 삭제 실패"), // TODO
+  stats: notReady("GET /admin/stats — 기간별 통계"), // TODO
+
+  // 설정
+  policies: notReady("GET/PUT /admin/settings — 가격 범위 · 마감 · 보관 기간 · 수수료"), // TODO
+  categories: notReady("POST/PATCH /admin/categories — 분야 추가 · 노출 순서"), // TODO
+  schools: notReady("GET/POST /admin/schools — 출강 학교 목록"), // TODO
+  auditLogs: notReady("GET /admin/audit-logs — 관리자 작업 기록"), // TODO
 };

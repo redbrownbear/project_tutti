@@ -48,3 +48,11 @@ export async function onAuthChange(cb) {
   const mod = await import(`${FIREBASE_SDK}/firebase-auth.js`);
   return mod.onAuthStateChanged(auth, cb);
 }
+
+/** 이메일 · 비밀번호 로그인(관리자 웹). 계정은 Firebase 콘솔에서 만들고, 관리자 역할은 서버 DB가 정한다. */
+export async function signInWithEmail(email, password) {
+  const auth = await getFirebaseAuth();
+  if (!auth) throw new Error("Firebase 웹 설정이 비어 있어 로그인할 수 없어요 (js/config.js).");
+  const mod = await import(`${FIREBASE_SDK}/firebase-auth.js`);
+  return mod.signInWithEmailAndPassword(auth, email, password);
+}

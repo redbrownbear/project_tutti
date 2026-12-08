@@ -1,0 +1,91 @@
+// 선생님 심사 — 상태별 목록, 줄을 누르면 오른쪽 패널에서 프로필을 보고 승인 · 반려한다.
+import { api } from "../api.js";
+import { busy, confirmDialog, dateText, html, raw, state, toast, view } from "../shared/ui.js";
+
+const TABS = [
+  ["pending", "심사 대기"],
+  ["approved", "승인"],
+  ["rejected", "반려"],
+  ["suspended", "정지"],
+  ["draft", "작성 중"],
+];
+const CHIP = { pending: "a", approved: "g", rejected: "r", suspended: "k", draft: "" };
+const NAME = Object.fromEntries(TABS);
+
+export async function expertsPage(el, { query }) {
+  const tab = NAME[query.status] ? query.status : "pending";
+  el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div>
+    <div id="list"></div><div class="card" style="margin-top:12px"><h3>인증 서류 · 소개 영상</h3><div id="docs"></div></div>`);
+  el.querySelector(".tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]");
+    if (b) location.hash = `#/experts?status=${b.dataset.tab}`;
+  });
+  view(el.querySelector("#docs"), () => api.expertDocuments(), () => null);
+
+  const listEl = el.querySelector("#list");
+  let rows = [];
+  const draw = () =>
+    view(listEl, () => api.experts(tab), ({ experts }) => {
+      rows = experts;
+      return experts.length
+        ? html`<div class="bar"><span class="cnt">${experts.length}명</span></div><div class="tw"><table class="t"><colgroup><col style="width:18%"><col style="width:22%"><col><col style="width:12%"><col style="width:13%"></colgroup>
+            <thead><tr><th>활동 이름</th><th>이메일</th><th>직함 · 분야</th><th>상태</th><th>바뀐 날</th></tr></thead>
+            <tbody>${experts.map((x) => html`<tr data-id="${x.id}"><td><b>${x.displayName || "(이름 없음)"}</b></td><td>${x.email ?? ""}</td><td>${x.headline ?? ""}${x.categories?.length ? ` · ${x.categories.map((c) => c.name).join(", ")}` : ""}</td><td><span class="chip ${CHIP[x.status] ?? ""}">${NAME[x.status] ?? x.status}</span></td><td>${dateText(x.updatedAt)}</td></tr>`)}</tbody></table></div>`
+        : state.empty(`${NAME[tab]} 선생님이 없어요`);
+    });
+  await draw();
+
+  listEl.onclick = (e) => {
+    const tr = e.target.closest("tr[data-id]");
+    const x = tr && rows.find((r) => r.id === tr.dataset.id);
+    if (x) openPanel(x, draw);
+  };
+}
+
+function panelEl() {
+  let p = document.getElementById("panel");
+  if (!p) {
+    p = document.createElement("aside");
+    p.id = "panel";
+    document.body.append(p);
+    window.addEventListener("hashchange", () => p.classList.remove("on"));
+  }
+  return p;
+}
+
+function openPanel(x, redraw) {
+  const p = panelEl();
+  const pending = x.status === "pending";
+  p.innerHTML = String(html`<div class="ph"><div><small>선생님 심사 · ${NAME[x.status] ?? x.status}</small><h2>${x.displayName || "(이름 없음)"}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
+    <div class="pb">
+      <div class="sec"><h4>프로필</h4><dl class="kv"><dt>이메일</dt><dd>${x.email ?? "-"}</dd><dt>직함</dt><dd>${x.headline || "-"}</dd>
+        <dt>분야</dt><dd>${x.categories?.map((c) => c.name).join(", ") || "-"}</dd><dt>신청 · 수정</dt><dd>${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}</dd></dl></div>
+      <div class="sec"><h4>소개</h4><dl class="kv"><dt>선생님 한마디</dt><dd>${x.bio || "-"}</dd></dl></div>
+      ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="note">${x.reviewNote}</div></div>` : ""}
+      <div class="sec"><h4>인증 서류 · 소개 영상</h4><div id="pdocs"></div></div>
+    </div>
+    ${pending ? html`<div class="pf"><span class="sp"></span><button type="button" class="btn d" id="rej">반려</button><button type="button" class="btn p" id="ok">승인</button></div>` : raw("")}`);
+  p.classList.add("on");
+  view(p.querySelector("#pdocs"), () => api.expertDocuments(x.id), () => null);
+  p.querySelector(".x").addEventListener("click", () => p.classList.remove("on"));
+  p.querySelector("#ok")?.addEventListener("click", async (e) => {
+    const v = await confirmDialog({ title: `${x.displayName || "이 선생님"} 승인`, body: "승인하면 바로 선생님 모드를 쓸 수 있어요.", fields: [{ key: "note", label: "메모(선택)", type: "textarea" }], ok: "승인" });
+    if (!v) return;
+    await busy(e.target, async () => {
+      await api.approveExpert(x.id, v.note?.trim() || undefined);
+      toast("승인했어요");
+      p.classList.remove("on");
+      redraw();
+    });
+  });
+  p.querySelector("#rej")?.addEventListener("click", async (e) => {
+    const v = await confirmDialog({ title: `${x.displayName || "이 선생님"} 반려`, body: "반려 사유는 선생님에게 그대로 보여요.", fields: [{ key: "reason", label: "반려 사유", type: "textarea", required: true }], ok: "반려", danger: true });
+    if (!v) return;
+    await busy(e.target, async () => {
+      await api.rejectExpert(x.id, v.reason.trim());
+      toast("반려했어요");
+      p.classList.remove("on");
+      redraw();
+    });
+  });
+}

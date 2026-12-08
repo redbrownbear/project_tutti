@@ -1,16 +1,50 @@
-// 관리자 웹 화면 목록 — docs/architecture/mvp-structure.md 6장과 맞춘다. 관리자 역할 확인은 서버가 한다.
-import { placeholder } from "./pages/placeholder.js";
+// 관리자 웹 화면 목록. 메뉴 구성은 시안 admin_v5를 따른다. ready가 없는 메뉴는 서버 API가 아직 없다.
+import { dashboardPage } from "./pages/dashboard.js";
+import { expertsPage } from "./pages/experts.js";
+import { loginPage } from "./pages/login.js";
+import { readyPage } from "./pages/ready.js";
+import { api } from "./api.js";
+
+export const MENU = [
+  { items: [{ path: "/", label: "대시보드", ready: true, title: "대시보드", desc: "지금 처리할 일", page: dashboardPage }] },
+  {
+    group: "회원",
+    items: [
+      { path: "/users", label: "회원", title: "회원", desc: "수강생 · 선생님 검색과 이용 정지", load: api.users },
+      { path: "/experts", label: "선생님 심사", ready: true, title: "선생님 심사", desc: "프로필을 보고 승인하거나 반려해요", page: expertsPage },
+      { path: "/videos", label: "소개 영상 검수", title: "소개 영상 검수", desc: "선생님 프로필에 올라가는 소개 영상", load: api.introVideos },
+    ],
+  },
+  {
+    group: "거래",
+    items: [
+      { path: "/notes", label: "코멘트 노트", title: "코멘트 노트", desc: "선생님이 보낸 코멘트 검수", load: api.feedbackNotes },
+      { path: "/orders", label: "주문", title: "주문", desc: "주문 검색과 상태 이력", load: api.orders },
+      { path: "/payments", label: "결제 · 환불", title: "결제 · 환불", desc: "결제 내역과 환불 요청 처리", load: api.payments },
+      { path: "/settlements", label: "정산", title: "정산", desc: "선생님 정산 · 지급", load: api.settlements },
+    ],
+  },
+  {
+    group: "운영",
+    items: [
+      { path: "/reports", label: "리뷰 · 분쟁", title: "리뷰 · 분쟁", desc: "신고된 리뷰 · 코멘트와 분쟁", load: api.reports },
+      { path: "/inquiries", label: "문의 · 공지", title: "문의 · 공지", desc: "1:1 문의 답변과 공지 올리기", load: api.inquiries },
+      { path: "/files", label: "파일", title: "파일", desc: "보관 기간이 지나 지우지 못한 파일", load: api.mediaFailures },
+      { path: "/stats", label: "통계", title: "통계", desc: "기간별 주문 · 매출 · 가입", load: api.stats },
+    ],
+  },
+  {
+    group: "설정",
+    items: [
+      { path: "/policies", label: "정책", title: "정책", desc: "가격 범위 · 마감 · 보관 기간 · 수수료 — 정해지면 여기서 바꿔요", load: api.policies },
+      { path: "/categories", label: "분야 · 노출", title: "분야 · 노출", desc: "장르 · 악기 추가와 노출 순서", load: api.categories },
+      { path: "/schools", label: "출강 학교", title: "출강 학교", desc: "선생님 프로필에 고르는 학교 목록", load: api.schools },
+      { path: "/audit-logs", label: "운영 기록", title: "운영 기록", desc: "관리자가 한 작업 기록", load: api.auditLogs },
+    ],
+  },
+];
 
 export const routes = [
-  { path: "/", page: placeholder("전문가 검토", ["GET /admin/experts", "POST /admin/experts/:id/approve", "POST /admin/experts/:id/reject"]) },
-  { path: "/login", page: placeholder("관리자 로그인", ["Firebase Auth", "GET /auth/me"]) },
-  { path: "/experts", page: placeholder("전문가 검토", ["GET /admin/experts", "POST /admin/experts/:id/approve", "POST /admin/experts/:id/reject"]) },
-  { path: "/users", page: placeholder("사용자", ["GET /admin/users"]) },
-  { path: "/orders", page: placeholder("주문", ["GET /admin/orders"]) },
-  { path: "/payments", page: placeholder("결제 · 환불", ["GET /admin/payments"]) },
-  { path: "/settlements", page: placeholder("정산", ["GET /admin/settlements"]) },
-  { path: "/reports", page: placeholder("신고", ["GET /admin/reports"]) },
-  { path: "/media-failures", page: placeholder("파일 삭제 실패", ["GET /admin/media/deletion-failures"]) },
-  { path: "/categories", page: placeholder("카테고리", ["GET /admin/categories"]) },
-  { path: "/audit-logs", page: placeholder("작업 기록", ["GET /admin/audit-logs"]) },
+  { path: "/login", title: "관리자 로그인", desc: "", page: loginPage },
+  ...MENU.flatMap((g) => g.items).map((m) => ({ ...m, page: m.page ?? readyPage(m) })),
 ];
