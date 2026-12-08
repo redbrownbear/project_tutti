@@ -1,7 +1,7 @@
 // 선생님 모드 — 주문 관리(대시보드 · 받은 요청) · 상품 관리 · 정산 · 마이페이지. 승인된 선생님만 들어온다.
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
-import { refreshMe, session } from "../session.js";
+import { logout, refreshMe, session } from "../session.js";
 import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { renderCredentialEditor } from "./credentials.js";
 import { renderMyNotes } from "./notes.js";
@@ -52,7 +52,7 @@ export async function proServicesPage(el) {
       return shown.length
         ? html`<div class="tblw"><table class="tbl"><thead><tr><th>상품</th><th>분야</th><th>종류</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
             (s) => html`<tr><td><b>${s.title}</b></td><td>${s.category?.name ?? ""}</td><td>${s.kind === "lesson" ? lessonText(s.lessonOptions) : `코멘트 · ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}`}</td><td>${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r">${won(s.priceKrw)}</td>
-              <td class="r" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-desc="${s.description ?? ""}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
+              <td class="r" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("아직 만든 상품이 없어요", "상품을 추가하면 프로필에 보여요.");
     });
@@ -131,18 +131,21 @@ export async function proServicesPage(el) {
     const ed = e.target.closest("[data-edit]");
     const tg = e.target.closest("[data-toggle]");
     if (ed) {
+      const lessonKind = ed.dataset.kind === "lesson";
       const v = await confirmDialog({
         title: "상품 수정",
+        body: lessonKind ? "레슨 가격 · 방식을 바꾸려면 판매를 멈추고 새 레슨 상품을 만들어 주세요." : "",
         fields: [
           { key: "title", label: "상품 이름", required: true, value: ed.dataset.title },
-          { key: "priceKrw", label: "가격(원)", type: "number", required: true, value: ed.dataset.price },
+          // 레슨 가격은 대면 · 온라인별 옵션에 들어 있어 여기서 바꾸지 않는다(대표 가격만 바뀌면 프로필과 어긋남)
+          ...(lessonKind ? [] : [{ key: "priceKrw", label: "가격(원)", type: "number", required: true, value: ed.dataset.price }]),
           { key: "description", label: "설명", type: "textarea", value: ed.dataset.desc },
         ],
         ok: "저장",
       });
       if (!v) return;
       await busy(ed, async () => {
-        await api.updateService(ed.dataset.edit, { title: v.title, priceKrw: v.priceKrw, description: v.description });
+        await api.updateService(ed.dataset.edit, { title: v.title, ...(lessonKind ? {} : { priceKrw: v.priceKrw }), description: v.description });
         toast("저장했어요");
         draw();
       });
@@ -232,7 +235,8 @@ export async function proProfilePage(el) {
         <p style="margin-top:16px;text-align:right"><a class="b" href="#/teachers/${p.id}">수강생에게 보이는 프로필</a> <button type="button" class="b dk" id="save">저장</button></p></div>
       <div class="pn"><h3>경력 · 인증 서류 · 소개 영상</h3><div id="docs"></div></div>
     </div><aside><div class="pn"><h3>접수 설정</h3><div id="quota"></div></div>
-      <a class="b w" href="#/">수강생으로 전환</a></aside></div></div>`);
+      <a class="b w" href="#/">수강생으로 전환</a><button type="button" class="b w" id="logout" style="margin-top:8px">로그아웃</button></aside></div></div>`);
+  el.querySelector("#logout").addEventListener("click", (e) => busy(e.currentTarget, logout));
   renderCredentialEditor(el.querySelector("#docs"));
   renderIntake(el.querySelector("#quota"));
   el.querySelector("#save").addEventListener("click", (e) =>
