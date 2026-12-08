@@ -207,11 +207,9 @@ async function markOrderPaid(tx: SqlExecutor, orderId: string): Promise<boolean>
   ).rows[0];
   if (order?.status !== 'pending_payment') return false;
   await transitionOrder(tx, orderId, 'paid', { actor: 'system', userId: null, reason: '결제 승인' });
-  // 레슨은 예약 확정(scheduled), 크리틱 · 노트는 제출 대기
-  await transitionOrder(tx, orderId, order.kind === 'lesson' ? 'scheduled' : 'waiting_submission', {
-    actor: 'system',
-    userId: null,
-  });
+  // 레슨은 예약 확정, 코멘트 노트는 바로 제공(완료 — 이 순간 정산 확정), 크리틱은 제출 대기
+  const next = order.kind === 'lesson' ? 'scheduled' : order.kind === 'note' ? 'completed' : 'waiting_submission';
+  await transitionOrder(tx, orderId, next, { actor: 'system', userId: null });
   return true;
 }
 

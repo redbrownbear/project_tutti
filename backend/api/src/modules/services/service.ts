@@ -114,6 +114,7 @@ export async function createService(
   },
 ): Promise<ExpertService> {
   const kind = input.kind ?? 'crit';
+  if (kind === 'note') throw new ApiError(400, 'validation', '코멘트 노트는 노트 등록(/notes)으로 올려 주세요.');
   if ((kind === 'lesson') !== (input.lessonOptions !== undefined)) {
     throw new ApiError(400, 'validation', '레슨 설정(lessonOptions)은 1:1 레슨 상품에만, 레슨에는 꼭 필요해요.');
   }

@@ -13,7 +13,9 @@ import { transitionOrder } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
 
 export type ServiceSnapshot = {
-  serviceId: string;
+  /** 노트 구매면 null이고 noteId가 있다 */
+  serviceId: string | null;
+  noteId?: string;
   /** 상품 유형(없으면 예전 주문 = 크리틱) */
   kind?: 'crit' | 'lesson' | 'note';
   title: string;
@@ -28,7 +30,8 @@ export type Order = {
   id: string;
   buyerId: string;
   expertId: string;
-  serviceId: string;
+  serviceId: string | null;
+  noteId: string | null;
   service: ServiceSnapshot;
   amountKrw: number;
   status: OrderStatus;
@@ -58,7 +61,8 @@ type OrderRow = {
   id: string;
   buyer_id: string;
   expert_id: string;
-  service_id: string;
+  service_id: string | null;
+  note_id: string | null;
   service_snapshot: ServiceSnapshot;
   amount_krw: string | number;
   status: OrderStatus;
@@ -75,7 +79,7 @@ type OrderRow = {
 };
 
 const SELECT = `
-  select id, buyer_id, expert_id, service_id, service_snapshot, amount_krw, status,
+  select id, buyer_id, expert_id, service_id, note_id, service_snapshot, amount_krw, status,
          paid_at::text, completed_at::text, cancelled_at::text, due_at::text, deadline_remaining_s,
          review_started_at::text, delivered_at::text, issue_reported_at::text, refunded_at::text, created_at::text
     from orders`;
@@ -86,6 +90,7 @@ function toOrder(r: OrderRow): Order {
     buyerId: r.buyer_id,
     expertId: r.expert_id,
     serviceId: r.service_id,
+    noteId: r.note_id,
     service: r.service_snapshot,
     amountKrw: Number(r.amount_krw),
     status: r.status,
@@ -197,7 +202,7 @@ export async function createOrder(
   return (await getOrderRow(db, id))!;
 }
 
-async function getOrderRow(db: SqlExecutor, id: string): Promise<Order | null> {
+export async function getOrderRow(db: SqlExecutor, id: string): Promise<Order | null> {
   const row = (await db.query<OrderRow>(`${SELECT} where id = $1`, [id])).rows[0];
   return row ? toOrder(row) : null;
 }

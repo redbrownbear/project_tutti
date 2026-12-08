@@ -132,10 +132,9 @@ describe('1:1 레슨', () => {
     expect(t.calls.filter((c) => c.op === 'cancel')).toHaveLength(1);
   });
 
-  it('코멘트 노트 상품은 아직 주문할 수 없다', async () => {
+  it('코멘트 노트는 서비스가 아니라 노트 등록으로만 올린다', async () => {
     const vocal = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
-    const svc = (await w.json(await w.call('POST', '/expert-services', E, { categoryId: vocal, kind: 'note', title: '노트', mediaType: 'document', priceKrw: 5000 }))).service;
-    const res = await w.call('POST', '/orders', B, { serviceId: svc.id });
-    expect((await w.json(res)).error.code).toBe('order.kind_not_ready');
+    const res = await w.call('POST', '/expert-services', E, { categoryId: vocal, kind: 'note', title: '노트', mediaType: 'document', priceKrw: 5000 });
+    expect(res.status).toBe(400);
   });
 });
