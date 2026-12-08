@@ -1,5 +1,6 @@
 // 마이 — 마이 홈 · 내 정보 · 결제 내역 · 찜 · 알림 · 내 파일 · 설정 · 고객센터. 모두 서버(/me/*)에서 받은 값만 그린다.
 import { api } from "../api.js";
+import { markReprompt } from "../login-flow.js";
 import { enablePush, pushPermission } from "../push.js";
 import { isTeacher, logout, refreshMe, session, whenReady } from "../session.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
@@ -247,7 +248,11 @@ const BODY = {
     el.querySelector("#leave").addEventListener("click", async (e) => {
       const v = await confirmDialog({
         title: "회원 탈퇴",
-        body: "탈퇴하면 이름 · 이메일 · 찜이 지워지고 되돌릴 수 없어요. 진행 중인 주문이 있으면 끝난 뒤에 탈퇴할 수 있어요. 결제 기록은 법에 따라 보관돼요.",
+        body: `<b>탈퇴하면 되돌릴 수 없어요.</b> 진행 중인 주문이 있으면 끝나거나 취소한 뒤에 탈퇴할 수 있어요.<br><br>
+          <b>바로 지워지는 것</b><br>· 이름(별명) · 이메일 · 찜한 선생님 · 알림 받을 기기<br>· 선생님으로 활동 중이었다면 프로필과 상품은 더 이상 보이지 않아요<br><br>
+          <b>법에 따라 보관되는 것</b><br>· 주문 · 결제 · 환불 기록: 전자상거래법에 따라 5년 동안 보관해요. 이 기록은 분쟁 처리와 법에서 정한 경우에만 써요.<br>
+          · 남기신 리뷰 · 질문은 이름 없이 ‘탈퇴한 회원’으로 남아요.<br><br>
+          <b>다시 가입하면</b><br>· 같은 카카오 · 네이버 계정으로 다시 로그인하면 <b>새 회원</b>으로 시작해요. 이전 주문 · 코멘트 · 리뷰는 이어지지 않아요.`,
         fields: [{ key: "reason", label: "떠나시는 이유(선택)", type: "textarea" }],
         ok: "탈퇴",
         danger: true,
@@ -255,6 +260,7 @@ const BODY = {
       if (!v) return;
       busy(e.currentTarget, async () => {
         await api.withdraw(v.reason?.trim() || undefined);
+        markReprompt();
         toast("탈퇴했어요. 그동안 이용해 주셔서 고마워요");
         await logout();
       });

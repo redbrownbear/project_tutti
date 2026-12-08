@@ -25,9 +25,10 @@ function randomState() {
  * 회사 로그인 화면 주소를 만들고, 돌아왔을 때 확인할 state와 다음 화면을 저장한다.
  * @param {"kakao"|"naver"} provider
  * @param {string} clientId 서버 GET /auth/providers가 준 공개 값
- * @param {{ origin: string, next?: string, storage: Storage }} opts
+ * @param {{ origin: string, next?: string, storage: Storage, reprompt?: boolean }} opts
+ *   reprompt: 탈퇴 직후처럼 회사 쪽 로그인이 남아 있어도 계정 선택(카카오) · 동의(네이버) 화면을 다시 보여 준다.
  */
-export function buildAuthorizeUrl(provider, clientId, { origin, next = "/", storage }) {
+export function buildAuthorizeUrl(provider, clientId, { origin, next = "/", storage, reprompt = false }) {
   if (!AUTHORIZE[provider]) throw new Error(`알 수 없는 로그인: ${provider}`);
   const state = randomState();
   storage.setItem(STORE_KEY, JSON.stringify({ provider, state, next }));
@@ -37,6 +38,10 @@ export function buildAuthorizeUrl(provider, clientId, { origin, next = "/", stor
     redirect_uri: redirectUriFor(provider, origin),
     state,
   });
+  if (reprompt) {
+    if (provider === "kakao") q.set("prompt", "select_account");
+    else q.set("auth_type", "reprompt");
+  }
   return `${AUTHORIZE[provider]}?${q}`;
 }
 

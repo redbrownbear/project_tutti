@@ -49,7 +49,7 @@ export async function teacherPage(el, { params }) {
     reviews.length
       ? html`<p style="margin-bottom:14px"><b style="font-size:22px">★ ${summary.averageStars ?? "-"}</b> <span class="sub">리뷰 ${summary.reviewCount}개 · 받은 코멘트 ${summary.completedCount}건</span></p>
         <div class="tl">${reviews.map(
-          (r) => html`<div><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} <small style="display:inline">${r.author} · ${r.serviceTitle} · ${dateText(r.createdAt)}</small></b>
+          (r) => html`<div><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} <small style="display:inline">${r.author ?? "탈퇴한 회원"} · ${r.serviceTitle} · ${dateText(r.createdAt)}</small></b>
             ${r.tags.length ? html`<p class="chips" style="margin:6px 0">${r.tags.map((t) => html`<span class="chip">${t}</span>`)}</p>` : ""}
             ${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}</div>`,
         )}</div>`

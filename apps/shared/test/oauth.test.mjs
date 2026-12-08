@@ -29,6 +29,16 @@ describe("oauth", () => {
     assert.notEqual(roundTrip("kakao").state, state);
   });
 
+  it("asks again for the account (Kakao) or consent (Naver) only when reprompt is set", () => {
+    const storage = memoryStorage();
+    const k = new URL(buildAuthorizeUrl("kakao", "c", { origin, storage, reprompt: true }));
+    assert.equal(k.searchParams.get("prompt"), "select_account");
+    const n = new URL(buildAuthorizeUrl("naver", "c", { origin, storage, reprompt: true }));
+    assert.equal(n.searchParams.get("auth_type"), "reprompt");
+    const plain = new URL(buildAuthorizeUrl("kakao", "c", { origin, storage }));
+    assert.equal(plain.searchParams.get("prompt"), null);
+  });
+
   it("builds the Naver authorize URL", () => {
     const { url } = roundTrip("naver");
     assert.equal(url.origin + url.pathname, "https://nid.naver.com/oauth2.0/authorize");
