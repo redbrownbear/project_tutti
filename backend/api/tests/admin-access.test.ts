@@ -23,7 +23,7 @@ describe('관리자 접속: 회사 Google 계정만', () => {
   });
   const get = (token: string) => app.request('/admin/me', { headers: { Authorization: `Bearer ${token}` } });
   const makeAdmin = async (uid: string) => {
-    await app.request('/auth/me', { headers: { Authorization: `Bearer google.com|${uid}|x@marketmile.net|1` } });
+    await app.request('/auth/me', { headers: { Authorization: `Bearer custom|${uid}||0` } });
     await db.query(
       `insert into user_roles (user_id, role) select id, 'admin' from users where firebase_uid = $1`,
       [uid],
@@ -63,6 +63,16 @@ describe('관리자 접속: 회사 Google 계정만', () => {
     expect((await get('google.com|b1|Boss@marketmile.net|1')).status).toBe(200);
     const logs = await db.query<any>(`select action from audit_logs`);
     expect(logs.rows).toEqual([{ action: 'admin.bootstrap_grant' }]);
+  });
+
+  it('Google 로그인 토큰은 관리자 경로에서만 받고, 일반 API(/auth/me 등)는 거부한다', async () => {
+    const res = await app.request('/auth/me', { headers: { Authorization: 'Bearer google.com|g1|staff@marketmile.net|1' } });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('auth.provider_not_allowed');
+    const n = await db.query<any>(`select count(*)::int n from users where firebase_uid = 'g1'`);
+    expect(n.rows[0].n).toBe(0);
+    const kakao = await app.request('/auth/me', { headers: { Authorization: 'Bearer custom|kakao:1||0' } });
+    expect(kakao.status).toBe(200);
   });
 
   it('첫 관리자 목록이라도 Google 로그인이 아니면 역할을 주지 않는다', async () => {

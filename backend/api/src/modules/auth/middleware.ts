@@ -7,8 +7,9 @@ import { findOrCreateUser } from '../users/service.js';
 /**
  * Authorization: Bearer <ID 토큰>을 확인하고 그 uid의 사용자를 DB에서 찾거나 만든다.
  * 클라이언트가 보낸 사용자 id는 믿지 않고, 확인된 토큰의 uid만 쓴다.
+ * 관리자 접속 제한(adminAccess)이 켜져 있으면 Google 로그인 토큰은 관리자 경로(adminRoute)에서만 받는다.
  */
-export function requireUser(deps: AppDeps): MiddlewareHandler<AppEnv> {
+export function requireUser(deps: AppDeps, opts: { adminRoute?: boolean } = {}): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const match = /^Bearer\s+(.+)$/i.exec(c.req.header('authorization') ?? '');
     const token = match?.[1]?.trim();
@@ -20,6 +21,10 @@ export function requireUser(deps: AppDeps): MiddlewareHandler<AppEnv> {
       verified = await deps.verifyIdToken(token);
     } catch {
       return fail(c, 401, 'auth.unauthorized', '로그인 정보가 올바르지 않거나 만료됐어요.');
+    }
+    // Google 로그인은 관리자 전용이다 — 일반 웹 · 앱 API(수강생 · 선생님)는 카카오 · 네이버로만 쓴다
+    if (deps.adminAccess && verified.signInProvider === 'google.com' && !opts.adminRoute) {
+      return fail(c, 403, 'auth.provider_not_allowed', '카카오나 네이버로 로그인해 주세요.');
     }
     const user = await findOrCreateUser(deps.db, verified);
     if (user.status !== 'active') {
