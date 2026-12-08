@@ -151,12 +151,13 @@ describe('CORS', () => {
         method: 'OPTIONS',
         headers: { Origin: origin, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' },
       });
-    for (const ok of ['https://project-masters-dev.web.app', 'https://project-masters-dev-admin.web.app', 'http://localhost:5000']) {
+    for (const ok of ['https://project-masters-dev.web.app', 'https://project-masters-dev-admin.web.app', 'http://localhost:5000', 'https://lesson-link.co', 'https://www.lesson-link.co', 'https://admin.lesson-link.co']) {
       const res = await pre(ok);
       expect(res.status).toBe(204);
       expect(res.headers.get('access-control-allow-origin')).toBe(ok);
     }
-    const bad = await pre('https://evil.example.com');
-    expect(bad.headers.get('access-control-allow-origin')).toBeNull();
+    for (const no of ['https://evil.example.com', 'https://lesson-link.co.evil.example', 'http://lesson-link.co', 'https://x.lesson-link.co']) {
+      expect((await pre(no)).headers.get('access-control-allow-origin')).toBeNull();
+    }
   });
 });
