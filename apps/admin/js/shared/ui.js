@@ -81,6 +81,9 @@ export const state = {
  * @returns {Promise<unknown>} load 결과(실패하면 undefined)
  */
 export async function view(el, load, render, { loadingText } = {}) {
+  // 다시 불러올 때(탭 · 분야 바꾸기) 지금 높이를 잡아 둬서 목록이 줄었다 늘며 아래가 꿈틀하지 않게 한다
+  const keep = el.offsetHeight;
+  if (keep) el.style.minHeight = `${keep}px`;
   el.innerHTML = String(state.loading(loadingText));
   try {
     const data = await load();
@@ -91,6 +94,8 @@ export async function view(el, load, render, { loadingText } = {}) {
     el.innerHTML = String(state.error(err));
     el.querySelector("[data-retry]")?.addEventListener("click", () => view(el, load, render, { loadingText }));
     return undefined;
+  } finally {
+    if (keep) el.style.minHeight = "";
   }
 }
 

@@ -24,6 +24,12 @@ const TEACHER_MENU = [
 ];
 
 let current = "/";
+// 로그인 확인이 늦어도(네트워크 · Firebase 불러오기 실패) 3초 뒤에는 오른쪽 버튼을 보여 준다
+let headerTimedOut = false;
+setTimeout(() => {
+  headerTimedOut = true;
+  drawHeader();
+}, 3000);
 function drawHeader() {
   const teacherMode = current.startsWith("/pro");
   const menu = teacherMode ? TEACHER_MENU : STUDENT_MENU;
@@ -40,7 +46,7 @@ function drawHeader() {
   document.getElementById("hd").innerHTML = String(html`<div class="hd-in">
     <a class="logo" href="${teacherMode ? "#/pro" : "#/"}">Lesson Link${teacherMode ? html`<small>선생님</small>` : ""}</a>
     <nav class="mn" aria-label="주 메뉴">${menu.map((m) => html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`)}</nav>
-    <div class="hr">${right}</div></div>`);
+    <div class="hr${session.ready || headerTimedOut ? "" : " wait"}">${right}</div></div>`);
 }
 
 const router = createRouter(routes, document.getElementById("app"), {
@@ -61,6 +67,7 @@ const router = createRouter(routes, document.getElementById("app"), {
 });
 
 onSession(drawHeader);
+whenReady().then(drawHeader);
 drawHeader();
 // 카카오 · 네이버 로그인에서 돌아왔으면 먼저 마무리한다(로그인이 필요한 화면 확인이 그 뒤에 돌게)
 const loginError = await finishSocialLogin();
