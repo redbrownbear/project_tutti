@@ -32,7 +32,7 @@ export async function startPayment(orderId) {
 }
 
 /**
- * 결제창에서 돌아왔으면 승인하고 주문 화면(#/orders/:id)으로 바꾼다. 라우터를 시작하기 전에 부른다.
+ * 결제창에서 돌아왔으면 승인하고 주문 화면(/orders/:id)으로 바꾼다. 라우터를 시작하기 전에 부른다.
  * @returns {Promise<string|null>} 보여 줄 문구
  */
 export async function finishPayment() {
@@ -41,7 +41,7 @@ export async function finishPayment() {
   const bad = q.get("payfail");
   const orderId = ok ?? bad;
   if (!orderId || !/^[0-9a-f-]{36}$/i.test(orderId)) return null;
-  const go = () => history.replaceState(null, "", `${location.pathname}#/orders/${orderId}`);
+  const go = () => history.replaceState(null, "", `/orders/${orderId}`);
   if (bad) {
     go();
     return q.get("code") === "PAY_PROCESS_CANCELED" ? "결제를 취소했어요." : `결제하지 못했어요. ${q.get("message") ?? ""}`.trim();

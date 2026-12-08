@@ -24,7 +24,7 @@ export async function joinPage(el) {
       const editable = !p || st === "draft" || st === "rejected";
       const picked = new Set((p?.categories ?? []).map((c) => c.id));
       const genres = categories.filter((c) => !c.parentId);
-      return html`<div class="wrap"><div class="pgh"><a class="back" href="#/my">마이</a><div class="eyebrow">Teacher Application</div>
+      return html`<div class="wrap"><div class="pgh"><a class="back" href="/my">마이</a><div class="eyebrow">Teacher Application</div>
         <h1>${st === "approved" ? "선생님 심사가 승인됐어요" : st === "pending" ? "심사 신청이 완료됐어요" : "선생님으로 시작하기"}</h1>
         <p>${st === "pending" ? "운영팀이 확인하고 있어요. 결과는 알림으로 알려 드려요." : st === "approved" ? "선생님 모드에서 상품을 만들고 받은 요청을 관리하세요." : "어떤 분야를 가르치는지와 소개를 적고 심사를 신청해 주세요."}</p>
         ${st ? html`<p style="margin-top:12px"><span class="st ${EXPERT_STATUS[st]?.[1] ?? "m"}">${EXPERT_STATUS[st]?.[0] ?? st}</span></p>` : ""}</div>
@@ -48,7 +48,7 @@ export async function joinPage(el) {
         </div><aside class="stick"><div class="pn">
           ${editable ? html`<button type="button" class="b w" id="save">저장하기</button><button type="button" class="b dk w" style="margin-top:8px" id="submit">심사 신청하기</button>
             <p class="note" style="margin-top:12px">저장한 뒤 신청할 수 있어요. 직함과 분야가 있어야 신청돼요.</p>`
-            : st === "approved" ? html`<a class="b dk w" href="#/pro">선생님 모드로</a>` : html`<p class="note">심사 중에는 고칠 수 없어요.</p>`}
+            : st === "approved" ? html`<a class="b dk w" href="/pro">선생님 모드로</a>` : html`<p class="note">심사 중에는 고칠 수 없어요.</p>`}
         </div></aside></div></div>`;
     },
   );

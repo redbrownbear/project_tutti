@@ -17,7 +17,7 @@ export async function viewerPage(el, { params }) {
     ({ s }) => {
       const expert = s.order.myRole === "expert";
       const canWrite = expert && s.order.status === "in_review";
-      return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="#/orders/${s.orderId}">주문 상세</a>
+      return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="/orders/${s.orderId}">주문 상세</a>
         <div class="eyebrow">${expert ? "Write Comments" : "Comments"}</div><h1>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</h1>
         ${s.note ? html`<p>수강생이 남긴 말: “${s.note}”</p>` : ""}</div>
         <div class="cols"><div>

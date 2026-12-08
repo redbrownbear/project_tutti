@@ -2,6 +2,7 @@
 import { api } from "../api.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, html, raw, state, toast, view } from "../shared/ui.js";
+import { go } from "../router.js";
 
 const P2 = (n) => String(n).padStart(2, "0");
 
@@ -79,7 +80,7 @@ export async function homePage(el, ctx) {
         const b = e.target.closest("[data-notify]");
         if (!b) return;
         await whenReady();
-        if (!session.user) return void (location.hash = `#/login?next=${encodeURIComponent(`/?gen=${g.id}`)}`);
+        if (!session.user) return void go(`/login?next=${encodeURIComponent(`/?gen=${g.id}`)}`);
         const v = await confirmDialog({ title: `${g.name} 오픈 알림`, body: "분야가 열리면 이 번호로 한 번 알려 드려요.", fields: [{ key: "phone", label: "휴대폰 번호", type: "tel", required: true, placeholder: "010-0000-0000" }], ok: "신청하기" });
         if (!v) return;
         busy(b, async () => {
@@ -123,7 +124,7 @@ export async function homePage(el, ctx) {
       sel.inst = "";
     } else if (i) sel.inst = i.dataset.inst;
     else return;
-    history.replaceState(null, "", `#/?gen=${sel.gen}${sel.inst ? `&inst=${sel.inst}` : ""}`);
+    history.replaceState(null, "", `/?gen=${sel.gen}${sel.inst ? `&inst=${sel.inst}` : ""}`);
     drawFilters();
     drawList();
   });
@@ -134,7 +135,7 @@ export async function homePage(el, ctx) {
 function card(t, k, n) {
   const name = t.displayName || "이름 없음";
   const cats = (t.categories ?? []).map((c) => c.name);
-  return html`<a class="tc" href="#/teachers/${t.id}" aria-label="${name} 선생님 프로필">
+  return html`<a class="tc" href="/teachers/${t.id}" aria-label="${name} 선생님 프로필">
     <span class="gl" aria-hidden="true">${name[0]}</span>
     <div class="tp"><span>${cats[0] ?? ""}</span><span>${P2(k + 1)} / ${P2(n)}</span></div>
     <div><div class="nm">${name}</div><i class="ln"></i>

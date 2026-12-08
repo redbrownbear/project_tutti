@@ -4,6 +4,7 @@ import { MEDIA_TYPE } from "../labels.js";
 import { credentialsView, mediaView } from "./credentials.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
+import { go } from "../router.js";
 
 export async function teacherPage(el, { params }) {
   const data = await view(
@@ -16,7 +17,7 @@ export async function teacherPage(el, { params }) {
       const services = all.filter((s) => s.kind !== "lesson");
       const name = t.displayName || "이름 없음";
       return html`<section class="tph"><span class="gl" aria-hidden="true">${name[0]}</span><div class="wrap">
-      <a class="back" href="#/">선생님 찾기</a>
+      <a class="back" href="/">선생님 찾기</a>
       <div class="tp">${(t.categories ?? []).map((c) => c.name).join(" · ")}</div>
       <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">경력 확인됨</span>` : ""}</h1><p class="ttl">${t.headline ?? ""}</p></div></section>
       <div class="wrap"><div class="cols" style="padding-top:34px"><div>
@@ -30,7 +31,7 @@ export async function teacherPage(el, { params }) {
           ? services.map(
               (s) => html`<div class="prod"><div class="pt"><span>${s.title}</span><b>${won(s.priceKrw)}</b></div>
               <p>${s.description ?? ""}${s.description ? html`<br>` : ""}<small class="note">${s.category?.name ?? ""} · 올리는 자료: ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}</small></p>
-              <a class="b dk w" data-crit href="#/request/${s.id}?t=${t.id}">코멘트 받기</a></div>`,
+              <a class="b dk w" data-crit href="/request/${s.id}?t=${t.id}">코멘트 받기</a></div>`,
             )
           : state.empty("지금 판매 중인 상품이 없어요")}
         <div class="prod"><div class="pt"><span>1:1 레슨</span></div><div id="lesson"></div></div>
@@ -68,7 +69,7 @@ export async function teacherPage(el, { params }) {
   lessonEl.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-book]");
     if (!b) return;
-    if (!session.user) return void (location.hash = `#/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
+    if (!session.user) return void go(`/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
     const s = lessonSvcs.find((x) => x.id === b.dataset.book);
     const modes = [s.lessonOptions.offline ? ["offline", `대면 ${won(s.lessonOptions.offline.priceKrw)}`] : null, s.lessonOptions.online ? ["online", `온라인 ${won(s.lessonOptions.online.priceKrw)}`] : null].filter(Boolean);
     const v = await confirmDialog({
@@ -87,12 +88,12 @@ export async function teacherPage(el, { params }) {
       if (!(at > new Date())) throw new Error("지금 이후 시간을 골라 주세요.");
       const { order } = await api.createLessonOrder(s.id, { mode: v.mode, startsAt: at.toISOString(), ...(v.note?.trim() ? { note: v.note.trim() } : {}) });
       toast("예약을 요청했어요. 선생님이 확정하면 알려 드려요");
-      location.hash = `#/orders/${order.id}`;
+      go(`/orders/${order.id}`);
     });
   });
   view(el.querySelector("#notes"), () => api.notes({ expertId: params.id }), ({ notes }) =>
     notes.length
-      ? html`<div class="lst">${notes.map((n) => html`<a href="#/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${n.composer ? `${n.composer} · ` : ""}${n.pageCount}쪽 · 맛보기 ${n.previewPages.length}쪽</small></div><b>${won(n.priceKrw)}</b><span class="chev"></span></a>`)}</div>`
+      ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${n.composer ? `${n.composer} · ` : ""}${n.pageCount}쪽 · 맛보기 ${n.previewPages.length}쪽</small></div><b>${won(n.priceKrw)}</b><span class="chev"></span></a>`)}</div>`
       : html`<p class="sub">판매 중인 코멘트 노트가 없어요.</p>`,
   );
   // 접수 멈춤 · 이번 주 마감이면 '코멘트 받기'를 막는다
@@ -114,7 +115,7 @@ export async function teacherPage(el, { params }) {
   await whenReady();
   if (session.user) api.favoriteIds().then(({ ids }) => ((fav = ids.includes(params.id)), drawFav())).catch(() => {});
   favBtn.addEventListener("click", (e) => {
-    if (!session.user) return void (location.hash = `#/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
+    if (!session.user) return void go(`/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
     busy(e.currentTarget, async () => {
       await api.setFavorite(params.id, !fav);
       fav = !fav;
@@ -123,7 +124,7 @@ export async function teacherPage(el, { params }) {
     });
   });
   el.querySelector("#rep").addEventListener("click", async (e) => {
-    if (!session.user) return void (location.hash = `#/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
+    if (!session.user) return void go(`/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
     const v = await confirmDialog({
       title: "선생님 신고",
       body: "운영팀이 확인하고 처리해요. 신고한 사람은 선생님에게 알려지지 않아요.",

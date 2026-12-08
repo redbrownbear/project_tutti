@@ -74,8 +74,8 @@ export async function finishSocialLogin() {
     }
   }
   // code가 주소창 · 방문 기록에 남지 않게 바꾼다
-  const target = error ? `#/login?next=${encodeURIComponent(cb.next)}` : `#${cb.next}`;
-  history.replaceState(null, "", `/${target}`);
+  const target = error ? `/login?next=${encodeURIComponent(cb.next)}` : cb.next;
+  history.replaceState(null, "", target);
   return { error, joined };
 }
 

@@ -4,6 +4,7 @@ import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
+import { go } from "../router.js";
 
 export const NOTE_STATUS = {
   draft: ["작성 중", "m"],
@@ -36,7 +37,7 @@ export async function notePage(el, { params }) {
   const data = await view(
     el,
     () => api.note(params.id),
-    ({ note: n }) => html`<div class="wrap"><div class="pgh"><a class="back" href="#/teachers/${n.expertId}">${n.expertDisplayName ?? ""} 선생님</a><div class="eyebrow">Comment Note</div>
+    ({ note: n }) => html`<div class="wrap"><div class="pgh"><a class="back" href="/teachers/${n.expertId}">${n.expertDisplayName ?? ""} 선생님</a><div class="eyebrow">Comment Note</div>
       <h1>${n.title}</h1><p>${n.composer ? `${n.composer} · ` : ""}${n.category.name} · ${n.pageCount}쪽 · 맛보기 ${n.previewPages.length}쪽</p></div>
       <div class="cols"><div><div class="pn"><h3>소개</h3>${n.description ? html`<p style="white-space:pre-line">${n.description}</p>` : html`<p class="sub">소개가 없어요.</p>`}</div>
         <div class="pn"><h3>필기 악보</h3><div id="pages"></div></div></div>
@@ -48,8 +49,8 @@ export async function notePage(el, { params }) {
   const pagesEl = el.querySelector("#pages");
   const buyEl = el.querySelector("#buy");
   if (!session.user) {
-    pagesEl.innerHTML = String(state.empty("로그인하면 맛보기 쪽을 볼 수 있어요", "", html`<a class="b" href="#/login?next=${encodeURIComponent(`/notes/${n.id}`)}">로그인</a>`));
-    buyEl.innerHTML = String(html`<a class="b dk w" href="#/login?next=${encodeURIComponent(`/notes/${n.id}`)}">로그인하고 구매하기</a>`);
+    pagesEl.innerHTML = String(state.empty("로그인하면 맛보기 쪽을 볼 수 있어요", "", html`<a class="b" href="/login?next=${encodeURIComponent(`/notes/${n.id}`)}">로그인</a>`));
+    buyEl.innerHTML = String(html`<a class="b dk w" href="/login?next=${encodeURIComponent(`/notes/${n.id}`)}">로그인하고 구매하기</a>`);
     return;
   }
   const r = await api.notePages(n.id).catch((e) => (toast(e.message), null));
@@ -60,7 +61,7 @@ export async function notePage(el, { params }) {
     r.purchased
       ? html`<p class="note">구매한 노트예요. 모든 쪽을 볼 수 있어요.</p>`
       : mine
-        ? html`<a class="b w" href="#/pro/notes/${n.id}">내 노트 관리</a>`
+        ? html`<a class="b w" href="/pro/notes/${n.id}">내 노트 관리</a>`
         : html`<button type="button" class="b dk w" id="buyBtn">${won(n.priceKrw)} 구매하기</button><p class="note" style="margin-top:8px">결제하면 바로 모든 쪽이 열려요.</p>`,
   );
   buyEl.querySelector("#buyBtn")?.addEventListener("click", (e) =>
@@ -78,7 +79,7 @@ export function renderMyNotes(box) {
       html`<p style="text-align:right;margin-bottom:12px"><button type="button" class="b sm dk" data-new>+ 노트 등록</button></p>${
         notes.length
           ? html`<div class="lst">${notes.map(
-              (n) => html`<a href="#/pro/notes/${n.id}">${noteChip(n.status)}<div class="gr"><b>${n.title}</b><small>${n.category.name} · ${n.pageCount}쪽 · ${won(n.priceKrw)}</small></div><span class="chev"></span></a>`,
+              (n) => html`<a href="/pro/notes/${n.id}">${noteChip(n.status)}<div class="gr"><b>${n.title}</b><small>${n.category.name} · ${n.pageCount}쪽 · ${won(n.priceKrw)}</small></div><span class="chev"></span></a>`,
             )}</div>`
           : state.empty("등록한 코멘트 노트가 없어요", "필기한 악보를 올려 팔 수 있어요. 운영팀 검수 뒤에 판매돼요.")
       }`,
@@ -106,7 +107,7 @@ export function renderMyNotes(box) {
       if (v.composer) body.composer = v.composer;
       if (v.description) body.description = v.description;
       const { note } = await api.createNote(body);
-      location.hash = `#/pro/notes/${note.id}`;
+      go(`/pro/notes/${note.id}`);
     });
   });
 }
@@ -119,7 +120,7 @@ export async function proNotePage(el, { params }) {
     () => api.notePages(params.id),
     ({ note: n }) => {
       const editable = ["draft", "rejected", "paused", "on_sale"].includes(n.status);
-      return html`<div class="wrap"><div class="pgh"><a class="back" href="#/pro/services">상품 관리</a><div>${noteChip(n.status)}</div><h1>${n.title}</h1>
+      return html`<div class="wrap"><div class="pgh"><a class="back" href="/pro/services">상품 관리</a><div>${noteChip(n.status)}</div><h1>${n.title}</h1>
         <p>${n.composer ? `${n.composer} · ` : ""}${n.category.name} · ${won(n.priceKrw)} · ${dateText(n.createdAt)} 등록</p></div>
         ${n.status === "rejected" && n.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>반려 사유</b><p style="margin-top:6px">${n.reviewNote}</p></div>` : ""}
         <div class="cols"><div><div class="pn"><h3>쪽 이미지 <small>${n.pageCount}쪽</small></h3>
@@ -131,7 +132,7 @@ export async function proNotePage(el, { params }) {
           ${editable ? html`<button type="button" class="b w" id="save" style="margin-top:12px">저장</button>` : ""}
           <div style="display:grid;gap:8px;margin-top:8px">
             ${n.status === "draft" || n.status === "rejected" ? html`<button type="button" class="b dk w" data-step="submit">검수 요청</button>` : ""}
-            ${n.status === "on_sale" ? html`<button type="button" class="b w" data-step="pause">판매 멈춤</button><a class="b w" href="#/notes/${n.id}">수강생에게 보이는 화면</a>` : ""}
+            ${n.status === "on_sale" ? html`<button type="button" class="b w" data-step="pause">판매 멈춤</button><a class="b w" href="/notes/${n.id}">수강생에게 보이는 화면</a>` : ""}
             ${n.status === "paused" ? html`<button type="button" class="b dk w" data-step="resume">판매 다시 시작</button>` : ""}
             ${n.status === "pending" ? html`<p class="note">운영팀이 검수하고 있어요.</p>` : ""}
           </div></div></aside></div></div>`;

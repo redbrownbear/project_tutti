@@ -3,10 +3,11 @@
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { busy, html, state, view, won } from "../shared/ui.js";
+import { go } from "../router.js";
 
 export async function requestPage(el, { params, query }) {
   if (!query.t) {
-    el.innerHTML = String(html`<div class="wrap pgh">${state.empty("선생님 프로필에서 상품을 골라 주세요", "", html`<a class="b" href="#/">선생님 찾기</a>`)}</div>`);
+    el.innerHTML = String(html`<div class="wrap pgh">${state.empty("선생님 프로필에서 상품을 골라 주세요", "", html`<a class="b" href="/">선생님 찾기</a>`)}</div>`);
     return;
   }
   const data = await view(
@@ -16,9 +17,9 @@ export async function requestPage(el, { params, query }) {
       return { expert, service: services.find((s) => s.id === params.serviceId) };
     },
     ({ expert: t, service: s }) => {
-      if (!s) return html`<div class="wrap pgh">${state.empty("지금은 신청할 수 없는 상품이에요", "판매가 멈췄거나 없어진 상품이에요.", html`<a class="b" href="#/teachers/${query.t}">선생님 프로필</a>`)}</div>`;
+      if (!s) return html`<div class="wrap pgh">${state.empty("지금은 신청할 수 없는 상품이에요", "판매가 멈췄거나 없어진 상품이에요.", html`<a class="b" href="/teachers/${query.t}">선생님 프로필</a>`)}</div>`;
       const name = t.displayName || "선생님";
-      return html`<div class="wrap"><div class="pgh"><a class="back" href="#/teachers/${t.id}">${name} 선생님</a>
+      return html`<div class="wrap"><div class="pgh"><a class="back" href="/teachers/${t.id}">${name} 선생님</a>
         <div class="eyebrow">Request</div><h1>신청 내용을 확인해 주세요</h1>
         <p>실시간 수업이 아니에요. 결제한 뒤 주문 화면에서 ${MEDIA_TYPE[s.mediaType] ?? "자료"}을(를) 올리면 선생님이 보고 코멘트를 보내 드려요.</p></div>
         <div class="cols"><div>
@@ -36,7 +37,7 @@ export async function requestPage(el, { params, query }) {
   el.querySelector("#go")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
       const { order } = await api.createOrder(data.service.id);
-      location.hash = `#/orders/${order.id}`;
+      go(`/orders/${order.id}`);
     }),
   );
 }

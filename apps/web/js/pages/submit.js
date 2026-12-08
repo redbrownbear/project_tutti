@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { uploadOne } from "../upload.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { bytesText, html, state, toast, view } from "../shared/ui.js";
+import { go } from "../router.js";
 
 export async function submitPage(el, { params }) {
   const data = await view(
@@ -11,9 +12,9 @@ export async function submitPage(el, { params }) {
     () => api.order(params.id),
     ({ order: o }) => {
       if (o.myRole !== "buyer" || o.status !== "waiting_submission") {
-        return html`<div class="wrap pgh">${state.empty("지금은 자료를 올릴 수 없어요", "결제가 끝나고 아직 자료를 올리지 않은 주문에서만 올릴 수 있어요.", html`<a class="b" href="#/orders/${o.id}">주문으로</a>`)}</div>`;
+        return html`<div class="wrap pgh">${state.empty("지금은 자료를 올릴 수 없어요", "결제가 끝나고 아직 자료를 올리지 않은 주문에서만 올릴 수 있어요.", html`<a class="b" href="/orders/${o.id}">주문으로</a>`)}</div>`;
       }
-      return html`<div class="wrap"><div class="pgh"><a class="back" href="#/orders/${o.id}">주문 상세</a><div class="eyebrow">Upload</div>
+      return html`<div class="wrap"><div class="pgh"><a class="back" href="/orders/${o.id}">주문 상세</a><div class="eyebrow">Upload</div>
         <h1>${MEDIA_TYPE[o.service?.mediaType] ?? "자료"}을(를) 올려 주세요</h1>
         <p>${o.service?.title ?? ""} · ${o.service?.expertDisplayName ?? ""} 선생님. 올린 파일은 신청한 선생님만 볼 수 있어요.</p></div>
         <div class="cols"><div>
@@ -67,7 +68,7 @@ export async function submitPage(el, { params }) {
       const note = el.querySelector("#note").value.trim();
       await api.submit(params.id, { mediaId, ...(scoreMediaId ? { scoreMediaId } : {}), ...(note ? { note } : {}) });
       toast("제출했어요. 선생님이 확인하면 알림이 가요.");
-      location.hash = `#/orders/${params.id}`;
+      go(`/orders/${params.id}`);
     } catch (err) {
       msg.textContent = err?.message ?? "올리지 못했어요. 다시 시도해 주세요.";
       sendBtn.disabled = false;

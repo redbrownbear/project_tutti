@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { disablePush } from "./push.js";
 import { onAuthChange, signOut } from "./shared/api/auth.js";
+import { go } from "./router.js";
 
 const listeners = new Set();
 export const session = {
@@ -54,7 +55,7 @@ export async function logout() {
   await signOut();
   session.user = null;
   await refreshMe();
-  location.hash = "#/";
+  go("/");
 }
 
 onAuthChange(async (user) => {

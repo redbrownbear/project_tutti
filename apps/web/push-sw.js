@@ -4,9 +4,9 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 function targetUrl(link) {
-  // 서버는 '#/orders/...' 같은 화면 주소를 data.link로 보낸다
+  // 서버는 '#/orders/...' 같은 예전 모양 화면 주소를 data.link로 보낸다 → '/orders/...'
   if (!link) return new URL("/", self.location.origin).href;
-  return new URL(link.startsWith("#") ? `/${link}` : link, self.location.origin).href;
+  return new URL(link.startsWith("#") ? link.slice(1) : link, self.location.origin).href;
 }
 
 self.addEventListener("push", (e) => {

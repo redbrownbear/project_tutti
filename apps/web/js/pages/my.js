@@ -6,13 +6,13 @@ import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view
 import { EXPERT_STATUS, MEDIA_TYPE, statusChip } from "../labels.js";
 
 const MENU = [
-  ["home", "#/my", "마이 홈"],
-  ["profile", "#/my/profile", "내 정보"],
-  ["payments", "#/my/payments", "결제 내역"],
-  ["favorites", "#/my/favorites", "찜한 선생님"],
-  ["files", "#/my/files", "내 파일 관리"],
-  ["settings", "#/my/settings", "설정"],
-  ["help", "#/help", "고객센터"],
+  ["home", "/my", "마이 홈"],
+  ["profile", "/my/profile", "내 정보"],
+  ["payments", "/my/payments", "결제 내역"],
+  ["favorites", "/my/favorites", "찜한 선생님"],
+  ["files", "/my/files", "내 파일 관리"],
+  ["settings", "/my/settings", "설정"],
+  ["help", "/help", "고객센터"],
 ];
 const TITLE = { home: ["마이", "My Page"], profile: ["내 정보", "Profile"], payments: ["결제 내역", "Payments"], favorites: ["찜한 선생님", "Favorites"], files: ["내 파일 관리", "Files"], settings: ["설정", "Settings"], help: ["고객센터", "Help"] };
 
@@ -61,20 +61,20 @@ async function paged(el, load, key, render, empty) {
 
 const BODY = {
   async home(el) {
-    el.innerHTML = String(html`<div class="pn"><h3>최근 신청</h3><div id="recent"></div><p style="margin-top:12px"><a class="lnk" href="#/orders">전체 보기</a></p></div>
+    el.innerHTML = String(html`<div class="pn"><h3>최근 신청</h3><div id="recent"></div><p style="margin-top:12px"><a class="lnk" href="/orders">전체 보기</a></p></div>
       <div id="tban"></div>`);
     view(el.querySelector("#recent"), () => api.orders({ role: "buyer", limit: 3 }), ({ orders }) =>
       orders.length
-        ? html`<div class="lst">${orders.map((o) => html`<a href="#/orders/${o.id}">${raw(statusChip(o.status))}<div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.expertDisplayName ?? ""} 선생님 · ${dateText(o.createdAt)} 신청</small></div><span class="chev"></span></a>`)}</div>`
-        : state.empty("아직 신청이 없어요", "", html`<a class="b" href="#/">선생님 찾기</a>`),
+        ? html`<div class="lst">${orders.map((o) => html`<a href="/orders/${o.id}">${raw(statusChip(o.status))}<div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.expertDisplayName ?? ""} 선생님 · ${dateText(o.createdAt)} 신청</small></div><span class="chev"></span></a>`)}</div>`
+        : state.empty("아직 신청이 없어요", "", html`<a class="b" href="/">선생님 찾기</a>`),
     );
     const ex = session.expert;
     el.querySelector("#tban").innerHTML = String(
       isTeacher()
-        ? html`<div class="tban"><div><h3>선생님 심사가 승인됐어요</h3><p>‘선생님 모드’에서 받은 요청과 상품을 관리할 수 있어요.</p></div><a class="b" href="#/pro">선생님 모드로</a></div>`
+        ? html`<div class="tban"><div><h3>선생님 심사가 승인됐어요</h3><p>‘선생님 모드’에서 받은 요청과 상품을 관리할 수 있어요.</p></div><a class="b" href="/pro">선생님 모드로</a></div>`
         : ex
-          ? html`<div class="tban"><div><h3>선생님 신청 상태: ${EXPERT_STATUS[ex.status]?.[0] ?? ex.status}</h3><p>${ex.reviewNote ?? "운영팀이 확인하고 있어요."}</p></div><a class="b" href="#/join">신청 내용 보기</a></div>`
-          : html`<div class="tban"><div><h3>가르치는 분이신가요?</h3><p>선생님으로 가입하고 코멘트로 수익을 만들 수 있어요.</p></div><a class="b" href="#/join">선생님 가입하기</a></div>`,
+          ? html`<div class="tban"><div><h3>선생님 신청 상태: ${EXPERT_STATUS[ex.status]?.[0] ?? ex.status}</h3><p>${ex.reviewNote ?? "운영팀이 확인하고 있어요."}</p></div><a class="b" href="/join">신청 내용 보기</a></div>`
+          : html`<div class="tban"><div><h3>가르치는 분이신가요?</h3><p>선생님으로 가입하고 코멘트로 수익을 만들 수 있어요.</p></div><a class="b" href="/join">선생님 가입하기</a></div>`,
     );
   },
 
@@ -130,7 +130,7 @@ const BODY = {
       (items) =>
         html`<div class="lst">${items.map((p) => {
           const [n, c] = PAY_STATUS[p.status] ?? [p.status, "m"];
-          return html`<a href="#/orders/${p.orderId}"><span class="st ${c}">${n}</span><div class="gr"><b>${p.orderTitle || "코멘트"}</b><small>${p.expertDisplayName ?? ""} 선생님 · ${dateText(p.approvedAt ?? p.createdAt, true)}</small></div>
+          return html`<a href="/orders/${p.orderId}"><span class="st ${c}">${n}</span><div class="gr"><b>${p.orderTitle || "코멘트"}</b><small>${p.expertDisplayName ?? ""} 선생님 · ${dateText(p.approvedAt ?? p.createdAt, true)}</small></div>
             <span style="text-align:right">${won(p.amountKrw)}${p.canceledKrw ? html`<br><small>환불 ${won(p.canceledKrw)}</small>` : ""}</span><span class="chev"></span></a>`;
         })}</div>`,
       state.empty("결제 내역이 없어요"),
@@ -143,8 +143,8 @@ const BODY = {
     const draw = () =>
       view(listEl, () => api.favorites(), ({ experts }) =>
         experts.length
-          ? html`<div class="lst">${experts.map((t) => html`<div><a class="gr" href="#/teachers/${t.id}" style="text-decoration:none"><b>${t.displayName ?? "선생님"}</b><small>${(t.categories ?? []).map((c) => c.name).join(" · ")}${t.headline ? ` · ${t.headline}` : ""}</small></a><button type="button" class="b sm" data-unfav="${t.id}">찜 해제</button></div>`)}</div>`
-          : state.empty("찜한 선생님이 없어요", "선생님 프로필에서 찜하면 여기에 모여요.", html`<a class="b" href="#/">선생님 찾기</a>`),
+          ? html`<div class="lst">${experts.map((t) => html`<div><a class="gr" href="/teachers/${t.id}" style="text-decoration:none"><b>${t.displayName ?? "선생님"}</b><small>${(t.categories ?? []).map((c) => c.name).join(" · ")}${t.headline ? ` · ${t.headline}` : ""}</small></a><button type="button" class="b sm" data-unfav="${t.id}">찜 해제</button></div>`)}</div>`
+          : state.empty("찜한 선생님이 없어요", "선생님 프로필에서 찜하면 여기에 모여요.", html`<a class="b" href="/">선생님 찾기</a>`),
       );
     await draw();
     listEl.addEventListener("click", (e) => {
@@ -177,7 +177,7 @@ const BODY = {
 
   async settings(el) {
     // 알림 설정은 잠시 뺐다(사용자 요청 2026-12-08). 서버 API(/me/notification-settings)는 그대로 있다
-    el.innerHTML = String(html`<div class="pn"><h3>약관 · 정보</h3><div class="lst"><a href="#/terms"><div class="gr">서비스 이용약관</div><span class="chev"></span></a><a href="#/privacy"><div class="gr">개인정보 처리방침</div><span class="chev"></span></a><a href="#/refund"><div class="gr">환불 정책</div><span class="chev"></span></a></div></div>
+    el.innerHTML = String(html`<div class="pn"><h3>약관 · 정보</h3><div class="lst"><a href="/terms"><div class="gr">서비스 이용약관</div><span class="chev"></span></a><a href="/privacy"><div class="gr">개인정보 처리방침</div><span class="chev"></span></a><a href="/refund"><div class="gr">환불 정책</div><span class="chev"></span></a></div></div>
       <div class="pn"><h3>계정</h3><div class="lst"><button type="button" id="out"><div class="gr">로그아웃</div><span class="chev"></span></button><button type="button" id="leave"><div class="gr" style="color:var(--red)">회원 탈퇴</div><span class="chev"></span></button></div></div>`);
     el.querySelector("#out").addEventListener("click", (e) => busy(e.currentTarget, logout));
     el.querySelector("#leave").addEventListener("click", async (e) => {
@@ -224,7 +224,7 @@ const BODY = {
                 })}`
               : state.empty("남긴 문의가 없어요"),
           )
-        : (inqEl.innerHTML = String(state.empty("로그인하면 1:1 문의를 남길 수 있어요", "", html`<a class="b" href="#/login?next=/help">로그인</a>`)));
+        : (inqEl.innerHTML = String(state.empty("로그인하면 1:1 문의를 남길 수 있어요", "", html`<a class="b" href="/login?next=/help">로그인</a>`)));
     drawInq();
     el.querySelector("#ask")?.addEventListener("click", (e) => askInquiry(e.currentTarget, drawInq));
   },

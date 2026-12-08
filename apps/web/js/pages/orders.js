@@ -31,14 +31,14 @@ export async function renderOrderList(el, { role, tab = "all", base, kind }) {
       show.length
         ? show.map((o) => {
             const who = role === "expert" ? "수강생 요청" : `${o.service?.expertDisplayName ?? "선생님"} 선생님`;
-            return html`<a class="ord" href="#/orders/${o.id}"><span>${raw(statusChip(o.status, role))}</span>
+            return html`<a class="ord" href="/orders/${o.id}"><span>${raw(statusChip(o.status, role))}</span>
               <span><b>${o.service?.title ?? "코멘트"}</b><small>${who} · ${o.service?.category?.name ?? ""} · ${dateText(o.createdAt)} 신청</small></span>
               <span class="due">${won(o.amountKrw)}</span><span class="chev"></span></a>`;
           })
         : state.empty(
             role === "expert" ? "이 상태의 요청이 없어요" : "여기에는 아직 신청이 없어요",
             role === "expert" ? "" : "선생님을 골라 연주와 악보를 보내 보세요.",
-            role === "expert" ? "" : html`<a class="b" href="#/">선생님 찾기</a>`,
+            role === "expert" ? "" : html`<a class="b" href="/">선생님 찾기</a>`,
           )
     }${cursor ? html`<p style="text-align:center;margin-top:16px"><button type="button" class="b" data-more>더 보기</button></p>` : ""}</div>`;
   };
@@ -47,7 +47,7 @@ export async function renderOrderList(el, { role, tab = "all", base, kind }) {
     const t = e.target.closest("[data-tab]");
     if (t) {
       tab = t.dataset.tab;
-      history.replaceState(null, "", `#${base}${base.includes("?") ? "&" : "?"}tab=${tab}`);
+      history.replaceState(null, "", `${base}${base.includes("?") ? "&" : "?"}tab=${tab}`);
       listEl.innerHTML = String(draw());
     }
     if (e.target.closest("[data-more]")) {
@@ -77,7 +77,7 @@ export async function orderPage(el, { params }) {
       const role = o.myRole;
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : ORDER_STEPS;
       const idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
-      const back = role === "expert" ? html`<a class="back" href="#/pro/requests">받은 요청</a>` : html`<a class="back" href="#/orders">내 코멘트</a>`;
+      const back = role === "expert" ? html`<a class="back" href="/pro/requests">받은 요청</a>` : html`<a class="back" href="/orders">내 코멘트</a>`;
       return html`<div class="wrap"><div class="pgh">${back}<div>${raw(statusChip(o.status, role))}</div>
         <h1>${o.service?.title ?? "코멘트"}</h1>
         <p>${role === "expert" ? "수강생 요청" : `${o.service?.expertDisplayName ?? ""} 선생님`} · ${o.service?.category?.name ?? ""} · ${dateText(o.createdAt)} 신청</p></div>
@@ -85,11 +85,11 @@ export async function orderPage(el, { params }) {
           ${o.status === "cancelled" ? html`<div class="alert gd" style="margin-bottom:16px"><b>취소된 신청이에요</b></div>` : ""}
           <div class="pn"><h3>진행 상태</h3><div class="steps">${STEPS.map((s, i) => html`<div class="${i <= idx ? "on" : ""}${i === idx ? " cur" : ""}">${s[0]}</div>`)}</div></div>
           ${o.lesson ? lessonPanel(o) : ""}
-          ${o.service?.kind === "note" ? html`<div class="pn"><h3>코멘트 노트</h3>${["paid", "completed"].includes(o.status) ? html`<a class="b dk" href="#/notes/${o.noteId}">노트 보기</a>` : html`<p class="sub">결제하면 바로 모든 쪽이 열려요.</p>`}</div>` : ""}
+          ${o.service?.kind === "note" ? html`<div class="pn"><h3>코멘트 노트</h3>${["paid", "completed"].includes(o.status) ? html`<a class="b dk" href="/notes/${o.noteId}">노트 보기</a>` : html`<p class="sub">결제하면 바로 모든 쪽이 열려요.</p>`}</div>` : ""}
           ${o.service?.kind === "lesson" || o.service?.kind === "note" ? "" : html`<div class="pn"><h3>올린 자료 <small>${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></h3>${
             subs.length
               ? html`<div>${subs.map(
-                  (s) => html`<a class="up" href="#/submissions/${s.id}" style="text-decoration:none"><div class="gr"><b>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</b>
+                  (s) => html`<a class="up" href="/submissions/${s.id}" style="text-decoration:none"><div class="gr"><b>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</b>
                     <small>${bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small></div><span class="chev"></span></a>`,
                 )}</div>`
               : html`<p class="sub">${o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "결제한 뒤에 자료를 올릴 수 있어요." : "올린 자료가 없어요."}</p>`
@@ -228,7 +228,7 @@ export async function orderPage(el, { params }) {
 
 function actions(o, subs) {
   const latest = subs[subs.length - 1];
-  const view = latest ? html`<a class="b w" href="#/submissions/${latest.id}">${o.myRole === "expert" ? "자료 보고 코멘트 쓰기" : "코멘트 보기"}</a>` : "";
+  const view = latest ? html`<a class="b w" href="/submissions/${latest.id}">${o.myRole === "expert" ? "자료 보고 코멘트 쓰기" : "코멘트 보기"}</a>` : "";
   if (o.service?.kind === "lesson") return lessonActions(o);
   if (o.myRole === "expert") {
     if (o.status === "submitted") return html`<button type="button" class="b dk w" data-act="start">작성 시작</button>${view}<button type="button" class="b w" data-act="fix">자료 보완 요청</button>`;
@@ -241,7 +241,7 @@ function actions(o, subs) {
     case "pending_payment":
       return html`<button type="button" class="b dk w" data-act="pay">${won(o.amountKrw)} 결제하기</button><button type="button" class="b rd w" data-act="cancel">신청 취소</button>`;
     case "waiting_submission":
-      return html`<a class="b dk w" href="#/orders/${o.id}/submit">자료 올리기</a>`;
+      return html`<a class="b dk w" href="/orders/${o.id}/submit">자료 올리기</a>`;
     case "submitted":
       return html`<p class="note">선생님이 작성을 시작하기 전이라 전액 환불로 취소할 수 있어요.</p><button type="button" class="b w" data-act="refund">취소하고 환불받기</button>`;
     case "in_review":

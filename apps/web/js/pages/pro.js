@@ -11,7 +11,7 @@ export async function proHomePage(el) {
   const name = session.expert?.displayName || session.me?.displayName || "";
   el.innerHTML = String(html`<section class="tdash"><div class="wrap"><div><div class="eyebrow">Teacher</div><h1>${name ? `${name} 선생님,` : "선생님,"}<br>받은 요청을 확인해 보세요</h1></div>
     <div class="kpi" id="kpi"></div></div></section>
-    <div class="wrap"><div class="cols" style="padding-top:34px"><div class="pn"><h3>지금 할 일</h3><div id="todo"></div><p style="margin-top:14px"><a class="lnk" href="#/pro/requests">받은 요청 전체 보기</a></p></div>
+    <div class="wrap"><div class="cols" style="padding-top:34px"><div class="pn"><h3>지금 할 일</h3><div id="todo"></div><p style="margin-top:14px"><a class="lnk" href="/pro/requests">받은 요청 전체 보기</a></p></div>
     <div><div class="pn"><h3>레슨 예약 요청</h3><div id="lq"></div></div><div class="pn"><h3>정산</h3><div id="st"></div></div></div></div></div>`);
   const kpi = el.querySelector("#kpi");
   await view(el.querySelector("#todo"), () => api.orders({ role: "expert", limit: 100 }), ({ orders }) => {
@@ -19,17 +19,17 @@ export async function proHomePage(el) {
     kpi.innerHTML = String(html`<div>새 요청<b>${n("submitted")}</b></div><div>작성 중<b>${n("in_review")}</b></div><div>전달 완료<b>${n("feedback_completed") + n("completed")}</b></div>`);
     const todo = orders.filter((o) => o.status === "submitted" || o.status === "in_review");
     return todo.length
-      ? html`<div class="lst">${todo.map((o) => html`<a href="#/orders/${o.id}"><span class="st ${o.status === "submitted" ? "k" : "y"}">${o.status === "submitted" ? "새 요청" : "작성 중"}</span><div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.category?.name ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
+      ? html`<div class="lst">${todo.map((o) => html`<a href="/orders/${o.id}"><span class="st ${o.status === "submitted" ? "k" : "y"}">${o.status === "submitted" ? "새 요청" : "작성 중"}</span><div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.category?.name ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
       : state.empty("지금 처리할 요청이 없어요");
   });
   view(el.querySelector("#lq"), () => api.lessons("expert"), ({ orders }) => {
     const ls = orders.filter((o) => o.status === "awaiting_confirmation" || o.status === "scheduled");
     return ls.length
-      ? html`<div class="lst">${ls.map((o) => html`<a href="#/orders/${o.id}"><span class="st ${o.status === "scheduled" ? "k" : "y"}">${o.status === "scheduled" ? "레슨 예정" : "예약 요청"}</span><div class="gr"><b>${o.service?.title ?? "레슨"}</b><small>${won(o.amountKrw)} · ${dateText(o.createdAt)} 요청</small></div><span class="chev"></span></a>`)}</div>`
+      ? html`<div class="lst">${ls.map((o) => html`<a href="/orders/${o.id}"><span class="st ${o.status === "scheduled" ? "k" : "y"}">${o.status === "scheduled" ? "레슨 예정" : "예약 요청"}</span><div class="gr"><b>${o.service?.title ?? "레슨"}</b><small>${won(o.amountKrw)} · ${dateText(o.createdAt)} 요청</small></div><span class="chev"></span></a>`)}</div>`
       : state.empty("새 레슨 요청이 없어요");
   });
   view(el.querySelector("#st"), () => api.settlements(), ({ totals }) =>
-    html`<dl class="kv"><dt>지급 예정</dt><dd>${won(totals.pendingKrw)}</dd><dt>지급 대상</dt><dd>${won(totals.payableKrw)}</dd><dt>지급 완료</dt><dd>${won(totals.paidKrw)}</dd></dl><p style="margin-top:12px"><a class="lnk" href="#/pro/settle">정산 내역 보기</a></p>`,
+    html`<dl class="kv"><dt>지급 예정</dt><dd>${won(totals.pendingKrw)}</dd><dt>지급 대상</dt><dd>${won(totals.payableKrw)}</dd><dt>지급 완료</dt><dd>${won(totals.paidKrw)}</dd></dl><p style="margin-top:12px"><a class="lnk" href="/pro/settle">정산 내역 보기</a></p>`,
   );
 }
 
@@ -176,7 +176,7 @@ export async function proSettlePage(el) {
     ].map(([k, v]) => html`<div class="pn" style="flex:1;min-width:160px;margin:0"><small class="note">${k}</small><b style="display:block;font-size:24px;margin-top:6px">${won(v)}</b></div>`)}</div>
     ${settlements.length
       ? html`<div class="tblw"><table class="tbl"><thead><tr><th>확정일</th><th>주문</th><th>종류</th><th class="r">금액</th><th class="r">수수료</th><th class="r">정산액</th><th>상태</th><th>지급일</th></tr></thead><tbody>${settlements.map(
-          (s) => html`<tr><td>${dateText(s.confirmedAt)}</td><td><a href="#/orders/${s.orderId}">${s.orderTitle ?? "주문"}</a></td><td>${PRODUCT[s.productType] ?? s.productType}</td><td class="r">${won(s.grossKrw)}</td><td class="r">${won(s.feeKrw)}</td><td class="r"><b>${won(s.netKrw)}</b></td>
+          (s) => html`<tr><td>${dateText(s.confirmedAt)}</td><td><a href="/orders/${s.orderId}">${s.orderTitle ?? "주문"}</a></td><td>${PRODUCT[s.productType] ?? s.productType}</td><td class="r">${won(s.grossKrw)}</td><td class="r">${won(s.feeKrw)}</td><td class="r"><b>${won(s.netKrw)}</b></td>
             <td>${raw(`<span class="st ${SETTLE[s.status]?.[1] ?? "m"}">${SETTLE[s.status]?.[0] ?? s.status}</span>`)}</td><td>${s.paidAt ? dateText(s.paidAt) : s.payableAt ? `${dateText(s.payableAt)} 예정` : ""}</td></tr>`,
         )}</tbody></table></div>`
       : state.empty("아직 정산 내역이 없어요", "코멘트를 보내면 여기에 쌓여요.")}
@@ -229,10 +229,10 @@ export async function proProfilePage(el) {
         <label class="lab">활동 이름</label><input class="inp" id="dn" maxlength="30" value="${p.displayName ?? ""}">
         <label class="lab">직함</label><input class="inp" id="hl" maxlength="100" value="${p.headline ?? ""}">
         <label class="lab">선생님 한마디</label><textarea class="inp" id="bio" maxlength="2000">${p.bio ?? ""}</textarea>
-        <p style="margin-top:16px;text-align:right"><a class="b" href="#/teachers/${p.id}">수강생에게 보이는 프로필</a> <button type="button" class="b dk" id="save">저장</button></p></div>
+        <p style="margin-top:16px;text-align:right"><a class="b" href="/teachers/${p.id}">수강생에게 보이는 프로필</a> <button type="button" class="b dk" id="save">저장</button></p></div>
       <div class="pn"><h3>경력 · 인증 서류 · 소개 영상</h3><div id="docs"></div></div>
     </div><aside><div class="pn"><h3>접수 설정</h3><div id="quota"></div></div>
-      <a class="b w" href="#/">수강생으로 전환</a></aside></div></div>`);
+      <a class="b w" href="/">수강생으로 전환</a></aside></div></div>`);
   renderCredentialEditor(el.querySelector("#docs"));
   renderIntake(el.querySelector("#quota"));
   el.querySelector("#save").addEventListener("click", (e) =>

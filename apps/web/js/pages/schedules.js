@@ -2,6 +2,7 @@
 import { api } from "../api.js";
 import { session, whenReady } from "../session.js";
 import { busy, dateText, html, state, toast, view } from "../shared/ui.js";
+import { go } from "../router.js";
 
 export const SCHEDULE_KIND = { competition: ["콩쿠르", "k"], admission: ["입시", "y"], audition: ["오디션", "g"], other: ["기타", "m"] };
 
@@ -9,7 +10,7 @@ export async function schedulesPage(el, { query }) {
   await whenReady();
   const mineTab = query.tab === "mine" && session.user;
   el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Schedule</div><h1>일정</h1><p>콩쿠르 · 입시 · 오디션 일정을 모아 두었어요. 목표로 담아 두면 내 일정에서 볼 수 있어요.</p></div>
-    <div class="tabs" role="tablist"><a href="#/schedules" class="${mineTab ? "" : "on"}">전체 일정</a>${session.user ? html`<a href="#/schedules?tab=mine" class="${mineTab ? "on" : ""}">내 목표 일정</a>` : ""}</div>
+    <div class="tabs" role="tablist"><a href="/schedules" class="${mineTab ? "" : "on"}">전체 일정</a>${session.user ? html`<a href="/schedules?tab=mine" class="${mineTab ? "on" : ""}">내 목표 일정</a>` : ""}</div>
     <div id="list" style="padding-bottom:80px"></div></div>`);
   const listEl = el.querySelector("#list");
   let followed = new Set();
@@ -38,7 +39,7 @@ export async function schedulesPage(el, { query }) {
   listEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-follow]");
     if (!b) return;
-    if (!session.user) return void (location.hash = `#/login?next=${encodeURIComponent("/schedules")}`);
+    if (!session.user) return void go(`/login?next=${encodeURIComponent("/schedules")}`);
     busy(b, async () => {
       const on = b.dataset.on === "1";
       await api.followSchedule(b.dataset.follow, !on);

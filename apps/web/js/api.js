@@ -2,6 +2,7 @@
 // notReady(...)는 아직 서버에 없는 API — 백엔드가 생기면 실제 호출로 바꾼다(docs/planning/backend-gap.md).
 import { getIdToken } from "./shared/api/auth.js";
 import { createApiClient, notReady } from "./shared/api/client.js";
+import { go } from "./router.js";
 
 export { ApiError } from "./shared/api/client.js";
 
@@ -9,7 +10,7 @@ const client = createApiClient({
   baseUrl: window.APP_CONFIG?.apiBaseUrl ?? "",
   getIdToken,
   onUnauthorized: () => {
-    if (!location.hash.startsWith("#/login")) location.hash = "#/login";
+    if (!location.pathname.startsWith("/login")) go("/login");
   },
 });
 
