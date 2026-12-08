@@ -218,9 +218,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .login .fm { background: #fff; display: flex; flex-direction: column; justify-content: center; padding: 60px 9%; }
 .login .fm > div { max-width: 380px; width: 100%; margin: 0 auto; }
 .login h1 { font-family: var(--serif); font-weight: 500; font-size: 28px; line-height: 1.45; margin: 10px 0 26px; }
-.lg-kk, .lg-nv { width: 100%; height: 50px; border: 0; font-weight: 600; font-size: 15px; margin-top: 10px; }
-.lg-kk { background: #fee500; color: #191919; }
-.lg-nv { background: #03c75a; color: #fff; }
+/* 카카오 · 네이버 공식 로그인 버튼 이미지(design/login-buttons 원본). 글자는 이미지에 있으니 화면에서는 숨기고 읽기 프로그램용으로만 둔다 */
+.lg-kk, .lg-nv { display: block; width: 100%; height: 48px; border: 0; border-radius: 8px; margin-top: 10px; cursor: pointer;
+  background-position: center; background-repeat: no-repeat; background-size: auto 100%; color: transparent; font-size: 0; }
+.lg-kk { background-color: #fee500; background-image: url(/img/login/kakao_login.svg); }
+.lg-nv { background-color: #03a94d; background-image: url(/img/login/naver_login.png); }
+.lg-kk:hover, .lg-nv:hover { filter: brightness(.97); }
+.lg-kk:disabled, .lg-nv:disabled { opacity: .6; cursor: default; }
 
 /* 선생님 모드 */
 .tdash { background: var(--dark); color: #f3ead6; }
