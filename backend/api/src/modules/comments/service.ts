@@ -15,6 +15,9 @@ export type Comment = {
   positionY: number | null;
   body: string | null;
   voice: { mediaId: string; durationMs: number | null } | null;
+  /** 필기 피드백 이미지(쪽별) */
+  attachment: { mediaId: string; width: number | null; height: number | null } | null;
+  pageNo: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -27,6 +30,8 @@ export type CommentInput = {
   positionY?: number | undefined;
   body?: string | undefined;
   voiceFileId?: string | undefined;
+  attachmentFileId?: string | undefined;
+  pageNo?: number | undefined;
 };
 
 export type CommentPatch = {
@@ -36,6 +41,8 @@ export type CommentPatch = {
   positionY?: number | undefined;
   body?: string | null | undefined;
   voiceFileId?: string | null | undefined;
+  attachmentFileId?: string | null | undefined;
+  pageNo?: number | null | undefined;
 };
 
 type CommentRow = {
@@ -50,15 +57,22 @@ type CommentRow = {
   body: string | null;
   voice_file_id: string | null;
   voice_duration_ms: number | null;
+  attachment_file_id: string | null;
+  attachment_width: number | null;
+  attachment_height: number | null;
+  page_no: number | null;
   created_at: string;
   updated_at: string;
 };
 
 const SELECT = `
   select c.id, c.submission_id, c.author_id, c.target_type, c.at_ms, c.end_ms, c.position_x, c.position_y,
-         c.body, c.voice_file_id, v.duration_ms as voice_duration_ms, c.created_at::text, c.updated_at::text
+         c.body, c.voice_file_id, v.duration_ms as voice_duration_ms,
+         c.attachment_file_id, a.width as attachment_width, a.height as attachment_height, c.page_no,
+         c.created_at::text, c.updated_at::text
     from comments c
-    left join media_files v on v.id = c.voice_file_id`;
+    left join media_files v on v.id = c.voice_file_id
+    left join media_files a on a.id = c.attachment_file_id`;
 
 function toComment(r: CommentRow): Comment {
   return {
@@ -72,6 +86,10 @@ function toComment(r: CommentRow): Comment {
     positionY: r.position_y,
     body: r.body,
     voice: r.voice_file_id ? { mediaId: r.voice_file_id, durationMs: r.voice_duration_ms } : null,
+    attachment: r.attachment_file_id
+      ? { mediaId: r.attachment_file_id, width: r.attachment_width, height: r.attachment_height }
+      : null,
+    pageNo: r.page_no,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -83,13 +101,15 @@ type SubmissionContext = {
   order_status: string;
   file_type: string;
   duration_ms: number | null;
+  delivered: boolean;
 };
 
 async function submissionContext(db: SqlExecutor, submissionId: string): Promise<SubmissionContext | null> {
   return (
     (
       await db.query<SubmissionContext>(
-        `select o.buyer_id, o.expert_id, o.status as order_status, m.file_type, m.duration_ms
+        `select o.buyer_id, o.expert_id, o.status as order_status, m.file_type, m.duration_ms,
+                (o.delivered_at is not null) as delivered
            from submissions s
            join orders o on o.id = s.order_id
            join media_files m on m.id = s.media_file_id
@@ -161,23 +181,65 @@ async function checkVoice(tx: SqlExecutor, expertId: string, voiceFileId: string
   if (media.used) throw new ApiError(409, 'comment.voice_used', '이미 다른 피드백에 붙인 음성 파일이에요.');
 }
 
-function hasContent(body: string | null, voice: string | null) {
-  return (body !== null && body.trim() !== '') || voice !== null;
+/** 필기 피드백 이미지: 전문가가 올린 feedback_page 이미지, 올리기 완료, 다른 코멘트에 안 쓴 것. */
+async function checkAttachment(tx: SqlExecutor, expertId: string, fileId: string, exceptCommentId?: string) {
+  const media = (
+    await tx.query<{ purpose: string; file_type: string; status: string; used: boolean }>(
+      `select purpose, file_type, status,
+              exists (select 1 from comments c where c.attachment_file_id = m.id and c.deleted_at is null
+                        and c.id is distinct from $3::uuid) as used
+         from media_files m where id = $1 and owner_id = $2`,
+      [fileId, expertId, exceptCommentId ?? null],
+    )
+  ).rows[0];
+  if (!media || media.purpose !== 'feedback_page' || media.file_type !== 'image') {
+    throw new ApiError(404, 'not_found', '필기 이미지가 없어요.');
+  }
+  if (media.status !== 'uploaded') {
+    throw new ApiError(409, 'comment.attachment_not_ready', '올리기가 끝난 이미지만 붙일 수 있어요.');
+  }
+  if (media.used) throw new ApiError(409, 'comment.attachment_used', '이미 다른 쪽에 붙인 이미지예요.');
+}
+
+function hasContent(body: string | null, voice: string | null, attachment: string | null = null) {
+  return (body !== null && body.trim() !== '') || voice !== null || attachment !== null;
+}
+
+/** 첨부 · 쪽 번호 규칙: 첨부는 일반 코멘트에만, 쪽 번호는 첨부가 있을 때만. */
+function checkAttachmentShape(targetType: TargetType, attachment: string | null, pageNo: number | null) {
+  if (attachment && targetType !== 'general') {
+    throw new ApiError(400, 'validation', '필기 이미지는 일반 코멘트에만 붙일 수 있어요.');
+  }
+  if (pageNo !== null && !attachment) throw new ApiError(400, 'validation', '쪽 번호는 필기 이미지와 함께 써요.');
+}
+
+/** 같은 제출물에 같은 쪽 번호가 이미 있으면 409로 바꾼다. */
+async function pageGuard<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if ((err as { code?: string })?.code === '23505') {
+      throw new ApiError(409, 'comment.page_taken', '이미 같은 쪽 번호의 필기가 있어요.');
+    }
+    throw err;
+  }
 }
 
 export async function listComments(db: SqlExecutor, userId: string, submissionId: string): Promise<Comment[] | null> {
   const ctx = await submissionContext(db, submissionId);
   if (!ctx || (ctx.buyer_id !== userId && ctx.expert_id !== userId)) return null;
+  // 수강생은 선생님이 보내기 전(작성 중 · 임시 저장)에는 보지 못한다
+  if (ctx.expert_id !== userId && !ctx.delivered) return [];
   const { rows } = await db.query<CommentRow>(
     `${SELECT} where c.submission_id = $1 and c.deleted_at is null
-      order by c.at_ms nulls last, c.created_at, c.id`,
+      order by c.page_no nulls last, c.at_ms nulls last, c.created_at, c.id`,
     [submissionId],
   );
   return rows.map(toComment);
 }
 
 export async function createComment(db: Db, expertId: string, submissionId: string, input: CommentInput): Promise<Comment> {
-  const id = await db.transaction(async (tx) => {
+  const id = await pageGuard(() => db.transaction(async (tx) => {
     const ctx = requireWritable(await submissionContext(tx, submissionId), expertId);
     const target = {
       targetType: input.targetType,
@@ -189,16 +251,24 @@ export async function createComment(db: Db, expertId: string, submissionId: stri
     checkTarget(ctx, target);
     const body = input.body?.trim() || null;
     const voice = input.voiceFileId ?? null;
-    if (!hasContent(body, voice)) throw new ApiError(400, 'validation', '글이나 음성 중 하나는 있어야 해요.');
+    const attachment = input.attachmentFileId ?? null;
+    const pageNo = input.pageNo ?? null;
+    if (!hasContent(body, voice, attachment)) {
+      throw new ApiError(400, 'validation', '글 · 음성 · 필기 이미지 중 하나는 있어야 해요.');
+    }
+    checkAttachmentShape(target.targetType, attachment, pageNo);
     if (voice) await checkVoice(tx, expertId, voice);
+    if (attachment) await checkAttachment(tx, expertId, attachment);
     return (
       await tx.query<{ id: string }>(
-        `insert into comments (submission_id, author_id, target_type, at_ms, end_ms, position_x, position_y, body, voice_file_id)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
-        [submissionId, expertId, target.targetType, target.atMs, target.endMs, target.positionX, target.positionY, body, voice],
+        `insert into comments (submission_id, author_id, target_type, at_ms, end_ms, position_x, position_y, body,
+                               voice_file_id, attachment_file_id, page_no)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
+        [submissionId, expertId, target.targetType, target.atMs, target.endMs, target.positionX, target.positionY, body,
+          voice, attachment, pageNo],
       )
     ).rows[0]!.id;
-  });
+  }));
   return (await db.query<CommentRow>(`${SELECT} where c.id = $1`, [id])).rows.map(toComment)[0]!;
 }
 
@@ -213,7 +283,7 @@ async function lockOwnComment(tx: SqlExecutor, expertId: string, commentId: stri
 
 /** 대상 유형은 바꾸지 않는다 — 바꾸려면 지우고 새로 쓴다. */
 export async function updateComment(db: Db, expertId: string, commentId: string, patch: CommentPatch): Promise<Comment> {
-  await db.transaction(async (tx) => {
+  await pageGuard(() => db.transaction(async (tx) => {
     const { row, ctx } = await lockOwnComment(tx, expertId, commentId);
     const next = {
       targetType: row.target_type,
@@ -225,14 +295,21 @@ export async function updateComment(db: Db, expertId: string, commentId: string,
     checkTarget(ctx, next);
     const body = patch.body === undefined ? row.body : patch.body?.trim() || null;
     const voice = patch.voiceFileId === undefined ? row.voice_file_id : patch.voiceFileId;
-    if (!hasContent(body, voice)) throw new ApiError(400, 'validation', '글이나 음성 중 하나는 있어야 해요.');
+    const attachment = patch.attachmentFileId === undefined ? row.attachment_file_id : patch.attachmentFileId;
+    const pageNo = patch.pageNo === undefined ? row.page_no : patch.pageNo;
+    if (!hasContent(body, voice, attachment)) {
+      throw new ApiError(400, 'validation', '글 · 음성 · 필기 이미지 중 하나는 있어야 해요.');
+    }
+    checkAttachmentShape(row.target_type, attachment, pageNo);
     if (voice && voice !== row.voice_file_id) await checkVoice(tx, expertId, voice, commentId);
+    if (attachment && attachment !== row.attachment_file_id) await checkAttachment(tx, expertId, attachment, commentId);
     await tx.query(
-      `update comments set at_ms = $2, end_ms = $3, position_x = $4, position_y = $5, body = $6, voice_file_id = $7
+      `update comments set at_ms = $2, end_ms = $3, position_x = $4, position_y = $5, body = $6, voice_file_id = $7,
+                           attachment_file_id = $8, page_no = $9
         where id = $1`,
-      [commentId, next.atMs, next.endMs, next.positionX, next.positionY, body, voice],
+      [commentId, next.atMs, next.endMs, next.positionX, next.positionY, body, voice, attachment, pageNo],
     );
-  });
+  }));
   return (await db.query<CommentRow>(`${SELECT} where c.id = $1`, [commentId])).rows.map(toComment)[0]!;
 }
 

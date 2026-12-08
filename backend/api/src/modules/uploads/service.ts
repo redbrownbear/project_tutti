@@ -8,7 +8,7 @@ export const FILE_TYPES = ['audio', 'video', 'image', 'document', 'other'] as co
 export type FileType = (typeof FILE_TYPES)[number];
 
 /** 지금 받는 파일 용도. 증빙 · 프로필 사진은 그 화면을 만들 때 더한다. */
-export const UPLOAD_PURPOSES = ['submission', 'voice_feedback'] as const;
+export const UPLOAD_PURPOSES = ['submission', 'voice_feedback', 'feedback_page'] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
 /** 파일 유형별 상한(app_settings `upload_limits`). 값은 정책이 정해지면 운영 설정으로 넣는다(기획서 19장 9번). */
@@ -94,6 +94,7 @@ function classify(
     if (!limit.mimeTypes.map((m) => m.toLowerCase()).includes(mime)) continue;
     if (!limit.extensions.map((e) => e.toLowerCase()).includes(ext)) continue;
     if (purpose === 'voice_feedback' && fileType !== 'audio') break;
+    if (purpose === 'feedback_page' && fileType !== 'image') break;
     return { fileType, limit };
   }
   throw new ApiError(400, 'upload.unsupported_type', '올릴 수 없는 파일 형식이에요.');
@@ -101,7 +102,13 @@ function classify(
 
 async function retentionDays(db: SqlExecutor, purpose: string): Promise<number | null> {
   // 제출 파일은 기획서 5장의 보관 일수, 음성 피드백 보관 기간은 미정(19장 5번) — 정해지기 전에는 만료하지 않는다
-  const key = purpose === 'voice_feedback' ? 'voice_feedback_retention_days' : 'file_retention_days';
+  // 필기 피드백 이미지 보관 기간도 미정(시안: 확정 뒤 1년) — 정해지기 전에는 만료하지 않는다
+  const key =
+    purpose === 'voice_feedback'
+      ? 'voice_feedback_retention_days'
+      : purpose === 'feedback_page'
+        ? 'feedback_page_retention_days'
+        : 'file_retention_days';
   const days = await getSetting<number>(db, key);
   return typeof days === 'number' && days > 0 ? days : null;
 }
@@ -213,8 +220,9 @@ export async function mediaAccess(db: SqlExecutor, storage: FileStorage | undefi
                            where m.id in (s.media_file_id, s.score_file_id) and $2 in (o.buyer_id, o.expert_id))
                or exists (select 1 from comments c join submissions s on s.id = c.submission_id
                             join orders o on o.id = s.order_id
-                           where c.voice_file_id = m.id and c.deleted_at is null
-                             and $2 in (o.buyer_id, o.expert_id))) as allowed,
+                           where m.id in (c.voice_file_id, c.attachment_file_id) and c.deleted_at is null
+                             -- 수강생은 피드백이 도착한 뒤에만(작성 중인 임시 저장은 선생님만)
+                             and (o.expert_id = $2 or (o.buyer_id = $2 and o.delivered_at is not null)))) as allowed,
               (m.expires_at is not null and m.expires_at <= now()) as expired
          from media_files m where m.id = $1`,
       [mediaId, userId],

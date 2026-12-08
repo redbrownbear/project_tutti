@@ -35,7 +35,7 @@
 - ✅ 마감(정책값 `order_feedback_deadline_hours`, 접수부터), 넘기면 **자동 전액 환불** — `POST /jobs/orders`(X-Jobs-Token)
 - ✅ 보완 요청(`POST /orders/:id/revision-request`) → 마감 멈춤 → 다시 올리면 마감 이어짐
 - ✅ 작성 시작 전에는 수강생이 취소 · 전액 환불, 시작 후 취소 불가
-- ➕ 선생님 작성: 필기 이미지 쪽별 업로드(원본 쪽수까지) · 임시 저장 · 평점(0~10, 0.5 단위) · 한줄평 · 보내기
+- ✅ 선생님 작성: 필기 이미지 쪽별 업로드(공통 코멘트 + `attachmentFileId` · `pageNo`, 업로드 용도 `feedback_page`) · 임시 저장(도착 전 수강생에게 안 보임) · 평점 · 한줄평(`PUT /orders/:id/feedback`, 정책값 `feedback_rating` · `feedback_headline_max_chars`) · 보내기 — ➕ 원본 쪽수 상한
 - ➕ 추가 질문 1회(도착 후 7일 안) → 선생님 답변(이미지)
 - ✅ 자동 확정(정책값 `order_auto_confirm_days`) · ➕ 리뷰(별점 1~5 · 좋았던 점 태그 · 글)
 - ✅ "코멘트에 문제가 있어요" 신고(`POST /orders/:id/report-issue`) → 자동 확정 멈춤 · reports에 기록

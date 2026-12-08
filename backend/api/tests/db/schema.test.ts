@@ -84,9 +84,11 @@ describe('migrations', () => {
 });
 
 describe('0001_init schema', () => {
-  it('seeds only approved policy values (file retention 7, crit temp values) and no fee policy', async () => {
+  it('seeds only approved policy values (file retention 7, crit · feedback values from the mock) and no fee policy', async () => {
     const { rows } = await db.query<{ key: string; value: unknown }>('select key, value from app_settings order by key');
     expect(rows).toEqual([
+      { key: 'feedback_headline_max_chars', value: 40 },
+      { key: 'feedback_rating', value: { max: 10, step: 0.5 } },
       { key: 'file_retention_days', value: 7 },
       { key: 'order_auto_confirm_days', value: 7 },
       { key: 'order_feedback_deadline_hours', value: 120 },
