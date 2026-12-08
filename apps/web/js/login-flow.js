@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { onAuthChange, signInWithCustomToken } from "./shared/api/auth.js";
 import { buildAuthorizeUrl, readCallback } from "./shared/api/oauth.js";
+import { confirmDialog } from "./shared/ui.js";
 
 const NAMES = { kakao: "카카오", naver: "네이버" };
 // 탈퇴한 뒤 처음 로그인할 때 회사 쪽 계정 선택 · 동의를 다시 묻게 하는 표시(로그인에 성공하면 지운다)
@@ -49,17 +50,20 @@ function waitForUser() {
 
 /**
  * /oauth/kakao · /oauth/naver 로 돌아왔으면 로그인을 마치고 해시 주소로 바꾼다. 라우터를 시작하기 전에 부른다.
- * @returns {Promise<string|null>} 보여 줄 오류 문구(없으면 null)
+ * @returns {Promise<{ error: string|null, joined: { provider: string, rejoin: boolean }|null }>} 오류 문구 · 새로 가입했는지
  */
 export async function finishSocialLogin() {
   const cb = readCallback({ origin: location.origin, pathname: location.pathname, search: location.search, storage: sessionStorage });
-  if (!cb) return null;
+  if (!cb) return { error: null, joined: null };
   let error = cb.error ?? null;
+  let joined = null;
   if (!error) {
     try {
-      const { customToken } = await api.socialLogin(cb.provider, cb.body);
+      const rejoin = needReprompt();
+      const { customToken, isNew } = await api.socialLogin(cb.provider, cb.body);
       await signInWithCustomToken(customToken);
       await waitForUser();
+      if (isNew) joined = { provider: cb.provider, rejoin };
       try {
         localStorage.removeItem(REPROMPT_KEY);
       } catch {
@@ -72,5 +76,32 @@ export async function finishSocialLogin() {
   // code가 주소창 · 방문 기록에 남지 않게 바꾼다
   const target = error ? `#/login?next=${encodeURIComponent(cb.next)}` : `#${cb.next}`;
   history.replaceState(null, "", `/${target}`);
-  return error;
+  return { error, joined };
+}
+
+/**
+ * 이번 로그인으로 새로 가입했으면 알려 주고 고르게 한다 — 시작하기 / 가입 취소.
+ * 탈퇴한 뒤 같은 카카오 · 네이버로 다시 들어온 경우 예전 계정과 다른 새 계정이라는 것을 분명히 적는다.
+ * @param {{ provider: string, rejoin: boolean }} joined
+ * @param {{ withdraw: () => Promise<unknown>, logout: () => Promise<unknown> }} actions
+ */
+export async function showJoinNotice(joined, { withdraw, logout, toast }) {
+  const name = NAMES[joined.provider] ?? joined.provider;
+  const body = joined.rejoin
+    ? `${name} 계정으로 <b>새 회원</b> 가입이 됐어요.<br><br>탈퇴한 예전 계정과는 다른 계정이라, 예전 주문 · 코멘트 · 리뷰 · 찜은 이어지지 않아요. 예전 주문 · 결제 기록은 법에 따라 따로 보관돼요(5년).<br><br>가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.`
+    : `${name} 계정으로 가입했어요. 환영해요!<br><br>가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.`;
+  const go = await confirmDialog({ title: joined.rejoin ? "새 회원으로 가입했어요" : "가입을 마쳤어요", body, ok: "시작하기", cancel: "가입 취소" });
+  if (go) return;
+  const sure = await confirmDialog({
+    title: "가입을 취소할까요?",
+    body: "방금 만든 계정을 바로 지우고 로그아웃해요.",
+    ok: "가입 취소",
+    cancel: "계속 이용하기",
+    danger: true,
+  });
+  if (!sure) return;
+  await withdraw();
+  markReprompt();
+  toast("가입을 취소했어요");
+  await logout();
 }

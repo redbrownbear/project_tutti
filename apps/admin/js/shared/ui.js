@@ -130,7 +130,7 @@ export function toast(message) {
 }
 
 /** 확인 창. 확인을 누르면 true, 입력 칸이 있으면 그 값들을 돌려준다. 닫으면 null. */
-export function confirmDialog({ title, body = "", fields = [], ok = "확인", danger = false }) {
+export function confirmDialog({ title, body = "", fields = [], ok = "확인", cancel = "닫기", danger = false }) {
   return new Promise((resolve) => {
     const ov = document.createElement("div");
     ov.className = "dialog-ov";
@@ -148,7 +148,7 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", da
         </label>`,
       )}
       <p class="err" data-err></p>
-      <div class="acts"><button type="button" class="b" data-x>닫기</button><button type="button" class="b ${danger ? "rd" : "dk"}" data-ok>${ok}</button></div>
+      <div class="acts"><button type="button" class="b" data-x>${cancel}</button><button type="button" class="b ${danger ? "rd" : "dk"}" data-ok>${ok}</button></div>
     </div>`);
     const close = (v) => {
       ov.remove();

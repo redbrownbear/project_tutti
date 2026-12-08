@@ -1,8 +1,9 @@
-import { finishSocialLogin } from "./login-flow.js";
+import { finishSocialLogin, showJoinNotice } from "./login-flow.js";
+import { api } from "./api.js";
 import { finishPayment } from "./pay-flow.js";
 import { createRouter } from "./router.js";
 import { routes } from "./routes.js";
-import { isTeacher, onSession, refreshMe, session, whenReady } from "./session.js";
+import { isTeacher, logout, onSession, refreshMe, session, whenReady } from "./session.js";
 import { html, toast } from "./shared/ui.js";
 
 if (!window.APP_CONFIG?.firebase?.apiKey) {
@@ -93,9 +94,10 @@ onSession(drawHeader);
 whenReady().then(drawHeader);
 drawHeader();
 // 카카오 · 네이버 로그인에서 돌아왔으면 먼저 마무리한다(로그인이 필요한 화면 확인이 그 뒤에 돌게)
-const loginError = await finishSocialLogin();
+const { error: loginError, joined } = await finishSocialLogin();
 // 토스 결제창에서 돌아왔으면 로그인 상태를 확인한 뒤 승인한다
 const payMessage = location.search.includes("paid=") || location.search.includes("payfail=") ? (await whenReady(), await finishPayment()) : null;
 router.start();
 if (loginError) toast(loginError);
+if (joined) showJoinNotice(joined, { withdraw: () => api.withdraw("가입 직후 취소"), logout, toast }).catch((err) => toast(err?.message ?? "처리하지 못했어요"));
 if (payMessage) toast(payMessage);
