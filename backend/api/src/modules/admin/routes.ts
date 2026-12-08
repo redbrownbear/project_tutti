@@ -7,6 +7,7 @@ import { registerAdminSettingRoutes } from '../settings/admin.js';
 import { registerAdminSettlementRoutes } from '../settlements/routes.js';
 import { registerAdminOrderRoutes } from './orders.js';
 import { listExpertsForReview, reviewExpert } from './service.js';
+import { registerAdminSupportRoutes } from './support.js';
 import { registerAdminUserRoutes } from './users.js';
 
 const approveBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
@@ -45,6 +46,7 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
 
   registerAdminUserRoutes(app, deps);
   registerAdminOrderRoutes(app, deps);
+  registerAdminSupportRoutes(app, deps);
   registerAdminSettlementRoutes(app, deps);
   registerAdminNoteRoutes(app, deps);
   registerAdminSettingRoutes(app, deps);
