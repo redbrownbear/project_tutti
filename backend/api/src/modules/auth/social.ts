@@ -13,6 +13,8 @@ export type KakaoConfig = {
   clientSecret?: string | undefined;
   /** 앱 ID(숫자). 앱(SDK)에서 받은 액세스 토큰이 우리 앱 것인지 확인할 때 쓴다. 없으면 액세스 토큰 로그인은 막는다 */
   appId?: string | undefined;
+  /** 어드민 키(비공개). 있으면 탈퇴할 때 카카오와의 연결을 끊어, 다시 로그인하면 동의 화면부터 나오게 한다 */
+  adminKey?: string | undefined;
 };
 
 export type NaverConfig = {
@@ -43,6 +45,7 @@ export type SocialCredential = { code: string; redirectUri?: string | undefined;
 const KAKAO_TOKEN = 'https://kauth.kakao.com/oauth/token';
 const KAKAO_ME = 'https://kapi.kakao.com/v2/user/me';
 const KAKAO_TOKEN_INFO = 'https://kapi.kakao.com/v1/user/access_token_info';
+const KAKAO_UNLINK = 'https://kapi.kakao.com/v1/user/unlink';
 const NAVER_TOKEN = 'https://nid.naver.com/oauth2.0/token';
 const NAVER_ME = 'https://openapi.naver.com/v1/nid/me';
 
@@ -165,5 +168,29 @@ export async function verifySocialLogin(
     // 회사 응답 내용(토큰 · 개인정보)은 남기지 않고 원인만 남긴다
     console.warn(`social login rejected: ${provider}: ${err instanceof Error ? err.message : 'unknown'}`);
     throw rejected(provider);
+  }
+}
+
+/**
+ * 탈퇴한 회원의 카카오 연결 끊기(어드민 키가 있을 때만). 끊으면 카카오가 동의 기록을 지워서, 같은 카카오로 다시 로그인하면
+ * 동의 화면이 다시 나온다(= 새로 가입하는 것이 보인다). 실패해도 탈퇴는 이미 끝났으니 로그만 남긴다.
+ * 네이버는 서버가 회원의 네이버 토큰을 갖고 있지 않아 끊을 수 없다 — 화면이 재동의(auth_type=reprompt)로 대신한다.
+ * @returns 끊었으면 true
+ */
+export async function unlinkSocial(deps: SocialLoginDeps | undefined, firebaseUid: string): Promise<boolean> {
+  const m = /^kakao:(.+)$/.exec(firebaseUid);
+  const adminKey = deps?.kakao?.adminKey;
+  if (!m?.[1] || !adminKey) return false;
+  const f = deps?.fetch ?? fetch;
+  try {
+    await getJson(f, KAKAO_UNLINK, {
+      method: 'POST',
+      headers: { Authorization: `KakaoAK ${adminKey}`, 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+      body: new URLSearchParams({ target_id_type: 'user_id', target_id: m[1] }),
+    });
+    return true;
+  } catch (err) {
+    console.warn(`kakao unlink failed: ${err instanceof Error ? err.message : 'unknown'}`);
+    return false;
   }
 }

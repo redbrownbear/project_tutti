@@ -28,7 +28,7 @@ const naverId = env('NAVER_CLIENT_ID');
 const naverSecret = env('NAVER_CLIENT_SECRET');
 const socialLogin = {
   kakao: kakaoKey
-    ? { restApiKey: kakaoKey, clientSecret: env('KAKAO_CLIENT_SECRET'), appId: env('KAKAO_APP_ID') }
+    ? { restApiKey: kakaoKey, clientSecret: env('KAKAO_CLIENT_SECRET'), appId: env('KAKAO_APP_ID'), adminKey: env('KAKAO_ADMIN_KEY') }
     : undefined,
   naver: naverId && naverSecret ? { clientId: naverId, clientSecret: naverSecret } : undefined,
   createCustomToken: createCustomTokenIssuer(projectId),

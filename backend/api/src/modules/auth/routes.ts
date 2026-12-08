@@ -40,12 +40,15 @@ export function registerAuthRoutes(app: App, deps: AppDeps) {
     /**
      * 웹: { code, redirectUri(카카오) | state(네이버) } — 서버가 회사와 코드를 토큰으로 바꾼다.
      * 앱: { accessToken } — 카카오 · 네이버 SDK가 받은 토큰.
+     * 응답: { customToken, isNew } — isNew는 이번에 새로 가입한 회원이면 true.
      * 응답의 customToken으로 Firebase에 로그인한 뒤, 그 ID 토큰으로 다른 API를 부른다.
      */
     app.post(`/auth/${provider}`, async (c) => {
       const body = (await readBody(c, loginBody)) as SocialCredential;
       const profile = await verifySocialLogin(deps.socialLogin, provider, body);
       const uid = socialUid(provider, profile.providerUserId);
+      // 처음 들어온 회원인지(탈퇴 뒤 같은 카카오 · 네이버로 다시 온 경우도 새 회원) — 화면이 '새로 가입했어요' 안내를 띄운다
+      const existed = (await deps.db.query('select 1 from users where firebase_uid = $1', [uid])).rows.length > 0;
       const user = await findOrCreateUser(deps.db, { uid, email: profile.email });
       if (user.status !== 'active') throw new ApiError(403, 'auth.inactive', '이용이 제한된 계정이에요.');
       if (!user.displayName && profile.nickname) {
@@ -56,7 +59,7 @@ export function registerAuthRoutes(app: App, deps: AppDeps) {
         ]);
       }
       const customToken = await deps.socialLogin!.createCustomToken(uid, { provider });
-      return c.json({ customToken });
+      return c.json({ customToken, isNew: !existed });
     });
   }
 }

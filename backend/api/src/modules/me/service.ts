@@ -67,10 +67,11 @@ export async function updateMyProfile(db: Db, userId: string, p: ProfilePatch): 
  * 회원 탈퇴. 진행 중인 주문(수강생 · 선생님 모두)이 있으면 막는다. 이름 · 이메일을 지우고, 같은 카카오 · 네이버 계정으로
  * 다시 들어오면 새 회원으로 시작하도록 로그인 연결(firebase_uid)을 끊는다. 주문 · 결제 기록은 법정 보관을 위해 남긴다.
  */
-export async function withdraw(db: Db, userId: string, reason: string | undefined) {
-  await db.transaction(async (tx) => {
-    const u = (await tx.query<{ is_admin: boolean }>(
-      `select exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'admin') as is_admin from users u where id = $1 for update`,
+export async function withdraw(db: Db, userId: string, reason: string | undefined): Promise<{ firebaseUid: string }> {
+  return db.transaction(async (tx) => {
+    const u = (await tx.query<{ is_admin: boolean; firebase_uid: string }>(
+      `select u.firebase_uid, exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'admin') as is_admin
+         from users u where id = $1 for update`,
       [userId],
     )).rows[0]!;
     if (u.is_admin) throw new ApiError(409, 'user.is_admin', '관리자 계정은 탈퇴할 수 없어요.');
@@ -90,6 +91,8 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
       `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'user.withdraw', 'user', $2, $3)`,
       [userId, userId, JSON.stringify({ reason: reason ?? null })],
     );
+    // 탈퇴 전 로그인 연결(카카오 연결 끊기에 쓴다). DB에는 남기지 않는다
+    return { firebaseUid: u.firebase_uid };
   });
 }
 

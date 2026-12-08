@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { unlinkSocial } from '../auth/social.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import { idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
@@ -68,7 +69,8 @@ export function registerMeRoutes(app: App, deps: AppDeps) {
   app.patch('/me', async (c) => c.json({ profile: await updateMyProfile(deps.db, me(c), await readBody(c, profileBody)) }));
   app.delete('/me', async (c) => {
     const { reason } = await readBody(c, withdrawBody);
-    await withdraw(deps.db, me(c), reason);
+    const { firebaseUid } = await withdraw(deps.db, me(c), reason);
+    await unlinkSocial(deps.socialLogin, firebaseUid);
     return c.json({ status: 'deleted' });
   });
 

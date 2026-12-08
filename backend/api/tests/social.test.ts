@@ -82,7 +82,7 @@ describe('POST /auth/kakao', () => {
     };
     const res = await post('/auth/kakao', { code: 'c1', redirectUri: 'https://project-masters-dev.web.app/oauth/kakao' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ customToken: 'custom:kakao:111' });
+    expect(await res.json()).toEqual({ customToken: 'custom:kakao:111', isNew: true });
     expect(issued).toEqual([{ uid: 'kakao:111', claims: { provider: 'kakao' } }]);
 
     const form = new URLSearchParams(String(calls[0]!.init!.body));
@@ -116,7 +116,9 @@ describe('POST /auth/kakao', () => {
     expect(row?.email).toBeNull();
 
     routes['https://kapi.kakao.com/v2/user/me'] = { body: kakaoMe(111) };
-    expect((await post('/auth/kakao', { code: 'c3', redirectUri: 'http://localhost:5000/oauth/kakao' })).status).toBe(200);
+    const back = await post('/auth/kakao', { code: 'c3', redirectUri: 'http://localhost:5000/oauth/kakao' });
+    expect(back.status).toBe(200);
+    expect(await back.json()).toMatchObject({ isNew: false });
     const again = (await db.query<{ display_name: string; n: number }>(
       "select display_name, (select count(*)::int from users where firebase_uid = 'kakao:111') as n from users where firebase_uid = 'kakao:111'",
     )).rows[0];
@@ -142,7 +144,7 @@ describe('POST /auth/kakao', () => {
       'https://kapi.kakao.com/v1/user/access_token_info': { body: { id: 333, app_id: 1234 } },
       'https://kapi.kakao.com/v2/user/me': { body: kakaoMe(333) },
     };
-    expect(await (await post('/auth/kakao', { accessToken: 'sdk-at' })).json()).toEqual({ customToken: 'custom:kakao:333' });
+    expect(await (await post('/auth/kakao', { accessToken: 'sdk-at' })).json()).toEqual({ customToken: 'custom:kakao:333', isNew: true });
 
     routes['https://kapi.kakao.com/v1/user/access_token_info'] = { body: { id: 333, app_id: 9999 } };
     expect((await post('/auth/kakao', { accessToken: 'other-app-at' })).status).toBe(400);
@@ -160,6 +162,48 @@ describe('POST /auth/kakao', () => {
   });
 });
 
+describe('withdraw then log in again', () => {
+  const kakaoLogin = () => {
+    routes = {
+      'https://kauth.kakao.com/oauth/token': { body: { access_token: 'k-at' } },
+      'https://kapi.kakao.com/v2/user/me': { body: kakaoMe(444) },
+      'https://kapi.kakao.com/v1/user/unlink': { body: { id: 444 } },
+    };
+    return post('/auth/kakao', { code: 'w', redirectUri: 'https://project-masters-dev.web.app/oauth/kakao' });
+  };
+  const leave = (a = app) => a.request('/me', { method: 'DELETE', headers: { Authorization: 'Bearer ok:kakao:444', 'Content-Type': 'application/json' }, body: '{}' });
+
+  it('starts a new member (isNew) and does not call Kakao unlink without an admin key', async () => {
+    expect(await (await kakaoLogin()).json()).toMatchObject({ isNew: true });
+    const oldId = (await db.query<{ id: string }>("select id from users where firebase_uid = 'kakao:444'")).rows[0]!.id;
+    calls = [];
+    expect((await leave()).status).toBe(200);
+    expect(calls.some((c) => c.url.includes('/v1/user/unlink'))).toBe(false);
+
+    expect(await (await kakaoLogin()).json()).toMatchObject({ isNew: true });
+    const newId = (await db.query<{ id: string }>("select id from users where firebase_uid = 'kakao:444'")).rows[0]!.id;
+    expect(newId).not.toBe(oldId);
+  });
+
+  it('unlinks the Kakao account with the admin key so consent is asked again', async () => {
+    const withAdmin = createApp({ verifyIdToken: fakeVerify, db, socialLogin: { ...social, kakao: { ...social.kakao!, adminKey: 'kakao-admin' } } });
+    routes = { 'https://kapi.kakao.com/v1/user/unlink': { body: { id: 444 } } };
+    calls = [];
+    expect((await leave(withAdmin)).status).toBe(200);
+    const unlink = calls.find((c) => c.url === 'https://kapi.kakao.com/v1/user/unlink');
+    expect(unlink?.init?.headers).toMatchObject({ Authorization: 'KakaoAK kakao-admin' });
+    expect(Object.fromEntries(new URLSearchParams(String(unlink?.init?.body)))).toEqual({ target_id_type: 'user_id', target_id: '444' });
+  });
+
+  it('still withdraws when Kakao unlink fails', async () => {
+    await kakaoLogin();
+    const withAdmin = createApp({ verifyIdToken: fakeVerify, db, socialLogin: { ...social, kakao: { ...social.kakao!, adminKey: 'kakao-admin' } } });
+    routes = { 'https://kapi.kakao.com/v1/user/unlink': { status: 401, body: { code: -401 } } };
+    expect((await leave(withAdmin)).status).toBe(200);
+    expect((await db.query("select 1 from users where firebase_uid = 'kakao:444'")).rows.length).toBe(0);
+  });
+});
+
 describe('POST /auth/naver', () => {
   it('exchanges the code with state and returns a custom token', async () => {
     routes = {
@@ -169,7 +213,7 @@ describe('POST /auth/naver', () => {
       },
     };
     const res = await post('/auth/naver', { code: 'nc', state: 's1' });
-    expect(await res.json()).toEqual({ customToken: 'custom:naver:abcDEF' });
+    expect(await res.json()).toEqual({ customToken: 'custom:naver:abcDEF', isNew: true });
     const q = new URL(calls[0]!.url).searchParams;
     expect(Object.fromEntries(q)).toEqual({
       grant_type: 'authorization_code',
@@ -195,7 +239,7 @@ describe('POST /auth/naver', () => {
 
   it('accepts an app SDK access token', async () => {
     routes = { 'https://openapi.naver.com/v1/nid/me': { body: { resultcode: '00', response: { id: 'zzz' } } } };
-    expect(await (await post('/auth/naver', { accessToken: 'sdk' })).json()).toEqual({ customToken: 'custom:naver:zzz' });
+    expect(await (await post('/auth/naver', { accessToken: 'sdk' })).json()).toEqual({ customToken: 'custom:naver:zzz', isNew: true });
   });
 });
 
