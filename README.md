@@ -12,7 +12,7 @@
 ```text
 apps/mobile      Flutter 앱 (iOS/Android)
 apps/web         사용자 웹 (HTML/CSS/Vanilla JS, Firebase Hosting)
-apps/admin       관리자 웹 (HTML/CSS/Vanilla JS, 별도 경로)
+apps/admin       관리자 웹 (HTML/CSS/Vanilla JS, 웹과 같은 사이트의 /admin)
 backend/api      Cloud Run API (Node.js + TypeScript + Hono)
 database/migrations  PostgreSQL 마이그레이션 (Cloud SQL)
 docs/            planning / architecture / api / policies
