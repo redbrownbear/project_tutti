@@ -9,4 +9,6 @@ window.APP_CONFIG = {
     messagingSenderId: "280254626815",
   },
   apiBaseUrl: "https://lessonnote-api-280254626815.asia-northeast3.run.app",
+  // 관리자 로그인 Google 계정 선택 창을 이 도메인으로 좁힌다(실제 확인은 서버)
+  adminGoogleDomain: "marketmile.net",
 };

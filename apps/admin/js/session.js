@@ -1,4 +1,4 @@
-// 관리자 로그인 상태. 관리자인지는 GET /auth/me의 roles로만 본다(서버가 정한 값).
+// 관리자 로그인 상태. 관리자인지는 GET /admin/me가 통과했는지로만 본다(서버가 정한 값).
 import { api } from "./api.js";
 import { onAuthChange, signOut } from "./shared/api/auth.js";
 

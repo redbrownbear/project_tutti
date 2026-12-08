@@ -15,7 +15,8 @@ const client = createApiClient({
 });
 
 export const api = {
-  me: () => client.get("/auth/me"),
+  // 관리자로 들어올 수 있는지는 서버가 정한다(역할 + 회사 Google 계정). 아니면 403
+  me: () => client.get("/admin/me"),
 
   // 선생님 심사
   experts: (status = "pending") => client.get("/admin/experts", { query: { status } }),
