@@ -8,7 +8,7 @@ import { registerAdminOpsRoutes } from '../ops/routes.js';
 import { registerAdminSettingRoutes } from '../settings/admin.js';
 import { registerAdminSettlementRoutes } from '../settlements/routes.js';
 import { registerAdminOrderRoutes } from './orders.js';
-import { listExpertsForReview, reviewExpert } from './service.js';
+import { listExpertsForReview, reviewExpert, revokeExpert } from './service.js';
 import { registerAdminSupportRoutes } from './support.js';
 import { registerAdminUserRoutes } from './users.js';
 
@@ -44,6 +44,13 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
     const id = idParam(c, '전문가 프로필이 없어요.');
     const { reason } = await readBody(c, rejectBody);
     return c.json(await reviewExpert(deps.db, c.get('user').id, id, { approve: false, reason }));
+  });
+
+  // 선생님 자격 해제 → 학생(일반 회원)으로. 사유 필수
+  app.post('/admin/experts/:id/revoke', async (c) => {
+    const id = idParam(c, '전문가 프로필이 없어요.');
+    const { reason } = await readBody(c, rejectBody);
+    return c.json(await revokeExpert(deps.db, c.get('user').id, id, reason));
   });
 
   registerAdminUserRoutes(app, deps);

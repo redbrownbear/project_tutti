@@ -113,3 +113,56 @@ export async function reviewExpert(
     return { status: next };
   });
 }
+
+/** 진행 중으로 보는 주문 상태(끝난 상태: 완료 · 취소 · 환불). */
+const ORDER_DONE = ['completed', 'cancelled', 'refunded'];
+
+/**
+ * 승인된 선생님 자격을 해제해 학생(일반 회원)으로 되돌린다. 사유는 본인 심사 화면에 보인다.
+ *  - 진행 중인 주문(받은 주문)이 있으면 막는다 — 먼저 끝내거나 환불해야 한다.
+ *  - 프로필은 작성 중(draft)으로 돌아가 본인이 고쳐서 다시 신청할 수 있다. expert 역할은 뺀다.
+ *  - 판매 중인 상품 · 코멘트 노트는 일시 중지로 바꾼다(지우지 않음 — 다시 승인되면 본인이 다시 켠다).
+ */
+export async function revokeExpert(db: Db, adminId: string, expertId: string, reason: string): Promise<{ status: ExpertStatus }> {
+  return db.transaction(async (tx) => {
+    const cur = (
+      await tx.query<{ status: ExpertStatus }>('select status from expert_profiles where user_id = $1 for update', [
+        expertId,
+      ])
+    ).rows[0];
+    if (!cur) throw new ApiError(404, 'not_found', '전문가 프로필이 없어요.');
+    if (cur.status !== 'approved' && cur.status !== 'suspended') {
+      throw new ApiError(409, 'expert.not_approved', '승인된 선생님만 자격을 해제할 수 있어요.');
+    }
+    const open = (
+      await tx.query<{ n: number }>(
+        `select count(*)::int as n from orders where expert_id = $1 and status <> all($2::text[])`,
+        [expertId, ORDER_DONE],
+      )
+    ).rows[0]!.n;
+    if (open > 0) {
+      throw new ApiError(409, 'expert.open_orders', `진행 중인 주문이 ${open}건 있어요. 먼저 마무리하거나 환불해 주세요.`);
+    }
+    await tx.query(
+      `update expert_profiles set status = 'draft', reviewed_by = $2, reviewed_at = now(), review_note = $3 where user_id = $1`,
+      [expertId, adminId, reason],
+    );
+    await tx.query(`delete from user_roles where user_id = $1 and role = 'expert'`, [expertId]);
+    const services = await tx.query(
+      `update expert_services set status = 'paused' where expert_id = $1 and status = 'active' returning id`,
+      [expertId],
+    );
+    const notes = await tx.query(
+      `update comment_notes set status = 'paused' where expert_id = $1 and status in ('on_sale', 'pending') returning id`,
+      [expertId],
+    );
+    await audit(tx, {
+      actorId: adminId,
+      action: 'expert.revoke',
+      targetType: 'expert_profile',
+      targetId: expertId,
+      detail: { from: cur.status, to: 'draft', reason, pausedServices: services.rows.length, pausedNotes: notes.rows.length },
+    });
+    return { status: 'draft' as ExpertStatus };
+  });
+}

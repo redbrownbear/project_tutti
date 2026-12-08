@@ -138,6 +138,48 @@ describe('expert review', () => {
     expect(log.rows[0]?.n).toBe(1);
   });
 
+  it('revoke turns an approved teacher back into a student: role removed, products paused, can re-apply', async () => {
+    const id = await pendingExpert('rvk-1');
+    expect((await call('POST', `/admin/experts/${id}/approve`, 'admin-1', {})).status).toBe(200);
+    const svc = await json<{ service: { id: string } }>(
+      await call('POST', '/expert-services', 'rvk-1', { categoryId: vocalId, title: '보컬', mediaType: 'audio', priceKrw: 30000 }),
+    );
+    // 사유가 없으면 400, 일반 회원은 403
+    expect((await call('POST', `/admin/experts/${id}/revoke`, 'admin-1', {})).status).toBe(400);
+    expect((await call('POST', `/admin/experts/${id}/revoke`, 'normal-1', { reason: 'x' })).status).toBe(403);
+
+    const res = await call('POST', `/admin/experts/${id}/revoke`, 'admin-1', { reason: '테스트 계정 정리' });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ status: 'draft' });
+    const own = await json<{ profile: { status: string; reviewNote: string } }>(await call('GET', '/experts/profile', 'rvk-1'));
+    expect(own.profile).toMatchObject({ status: 'draft', reviewNote: '테스트 계정 정리' });
+    const roles = await db.query(`select role from user_roles where user_id = $1 and role = 'expert'`, [id]);
+    expect(roles.rows).toHaveLength(0);
+    const s = await db.query<{ status: string }>('select status from expert_services where id = $1', [svc.service.id]);
+    expect(s.rows[0]?.status).toBe('paused');
+    expect((await call('GET', `/experts/${id}`)).status).toBe(404);
+    const log = await db.query<{ action: string }>(`select action from audit_logs where target_id = $1 order by created_at`, [id]);
+    expect(log.rows.map((r) => r.action)).toEqual(['expert.approve', 'expert.revoke']);
+
+    // 다시 해제하면 409, 본인은 다시 심사 신청할 수 있다
+    expect((await call('POST', `/admin/experts/${id}/revoke`, 'admin-1', { reason: 'x' })).status).toBe(409);
+    expect((await call('POST', '/experts/profile/submit', 'rvk-1')).status).toBe(200);
+  });
+
+  it('revoke is blocked while the teacher has an order in progress', async () => {
+    const id = await pendingExpert('rvk-2');
+    await call('POST', `/admin/experts/${id}/approve`, 'admin-1', {});
+    const svc = await json<{ service: { id: string } }>(
+      await call('POST', '/expert-services', 'rvk-2', { categoryId: vocalId, title: '보컬', mediaType: 'audio', priceKrw: 30000 }),
+    );
+    expect((await call('POST', '/orders', 'rvk-buyer', { serviceId: svc.service.id })).status).toBe(201);
+    const res = await call('POST', `/admin/experts/${id}/revoke`, 'admin-1', { reason: '정리' });
+    expect(res.status).toBe(409);
+    expect(await json(res)).toMatchObject({ error: { code: 'expert.open_orders' } });
+    const own = await json<{ profile: { status: string } }>(await call('GET', '/experts/profile', 'rvk-2'));
+    expect(own.profile.status).toBe('approved');
+  });
+
   it('404 for unknown or malformed ids', async () => {
     expect((await call('POST', '/admin/experts/00000000-0000-0000-0000-000000000000/approve', 'admin-1', {})).status).toBe(404);
     expect((await call('POST', '/admin/experts/nope/approve', 'admin-1', {})).status).toBe(404);
