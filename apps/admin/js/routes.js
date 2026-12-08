@@ -8,6 +8,7 @@ import { paymentsPage } from "./pages/payments.js";
 import { policiesPage } from "./pages/policies.js";
 import { settlementsPage } from "./pages/settlements.js";
 import { readyPage } from "./pages/ready.js";
+import { inquiriesPage, reportsPage } from "./pages/support.js";
 import { usersPage } from "./pages/users.js";
 import { api } from "./api.js";
 
@@ -33,8 +34,8 @@ export const MENU = [
   {
     group: "운영",
     items: [
-      { path: "/reports", label: "리뷰 · 분쟁", title: "리뷰 · 분쟁", desc: "신고된 리뷰 · 코멘트와 분쟁", load: api.reports },
-      { path: "/inquiries", label: "문의 · 공지", title: "문의 · 공지", desc: "1:1 문의 답변과 공지 올리기", load: api.inquiries },
+      { path: "/reports", label: "리뷰 · 분쟁", title: "리뷰 · 분쟁", ready: true, desc: "선생님 · 리뷰 · 소개 영상 신고 처리", page: reportsPage },
+      { path: "/inquiries", label: "문의 · FAQ", title: "문의 · FAQ", ready: true, desc: "1:1 문의 답변과 자주 묻는 질문 관리", page: inquiriesPage },
       { path: "/files", label: "파일", title: "파일", desc: "보관 기간이 지나 지우지 못한 파일", load: api.mediaFailures },
       { path: "/stats", label: "통계", title: "통계", desc: "기간별 주문 · 매출 · 가입", load: api.stats },
     ],

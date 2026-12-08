@@ -46,8 +46,13 @@ export const api = {
   markSettlementPaid: (id, note) => client.post(`/admin/settlements/${id}/mark-paid`, note ? { note } : {}),
 
   // 운영
-  reports: notReady("GET /admin/reports — 리뷰 · 분쟁 · 신고"), // TODO
-  inquiries: notReady("GET /admin/inquiries — 1:1 문의 · 공지"), // TODO
+  reports: (status = "open") => client.get("/admin/reports", { query: { status } }),
+  resolveReport: (id, status, note) => client.post(`/admin/reports/${id}/resolve`, note ? { status, note } : { status }),
+  inquiries: (status = "open") => client.get("/admin/inquiries", { query: { status } }),
+  answerInquiry: (id, answer) => client.post(`/admin/inquiries/${id}/answer`, { answer }),
+  faqs: () => client.get("/admin/faqs"),
+  createFaq: (body) => client.post("/admin/faqs", body),
+  updateFaq: (id, body) => client.patch(`/admin/faqs/${id}`, body),
   mediaFailures: notReady("GET /admin/media/deletion-failures — 보관 기간 지난 파일 삭제 실패"), // TODO
   stats: notReady("GET /admin/stats — 기간별 통계"), // TODO
 
