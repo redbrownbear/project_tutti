@@ -1,5 +1,6 @@
 // 내 코멘트(주문) 목록 · 주문 상세. 상세는 수강생 · 선생님 모두 쓴다(서버가 myRole을 알려 준다).
 import { api } from "../api.js";
+import { startPayment } from "../pay-flow.js";
 import { ACTIVE, DONE, MEDIA_TYPE, ORDER_STEPS, ORDER_STATUS, statusChip } from "../labels.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 
@@ -104,7 +105,7 @@ export async function orderPage(el, { params }) {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const run = {
-      pay: () => api.pay(o.id),
+      pay: () => startPayment(o.id),
       cancel: async () => {
         const v = await confirmDialog({ title: "신청 취소", body: "결제 전이라 바로 취소돼요.", fields: [{ key: "reason", label: "취소 사유(선택)", type: "textarea" }], ok: "취소하기", danger: true });
         if (!v) return;

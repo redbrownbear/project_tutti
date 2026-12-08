@@ -1,4 +1,5 @@
 import { finishSocialLogin } from "./login-flow.js";
+import { finishPayment } from "./pay-flow.js";
 import { createRouter } from "./router.js";
 import { routes } from "./routes.js";
 import { isTeacher, onSession, session, whenReady } from "./session.js";
@@ -62,5 +63,8 @@ onSession(drawHeader);
 drawHeader();
 // 카카오 · 네이버 로그인에서 돌아왔으면 먼저 마무리한다(로그인이 필요한 화면 확인이 그 뒤에 돌게)
 const loginError = await finishSocialLogin();
+// 토스 결제창에서 돌아왔으면 로그인 상태를 확인한 뒤 승인한다
+const payMessage = location.search.includes("paid=") || location.search.includes("payfail=") ? (await whenReady(), await finishPayment()) : null;
 router.start();
 if (loginError) toast(loginError);
+if (payMessage) toast(payMessage);

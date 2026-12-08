@@ -86,7 +86,8 @@ export const api = {
   // 레슨 · 노트 · 결제
   lessons: notReady("1:1 레슨"), // TODO
   notes: notReady("코멘트 노트"), // TODO
-  pay: notReady("결제(토스페이먼츠)"), // TODO — 결제는 다른 작업에서
+  preparePayment: (orderId) => client.post("/payments/prepare", { orderId }),
+  confirmPayment: (body) => client.post("/payments/confirm", body),
   payments: (query) => client.get("/me/payments", { query }),
 
   // 기타
