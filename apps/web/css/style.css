@@ -290,3 +290,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 @supports (-webkit-touch-callout: none) {
   .inp, input, select, textarea { font-size: 16px; }
 }
+
+/* 약관 · 정책 문서 */
+.doc { line-height: 1.75; font-size: 14.5px; }
+.doc h2 { font-family: var(--serif); font-size: 18px; margin: 28px 0 10px; }
+.doc h2:first-of-type { margin-top: 18px; }
+.doc p { margin: 8px 0; }
+.doc ul { margin: 8px 0 8px 20px; }
+.doc li { margin: 4px 0; }
+.doc table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+.doc th, .doc td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+.doc th { background: var(--bg, #f6f2e9); font-weight: 600; }
