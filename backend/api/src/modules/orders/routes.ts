@@ -5,7 +5,15 @@ import { encodeCursor } from '../../lib/pagination.js';
 import { requireUser } from '../auth/middleware.js';
 import { ORDER_STATUSES } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
-import { cancelOrder, createOrder, getOrderFor, listOrdersFor } from './service.js';
+import {
+  cancelOrder,
+  completeOrder,
+  createOrder,
+  finishReview,
+  getOrderFor,
+  listOrdersFor,
+  startReview,
+} from './service.js';
 
 const createOrderBody = z.object({ serviceId: z.string().regex(UUID) }).strict();
 const cancelOrderBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
@@ -51,4 +59,15 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
     const { reason } = await readBody(c, cancelOrderBody);
     return c.json({ order: await cancelOrder(deps.db, c.get('user').id, id, reason) });
   });
+
+  // 검토 시작 · 피드백 완료(전문가), 완료 확인(구매자) — 모두 상태 전이표를 거친다
+  const step = (path: string, fn: typeof startReview) =>
+    app.post(path, async (c) => {
+      const id = c.req.param('id');
+      if (!id || !UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+      return c.json({ order: await fn(deps.db, c.get('user').id, id) });
+    });
+  step('/orders/:id/review/start', startReview);
+  step('/orders/:id/review/finish', finishReview);
+  step('/orders/:id/complete', completeOrder);
 }

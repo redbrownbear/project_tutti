@@ -203,3 +203,48 @@ export async function cancelOrder(db: Db, buyerId: string, id: string, reason?: 
   });
   return (await getOrderFor(db, buyerId, id))!;
 }
+
+/** 전문가가 제출물 검토를 시작한다(submitted → in_review). 이때부터 코멘트를 쓸 수 있다. */
+export async function startReview(db: Db, expertId: string, id: string): Promise<OrderDetail> {
+  await db.transaction(async (tx) => {
+    await requireParty(tx, id, expertId, 'expert');
+    await transitionOrder(tx, id, 'in_review', { actor: 'expert', userId: expertId });
+  });
+  return (await getOrderFor(db, expertId, id))!;
+}
+
+/** 전문가가 피드백을 마친다(in_review → feedback_completed). 남긴 코멘트가 하나도 없으면 막는다. */
+export async function finishReview(db: Db, expertId: string, id: string): Promise<OrderDetail> {
+  await db.transaction(async (tx) => {
+    await requireParty(tx, id, expertId, 'expert');
+    const count = (
+      await tx.query<{ n: number }>(
+        `select count(*)::int as n from comments c join submissions s on s.id = c.submission_id
+          where s.order_id = $1 and c.deleted_at is null`,
+        [id],
+      )
+    ).rows[0]!.n;
+    if (count === 0) throw new ApiError(409, 'review.no_comments', '피드백을 하나 이상 남긴 뒤 완료할 수 있어요.');
+    await transitionOrder(tx, id, 'feedback_completed', { actor: 'expert', userId: expertId });
+  });
+  return (await getOrderFor(db, expertId, id))!;
+}
+
+/** 구매자가 피드백을 확인하고 주문을 끝낸다(feedback_completed → completed). 자동 완료는 정책 미정. */
+export async function completeOrder(db: Db, buyerId: string, id: string): Promise<OrderDetail> {
+  await db.transaction(async (tx) => {
+    await requireParty(tx, id, buyerId, 'buyer');
+    await transitionOrder(tx, id, 'completed', { actor: 'buyer', userId: buyerId });
+  });
+  return (await getOrderFor(db, buyerId, id))!;
+}
+
+async function requireParty(tx: SqlExecutor, orderId: string, userId: string, as: 'buyer' | 'expert') {
+  const row = (
+    await tx.query<{ buyer_id: string; expert_id: string }>('select buyer_id, expert_id from orders where id = $1', [
+      orderId,
+    ])
+  ).rows[0];
+  const ok = row && (as === 'buyer' ? row.buyer_id === userId : row.expert_id === userId);
+  if (!ok) throw new ApiError(404, 'not_found', '주문이 없어요.');
+}

@@ -5,6 +5,7 @@ import { BadRequest, fail } from './lib/http.js';
 import { registerAdminRoutes } from './modules/admin/routes.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
 import { registerCategoryRoutes } from './modules/categories/routes.js';
+import { registerCommentRoutes } from './modules/comments/routes.js';
 import { registerExpertProfileRoutes, registerPublicExpertRoutes } from './modules/experts/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
 import { registerServiceRoutes } from './modules/services/routes.js';
@@ -34,6 +35,7 @@ export function createApp(deps: AppDeps) {
   registerPublicExpertRoutes(app, deps);
   registerOrderRoutes(app, deps);
   registerSubmissionRoutes(app, deps);
+  registerCommentRoutes(app, deps);
   registerUploadRoutes(app, deps);
   registerAdminRoutes(app, deps);
 
