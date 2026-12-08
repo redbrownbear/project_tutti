@@ -19,7 +19,10 @@ export async function submitPage(el, { params }) {
           <div class="pn"><h3><i>1</i>파일</h3>
             <label class="drop" id="drop"><input type="file" id="file"><b>파일 고르기</b><br><small class="note">올릴 수 있는 형식과 크기는 서버 설정을 따라요. 맞지 않으면 바로 알려 드려요.</small></label>
             <div id="picked"></div></div>
-          <div class="pn"><h3><i>2</i>선생님께 남길 말 <small>선택</small></h3><textarea class="inp" id="note" maxlength="1000" placeholder="특히 봐 주었으면 하는 마디나 고민을 적어 주세요"></textarea></div>
+          <div class="pn"><h3><i>2</i>악보 <small>선택 · PDF나 사진</small></h3>
+            <label class="drop"><input type="file" id="score" accept="application/pdf,image/*"><b>악보 고르기</b><br><small class="note">선생님이 이 악보 위에 직접 필기해 드려요.</small></label>
+            <div id="pickedScore"></div></div>
+          <div class="pn"><h3><i>3</i>선생님께 남길 말 <small>선택</small></h3><textarea class="inp" id="note" maxlength="1000" placeholder="특히 봐 주었으면 하는 마디나 고민을 적어 주세요"></textarea></div>
         </div><aside class="stick"><div class="pn">
           <button type="button" class="b dk w" id="send" disabled>올리고 제출하기</button>
           <div class="prog" hidden id="prog"><i></i></div>
@@ -33,7 +36,13 @@ export async function submitPage(el, { params }) {
   const sendBtn = el.querySelector("#send");
   const msg = el.querySelector("#msg");
   const prog = el.querySelector("#prog");
+  const scoreEl = el.querySelector("#score");
   let file = null;
+  let score = null;
+  scoreEl.addEventListener("change", () => {
+    score = scoreEl.files?.[0] ?? null;
+    el.querySelector("#pickedScore").innerHTML = score ? String(html`<div class="up" style="margin-top:12px"><div class="gr"><b>${score.name}</b><small>${bytesText(score.size)} · ${score.type || "형식 모름"}</small></div></div>`) : "";
+  });
   fileEl.addEventListener("change", () => {
     file = fileEl.files?.[0] ?? null;
     el.querySelector("#picked").innerHTML = file ? String(html`<div class="up" style="margin-top:12px"><div class="gr"><b>${file.name}</b><small>${bytesText(file.size)} · ${file.type || "형식 모름"}</small></div></div>`) : "";
@@ -45,24 +54,37 @@ export async function submitPage(el, { params }) {
     if (!file) return;
     sendBtn.disabled = true;
     fileEl.disabled = true;
+    scoreEl.disabled = true;
     prog.hidden = false;
     try {
       msg.textContent = "올릴 준비를 하고 있어요…";
-      const pre = await api.presignUpload({ purpose: "submission", fileName: file.name, mimeType: file.type || "application/octet-stream", sizeBytes: file.size });
-      msg.textContent = "올리는 중이에요…";
-      await putFile(pre.upload, file, (p) => (prog.firstElementChild.style.width = `${Math.round(p * 100)}%`));
-      const durationMs = await mediaDuration(file);
-      await api.completeUpload({ mediaId: pre.mediaId, ...(durationMs ? { durationMs } : {}) });
+      const total = file.size + (score?.size ?? 0) || 1;
+      const mediaId = await uploadOne(file, (loaded) => (prog.firstElementChild.style.width = `${Math.round((loaded / total) * 100)}%`), msg);
+      const scoreMediaId = score
+        ? await uploadOne(score, (loaded) => (prog.firstElementChild.style.width = `${Math.round(((file.size + loaded) / total) * 100)}%`), msg)
+        : null;
       const note = el.querySelector("#note").value.trim();
-      await api.submit(params.id, { mediaId: pre.mediaId, ...(note ? { note } : {}) });
+      await api.submit(params.id, { mediaId, ...(scoreMediaId ? { scoreMediaId } : {}), ...(note ? { note } : {}) });
       toast("제출했어요. 선생님이 확인하면 알림이 가요.");
       location.hash = `#/orders/${params.id}`;
     } catch (err) {
       msg.textContent = err?.message ?? "올리지 못했어요. 다시 시도해 주세요.";
       sendBtn.disabled = false;
       fileEl.disabled = false;
+      scoreEl.disabled = false;
     }
   });
+}
+
+/** presign → 저장소에 올리기 → complete. 올린 파일의 media id를 돌려준다. */
+async function uploadOne(f, onLoaded, msg) {
+  msg.textContent = `${f.name} 올릴 준비를 하고 있어요…`;
+  const pre = await api.presignUpload({ purpose: "submission", fileName: f.name, mimeType: f.type || "application/octet-stream", sizeBytes: f.size });
+  msg.textContent = `${f.name} 올리는 중이에요…`;
+  await putFile(pre.upload, f, (p) => onLoaded(p * f.size));
+  const durationMs = await mediaDuration(f);
+  await api.completeUpload({ mediaId: pre.mediaId, ...(durationMs ? { durationMs } : {}) });
+  return pre.mediaId;
 }
 
 function putFile(upload, file, onProgress) {

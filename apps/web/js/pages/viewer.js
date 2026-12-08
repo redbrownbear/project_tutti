@@ -20,6 +20,7 @@ export async function viewerPage(el, { params }) {
         ${s.note ? html`<p>수강생이 남긴 말: “${s.note}”</p>` : ""}</div>
         <div class="cols"><div>
           <div class="pn player" id="player">${s.media.expired ? state.empty("보관 기간이 지나 원본을 볼 수 없어요", "코멘트 기록은 그대로 남아 있어요.") : state.loading("원본을 여는 중이에요")}</div>
+          ${s.score ? html`<div class="pn"><h3>올린 악보</h3><div id="score">${s.score.expired ? state.empty("보관 기간이 지나 악보를 볼 수 없어요") : state.loading("악보를 여는 중이에요")}</div></div>` : ""}
           <div class="pn"><h3>필기한 악보 · 평점 · 한줄평</h3><div id="pages"></div></div>
         </div><aside class="stick">
           <div class="pn"><h3>코멘트 <small id="cnt"></small></h3><div id="list"></div></div>
@@ -54,6 +55,15 @@ export async function viewerPage(el, { params }) {
     );
   }
   drawComments();
+
+  // 악보 원본은 선생님이 내려받아 필기할 수 있다(연주 영상은 재생만).
+  if (s.score && !s.score.expired) {
+    view(el.querySelector("#score"), () => api.mediaAccess(s.score.id), (a) =>
+      s.score.fileType === "image"
+        ? html`<img src="${a.url}" alt="올린 악보" style="max-width:100%"><p style="margin-top:8px"><a class="b sm" href="${a.url}" target="_blank" rel="noopener">원본 열기</a></p>`
+        : html`<a class="b" href="${a.url}" target="_blank" rel="noopener">악보 PDF 열기</a>`,
+    );
+  }
 
   if (!s.media.expired) {
     view(playerEl, () => api.mediaAccess(s.media.id), (a) => {
