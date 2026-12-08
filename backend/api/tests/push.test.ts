@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { notify } from '../src/modules/me/notify.js';
 import { dispatchPush, isNightKst } from '../src/modules/push/service.js';
 import type { PushMessage, PushSender } from '../src/modules/push/service.js';
@@ -121,9 +121,18 @@ describe('푸시 알림', () => {
     await w.call('POST', '/me/push-tokens', 'buyer1', { token: tokenA, platform: 'web' });
     await say(buyer, '알림');
     expect((await w.call('POST', '/jobs/push')).status).toBe(401);
-    const res = await w.call('POST', '/jobs/push', undefined, undefined, { 'x-jobs-token': JOBS });
-    expect(res.status).toBe(200);
-    expect((await w.json(res)).sent).toBe(1);
+    // 예약 작업 API는 지금 시각을 쓴다. 한국 밤(21~8시)에 돌리면 알림이 미뤄지므로 오늘 한국 12시로 고정한다
+    const today = new Date();
+    today.setUTCHours(3, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(today);
+    try {
+      const res = await w.call('POST', '/jobs/push', undefined, undefined, { 'x-jobs-token': JOBS });
+      expect(res.status).toBe(200);
+      expect((await w.json(res)).sent).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
     const plain = await makeWorld({ jobsToken: JOBS });
     expect((await plain.call('POST', '/jobs/push', undefined, undefined, { 'x-jobs-token': JOBS })).status).toBe(503);
   });
