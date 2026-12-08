@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import { notifyOrderTransition } from '../me/notify.js';
 import { cancelSettlementForRefund, createSettlement } from '../settlements/service.js';
 
 export const ORDER_STATUSES = [
@@ -127,5 +128,6 @@ export async function transitionOrder(
   // 레슨은 완료 처리 순간(이미 있으면 그대로)
   if (to === 'feedback_completed' || to === 'completed') await createSettlement(tx, orderId);
   if (to === 'refund_requested') await cancelSettlementForRefund(tx, orderId);
+  await notifyOrderTransition(tx, orderId, cur.status, to);
   return { from: cur.status, to };
 }

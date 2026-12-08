@@ -1,0 +1,109 @@
+import { z } from 'zod';
+import type { App, AppDeps } from '../../lib/context.js';
+import { idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { requireUser } from '../auth/middleware.js';
+import {
+  createInquiry,
+  createReport,
+  deleteMyFile,
+  favoriteIds,
+  getMyProfile,
+  getNotificationSettings,
+  listFaqs,
+  listFavorites,
+  listMyFiles,
+  listMyInquiries,
+  listMyPayments,
+  listNotifications,
+  markNotificationsRead,
+  REPORT_TARGETS,
+  setFavorite,
+  updateMyProfile,
+  updateNotificationSettings,
+  withdraw,
+} from './service.js';
+
+const tag = z.string().trim().min(1).max(30);
+const profileBody = z
+  .object({
+    displayName: z.string().trim().min(1).max(50).optional(),
+    categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
+    goals: z.array(tag).max(10).optional(),
+    level: tag.nullable().optional(),
+  })
+  .strict();
+const withdrawBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+const readBodySchema = z.object({ ids: z.array(z.string().regex(UUID)).min(1).max(100).optional() }).strict();
+const settingsBody = z
+  .object({ browser: z.boolean(), alimtalk: z.boolean(), marketing: z.boolean(), night: z.boolean() })
+  .partial()
+  .strict();
+const inquiryBody = z
+  .object({
+    category: z.enum(['order', 'payment', 'account', 'teacher', 'etc']),
+    title: z.string().trim().min(1).max(100),
+    body: z.string().trim().min(1).max(3000),
+    orderId: z.string().regex(UUID).optional(),
+  })
+  .strict();
+const reportBody = z
+  .object({
+    targetType: z.enum(REPORT_TARGETS),
+    targetId: z.string().regex(UUID),
+    reason: z.string().trim().min(1).max(100),
+    detail: z.string().trim().max(2000).optional(),
+  })
+  .strict();
+
+/** 마이 페이지 · 고객센터. FAQ만 로그인 없이 본다. */
+export function registerMeRoutes(app: App, deps: AppDeps) {
+  app.get('/faqs', async (c) => c.json({ faqs: await listFaqs(deps.db) }));
+
+  app.use('/me', requireUser(deps));
+  app.use('/me/*', requireUser(deps));
+  app.use('/reports', requireUser(deps));
+  const me = (c: { get(k: 'user'): { id: string } }) => c.get('user').id;
+
+  app.get('/me', async (c) => c.json({ profile: await getMyProfile(deps.db, me(c)) }));
+  app.patch('/me', async (c) => c.json({ profile: await updateMyProfile(deps.db, me(c), await readBody(c, profileBody)) }));
+  app.delete('/me', async (c) => {
+    const { reason } = await readBody(c, withdrawBody);
+    await withdraw(deps.db, me(c), reason);
+    return c.json({ status: 'deleted' });
+  });
+
+  app.get('/me/payments', async (c) =>
+    c.json(await listMyPayments(deps.db, me(c), parseLimit(c.req.query('limit')), parseCursor(c.req.query('cursor')))),
+  );
+
+  app.get('/me/favorites', async (c) => c.json({ experts: await listFavorites(deps.db, me(c)) }));
+  app.get('/me/favorites/ids', async (c) => c.json({ ids: await favoriteIds(deps.db, me(c)) }));
+  app.put('/me/favorites/:expertId', async (c) =>
+    c.json(await setFavorite(deps.db, me(c), idParam(c, '선생님이 없어요.', 'expertId'), true)),
+  );
+  app.delete('/me/favorites/:expertId', async (c) =>
+    c.json(await setFavorite(deps.db, me(c), idParam(c, '선생님이 없어요.', 'expertId'), false)),
+  );
+
+  app.get('/me/notifications', async (c) =>
+    c.json(await listNotifications(deps.db, me(c), parseLimit(c.req.query('limit')), parseCursor(c.req.query('cursor')))),
+  );
+  app.post('/me/notifications/read', async (c) => {
+    const { ids } = await readBody(c, readBodySchema);
+    return c.json(await markNotificationsRead(deps.db, me(c), ids));
+  });
+  app.get('/me/notification-settings', async (c) => c.json({ settings: await getNotificationSettings(deps.db, me(c)) }));
+  app.put('/me/notification-settings', async (c) =>
+    c.json({ settings: await updateNotificationSettings(deps.db, me(c), await readBody(c, settingsBody)) }),
+  );
+
+  app.get('/me/files', async (c) => c.json({ files: await listMyFiles(deps.db, me(c)) }));
+  app.delete('/me/files/:id', async (c) =>
+    c.json(await deleteMyFile(deps.db, deps.storage, me(c), idParam(c, '파일이 없어요.'))),
+  );
+
+  app.get('/me/inquiries', async (c) => c.json({ inquiries: await listMyInquiries(deps.db, me(c)) }));
+  app.post('/me/inquiries', async (c) => c.json({ inquiry: await createInquiry(deps.db, me(c), await readBody(c, inquiryBody)) }, 201));
+
+  app.post('/reports', async (c) => c.json({ report: await createReport(deps.db, me(c), await readBody(c, reportBody)) }, 201));
+}
