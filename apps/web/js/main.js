@@ -2,7 +2,7 @@ import { finishSocialLogin } from "./login-flow.js";
 import { finishPayment } from "./pay-flow.js";
 import { createRouter } from "./router.js";
 import { routes } from "./routes.js";
-import { isTeacher, onSession, session, whenReady } from "./session.js";
+import { isTeacher, onSession, refreshMe, session, whenReady } from "./session.js";
 import { html, toast } from "./shared/ui.js";
 
 if (!window.APP_CONFIG?.firebase?.apiKey) {
@@ -57,6 +57,8 @@ const router = createRouter(routes, document.getElementById("app"), {
     if (!route.auth && !route.teacher) return null;
     await whenReady();
     if (!session.user) return `#/login?next=${encodeURIComponent(location.hash.slice(1) || "/")}`;
+    // 심사 중에 승인됐으면 이 탭의 정보는 아직 "심사 중"이다. 막기 전에 한 번 새로 받는다
+    if (route.teacher && !isTeacher() && session.expert) await refreshMe();
     if (route.teacher && !isTeacher()) return "#/join";
     return null;
   },

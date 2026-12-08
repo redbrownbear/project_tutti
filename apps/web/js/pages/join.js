@@ -2,7 +2,7 @@
 // 저장한 뒤에는 학교 · 인증 서류 · 소개 영상도 올릴 수 있다.
 import { api } from "../api.js";
 import { EXPERT_STATUS } from "../labels.js";
-import { refreshMe } from "../session.js";
+import { refreshMe, session } from "../session.js";
 import { busy, html, state, toast, view } from "../shared/ui.js";
 import { renderCredentialEditor } from "./credentials.js";
 
@@ -52,6 +52,8 @@ export async function joinPage(el) {
     },
   );
   if (!data) return;
+  // 이 화면에서 받은 심사 상태가 머리줄 · 화면 이동 판단에 쓰는 값과 다르면(그사이 승인 · 반려됨) 맞춘다
+  if ((data.profile?.status ?? null) !== (session.expert?.status ?? null)) refreshMe().catch(() => {});
   if (data.profile) renderCredentialEditor(el.querySelector("#docs"), { editable: data.profile.status !== "pending" && data.profile.status !== "suspended" });
   else el.querySelector("#docs").innerHTML = String(html`<p class="sub">먼저 저장하면 학교 · 서류 · 영상을 올릴 수 있어요.</p>`);
   let profile = data.profile;

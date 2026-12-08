@@ -67,3 +67,8 @@ onAuthChange(async (user) => {
     readyResolve();
   }
 });
+
+// 심사 결과를 기다리는 동안 다른 탭 · 앱에 다녀오면 상태를 새로 받는다(승인 뒤 머리줄이 "심사 현황"에 멈춰 있지 않게)
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && session.user && session.expert?.status === "pending") refreshMe().catch(() => {});
+});
