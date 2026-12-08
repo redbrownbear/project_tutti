@@ -10,6 +10,8 @@ import type { OrderStatus } from './orderStates.js';
 
 export type ServiceSnapshot = {
   serviceId: string;
+  /** 상품 유형(없으면 예전 주문 = 크리틱) */
+  kind?: 'crit' | 'lesson' | 'note';
   title: string;
   description: string | null;
   mediaType: string;
@@ -103,6 +105,7 @@ export async function createOrder(db: Db, buyerId: string, serviceId: string): P
     const svc = (
       await tx.query<{
         expert_id: string;
+        kind: 'crit' | 'lesson' | 'note';
         title: string;
         description: string | null;
         media_type: string;
@@ -112,7 +115,7 @@ export async function createOrder(db: Db, buyerId: string, serviceId: string): P
         category_name: string;
         display_name: string | null;
       }>(
-        `select s.expert_id, s.title, s.description, s.media_type, s.price_krw,
+        `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw,
                 c.id as category_id, c.slug as category_slug, c.name as category_name, u.display_name
            from expert_services s
            join expert_profiles p on p.user_id = s.expert_id
@@ -128,6 +131,7 @@ export async function createOrder(db: Db, buyerId: string, serviceId: string): P
     const priceKrw = Number(svc.price_krw);
     const snapshot: ServiceSnapshot = {
       serviceId,
+      kind: svc.kind,
       title: svc.title,
       description: svc.description,
       mediaType: svc.media_type,

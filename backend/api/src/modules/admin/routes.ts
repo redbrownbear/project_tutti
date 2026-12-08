@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, readBody, UUID } from '../../lib/http.js';
 import { requireAdmin, requireUser } from '../auth/middleware.js';
+import { registerAdminSettlementRoutes } from '../settlements/routes.js';
 import { listExpertsForReview, reviewExpert } from './service.js';
 
 const approveBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
@@ -39,4 +40,6 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
     const { reason } = await readBody(c, rejectBody);
     return c.json(await reviewExpert(deps.db, c.get('user').id, id, { approve: false, reason }));
   });
+
+  registerAdminSettlementRoutes(app, deps);
 }

@@ -3,10 +3,18 @@ import { getSetting } from '../../lib/settings.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import { processRefund, refundOrder } from '../payments/service.js';
 import type { TossClient } from '../payments/toss.js';
+import { runSettlementJobs } from '../settlements/service.js';
 
 const BATCH = 50;
 
-export type OrderJobResult = { overdueRefunded: number; autoConfirmed: number; refundsRetried: number; errors: number };
+export type OrderJobResult = {
+  overdueRefunded: number;
+  autoConfirmed: number;
+  refundsRetried: number;
+  settlementsCreated: number;
+  settlementsPayable: number;
+  errors: number;
+};
 
 /**
  * 주문 예약 작업(Cloud Scheduler가 몇 분마다 부른다). 여러 번 불려도, 동시에 불려도 안전하다 —
@@ -14,9 +22,17 @@ export type OrderJobResult = { overdueRefunded: number; autoConfirmed: number; r
  *  1. 마감 초과: 접수 · 작성 중인데 마감이 지난 주문 → 자동 전액 환불
  *  2. 자동 확정: 도착 후 정책 기간이 지났고 문제 신고가 없는 주문 → 확정(정책값이 없으면 하지 않음)
  *  3. 환불 재시도: 결제사 취소가 실패해 환불 대기로 남은 주문
+ *  4. 정산: 정책이 없어 못 만든 정산 채우기 · 지급 예정일이 지난 정산을 지급 대상으로
  */
 export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promise<OrderJobResult> {
-  const result: OrderJobResult = { overdueRefunded: 0, autoConfirmed: 0, refundsRetried: 0, errors: 0 };
+  const result: OrderJobResult = {
+    overdueRefunded: 0,
+    autoConfirmed: 0,
+    refundsRetried: 0,
+    settlementsCreated: 0,
+    settlementsPayable: 0,
+    errors: 0,
+  };
 
   const overdue = await db.query<{ id: string }>(
     `select id from orders where status in ('submitted', 'in_review') and due_at <= now() order by due_at limit ${BATCH}`,
@@ -87,6 +103,10 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
   for (const { id } of stuck.rows) {
     if ((await processRefund(db, toss, id, '환불 재시도')) === 'refunded') result.refundsRetried++;
   }
+
+  const st = await runSettlementJobs(db);
+  result.settlementsCreated = st.created;
+  result.settlementsPayable = st.madePayable;
   return result;
 }
 

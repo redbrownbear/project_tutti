@@ -10,6 +10,7 @@ const priceKrw = z.number().int().min(0).max(MAX_PRICE_KRW);
 const createServiceBody = z
   .object({
     categoryId: z.string().regex(UUID),
+    kind: z.enum(['crit', 'lesson', 'note']).optional(),
     title: z.string().trim().min(1).max(100),
     description: z.string().trim().max(2000).optional(),
     mediaType: z.enum(['audio', 'video', 'image', 'document', 'other']),
