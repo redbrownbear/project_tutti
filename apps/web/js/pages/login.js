@@ -1,6 +1,6 @@
 // 로그인 — 카카오 · 네이버 간편로그인만(시안). 서버가 각 회사 토큰을 확인하고 Firebase 커스텀 토큰을 내준다.
 import { startSocialLogin } from "../login-flow.js";
-import { onSession, session, whenReady } from "../session.js";
+import { logout, onSession, session, whenReady } from "../session.js";
 import { signInWithEmail } from "../shared/api/auth.js";
 import { busy, html } from "../shared/ui.js";
 
@@ -42,7 +42,17 @@ export async function testLoginPage(el, ctx) {
       <p style="margin-top:22px"><a class="lnk" href="#/login">카카오 · 네이버로 로그인</a></p></div></div></div>`);
   await whenReady();
   if (session.user) {
-    location.hash = `#${next}`;
+    // 이미 로그인돼 있으면 바로 넘기지 않고, 로그아웃하고 테스트 계정으로 다시 들어갈 수 있게 한다
+    const who = session.me?.displayName || session.me?.email || session.user.email || "다른 계정";
+    el.querySelector(".test-login").outerHTML = String(html`<p>지금 <b>${who}</b>(으)로 로그인돼 있어요.</p>
+      <button type="button" class="b dk w" style="margin-top:18px" data-out>로그아웃하고 테스트 계정으로 로그인</button>
+      <a class="b w" style="margin-top:10px" href="#${next}">이 계정으로 계속</a>`);
+    el.querySelector("[data-out]").addEventListener("click", (e) =>
+      busy(e.currentTarget, async () => {
+        await logout();
+        location.hash = `#/login/test?next=${encodeURIComponent(next)}`;
+      }),
+    );
     return;
   }
   const form = el.querySelector("form");
