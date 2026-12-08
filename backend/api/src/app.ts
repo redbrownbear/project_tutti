@@ -18,6 +18,8 @@ export type { AppDeps, VerifiedToken, VerifyIdToken } from './lib/context.js';
 export const defaultCorsOrigins: (string | RegExp)[] = [
   /^https:\/\/project-masters-dev(-[a-z0-9-]+)?\.(web\.app|firebaseapp\.com)$/,
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
+  // 정식 도메인(웹 · www · 관리자)
+  /^https:\/\/((www|admin)\.)?lesson-link\.co$/,
 ];
 
 export function createApp(deps: AppDeps) {

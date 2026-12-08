@@ -1,7 +1,8 @@
+import { finishSocialLogin } from "./login-flow.js";
 import { createRouter } from "./router.js";
 import { routes } from "./routes.js";
 import { isTeacher, onSession, session, whenReady } from "./session.js";
-import { html } from "./shared/ui.js";
+import { html, toast } from "./shared/ui.js";
 
 if (!window.APP_CONFIG?.firebase?.apiKey) {
   console.info("Firebase 웹 설정이 비어 있어 로그인 없이 시작합니다 (js/config.js).");
@@ -59,4 +60,7 @@ const router = createRouter(routes, document.getElementById("app"), {
 
 onSession(drawHeader);
 drawHeader();
+// 카카오 · 네이버 로그인에서 돌아왔으면 먼저 마무리한다(로그인이 필요한 화면 확인이 그 뒤에 돌게)
+const loginError = await finishSocialLogin();
 router.start();
+if (loginError) toast(loginError);

@@ -2,6 +2,7 @@ import type { Hono } from 'hono';
 import type { CurrentUser } from '../modules/users/service.js';
 import type { Db } from './db/types.js';
 import type { FileStorage } from './storage.js';
+import type { SocialLoginDeps } from '../modules/auth/social.js';
 
 /** 서버가 Firebase ID 토큰을 확인한 결과. 사용자 식별은 이 값만 쓴다. */
 export type VerifiedToken = {
@@ -20,6 +21,8 @@ export type AppDeps = {
   storage?: FileStorage | undefined;
   /** 브라우저에서 부를 수 있는 출처. 없으면 dev 호스팅 · localhost. */
   corsOrigins?: (string | RegExp)[] | undefined;
+  /** 카카오 · 네이버 로그인. 없거나 회사 설정이 비면 그 회사 로그인은 503(키를 받기 전). */
+  socialLogin?: SocialLoginDeps | undefined;
 };
 
 export type AppEnv = {

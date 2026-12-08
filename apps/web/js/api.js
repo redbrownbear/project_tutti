@@ -18,8 +18,9 @@ const pub = { auth: false };
 export const api = {
   // 인증 · 내 정보
   me: () => client.get("/auth/me"),
-  loginKakao: notReady("카카오 로그인 — 카카오 토큰을 확인하고 Firebase 커스텀 토큰을 내주는 서버 API"), // TODO POST /auth/kakao
-  loginNaver: notReady("네이버 로그인 — 네이버 토큰을 확인하고 Firebase 커스텀 토큰을 내주는 서버 API"), // TODO POST /auth/naver
+  // 카카오 · 네이버 로그인: 공개 client id → 회사 로그인 화면 → 돌아온 code를 서버에 보내 Firebase 커스텀 토큰을 받는다(js/login-flow.js)
+  authProviders: () => client.get("/auth/providers", pub),
+  socialLogin: (provider, body) => client.post(`/auth/${provider}`, body, pub),
   updateMe: notReady("내 정보 저장(이름 · 분야 · 목표 · 수준)"), // TODO PATCH /me
   withdraw: notReady("회원 탈퇴"), // TODO
   notificationSettings: notReady("알림 설정"), // TODO

@@ -1,5 +1,5 @@
 // 로그인 — 카카오 · 네이버 간편로그인만(시안). 서버가 각 회사 토큰을 확인하고 Firebase 커스텀 토큰을 내준다.
-import { api } from "../api.js";
+import { startSocialLogin } from "../login-flow.js";
 import { session, whenReady } from "../session.js";
 import { busy, html } from "../shared/ui.js";
 
@@ -19,10 +19,7 @@ export async function loginPage(el, ctx) {
   el.addEventListener("click", (e) => {
     const b = e.target.closest("[data-p]");
     if (!b) return;
-    // 카카오 · 네이버 SDK로 받은 토큰을 서버에 보내 커스텀 토큰을 받는 부분 — 서버 API가 생기면 연결한다
-    busy(b, async () => {
-      if (b.dataset.p === "kakao") await api.loginKakao();
-      else await api.loginNaver();
-    }).then(() => {});
+    // 회사 로그인 화면으로 갔다가 /oauth/<회사>로 돌아온다(main.js가 finishSocialLogin으로 마무리)
+    busy(b, () => startSocialLogin(b.dataset.p, next)).then(() => {});
   });
 }

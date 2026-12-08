@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp, defaultCorsOrigins } from './app.js';
 import { applyMigrations, loadMigrations } from './lib/db/migrate.js';
 import { createPool } from './lib/db/pool.js';
-import { createFirebaseVerifier } from './lib/firebase.js';
+import { createCustomTokenIssuer, createFirebaseVerifier } from './lib/firebase.js';
 import { createGcsStorage } from './lib/storage.js';
 
 function required(name: string): string {
@@ -19,6 +19,19 @@ const port = Number(process.env.PORT ?? 8080);
 
 const db = createPool(databaseUrl);
 
+// 카카오 · 네이버 키. 비어 있으면 그 회사 로그인만 503 '준비 중'이고 나머지는 그대로 돈다
+const env = (name: string) => process.env[name]?.trim() || undefined;
+const kakaoKey = env('KAKAO_REST_API_KEY');
+const naverId = env('NAVER_CLIENT_ID');
+const naverSecret = env('NAVER_CLIENT_SECRET');
+const socialLogin = {
+  kakao: kakaoKey
+    ? { restApiKey: kakaoKey, clientSecret: env('KAKAO_CLIENT_SECRET'), appId: env('KAKAO_APP_ID') }
+    : undefined,
+  naver: naverId && naverSecret ? { clientId: naverId, clientSecret: naverSecret } : undefined,
+  createCustomToken: createCustomTokenIssuer(projectId),
+};
+
 // 개발 환경은 시작할 때 아직 적용하지 않은 마이그레이션을 적용한다(파일마다 트랜잭션 하나).
 if (process.env.MIGRATE_ON_START === '1') {
   const applied = await applyMigrations(db, await loadMigrations());
@@ -28,6 +41,7 @@ if (process.env.MIGRATE_ON_START === '1') {
 const app = createApp({
   verifyIdToken: createFirebaseVerifier(projectId),
   db,
+  socialLogin,
   storage: bucket ? createGcsStorage(projectId, bucket) : undefined,
   corsOrigins: [
     ...defaultCorsOrigins,
