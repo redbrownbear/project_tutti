@@ -11,7 +11,13 @@ const EXPERT_STATUSES = ['draft', 'pending', 'approved', 'rejected', 'suspended'
 
 /** 관리자 — 관리자 역할(user_roles)만. */
 export function registerAdminRoutes(app: App, deps: AppDeps) {
-  app.use('/admin/*', requireUser(deps), requireAdmin);
+  app.use('/admin/*', requireUser(deps), requireAdmin(deps));
+
+  // 관리자 웹이 '들어올 수 있는지' 확인할 때 부른다(역할 · 로그인 방법을 서버가 판단)
+  app.get('/admin/me', (c) => {
+    const u = c.get('user');
+    return c.json({ id: u.id, email: u.email, displayName: u.displayName, roles: u.roles });
+  });
 
   app.get('/admin/experts', async (c) => {
     const status = c.req.query('status') ?? 'pending';

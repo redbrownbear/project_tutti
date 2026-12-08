@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import type { AppDeps, AppEnv, VerifiedToken } from '../../lib/context.js';
+import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { fail } from '../../lib/http.js';
 import { findOrCreateUser } from '../users/service.js';
 
@@ -25,14 +26,48 @@ export function requireUser(deps: AppDeps): MiddlewareHandler<AppEnv> {
       return fail(c, 403, 'auth.inactive', '이용이 제한된 계정이에요.');
     }
     c.set('user', user);
+    c.set('token', verified);
     await next();
   };
 }
 
-/** requireUser 뒤에 붙인다. 관리자 역할은 DB(user_roles)로만 판단한다. */
-export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (!c.get('user').roles.includes('admin')) {
-    return fail(c, 403, 'auth.forbidden', '관리자만 쓸 수 있어요.');
+/**
+ * requireUser 뒤에 붙인다. 관리자 역할은 DB(user_roles)로만 판단한다.
+ * adminAccess가 있으면 그 도메인의 Google 계정(이메일 확인됨)으로 로그인했을 때만 통과한다 —
+ * 역할이 있어도 카카오 · 네이버 · 이메일 비밀번호 로그인으로는 관리자 API를 쓸 수 없다.
+ */
+export function requireAdmin(deps: AppDeps): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const user = c.get('user');
+    const access = deps.adminAccess;
+    if (access) {
+      const token = c.get('token');
+      const email = token.email?.toLowerCase() ?? '';
+      const domainOk = access.emailDomains.some((d) => email.endsWith(`@${d.toLowerCase()}`));
+      if (token.signInProvider !== 'google.com' || token.emailVerified !== true || !domainOk) {
+        return fail(c, 403, 'auth.admin_account_required', '회사 Google 계정으로 로그인해야 해요.');
+      }
+      if (!user.roles.includes('admin') && access.bootstrapEmails?.some((e) => e.toLowerCase() === email)) {
+        await grantBootstrapAdmin(deps.db, user.id, email);
+        user.roles = [...user.roles, 'admin'];
+      }
+    }
+    if (!user.roles.includes('admin')) {
+      return fail(c, 403, 'auth.forbidden', '관리자만 쓸 수 있어요.');
+    }
+    await next();
+  };
+}
+
+async function grantBootstrapAdmin(db: SqlExecutor, userId: string, email: string) {
+  const added = await db.query<{ user_id: string }>(
+    `insert into user_roles (user_id, role) values ($1, 'admin') on conflict do nothing returning user_id`,
+    [userId],
+  );
+  if (added.rows.length) {
+    await db.query(
+      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'admin.bootstrap_grant', 'user', $2, $3)`,
+      [userId, userId, JSON.stringify({ email })],
+    );
   }
-  await next();
-};
+}

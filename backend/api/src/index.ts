@@ -22,6 +22,7 @@ const db = createPool(databaseUrl);
 
 // 카카오 · 네이버 키. 비어 있으면 그 회사 로그인만 503 '준비 중'이고 나머지는 그대로 돈다
 const env = (name: string) => process.env[name]?.trim() || undefined;
+const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
 const kakaoKey = env('KAKAO_REST_API_KEY');
 const naverId = env('NAVER_CLIENT_ID');
 const naverSecret = env('NAVER_CLIENT_SECRET');
@@ -50,6 +51,11 @@ const app = createApp({
   socialLogin,
   payments,
   jobsToken: env('JOBS_TOKEN'),
+  // 관리자는 회사 Google 계정(@marketmile.net)으로만. 바꾸려면 ADMIN_EMAIL_DOMAINS(쉼표 구분)
+  adminAccess: {
+    emailDomains: list(env('ADMIN_EMAIL_DOMAINS') ?? 'marketmile.net'),
+    bootstrapEmails: list(env('ADMIN_BOOTSTRAP_EMAILS') ?? ''),
+  },
   storage: bucket ? createGcsStorage(projectId, bucket) : undefined,
   corsOrigins: [
     ...defaultCorsOrigins,

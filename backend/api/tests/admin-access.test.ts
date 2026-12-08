@@ -1,0 +1,73 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import type { VerifyIdToken } from '../src/app.js';
+import { freshDb } from './helpers.js';
+
+/** 토큰 모양: <방법>|<uid>|<이메일>|<확인여부> — 예: google.com|u1|a@marketmile.net|1 */
+const verify: VerifyIdToken = async (t) => {
+  const [signInProvider, uid, email, verified] = t.split('|');
+  if (!uid) throw new Error('bad');
+  return { uid, email: email || null, emailVerified: verified === '1', signInProvider };
+};
+
+describe('관리자 접속: 회사 Google 계정만', () => {
+  let db: Awaited<ReturnType<typeof freshDb>>;
+  let app: ReturnType<typeof createApp>;
+  beforeEach(async () => {
+    db = await freshDb();
+    app = createApp({
+      verifyIdToken: verify,
+      db,
+      adminAccess: { emailDomains: ['marketmile.net'], bootstrapEmails: ['boss@marketmile.net'] },
+    });
+  });
+  const get = (token: string) => app.request('/admin/me', { headers: { Authorization: `Bearer ${token}` } });
+  const makeAdmin = async (uid: string) => {
+    await app.request('/auth/me', { headers: { Authorization: `Bearer google.com|${uid}|x@marketmile.net|1` } });
+    await db.query(
+      `insert into user_roles (user_id, role) select id, 'admin' from users where firebase_uid = $1`,
+      [uid],
+    );
+  };
+
+  it('역할이 있고 회사 Google 계정이면 통과', async () => {
+    await makeAdmin('a1');
+    const res = await get('google.com|a1|staff@marketmile.net|1');
+    expect(res.status).toBe(200);
+    expect((await res.json()).roles).toContain('admin');
+  });
+
+  it('역할이 있어도 다른 도메인 · 다른 로그인 방법 · 미확인 이메일이면 막는다', async () => {
+    await makeAdmin('a2');
+    for (const t of [
+      'google.com|a2|staff@gmail.com|1',
+      'password|a2|staff@marketmile.net|1',
+      'custom|a2|staff@marketmile.net|1',
+      'google.com|a2|staff@marketmile.net|0',
+      'google.com|a2|staff@evilmarketmile.net|1',
+    ]) {
+      const res = await get(t);
+      expect(res.status, t).toBe(403);
+      expect((await res.json()).error.code).toBe('auth.admin_account_required');
+    }
+  });
+
+  it('회사 계정이어도 역할이 없으면 막는다', async () => {
+    const res = await get('google.com|n1|someone@marketmile.net|1');
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('auth.forbidden');
+  });
+
+  it('첫 관리자 목록에 있는 계정은 처음 들어올 때 역할을 받고 감사 로그가 남는다', async () => {
+    expect((await get('google.com|b1|Boss@marketmile.net|1')).status).toBe(200);
+    expect((await get('google.com|b1|Boss@marketmile.net|1')).status).toBe(200);
+    const logs = await db.query<any>(`select action from audit_logs`);
+    expect(logs.rows).toEqual([{ action: 'admin.bootstrap_grant' }]);
+  });
+
+  it('첫 관리자 목록이라도 Google 로그인이 아니면 역할을 주지 않는다', async () => {
+    expect((await get('password|b2|boss@marketmile.net|1')).status).toBe(403);
+    const n = await db.query<any>(`select count(*)::int n from user_roles where role = 'admin'`);
+    expect(n.rows[0].n).toBe(0);
+  });
+});
