@@ -1,0 +1,18 @@
+# VM에서 /opt/livekit 아래에 두고 실행한다(startup.sh가 한다). 둘 다 host 네트워크 — UDP 포트 범위를 그대로 쓴다.
+services:
+  caddy:
+    image: livekit/caddyl4
+    command: run --config /etc/caddy.yaml --adapter yaml
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./caddy.yaml:/etc/caddy.yaml
+      - ./caddy_data:/data
+  livekit:
+    image: livekit/livekit-server:v1.9.11
+    command: --config /etc/livekit.yaml
+    restart: unless-stopped
+    network_mode: host
+    env_file: ./keys.env
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml

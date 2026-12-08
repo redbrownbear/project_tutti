@@ -1,0 +1,22 @@
+# 화상 레슨 LiveKit 서버(자체 설치, GCP 서울 VM). API 키 · 비밀은 여기 적지 않는다 —
+# 시작 스크립트가 Secret Manager(livekit-api-key / livekit-api-secret)에서 꺼내 LIVEKIT_KEYS 환경 변수로 넣는다.
+port: 7880
+bind_addresses: [""]
+log_level: info
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 60000
+  use_external_ip: true
+  enable_loopback_candidate: false
+# UDP가 막힌 회사 · 학교 망을 위해 TURN(443 TLS)을 켠다. TLS는 Caddy가 받는다(external_tls).
+turn:
+  enabled: true
+  domain: turn.lesson-link.co
+  tls_port: 5349
+  udp_port: 3478
+  external_tls: true
+# 녹화(egress)는 쓰지 않는다.
+room:
+  empty_timeout: 300
+  max_participants: 2

@@ -1,0 +1,37 @@
+# 443 하나로 두 도메인을 받는다: rtc.(접속 · 웹소켓) → LiveKit 7880, turn.(TURN/TLS) → 5349. 인증서는 Let's Encrypt 자동.
+logging:
+  logs:
+    default:
+      level: INFO
+storage:
+  module: file_system
+  root: /data
+apps:
+  tls:
+    certificates:
+      automate:
+        - rtc.lesson-link.co
+        - turn.lesson-link.co
+  layer4:
+    servers:
+      main:
+        listen: [":443"]
+        routes:
+          - match:
+              - tls:
+                  sni: ["turn.lesson-link.co"]
+            handle:
+              - handler: tls
+              - handler: proxy
+                upstreams:
+                  - dial: ["localhost:5349"]
+          - match:
+              - tls:
+                  sni: ["rtc.lesson-link.co"]
+            handle:
+              - handler: tls
+                connection_policies:
+                  - alpn: ["http/1.1"]
+              - handler: proxy
+                upstreams:
+                  - dial: ["localhost:7880"]
