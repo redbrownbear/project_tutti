@@ -1,6 +1,7 @@
 // 로그인 — 카카오 · 네이버 간편로그인만(시안). 서버가 각 회사 토큰을 확인하고 Firebase 커스텀 토큰을 내준다.
 import { startSocialLogin } from "../login-flow.js";
-import { session, whenReady } from "../session.js";
+import { onSession, session, whenReady } from "../session.js";
+import { signInWithEmail } from "../shared/api/auth.js";
 import { busy, html } from "../shared/ui.js";
 
 export async function loginPage(el, ctx) {
@@ -21,5 +22,44 @@ export async function loginPage(el, ctx) {
     if (!b) return;
     // 회사 로그인 화면으로 갔다가 /oauth/<회사>로 돌아온다(main.js가 finishSocialLogin으로 마무리)
     busy(b, () => startSocialLogin(b.dataset.p, next)).then(() => {});
+  });
+}
+
+/**
+ * 숨은 테스트 로그인(#/login/test) — PG 심사 등에 줄 이메일 · 비밀번호 계정용. 어디에도 링크하지 않는다.
+ * 서버는 허용 목록(TEST_LOGIN_EMAILS)에 있는 이메일만 받는다.
+ */
+export async function testLoginPage(el, ctx) {
+  const next = ctx.query.next || "/";
+  el.innerHTML = String(html`<div class="login"><div class="art" aria-hidden="true"><b>Lesson Link</b></div>
+    <div class="fm"><div><div class="eyebrow">Test sign in</div><h1>테스트 계정 로그인</h1>
+      <form class="test-login" autocomplete="on">
+        <label class="lab">아이디(이메일)</label><input class="inp" name="email" type="email" required autocomplete="username">
+        <label class="lab" style="margin-top:12px">비밀번호</label><input class="inp" name="password" type="password" required autocomplete="current-password">
+        <button type="submit" class="b dk w" style="margin-top:18px">로그인</button>
+      </form>
+      <p class="note" style="margin-top:20px">심사 · 테스트용으로 발급된 계정만 들어갈 수 있어요.</p>
+      <p style="margin-top:22px"><a class="lnk" href="#/login">카카오 · 네이버로 로그인</a></p></div></div></div>`);
+  await whenReady();
+  if (session.user) {
+    location.hash = `#${next}`;
+    return;
+  }
+  const form = el.querySelector("form");
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    busy(form.querySelector("button"), async () => {
+      try {
+        await signInWithEmail(String(fd.get("email")).trim(), String(fd.get("password")));
+      } catch {
+        throw new Error("아이디 또는 비밀번호가 맞지 않아요.");
+      }
+      await new Promise((resolve) => {
+        if (session.user) return resolve();
+        const off = onSession((s) => s.user && (off(), resolve()));
+      });
+      location.hash = `#${next}`;
+    }).then(() => {});
   });
 }

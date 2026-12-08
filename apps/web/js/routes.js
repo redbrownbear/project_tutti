@@ -3,7 +3,7 @@ import { docPage } from "./pages/docs.js";
 import { homePage } from "./pages/home.js";
 import { joinPage } from "./pages/join.js";
 import { lessonsPage } from "./pages/lessons.js";
-import { loginPage } from "./pages/login.js";
+import { loginPage, testLoginPage } from "./pages/login.js";
 import { myPage } from "./pages/my.js";
 import { notePage, proNotePage } from "./pages/notes.js";
 import { orderPage, ordersPage } from "./pages/orders.js";
@@ -17,6 +17,7 @@ import { viewerPage } from "./pages/viewer.js";
 export const routes = [
   { path: "/", page: homePage },
   { path: "/login", page: loginPage },
+  { path: "/login/test", page: testLoginPage },
   { path: "/teachers/:id", page: teacherPage },
   { path: "/request/:serviceId", page: requestPage, auth: true },
   { path: "/orders", page: ordersPage, auth: true },
