@@ -22,16 +22,18 @@ class MyScreen extends StatelessWidget {
           if (u == null) ...[
             const SoftBox(child: Text('로그인하면 신청 내역과 코멘트를 볼 수 있어요.')),
             const SizedBox(height: 12),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFEE500), foregroundColor: Palette.ink),
-              onPressed: () => _login(context, Api.loginKakao),
-              child: const Text('카카오로 시작하기'),
+            _LoginImageButton(
+              asset: 'assets/login/kakao_login.png',
+              color: const Color(0xFFFEE500),
+              label: '카카오 로그인',
+              onTap: () => _login(context, Api.loginKakao),
             ),
             const SizedBox(height: 8),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF03C75A)),
-              onPressed: () => _login(context, Api.loginNaver),
-              child: const Text('네이버로 시작하기'),
+            _LoginImageButton(
+              asset: 'assets/login/naver_login.png',
+              color: const Color(0xFF03A94D),
+              label: '네이버 로그인',
+              onTap: () => _login(context, Api.loginNaver),
             ),
           ] else ...[
             SoftBox(child: Text('${u.displayName ?? u.email ?? '회원'}님')),
@@ -58,6 +60,38 @@ class MyScreen extends StatelessWidget {
         final me = await Api.me();
         auth.setUser(AuthUser.fromJson(me));
       });
+}
+
+/// 카카오 · 네이버 공식 로그인 버튼 이미지. 가로가 넓으면 같은 바탕색으로 채우고, 좁으면 가운데(로고 · 글자)를 남기고 양끝을 자른다.
+class _LoginImageButton extends StatelessWidget {
+  const _LoginImageButton({required this.asset, required this.color, required this.label, required this.onTap});
+
+  final String asset;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 48,
+            width: double.infinity,
+            child: Image.asset(asset, height: 48, fit: BoxFit.fitHeight, alignment: Alignment.center),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 선생님 가입(시안 s-join) — 프로필 작성 → 심사 신청. POST /experts/profile → /submit.

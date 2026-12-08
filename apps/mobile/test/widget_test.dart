@@ -22,7 +22,8 @@ void main() {
     }
     await tester.tap(find.text('마이').last);
     await tester.pumpAndSettle();
-    expect(find.text('카카오로 시작하기'), findsOneWidget);
+    expect(find.bySemanticsLabel('카카오 로그인'), findsOneWidget);
+    expect(find.bySemanticsLabel('네이버 로그인'), findsOneWidget);
   });
 
   testWidgets('선생님 모드로 바꾸면 하단 메뉴가 5개로 바뀐다', (tester) async {
