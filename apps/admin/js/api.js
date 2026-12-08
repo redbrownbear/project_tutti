@@ -31,9 +31,13 @@ export const api = {
   // 거래
   dashboard: notReady("GET /admin/dashboard — 오늘 주문 · 매출 · 지연 건"), // TODO
   orders: notReady("GET /admin/orders — 주문 검색 · 상태 이력"), // TODO
-  feedbackNotes: notReady("GET /admin/feedback-notes — 코멘트 노트 검수"), // TODO
+  notes: (status = "pending") => client.get("/admin/notes", { query: { status } }),
+  notePages: (id) => client.get(`/admin/notes/${id}/pages`),
+  approveNote: (id, note) => client.post(`/admin/notes/${id}/approve`, note ? { note } : {}),
+  reviewNote: (id, action, reason) => client.post(`/admin/notes/${id}/${action}`, { reason }),
   payments: notReady("GET /admin/payments — 결제 · 환불 처리"), // TODO
-  settlements: notReady("GET /admin/settlements — 정산 · 지급"), // TODO
+  settlements: (status) => client.get("/admin/settlements", { query: status ? { status } : {} }),
+  markSettlementPaid: (id, note) => client.post(`/admin/settlements/${id}/mark-paid`, note ? { note } : {}),
 
   // 운영
   reports: notReady("GET /admin/reports — 리뷰 · 분쟁 · 신고"), // TODO
@@ -42,7 +46,10 @@ export const api = {
   stats: notReady("GET /admin/stats — 기간별 통계"), // TODO
 
   // 설정
-  policies: notReady("GET/PUT /admin/settings — 가격 범위 · 마감 · 보관 기간 · 수수료"), // TODO
+  policies: () => client.get("/admin/settings"),
+  updatePolicy: (key, value) => client.put(`/admin/settings/${key}`, { value }),
+  feePolicies: () => client.get("/admin/fee-policies"),
+  createFeePolicy: (input) => client.post("/admin/fee-policies", input),
   categories: notReady("POST/PATCH /admin/categories — 분야 추가 · 노출 순서"), // TODO
   schools: notReady("GET/POST /admin/schools — 출강 학교 목록"), // TODO
   auditLogs: notReady("GET /admin/audit-logs — 관리자 작업 기록"), // TODO
