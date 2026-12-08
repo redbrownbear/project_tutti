@@ -1,0 +1,168 @@
+// 웹 · 관리자 공통 화면 도우미. 원본은 apps/shared/js — 앱 폴더의 js/shared는 복사본이다.
+// 화면에 보이는 값은 모두 서버에서 받은 것만 쓴다. 받기 전 · 빈 목록 · 실패 · 준비 중 상태를 같은 모양으로 그린다.
+
+/** HTML에 넣을 글자를 안전하게 바꾼다. */
+export function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+/** 템플릿 문자열 태그 — `${}` 값은 자동으로 이스케이프한다. 이미 만든 HTML은 raw()로 감싼다. */
+export function html(strings, ...values) {
+  let out = "";
+  strings.forEach((s, i) => {
+    out += s;
+    if (i < values.length) out += toHtml(values[i]);
+  });
+  return raw(out);
+}
+function toHtml(v) {
+  if (v == null || v === false) return "";
+  if (Array.isArray(v)) return v.map(toHtml).join("");
+  if (v instanceof Raw) return v.s;
+  return esc(v);
+}
+class Raw {
+  constructor(s) {
+    this.s = s;
+  }
+  toString() {
+    return this.s;
+  }
+}
+export function raw(s) {
+  return new Raw(String(s));
+}
+
+export function won(n) {
+  if (n == null || Number.isNaN(Number(n))) return "—";
+  return `${Number(n).toLocaleString("ko-KR")}원`;
+}
+
+export function dateText(iso, withTime = false) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  const day = `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
+  return withTime ? `${day} ${p(d.getHours())}:${p(d.getMinutes())}` : day;
+}
+
+export function msText(ms) {
+  if (ms == null) return "";
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export function bytesText(n) {
+  if (n == null) return "";
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)}GB`;
+  if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(1)}MB`;
+  return `${Math.max(1, Math.round(n / 1024))}KB`;
+}
+
+/** 받기 전 · 빈 목록 · 실패 · 준비 중 화면 조각. */
+export const state = {
+  loading: (text = "불러오는 중이에요") => html`<div class="state loading" role="status"><span class="spin" aria-hidden="true"></span>${text}</div>`,
+  empty: (title, sub = "", action = "") => html`<div class="state empty"><b>${title}</b>${sub ? html`<p>${sub}</p>` : ""}${action}</div>`,
+  error: (err) => {
+    if (err?.code === "api.not_ready") {
+      return html`<div class="state ready"><b>준비 중인 기능이에요</b><p>${err.message}</p></div>`;
+    }
+    if (err?.code === "config.missing_base_url") {
+      return html`<div class="state error"><b>서버 주소가 설정되지 않았어요</b><p>js/config.js의 apiBaseUrl을 채워 주세요.</p></div>`;
+    }
+    return html`<div class="state error"><b>불러오지 못했어요</b><p>${err?.message ?? "잠시 후 다시 시도해 주세요."}</p><button type="button" class="b sm" data-retry>다시 시도</button></div>`;
+  },
+};
+
+/**
+ * el 안에 load()의 결과를 그린다. 받는 동안은 로딩, 실패하면 오류(다시 시도 버튼),
+ * render가 빈 값을 돌려주면 아무것도 그리지 않는다.
+ * @returns {Promise<unknown>} load 결과(실패하면 undefined)
+ */
+export async function view(el, load, render, { loadingText } = {}) {
+  el.innerHTML = String(state.loading(loadingText));
+  try {
+    const data = await load();
+    const out = render(data);
+    if (out != null) el.innerHTML = String(out);
+    return data;
+  } catch (err) {
+    el.innerHTML = String(state.error(err));
+    el.querySelector("[data-retry]")?.addEventListener("click", () => view(el, load, render, { loadingText }));
+    return undefined;
+  }
+}
+
+/** 버튼을 누르는 동안 막고, 실패하면 오류를 알린다. */
+export async function busy(btn, fn) {
+  if (btn?.disabled) return undefined;
+  if (btn) btn.disabled = true;
+  try {
+    return await fn();
+  } catch (err) {
+    toast(err?.message ?? "처리하지 못했어요.");
+    return undefined;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+let toastTimer;
+export function toast(message) {
+  let t = document.getElementById("toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    t.setAttribute("role", "status");
+    t.setAttribute("aria-live", "polite");
+    document.body.append(t);
+  }
+  t.textContent = message;
+  t.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("on"), 2600);
+}
+
+/** 확인 창. 확인을 누르면 true, 입력 칸이 있으면 그 값들을 돌려준다. 닫으면 null. */
+export function confirmDialog({ title, body = "", fields = [], ok = "확인", danger = false }) {
+  return new Promise((resolve) => {
+    const ov = document.createElement("div");
+    ov.className = "dialog-ov";
+    ov.innerHTML = String(html`<div class="dialog" role="dialog" aria-modal="true" aria-label="${title}">
+      <h3>${title}</h3>${body ? html`<p class="sub">${raw(body)}</p>` : ""}
+      ${fields.map(
+        (f) => html`<label class="lab">${f.label}${f.required ? " *" : ""}
+          ${f.type === "textarea"
+            ? html`<textarea class="inp" data-k="${f.key}" placeholder="${f.placeholder ?? ""}">${f.value ?? ""}</textarea>`
+            : f.type === "select"
+              ? html`<select class="inp" data-k="${f.key}">${f.options.map((o) => html`<option value="${o[0]}"${o[0] === f.value ? raw(" selected") : ""}>${o[1]}</option>`)}</select>`
+              : html`<input class="inp" data-k="${f.key}" type="${f.type ?? "text"}" value="${f.value ?? ""}" placeholder="${f.placeholder ?? ""}">`}
+        </label>`,
+      )}
+      <p class="err" data-err></p>
+      <div class="acts"><button type="button" class="b" data-x>닫기</button><button type="button" class="b ${danger ? "rd" : "dk"}" data-ok>${ok}</button></div>
+    </div>`);
+    const close = (v) => {
+      ov.remove();
+      resolve(v);
+    };
+    ov.addEventListener("click", (e) => {
+      if (e.target === ov || e.target.closest("[data-x]")) close(null);
+      if (e.target.closest("[data-ok]")) {
+        const values = {};
+        for (const f of fields) {
+          const v = ov.querySelector(`[data-k="${f.key}"]`).value.trim();
+          if (f.required && !v) {
+            ov.querySelector("[data-err]").textContent = `${f.label}을(를) 입력해 주세요.`;
+            return;
+          }
+          values[f.key] = f.type === "number" ? (v === "" ? null : Number(v)) : v;
+        }
+        close(fields.length ? values : true);
+      }
+    });
+    document.body.append(ov);
+    ov.querySelector("[data-k], [data-ok]")?.focus();
+  });
+}

@@ -1,0 +1,112 @@
+// 제출물 보기 · 코멘트 — 원본은 5분짜리 보기 주소로만 재생한다(내려받기 없음).
+// 선생님은 작성 중(in_review)일 때 시간 · 위치 · 일반 코멘트를 남긴다. 필기 악보 이미지 · 평점은 서버 준비 전.
+import { api } from "../api.js";
+import { MEDIA_TYPE } from "../labels.js";
+import { busy, confirmDialog, dateText, html, msText, state, toast, view } from "../shared/ui.js";
+
+export async function viewerPage(el, { params }) {
+  const data = await view(
+    el,
+    async () => {
+      const { submission: s } = await api.submission(params.id);
+      const { comments } = await api.comments(s.id);
+      return { s, comments };
+    },
+    ({ s }) => {
+      const expert = s.order.myRole === "expert";
+      const canWrite = expert && s.order.status === "in_review";
+      return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="#/orders/${s.orderId}">주문 상세</a>
+        <div class="eyebrow">${expert ? "Write Comments" : "Comments"}</div><h1>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</h1>
+        ${s.note ? html`<p>수강생이 남긴 말: “${s.note}”</p>` : ""}</div>
+        <div class="cols"><div>
+          <div class="pn player" id="player">${s.media.expired ? state.empty("보관 기간이 지나 원본을 볼 수 없어요", "코멘트 기록은 그대로 남아 있어요.") : state.loading("원본을 여는 중이에요")}</div>
+          <div class="pn"><h3>필기한 악보 · 평점 · 한줄평</h3><div id="pages"></div></div>
+        </div><aside class="stick">
+          <div class="pn"><h3>코멘트 <small id="cnt"></small></h3><div id="list"></div></div>
+          ${canWrite ? html`<div class="pn"><h3>코멘트 남기기</h3>
+            <textarea class="inp" id="body" maxlength="5000" placeholder="${s.media.fileType === "image" ? "이미지를 누르면 그 자리에 남겨요" : "재생 중인 시간에 남겨요"}"></textarea>
+            <div class="row" style="margin-top:10px">${s.media.fileType === "audio" || s.media.fileType === "video" ? html`<button type="button" class="b sm dk" data-add="time">지금 시간에 남기기</button>` : ""}<button type="button" class="b sm" data-add="general">전체 코멘트로 남기기</button></div>
+            <p class="note" style="margin-top:8px">음성 코멘트 녹음은 앱에서 할 수 있게 준비 중이에요.</p></div>` : ""}
+        </aside></div></div>`;
+    },
+  );
+  if (!data) return;
+  const { s } = data;
+  let comments = data.comments ?? [];
+  const canWrite = s.order.myRole === "expert" && s.order.status === "in_review";
+  const playerEl = el.querySelector("#player");
+  let media = null;
+  let pos = null;
+
+  view(el.querySelector("#pages"), () => api.feedbackPages(s.id), () => null);
+
+  function drawComments() {
+    el.querySelector("#cnt").textContent = String(comments.length);
+    const sorted = [...comments].sort((a, b) => (a.atMs ?? -1) - (b.atMs ?? -1));
+    el.querySelector("#list").innerHTML = String(
+      sorted.length
+        ? html`<div>${sorted.map(
+            (c) => html`<div class="cmt">${c.targetType === "time" ? html`<button type="button" class="at" data-seek="${c.atMs}">${msText(c.atMs)}</button>` : c.targetType === "position" ? html`<span class="at">위치</span>` : html`<span class="at">전체</span>`}
+              ${c.body ?? (c.voice ? "음성 코멘트" : "")}
+              <br><small class="note">${dateText(c.createdAt, true)}</small>${canWrite ? html` <button type="button" class="lnk" data-del="${c.id}">지우기</button>` : ""}</div>`,
+          )}</div>`
+        : state.empty(canWrite ? "아직 남긴 코멘트가 없어요" : "아직 코멘트가 없어요"),
+    );
+  }
+  drawComments();
+
+  if (!s.media.expired) {
+    view(playerEl, () => api.mediaAccess(s.media.id), (a) => {
+      const t = s.media.fileType;
+      if (t === "video") return html`<video controls controlsList="nodownload" preload="metadata" src="${a.url}"></video>`;
+      if (t === "audio") return html`<audio controls controlsList="nodownload" preload="metadata" src="${a.url}"></audio>`;
+      if (t === "image") return html`<img src="${a.url}" alt="제출한 이미지" style="cursor:${canWrite ? "crosshair" : "default"}">`;
+      return html`<p class="sub">이 형식은 화면에서 바로 볼 수 없어요.</p><a class="b" href="${a.url}" target="_blank" rel="noopener">새 창에서 열기</a>`;
+    }).then(() => {
+      media = playerEl.querySelector("video, audio");
+      const img = playerEl.querySelector("img");
+      if (img && canWrite) {
+        img.addEventListener("click", (e) => {
+          const r = img.getBoundingClientRect();
+          pos = { positionX: +((e.clientX - r.left) / r.width).toFixed(4), positionY: +((e.clientY - r.top) / r.height).toFixed(4) };
+          addComment("position");
+        });
+      }
+    });
+  }
+
+  async function addComment(type, btn) {
+    const body = el.querySelector("#body").value.trim();
+    if (!body) {
+      toast("코멘트 내용을 적어 주세요.");
+      return;
+    }
+    const input = { targetType: type, body };
+    if (type === "time") input.atMs = Math.round((media?.currentTime ?? 0) * 1000);
+    if (type === "position") Object.assign(input, pos);
+    await busy(btn, async () => {
+      const { comment } = await api.addComment(s.id, input);
+      comments = comments.concat(comment);
+      el.querySelector("#body").value = "";
+      drawComments();
+    });
+  }
+
+  el.addEventListener("click", async (e) => {
+    const seek = e.target.closest("[data-seek]");
+    if (seek && media) {
+      media.currentTime = Number(seek.dataset.seek) / 1000;
+      media.play().catch(() => {});
+    }
+    const add = e.target.closest("[data-add]");
+    if (add) addComment(add.dataset.add, add);
+    const del = e.target.closest("[data-del]");
+    if (del && (await confirmDialog({ title: "코멘트 지우기", ok: "지우기", danger: true }))) {
+      await busy(del, async () => {
+        await api.deleteComment(del.dataset.del);
+        comments = comments.filter((c) => c.id !== del.dataset.del);
+        drawComments();
+      });
+    }
+  });
+}

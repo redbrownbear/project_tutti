@@ -1,0 +1,62 @@
+// 로그인 상태와 내 정보. 화면은 여기서 받은 값만 쓰고, 사용자 id를 서버에 보내 무엇을 정하지 않는다.
+import { api } from "./api.js";
+import { onAuthChange, signOut } from "./shared/api/auth.js";
+
+const listeners = new Set();
+export const session = {
+  ready: false,
+  user: null, // Firebase 사용자(로그인 안 했으면 null)
+  me: null, // GET /auth/me
+  expert: null, // GET /experts/profile — 없으면 null
+};
+
+let readyResolve;
+const readyPromise = new Promise((r) => (readyResolve = r));
+
+export function whenReady() {
+  return readyPromise;
+}
+
+export function onSession(cb) {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+function emit() {
+  for (const cb of listeners) cb(session);
+}
+
+/** 내 정보와 선생님 프로필을 다시 받는다(선생님 승인 · 프로필 수정 뒤). */
+export async function refreshMe() {
+  if (!session.user) {
+    session.me = null;
+    session.expert = null;
+  } else {
+    session.me = await api.me().catch(() => null);
+    session.expert = await api
+      .myExpertProfile()
+      .then((r) => r.profile)
+      .catch(() => null);
+  }
+  emit();
+}
+
+export function isTeacher() {
+  return session.expert?.status === "approved";
+}
+
+export async function logout() {
+  await signOut();
+  session.user = null;
+  await refreshMe();
+  location.hash = "#/";
+}
+
+onAuthChange(async (user) => {
+  session.user = user ?? null;
+  await refreshMe();
+  if (!session.ready) {
+    session.ready = true;
+    readyResolve();
+  }
+});

@@ -22,3 +22,29 @@ export async function getIdToken(forceRefresh = false) {
   const user = auth?.currentUser;
   return user ? user.getIdToken(forceRefresh) : null;
 }
+
+/** 서버가 카카오 · 네이버 토큰을 확인하고 내준 Firebase 커스텀 토큰으로 로그인한다. */
+export async function signInWithCustomToken(customToken) {
+  const auth = await getFirebaseAuth();
+  if (!auth) throw new Error("Firebase 웹 설정이 비어 있어 로그인할 수 없어요 (js/config.js).");
+  const mod = await import(`${FIREBASE_SDK}/firebase-auth.js`);
+  return mod.signInWithCustomToken(auth, customToken);
+}
+
+export async function signOut() {
+  const auth = await getFirebaseAuth();
+  if (!auth) return;
+  const mod = await import(`${FIREBASE_SDK}/firebase-auth.js`);
+  await mod.signOut(auth);
+}
+
+/** 로그인 상태가 정해지면(처음 한 번 포함) cb(user|null)를 부른다. 설정이 없으면 바로 null. */
+export async function onAuthChange(cb) {
+  const auth = await getFirebaseAuth();
+  if (!auth) {
+    cb(null);
+    return () => {};
+  }
+  const mod = await import(`${FIREBASE_SDK}/firebase-auth.js`);
+  return mod.onAuthStateChanged(auth, cb);
+}

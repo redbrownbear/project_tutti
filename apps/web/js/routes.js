@@ -1,17 +1,42 @@
-// 사용자 웹 화면 목록 — docs/architecture/mvp-structure.md 6장과 맞춘다.
-import { placeholder } from "./pages/placeholder.js";
+// 사용자 웹 화면 목록 — 시안 web_v2 기준. auth: 로그인 필요, teacher: 승인된 선생님만.
+import { docPage } from "./pages/docs.js";
+import { homePage } from "./pages/home.js";
+import { joinPage } from "./pages/join.js";
+import { lessonsPage } from "./pages/lessons.js";
+import { loginPage } from "./pages/login.js";
+import { myPage } from "./pages/my.js";
+import { orderPage, ordersPage } from "./pages/orders.js";
+import { proHomePage, proProfilePage, proRequestsPage, proServicesPage, proSettlePage } from "./pages/pro.js";
+import { requestPage } from "./pages/request.js";
+import { submitPage } from "./pages/submit.js";
+import { teacherPage } from "./pages/teacher.js";
+import { viewerPage } from "./pages/viewer.js";
 
 export const routes = [
-  { path: "/", page: placeholder("홈 · 카테고리", ["GET /categories"]) },
-  { path: "/login", page: placeholder("로그인", ["Firebase Auth", "GET /auth/me"]) },
-  { path: "/experts", page: placeholder("전문가 찾기", ["GET /experts"]) },
-  { path: "/experts/:id", page: placeholder("전문가 상세 · 서비스", ["GET /experts/:id", "GET /experts/:id/services"]) },
-  { path: "/orders/new", page: placeholder("주문 · 결제", ["POST /orders", "POST /payments/*"]) },
-  { path: "/orders", page: placeholder("내 주문", ["GET /orders"]) },
-  { path: "/orders/:id", page: placeholder("주문 상세", ["GET /orders/:id"]) },
-  { path: "/orders/:id/submit", page: placeholder("결과물 제출", ["POST /uploads/presign", "POST /uploads/complete", "POST /orders/:id/submissions"]) },
-  { path: "/submissions/:id", page: placeholder("피드백 보기", ["GET /submissions/:id", "GET /submissions/:id/comments", "GET /media/:id/access"]) },
-  { path: "/terms", page: placeholder("이용약관") },
-  { path: "/privacy", page: placeholder("개인정보 처리방침") },
-  { path: "/refund", page: placeholder("환불 정책") },
+  { path: "/", page: homePage },
+  { path: "/login", page: loginPage },
+  { path: "/teachers/:id", page: teacherPage },
+  { path: "/request/:serviceId", page: requestPage, auth: true },
+  { path: "/orders", page: ordersPage, auth: true },
+  { path: "/orders/:id", page: orderPage, auth: true },
+  { path: "/orders/:id/submit", page: submitPage, auth: true },
+  { path: "/submissions/:id", page: viewerPage, auth: true },
+  { path: "/lessons", page: lessonsPage },
+  { path: "/my", page: myPage("home"), auth: true },
+  { path: "/my/profile", page: myPage("profile"), auth: true },
+  { path: "/my/payments", page: myPage("payments"), auth: true },
+  { path: "/my/favorites", page: myPage("favorites"), auth: true },
+  { path: "/my/notifications", page: myPage("notifications"), auth: true },
+  { path: "/my/files", page: myPage("files"), auth: true },
+  { path: "/my/settings", page: myPage("settings"), auth: true },
+  { path: "/help", page: myPage("help") },
+  { path: "/join", page: joinPage, auth: true },
+  { path: "/pro", page: proHomePage, teacher: true },
+  { path: "/pro/requests", page: proRequestsPage, teacher: true },
+  { path: "/pro/services", page: proServicesPage, teacher: true },
+  { path: "/pro/settle", page: proSettlePage, teacher: true },
+  { path: "/pro/profile", page: proProfilePage, teacher: true },
+  { path: "/terms", page: docPage("서비스 이용약관") },
+  { path: "/privacy", page: docPage("개인정보 처리방침") },
+  { path: "/refund", page: docPage("환불 정책") },
 ];

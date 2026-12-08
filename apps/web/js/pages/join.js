@@ -1,0 +1,91 @@
+// 선생님으로 시작하기 — 프로필(활동 이름 · 직함 · 소개 · 분야)을 쓰고 심사를 신청한다.
+// 인증 서류(학력 · 재직 · 입상) · 소개 영상 · 가격 · 접수량은 서버 준비 전.
+import { api } from "../api.js";
+import { EXPERT_STATUS } from "../labels.js";
+import { refreshMe } from "../session.js";
+import { busy, html, state, toast, view } from "../shared/ui.js";
+
+export async function joinPage(el) {
+  const data = await view(
+    el,
+    async () => {
+      const [{ categories }, profile] = await Promise.all([
+        api.categories(),
+        api.myExpertProfile().then((r) => r.profile).catch((err) => {
+          if (err.status === 404) return null;
+          throw err;
+        }),
+      ]);
+      return { categories, profile };
+    },
+    ({ categories, profile: p }) => {
+      const st = p?.status;
+      const editable = !p || st === "draft" || st === "rejected";
+      const picked = new Set((p?.categories ?? []).map((c) => c.id));
+      const genres = categories.filter((c) => !c.parentId);
+      return html`<div class="wrap"><div class="pgh"><a class="back" href="#/my">마이</a><div class="eyebrow">Teacher Application</div>
+        <h1>${st === "approved" ? "선생님 심사가 승인됐어요" : st === "pending" ? "심사 신청이 완료됐어요" : "선생님으로 시작하기"}</h1>
+        <p>${st === "pending" ? "운영팀이 확인하고 있어요. 결과는 알림으로 알려 드려요." : st === "approved" ? "선생님 모드에서 상품을 만들고 받은 요청을 관리하세요." : "어떤 분야를 가르치는지와 소개를 적고 심사를 신청해 주세요."}</p>
+        ${st ? html`<p style="margin-top:12px"><span class="st ${EXPERT_STATUS[st]?.[1] ?? "m"}">${EXPERT_STATUS[st]?.[0] ?? st}</span></p>` : ""}</div>
+        ${st === "rejected" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>반려 사유</b><p style="margin-top:6px">${p.reviewNote}</p></div>` : ""}
+        <div class="cols"><div>
+          <div class="pn"><h3><i>1</i>기본 정보</h3>
+            <label class="lab">활동 이름</label><input class="inp" id="dn" maxlength="30" value="${p?.displayName ?? ""}" ${editable ? "" : "disabled"}>
+            <label class="lab">직함 <small class="note">예: 피아니스트 · 음대 출강</small></label><input class="inp" id="hl" maxlength="100" value="${p?.headline ?? ""}" ${editable ? "" : "disabled"}>
+            <label class="lab">선생님 한마디</label><textarea class="inp" id="bio" maxlength="2000" ${editable ? "" : "disabled"} placeholder="수강생에게 어떤 점을 봐 드리는지 적어 주세요">${p?.bio ?? ""}</textarea></div>
+          <div class="pn"><h3><i>2</i>가르치는 분야 <small>10개까지</small></h3>${
+            genres.length
+              ? genres.map((g) => {
+                  const kids = categories.filter((c) => c.parentId === g.id);
+                  const list = kids.length ? kids : [g];
+                  return html`<span class="lab">${g.name}</span><div class="chips">${list.map((c) => html`<button type="button" class="chip${picked.has(c.id) ? " on" : ""}" data-cat="${c.id}" ${editable ? "" : "disabled"}>${c.name}</button>`)}</div>`;
+                })
+              : state.empty("아직 열린 분야가 없어요")
+          }</div>
+          <div class="pn"><h3><i>3</i>경력 · 인증 서류</h3><div id="docs"></div></div>
+        </div><aside class="stick"><div class="pn">
+          ${editable ? html`<button type="button" class="b w" id="save">저장하기</button><button type="button" class="b dk w" style="margin-top:8px" id="submit">심사 신청하기</button>
+            <p class="note" style="margin-top:12px">저장한 뒤 신청할 수 있어요. 직함과 분야가 있어야 신청돼요.</p>`
+            : st === "approved" ? html`<a class="b dk w" href="#/pro">선생님 모드로</a>` : html`<p class="note">심사 중에는 고칠 수 없어요.</p>`}
+        </div></aside></div></div>`;
+    },
+  );
+  if (!data) return;
+  view(el.querySelector("#docs"), () => api.expertDocuments(), () => null);
+  let profile = data.profile;
+  const picked = new Set((profile?.categories ?? []).map((c) => c.id));
+  el.onclick = (e) => {
+    const c = e.target.closest("[data-cat]");
+    if (!c || c.disabled) return;
+    if (picked.has(c.dataset.cat)) picked.delete(c.dataset.cat);
+    else if (picked.size >= 10) return toast("분야는 10개까지 고를 수 있어요.");
+    else picked.add(c.dataset.cat);
+    c.classList.toggle("on");
+  };
+  const body = () => {
+    const v = (id) => el.querySelector(id).value.trim();
+    const b = { categoryIds: [...picked] };
+    if (v("#dn")) b.displayName = v("#dn");
+    b.headline = v("#hl");
+    b.bio = v("#bio");
+    return b;
+  };
+  const save = async () => {
+    profile = (profile ? await api.updateExpertProfile(body()) : await api.createExpertProfile(body())).profile;
+  };
+  el.querySelector("#save")?.addEventListener("click", (e) =>
+    busy(e.currentTarget, async () => {
+      await save();
+      toast("저장했어요");
+    }),
+  );
+  el.querySelector("#submit")?.addEventListener("click", (e) =>
+    busy(e.currentTarget, async () => {
+      await save();
+      await api.submitExpertProfile();
+      await refreshMe();
+      toast("심사를 신청했어요");
+      joinPage(el);
+    }),
+  );
+}

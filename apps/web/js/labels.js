@@ -1,0 +1,41 @@
+// 서버 상태 값 → 화면 글자. 상태 이름은 backend/api/src/modules/orders/orderStates.ts와 맞춘다.
+
+/** [수강생에게 보이는 이름, 선생님에게 보이는 이름, 색] */
+export const ORDER_STATUS = {
+  pending_payment: ["결제 대기", "결제 대기", "m"],
+  paid: ["결제 완료", "결제 완료", "k"],
+  waiting_submission: ["자료 올리기 전", "자료 기다리는 중", "y"],
+  submitted: ["접수 완료", "새 요청", "k"],
+  in_review: ["선생님 작성 중", "작성 중", "y"],
+  feedback_completed: ["코멘트 도착", "전달 완료", "g"],
+  completed: ["확정 완료", "확정 완료", "g"],
+  cancelled: ["취소", "취소", "m"],
+  refund_requested: ["환불 요청", "환불 요청", "r"],
+  refunded: ["환불 완료", "환불 완료", "m"],
+};
+
+export function statusChip(status, role = "buyer") {
+  const s = ORDER_STATUS[status] ?? [status, status, "m"];
+  return `<span class="st ${s[2]}">${role === "expert" ? s[1] : s[0]}</span>`;
+}
+
+/** 진행 막대 — 결제 · 자료 · 작성 · 도착 · 확정 */
+export const ORDER_STEPS = [
+  ["결제", ["paid", "waiting_submission", "submitted", "in_review", "feedback_completed", "completed"]],
+  ["자료 올림", ["submitted", "in_review", "feedback_completed", "completed"]],
+  ["작성 중", ["in_review", "feedback_completed", "completed"]],
+  ["도착", ["feedback_completed", "completed"]],
+  ["확정", ["completed"]],
+];
+
+export const ACTIVE = ["pending_payment", "paid", "waiting_submission", "submitted", "in_review"];
+export const DONE = ["feedback_completed", "completed"];
+
+export const MEDIA_TYPE = { audio: "녹음", video: "영상", image: "이미지", document: "문서 · 악보", other: "기타" };
+export const EXPERT_STATUS = {
+  draft: ["작성 중", "m"],
+  pending: ["심사 중", "y"],
+  approved: ["승인", "g"],
+  rejected: ["반려", "r"],
+  suspended: ["자격 정지", "r"],
+};
