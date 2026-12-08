@@ -217,3 +217,78 @@ describe('providers without keys', () => {
     expect((await post('/auth/kakao', { accessToken: 't' }, noAppId)).status).toBe(503);
   });
 });
+
+describe('one member across Kakao and Naver', () => {
+  const kakaoRoutes = (id: number, email: string | null) => ({
+    'https://kauth.kakao.com/oauth/token': { body: { access_token: 'k' } },
+    'https://kapi.kakao.com/v2/user/me': {
+      body: kakaoMe(id, email ? { email, is_email_valid: true, is_email_verified: true } : {}),
+    },
+  });
+  const naverRoutes = (id: string, email: string | null) => ({
+    'https://nid.naver.com/oauth2.0/token': { body: { access_token: 'n' } },
+    'https://openapi.naver.com/v1/nid/me': { body: { resultcode: '00', response: { id, nickname: '네이버', ...(email ? { email } : {}) } } },
+  });
+  const kakaoLogin = () => post('/auth/kakao', { code: 'c', redirectUri: 'https://project-masters-dev.web.app/oauth/kakao' });
+  const naverLogin = () => post('/auth/naver', { code: 'c', state: 's' });
+  const memberCount = async (email: string) =>
+    (await db.query<{ n: number }>('select count(*)::int as n from users where lower(email) = lower($1)', [email])).rows[0]!.n;
+
+  it('Naver with the same email signs into the Kakao member, both ways and repeatedly', async () => {
+    routes = kakaoRoutes(5001, 'same@example.com');
+    expect(await (await kakaoLogin()).json()).toEqual({ customToken: 'custom:kakao:5001' });
+
+    routes = naverRoutes('nv5001', 'SAME@example.com');
+    expect(await (await naverLogin()).json()).toEqual({ customToken: 'custom:kakao:5001' });
+    // 이메일 동의를 나중에 빼도 이미 이은 계정이라 같은 회원
+    routes = naverRoutes('nv5001', null);
+    expect(await (await naverLogin()).json()).toEqual({ customToken: 'custom:kakao:5001' });
+    expect(await memberCount('same@example.com')).toBe(1);
+
+    const ids = await db.query("select provider from user_identities i join users u on u.id = i.user_id where u.firebase_uid = 'kakao:5001' order by provider");
+    expect(ids.rows).toEqual([{ provider: 'kakao' }, { provider: 'naver' }]);
+  });
+
+  it('Naver first, then Kakao with the same verified email', async () => {
+    routes = naverRoutes('nv6001', 'n-first@example.com');
+    expect(await (await naverLogin()).json()).toEqual({ customToken: 'custom:naver:nv6001' });
+    routes = kakaoRoutes(6001, 'n-first@example.com');
+    expect(await (await kakaoLogin()).json()).toEqual({ customToken: 'custom:naver:nv6001' });
+  });
+
+  it('keeps separate members without a matching email, and never links a second account of the same provider', async () => {
+    routes = kakaoRoutes(7001, null);
+    expect(await (await kakaoLogin()).json()).toEqual({ customToken: 'custom:kakao:7001' });
+    routes = naverRoutes('nv7001', 'other@example.com');
+    expect(await (await naverLogin()).json()).toEqual({ customToken: 'custom:naver:nv7001' });
+
+    // 같은 이메일이어도 이미 카카오가 이어진 회원에 다른 카카오 계정을 잇지 않는다
+    routes = kakaoRoutes(7002, 'other@example.com');
+    expect(await (await kakaoLogin()).json()).toEqual({ customToken: 'custom:naver:nv7001' });
+    routes = kakaoRoutes(7003, 'other@example.com');
+    expect(await (await kakaoLogin()).json()).toEqual({ customToken: 'custom:kakao:7003' });
+  });
+
+  it('does not link an unverified Kakao email', async () => {
+    routes = naverRoutes('nv8001', 'unv@example.com');
+    await naverLogin();
+    routes = {
+      'https://kauth.kakao.com/oauth/token': { body: { access_token: 'k' } },
+      'https://kapi.kakao.com/v2/user/me': { body: kakaoMe(8001, { email: 'unv@example.com', is_email_valid: true, is_email_verified: false }) },
+    };
+    expect(await (await kakaoLogin()).json()).toEqual({ customToken: 'custom:kakao:8001' });
+  });
+
+  it('does not link to admin/test accounts, and a suspended member stays blocked on the other provider', async () => {
+    await db.query("insert into users (firebase_uid, email) values ('google-uid-1', 'boss@marketmile.net')");
+    routes = naverRoutes('nv9001', 'boss@marketmile.net');
+    expect(await (await naverLogin()).json()).toEqual({ customToken: 'custom:naver:nv9001' });
+
+    routes = kakaoRoutes(9002, 'banned@example.com');
+    await kakaoLogin();
+    await db.query("update users set status = 'suspended' where firebase_uid = 'kakao:9002'");
+    routes = naverRoutes('nv9002', 'banned@example.com');
+    expect((await naverLogin()).status).toBe(403);
+    expect(await memberCount('banned@example.com')).toBe(1);
+  });
+});
