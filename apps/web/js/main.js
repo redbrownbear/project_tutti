@@ -25,6 +25,9 @@ const TEACHER_MENU = [
 ];
 
 let current = "/";
+// 주문 상세 · 코멘트 보기는 수강생 · 선생님이 같이 쓰는 화면이라, 선생님 모드에서 들어왔으면 선생님 메뉴를 그대로 둔다
+let teacherCtx = false;
+const SHARED = /^\/(orders|submissions)\/[^/]+$/;
 // 로그인 확인이 늦어도(네트워크 · Firebase 불러오기 실패) 3초 뒤에는 오른쪽 버튼을 보여 준다
 let headerTimedOut = false;
 setTimeout(() => {
@@ -32,7 +35,7 @@ setTimeout(() => {
   drawHeader();
 }, 3000);
 function drawHeader() {
-  const teacherMode = current.startsWith("/pro");
+  const teacherMode = current.startsWith("/pro") || (teacherCtx && isTeacher() && SHARED.test(current));
   const menu = teacherMode ? TEACHER_MENU : STUDENT_MENU;
   const on = (prefixes) => prefixes.some((p) => (p === "/" ? current === "/" : p.startsWith("=") ? current === p.slice(1) : current === p || current.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
@@ -65,6 +68,8 @@ const router = createRouter(routes, document.getElementById("app"), {
   },
   after: (_route, ctx) => {
     current = ctx.path;
+    if (current.startsWith("/pro")) teacherCtx = true;
+    else if (!SHARED.test(current)) teacherCtx = false;
     drawHeader();
   },
 });
