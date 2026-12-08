@@ -1,24 +1,42 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
-import 'package:lessonnote/app/routes.dart';
+import 'package:lessonnote/core/auth/auth_state.dart';
 import 'package:lessonnote/main.dart';
 
 void main() {
-  testWidgets('홈에서 전문가 찾기 화면으로 간다', (tester) async {
+  // API_BASE_URL 없이 실행하므로 서버를 부르는 화면은 '준비 중'(서버 주소 없음)으로 그려진다.
+  testWidgets('홈: 가짜 데이터 없이 빈 상태를 보여 준다', (tester) async {
     await tester.pumpWidget(const LessonNoteApp());
-    expect(find.text('레슨노트'), findsOneWidget);
-
-    await tester.tap(find.text('전문가 찾기'));
     await tester.pumpAndSettle();
-    expect(find.text('준비 중인 화면이에요.'), findsOneWidget);
-    expect(find.textContaining('GET /experts'), findsOneWidget);
+    expect(find.text('Lesson Note'), findsOneWidget);
+    expect(find.text('준비 중이에요'), findsWidgets);
+    expect(find.text('서버 주소가 아직 설정되지 않았어요.'), findsWidgets);
   });
 
-  testWidgets('모든 경로가 화면을 그린다', (tester) async {
-    for (final entry in Routes.table.entries) {
-      await tester.pumpWidget(MaterialApp(home: Builder(builder: entry.value)));
-      expect(find.byType(Scaffold), findsOneWidget, reason: entry.key);
+  testWidgets('수강생 탭 4개를 오간다', (tester) async {
+    await tester.pumpWidget(const LessonNoteApp());
+    await tester.pumpAndSettle();
+    for (final tab in ['내 코멘트', '일정', '마이', '홈']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
     }
+    await tester.tap(find.text('마이').last);
+    await tester.pumpAndSettle();
+    expect(find.text('카카오로 시작하기'), findsOneWidget);
+  });
+
+  testWidgets('선생님 모드로 바꾸면 하단 메뉴가 5개로 바뀐다', (tester) async {
+    await tester.pumpWidget(const LessonNoteApp());
+    await tester.pumpAndSettle();
+    auth.setUser(const AuthUser(id: 'u1', roles: ['expert']));
+    auth.setTeacherMode(true);
+    await tester.pumpAndSettle();
+    expect(find.text('🎓 선생님 모드'), findsOneWidget);
+    for (final tab in ['요청', '레슨', '정산', '내 정보']) {
+      expect(find.text(tab), findsWidgets);
+    }
+    auth.setUser(null);
+    await tester.pumpAndSettle();
+    expect(find.text('🎓 선생님 모드'), findsNothing);
   });
 }

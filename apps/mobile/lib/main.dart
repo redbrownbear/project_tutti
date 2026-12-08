@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app/routes.dart';
+import 'app/theme.dart';
 
 void main() {
   runApp(const LessonNoteApp());
@@ -13,8 +14,8 @@ class LessonNoteApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: '레슨노트',
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo)),
-      initialRoute: Routes.home,
+      theme: buildTheme(),
+      initialRoute: Routes.shell,
       routes: Routes.table,
     );
   }
