@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { onAuthChange, signOut } from "./shared/api/auth.js";
 
-export const session = { ready: false, user: null, me: null };
+export const session = { ready: false, user: null, me: null, meError: null };
 
 let readyResolve;
 const readyPromise = new Promise((r) => (readyResolve = r));
@@ -13,7 +13,13 @@ export const onSession = (cb) => (listeners.add(cb), () => listeners.delete(cb))
 export const isAdmin = () => !!session.me?.roles?.includes("admin");
 
 export async function refreshMe() {
-  session.me = session.user ? await api.me().catch(() => null) : null;
+  session.meError = null;
+  session.me = session.user
+    ? await api.me().catch((e) => {
+        session.meError = e?.code ?? "error";
+        return null;
+      })
+    : null;
   for (const cb of listeners) cb(session);
 }
 
