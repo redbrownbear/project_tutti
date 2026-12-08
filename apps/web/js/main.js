@@ -36,7 +36,7 @@ function drawHeader() {
     ? html`<a class="hme" href="${teacherMode ? "#/pro/profile" : "#/my"}"><i>${(name || "나")[0]}</i><span>${name ? `${name} 님` : "내 정보"}</span></a>`
     : html`<a class="hlogin" href="#/login">로그인</a>`);
   document.getElementById("hd").innerHTML = String(html`<div class="hd-in">
-    <a class="logo" href="${teacherMode ? "#/pro" : "#/"}">Lesson Note${teacherMode ? html`<small>선생님</small>` : ""}</a>
+    <a class="logo" href="${teacherMode ? "#/pro" : "#/"}">Lesson Link${teacherMode ? html`<small>선생님</small>` : ""}</a>
     <nav class="mn" aria-label="주 메뉴">${menu.map((m) => html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`)}</nav>
     <div class="hr">${right}</div></div>`);
 }

@@ -1,4 +1,4 @@
-/* 레슨노트 관리자 웹 — 디자인은 시안 admin_v5(왼쪽 먹색 메뉴 · 아이보리 바탕 · 금색 강조) */
+/* 레슨링크 관리자 웹 — 디자인은 시안 admin_v5(왼쪽 먹색 메뉴 · 아이보리 바탕 · 금색 강조) */
 :root { --ink: #1a1814; --g: #8a6a1f; --au: #b8923f; --r: #b4553d; --ok: #4f6b3a; --line: #e8e1d1; --line2: #d3c9b3; --bg: #faf7f0; --bg2: #f3efe6; --sub: #5f574a; --mute: #9b917f; --dim: #7a705f; --gS: #f8f1df; --rS: #f8ece7; --okS: #f1f4ea; --side: #12100c;
   --lat: "Bodoni Moda", "Noto Serif KR", Georgia, serif; --serif: "Noto Serif KR", "Nanum Myeongjo", Batang, serif; --sans: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", system-ui, sans-serif; }
 * { box-sizing: border-box; margin: 0; padding: 0; }

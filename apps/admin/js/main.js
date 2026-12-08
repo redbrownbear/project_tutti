@@ -32,7 +32,7 @@ const router = createRouter(routes, document.getElementById("main"), {
   after(route) {
     ttl.textContent = route?.title ?? "";
     tds.textContent = route?.desc ?? "";
-    document.title = `${route?.title ? `${route.title} · ` : ""}Lesson Note admin`;
+    document.title = `${route?.title ? `${route.title} · ` : ""}Lesson Link admin`;
     for (const a of nav.querySelectorAll("a")) a.classList.toggle("on", a.dataset.path === route?.path);
   },
 });

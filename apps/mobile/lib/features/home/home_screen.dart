@@ -23,7 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
       children: [
         Row(children: [
-          const Text('Lesson Note', style: TextStyle(fontFamily: 'serif', fontSize: 21, fontWeight: FontWeight.w600)),
+          const Text('Lesson Link', style: TextStyle(fontFamily: 'serif', fontSize: 21, fontWeight: FontWeight.w600)),
           const Spacer(),
           IconButton(
             icon: const Icon(Icons.notifications_none),

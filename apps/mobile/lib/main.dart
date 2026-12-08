@@ -13,7 +13,7 @@ class LessonNoteApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '레슨노트',
+      title: '레슨링크',
       theme: buildTheme(),
       initialRoute: Routes.shell,
       routes: Routes.table,

@@ -8,7 +8,7 @@ void main() {
   testWidgets('홈: 가짜 데이터 없이 빈 상태를 보여 준다', (tester) async {
     await tester.pumpWidget(const LessonNoteApp());
     await tester.pumpAndSettle();
-    expect(find.text('Lesson Note'), findsOneWidget);
+    expect(find.text('Lesson Link'), findsOneWidget);
     expect(find.text('준비 중이에요'), findsWidgets);
     expect(find.text('서버 주소가 아직 설정되지 않았어요.'), findsWidgets);
   });
