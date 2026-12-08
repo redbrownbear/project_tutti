@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { listExpertReviews } from '../reviews/service.js';
 import { requireUser } from '../auth/middleware.js';
 import {
   createProfile,
@@ -61,5 +62,12 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
     const expert = await getPublicExpert(deps.db, id);
     if (!expert) return fail(c, 404, 'not_found', '찾을 수 없어요.');
     return c.json({ expert });
+  });
+
+  // 공개 리뷰 · 평균 별점 · 받은 코멘트 수
+  app.get('/experts/:id/reviews', async (c) => {
+    const id = idParam(c, '찾을 수 없어요.');
+    if (!(await getPublicExpert(deps.db, id))) return fail(c, 404, 'not_found', '찾을 수 없어요.');
+    return c.json(await listExpertReviews(deps.db, id));
   });
 }

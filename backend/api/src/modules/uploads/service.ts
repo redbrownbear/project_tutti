@@ -225,6 +225,9 @@ export async function mediaAccess(db: SqlExecutor, storage: FileStorage | undefi
                            where m.id in (c.voice_file_id, c.attachment_file_id) and c.deleted_at is null
                              -- 수강생은 피드백이 도착한 뒤에만(작성 중인 임시 저장은 선생님만)
                              and (o.expert_id = $2 or (o.buyer_id = $2 and o.delivered_at is not null)))
+               -- 추가 질문 답변 이미지: 그 주문의 수강생
+               or exists (select 1 from order_questions q join orders o on o.id = q.order_id
+                           where q.answer_file_id = m.id and o.buyer_id = $2)
                -- 코멘트 노트 쪽: 판매 중 노트의 맛보기 쪽, 또는 산 사람
                or exists (select 1 from comment_note_pages p join comment_notes n on n.id = p.note_id
                            where p.file_id = m.id

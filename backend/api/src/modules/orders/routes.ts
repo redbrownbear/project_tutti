@@ -5,6 +5,7 @@ import { encodeCursor } from '../../lib/pagination.js';
 import { requireUser } from '../auth/middleware.js';
 import { saveOrderFeedback } from './feedback.js';
 import { completeLesson, confirmLesson, rejectLesson } from './lessons.js';
+import { answerQuestion, askQuestion, writeReview } from '../reviews/service.js';
 import { ORDER_STATUSES } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
 import {
@@ -41,6 +42,15 @@ const feedbackBody = z
   })
   .strict();
 const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+const reviewBody = z
+  .object({
+    stars: z.number().int().min(1).max(5),
+    tags: z.array(z.string().trim().min(1).max(20)).max(8).default([]),
+    body: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+const questionBody = z.object({ question: z.string().trim().min(1).max(1000) }).strict();
+const answerBody = z.object({ answer: z.string().trim().min(1).max(3000), fileId: z.string().regex(UUID).optional() }).strict();
 
 /** 주문 — 구매자와 그 전문가만 본다. */
 export function registerOrderRoutes(app: App, deps: AppDeps) {
@@ -117,6 +127,23 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
     const { reason } = await readBody(c, reasonBody);
     await rejectLesson(deps.db, c.get('user').id, id, reason);
     return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
+  });
+
+  // 리뷰(수강생, 확정 뒤 한 번) · 추가 질문(수강생, 도착 뒤 기간 안 한 번) · 답변(선생님)
+  app.post('/orders/:id/review', async (c) => {
+    const id = idParam(c, '주문이 없어요.');
+    const body = await readBody(c, reviewBody);
+    return c.json({ review: await writeReview(deps.db, c.get('user').id, id, body) }, 201);
+  });
+  app.post('/orders/:id/question', async (c) => {
+    const id = idParam(c, '주문이 없어요.');
+    const { question } = await readBody(c, questionBody);
+    return c.json({ question: await askQuestion(deps.db, c.get('user').id, id, question) }, 201);
+  });
+  app.post('/orders/:id/question/answer', async (c) => {
+    const id = idParam(c, '주문이 없어요.');
+    const body = await readBody(c, answerBody);
+    return c.json({ question: await answerQuestion(deps.db, c.get('user').id, id, body) });
   });
 
   // 평점 · 한줄평(선생님, 작성 중). 쪽별 필기 이미지는 /submissions/:id/comments(첨부 + 쪽 번호)

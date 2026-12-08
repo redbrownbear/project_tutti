@@ -2,6 +2,8 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { refundOrder } from '../payments/service.js';
+import { getOrderQuestion, getOrderReview } from '../reviews/service.js';
+import type { OrderQuestion, Review } from '../reviews/service.js';
 import type { TossClient } from '../payments/toss.js';
 import { getSetting } from '../../lib/settings.js';
 import type { LessonOptions } from '../services/service.js';
@@ -54,6 +56,9 @@ export type OrderDetail = Order & {
   lesson: LessonBooking | null;
   /** 평점 · 한줄평. 수강생에게는 피드백이 도착한 뒤에만 보인다 */
   feedback: OrderFeedback | null;
+  review: Review | null;
+  /** 추가 질문(코멘트 도착 뒤 한 번) */
+  question: OrderQuestion | null;
   history: { from: OrderStatus | null; to: OrderStatus; at: string; byMe: boolean; reason: string | null }[];
 };
 
@@ -228,6 +233,8 @@ export async function getOrderFor(db: SqlExecutor, userId: string, id: string): 
     myRole: isBuyer ? 'buyer' : 'expert',
     feedback: isBuyer && !order.deliveredAt ? null : await readFeedback(db, id),
     lesson: await readLessonBooking(db, id),
+    review: await getOrderReview(db, id),
+    question: await getOrderQuestion(db, id),
     history: rows.map((h) => ({
       from: h.from_status,
       to: h.to_status,
