@@ -35,7 +35,7 @@ export async function homePage(el, ctx) {
   function drawFilters() {
     const kids = all.filter((c) => c.parentId === sel.gen);
     genEl.innerHTML = String(html`<div class="gseg" role="tablist" aria-label="장르">${genres.map(
-      (g) => html`<button type="button" role="tab" data-gen="${g.id}" class="${g.id === sel.gen ? "on" : ""}" aria-selected="${g.id === sel.gen}">${g.name}</button>`,
+      (g) => html`<button type="button" role="tab" data-gen="${g.id}" class="${g.id === sel.gen ? "on" : ""}" aria-selected="${g.id === sel.gen}">${g.name}${g.isOpen === false ? html` <small class="note">오픈 예정</small>` : ""}</button>`,
     )}</div>
     ${kids.length ? html`<div class="itabs" role="tablist" aria-label="악기"><button type="button" data-inst="" class="${sel.inst ? "" : "on"}">전체</button>${kids.map(
       (k) => html`<button type="button" data-inst="${k.id}" class="${sel.inst === k.id ? "on" : ""}">${k.name}</button>`,
@@ -44,6 +44,11 @@ export async function homePage(el, ctx) {
 
   async function drawList() {
     const categoryId = sel.inst || sel.gen;
+    if (genres.find((g) => g.id === sel.gen)?.isOpen === false) {
+      listEl.onclick = null;
+      listEl.innerHTML = String(state.empty("곧 열리는 분야예요", "지금은 음악 분야부터 선생님을 만날 수 있어요."));
+      return;
+    }
     let experts = [];
     let cursor = null;
     const more = async () => {
