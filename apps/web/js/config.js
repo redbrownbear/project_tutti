@@ -2,11 +2,11 @@
 // Firebase 웹 설정은 공개 값이라 저장소에 둬도 되지만, 서버 비밀 값(서비스 계정 · 결제 시크릿 키)은 절대 넣지 않는다.
 window.APP_CONFIG = {
   firebase: {
-    apiKey: "",
-    authDomain: "",
+    apiKey: "AIzaSyCz7grBN0ASSA0a3FSkU6rvXU2qhyMe9y4",
+    authDomain: "project-masters-dev.firebaseapp.com",
     projectId: "project-masters-dev",
-    appId: "",
-    messagingSenderId: "",
+    appId: "1:280254626815:web:00638bc8919bc96d4f05ca",
+    messagingSenderId: "280254626815",
   },
   apiBaseUrl: "https://lessonnote-api-280254626815.asia-northeast3.run.app",
 };
