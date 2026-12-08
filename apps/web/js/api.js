@@ -21,9 +21,11 @@ export const api = {
   // 카카오 · 네이버 로그인: 공개 client id → 회사 로그인 화면 → 돌아온 code를 서버에 보내 Firebase 커스텀 토큰을 받는다(js/login-flow.js)
   authProviders: () => client.get("/auth/providers", pub),
   socialLogin: (provider, body) => client.post(`/auth/${provider}`, body, pub),
-  updateMe: notReady("내 정보 저장(이름 · 분야 · 목표 · 수준)"), // TODO PATCH /me
-  withdraw: notReady("회원 탈퇴"), // TODO
-  notificationSettings: notReady("알림 설정"), // TODO
+  myProfile: () => client.get("/me"),
+  updateMe: (body) => client.patch("/me", body),
+  withdraw: (reason) => client.delete("/me", { body: reason ? { reason } : {} }),
+  notificationSettings: () => client.get("/me/notification-settings"),
+  updateNotificationSettings: (body) => client.put("/me/notification-settings", body),
 
   // 분야 · 선생님
   categories: () => client.get("/categories", pub),
@@ -35,8 +37,9 @@ export const api = {
   expertMedia: notReady("선생님 소개 영상"), // TODO
   expertReviews: notReady("선생님 리뷰 · 평점"), // TODO
   schools: notReady("학교 목록"), // TODO
-  favorites: notReady("찜한 선생님"), // TODO
-  toggleFavorite: notReady("찜하기"), // TODO
+  favorites: () => client.get("/me/favorites"),
+  favoriteIds: () => client.get("/me/favorites/ids"),
+  setFavorite: (expertId, on) => (on ? client.put(`/me/favorites/${expertId}`) : client.delete(`/me/favorites/${expertId}`)),
   notifyOpen: notReady("오픈 알림 신청"), // TODO
 
   // 주문(크리틱)
@@ -47,10 +50,10 @@ export const api = {
   completeOrder: (id) => client.post(`/orders/${id}/complete`, {}),
   startReview: (id) => client.post(`/orders/${id}/review/start`, {}),
   finishReview: (id) => client.post(`/orders/${id}/review/finish`, {}),
-  requestFix: notReady("선생님의 자료 보완 요청"), // TODO
+  requestFix: (id, reason) => client.post(`/orders/${id}/revision-request`, { reason }),
   askFollowUp: notReady("추가 질문"), // TODO
   review: notReady("리뷰 쓰기"), // TODO
-  reportFeedback: notReady("코멘트 문제 신고"), // TODO
+  reportFeedback: (id, reason) => client.post(`/orders/${id}/report-issue`, { reason }),
 
   // 파일 · 제출 · 피드백
   presignUpload: (body) => client.post("/uploads/presign", body),
@@ -63,7 +66,8 @@ export const api = {
   addComment: (submissionId, body) => client.post(`/submissions/${submissionId}/comments`, body),
   deleteComment: (id) => client.delete(`/comments/${id}`),
   feedbackPages: notReady("필기한 악보 이미지 · 평점 · 한줄평"), // TODO
-  myFiles: notReady("내 파일 관리"), // TODO
+  myFiles: () => client.get("/me/files"),
+  deleteMyFile: (id) => client.delete(`/me/files/${id}`),
 
   // 선생님 모드
   myExpertProfile: () => client.get("/experts/profile"),
@@ -81,13 +85,15 @@ export const api = {
   lessons: notReady("1:1 레슨"), // TODO
   notes: notReady("코멘트 노트"), // TODO
   pay: notReady("결제(토스페이먼츠)"), // TODO — 결제는 다른 작업에서
-  payments: notReady("결제 내역"), // TODO
+  payments: (query) => client.get("/me/payments", { query }),
 
   // 기타
-  notifications: notReady("알림함"), // TODO
+  notifications: (query) => client.get("/me/notifications", { query }),
+  readNotifications: (ids) => client.post("/me/notifications/read", ids ? { ids } : {}),
   schedules: notReady("일정"), // TODO
   coupons: notReady("쿠폰함"), // TODO
-  faqs: notReady("자주 묻는 질문"), // TODO
-  inquiries: notReady("1:1 문의"), // TODO
-  report: notReady("신고"), // TODO
+  faqs: () => client.get("/faqs", pub),
+  inquiries: () => client.get("/me/inquiries"),
+  createInquiry: (body) => client.post("/me/inquiries", body),
+  report: (body) => client.post("/reports", body),
 };

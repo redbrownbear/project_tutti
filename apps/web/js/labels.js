@@ -7,6 +7,9 @@ export const ORDER_STATUS = {
   waiting_submission: ["자료 올리기 전", "자료 기다리는 중", "y"],
   submitted: ["접수 완료", "새 요청", "k"],
   in_review: ["선생님 작성 중", "작성 중", "y"],
+  revision_requested: ["자료 보완 요청", "보완 기다리는 중", "r"],
+  awaiting_confirmation: ["레슨 확정 대기", "예약 요청", "y"],
+  scheduled: ["레슨 예정", "레슨 예정", "k"],
   feedback_completed: ["코멘트 도착", "전달 완료", "g"],
   completed: ["확정 완료", "확정 완료", "g"],
   cancelled: ["취소", "취소", "m"],
@@ -28,7 +31,7 @@ export const ORDER_STEPS = [
   ["확정", ["completed"]],
 ];
 
-export const ACTIVE = ["pending_payment", "paid", "waiting_submission", "submitted", "in_review"];
+export const ACTIVE = ["awaiting_confirmation", "pending_payment", "paid", "waiting_submission", "submitted", "in_review", "revision_requested", "scheduled", "refund_requested"];
 export const DONE = ["feedback_completed", "completed"];
 
 export const MEDIA_TYPE = { audio: "녹음", video: "영상", image: "이미지", document: "문서 · 악보", other: "기타" };

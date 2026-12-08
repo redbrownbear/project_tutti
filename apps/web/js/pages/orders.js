@@ -129,11 +129,29 @@ export async function orderPage(el, { params }) {
         toast("확정했어요");
         reload();
       },
-      fix: () => api.requestFix(o.id),
+      fix: async () => {
+        const v = await confirmDialog({ title: "자료 보완 요청", body: "수강생이 다시 올릴 때까지 마감이 멈춰요.", fields: [{ key: "reason", label: "무엇을 보완하면 될까요?", type: "textarea", required: true }], ok: "요청하기" });
+        if (!v) return;
+        await api.requestFix(o.id, v.reason.trim());
+        toast("보완을 요청했어요");
+        reload();
+      },
       ask: () => api.askFollowUp(o.id),
       review: () => api.review(o.id),
-      issue: () => api.reportFeedback(o.id),
-      refund: () => api.inquiries(o.id),
+      issue: async () => {
+        const v = await confirmDialog({ title: "코멘트에 문제가 있어요", body: "운영팀이 확인하는 동안 자동 확정이 멈춰요.", fields: [{ key: "reason", label: "어떤 문제인가요?", type: "textarea", required: true }], ok: "알리기", danger: true });
+        if (!v) return;
+        await api.reportFeedback(o.id, v.reason.trim());
+        toast("운영팀에 알렸어요");
+        reload();
+      },
+      refund: async () => {
+        const v = await confirmDialog({ title: "취소하고 환불받기", body: `선생님이 작성을 시작하기 전이라 ${won(o.amountKrw)} 전액 환불돼요.`, fields: [{ key: "reason", label: "취소 사유(선택)", type: "textarea" }], ok: "취소 · 환불", danger: true });
+        if (!v) return;
+        await api.cancelOrder(o.id, v.reason || undefined);
+        toast("취소했어요. 환불은 카드사에 따라 며칠 걸릴 수 있어요");
+        reload();
+      },
     }[b.dataset.act];
     busy(b, run);
   });
@@ -153,7 +171,7 @@ function actions(o, subs) {
     case "waiting_submission":
       return html`<a class="b dk w" href="#/orders/${o.id}/submit">자료 올리기</a>`;
     case "submitted":
-      return html`<p class="note">선생님이 작성을 시작하기 전이에요. 취소 · 환불은 고객센터로 문의해 주세요.</p><button type="button" class="b w" data-act="refund">취소 · 환불 문의</button>`;
+      return html`<p class="note">선생님이 작성을 시작하기 전이라 전액 환불로 취소할 수 있어요.</p><button type="button" class="b w" data-act="refund">취소하고 환불받기</button>`;
     case "in_review":
       return html`<p class="note">선생님이 작성하고 있어요. 도착하면 알림으로 알려 드려요.</p>`;
     case "feedback_completed":

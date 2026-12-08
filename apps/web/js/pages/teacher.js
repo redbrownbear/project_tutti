@@ -1,7 +1,8 @@
 // 선생님 프로필 — 공개 프로필 · 판매 중인 상품. 소개 영상 · 학력 · 리뷰 · 레슨은 서버 준비 전이라 '준비 중'.
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
-import { busy, html, state, view, won } from "../shared/ui.js";
+import { session, whenReady } from "../session.js";
+import { busy, confirmDialog, html, state, toast, view, won } from "../shared/ui.js";
 
 export async function teacherPage(el, { params }) {
   const data = await view(
@@ -31,6 +32,7 @@ export async function teacherPage(el, { params }) {
           : state.empty("지금 판매 중인 상품이 없어요")}
         <div class="prod"><div class="pt"><span>1:1 레슨</span></div><div id="lesson"></div></div>
         <button type="button" class="b w" id="fav">찜하기</button>
+        <p style="text-align:right;margin-top:10px"><button type="button" class="lnk" id="rep" style="background:none;border:0;font-size:13px;color:var(--mute)">신고하기</button></p>
       </aside></div></div>`;
     },
   );
@@ -40,5 +42,37 @@ export async function teacherPage(el, { params }) {
   view(el.querySelector("#creds"), () => api.expertFilters(params.id), () => null);
   view(el.querySelector("#reviews"), () => api.expertReviews(params.id), () => null);
   view(el.querySelector("#lesson"), () => api.lessons(params.id), () => null);
-  el.querySelector("#fav").addEventListener("click", (e) => busy(e.currentTarget, () => api.toggleFavorite(params.id)));
+  // 찜: 로그인했으면 지금 상태를 받아 버튼에 보여 주고, 누르면 바꾼다
+  const favBtn = el.querySelector("#fav");
+  let fav = false;
+  const drawFav = () => (favBtn.textContent = fav ? "♥ 찜한 선생님" : "찜하기");
+  await whenReady();
+  if (session.user) api.favoriteIds().then(({ ids }) => ((fav = ids.includes(params.id)), drawFav())).catch(() => {});
+  favBtn.addEventListener("click", (e) => {
+    if (!session.user) return void (location.hash = `#/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
+    busy(e.currentTarget, async () => {
+      await api.setFavorite(params.id, !fav);
+      fav = !fav;
+      drawFav();
+      toast(fav ? "찜했어요. 마이 → 찜한 선생님에서 볼 수 있어요" : "찜을 해제했어요");
+    });
+  });
+  el.querySelector("#rep").addEventListener("click", async (e) => {
+    if (!session.user) return void (location.hash = `#/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
+    const v = await confirmDialog({
+      title: "선생님 신고",
+      body: "운영팀이 확인하고 처리해요. 신고한 사람은 선생님에게 알려지지 않아요.",
+      fields: [
+        { key: "reason", label: "이유", type: "select", options: [["허위 경력", "허위 경력"], ["부적절한 소개 · 영상", "부적절한 소개 · 영상"], ["외부 거래 유도", "외부 거래 유도"], ["기타", "기타"]], value: "허위 경력" },
+        { key: "detail", label: "자세히(선택)", type: "textarea" },
+      ],
+      ok: "신고하기",
+      danger: true,
+    });
+    if (!v) return;
+    busy(e.currentTarget, async () => {
+      await api.report({ targetType: "expert", targetId: params.id, reason: v.reason, ...(v.detail?.trim() ? { detail: v.detail.trim() } : {}) });
+      toast("신고를 접수했어요");
+    });
+  });
 }
