@@ -22,6 +22,7 @@ export const api = {
   experts: (status = "pending") => client.get("/admin/experts", { query: { status } }),
   approveExpert: (id, note) => client.post(`/admin/experts/${id}/approve`, note ? { note } : {}),
   rejectExpert: (id, reason) => client.post(`/admin/experts/${id}/reject`, { reason }),
+  revokeExpert: (id, reason) => client.post(`/admin/experts/${id}/revoke`, { reason }),
   expertDocuments: (status = "pending", expertId) => client.get("/admin/expert-documents", { query: expertId ? { status, expertId } : { status } }),
   expertDocumentFile: (id) => client.get(`/admin/expert-documents/${id}/file`),
   verifyDocument: (id) => client.post(`/admin/expert-documents/${id}/verify`, {}),

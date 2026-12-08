@@ -63,7 +63,8 @@ function openPanel(x, redraw) {
       ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="note">${x.reviewNote}</div></div>` : ""}
       <div class="sec"><h4>인증 서류 · 소개 영상</h4><div id="pdocs"></div></div>
     </div>
-    ${pending ? html`<div class="pf"><span class="sp"></span><button type="button" class="btn d" id="rej">반려</button><button type="button" class="btn p" id="ok">승인</button></div>` : raw("")}`);
+    ${pending ? html`<div class="pf"><span class="sp"></span><button type="button" class="btn d" id="rej">반려</button><button type="button" class="btn p" id="ok">승인</button></div>`
+      : x.status === "approved" || x.status === "suspended" ? html`<div class="pf"><span class="sp"></span><button type="button" class="btn d" id="revoke">선생님 자격 해제</button></div>` : raw("")}`);
   p.classList.add("on");
   view(
     p.querySelector("#pdocs"),
@@ -94,6 +95,22 @@ function openPanel(x, redraw) {
     await busy(e.target, async () => {
       await api.rejectExpert(x.id, v.reason.trim());
       toast("반려했어요");
+      p.classList.remove("on");
+      redraw();
+    });
+  });
+  p.querySelector("#revoke")?.addEventListener("click", async (e) => {
+    const v = await confirmDialog({
+      title: `${x.displayName || "이 선생님"} 자격 해제`,
+      body: "학생(일반 회원)으로 돌아가요. 판매 중인 상품 · 코멘트 노트는 일시 중지되고, 본인이 다시 심사를 신청할 수 있어요. 진행 중인 주문이 있으면 해제할 수 없어요. 사유는 본인에게 보여요.",
+      fields: [{ key: "reason", label: "해제 사유", type: "textarea", required: true }],
+      ok: "해제",
+      danger: true,
+    });
+    if (!v) return;
+    await busy(e.target, async () => {
+      await api.revokeExpert(x.id, v.reason.trim());
+      toast("선생님 자격을 해제했어요");
       p.classList.remove("on");
       redraw();
     });
