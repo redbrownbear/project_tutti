@@ -6,8 +6,9 @@
   "targets": {
     "project-masters-dev": {
       "hosting": {
-        "web": ["project-masters-dev"],
-        "admin": ["project-masters-dev-admin"]
+        "web": [
+          "project-masters-dev"
+        ]
       }
     }
   }

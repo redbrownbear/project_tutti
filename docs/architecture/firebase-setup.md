@@ -28,8 +28,10 @@ Firebase 프로젝트는 곧 하나의 Google Cloud 프로젝트다. Cloud Run, 
 - [ ] FCM API (V1) 사용, 서버 발송은 서비스 계정
 
 ## 5. Hosting
-- [ ] 사이트 2개 만들기 — `firebase.json` hosting 배열(target `web` → apps/web, `admin` → apps/admin)과 `.firebaserc` 연결은 저장소에 있다. 사이트 이름은 가안(`project-masters-dev` 기본 사이트 · `project-masters-dev-admin`)이라 실제로 만든 이름으로 `.firebaserc`를 고친다
-- 로컬 확인: `firebase emulators:start --only hosting` / 배포: `firebase deploy --only hosting:web` · `hosting:admin`
+- [x] 사이트 1개(`project-masters-dev`, 정식 도메인 lesson-link.co). 관리자는 따로 사이트를 두지 않고 같은 사이트의 `/admin` 경로로 연다(예: https://lesson-link.co/admin)
+- 배포 폴더는 `dist/hosting`(저장소에 넣지 않음): `node scripts/build-hosting.mjs`가 apps/web을 그대로, apps/admin을 `/admin` 아래로 복사한다. `firebase deploy`의 predeploy가 자동으로 부른다
+- `/admin` 아래에는 X-Frame-Options DENY · noindex 헤더가 붙는다. 같은 도메인이라 Firebase 로그인 상태를 웹과 함께 쓴다(관리자 권한은 서버 user_roles가 정함)
+- 로컬 확인: `node scripts/build-hosting.mjs` 후 `firebase emulators:start --only hosting` / 배포: `firebase deploy --only hosting:web --project project-masters-dev`
 
 ## 6. 사용하지 않는 것
 - Firestore, Realtime Database 미사용 (만들었다면 규칙 전부 거부)
