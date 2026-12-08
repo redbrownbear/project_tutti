@@ -1,30 +1,24 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:lessonnote/app/routes.dart';
 import 'package:lessonnote/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('홈에서 전문가 찾기 화면으로 간다', (tester) async {
+    await tester.pumpWidget(const LessonNoteApp());
+    expect(find.text('레슨노트'), findsOneWidget);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.tap(find.text('전문가 찾기'));
+    await tester.pumpAndSettle();
+    expect(find.text('준비 중인 화면이에요.'), findsOneWidget);
+    expect(find.textContaining('GET /experts'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('모든 경로가 화면을 그린다', (tester) async {
+    for (final entry in Routes.table.entries) {
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: entry.value)));
+      expect(find.byType(Scaffold), findsOneWidget, reason: entry.key);
+    }
   });
 }

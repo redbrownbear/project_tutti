@@ -30,3 +30,20 @@ main {
   padding: 20px;
   color: var(--sub);
 }
+.nav {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.nav a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.muted {
+  color: var(--sub);
+  font-size: 13px;
+}
