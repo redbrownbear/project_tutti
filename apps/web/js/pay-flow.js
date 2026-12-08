@@ -49,7 +49,7 @@ export async function finishPayment() {
   try {
     await api.confirmPayment({ paymentKey: q.get("paymentKey") ?? "", orderId: q.get("orderId") ?? "", amount: Number(q.get("amount")) });
     go();
-    return "결제가 완료됐어요. 이제 자료를 올려 주세요.";
+    return "결제가 완료됐어요.";
   } catch (err) {
     go();
     return err?.message ?? "결제 확인에 실패했어요. 고객센터로 문의해 주세요.";
