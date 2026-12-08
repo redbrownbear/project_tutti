@@ -7,6 +7,7 @@ import { registerAdminRoutes } from './modules/admin/routes.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
 import { registerCategoryRoutes } from './modules/categories/routes.js';
 import { registerCommentRoutes } from './modules/comments/routes.js';
+import { registerCredentialRoutes, registerPublicCredentialRoutes } from './modules/experts/credentialRoutes.js';
 import { registerExpertProfileRoutes, registerPublicExpertRoutes } from './modules/experts/routes.js';
 import { registerJobRoutes } from './modules/jobs/routes.js';
 import { registerMeRoutes } from './modules/me/routes.js';
@@ -59,6 +60,8 @@ export function createApp(deps: AppDeps) {
   registerAuthRoutes(app, deps);
   registerCategoryRoutes(app, deps);
   registerExpertProfileRoutes(app, deps);
+  registerCredentialRoutes(app, deps);
+  registerPublicCredentialRoutes(app, deps);
   registerServiceRoutes(app, deps);
   registerPublicExpertRoutes(app, deps);
   registerOrderRoutes(app, deps);

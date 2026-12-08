@@ -11,7 +11,9 @@ import {
   listPublicExperts,
   submitProfile,
   updateProfile,
+  EXPERT_SORTS,
 } from './service.js';
+import type { ExpertFilters } from './service.js';
 
 const profileBody = z
   .object({
@@ -63,6 +65,37 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
   });
 }
 
+const filtersQuery = z
+  .object({
+    q: z.string().trim().min(1).max(30).optional(),
+    schoolId: z.string().regex(UUID).optional(),
+    relation: z.enum(['alumni', 'teaching']).optional(),
+    gender: z.enum(['female', 'male']).optional(),
+    ageBand: z.coerce.number().int().min(10).max(90).multipleOf(10).optional(),
+    professor: z.enum(['1']).optional(),
+    verified: z.enum(['1']).optional(),
+    sort: z.enum(EXPERT_SORTS).optional(),
+  })
+  .strict();
+function filtersFrom(get: (k: string) => string | undefined): ExpertFilters {
+  const raw = Object.fromEntries(
+    ['q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort'].map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined),
+  );
+  const r = filtersQuery.safeParse(raw);
+  if (!r.success) throw new BadRequest('검색 조건이 올바르지 않아요.');
+  const f = r.data;
+  return {
+    q: f.q,
+    schoolId: f.schoolId,
+    relation: f.relation,
+    gender: f.gender,
+    ageBand: f.ageBand,
+    professorOnly: f.professor === '1',
+    verifiedOnly: f.verified === '1',
+    sort: f.sort,
+  };
+}
+
 /** 공개 전문가 목록 · 상세 — 승인된 전문가만, 로그인 없이 볼 수 있다. */
 export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
   app.get('/experts', async (c) => {
@@ -70,7 +103,7 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
     if (categoryId !== undefined && !UUID.test(categoryId)) throw new BadRequest('categoryId가 올바르지 않아요.');
     const limit = parseLimit(c.req.query('limit'));
     const cursor = parseCursor(c.req.query('cursor'));
-    return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor }));
+    return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor, ...filtersFrom((k) => c.req.query(k)) }));
   });
 
   app.get('/experts/:id', async (c) => {

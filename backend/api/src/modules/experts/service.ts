@@ -16,6 +16,8 @@ export type OwnExpertProfile = {
   status: ExpertStatus;
   reviewNote: string | null;
   categories: CategoryRef[];
+  /** 관리자가 확인한 경력 서류가 하나 이상 있음('경력 확인됨') */
+  verified: boolean;
 };
 
 export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote'>;
@@ -37,6 +39,7 @@ type ProfileRow = {
   review_note: string | null;
   categories: CategoryRef[] | null;
   created_key: string;
+  verified: boolean;
 };
 
 const PROFILE_SELECT = `
@@ -48,7 +51,8 @@ const PROFILE_SELECT = `
              join categories c on c.id = ec.category_id
              left join categories pc on pc.id = c.parent_id
             where ec.expert_id = p.user_id
-         ), '[]') as categories
+         ), '[]') as categories,
+         exists (select 1 from expert_documents d where d.expert_id = p.user_id and d.status = 'verified') as verified
     from expert_profiles p
     join users u on u.id = p.user_id`;
 
@@ -61,6 +65,7 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
     status: r.status,
     reviewNote: r.review_note,
     categories: r.categories ?? [],
+    verified: r.verified,
   };
 }
 
@@ -168,6 +173,25 @@ export async function submitProfile(db: Db, userId: string): Promise<OwnExpertPr
 
 const PUBLIC_WHERE = `p.status = 'approved' and u.status = 'active'`;
 
+export const EXPERT_SORTS = ['recent', 'rating', 'reviews', 'comments', 'price'] as const;
+export type ExpertFilters = {
+  q?: string | undefined;
+  schoolId?: string | undefined;
+  relation?: 'alumni' | 'teaching' | undefined;
+  gender?: 'female' | 'male' | undefined;
+  ageBand?: number | undefined;
+  professorOnly?: boolean | undefined;
+  verifiedOnly?: boolean | undefined;
+  sort?: (typeof EXPERT_SORTS)[number] | undefined;
+};
+/** 사용자가 고른 정렬(평점 · 리뷰 수 · 받은 코멘트 수 · 낮은 가격). 기본은 최신 등록 순 */
+const SORTS: Record<Exclude<(typeof EXPERT_SORTS)[number], 'recent'>, string> = {
+  rating: `(select avg(r.stars) from reviews r where r.expert_id = p.user_id and not r.is_hidden) desc nulls last`,
+  reviews: `(select count(*) from reviews r where r.expert_id = p.user_id and not r.is_hidden) desc`,
+  comments: `(select count(*) from orders o where o.expert_id = p.user_id and o.status in ('feedback_completed', 'completed')) desc`,
+  price: `(select min(s.price_krw) from expert_services s where s.expert_id = p.user_id and s.status = 'active' and s.kind = 'crit') asc nulls last`,
+};
+
 export async function getPublicExpert(db: SqlExecutor, id: string): Promise<PublicExpert | null> {
   const row = (await db.query<ProfileRow>(`${PROFILE_SELECT} where p.user_id = $1 and ${PUBLIC_WHERE}`, [id]))
     .rows[0];
@@ -180,24 +204,40 @@ export async function getPublicExpert(db: SqlExecutor, id: string): Promise<Publ
  */
 export async function listPublicExperts(
   db: SqlExecutor,
-  opts: { categoryId?: string | undefined; limit: number; cursor?: Cursor | undefined },
+  opts: { categoryId?: string | undefined; limit: number; cursor?: Cursor | undefined } & ExpertFilters,
 ): Promise<{ experts: PublicExpert[]; nextCursor: string | null }> {
   const params: unknown[] = [opts.limit + 1];
   const where = [PUBLIC_WHERE];
+  const add = (v: unknown) => (params.push(v), `$${params.length}`);
+  if (opts.q) where.push(`u.display_name ilike ${add(`%${opts.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`)}`);
+  if (opts.schoolId) {
+    where.push(`exists (select 1 from expert_schools es where es.expert_id = p.user_id and es.school_id = ${add(opts.schoolId)}${
+      opts.relation ? ` and es.relation = ${add(opts.relation)}` : ''
+    })`);
+  }
+  if (opts.gender) where.push(`p.gender = ${add(opts.gender)}`);
+  if (opts.ageBand) {
+    // 나이대(20 = 20대): 올해 기준 출생연도 범위
+    const y = new Date().getFullYear();
+    where.push(`p.birth_year between ${add(y - opts.ageBand - 9)} and ${add(y - opts.ageBand)}`);
+  }
+  if (opts.professorOnly) where.push(`p.professor_type is not null`);
+  if (opts.verifiedOnly) where.push(`exists (select 1 from expert_documents d where d.expert_id = p.user_id and d.status = 'verified')`);
   if (opts.categoryId) {
     params.push(opts.categoryId);
     where.push(`exists (
       select 1 from expert_categories ec join categories c on c.id = ec.category_id
        where ec.expert_id = p.user_id and (c.id = $${params.length} or c.parent_id = $${params.length}))`);
   }
-  if (opts.cursor) {
+  const sorted = opts.sort && opts.sort !== 'recent';
+  if (opts.cursor && !sorted) {
     params.push(opts.cursor.createdAt, opts.cursor.id);
     where.push(`(p.created_at, p.user_id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
   }
-  const { rows } = await db.query<ProfileRow>(
-    `${PROFILE_SELECT} where ${where.join(' and ')} order by p.created_at desc, p.user_id desc limit $1`,
-    params,
-  );
+  const order = sorted ? `${SORTS[opts.sort as keyof typeof SORTS]}, p.created_at desc, p.user_id desc` : 'p.created_at desc, p.user_id desc';
+  const { rows } = await db.query<ProfileRow>(`${PROFILE_SELECT} where ${where.join(' and ')} order by ${order} limit $1`, params);
+  // 정렬을 바꾼 목록은 한 쪽만(더 보기 없음)
+  if (sorted) return { experts: rows.slice(0, opts.limit).map(toPublic), nextCursor: null };
   const page = rows.slice(0, opts.limit);
   const last = page[page.length - 1];
   const nextCursor =

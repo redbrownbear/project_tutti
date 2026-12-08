@@ -8,7 +8,7 @@ export const FILE_TYPES = ['audio', 'video', 'image', 'document', 'other'] as co
 export type FileType = (typeof FILE_TYPES)[number];
 
 /** 지금 받는 파일 용도. 증빙 · 프로필 사진은 그 화면을 만들 때 더한다. */
-export const UPLOAD_PURPOSES = ['submission', 'voice_feedback', 'feedback_page', 'note_page'] as const;
+export const UPLOAD_PURPOSES = ['submission', 'voice_feedback', 'feedback_page', 'note_page', 'verification'] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
 /** 파일 유형별 상한(app_settings `upload_limits`). 값은 정책이 정해지면 운영 설정으로 넣는다(기획서 19장 9번). */
@@ -95,6 +95,7 @@ function classify(
     if (!limit.extensions.map((e) => e.toLowerCase()).includes(ext)) continue;
     if (purpose === 'voice_feedback' && fileType !== 'audio') break;
     if ((purpose === 'feedback_page' || purpose === 'note_page') && fileType !== 'image') break;
+    if (purpose === 'verification' && fileType !== 'image' && fileType !== 'document') break;
     return { fileType, limit };
   }
   throw new ApiError(400, 'upload.unsupported_type', '올릴 수 없는 파일 형식이에요.');
@@ -110,7 +111,9 @@ async function retentionDays(db: SqlExecutor, purpose: string): Promise<number |
         ? 'feedback_page_retention_days'
         : purpose === 'note_page'
           ? 'note_page_retention_days' // 판매 중인 노트는 지우면 안 된다 — 값을 두지 않는다
-          : 'file_retention_days';
+          : purpose === 'verification'
+            ? 'verification_retention_days' // 경력 서류 보관 기간은 미정 — 정해지기 전에는 만료하지 않는다
+            : 'file_retention_days';
   const days = await getSetting<number>(db, key);
   return typeof days === 'number' && days > 0 ? days : null;
 }
