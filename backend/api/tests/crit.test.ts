@@ -39,7 +39,20 @@ describe('크리틱 주문 흐름', () => {
   /** 시간이 흐른 것처럼 주문의 시각 칸을 당긴다 */
   const ago = (id: string, col: string, sql: string) => w.db.query(`update orders set ${col} = ${sql} where id = $1`, [id]);
 
+  const clearSetting = (key: string) => w.db.query('delete from app_settings where key = $1', [key]);
+
+  it('dev 임시값(마감 120시간 · 자동 확정 7일)이 들어 있다', async () => {
+    const rows = await w.db.query<any>(
+      `select key, value from app_settings where key in ('order_feedback_deadline_hours', 'order_auto_confirm_days') order by key`,
+    );
+    expect(rows.rows).toEqual([
+      { key: 'order_auto_confirm_days', value: 7 },
+      { key: 'order_feedback_deadline_hours', value: 120 },
+    ]);
+  });
+
   it('접수하면 정책 시간만큼 마감이 잡힌다(정책값 없으면 마감 없음)', async () => {
+    await clearSetting('order_feedback_deadline_hours');
     const a = await paidOrder();
     await submit(a);
     expect((await order(a)).dueAt).toBeNull();
@@ -162,6 +175,7 @@ describe('크리틱 주문 흐름', () => {
   });
 
   it('예약 작업: 정책 기간이 지나면 자동 확정, 문제 신고가 있으면 멈춤, 정책값 없으면 안 함', async () => {
+    await clearSetting('order_auto_confirm_days');
     const a = await delivered();
     const b = await delivered();
     await ago(a, 'delivered_at', `now() - interval '8 days'`);

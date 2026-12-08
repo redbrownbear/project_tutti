@@ -84,9 +84,13 @@ describe('migrations', () => {
 });
 
 describe('0001_init schema', () => {
-  it('seeds file_retention_days = 7 and no undecided policy values', async () => {
-    const { rows } = await db.query<{ key: string; value: unknown }>('select key, value from app_settings');
-    expect(rows).toEqual([{ key: 'file_retention_days', value: 7 }]);
+  it('seeds only approved policy values (file retention 7, crit temp values) and no fee policy', async () => {
+    const { rows } = await db.query<{ key: string; value: unknown }>('select key, value from app_settings order by key');
+    expect(rows).toEqual([
+      { key: 'file_retention_days', value: 7 },
+      { key: 'order_auto_confirm_days', value: 7 },
+      { key: 'order_feedback_deadline_hours', value: 120 },
+    ]);
     const fee = await one<{ n: number }>('select count(*)::int as n from fee_policies');
     expect(fee.n).toBe(0);
   });
