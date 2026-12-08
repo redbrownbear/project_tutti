@@ -244,6 +244,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .ft0 h5 { color: #f3ead6; font-size: 13px; margin-bottom: 10px; }
 .ft0 a { display: block; color: #a99f8b; text-decoration: none; margin-bottom: 6px; }
 .ft0 .logo { color: #f3ead6; }
+.ft0 .ftbiz { display: block; padding-top: 20px; padding-bottom: 32px; border-top: 1px solid #ffffff1f; font-size: 12px; line-height: 1.9; }
+.ftbiz p span { display: inline-block; margin-right: 14px; }
+.ftbiz em { font-style: normal; color: #7d7464; margin-right: 4px; }
+.ft0 .ftbiz a { display: inline; color: #cfc3a8; text-decoration: underline; text-underline-offset: 3px; margin: 0; }
+.ftbiz .cp { margin-top: 8px; color: #7d7464; }
 
 /* 창 · 알림 */
 .dialog-ov { position: fixed; inset: 0; background: #14120f88; display: grid; place-items: center; z-index: 60; padding: 20px; }

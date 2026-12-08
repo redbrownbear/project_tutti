@@ -11,4 +11,16 @@ window.APP_CONFIG = {
     vapidKey: "BNGzbmVUKqdC4VuRDmXztEgYpt4GPvx9_NM7tSrrPHfhaC6V_ZAVoj9nxvYbP_9D1ftmqmEo7lia5RobWuPH8Bo",
   },
   apiBaseUrl: "https://lessonnote-api-280254626815.asia-northeast3.run.app",
+  // 푸터 사업자 정보(전자상거래법 표시 사항). 빈 값은 화면에 나오지 않는다
+  business: {
+    name: "", // 상호
+    ceo: "", // 대표자
+    bizNo: "", // 사업자등록번호(000-00-00000)
+    mailOrderNo: "", // 통신판매업 신고번호
+    address: "", // 사업장 주소
+    phone: "", // 고객센터 전화
+    email: "", // 고객센터 이메일
+    privacyOfficer: "", // 개인정보 보호책임자
+    hosting: "Google Cloud", // 호스팅 서비스 제공자
+  },
 };

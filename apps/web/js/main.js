@@ -66,6 +66,27 @@ const router = createRouter(routes, document.getElementById("app"), {
   },
 });
 
+// 푸터 사업자 정보 — 값은 js/config.js의 business에서. 빈 칸은 빼고 보여 준다
+function drawFooter() {
+  const b = window.APP_CONFIG?.business ?? {};
+  const items = [
+    ["상호", b.name],
+    ["대표", b.ceo],
+    ["사업자등록번호", b.bizNo],
+    ["통신판매업 신고번호", b.mailOrderNo],
+    ["주소", b.address],
+    ["고객센터", b.phone],
+    ["이메일", b.email],
+    ["개인정보 보호책임자", b.privacyOfficer],
+    ["호스팅 서비스 제공", b.hosting],
+  ].filter((x) => x[1]);
+  const digits = String(b.bizNo ?? "").replace(/\D/g, "");
+  document.getElementById("ftbiz").innerHTML = String(html`<p>${items.map((x) => html`<span><em>${x[0]}</em> ${x[1]}</span>`)}${
+    digits.length === 10 ? html`<a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${digits}" target="_blank" rel="noopener">사업자정보 확인</a>` : ""
+  }</p><p class="cp">© ${new Date().getFullYear()} ${b.name || "Lesson Link"}. All rights reserved.</p>`);
+}
+drawFooter();
+
 onSession(drawHeader);
 whenReady().then(drawHeader);
 drawHeader();
