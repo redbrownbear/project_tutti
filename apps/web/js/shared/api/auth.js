@@ -15,7 +15,10 @@ export function getFirebaseAuth(config = globalThis.window?.APP_CONFIG?.firebase
       import(`${FIREBASE_SDK}/firebase-app.js`),
       import(`${FIREBASE_SDK}/firebase-auth.js`),
     ]);
-    currentAuth = getAuth(initializeApp(config));
+    // 관리자 웹은 사용자 웹과 같은 도메인(/admin)이라, 같은 Firebase 앱 이름을 쓰면 로그인 상태를 함께 쓴다
+    // (한쪽에서 로그인 · 로그아웃하면 다른 쪽도 바뀜). APP_CONFIG.firebaseAppName으로 저장 칸을 나눈다
+    const name = globalThis.window?.APP_CONFIG?.firebaseAppName;
+    currentAuth = getAuth(name ? initializeApp(config, name) : initializeApp(config));
     return currentAuth;
   })();
   return authPromise;
