@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 
-const KIND = { crit: "크리틱", lesson: "1:1 레슨", note: "코멘트 노트" };
+const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노트" };
 // 숫자 하나가 아닌 값의 입력 칸
 const OBJ = {
   feedback_rating: [["max", "최고 점수"], ["step", "단위"]],
@@ -65,7 +65,7 @@ export async function policiesPage(el) {
       title: "수수료 추가",
       body: "같은 상품의 지금 수수료는 끝나고 이 값으로 바뀌어요.",
       fields: [
-        { key: "productType", label: "상품", type: "select", value: "crit", options: [["crit", "크리틱"], ["lesson", "1:1 레슨"], ["note", "코멘트 노트"], ["", "전체(기본)"]] },
+        { key: "productType", label: "상품", type: "select", value: "crit", options: [["crit", "코멘트"], ["lesson", "1:1 레슨"], ["note", "코멘트 노트"], ["", "전체(기본)"]] },
         { key: "fixedKrw", label: "고정 금액(원)", type: "number", value: 0 },
         { key: "rate", label: "비율(%)", type: "number", value: 0 },
         { key: "note", label: "메모(선택)", type: "textarea" },

@@ -24,7 +24,7 @@ export const PAYMENT_STATUS = {
 };
 
 export const USER_STATUS = { active: ["이용 중", "g"], suspended: ["정지", "r"], deleted: ["탈퇴", ""] };
-export const KIND = { crit: "크리틱", lesson: "1:1 레슨", note: "코멘트 노트" };
+export const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노트" };
 export const ROLE = { user: "수강생", expert: "선생님", admin: "관리자" };
 export const PROVIDER = { kakao: "카카오", naver: "네이버", firebase: "기타" };
 

@@ -10,8 +10,8 @@ button { cursor: pointer; }
 .app { display: grid; grid-template-columns: 212px 1fr; height: 100vh; height: 100dvh; }
 .side { background: var(--side); color: #cfc6b3; display: flex; flex-direction: column; overflow-y: auto; }
 .brand { padding: 20px 18px 15px; border-bottom: 1px solid rgba(184, 146, 63, .4); }
-.brand b { font-family: var(--lat); color: #f8f1df; font-size: 27px; font-weight: 500; line-height: 1; }
-.brand em { font-style: normal; font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--au); margin-left: 8px; }
+.brand b { font-family: var(--lat); color: #f8f1df; font-size: 24px; font-weight: 500; line-height: 1; white-space: nowrap; }
+.brand em { font-style: normal; font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--au); margin-left: 6px; white-space: nowrap; }
 .brand span { display: block; margin-top: 7px; font-size: 11.5px; color: var(--mute); }
 .nav { padding: 8px 8px 16px; flex: 1; }
 .nav h6 { font-size: 10.5px; font-weight: 700; color: var(--au); padding: 14px 10px 4px; letter-spacing: .08em; }

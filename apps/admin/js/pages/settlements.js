@@ -12,7 +12,7 @@ const TABS = [
 ];
 const CHIP = { payable: "a", pending: "", paid: "g", held: "k", failed: "r", cancelled: "" };
 const NAME = Object.fromEntries(TABS);
-const KIND = { crit: "크리틱", lesson: "1:1 레슨", note: "코멘트 노트" };
+const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노트" };
 
 export async function settlementsPage(el, { query }) {
   const tab = NAME[query.status] ? query.status : "payable";

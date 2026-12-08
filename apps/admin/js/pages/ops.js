@@ -17,7 +17,7 @@ export async function dashboardPage(el) {
     return html`<div class="kpis">
         ${k("오늘 주문", d.ordersToday, "#/orders", "주문으로 가기")}
         ${k("오늘 결제", won(d.paidTodayKrw), "#/payments", "결제 · 환불로 가기")}
-        ${k("마감 지난 크리틱", d.overdue, "#/orders?status=in_review", "자동 환불 대상")}
+        ${k("마감 지난 코멘트", d.overdue, "#/orders?status=in_review", "자동 환불 대상")}
         ${k("지급 대상 정산", won(d.payableKrw), "#/settlements", "정산으로 가기")}
       </div>
       <div class="card"><h3>처리 대기</h3><div><table class="t"><tbody>
