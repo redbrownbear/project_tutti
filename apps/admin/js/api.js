@@ -22,8 +22,13 @@ export const api = {
   experts: (status = "pending") => client.get("/admin/experts", { query: { status } }),
   approveExpert: (id, note) => client.post(`/admin/experts/${id}/approve`, note ? { note } : {}),
   rejectExpert: (id, reason) => client.post(`/admin/experts/${id}/reject`, { reason }),
-  expertDocuments: notReady("GET /admin/experts/:id/documents — 학력 · 재직 · 입상 서류"), // TODO
-  introVideos: notReady("GET /admin/intro-videos — 소개 영상 검수"), // TODO
+  expertDocuments: (status = "pending", expertId) => client.get("/admin/expert-documents", { query: expertId ? { status, expertId } : { status } }),
+  expertDocumentFile: (id) => client.get(`/admin/expert-documents/${id}/file`),
+  verifyDocument: (id) => client.post(`/admin/expert-documents/${id}/verify`, {}),
+  rejectDocument: (id, reason) => client.post(`/admin/expert-documents/${id}/reject`, { reason }),
+  introVideos: (status = "pending") => client.get("/admin/expert-media", { query: { status } }),
+  approveVideo: (id) => client.post(`/admin/expert-media/${id}/approve`, {}),
+  rejectVideo: (id, reason) => client.post(`/admin/expert-media/${id}/reject`, { reason }),
 
   // 회원
   users: (query = {}) => client.get("/admin/users", { query }),
@@ -32,7 +37,7 @@ export const api = {
   activateUser: (id, reason) => client.post(`/admin/users/${id}/activate`, reason ? { reason } : {}),
 
   // 거래
-  dashboard: notReady("GET /admin/dashboard — 오늘 주문 · 매출 · 지연 건"), // TODO
+  dashboard: () => client.get("/admin/dashboard"),
   orders: (query = {}) => client.get("/admin/orders", { query }),
   order: (id) => client.get(`/admin/orders/${id}`),
   refundOrder: (id, reason) => client.post(`/admin/orders/${id}/refund`, { reason }),
@@ -53,15 +58,24 @@ export const api = {
   faqs: () => client.get("/admin/faqs"),
   createFaq: (body) => client.post("/admin/faqs", body),
   updateFaq: (id, body) => client.patch(`/admin/faqs/${id}`, body),
-  mediaFailures: notReady("GET /admin/media/deletion-failures — 보관 기간 지난 파일 삭제 실패"), // TODO
-  stats: notReady("GET /admin/stats — 기간별 통계"), // TODO
+  mediaFailures: () => client.get("/admin/media/deletion-failures"),
+  retryMediaDelete: (id) => client.post(`/admin/media/${id}/retry-delete`, {}),
+  stats: (query = {}) => client.get("/admin/stats", { query }),
 
   // 설정
   policies: () => client.get("/admin/settings"),
   updatePolicy: (key, value) => client.put(`/admin/settings/${key}`, { value }),
   feePolicies: () => client.get("/admin/fee-policies"),
   createFeePolicy: (input) => client.post("/admin/fee-policies", input),
-  categories: notReady("POST/PATCH /admin/categories — 분야 추가 · 노출 순서"), // TODO
-  schools: notReady("GET/POST /admin/schools — 출강 학교 목록"), // TODO
-  auditLogs: notReady("GET /admin/audit-logs — 관리자 작업 기록"), // TODO
+  categories: () => client.get("/admin/categories"),
+  createCategory: (body) => client.post("/admin/categories", body),
+  updateCategory: (id, body) => client.patch(`/admin/categories/${id}`, body),
+  categoryWaitlist: (id) => client.get(`/admin/categories/${id}/waitlist`),
+  schools: () => client.get("/admin/schools"),
+  createSchool: (body) => client.post("/admin/schools", body),
+  updateSchool: (id, body) => client.patch(`/admin/schools/${id}`, body),
+  schedules: () => client.get("/admin/schedules"),
+  createSchedule: (body) => client.post("/admin/schedules", body),
+  updateSchedule: (id, body) => client.patch(`/admin/schedules/${id}`, body),
+  auditLogs: (query = {}) => client.get("/admin/audit-logs", { query }),
 };

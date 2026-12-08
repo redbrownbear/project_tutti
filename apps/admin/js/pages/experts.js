@@ -15,12 +15,11 @@ const NAME = Object.fromEntries(TABS);
 export async function expertsPage(el, { query }) {
   const tab = NAME[query.status] ? query.status : "pending";
   el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div>
-    <div id="list"></div><div class="card" style="margin-top:12px"><h3>인증 서류 · 소개 영상</h3><div id="docs"></div></div>`);
+    <div id="list"></div><p style="margin-top:12px;font-size:12.5px;color:var(--dim)">인증 서류 확인 · 소개 영상 승인은 <a href="#/videos">경력 서류 · 영상</a> 메뉴에서 해요.</p>`);
   el.querySelector(".tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
     if (b) location.hash = `#/experts?status=${b.dataset.tab}`;
   });
-  view(el.querySelector("#docs"), () => api.expertDocuments(), () => null);
 
   const listEl = el.querySelector("#list");
   let rows = [];
@@ -66,7 +65,18 @@ function openPanel(x, redraw) {
     </div>
     ${pending ? html`<div class="pf"><span class="sp"></span><button type="button" class="btn d" id="rej">반려</button><button type="button" class="btn p" id="ok">승인</button></div>` : raw("")}`);
   p.classList.add("on");
-  view(p.querySelector("#pdocs"), () => api.expertDocuments(x.id), () => null);
+  view(
+    p.querySelector("#pdocs"),
+    async () => (await Promise.all(["pending", "verified", "rejected"].map((st) => api.expertDocuments(st, x.id)))).flatMap((r) => r.documents),
+    (docs) =>
+      docs.length
+        ? html`${docs.map((d) => html`<div class="note" style="margin-bottom:4px"><span class="chip ${d.status === "verified" ? "g" : d.status === "rejected" ? "r" : "a"}">${{ pending: "확인 대기", verified: "확인함", rejected: "반려" }[d.status]}</span> ${d.title} <button type="button" class="btn" data-file="${d.id}">보기</button></div>`)}`
+        : html`<div class="note">올린 서류가 없어요.</div>`,
+  );
+  p.querySelector("#pdocs").onclick = (e) => {
+    const b = e.target.closest("[data-file]");
+    if (b) busy(b, async () => window.open((await api.expertDocumentFile(b.dataset.file)).url, "_blank", "noopener"));
+  };
   p.querySelector(".x").addEventListener("click", () => p.classList.remove("on"));
   p.querySelector("#ok")?.addEventListener("click", async (e) => {
     const v = await confirmDialog({ title: `${x.displayName || "이 선생님"} 승인`, body: "승인하면 바로 선생님 모드를 쓸 수 있어요.", fields: [{ key: "note", label: "메모(선택)", type: "textarea" }], ok: "승인" });

@@ -1,8 +1,8 @@
 // 관리자 웹 화면 목록. 메뉴 구성은 시안 admin_v5를 따른다. ready가 없는 메뉴는 서버 API가 아직 없다.
-import { dashboardPage } from "./pages/dashboard.js";
 import { expertsPage } from "./pages/experts.js";
 import { loginPage } from "./pages/login.js";
 import { notesPage } from "./pages/notes.js";
+import { auditPage, categoriesPage, credentialsPage, dashboardPage, filesPage, schedulesPage, schoolsPage, statsPage } from "./pages/ops.js";
 import { ordersPage } from "./pages/orders.js";
 import { paymentsPage } from "./pages/payments.js";
 import { policiesPage } from "./pages/policies.js";
@@ -19,7 +19,7 @@ export const MENU = [
     items: [
       { path: "/users", label: "회원", title: "회원", ready: true, desc: "수강생 · 선생님 검색과 이용 정지", page: usersPage },
       { path: "/experts", label: "선생님 심사", ready: true, title: "선생님 심사", desc: "프로필을 보고 승인하거나 반려해요", page: expertsPage },
-      { path: "/videos", label: "소개 영상 검수", title: "소개 영상 검수", desc: "선생님 프로필에 올라가는 소개 영상", load: api.introVideos },
+      { path: "/videos", label: "경력 서류 · 영상", title: "경력 서류 · 소개 영상", ready: true, desc: "서류를 확인하면 '경력 확인됨', 영상은 승인해야 프로필에 보여요", page: credentialsPage },
     ],
   },
   {
@@ -36,17 +36,18 @@ export const MENU = [
     items: [
       { path: "/reports", label: "리뷰 · 분쟁", title: "리뷰 · 분쟁", ready: true, desc: "선생님 · 리뷰 · 소개 영상 신고 처리", page: reportsPage },
       { path: "/inquiries", label: "문의 · FAQ", title: "문의 · FAQ", ready: true, desc: "1:1 문의 답변과 자주 묻는 질문 관리", page: inquiriesPage },
-      { path: "/files", label: "파일", title: "파일", desc: "보관 기간이 지나 지우지 못한 파일", load: api.mediaFailures },
-      { path: "/stats", label: "통계", title: "통계", desc: "기간별 주문 · 매출 · 가입", load: api.stats },
+      { path: "/schedules", label: "일정", title: "일정", ready: true, desc: "콩쿠르 · 입시 · 오디션 일정 등록", page: schedulesPage },
+      { path: "/files", label: "파일", title: "파일", ready: true, desc: "보관 기간이 지나 지우지 못한 파일", page: filesPage },
+      { path: "/stats", label: "통계", title: "통계", ready: true, desc: "기간별 주문 · 매출 · 가입", page: statsPage },
     ],
   },
   {
     group: "설정",
     items: [
       { path: "/policies", label: "정책", title: "정책", ready: true, desc: "가격 범위 · 마감 · 보관 기간 · 수수료 — 정해지면 여기서 바꿔요", page: policiesPage },
-      { path: "/categories", label: "분야 · 노출", title: "분야 · 노출", desc: "장르 · 악기 추가와 노출 순서", load: api.categories },
-      { path: "/schools", label: "출강 학교", title: "출강 학교", desc: "선생님 프로필에 고르는 학교 목록", load: api.schools },
-      { path: "/audit-logs", label: "운영 기록", title: "운영 기록", desc: "관리자가 한 작업 기록", load: api.auditLogs },
+      { path: "/categories", label: "분야 · 노출", title: "분야 · 노출", ready: true, desc: "장르 · 악기 추가와 노출 순서 · 오픈 예정", page: categoriesPage },
+      { path: "/schools", label: "학교", title: "학교", ready: true, desc: "선생님 프로필에 고르는 출신 · 출강 학교 목록", page: schoolsPage },
+      { path: "/audit-logs", label: "운영 기록", title: "운영 기록", ready: true, desc: "관리자가 한 작업 기록", page: auditPage },
     ],
   },
 ];
