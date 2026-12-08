@@ -55,6 +55,14 @@ describe('1:1 레슨', () => {
     const vocal = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
     const base = { categoryId: vocal, title: 'x', mediaType: 'audio', priceKrw: 1 };
     expect((await w.call('POST', '/expert-services', E, { ...base, kind: 'lesson' })).status).toBe(400);
+    // 레슨은 받는 자료 종류를 따지지 않는다(웹은 'other'로 보낸다)
+    const other = await w.call('POST', '/expert-services', E, {
+      ...base,
+      kind: 'lesson',
+      mediaType: 'other',
+      lessonOptions: { durationMin: 30, weekdays: [1], online: { priceKrw: 10000 } },
+    });
+    expect(other.status).toBe(201);
     expect(
       (await w.call('POST', '/expert-services', E, { ...base, lessonOptions: { online: { priceKrw: 1 }, durationMin: 60, weekdays: [] } }))
         .status,

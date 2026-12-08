@@ -136,7 +136,8 @@ export async function createService(
       )
     ).rows[0];
     if (!category) throw new ApiError(400, 'validation', '내 전문 분야에만 서비스를 등록할 수 있어요.');
-    if (!category.media_types.includes(input.mediaType)) {
+    // 받는 자료 종류는 코멘트에만 의미가 있다(레슨은 웹이 'other'로 보낸다)
+    if (kind === 'crit' && !category.media_types.includes(input.mediaType)) {
       throw new ApiError(400, 'validation', '이 분야에서 받지 않는 파일 종류예요.');
     }
     const row = (
