@@ -26,6 +26,8 @@ export type AppDeps = {
   socialLogin?: SocialLoginDeps | undefined;
   /** 토스페이먼츠. 없으면(키를 넣기 전) 결제 API는 503 '준비 중' */
   payments?: PaymentDeps | undefined;
+  /** 예약 작업(/jobs/*) 호출 토큰. 없으면 예약 작업 API는 503 */
+  jobsToken?: string | undefined;
 };
 
 export type AppEnv = {

@@ -118,7 +118,7 @@ export async function listSubmissionsFor(db: SqlExecutor, userId: string, orderI
 /**
  * 구매자가 결과물을 낸다. 연주 파일(필수) + 악보 파일(선택: PDF · 사진).
  * 파일은 본인이 올린 제출용 파일이어야 하고, 유형은 주문한 서비스와 같아야 한다.
- * 주문은 상태 전이표를 거쳐 submitted가 된다(제출 대기에서만 가능 — 재제출 정책은 미정).
+ * 주문은 상태 전이표를 거쳐 submitted가 된다(제출 대기, 또는 선생님이 보완을 요청했을 때만).
  */
 export async function createSubmission(
   db: Db,
@@ -128,13 +128,14 @@ export async function createSubmission(
 ): Promise<Submission> {
   const id = await db.transaction(async (tx) => {
     const order = (
-      await tx.query<{ buyer_id: string; status: OrderStatus; media_type: string }>(
-        `select buyer_id, status, service_snapshot->>'mediaType' as media_type from orders where id = $1 for update`,
+      await tx.query<{ buyer_id: string; status: OrderStatus; media_type: string; review_started_at: string | null }>(
+        `select buyer_id, status, service_snapshot->>'mediaType' as media_type, review_started_at::text
+           from orders where id = $1 for update`,
         [orderId],
       )
     ).rows[0];
     if (!order || order.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
-    if (order.status !== 'waiting_submission') {
+    if (order.status !== 'waiting_submission' && order.status !== 'revision_requested') {
       throw new ApiError(409, 'order.invalid_transition', '지금 주문 상태에서는 제출할 수 없어요.');
     }
 
@@ -165,7 +166,9 @@ export async function createSubmission(
         [orderId, buyerId, input.mediaId, input.scoreMediaId ?? null, seq, input.note ?? null],
       )
     ).rows[0]!;
-    await transitionOrder(tx, orderId, 'submitted', { actor: 'buyer', userId: buyerId });
+    // 보완 요청 뒤 다시 낸 것이면 멈췄던 단계(작성 중이었으면 작성 중)로 돌아가고 마감이 이어진다
+    const next = order.status === 'revision_requested' && order.review_started_at ? 'in_review' : 'submitted';
+    await transitionOrder(tx, orderId, next, { actor: 'buyer', userId: buyerId });
     return inserted.id;
   });
   return (await getSubmissionFor(db, buyerId, id))!;

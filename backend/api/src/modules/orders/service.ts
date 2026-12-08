@@ -1,6 +1,8 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { refundOrder } from '../payments/service.js';
+import type { TossClient } from '../payments/toss.js';
 import { transitionOrder } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
 
@@ -25,6 +27,13 @@ export type Order = {
   paidAt: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
+  /** 피드백 마감. 보완 요청 중이면 null이고 남은 시간은 deadlineRemainingSec */
+  dueAt: string | null;
+  deadlineRemainingSec: number | null;
+  reviewStartedAt: string | null;
+  deliveredAt: string | null;
+  issueReportedAt: string | null;
+  refundedAt: string | null;
   createdAt: string;
 };
 
@@ -44,12 +53,19 @@ type OrderRow = {
   paid_at: string | null;
   completed_at: string | null;
   cancelled_at: string | null;
+  due_at: string | null;
+  deadline_remaining_s: string | number | null;
+  review_started_at: string | null;
+  delivered_at: string | null;
+  issue_reported_at: string | null;
+  refunded_at: string | null;
   created_at: string;
 };
 
 const SELECT = `
   select id, buyer_id, expert_id, service_id, service_snapshot, amount_krw, status,
-         paid_at::text, completed_at::text, cancelled_at::text, created_at::text
+         paid_at::text, completed_at::text, cancelled_at::text, due_at::text, deadline_remaining_s,
+         review_started_at::text, delivered_at::text, issue_reported_at::text, refunded_at::text, created_at::text
     from orders`;
 
 function toOrder(r: OrderRow): Order {
@@ -64,6 +80,12 @@ function toOrder(r: OrderRow): Order {
     paidAt: r.paid_at,
     completedAt: r.completed_at,
     cancelledAt: r.cancelled_at,
+    dueAt: r.due_at,
+    deadlineRemainingSec: r.deadline_remaining_s === null ? null : Number(r.deadline_remaining_s),
+    reviewStartedAt: r.review_started_at,
+    deliveredAt: r.delivered_at,
+    issueReportedAt: r.issue_reported_at,
+    refundedAt: r.refunded_at,
     createdAt: r.created_at,
   };
 }
@@ -192,14 +214,69 @@ export async function listOrdersFor(
 }
 
 /**
- * 구매자가 주문을 취소한다. 지금은 결제 전 주문만 — 결제 뒤 취소 · 환불 조건은 정책 미정이라
- * 전이표에 넣지 않았다.
+ * 수강생이 주문을 취소한다. 결제 전이면 그냥 취소, 결제 뒤에는 선생님이 작성을 시작하기 전(제출 대기 · 접수)까지만
+ * 전액 환불로 취소한다. 작성을 시작한 뒤에는 취소할 수 없다.
  */
-export async function cancelOrder(db: Db, buyerId: string, id: string, reason?: string): Promise<OrderDetail> {
+export async function cancelOrder(
+  db: Db,
+  toss: TossClient | undefined,
+  buyerId: string,
+  id: string,
+  reason?: string,
+): Promise<OrderDetail> {
+  const cur = (
+    await db.query<{ buyer_id: string; status: OrderStatus }>('select buyer_id, status from orders where id = $1', [id])
+  ).rows[0];
+  if (!cur || cur.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+  if (cur.status === 'pending_payment') {
+    await db.transaction((tx) => transitionOrder(tx, id, 'cancelled', { actor: 'buyer', userId: buyerId, reason }));
+  } else {
+    await refundOrder(db, toss, id, { actor: 'buyer', userId: buyerId, reason: reason || '수강생 취소' }, async (tx) => {
+      const o = (
+        await tx.query<{ status: OrderStatus; review_started_at: string | null }>(
+          'select status, review_started_at::text from orders where id = $1',
+          [id],
+        )
+      ).rows[0]!;
+      if (o.review_started_at || o.status === 'in_review' || o.status === 'revision_requested') {
+        throw new ApiError(409, 'order.review_started', '선생님이 작성을 시작해서 취소할 수 없어요.');
+      }
+    });
+  }
+  return (await getOrderFor(db, buyerId, id))!;
+}
+
+/** 선생님이 보완을 요청한다(접수 · 작성 중 → 보완 요청). 마감이 멈추고, 수강생이 다시 내면 이어진다. */
+export async function requestRevision(db: Db, expertId: string, id: string, reason: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
-    const owner = (await tx.query<{ buyer_id: string }>('select buyer_id from orders where id = $1', [id])).rows[0];
-    if (!owner || owner.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
-    await transitionOrder(tx, id, 'cancelled', { actor: 'buyer', userId: buyerId, reason });
+    await requireParty(tx, id, expertId, 'expert');
+    await transitionOrder(tx, id, 'revision_requested', { actor: 'expert', userId: expertId, reason });
+  });
+  return (await getOrderFor(db, expertId, id))!;
+}
+
+/**
+ * 수강생이 도착한 피드백에 문제가 있다고 알린다. 자동 확정이 멈추고 관리자 신고 목록에 올라간다.
+ * 한 주문에 한 번만.
+ */
+export async function reportOrderIssue(db: Db, buyerId: string, id: string, reason: string): Promise<OrderDetail> {
+  await db.transaction(async (tx) => {
+    const o = (
+      await tx.query<{ buyer_id: string; status: OrderStatus; issue_reported_at: string | null }>(
+        'select buyer_id, status, issue_reported_at::text from orders where id = $1 for update',
+        [id],
+      )
+    ).rows[0];
+    if (!o || o.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+    if (o.status !== 'feedback_completed') {
+      throw new ApiError(409, 'order.invalid_transition', '피드백이 도착한 주문만 신고할 수 있어요.');
+    }
+    if (o.issue_reported_at) throw new ApiError(409, 'order.issue_already_reported', '이미 문제를 알려 주셨어요.');
+    await tx.query('update orders set issue_reported_at = now() where id = $1', [id]);
+    await tx.query(
+      `insert into reports (reporter_id, target_type, target_id, reason) values ($1, 'order', $2, $3)`,
+      [buyerId, id, reason],
+    );
   });
   return (await getOrderFor(db, buyerId, id))!;
 }
@@ -230,7 +307,7 @@ export async function finishReview(db: Db, expertId: string, id: string): Promis
   return (await getOrderFor(db, expertId, id))!;
 }
 
-/** 구매자가 피드백을 확인하고 주문을 끝낸다(feedback_completed → completed). 자동 완료는 정책 미정. */
+/** 수강생이 피드백을 확인하고 확정한다(feedback_completed → completed). 자동 확정은 예약 작업(정책값이 있을 때). */
 export async function completeOrder(db: Db, buyerId: string, id: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
     await requireParty(tx, id, buyerId, 'buyer');

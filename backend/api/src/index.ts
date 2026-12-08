@@ -49,6 +49,7 @@ const app = createApp({
   db,
   socialLogin,
   payments,
+  jobsToken: env('JOBS_TOKEN'),
   storage: bucket ? createGcsStorage(projectId, bucket) : undefined,
   corsOrigins: [
     ...defaultCorsOrigins,
