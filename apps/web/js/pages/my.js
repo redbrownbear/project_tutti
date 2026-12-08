@@ -95,7 +95,7 @@ const BODY = {
         const genres = categories.filter((c) => !c.parentId);
         return html`<div class="pn"><p class="note">선생님이 코멘트할 때 참고해요. 이름은 선생님에게만 보여요.</p>
           <label class="lab">이름</label><input class="inp" id="nm" maxlength="50" value="${p.displayName ?? ""}">
-          <label class="lab">이메일 <small class="note">로그인한 카카오 · 네이버 계정의 이메일이에요</small></label><input class="inp" value="${p.email ?? ""}" disabled></div>
+          <label class="lab">이메일 <small class="note">문의 답변 등을 받을 주소예요. 카카오 · 네이버에서 받아 오고, 비어 있으면 직접 넣을 수 있어요</small></label><input class="inp" id="em" type="email" maxlength="254" autocomplete="email" placeholder="example@email.com" value="${p.email ?? ""}"></div>
           <div class="pn"><h3>악기 · 분야 <small>10개까지</small></h3>${genres.map((g) => {
             const kids = categories.filter((c) => c.parentId === g.id);
             const list = kids.length ? kids : [g];
@@ -118,7 +118,10 @@ const BODY = {
       busy(e.currentTarget, async () => {
         const on = (grp) => [...el.querySelectorAll(`[data-group="${grp}"] .chip.on`)].map((b) => b.dataset.v);
         const name = el.querySelector("#nm").value.trim();
-        await api.updateMe({ ...(name ? { displayName: name } : {}), categoryIds: on("cat"), goals: on("goal"), level: on("level")[0] ?? null });
+        const em = el.querySelector("#em");
+        const email = em.value.trim();
+        if (email && !em.checkValidity()) throw new Error("이메일 주소를 확인해 주세요.");
+        await api.updateMe({ ...(name ? { displayName: name } : {}), email: email || null, categoryIds: on("cat"), goals: on("goal"), level: on("level")[0] ?? null });
         await refreshMe();
         toast("저장했어요");
       }),

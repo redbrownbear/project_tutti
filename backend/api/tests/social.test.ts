@@ -204,6 +204,25 @@ describe('withdraw then log in again', () => {
   });
 });
 
+describe('email from the provider', () => {
+  it('fills an empty email but never overwrites one the user typed', async () => {
+    routes = {
+      'https://nid.naver.com/oauth2.0/token': { body: { access_token: 'n' } },
+      'https://openapi.naver.com/v1/nid/me': { body: { resultcode: '00', response: { id: 'em1' } } },
+    };
+    await post('/auth/naver', { code: 'c', state: 's' });
+    expect((await db.query("select email from users where firebase_uid = 'naver:em1'")).rows[0]).toEqual({ email: null });
+
+    routes['https://openapi.naver.com/v1/nid/me'] = { body: { resultcode: '00', response: { id: 'em1', email: 'from-naver@example.com' } } };
+    await post('/auth/naver', { code: 'c', state: 's' });
+    expect((await db.query("select email from users where firebase_uid = 'naver:em1'")).rows[0]).toEqual({ email: 'from-naver@example.com' });
+
+    await db.query("update users set email = 'typed@example.com' where firebase_uid = 'naver:em1'");
+    await post('/auth/naver', { code: 'c', state: 's' });
+    expect((await db.query("select email from users where firebase_uid = 'naver:em1'")).rows[0]).toEqual({ email: 'typed@example.com' });
+  });
+});
+
 describe('POST /auth/naver', () => {
   it('exchanges the code with state and returns a custom token', async () => {
     routes = {

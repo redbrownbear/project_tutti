@@ -49,8 +49,12 @@ export function registerAuthRoutes(app: App, deps: AppDeps) {
       const uid = socialUid(provider, profile.providerUserId);
       // 처음 들어온 회원인지(탈퇴 뒤 같은 카카오 · 네이버로 다시 온 경우도 새 회원) — 화면이 '새로 가입했어요' 안내를 띄운다
       const existed = (await deps.db.query('select 1 from users where firebase_uid = $1', [uid])).rows.length > 0;
-      const user = await findOrCreateUser(deps.db, { uid, email: profile.email });
+      // 이메일은 비어 있을 때만 회사 값으로 채운다 — 사용자가 내 정보에서 직접 넣은 이메일을 로그인할 때마다 덮어쓰지 않게
+      const user = await findOrCreateUser(deps.db, { uid, email: null });
       if (user.status !== 'active') throw new ApiError(403, 'auth.inactive', '이용이 제한된 계정이에요.');
+      if (!user.email && profile.email) {
+        await deps.db.query('update users set email = $2 where id = $1 and email is null', [user.id, profile.email]);
+      }
       if (!user.displayName && profile.nickname) {
         // 처음 한 번만 회사 별명을 이름으로 쓴다. 사용자가 바꾼 이름은 덮어쓰지 않는다
         await deps.db.query('update users set display_name = $2 where id = $1 and display_name is null', [

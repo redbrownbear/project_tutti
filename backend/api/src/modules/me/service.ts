@@ -37,6 +37,7 @@ export async function getMyProfile(db: SqlExecutor, userId: string): Promise<MyP
 
 export type ProfilePatch = {
   displayName?: string | undefined;
+  email?: string | null | undefined;
   categoryIds?: string[] | undefined;
   goals?: string[] | undefined;
   level?: string | null | undefined;
@@ -45,6 +46,7 @@ export type ProfilePatch = {
 export async function updateMyProfile(db: Db, userId: string, p: ProfilePatch): Promise<MyProfile> {
   await db.transaction(async (tx) => {
     if (p.displayName !== undefined) await tx.query('update users set display_name = $2 where id = $1', [userId, p.displayName]);
+    if (p.email !== undefined) await tx.query('update users set email = $2 where id = $1', [userId, p.email]);
     if (p.categoryIds?.length) {
       const ok = await tx.query<{ n: number }>('select count(*)::int as n from categories where id = any($1) and is_active', [p.categoryIds]);
       if (ok.rows[0]!.n !== new Set(p.categoryIds).size) throw new ApiError(400, 'validation', '고를 수 없는 분야가 있어요.');

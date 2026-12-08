@@ -28,6 +28,8 @@ const tag = z.string().trim().min(1).max(30);
 const profileBody = z
   .object({
     displayName: z.string().trim().min(1).max(50).optional(),
+    // 연락받을 이메일. 카카오 · 네이버가 주지 않았거나 바꾸고 싶을 때 직접 넣는다. null이면 지운다
+    email: z.string().trim().toLowerCase().max(254).pipe(z.email()).nullable().optional(),
     categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
     goals: z.array(tag).max(10).optional(),
     level: tag.nullable().optional(),

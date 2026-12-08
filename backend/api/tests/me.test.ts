@@ -24,6 +24,13 @@ describe('마이 페이지', () => {
     }
   });
 
+  it('내 정보: 이메일을 직접 넣고 바꾸고 지울 수 있다', async () => {
+    const r = await w.json(await w.call('PATCH', '/me', 'buyer1', { email: ' Me@Example.com ' }));
+    expect(r.profile.email).toBe('me@example.com');
+    expect((await w.call('PATCH', '/me', 'buyer1', { email: 'not-an-email' })).status).toBe(400);
+    expect((await w.json(await w.call('PATCH', '/me', 'buyer1', { email: null }))).profile.email).toBeNull();
+  });
+
   it('내 정보: 이름 · 분야 · 목표 · 수준 저장, 일부만 바꿔도 나머지는 그대로', async () => {
     const piano = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-piano'`)).rows[0]!.id;
     const r1 = await w.call('PATCH', '/me', 'buyer1', { displayName: '홍길동', categoryIds: [piano], goals: ['입시', '콩쿠르'], level: '전공' });
