@@ -2,6 +2,8 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import type { FileStorage } from '../../lib/storage.js';
+import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
 import { getOrderRow } from '../orders/service.js';
 import type { Order, ServiceSnapshot } from '../orders/service.js';
 
@@ -390,4 +392,30 @@ export async function reviewNote(
     );
   });
   return (await getNote(db, id))!;
+}
+
+/** 관리자 검수용: 모든 쪽을 잠금 없이 보기 주소와 함께 돌려준다(검수 화면 전용). */
+export async function adminNotePages(
+  db: SqlExecutor,
+  storage: FileStorage | undefined,
+  id: string,
+): Promise<{ note: CommentNote; pages: { pageNo: number; preview: boolean; url: string | null }[] } | null> {
+  const note = await getNote(db, id);
+  if (!note) return null;
+  const rows = (
+    await db.query<{ page_no: number; storage_path: string; status: string }>(
+      `select p.page_no, m.storage_path, m.status from comment_note_pages p join media_files m on m.id = p.file_id
+        where p.note_id = $1 order by p.page_no`,
+      [id],
+    )
+  ).rows;
+  const pages = [];
+  for (const r of rows) {
+    const url =
+      storage && r.status === 'uploaded'
+        ? await storage.createDownloadUrl(r.storage_path, { expiresInSec: DOWNLOAD_URL_TTL_SEC })
+        : null;
+    pages.push({ pageNo: r.page_no, preview: note.previewPages.includes(r.page_no), url });
+  }
+  return { note, pages };
 }
