@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { createApp } from './app.js';
+import { createApp, defaultCorsOrigins } from './app.js';
 import { applyMigrations, loadMigrations } from './lib/db/migrate.js';
 import { createPool } from './lib/db/pool.js';
 import { createFirebaseVerifier } from './lib/firebase.js';
@@ -29,6 +29,10 @@ const app = createApp({
   verifyIdToken: createFirebaseVerifier(projectId),
   db,
   storage: bucket ? createGcsStorage(projectId, bucket) : undefined,
+  corsOrigins: [
+    ...defaultCorsOrigins,
+    ...(process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
+  ],
 });
 
 serve({ fetch: app.fetch, port }, (info) => {

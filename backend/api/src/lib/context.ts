@@ -18,6 +18,8 @@ export type AppDeps = {
   db: Db;
   /** 파일 저장소. 없으면 파일 API는 503을 돌려준다(버킷을 만들기 전 · 파일을 쓰지 않는 테스트). */
   storage?: FileStorage | undefined;
+  /** 브라우저에서 부를 수 있는 출처. 없으면 dev 호스팅 · localhost. */
+  corsOrigins?: (string | RegExp)[] | undefined;
 };
 
 export type AppEnv = {

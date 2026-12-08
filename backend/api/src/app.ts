@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import type { AppDeps, AppEnv } from './lib/context.js';
 import { ApiError } from './lib/errors.js';
 import { BadRequest, fail } from './lib/http.js';
@@ -14,6 +15,11 @@ import { registerUploadRoutes } from './modules/uploads/routes.js';
 
 export type { AppDeps, VerifiedToken, VerifyIdToken } from './lib/context.js';
 
+export const defaultCorsOrigins: (string | RegExp)[] = [
+  /^https:\/\/project-masters-dev(-[a-z0-9-]+)?\.(web\.app|firebaseapp\.com)$/,
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
+];
+
 export function createApp(deps: AppDeps) {
   const app = new Hono<AppEnv>();
 
@@ -23,6 +29,18 @@ export function createApp(deps: AppDeps) {
     console.error(err);
     return fail(c, 500, 'internal', '잠시 후 다시 시도해 주세요.');
   });
+  // 웹 · 관리자(Firebase Hosting)와 로컬 개발 주소만 허용한다. 추가 주소는 CORS_ORIGINS(쉼표 구분)로.
+  const origins = deps.corsOrigins ?? defaultCorsOrigins;
+  app.use(
+    '*',
+    cors({
+      origin: (origin) => (origins.some((o) => (o instanceof RegExp ? o.test(origin) : o === origin)) ? origin : null),
+      allowHeaders: ['Authorization', 'Content-Type'],
+      allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+      maxAge: 600,
+    }),
+  );
+
   app.notFound((c) => fail(c, 404, 'not_found', '찾을 수 없어요.'));
 
   app.get('/healthz', (c) => c.json({ status: 'ok' }));

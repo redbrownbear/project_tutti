@@ -141,3 +141,22 @@ describe('categories', () => {
     }
   });
 });
+
+describe('CORS', () => {
+  it('allows the hosting site and localhost, not others', async () => {
+    const { createApp } = await import('../src/app.js');
+    const app = createApp({ verifyIdToken: async () => { throw new Error('no'); }, db: {} as never });
+    const pre = (origin: string) =>
+      app.request('/categories', {
+        method: 'OPTIONS',
+        headers: { Origin: origin, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' },
+      });
+    for (const ok of ['https://project-masters-dev.web.app', 'https://project-masters-dev-admin.web.app', 'http://localhost:5000']) {
+      const res = await pre(ok);
+      expect(res.status).toBe(204);
+      expect(res.headers.get('access-control-allow-origin')).toBe(ok);
+    }
+    const bad = await pre('https://evil.example.com');
+    expect(bad.headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
