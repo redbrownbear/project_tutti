@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../features/experts/teacher_screen.dart';
+import '../features/lesson/lesson_room_screen.dart';
 import '../features/lesson/lesson_screens.dart';
 import '../features/my/my_screens.dart';
 import '../features/orders/order_screens.dart';
@@ -18,6 +19,7 @@ abstract final class Routes {
   static const lesson = '/lesson';
   static const join = '/join';
   static const notifications = '/notifications';
+  static const lessonRoom = '/lesson/room';
 
   static final Map<String, WidgetBuilder> table = {
     shell: (_) => const Shell(),
@@ -29,5 +31,6 @@ abstract final class Routes {
     lesson: (_) => const LessonScreen(),
     join: (_) => const JoinScreen(),
     notifications: (_) => const NotificationsScreen(),
+    lessonRoom: (_) => const LessonRoomScreen(),
   };
 }

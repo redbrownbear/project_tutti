@@ -53,6 +53,8 @@ abstract final class Api {
 
   // 레슨 · 일정
   static Future<Json> lessons() => notReady('1:1 레슨 예약'); // TODO
+  // 화상 레슨 입장 토큰(LiveKit) — 서버가 본인 · 결제 완료 · 입장 시간을 확인한다
+  static Future<Json> lessonRoom(String orderId) => _c.post('/orders/$orderId/lesson/room');
   static Future<Json> schedule() => notReady('일정'); // TODO
 
   // 선생님 모드

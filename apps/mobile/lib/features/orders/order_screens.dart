@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../core/api/api.dart';
 import '../../core/api/api_client.dart';
 import '../../core/ui/widgets.dart';
+import '../lesson/lesson_room_screen.dart';
 
 /// 내 코멘트(시안 s-orders) — 진행 중 / 지난 신청. role=buyer.
 class OrdersScreen extends StatelessWidget {
@@ -75,6 +76,9 @@ class OrderScreen extends StatelessWidget {
       body: AsyncView<(Json, Json)>(
         load: () async {
           final o = await Api.order(id);
+          final order = o['order'] as Json;
+          // 레슨은 올린 자료가 없다
+          if ((order['service'] as Json?)?['kind'] == 'lesson') return (order, const <String, dynamic>{});
           final subs = await Api.submissions(id);
           return (o['order'] as Json, subs);
         },
@@ -109,6 +113,15 @@ class OrderScreen extends StatelessWidget {
                   ),
               ]),
             ),
+            if (lessonRoomState(o).ok || lessonRoomState(o).text != null) ...[
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: lessonRoomState(o).ok ? () => Navigator.pushNamed(context, Routes.lessonRoom, arguments: id) : null,
+                child: const Text('레슨 입장'),
+              ),
+              if (lessonRoomState(o).text != null)
+                Text(lessonRoomState(o).text!, style: const TextStyle(fontSize: 12, color: Palette.mute)),
+            ],
             if (buyer && status == 'pending_payment') ...[
               const SizedBox(height: 18),
               FilledButton(onPressed: () => act(() => Api.pay(id), '결제했어요'), child: const Text('카드로 결제하기')),

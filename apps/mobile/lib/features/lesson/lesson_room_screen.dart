@@ -1,0 +1,233 @@
+import 'dart:async';
+
+import 'package:livekit_client/livekit_client.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../core/api/api.dart';
+import '../../core/api/api_client.dart';
+import '../../core/ui/widgets.dart';
+
+/// 화상 레슨 입장 가능 여부. 서버가 내려 준 입장 시간(lesson.room)으로 버튼을 켜고 끈다 — 실제 확인은 서버가 다시 한다.
+({bool ok, String? text}) lessonRoomState(Json order) {
+  final lesson = order['lesson'] as Json?;
+  if (lesson == null || lesson['mode'] != 'online' || order['status'] != 'scheduled') {
+    return (ok: false, text: null);
+  }
+  final room = (lesson['room'] as Json?) ?? const {};
+  final now = DateTime.now();
+  final opens = DateTime.tryParse('${room['opensAt'] ?? ''}');
+  final closes = DateTime.tryParse('${room['closesAt'] ?? ''}');
+  if (opens != null && now.isBefore(opens)) return (ok: false, text: '${_when(room['opensAt'] as String?)}부터 입장할 수 있어요.');
+  if (closes != null && now.isAfter(closes)) return (ok: false, text: '입장 시간이 지났어요.');
+  return (ok: true, text: null);
+}
+
+String _when(String? iso) {
+  final d = iso == null ? null : DateTime.tryParse(iso)?.toLocal();
+  if (d == null) return '';
+  String p(int n) => n.toString().padLeft(2, '0');
+  return '${d.month}월 ${d.day}일 ${p(d.hour)}:${p(d.minute)}';
+}
+
+/// 원음 모드: 잡음 제거 · 에코 제거 · 자동 음량 · 음성 분리를 끄고 고음질 스테레오(128kbps)로 보낸다.
+AudioCaptureOptions _capture(bool pure) => pure
+    ? const AudioCaptureOptions(
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        highPassFilter: false,
+        voiceIsolation: false,
+        typingNoiseDetection: false,
+      )
+    : const AudioCaptureOptions();
+
+AudioPublishOptions _publish(bool pure) => pure
+    ? const AudioPublishOptions(encoding: AudioEncoding.presetMusicHighQualityStereo, dtx: false, red: false)
+    : const AudioPublishOptions(encoding: AudioEncoding.presetSpeech);
+
+/// 1:1 화상 레슨 방(LiveKit). arguments: 주문 id.
+class LessonRoomScreen extends StatefulWidget {
+  const LessonRoomScreen({super.key});
+
+  @override
+  State<LessonRoomScreen> createState() => _LessonRoomScreenState();
+}
+
+class _LessonRoomScreenState extends State<LessonRoomScreen> {
+  Room? _room;
+  EventsListener<RoomEvent>? _events;
+  bool _pure = false;
+  bool _joining = false;
+  bool _micOn = true;
+  bool _camOn = true;
+  String? _notice;
+
+  String get _orderId => ModalRoute.of(context)!.settings.arguments as String;
+
+  @override
+  void dispose() {
+    _events?.dispose();
+    _room?.disconnect();
+    _room?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _join(Json order) async {
+    setState(() => _joining = true);
+    try {
+      final join = await Api.lessonRoom(_orderId);
+      final room = Room(roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true));
+      final events = room.createListener();
+      events
+        ..on<TrackSubscribedEvent>((_) => _refresh())
+        ..on<TrackUnsubscribedEvent>((_) => _refresh())
+        ..on<ParticipantConnectedEvent>((_) => _refresh(notice: null))
+        ..on<ParticipantDisconnectedEvent>((_) => _refresh(notice: '${_peer(order)}이 나갔어요. 다시 들어오면 이어져요.'))
+        ..on<RoomReconnectingEvent>((_) => _refresh(notice: '연결이 끊겨 다시 잇는 중이에요'))
+        ..on<RoomReconnectedEvent>((_) => _refresh(notice: null))
+        ..on<RoomDisconnectedEvent>((_) {
+          if (mounted) setState(() => _room = null);
+        });
+      await room.connect('${join['url']}', '${join['token']}');
+      _room = room;
+      _events = events;
+      await room.localParticipant?.setCameraEnabled(true);
+      await _publishMic();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    } catch (_) {
+      if (mounted) toast(context, '레슨 방에 들어가지 못했어요. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      if (mounted) setState(() => _joining = false);
+    }
+  }
+
+  /// 마이크를 (다시) 내보낸다 — 원음 모드는 마이크 설정 자체가 달라서 트랙을 새로 만든다.
+  Future<void> _publishMic() async {
+    final lp = _room?.localParticipant;
+    if (lp == null) return;
+    for (final pub in [...lp.audioTrackPublications]) {
+      await lp.removePublishedTrack(pub.sid);
+    }
+    final track = await LocalAudioTrack.create(_capture(_pure));
+    await lp.publishAudioTrack(track, publishOptions: _publish(_pure));
+    _micOn = true;
+  }
+
+  void _refresh({String? notice}) {
+    if (!mounted) return;
+    setState(() => _notice = notice);
+  }
+
+  String _peer(Json order) => order['myRole'] == 'expert' ? '수강생' : '선생님';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('화상 레슨')),
+      body: AsyncView<Json>(
+        load: () async => (await Api.order(_orderId))['order'] as Json,
+        builder: (context, order, _) => _room == null ? _lobby(order) : _inRoom(order, _room!),
+      ),
+    );
+  }
+
+  Widget _pureSwitch({required ValueChanged<bool> onChanged}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('원음 모드', style: TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: const Text('잡음 제거 · 에코 제거 · 자동 음량을 끄고 악기 소리를 고음질로 그대로 보내요.', style: TextStyle(fontSize: 12)),
+          value: _pure,
+          onChanged: onChanged,
+        ),
+        if (_pure)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            color: Palette.goldSoft,
+            child: const Text('원음 모드에서는 꼭 이어폰을 써 주세요. 스피커로 들으면 상대 소리가 다시 들어가 울려요.', style: TextStyle(fontSize: 13)),
+          ),
+      ]);
+
+  Widget _lobby(Json order) {
+    final s = (order['service'] as Json?) ?? const {};
+    final lesson = (order['lesson'] as Json?) ?? const {};
+    final st = lessonRoomState(order);
+    return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 28), children: [
+      Headline('${s['title'] ?? '화상 레슨'}',
+          lead: '${_when(lesson['startsAt'] as String?)} · ${lesson['durationMin'] ?? ''}분 · ${_peer(order)}과 1:1'),
+      const SizedBox(height: 12),
+      _pureSwitch(onChanged: (v) => setState(() => _pure = v)),
+      const SizedBox(height: 20),
+      FilledButton(onPressed: st.ok && !_joining ? () => _join(order) : null, child: Text(_joining ? '들어가는 중…' : '레슨 입장')),
+      if (st.text != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(st.text!, style: const TextStyle(fontSize: 12, color: Palette.mute))),
+    ]);
+  }
+
+  Widget _inRoom(Json order, Room room) {
+    final remote = room.remoteParticipants.values.firstOrNull;
+    final remoteVideo = remote?.videoTrackPublications.where((p) => p.subscribed).map((p) => p.track).whereType<VideoTrack>().firstOrNull;
+    final localVideo = room.localParticipant?.videoTrackPublications.map((p) => p.track).whereType<VideoTrack>().firstOrNull;
+    return Column(children: [
+      Expanded(
+        child: Container(
+          color: Palette.ink,
+          child: Stack(children: [
+            Positioned.fill(
+              child: remoteVideo != null
+                  ? VideoTrackRenderer(remoteVideo)
+                  : Center(child: Text(_notice ?? '${_peer(order)}을 기다리고 있어요…', style: const TextStyle(color: Colors.white70))),
+            ),
+            if (localVideo != null && _camOn)
+              Positioned(
+                right: 12,
+                bottom: 12,
+                width: 110,
+                height: 150,
+                child: ClipRRect(borderRadius: BorderRadius.circular(6), child: VideoTrackRenderer(localVideo, mirrorMode: VideoViewMirrorMode.mirror)),
+              ),
+          ]),
+        ),
+      ),
+      SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _pureSwitch(onChanged: (v) async {
+              setState(() => _pure = v);
+              await runAction(context, () async {
+                await _publishMic();
+                if (mounted) toast(context, v ? '원음 모드를 켰어요. 이어폰을 써 주세요' : '원음 모드를 껐어요');
+              });
+            }),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              IconButton.filledTonal(
+                icon: Icon(_micOn ? Icons.mic : Icons.mic_off),
+                onPressed: () async {
+                  _micOn = !_micOn;
+                  await room.localParticipant?.setMicrophoneEnabled(_micOn, audioCaptureOptions: _capture(_pure));
+                  setState(() {});
+                },
+              ),
+              IconButton.filledTonal(
+                icon: Icon(_camOn ? Icons.videocam : Icons.videocam_off),
+                onPressed: () async {
+                  _camOn = !_camOn;
+                  await room.localParticipant?.setCameraEnabled(_camOn);
+                  setState(() {});
+                },
+              ),
+              IconButton.filled(
+                style: IconButton.styleFrom(backgroundColor: Palette.red),
+                icon: const Icon(Icons.call_end),
+                onPressed: () => room.disconnect(),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
