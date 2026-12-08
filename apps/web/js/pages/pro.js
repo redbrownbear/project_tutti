@@ -41,10 +41,10 @@ export async function proServicesPage(el) {
     view(listEl, () => api.myServices(), ({ services }) => {
       const shown = services.filter((s) => s.status !== "deleted");
       return shown.length
-        ? html`<table class="tbl"><thead><tr><th>상품</th><th>분야</th><th>자료</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
+        ? html`<div class="tblw"><table class="tbl"><thead><tr><th>상품</th><th>분야</th><th>자료</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
             (s) => html`<tr><td><b>${s.title}</b></td><td>${s.category?.name ?? ""}</td><td>${MEDIA_TYPE[s.mediaType] ?? s.mediaType}</td><td>${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r">${won(s.priceKrw)}</td>
-              <td class="r"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-desc="${s.description ?? ""}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
-          )}</tbody></table>`
+              <td class="r" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-desc="${s.description ?? ""}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
+          )}</tbody></table></div>`
         : state.empty("아직 만든 상품이 없어요", "상품을 추가하면 프로필에 보여요.");
     });
   draw();
