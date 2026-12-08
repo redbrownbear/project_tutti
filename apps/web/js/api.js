@@ -98,6 +98,8 @@ export const api = {
   confirmLesson: (id) => client.post(`/orders/${id}/lesson/confirm`, {}),
   rejectLesson: (id, reason) => client.post(`/orders/${id}/lesson/reject`, { reason }),
   completeLesson: (id) => client.post(`/orders/${id}/lesson/complete`, {}),
+  // 화상 레슨 입장 토큰(LiveKit) — 서버가 본인 · 결제 완료 · 입장 시간을 확인한다
+  lessonRoom: (id) => client.post(`/orders/${id}/lesson/room`, {}),
   notes: (query) => client.get("/notes", { ...pub, query }),
   note: (id) => client.get(`/notes/${id}`, pub),
   myNotes: () => client.get("/notes/mine"),

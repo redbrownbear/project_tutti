@@ -9,6 +9,7 @@ import { notePage, proNotePage } from "./pages/notes.js";
 import { orderPage, ordersPage } from "./pages/orders.js";
 import { proHomePage, proProfilePage, proRequestsPage, proServicesPage, proSettlePage } from "./pages/pro.js";
 import { requestPage } from "./pages/request.js";
+import { roomPage } from "./pages/room.js";
 import { schedulesPage } from "./pages/schedules.js";
 import { submitPage } from "./pages/submit.js";
 import { teacherPage } from "./pages/teacher.js";
@@ -23,6 +24,7 @@ export const routes = [
   { path: "/orders", page: ordersPage, auth: true },
   { path: "/orders/:id", page: orderPage, auth: true },
   { path: "/orders/:id/submit", page: submitPage, auth: true },
+  { path: "/orders/:id/room", page: roomPage, auth: true },
   { path: "/submissions/:id", page: viewerPage, auth: true },
   { path: "/lessons", page: lessonsPage, auth: true },
   { path: "/notes/:id", page: notePage },

@@ -317,3 +317,20 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .doc table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
 .doc th, .doc td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
 .doc th { background: var(--bg, #f6f2e9); font-weight: 600; }
+
+/* 화상 레슨 방 */
+.rv-pre video { width: 100%; aspect-ratio: 16 / 9; background: var(--dark); object-fit: cover; display: block; }
+.pure { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.pure.sm { font-size: 13px; font-weight: 600; }
+.rv { padding-bottom: 40px; }
+.rv-main { position: relative; width: 100%; aspect-ratio: 16 / 9; background: var(--dark); overflow: hidden; }
+.rv-main video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.rv-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #d8cfbd; font-size: 14px; }
+.rv-me { position: relative; width: 200px; aspect-ratio: 4 / 3; margin: -110px 12px 0 auto; background: #2a2620; border: 1px solid #3a342b; overflow: hidden; z-index: 1; }
+.rv-me video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+.rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.rv-bar [data-c="leave"] { margin-left: auto; }
+.rv-q { font-size: 12.5px; color: var(--mute); }
+@media (max-width: 860px) {
+  .rv-me { width: 120px; margin-top: -70px; }
+}
