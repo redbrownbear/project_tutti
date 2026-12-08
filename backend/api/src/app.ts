@@ -8,6 +8,7 @@ import { registerCategoryRoutes } from './modules/categories/routes.js';
 import { registerExpertProfileRoutes, registerPublicExpertRoutes } from './modules/experts/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
 import { registerServiceRoutes } from './modules/services/routes.js';
+import { registerSubmissionRoutes } from './modules/submissions/routes.js';
 import { registerUploadRoutes } from './modules/uploads/routes.js';
 
 export type { AppDeps, VerifiedToken, VerifyIdToken } from './lib/context.js';
@@ -32,6 +33,7 @@ export function createApp(deps: AppDeps) {
   registerServiceRoutes(app, deps);
   registerPublicExpertRoutes(app, deps);
   registerOrderRoutes(app, deps);
+  registerSubmissionRoutes(app, deps);
   registerUploadRoutes(app, deps);
   registerAdminRoutes(app, deps);
 

@@ -1,0 +1,38 @@
+import { z } from 'zod';
+import type { App, AppDeps } from '../../lib/context.js';
+import { fail, readBody, UUID } from '../../lib/http.js';
+import { requireUser } from '../auth/middleware.js';
+import { createSubmission, getSubmissionFor, listSubmissionsFor } from './service.js';
+
+const createBody = z
+  .object({
+    mediaId: z.string().regex(UUID),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+
+/** 제출물 — 주문의 구매자가 내고, 구매자와 그 전문가만 본다. `/orders/*` 로그인은 주문 라우트가 건다. */
+export function registerSubmissionRoutes(app: App, deps: AppDeps) {
+  app.use('/submissions/*', requireUser(deps));
+
+  app.post('/orders/:id/submissions', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', '주문이 없어요.');
+    const input = await readBody(c, createBody);
+    return c.json({ submission: await createSubmission(deps.db, c.get('user').id, id, input) }, 201);
+  });
+
+  app.get('/orders/:id/submissions', async (c) => {
+    const id = c.req.param('id');
+    const submissions = UUID.test(id) ? await listSubmissionsFor(deps.db, c.get('user').id, id) : null;
+    if (!submissions) return fail(c, 404, 'not_found', '주문이 없어요.');
+    return c.json({ submissions });
+  });
+
+  app.get('/submissions/:id', async (c) => {
+    const id = c.req.param('id');
+    const submission = UUID.test(id) ? await getSubmissionFor(deps.db, c.get('user').id, id) : null;
+    if (!submission) return fail(c, 404, 'not_found', '제출물이 없어요.');
+    return c.json({ submission });
+  });
+}

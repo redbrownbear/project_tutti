@@ -1,0 +1,161 @@
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { ApiError } from '../../lib/errors.js';
+import { transitionOrder } from '../orders/orderStates.js';
+import type { OrderStatus } from '../orders/orderStates.js';
+import type { FileType } from '../uploads/service.js';
+
+export type Submission = {
+  id: string;
+  orderId: string;
+  seq: number;
+  note: string | null;
+  createdAt: string;
+  media: {
+    id: string;
+    fileType: FileType;
+    mimeType: string;
+    fileSize: number;
+    durationMs: number | null;
+    width: number | null;
+    height: number | null;
+    status: string;
+    expiresAt: string | null;
+    /** 보관 기간이 지나 원본을 더는 볼 수 없으면 true. 피드백 기록은 남는다. */
+    expired: boolean;
+  };
+  order: { status: OrderStatus; myRole: 'buyer' | 'expert' };
+};
+
+type SubmissionRow = {
+  id: string;
+  order_id: string;
+  seq: number;
+  note: string | null;
+  created_at: string;
+  media_id: string;
+  file_type: FileType;
+  mime_type: string;
+  file_size: string;
+  duration_ms: number | null;
+  width: number | null;
+  height: number | null;
+  media_status: string;
+  expires_at: string | null;
+  expired: boolean;
+  order_status: OrderStatus;
+  buyer_id: string;
+  expert_id: string;
+};
+
+const SELECT = `
+  select s.id, s.order_id, s.seq, s.note, s.created_at::text,
+         m.id as media_id, m.file_type, m.mime_type, m.file_size::text, m.duration_ms, m.width, m.height,
+         m.status as media_status, m.expires_at::text,
+         (m.status <> 'uploaded' or (m.expires_at is not null and m.expires_at <= now())) as expired,
+         o.status as order_status, o.buyer_id, o.expert_id
+    from submissions s
+    join media_files m on m.id = s.media_file_id
+    join orders o on o.id = s.order_id`;
+
+function toSubmission(r: SubmissionRow, userId: string): Submission {
+  return {
+    id: r.id,
+    orderId: r.order_id,
+    seq: r.seq,
+    note: r.note,
+    createdAt: r.created_at,
+    media: {
+      id: r.media_id,
+      fileType: r.file_type,
+      mimeType: r.mime_type,
+      fileSize: Number(r.file_size),
+      durationMs: r.duration_ms,
+      width: r.width,
+      height: r.height,
+      status: r.media_status,
+      expiresAt: r.expires_at,
+      expired: r.expired,
+    },
+    order: { status: r.order_status, myRole: r.buyer_id === userId ? 'buyer' : 'expert' },
+  };
+}
+
+/** 구매자 · 그 주문의 전문가만 본다. 다른 사람에게는 없는 것처럼(404). */
+export async function getSubmissionFor(db: SqlExecutor, userId: string, id: string): Promise<Submission | null> {
+  const row = (
+    await db.query<SubmissionRow>(`${SELECT} where s.id = $1 and $2 in (o.buyer_id, o.expert_id)`, [id, userId])
+  ).rows[0];
+  return row ? toSubmission(row, userId) : null;
+}
+
+export async function listSubmissionsFor(db: SqlExecutor, userId: string, orderId: string): Promise<Submission[] | null> {
+  const order = (
+    await db.query<{ ok: boolean }>(`select $2 in (buyer_id, expert_id) as ok from orders where id = $1`, [
+      orderId,
+      userId,
+    ])
+  ).rows[0];
+  if (!order?.ok) return null;
+  const { rows } = await db.query<SubmissionRow>(`${SELECT} where s.order_id = $1 order by s.seq`, [orderId]);
+  return rows.map((r) => toSubmission(r, userId));
+}
+
+/**
+ * 구매자가 결과물을 낸다. 파일은 본인이 올린 제출용 파일이어야 하고, 유형은 주문한 서비스와 같아야 한다.
+ * 주문은 상태 전이표를 거쳐 submitted가 된다(제출 대기에서만 가능 — 재제출 정책은 미정).
+ */
+export async function createSubmission(
+  db: Db,
+  buyerId: string,
+  orderId: string,
+  input: { mediaId: string; note?: string | undefined },
+): Promise<Submission> {
+  const id = await db.transaction(async (tx) => {
+    const order = (
+      await tx.query<{ buyer_id: string; status: OrderStatus; media_type: string }>(
+        `select buyer_id, status, service_snapshot->>'mediaType' as media_type from orders where id = $1 for update`,
+        [orderId],
+      )
+    ).rows[0];
+    if (!order || order.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+    if (order.status !== 'waiting_submission') {
+      throw new ApiError(409, 'order.invalid_transition', '지금 주문 상태에서는 제출할 수 없어요.');
+    }
+
+    const media = (
+      await tx.query<{ purpose: string; status: string; file_type: string; expired: boolean; used: boolean }>(
+        `select purpose, status, file_type,
+                (expires_at is not null and expires_at <= now()) as expired,
+                exists (select 1 from submissions where media_file_id = m.id) as used
+           from media_files m where id = $1 and owner_id = $2`,
+        [input.mediaId, buyerId],
+      )
+    ).rows[0];
+    if (!media || media.purpose !== 'submission') throw new ApiError(404, 'not_found', '파일이 없어요.');
+    if (media.status !== 'uploaded' || media.expired) {
+      throw new ApiError(409, 'submission.media_not_ready', '올리기가 끝난 파일만 낼 수 있어요.');
+    }
+    if (media.used) throw new ApiError(409, 'submission.media_used', '이미 낸 파일이에요.');
+    if (media.file_type !== order.media_type) {
+      throw new ApiError(400, 'submission.media_type_mismatch', '이 서비스에 맞는 형식의 파일이 아니에요.');
+    }
+
+    const seq = (
+      await tx.query<{ next: number }>(
+        `select coalesce(max(seq), 0) + 1 as next from submissions where order_id = $1`,
+        [orderId],
+      )
+    ).rows[0]!.next;
+    const inserted = (
+      await tx.query<{ id: string }>(
+        `insert into submissions (order_id, submitter_id, media_file_id, seq, note)
+         values ($1, $2, $3, $4, $5) returning id`,
+        [orderId, buyerId, input.mediaId, seq, input.note ?? null],
+      )
+    ).rows[0]!;
+    await transitionOrder(tx, orderId, 'submitted', { actor: 'buyer', userId: buyerId });
+    return inserted.id;
+  });
+  return (await getSubmissionFor(db, buyerId, id))!;
+}
