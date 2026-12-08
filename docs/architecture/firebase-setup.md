@@ -30,6 +30,7 @@ Firebase 프로젝트는 곧 하나의 Google Cloud 프로젝트다. Cloud Run, 
 ## 5. Hosting
 - [x] 사이트 1개(`project-masters-dev`, 정식 도메인 lesson-link.co). 관리자는 따로 사이트를 두지 않고 같은 사이트의 `/admin` 경로로 연다(예: https://lesson-link.co/admin)
 - 배포 폴더는 `dist/hosting`(저장소에 넣지 않음): `node scripts/build-hosting.mjs`가 apps/web을 그대로, apps/admin을 `/admin` 아래로 복사한다. `firebase deploy`의 predeploy가 자동으로 부른다
+- 관리자 로그인은 회사 Google 계정(@marketmile.net)만(2026-12-08 결정). Firebase Authentication에서 **Google 제공업체를 켜야** 한다. 서버는 로그인 방법(google.com) · 이메일 확인 · 도메인(`ADMIN_EMAIL_DOMAINS`, 기본 marketmile.net) · 관리자 역할을 모두 본다. 첫 관리자는 Cloud Run 환경 변수 `ADMIN_BOOTSTRAP_EMAILS`에 메일을 넣으면 처음 들어올 때 역할을 받는다(감사 로그 남김)
 - `/admin` 아래에는 X-Frame-Options DENY · noindex 헤더가 붙는다. 같은 도메인이라 Firebase 로그인 상태를 웹과 함께 쓴다(관리자 권한은 서버 user_roles가 정함)
 - 로컬 확인: `node scripts/build-hosting.mjs` 후 `firebase emulators:start --only hosting` / 배포: `firebase deploy --only hosting:web --project project-masters-dev`
 

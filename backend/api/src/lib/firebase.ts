@@ -20,7 +20,12 @@ export function createFirebaseVerifier(projectId: string): VerifyIdToken {
   const auth = firebaseAuth(projectId);
   return async (idToken) => {
     const decoded = await auth.verifyIdToken(idToken);
-    return { uid: decoded.uid, email: decoded.email ?? null };
+    return {
+      uid: decoded.uid,
+      email: decoded.email ?? null,
+      emailVerified: decoded.email_verified === true,
+      signInProvider: decoded.firebase?.sign_in_provider,
+    };
   };
 }
 

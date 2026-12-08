@@ -9,6 +9,10 @@ import type { PaymentDeps } from '../modules/payments/service.js';
 export type VerifiedToken = {
   uid: string;
   email: string | null;
+  /** 이메일 소유가 확인됐는지(Google 로그인은 true) */
+  emailVerified?: boolean | undefined;
+  /** 로그인 방법: google.com · password · custom(카카오 · 네이버) 등 */
+  signInProvider?: string | undefined;
 };
 
 /** 토큰을 확인하고, 유효하지 않으면 예외를 던진다. 테스트에서는 가짜로 바꿔 끼운다. */
@@ -28,11 +32,17 @@ export type AppDeps = {
   payments?: PaymentDeps | undefined;
   /** 예약 작업(/jobs/*) 호출 토큰. 없으면 예약 작업 API는 503 */
   jobsToken?: string | undefined;
+  /**
+   * 관리자 접속 제한. 있으면 관리자 API는 이 도메인의 Google 계정(이메일 확인됨)으로 로그인했을 때만 열린다.
+   * bootstrapEmails에 있는 계정은 처음 들어올 때 관리자 역할을 받는다(첫 관리자용).
+   */
+  adminAccess?: { emailDomains: string[]; bootstrapEmails?: string[] | undefined } | undefined;
 };
 
 export type AppEnv = {
   Variables: {
     user: CurrentUser;
+    token: VerifiedToken;
   };
 };
 
