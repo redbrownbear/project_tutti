@@ -1,24 +1,40 @@
-// API 호출. 로그인 뒤에는 Firebase ID 토큰을 Authorization 헤더로 보낸다 — 서버는 이 토큰만 믿는다.
+// 관리자 웹이 부르는 API. 관리자 권한은 서버가 user_roles로 확인한다.
+// notReady(...)는 아직 서버에 없는 API — 백엔드가 생기면 실제 호출로 바꾼다(docs/planning/backend-gap.md).
+import { getIdToken } from "./shared/api/auth.js";
+import { createApiClient, notReady } from "./shared/api/client.js";
 
-let getIdToken = async () => null;
+export { ApiError } from "./shared/api/client.js";
 
-/** 로그인 연결이 생기면 토큰을 꺼내는 함수를 넣는다. */
-export function setTokenProvider(fn) {
-  getIdToken = fn;
-}
+const client = createApiClient({
+  baseUrl: window.APP_CONFIG?.apiBaseUrl ?? "",
+  getIdToken,
+  onUnauthorized: () => {
+    if (!location.hash.startsWith("#/login")) location.hash = "#/login";
+  },
+});
 
-export async function api(path, { method = "GET", body } = {}) {
-  const base = window.APP_CONFIG?.apiBaseUrl;
-  if (!base) throw new Error("API 주소가 설정되지 않았어요 (js/config.js의 apiBaseUrl).");
-  const headers = { "content-type": "application/json" };
-  const token = await getIdToken();
-  if (token) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(`${base}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error?.message ?? `요청에 실패했어요 (${res.status}).`);
-  return data;
-}
+export const api = {
+  me: () => client.get("/auth/me"),
+
+  // 선생님 심사
+  experts: (status = "pending") => client.get("/admin/experts", { query: { status } }),
+  approveExpert: (id, note) => client.post(`/admin/experts/${id}/approve`, note ? { note } : {}),
+  rejectExpert: (id, reason) => client.post(`/admin/experts/${id}/reject`, { reason }),
+  expertDocuments: notReady("인증 서류 확인"), // TODO
+
+  // 그 밖의 운영 — 모두 서버에 아직 없음
+  dashboard: notReady("대시보드"), // TODO
+  users: notReady("GET /admin/users"), // TODO
+  orders: notReady("GET /admin/orders"), // TODO
+  payments: notReady("GET /admin/payments"), // TODO
+  settlements: notReady("GET /admin/settlements"), // TODO
+  noteReviews: notReady("노트 검수"), // TODO
+  categories: notReady("카테고리 · 분야"), // TODO
+  preRegistrations: notReady("오픈예정 사전 등록"), // TODO
+  schedules: notReady("일정"), // TODO
+  lessonChanges: notReady("레슨 변경 요청"), // TODO
+  policies: notReady("정책값"), // TODO
+  reports: notReady("GET /admin/reports"), // TODO
+  mediaFailures: notReady("GET /admin/media/deletion-failures"), // TODO
+  auditLogs: notReady("GET /admin/audit-logs"), // TODO
+};

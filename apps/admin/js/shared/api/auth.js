@@ -1,0 +1,24 @@
+// Firebase 로그인 연결. 원본은 apps/shared/js — 앱 폴더의 js/shared는 복사본이다.
+// js/config.js의 firebase 설정이 비어 있으면 SDK를 부르지 않고 '로그인 안 됨'으로 둔다.
+
+const FIREBASE_SDK = "https://www.gstatic.com/firebasejs/13.4.0";
+
+let authPromise = null;
+
+/** 설정이 있으면 Firebase Auth를 한 번만 준비한다. 없으면 null. */
+export function getFirebaseAuth(config = globalThis.window?.APP_CONFIG?.firebase) {
+  if (!config?.apiKey) return Promise.resolve(null);
+  authPromise ??= (async () => {
+    const { initializeApp } = await import(`${FIREBASE_SDK}/firebase-app.js`);
+    const { getAuth } = await import(`${FIREBASE_SDK}/firebase-auth.js`);
+    return getAuth(initializeApp(config));
+  })();
+  return authPromise;
+}
+
+/** API 클라이언트에 넘길 토큰 함수. 로그인 안 했으면 null. */
+export async function getIdToken(forceRefresh = false) {
+  const auth = await getFirebaseAuth();
+  const user = auth?.currentUser;
+  return user ? user.getIdToken(forceRefresh) : null;
+}
