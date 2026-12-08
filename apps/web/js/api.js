@@ -41,7 +41,7 @@ export const api = {
   favorites: () => client.get("/me/favorites"),
   favoriteIds: () => client.get("/me/favorites/ids"),
   setFavorite: (expertId, on) => (on ? client.put(`/me/favorites/${expertId}`) : client.delete(`/me/favorites/${expertId}`)),
-  notifyOpen: notReady("오픈 알림 신청"), // TODO
+  notifyOpen: (categoryId, phone) => client.post(`/categories/${categoryId}/notify-open`, { phone }),
 
   // 주문(크리틱)
   createOrder: (serviceId) => client.post("/orders", { serviceId }),
@@ -115,7 +115,9 @@ export const api = {
   // 기타
   notifications: (query) => client.get("/me/notifications", { query }),
   readNotifications: (ids) => client.post("/me/notifications/read", ids ? { ids } : {}),
-  schedules: notReady("일정"), // TODO
+  schedules: (categoryId) => client.get("/schedules", { ...pub, query: categoryId ? { categoryId } : undefined }),
+  mySchedules: () => client.get("/me/schedules"),
+  followSchedule: (id, on) => (on ? client.put(`/me/schedules/${id}`) : client.delete(`/me/schedules/${id}`)),
   coupons: notReady("쿠폰함"), // TODO
   faqs: () => client.get("/faqs", pub),
   inquiries: () => client.get("/me/inquiries"),

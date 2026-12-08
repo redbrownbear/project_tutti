@@ -1,6 +1,7 @@
 // 홈 · 선생님 찾기 — 장르(상위 분야) → 악기(하위 분야) → 선생님 카드. 목록 · 분야는 모두 서버 값.
 import { api } from "../api.js";
-import { html, raw, state, view } from "../shared/ui.js";
+import { session, whenReady } from "../session.js";
+import { busy, confirmDialog, html, raw, state, toast, view } from "../shared/ui.js";
 
 const P2 = (n) => String(n).padStart(2, "0");
 
@@ -72,8 +73,20 @@ export async function homePage(el, ctx) {
   async function drawList() {
     const categoryId = sel.inst || sel.gen;
     if (genres.find((g) => g.id === sel.gen)?.isOpen === false) {
-      listEl.onclick = null;
-      listEl.innerHTML = String(state.empty("곧 열리는 분야예요", "지금은 음악 분야부터 선생님을 만날 수 있어요."));
+      const g = genres.find((x) => x.id === sel.gen);
+      listEl.innerHTML = String(state.empty("곧 열리는 분야예요", "오픈하면 문자로 알려 드릴게요.", html`<button type="button" class="b dk" data-notify="${g.id}">${g.name} 오픈 알림 받기</button>`));
+      listEl.onclick = async (e) => {
+        const b = e.target.closest("[data-notify]");
+        if (!b) return;
+        await whenReady();
+        if (!session.user) return void (location.hash = `#/login?next=${encodeURIComponent(`/?gen=${g.id}`)}`);
+        const v = await confirmDialog({ title: `${g.name} 오픈 알림`, body: "분야가 열리면 이 번호로 한 번 알려 드려요.", fields: [{ key: "phone", label: "휴대폰 번호", type: "tel", required: true, placeholder: "010-0000-0000" }], ok: "신청하기" });
+        if (!v) return;
+        busy(b, async () => {
+          await api.notifyOpen(g.id, v.phone);
+          toast("오픈 알림을 신청했어요");
+        });
+      };
       return;
     }
     let experts = [];

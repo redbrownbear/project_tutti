@@ -10,14 +10,15 @@ if (!window.APP_CONFIG?.firebase?.apiKey) {
 }
 
 const STUDENT_MENU = [
-  ["#/", "선생님 찾기", ["/", "/teachers", "/request"]],
+  ["#/", "선생님 찾기", ["/", "/teachers", "/request", "/notes"]],
   ["#/orders", "내 코멘트", ["/orders", "/submissions"]],
   ["#/lessons", "레슨", ["/lessons"]],
+  ["#/schedules", "일정", ["/schedules"]],
   ["#/my", "마이", ["/my", "/help", "/join"]],
 ];
 const TEACHER_MENU = [
-  ["#/pro", "주문 관리", ["/pro"]],
-  ["#/pro/services", "상품 관리", ["/pro/services"]],
+  ["#/pro", "주문 관리", ["=/pro", "/pro/requests", "/orders", "/submissions"]],
+  ["#/pro/services", "상품 관리", ["/pro/services", "/pro/notes"]],
   ["#/pro/settle", "정산", ["/pro/settle"]],
   ["#/pro/profile", "마이페이지", ["/pro/profile"]],
 ];
@@ -26,7 +27,7 @@ let current = "/";
 function drawHeader() {
   const teacherMode = current.startsWith("/pro");
   const menu = teacherMode ? TEACHER_MENU : STUDENT_MENU;
-  const on = (prefixes) => prefixes.some((p) => (p === "/" ? current === "/" : current === p || current.startsWith(`${p}/`)));
+  const on = (prefixes) => prefixes.some((p) => (p === "/" ? current === "/" : p.startsWith("=") ? current === p.slice(1) : current === p || current.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
   const right = [];
   if (teacherMode) right.push(html`<a class="mswitch" href="#/">수강생으로 전환</a>`);
