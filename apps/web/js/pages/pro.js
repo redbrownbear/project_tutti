@@ -14,7 +14,7 @@ export async function proHomePage(el) {
     <div class="wrap"><div class="cols" style="padding-top:34px"><div class="pn"><h3>지금 할 일</h3><div id="todo"></div><p style="margin-top:14px"><a class="lnk" href="#/pro/requests">받은 요청 전체 보기</a></p></div>
     <div><div class="pn"><h3>레슨 예약 요청</h3><div id="lq"></div></div><div class="pn"><h3>정산</h3><div id="st"></div></div></div></div></div>`);
   const kpi = el.querySelector("#kpi");
-  await view(el.querySelector("#todo"), () => api.orders({ role: "expert", limit: 100 }), ({ orders }) => {
+  await view(el.querySelector("#todo"), () => api.orders({ role: "expert", kind: "crit", limit: 50 }), ({ orders }) => {
     const n = (s) => orders.filter((o) => o.status === s).length;
     kpi.innerHTML = String(html`<div>새 요청<b>${n("submitted")}</b></div><div>작성 중<b>${n("in_review")}</b></div><div>전달 완료<b>${n("feedback_completed") + n("completed")}</b></div>`);
     const todo = orders.filter((o) => o.status === "submitted" || o.status === "in_review");
