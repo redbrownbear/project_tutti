@@ -3,6 +3,7 @@ import type { CurrentUser } from '../modules/users/service.js';
 import type { Db } from './db/types.js';
 import type { FileStorage } from './storage.js';
 import type { SocialLoginDeps } from '../modules/auth/social.js';
+import type { PaymentDeps } from '../modules/payments/service.js';
 
 /** 서버가 Firebase ID 토큰을 확인한 결과. 사용자 식별은 이 값만 쓴다. */
 export type VerifiedToken = {
@@ -23,6 +24,8 @@ export type AppDeps = {
   corsOrigins?: (string | RegExp)[] | undefined;
   /** 카카오 · 네이버 로그인. 없거나 회사 설정이 비면 그 회사 로그인은 503(키를 받기 전). */
   socialLogin?: SocialLoginDeps | undefined;
+  /** 토스페이먼츠. 없으면(키를 넣기 전) 결제 API는 503 '준비 중' */
+  payments?: PaymentDeps | undefined;
 };
 
 export type AppEnv = {

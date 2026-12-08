@@ -3,6 +3,7 @@ import { createApp } from '../src/app.js';
 import type { VerifyIdToken } from '../src/app.js';
 import { createMemoryStorage } from '../src/lib/storage.js';
 import { transitionOrder } from '../src/modules/orders/orderStates.js';
+import type { PaymentDeps } from '../src/modules/payments/service.js';
 import { freshDb } from './helpers.js';
 
 export const fakeVerify: VerifyIdToken = async (token) => {
@@ -25,10 +26,10 @@ export type World = Awaited<ReturnType<typeof makeWorld>>;
  * 승인된 전문가 · 판매 중인 서비스(유형별) · 관리자가 있는 앱.
  * 주문은 결제가 아직 없어서 상태 전이표를 직접 거쳐 제출 대기로 옮긴다.
  */
-export async function makeWorld(opts: { limits?: boolean } = {}) {
+export async function makeWorld(opts: { limits?: boolean; payments?: PaymentDeps } = {}) {
   const db: PGlite = await freshDb();
   const storage = createMemoryStorage();
-  const app = createApp({ verifyIdToken: fakeVerify, db, storage });
+  const app = createApp({ verifyIdToken: fakeVerify, db, storage, payments: opts.payments });
   if (opts.limits !== false) {
     await db.query(`insert into app_settings (key, value) values ('upload_limits', $1)`, [
       JSON.stringify(TEST_UPLOAD_LIMITS),
