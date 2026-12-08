@@ -67,7 +67,7 @@ export const api = {
   comments: (submissionId) => client.get(`/submissions/${submissionId}/comments`),
   addComment: (submissionId, body) => client.post(`/submissions/${submissionId}/comments`, body),
   deleteComment: (id) => client.delete(`/comments/${id}`),
-  feedbackPages: notReady("필기한 악보 이미지 · 평점 · 한줄평"), // TODO
+  saveFeedback: (orderId, body) => client.put(`/orders/${orderId}/feedback`, body),
   myFiles: () => client.get("/me/files"),
   deleteMyFile: (id) => client.delete(`/me/files/${id}`),
 

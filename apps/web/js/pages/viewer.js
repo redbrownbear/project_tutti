@@ -1,16 +1,18 @@
 // 제출물 보기 · 코멘트 — 원본은 5분짜리 보기 주소로만 재생한다(내려받기 없음).
-// 선생님은 작성 중(in_review)일 때 시간 · 위치 · 일반 코멘트를 남긴다. 필기 악보 이미지 · 평점은 서버 준비 전.
+// 선생님은 작성 중(in_review)일 때 시간 · 위치 · 일반 코멘트와 쪽별 필기 이미지 · 평점 · 한줄평을 남긴다.
+// 수강생은 코멘트가 도착한 뒤에 필기 이미지 · 평점을 본다(서버가 그 전에는 주지 않는다).
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
-import { busy, confirmDialog, dateText, html, msText, state, toast, view } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, html, msText, raw, state, toast, view } from "../shared/ui.js";
+import { uploadOne } from "../upload.js";
 
 export async function viewerPage(el, { params }) {
   const data = await view(
     el,
     async () => {
       const { submission: s } = await api.submission(params.id);
-      const { comments } = await api.comments(s.id);
-      return { s, comments };
+      const [{ comments }, { order }] = await Promise.all([api.comments(s.id), api.order(s.orderId)]);
+      return { s, comments, order };
     },
     ({ s }) => {
       const expert = s.order.myRole === "expert";
@@ -39,11 +41,57 @@ export async function viewerPage(el, { params }) {
   let media = null;
   let pos = null;
 
-  view(el.querySelector("#pages"), () => api.feedbackPages(s.id), () => null);
+  const pagesEl = el.querySelector("#pages");
+  let feedback = data.order.feedback;
+  // 필기 쪽은 첨부(attachment) + 쪽 번호가 있는 코멘트다
+  async function drawPages() {
+    const pages = comments.filter((c) => c.attachment && c.pageNo).sort((a, b) => a.pageNo - b.pageNo);
+    const urls = await Promise.all(pages.map((c) => api.mediaAccess(c.attachment.mediaId).then((a) => a.url).catch(() => null)));
+    const RATINGS = Array.from({ length: 21 }, (_, i) => i / 2);
+    pagesEl.innerHTML = String(html`
+      ${feedback?.rating != null || feedback?.headline
+        ? html`<div class="kv" style="margin-bottom:14px">${feedback.rating != null ? html`<div style="font-family:var(--wm);font-size:34px">${feedback.rating}<small class="note" style="font-size:14px"> / 10</small></div>` : ""}${feedback.headline ? html`<p class="quote">“${feedback.headline}”</p>` : ""}</div>`
+        : canWrite ? "" : html`<p class="note" style="margin-bottom:10px">평점 · 한줄평은 남기지 않았어요.</p>`}
+      ${canWrite
+        ? html`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:14px"><select class="inp" id="rt" style="width:auto"><option value="">평점 없음</option>${RATINGS.map((r) => html`<option value="${r}" ${feedback?.rating === r ? raw("selected") : ""}>${r}</option>`)}</select>
+            <input class="inp" id="hl" maxlength="40" placeholder="한줄평(40자)" value="${feedback?.headline ?? ""}" style="flex:1;min-width:200px"><button type="button" class="b sm dk" id="saveFb">평점 저장</button></div>
+          <div class="row" style="gap:8px;margin-bottom:14px"><label class="b sm" style="cursor:pointer">필기 이미지 올리기<input type="file" id="pg" accept="image/jpeg,image/png" multiple hidden></label><small class="note">고른 순서대로 다음 쪽 번호가 붙어요</small></div>`
+        : ""}
+      ${pages.length
+        ? html`${pages.map((c, i) => html`<figure style="margin:0 0 14px"><figcaption class="note">${c.pageNo}쪽${canWrite ? html` · <button type="button" class="lnk" data-del="${c.id}">지우기</button>` : ""}</figcaption>${urls[i] ? html`<img src="${urls[i]}" alt="${c.pageNo}쪽 필기" style="width:100%;border:1px solid var(--line)">` : html`<p class="sub">이미지를 열 수 없어요(보관 기간이 지났을 수 있어요).</p>`}</figure>`)}`
+        : state.empty(canWrite ? "아직 올린 필기 쪽이 없어요" : "필기한 악보가 없어요")}`);
+    pagesEl.querySelector("#saveFb")?.addEventListener("click", (e) =>
+      busy(e.currentTarget, async () => {
+        const rv = pagesEl.querySelector("#rt").value;
+        ({ feedback } = await api.saveFeedback(s.orderId, { rating: rv === "" ? null : Number(rv), headline: pagesEl.querySelector("#hl").value.trim() || null }));
+        toast("평점 · 한줄평을 저장했어요");
+        drawPages();
+      }),
+    );
+    pagesEl.querySelector("#pg")?.addEventListener("change", async (e) => {
+      const files = [...e.target.files];
+      let next = Math.max(0, ...pages.map((c) => c.pageNo)) + 1;
+      for (const f of files) {
+        try {
+          toast(`${next}쪽 올리는 중이에요…`);
+          const mediaId = await uploadOne(f, undefined, undefined, "feedback_page");
+          const { comment } = await api.addComment(s.id, { targetType: "general", attachmentFileId: mediaId, pageNo: next });
+          comments = comments.concat(comment);
+          next += 1;
+        } catch (err) {
+          toast(err?.message ?? "올리지 못했어요");
+          break;
+        }
+      }
+      drawComments();
+      drawPages();
+    });
+  }
+  drawPages();
 
   function drawComments() {
-    el.querySelector("#cnt").textContent = String(comments.length);
-    const sorted = [...comments].sort((a, b) => (a.atMs ?? -1) - (b.atMs ?? -1));
+    el.querySelector("#cnt").textContent = String(comments.filter((c) => !(c.attachment && c.pageNo)).length);
+    const sorted = comments.filter((c) => !(c.attachment && c.pageNo)).sort((a, b) => (a.atMs ?? -1) - (b.atMs ?? -1));
     el.querySelector("#list").innerHTML = String(
       sorted.length
         ? html`<div>${sorted.map(
@@ -116,6 +164,7 @@ export async function viewerPage(el, { params }) {
         await api.deleteComment(del.dataset.del);
         comments = comments.filter((c) => c.id !== del.dataset.del);
         drawComments();
+        drawPages();
       });
     }
   });
