@@ -7,6 +7,15 @@ import { createService, listOwnServices, listPublicServices, updateService } fro
 // 가격 상한은 정책이 아니라 입력 오류를 막는 안전선(1억 원). 실제 가격 정책은 정해지면 따로 둔다
 const MAX_PRICE_KRW = 100_000_000;
 const priceKrw = z.number().int().min(0).max(MAX_PRICE_KRW);
+const lessonOptions = z
+  .object({
+    offline: z.object({ priceKrw, location: z.string().trim().min(1).max(200) }).strict().optional(),
+    online: z.object({ priceKrw }).strict().optional(),
+    durationMin: z.number().int().min(10).max(600),
+    weekdays: z.array(z.number().int().min(0).max(6)).max(7),
+    timeNote: z.string().trim().max(200).optional(),
+  })
+  .strict();
 const createServiceBody = z
   .object({
     categoryId: z.string().regex(UUID),
@@ -15,6 +24,7 @@ const createServiceBody = z
     description: z.string().trim().max(2000).optional(),
     mediaType: z.enum(['audio', 'video', 'image', 'document', 'other']),
     priceKrw,
+    lessonOptions: lessonOptions.optional(),
   })
   .strict();
 const updateServiceBody = z

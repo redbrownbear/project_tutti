@@ -7,6 +7,16 @@ export type ServiceStatus = 'active' | 'paused' | 'deleted';
 /** 상품 유형: 크리틱 · 1:1 레슨 · 코멘트 노트 */
 export type ServiceKind = 'crit' | 'lesson' | 'note';
 
+/** 1:1 레슨 설정. 대면 · 온라인 중 하나 이상, 방식마다 가격(대면은 장소도) */
+export type LessonOptions = {
+  offline?: { priceKrw: number; location: string } | undefined;
+  online?: { priceKrw: number } | undefined;
+  durationMin: number;
+  /** 가능 요일(0=일 ~ 6=토) · 시간대 안내 — 예약 요청 때 참고용, 확정은 선생님이 한다 */
+  weekdays: number[];
+  timeNote?: string | undefined;
+};
+
 export type ExpertService = {
   id: string;
   expertId: string;
@@ -16,6 +26,7 @@ export type ExpertService = {
   description: string | null;
   mediaType: MediaType;
   priceKrw: number;
+  lessonOptions: LessonOptions | null;
   status: ServiceStatus;
 };
 
@@ -30,12 +41,13 @@ type ServiceRow = {
   description: string | null;
   media_type: MediaType;
   price_krw: string | number;
+  lesson_options: LessonOptions | null;
   status: ServiceStatus;
 };
 
 const SELECT = `
   select s.id, s.expert_id, s.category_id, c.slug as category_slug, c.name as category_name,
-         s.kind, s.title, s.description, s.media_type, s.price_krw, s.status
+         s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options, s.status
     from expert_services s join categories c on c.id = s.category_id`;
 
 function toService(r: ServiceRow): ExpertService {
@@ -49,6 +61,7 @@ function toService(r: ServiceRow): ExpertService {
     mediaType: r.media_type,
     // bigint는 문자열로 오기도 한다. 가격 상한이 안전한 정수 범위 안이라 숫자로 바꿔도 된다
     priceKrw: Number(r.price_krw),
+    lessonOptions: r.lesson_options,
     status: r.status,
   };
 }
@@ -97,8 +110,16 @@ export async function createService(
     description?: string | undefined;
     mediaType: MediaType;
     priceKrw: number;
+    lessonOptions?: LessonOptions | undefined;
   },
 ): Promise<ExpertService> {
+  const kind = input.kind ?? 'crit';
+  if ((kind === 'lesson') !== (input.lessonOptions !== undefined)) {
+    throw new ApiError(400, 'validation', '레슨 설정(lessonOptions)은 1:1 레슨 상품에만, 레슨에는 꼭 필요해요.');
+  }
+  if (input.lessonOptions && !input.lessonOptions.offline && !input.lessonOptions.online) {
+    throw new ApiError(400, 'validation', '대면 · 온라인 중 하나는 열어야 해요.');
+  }
   const id = await db.transaction(async (tx) => {
     const profile = (
       await tx.query<{ status: string }>('select status from expert_profiles where user_id = $1', [expertId])
@@ -119,9 +140,18 @@ export async function createService(
     }
     const row = (
       await tx.query<{ id: string }>(
-        `insert into expert_services (expert_id, category_id, kind, title, description, media_type, price_krw)
-         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-        [expertId, input.categoryId, input.kind ?? 'crit', input.title, input.description ?? null, input.mediaType, input.priceKrw],
+        `insert into expert_services (expert_id, category_id, kind, title, description, media_type, price_krw, lesson_options)
+         values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+        [
+          expertId,
+          input.categoryId,
+          kind,
+          input.title,
+          input.description ?? null,
+          input.mediaType,
+          input.priceKrw,
+          input.lessonOptions ? JSON.stringify(input.lessonOptions) : null,
+        ],
       )
     ).rows[0]!;
     return row.id;

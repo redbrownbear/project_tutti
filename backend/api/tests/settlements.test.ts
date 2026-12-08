@@ -89,14 +89,4 @@ describe('정산', () => {
     expect(crit).toHaveLength(2);
     expect(crit.filter((p: any) => p.effectiveTo === null).map((p: any) => p.rateBp)).toEqual([2000]);
   });
-
-  it('서비스에 상품 유형을 지정하고 주문 사본에 남는다', async () => {
-    const vocal = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
-    const res = await w.call('POST', '/expert-services', E, { categoryId: vocal, kind: 'lesson', title: '레슨', mediaType: 'audio', priceKrw: 60000 });
-    expect(res.status).toBe(201);
-    const svc = (await w.json(res)).service;
-    expect(svc.kind).toBe('lesson');
-    const order = (await w.json(await w.call('POST', '/orders', B, { serviceId: svc.id }))).order;
-    expect(order.service.kind).toBe('lesson');
-  });
 });

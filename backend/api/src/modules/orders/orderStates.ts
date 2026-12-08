@@ -4,6 +4,7 @@ import { getSetting } from '../../lib/settings.js';
 import { cancelSettlementForRefund, createSettlement } from '../settlements/service.js';
 
 export const ORDER_STATUSES = [
+  'awaiting_confirmation',
   'pending_payment',
   'paid',
   'waiting_submission',
@@ -11,6 +12,7 @@ export const ORDER_STATUSES = [
   'in_review',
   'revision_requested',
   'feedback_completed',
+  'scheduled',
   'completed',
   'cancelled',
   'refund_requested',
@@ -31,8 +33,12 @@ export type Actor = 'buyer' | 'expert' | 'admin' | 'system';
  *  - 자동 확정(system)은 정책값이 있을 때만 예약 작업이 한다.
  */
 export const TRANSITIONS: Partial<Record<OrderStatus, Partial<Record<OrderStatus, readonly Actor[]>>>> = {
+  // 1:1 레슨: 예약 요청 → 선생님 확정(결제 대기) / 거절 · 수강생 철회 · 답변 기한 지남(취소)
+  awaiting_confirmation: { pending_payment: ['expert'], cancelled: ['expert', 'buyer', 'system'] },
   pending_payment: { paid: ['system'], cancelled: ['buyer', 'system'] },
-  paid: { waiting_submission: ['system'], refund_requested: ['admin', 'system'] },
+  paid: { waiting_submission: ['system'], scheduled: ['system'], refund_requested: ['admin', 'system'] },
+  // 레슨 확정 · 결제 완료 → 선생님이 레슨 뒤 완료 처리. 무료 취소 기한 안이면 수강생 환불
+  scheduled: { completed: ['expert', 'admin'], refund_requested: ['buyer', 'admin', 'system'] },
   waiting_submission: { submitted: ['buyer'], refund_requested: ['buyer', 'admin', 'system'] },
   submitted: {
     in_review: ['expert'],
@@ -116,7 +122,8 @@ export async function transitionOrder(
     [orderId, cur.status, to, by.userId, by.reason ?? null],
   );
   // 정산: 피드백을 보낸 순간 확정(시안), 환불로 가면 지급 전 정산은 취소
-  if (to === 'feedback_completed') await createSettlement(tx, orderId);
+  // 레슨은 완료 처리 순간(이미 있으면 그대로)
+  if (to === 'feedback_completed' || to === 'completed') await createSettlement(tx, orderId);
   if (to === 'refund_requested') await cancelSettlementForRefund(tx, orderId);
   return { from: cur.status, to };
 }
