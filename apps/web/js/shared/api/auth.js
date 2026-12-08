@@ -10,8 +10,11 @@ let currentAuth = null; // 준비가 끝난 Auth(동기로 꺼내 쓰기 위해)
 export function getFirebaseAuth(config = globalThis.window?.APP_CONFIG?.firebase) {
   if (!config?.apiKey) return Promise.resolve(null);
   authPromise ??= (async () => {
-    const { initializeApp } = await import(`${FIREBASE_SDK}/firebase-app.js`);
-    const { getAuth } = await import(`${FIREBASE_SDK}/firebase-auth.js`);
+    // 두 파일을 동시에 받는다
+    const [{ initializeApp }, { getAuth }] = await Promise.all([
+      import(`${FIREBASE_SDK}/firebase-app.js`),
+      import(`${FIREBASE_SDK}/firebase-auth.js`),
+    ]);
     currentAuth = getAuth(initializeApp(config));
     return currentAuth;
   })();

@@ -32,11 +32,14 @@ export async function refreshMe() {
     session.me = null;
     session.expert = null;
   } else {
-    session.me = await api.me().catch(() => null);
-    session.expert = await api
-      .myExpertProfile()
-      .then((r) => r.profile)
-      .catch(() => null);
+    // 둘은 서로 기다릴 필요가 없어 한 번에 보낸다(첫 화면이 왕복 한 번만큼 빨라진다)
+    [session.me, session.expert] = await Promise.all([
+      api.me().catch(() => null),
+      api
+        .myExpertProfile()
+        .then((r) => r.profile)
+        .catch(() => null),
+    ]);
   }
   emit();
 }
