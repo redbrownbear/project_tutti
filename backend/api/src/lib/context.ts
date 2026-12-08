@@ -40,6 +40,8 @@ export type AppDeps = {
    * bootstrapEmails에 있는 계정은 처음 들어올 때 관리자 역할을 받는다(첫 관리자용).
    */
   adminAccess?: { emailDomains: string[]; bootstrapEmails?: string[] | undefined } | undefined;
+  /** 이메일 · 비밀번호 로그인을 허용할 계정(PG 심사 등 테스트용). adminAccess가 켜져 있으면 여기 없는 비밀번호 로그인은 막는다 */
+  testLoginEmails?: string[] | undefined;
 };
 
 export type AppEnv = {

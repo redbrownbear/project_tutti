@@ -58,6 +58,8 @@ const app = createApp({
     emailDomains: list(env('ADMIN_EMAIL_DOMAINS') ?? 'marketmile.net'),
     bootstrapEmails: list(env('ADMIN_BOOTSTRAP_EMAILS') ?? ''),
   },
+  // PG 심사용 테스트 계정(이메일 · 비밀번호 로그인). 바꾸려면 TEST_LOGIN_EMAILS(쉼표 구분)
+  testLoginEmails: list(env('TEST_LOGIN_EMAILS') ?? 'pg-review@lesson-link.co'),
   storage: bucket ? createGcsStorage(projectId, bucket) : undefined,
   corsOrigins: [
     ...defaultCorsOrigins,

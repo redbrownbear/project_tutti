@@ -80,4 +80,20 @@ describe('관리자 접속: 회사 Google 계정만', () => {
     const n = await db.query<any>(`select count(*)::int n from user_roles where role = 'admin'`);
     expect(n.rows[0].n).toBe(0);
   });
+
+  it('이메일 · 비밀번호 로그인은 허용 목록(PG 심사용 테스트 계정)만 받는다', async () => {
+    const app2 = createApp({
+      verifyIdToken: verify,
+      db,
+      adminAccess: { emailDomains: ['marketmile.net'] },
+      testLoginEmails: ['pg-review@lesson-link.co'],
+    });
+    const me = (token: string) => app2.request('/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+    const denied = await me('password|p1|someone@gmail.com|0');
+    expect(denied.status).toBe(403);
+    expect((await denied.json()).error.code).toBe('auth.provider_not_allowed');
+    expect((await me('password|p2|PG-Review@lesson-link.co|0')).status).toBe(200);
+    // 허용 목록이 없으면(app) 비밀번호 로그인은 모두 거부
+    expect((await app.request('/auth/me', { headers: { Authorization: 'Bearer password|p3|pg-review@lesson-link.co|0' } })).status).toBe(403);
+  });
 });
