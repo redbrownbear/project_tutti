@@ -5,13 +5,16 @@ import { uploadOne } from "../upload.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { bytesText, html, state, toast, view } from "../shared/ui.js";
 
+// 처음 올릴 때 · 선생님이 보완을 요청했을 때 올릴 수 있다(서버 submissions 서비스와 같은 조건)
+const OPEN = ["waiting_submission", "revision_requested"];
+
 export async function submitPage(el, { params }) {
   const data = await view(
     el,
     () => api.order(params.id),
     ({ order: o }) => {
-      if (o.myRole !== "buyer" || o.status !== "waiting_submission") {
-        return html`<div class="wrap pgh">${state.empty("지금은 자료를 올릴 수 없어요", "결제가 끝나고 아직 자료를 올리지 않은 주문에서만 올릴 수 있어요.", html`<a class="b" href="#/orders/${o.id}">주문으로</a>`)}</div>`;
+      if (o.myRole !== "buyer" || !OPEN.includes(o.status)) {
+        return html`<div class="wrap pgh">${state.empty("지금은 자료를 올릴 수 없어요", "결제가 끝나고 아직 자료를 올리지 않았거나, 선생님이 보완을 요청한 주문에서만 올릴 수 있어요.", html`<a class="b" href="#/orders/${o.id}">주문으로</a>`)}</div>`;
       }
       return html`<div class="wrap"><div class="pgh"><a class="back" href="#/orders/${o.id}">주문 상세</a><div class="eyebrow">Upload</div>
         <h1>${MEDIA_TYPE[o.service?.mediaType] ?? "자료"}을(를) 올려 주세요</h1>
@@ -31,7 +34,7 @@ export async function submitPage(el, { params }) {
         </div></aside></div></div>`;
     },
   );
-  if (!data?.order || data.order.status !== "waiting_submission") return;
+  if (!data?.order || !OPEN.includes(data.order.status)) return;
 
   const fileEl = el.querySelector("#file");
   const sendBtn = el.querySelector("#send");

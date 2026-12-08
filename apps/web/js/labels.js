@@ -24,8 +24,8 @@ export function statusChip(status, role = "buyer") {
 
 /** 진행 막대 — 결제 · 자료 · 작성 · 도착 · 확정 */
 export const ORDER_STEPS = [
-  ["결제", ["paid", "waiting_submission", "submitted", "in_review", "feedback_completed", "completed"]],
-  ["자료 올림", ["submitted", "in_review", "feedback_completed", "completed"]],
+  ["결제", ["paid", "waiting_submission", "submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
+  ["자료 올림", ["submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
   ["작성 중", ["in_review", "feedback_completed", "completed"]],
   ["도착", ["feedback_completed", "completed"]],
   ["확정", ["completed"]],

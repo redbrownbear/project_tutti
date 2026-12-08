@@ -77,7 +77,10 @@ export async function orderPage(el, { params }) {
       const role = o.myRole;
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : ORDER_STEPS;
       const idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
-      const back = role === "expert" ? html`<a class="back" href="#/pro/requests">받은 요청</a>` : html`<a class="back" href="#/orders">내 코멘트</a>`;
+      const lesson = o.service?.kind === "lesson";
+      const back = lesson
+        ? html`<a class="back" href="#/lessons${role === "expert" ? "?as=expert" : ""}">${role === "expert" ? "받은 레슨 요청" : "레슨"}</a>`
+        : role === "expert" ? html`<a class="back" href="#/pro/requests">받은 요청</a>` : html`<a class="back" href="#/orders">내 코멘트</a>`;
       return html`<div class="wrap"><div class="pgh">${back}<div>${raw(statusChip(o.status, role))}</div>
         <h1>${o.service?.title ?? "코멘트"}</h1>
         <p>${role === "expert" ? "수강생 요청" : `${o.service?.expertDisplayName ?? ""} 선생님`} · ${o.service?.category?.name ?? ""} · ${dateText(o.createdAt)} 신청</p></div>
@@ -215,7 +218,7 @@ export async function orderPage(el, { params }) {
         reload();
       },
       refund: async () => {
-        const v = await confirmDialog({ title: "취소하고 환불받기", body: `선생님이 작성을 시작하기 전이라 ${won(o.amountKrw)} 전액 환불돼요.`, fields: [{ key: "reason", label: "취소 사유(선택)", type: "textarea" }], ok: "취소 · 환불", danger: true });
+        const v = await confirmDialog({ title: "취소하고 환불받기", body: `${o.status === "waiting_submission" ? "자료를 올리기 전" : "선생님이 작성을 시작하기 전"}이라 ${won(o.amountKrw)} 전액 환불돼요.`, fields: [{ key: "reason", label: "취소 사유(선택)", type: "textarea" }], ok: "취소 · 환불", danger: true });
         if (!v) return;
         await api.cancelOrder(o.id, v.reason || undefined);
         toast("취소했어요. 환불은 카드사에 따라 며칠 걸릴 수 있어요");
@@ -241,7 +244,9 @@ function actions(o, subs) {
     case "pending_payment":
       return html`<button type="button" class="b dk w" data-act="pay">${won(o.amountKrw)} 결제하기</button><button type="button" class="b rd w" data-act="cancel">신청 취소</button>`;
     case "waiting_submission":
-      return html`<a class="b dk w" href="#/orders/${o.id}/submit">자료 올리기</a>`;
+      return html`<a class="b dk w" href="#/orders/${o.id}/submit">자료 올리기</a><p class="note">자료를 올리기 전이라 전액 환불로 취소할 수 있어요.</p><button type="button" class="b w" data-act="refund">취소하고 환불받기</button>`;
+    case "revision_requested":
+      return html`<p class="note">선생님이 자료 보완을 요청했어요${fixReason(o) ? `: “${fixReason(o)}”` : ""}. 다시 올리면 이어서 봐 드려요.</p><a class="b dk w" href="#/orders/${o.id}/submit">자료 다시 올리기</a>${view}`;
     case "submitted":
       return html`<p class="note">선생님이 작성을 시작하기 전이라 전액 환불로 취소할 수 있어요.</p><button type="button" class="b w" data-act="refund">취소하고 환불받기</button>`;
     case "in_review":
@@ -253,6 +258,11 @@ function actions(o, subs) {
     default:
       return view || html`<p class="note">—</p>`;
   }
+}
+
+/** 가장 최근 보완 요청 사유 */
+function fixReason(o) {
+  return [...(o.history ?? [])].reverse().find((h) => h.to === "revision_requested")?.reason ?? "";
 }
 
 /** 추가 질문 · 답변, 내가 쓴 리뷰 */
