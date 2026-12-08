@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import type { App, AppDeps } from '../../lib/context.js';
+import { BadRequest, fail, readBody } from '../../lib/http.js';
+
+/**
+ * 관리자 정책값(app_settings). 고칠 수 있는 값만 여기 적는다 — 미정 정책은 코드에 두지 않고 여기서 넣고 뺀다.
+ * value가 null이면 값을 지운다(그 기능은 '정책 없음'으로 동작: 마감 없음 · 자동 확정 안 함 등).
+ */
+const pos = z.number().positive().max(100000);
+const posInt = z.number().int().positive().max(100000);
+export const POLICY_KEYS = {
+  order_feedback_deadline_hours: { label: '크리틱 피드백 마감(시간, 접수부터)', schema: pos },
+  order_auto_confirm_days: { label: '크리틱 자동 확정(도착 후 일)', schema: pos },
+  feedback_rating: {
+    label: '평점 범위 · 단위',
+    schema: z.object({ max: z.number().positive().max(100), step: z.number().positive().max(10) }).strict(),
+  },
+  feedback_headline_max_chars: { label: '한줄평 최대 글자 수', schema: posInt },
+  lesson_response_hours: { label: '레슨 답변 기한(시간)', schema: pos },
+  lesson_free_cancel_hours: { label: '레슨 무료 취소(시작 몇 시간 전까지)', schema: pos },
+  note_price_range: {
+    label: '코멘트 노트 가격 범위(원)',
+    schema: z
+      .object({ min: z.number().int().min(1), max: z.number().int().min(1) })
+      .strict()
+      .refine((v) => v.min <= v.max),
+  },
+  settlement_payout_day: { label: '정산 지급일(다음 달 N일)', schema: z.number().int().min(1).max(28) },
+  file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
+  voice_feedback_retention_days: { label: '음성 피드백 보관(일)', schema: posInt },
+  feedback_page_retention_days: { label: '필기 피드백 이미지 보관(일)', schema: posInt },
+} as const;
+type PolicyKey = keyof typeof POLICY_KEYS;
+
+const putBody = z.object({ value: z.unknown() }).strict();
+
+export function registerAdminSettingRoutes(app: App, deps: AppDeps) {
+  app.get('/admin/settings', async (c) => {
+    const rows = (
+      await deps.db.query<{ key: string; value: unknown; updated_at: string }>(
+        'select key, value, updated_at::text from app_settings where key = any($1)',
+        [Object.keys(POLICY_KEYS)],
+      )
+    ).rows;
+    return c.json({
+      settings: Object.entries(POLICY_KEYS).map(([key, def]) => {
+        const row = rows.find((r) => r.key === key);
+        return { key, label: def.label, value: row?.value ?? null, updatedAt: row?.updated_at ?? null };
+      }),
+    });
+  });
+
+  app.put('/admin/settings/:key', async (c) => {
+    const key = c.req.param('key');
+    if (!(key in POLICY_KEYS)) return fail(c, 404, 'not_found', '바꿀 수 없는 설정이에요.');
+    const { value } = await readBody(c, putBody);
+    const adminId = c.get('user').id;
+    let stored: unknown = null;
+    if (value !== null && value !== undefined) {
+      const parsed = POLICY_KEYS[key as PolicyKey].schema.safeParse(value);
+      if (!parsed.success) throw new BadRequest('값이 올바르지 않아요.');
+      stored = parsed.data;
+    }
+    await deps.db.transaction(async (tx) => {
+      const before = (await tx.query<{ value: unknown }>('select value from app_settings where key = $1', [key])).rows[0];
+      if (stored === null) await tx.query('delete from app_settings where key = $1', [key]);
+      else
+        await tx.query(
+          `insert into app_settings (key, value, updated_by) values ($1, $2, $3)
+           on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+          [key, JSON.stringify(stored), adminId],
+        );
+      await tx.query(
+        `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'setting.update', 'app_setting', $2, $3)`,
+        [adminId, key, JSON.stringify({ before: before?.value ?? null, after: stored })],
+      );
+    });
+    return c.json({ key, value: stored });
+  });
+}

@@ -3,6 +3,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, readBody, UUID } from '../../lib/http.js';
 import { requireAdmin, requireUser } from '../auth/middleware.js';
 import { registerAdminNoteRoutes } from '../notes/routes.js';
+import { registerAdminSettingRoutes } from '../settings/admin.js';
 import { registerAdminSettlementRoutes } from '../settlements/routes.js';
 import { listExpertsForReview, reviewExpert } from './service.js';
 
@@ -44,4 +45,5 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
 
   registerAdminSettlementRoutes(app, deps);
   registerAdminNoteRoutes(app, deps);
+  registerAdminSettingRoutes(app, deps);
 }
