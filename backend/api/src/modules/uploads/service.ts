@@ -8,7 +8,7 @@ export const FILE_TYPES = ['audio', 'video', 'image', 'document', 'other'] as co
 export type FileType = (typeof FILE_TYPES)[number];
 
 /** 지금 받는 파일 용도. 증빙 · 프로필 사진은 그 화면을 만들 때 더한다. */
-export const UPLOAD_PURPOSES = ['submission', 'voice_feedback', 'feedback_page'] as const;
+export const UPLOAD_PURPOSES = ['submission', 'voice_feedback', 'feedback_page', 'note_page'] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
 /** 파일 유형별 상한(app_settings `upload_limits`). 값은 정책이 정해지면 운영 설정으로 넣는다(기획서 19장 9번). */
@@ -94,7 +94,7 @@ function classify(
     if (!limit.mimeTypes.map((m) => m.toLowerCase()).includes(mime)) continue;
     if (!limit.extensions.map((e) => e.toLowerCase()).includes(ext)) continue;
     if (purpose === 'voice_feedback' && fileType !== 'audio') break;
-    if (purpose === 'feedback_page' && fileType !== 'image') break;
+    if ((purpose === 'feedback_page' || purpose === 'note_page') && fileType !== 'image') break;
     return { fileType, limit };
   }
   throw new ApiError(400, 'upload.unsupported_type', '올릴 수 없는 파일 형식이에요.');
@@ -108,7 +108,9 @@ async function retentionDays(db: SqlExecutor, purpose: string): Promise<number |
       ? 'voice_feedback_retention_days'
       : purpose === 'feedback_page'
         ? 'feedback_page_retention_days'
-        : 'file_retention_days';
+        : purpose === 'note_page'
+          ? 'note_page_retention_days' // 판매 중인 노트는 지우면 안 된다 — 값을 두지 않는다
+          : 'file_retention_days';
   const days = await getSetting<number>(db, key);
   return typeof days === 'number' && days > 0 ? days : null;
 }
@@ -222,7 +224,13 @@ export async function mediaAccess(db: SqlExecutor, storage: FileStorage | undefi
                             join orders o on o.id = s.order_id
                            where m.id in (c.voice_file_id, c.attachment_file_id) and c.deleted_at is null
                              -- 수강생은 피드백이 도착한 뒤에만(작성 중인 임시 저장은 선생님만)
-                             and (o.expert_id = $2 or (o.buyer_id = $2 and o.delivered_at is not null)))) as allowed,
+                             and (o.expert_id = $2 or (o.buyer_id = $2 and o.delivered_at is not null)))
+               -- 코멘트 노트 쪽: 판매 중 노트의 맛보기 쪽, 또는 산 사람
+               or exists (select 1 from comment_note_pages p join comment_notes n on n.id = p.note_id
+                           where p.file_id = m.id
+                             and ((n.status = 'on_sale' and p.page_no = any(n.preview_pages))
+                                  or exists (select 1 from orders o where o.note_id = n.id and o.buyer_id = $2
+                                               and o.status in ('paid', 'completed'))))) as allowed,
               (m.expires_at is not null and m.expires_at <= now()) as expired
          from media_files m where m.id = $1`,
       [mediaId, userId],
