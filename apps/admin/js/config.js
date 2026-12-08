@@ -8,5 +8,5 @@ window.APP_CONFIG = {
     appId: "",
     messagingSenderId: "",
   },
-  apiBaseUrl: "",
+  apiBaseUrl: "https://lessonnote-api-280254626815.asia-northeast3.run.app",
 };
