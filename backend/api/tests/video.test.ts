@@ -112,7 +112,7 @@ describe('화상 레슨 입장(LiveKit)', () => {
     expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_closed');
   });
 
-  it('테스트 모드: 신청만 하면(확정 · 결제 전) 시간과 상관없이 둘 다 입장, 취소 · 대면은 막는다', async () => {
+  it('테스트 모드: 신청만 하면(확정 · 결제 전) 시간과 상관없이 둘 다 입장(대면 예약도), 취소는 막는다', async () => {
     await w.db.query(`insert into app_settings (key, value) values ('lesson_room_test_mode', 'true')`);
     const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60 * 24 * 3) } });
     const id = (await w.json(res)).order.id as string;
@@ -125,7 +125,8 @@ describe('화상 레슨 입장(LiveKit)', () => {
     await w.call('POST', `/orders/${id}/cancel`, B, {});
     expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_closed');
     const off = (await w.json(await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'offline', startsAt: inMin(60) } }))).order.id;
-    expect((await w.json(await join(off, B))).error.code).toBe('lesson.not_online');
+    expect((await join(off, B)).status).toBe(200);
+    expect((await w.json(await w.call('GET', `/orders/${off}`, B))).order.lesson.room.testMode).toBe(true);
   });
 
   it('LiveKit 키가 없으면 503 준비 중', async () => {

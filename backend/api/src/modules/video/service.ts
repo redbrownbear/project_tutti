@@ -55,8 +55,8 @@ export async function joinLessonRoom(db: SqlExecutor, cfg: LiveKitConfig | undef
     )
   ).rows[0];
   if (!r || (r.buyer_id !== userId && r.expert_id !== userId)) throw new ApiError(404, 'not_found', '레슨 예약이 없어요.');
-  if (r.mode !== 'online') throw new ApiError(409, 'lesson.not_online', '화상 레슨이 아니에요.');
   const window = await lessonRoomWindow(db, r.starts_at, r.duration_min);
+  if (r.mode !== 'online' && !window.testMode) throw new ApiError(409, 'lesson.not_online', '화상 레슨이 아니에요.');
   const now = Date.now();
   if (!(window.testMode ? TEST_ROOM_STATUSES : ROOM_STATUSES).includes(r.status)) {
     throw new ApiError(409, 'lesson.room_closed', '결제가 끝난 예약 레슨만 입장할 수 있어요.');

@@ -113,15 +113,6 @@ class OrderScreen extends StatelessWidget {
                   ),
               ]),
             ),
-            if (lessonRoomState(o).ok || lessonRoomState(o).text != null) ...[
-              const SizedBox(height: 18),
-              FilledButton(
-                onPressed: lessonRoomState(o).ok ? () => Navigator.pushNamed(context, Routes.lessonRoom, arguments: id) : null,
-                child: const Text('레슨 입장'),
-              ),
-              if (lessonRoomState(o).text != null)
-                Text(lessonRoomState(o).text!, style: const TextStyle(fontSize: 12, color: Palette.mute)),
-            ],
             if (buyer && status == 'pending_payment') ...[
               const SizedBox(height: 18),
               FilledButton(onPressed: () => act(() => Api.pay(id), '결제했어요'), child: const Text('카드로 결제하기')),
@@ -156,6 +147,15 @@ class OrderScreen extends StatelessWidget {
             ],
             if (buyer && status == 'completed')
               OutlinedButton(onPressed: () => act(() => Api.writeReview(id), ''), child: const Text('리뷰 쓰기')),
+            if (lessonRoomState(o).ok || lessonRoomState(o).text != null) ...[
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: lessonRoomState(o).ok ? () => Navigator.pushNamed(context, Routes.lessonRoom, arguments: id) : null,
+                child: Text(((o['lesson'] as Json?)?['room'] as Json?)?['testMode'] == true ? '테스트 영상으로 입장(${buyer ? '수강생' : '선생님'})' : '레슨 입장'),
+              ),
+              if (lessonRoomState(o).text != null)
+                Text(lessonRoomState(o).text!, style: const TextStyle(fontSize: 12, color: Palette.mute)),
+            ],
             if (buyer && (status == 'pending_payment' || status == 'waiting_submission'))
               TextButton(onPressed: () => act(() => Api.cancelOrder(id), '취소했어요'), child: const Text('신청 취소')),
           ]);
