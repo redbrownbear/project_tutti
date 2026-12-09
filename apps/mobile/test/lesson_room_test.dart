@@ -24,4 +24,14 @@ void main() {
     // 정책값이 없으면 결제 완료 동안 언제든
     expect(lessonRoomState(order()).ok, isTrue);
   });
+
+  test('테스트 모드: 확정 · 결제 전에도 입장, 취소는 막는다', () {
+    Map<String, dynamic> t(String status) => {
+          'status': status,
+          'lesson': {'mode': 'online', 'room': {'testMode': true, 'opensAt': now.add(const Duration(days: 3)).toUtc().toIso8601String()}},
+        };
+    expect(lessonRoomState(t('awaiting_confirmation')).ok, isTrue);
+    expect(lessonRoomState(t('pending_payment')).ok, isTrue);
+    expect(lessonRoomState(t('cancelled')).ok, isFalse);
+  });
 }

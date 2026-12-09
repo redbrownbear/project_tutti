@@ -41,6 +41,7 @@ export async function roomPage(el, { params }) {
 function roomState(o) {
   const now = Date.now();
   const w = o.lesson?.room ?? {};
+  if (w.testMode && ["awaiting_confirmation", "pending_payment", "scheduled"].includes(o.status)) return { ok: true, text: "테스트 모드라 결제 없이 들어갈 수 있어요." };
   if (o.status !== "scheduled") return { ok: false, text: o.status === "completed" ? "레슨이 끝났어요." : "결제가 끝난 예약 레슨만 입장할 수 있어요." };
   if (w.opensAt && now < Date.parse(w.opensAt)) return { ok: false, text: `${dateText(w.opensAt, true)}부터 입장할 수 있어요.` };
   if (w.closesAt && now > Date.parse(w.closesAt)) return { ok: false, text: "입장 시간이 지났어요." };

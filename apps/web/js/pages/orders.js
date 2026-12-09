@@ -290,8 +290,13 @@ function lessonPanel(o) {
 
 /** 화상 레슨 입장 버튼(온라인 · 결제 완료). 입장 시간 전이면 언제부터인지 알려 준다 */
 function roomButton(o) {
-  if (o.lesson?.mode !== "online" || o.status !== "scheduled") return "";
+  if (o.lesson?.mode !== "online") return "";
   const w = o.lesson.room ?? {};
+  // 테스트 모드(관리자 정책): 신청만 하면 확정 · 결제 전에도 바로 입장
+  if (w.testMode && ["awaiting_confirmation", "pending_payment", "scheduled"].includes(o.status)) {
+    return html`<a class="b dk w" href="/orders/${o.id}/room">레슨 입장</a><p class="note">테스트 모드라 결제 없이 바로 들어갈 수 있어요.</p>`;
+  }
+  if (o.status !== "scheduled") return "";
   const now = Date.now();
   if (w.opensAt && now < Date.parse(w.opensAt)) return html`<button type="button" class="b dk w" disabled>레슨 입장</button><p class="note">${dateText(w.opensAt, true)}부터 입장할 수 있어요.</p>`;
   if (w.closesAt && now > Date.parse(w.closesAt)) return html`<p class="note">화상 레슨 입장 시간이 지났어요.</p>`;
@@ -300,16 +305,16 @@ function roomButton(o) {
 
 function lessonActions(o) {
   if (o.myRole === "expert") {
-    if (o.status === "awaiting_confirmation") return html`<button type="button" class="b dk w" data-act="lconfirm">레슨 확정</button><button type="button" class="b rd w" data-act="lreject">거절</button>`;
-    if (o.status === "pending_payment") return html`<p class="note">수강생 결제를 기다리고 있어요.</p>`;
+    if (o.status === "awaiting_confirmation") return html`${roomButton(o)}<button type="button" class="b dk w" data-act="lconfirm">레슨 확정</button><button type="button" class="b rd w" data-act="lreject">거절</button>`;
+    if (o.status === "pending_payment") return html`${roomButton(o)}<p class="note">수강생 결제를 기다리고 있어요.</p>`;
     if (o.status === "scheduled") return html`${roomButton(o)}<button type="button" class="b ${o.lesson?.mode === "online" ? "" : "dk "}w" data-act="ldone">레슨 완료</button><p class="note">레슨 시작 시각이 지난 뒤에 완료할 수 있어요.</p>`;
     return html`<p class="note">지금 할 일이 없어요.</p>`;
   }
   switch (o.status) {
     case "awaiting_confirmation":
-      return html`<p class="note">선생님 확정을 기다리고 있어요. 확정되면 결제할 수 있어요.</p><button type="button" class="b rd w" data-act="cancel">요청 취소</button>`;
+      return html`${roomButton(o)}<p class="note">선생님 확정을 기다리고 있어요. 확정되면 결제할 수 있어요.</p><button type="button" class="b rd w" data-act="cancel">요청 취소</button>`;
     case "pending_payment":
-      return html`<button type="button" class="b dk w" data-act="pay">${won(o.amountKrw)} 결제하기</button><button type="button" class="b rd w" data-act="cancel">취소</button>`;
+      return html`${roomButton(o)}<button type="button" class="b ${o.lesson?.room?.testMode ? "" : "dk "}w" data-act="pay">${won(o.amountKrw)} 결제하기</button><button type="button" class="b rd w" data-act="cancel">취소</button>`;
     case "scheduled":
       return html`${roomButton(o)}<p class="note">레슨이 예정돼 있어요.</p><button type="button" class="b w" data-act="lcancel">레슨 취소</button>`;
     case "completed":
