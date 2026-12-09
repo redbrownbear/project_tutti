@@ -217,19 +217,46 @@ async function enterRoom(box, o, lk, join, pure) {
     if (track.kind === "video") target.prepend(m);
     else document.body.append(m); // 소리는 화면 밖에서 재생
   };
+  // 상대 상태 안내: 아직 안 들어옴 / 들어왔지만 카메라 꺼짐(마이크 상태 포함) / 영상 보임
+  let peerLeft = false;
+  const refreshPeer = () => {
+    const peer = [...room.remoteParticipants.values()][0];
+    if (!peer) {
+      waitEl.style.display = "";
+      waitEl.style.background = "";
+      waitEl.textContent = peerLeft ? `${peerName}이 나갔어요. 다시 들어오면 이어져요.` : `${peerName}을 기다리고 있어요…`;
+      return;
+    }
+    const pubs = [...peer.trackPublications.values()];
+    const cam = pubs.find((x) => x.kind === "video" && x.track && !x.isMuted);
+    if (cam) {
+      waitEl.style.display = "none";
+      return;
+    }
+    const mic = pubs.some((x) => x.kind === "audio" && !x.isMuted);
+    waitEl.style.display = "";
+    waitEl.style.background = "var(--dark)"; // 멈춘 마지막 화면을 가린다
+    waitEl.textContent = `${peerName}이 들어왔어요. 카메라가 꺼져 있어요${mic ? "" : " · 마이크도 꺼져 있어요"}.`;
+  };
   room
     .on(lk.RoomEvent.TrackSubscribed, (track) => {
       attach(track, remoteEl);
-      if (track.kind === "video") waitEl.style.display = "none";
+      refreshPeer();
     })
     .on(lk.RoomEvent.TrackUnsubscribed, (track) => {
       // SDK가 먼저 떼어 낸 경우도 있어서 붙일 때 단 표시(data-sid)로도 찾아 지운다
       track.detach().forEach((m) => m.remove());
       if (track.sid) document.querySelectorAll(`[data-sid="${track.sid}"]`).forEach((m) => m.remove());
+      refreshPeer();
     })
+    .on(lk.RoomEvent.ParticipantConnected, refreshPeer)
+    .on(lk.RoomEvent.TrackPublished, refreshPeer)
+    .on(lk.RoomEvent.TrackUnpublished, refreshPeer)
+    .on(lk.RoomEvent.TrackMuted, (_pub, p) => !p.isLocal && refreshPeer())
+    .on(lk.RoomEvent.TrackUnmuted, (_pub, p) => !p.isLocal && refreshPeer())
     .on(lk.RoomEvent.ParticipantDisconnected, () => {
-      waitEl.style.display = "";
-      waitEl.textContent = `${peerName}이 나갔어요. 다시 들어오면 이어져요.`;
+      peerLeft = true;
+      refreshPeer();
     })
     .on(lk.RoomEvent.LocalTrackPublished, (pub) => {
       if (pub.track?.kind !== "video") return;
@@ -257,10 +284,10 @@ async function enterRoom(box, o, lk, join, pure) {
     p.trackPublications.forEach((pub) => {
       if (pub.track) {
         attach(pub.track, remoteEl);
-        if (pub.track.kind === "video") waitEl.style.display = "none";
       }
     }),
   );
+  refreshPeer();
 
   const bar = box.querySelector(".rv");
   // 내 화면: 작게(왼쪽 아래) · 나란히 · 숨기기. 작은 창을 누르면 나란히, 나란히에서 누르면 다시 작게
