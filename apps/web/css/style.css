@@ -433,7 +433,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 /* 폰 · 태블릿: '전체화면' 대신 '전체화면 · 가로'(전체화면 + 가로 고정), 상대 화면 오른쪽 위에도 같은 버튼 */
 .rv-land, .rv-fs { display: none; }
 .rv-fs { position: absolute; top: 8px; right: 8px; z-index: 3; width: 40px; height: 40px; border: 0; background: #14120fb3; color: #f8f3e6; font-size: 20px; line-height: 1; align-items: center; justify-content: center; }
-@media (pointer: coarse), (max-width: 900px) {
+@media (pointer: coarse) {
   .rv-land { display: inline-flex; }
   .rv-fs { display: inline-flex; }
   .rv-pc { display: none; }
