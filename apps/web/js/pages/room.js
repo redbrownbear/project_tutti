@@ -64,21 +64,50 @@ function drawLobby(box, o) {
   const pv = box.querySelector("#pv");
   const msg = box.querySelector("#pvmsg");
   let preview = null;
+  let checked = false; // 장치를 한 번 확인했다(없는 장치가 있어도 있는 것만으로 들어갈 수 있게)
+  const MEDIA_ERR = {
+    NotFoundError: "를 찾지 못했어요. 연결돼 있는지, 노트북이면 카메라 가림막 · 키보드의 카메라 끄기 키를 확인해 주세요.",
+    NotReadableError: "를 다른 앱이 쓰고 있어요. 줌 · 팀즈 · 카메라 앱 같은 프로그램이나 다른 탭을 닫고 '다시 확인'을 눌러 주세요.",
+  };
+  const showMsg = (text, retry) => {
+    msg.innerHTML = String(html`${text}${retry ? html` <button type="button" class="lnk" data-retry>다시 확인</button>` : ""}`);
+    msg.querySelector("[data-retry]")?.addEventListener("click", () => startPreview());
+  };
+  const getMedia = (c) => navigator.mediaDevices.getUserMedia(c).then((s) => ({ s }), (err) => ({ err }));
   const startPreview = async () => {
-    try {
-      // 카메라 · 마이크를 한 번에 묻는다(브라우저 권한 창이 한 번만 뜨게)
-      const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      preview = s;
-      if (!pv.isConnected) return s.getTracks().forEach((t) => t.stop());
-      pv.srcObject = s;
-      msg.textContent = "";
-      return true;
-    } catch (err) {
-      msg.textContent = "카메라 · 마이크를 쓸 수 없어요.";
-      if (err?.name === "NotAllowedError") permissionDialog("denied", startPreview);
-      else if (err?.name === "NotFoundError") msg.textContent = "카메라나 마이크를 찾지 못했어요. 연결돼 있는지 확인해 주세요.";
+    msg.textContent = "카메라 · 마이크를 확인하고 있어요…";
+    preview?.getTracks().forEach((t) => t.stop());
+    preview = null;
+    // 카메라 · 마이크를 한 번에 묻는다(브라우저 권한 창이 한 번만 뜨게). 하나라도 없거나 쓰는 중이면 따로따로 다시 연다
+    let r = await getMedia({ video: true, audio: true });
+    let camErr = null;
+    let micErr = null;
+    if (r.err?.name === "NotAllowedError" || r.err?.name === "SecurityError") {
+      msg.textContent = "카메라 · 마이크 권한이 막혀 있어요.";
+      permissionDialog("denied", startPreview);
       return false;
     }
+    if (r.err) {
+      const [v, a] = [await getMedia({ video: true }), await getMedia({ audio: true })];
+      camErr = v.err ?? null;
+      micErr = a.err ?? null;
+      const tracks = [...(v.s?.getTracks() ?? []), ...(a.s?.getTracks() ?? [])];
+      r = tracks.length ? { s: new MediaStream(tracks) } : { err: r.err };
+    }
+    checked = true;
+    pv.srcObject = null;
+    if (r.s) {
+      preview = r.s;
+      if (!pv.isConnected) return r.s.getTracks().forEach((t) => t.stop());
+      pv.srcObject = r.s;
+    }
+    const why = (e) => MEDIA_ERR[e?.name] ?? "를 켜지 못했어요. 브라우저를 새로고침하거나 다른 브라우저(크롬 · 엣지)로 해 보세요.";
+    if (camErr && micErr) showMsg(`카메라 · 마이크${why(camErr)}`, true);
+    else if (camErr) showMsg(`카메라${why(camErr)} 카메라 없이 소리만으로도 들어갈 수 있어요.`, true);
+    else if (micErr) showMsg(`마이크${why(micErr)} 들어가면 상대가 내 소리를 못 들어요.`, true);
+    else if (r.err) showMsg(`카메라 · 마이크${why(r.err)}`, true);
+    else msg.textContent = "";
+    return !!r.s;
   };
   // 이미 허용했으면 바로 미리보기, 아니면 화면 안 안내 창에서 '허용하기'를 눌러 브라우저 권한 창을 띄운다
   mediaPermission().then((st) => {
@@ -93,7 +122,7 @@ function drawLobby(box, o) {
   });
   box.querySelector("#enter").addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
-      if (!preview) {
+      if (!preview && !checked) {
         const st = await mediaPermission();
         if (st !== "granted") return permissionDialog(st, startPreview);
       }
