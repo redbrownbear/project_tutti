@@ -77,7 +77,11 @@ export function createRouter(routes, outlet, { notFound, before, after } = {}) {
     go(url.pathname + url.search);
   });
 
-  window.addEventListener("popstate", resolve);
+  // 화상 레슨 전체화면에서 뒤로 가기는 방을 떠나지 않고 전체화면만 끝낸다(pages/room.js)
+  window.addEventListener("popstate", (e) => {
+    if (window.__rvPopGuard?.(e)) return;
+    resolve();
+  });
   window.addEventListener("app:navigate", resolve);
   // 예전 해시 주소(#/refund 등)는 새 주소로 바꿔서 연다
   window.addEventListener("hashchange", () => {

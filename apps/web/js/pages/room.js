@@ -190,7 +190,7 @@ async function enterRoom(box, o, lk, join, pure) {
   box.innerHTML = String(html`<div class="rv">
       <div class="rv-grid" data-me="mini">
         <div class="rv-tile" id="remote"><p class="rv-wait" id="wait">${peerName}을 기다리고 있어요…</p><span class="rv-name">${peerName}</span><button type="button" class="rv-fs" data-c="land" aria-label="전체화면 · 가로로 보기">⛶</button></div>
-        <div class="rv-tile me" id="local" data-c="me-toggle" title="눌러서 나란히 보기 / 작게"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span></div>
+        <div class="rv-tile me" id="local" data-c="me-toggle" title="끌어서 옮기기 · 눌러서 나란히 보기 / 작게"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span></div>
       </div>
       <div class="rv-bar">
         <button type="button" class="b sm" data-c="mic">마이크 끄기</button>
@@ -293,14 +293,66 @@ async function enterRoom(box, o, lk, join, pure) {
   const bar = box.querySelector(".rv");
   // 내 화면: 작게(왼쪽 아래) · 나란히 · 숨기기. 작은 창을 누르면 나란히, 나란히에서 누르면 다시 작게
   const grid = box.querySelector(".rv-grid");
+  // 작은 내 화면은 끌어서 옮긴다. 위치는 남는 공간에 대한 비율로 기억해 전체화면 · 가로로 바뀌어도 안쪽에 머문다
+  const mePos = { fx: 0, fy: 1 }; // 처음은 왼쪽 아래
+  const placeMe = () => {
+    if (grid.dataset.me !== "mini") {
+      localEl.style.left = localEl.style.top = localEl.style.bottom = "";
+      return;
+    }
+    const pad = grid.offsetWidth < 500 ? 8 : 12;
+    const W = Math.max(0, grid.offsetWidth - localEl.offsetWidth - pad * 2);
+    const H = Math.max(0, grid.offsetHeight - localEl.offsetHeight - pad * 2);
+    localEl.style.left = `${pad + W * mePos.fx}px`;
+    localEl.style.top = `${pad + H * mePos.fy}px`;
+    localEl.style.bottom = "auto";
+  };
+  new ResizeObserver(placeMe).observe(grid);
+  localEl.style.touchAction = "none";
+  localEl.addEventListener("pointerdown", (e) => {
+    if (grid.dataset.me !== "mini" || e.button > 0) return;
+    const pad = grid.offsetWidth < 500 ? 8 : 12;
+    const start = { x: e.clientX, y: e.clientY, l: localEl.offsetLeft - pad, t: localEl.offsetTop - pad };
+    const rot = box.querySelector(".rv")?.classList.contains("rot"); // 화면을 90도 돌린 가로 보기: 손가락 방향을 돌려서 계산
+    let moved = false;
+    localEl.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const sx = ev.clientX - start.x;
+      const sy = ev.clientY - start.y;
+      const [dx, dy] = rot ? [sy, -sx] : [sx, sy];
+      if (!moved && Math.hypot(dx, dy) < 6) return;
+      moved = true;
+      const W = Math.max(1, grid.offsetWidth - localEl.offsetWidth - pad * 2);
+      const H = Math.max(1, grid.offsetHeight - localEl.offsetHeight - pad * 2);
+      mePos.fx = Math.min(1, Math.max(0, (start.l + dx) / W));
+      mePos.fy = Math.min(1, Math.max(0, (start.t + dy) / H));
+      placeMe();
+    };
+    const up = () => {
+      localEl.removeEventListener("pointermove", move);
+      localEl.removeEventListener("pointerup", up);
+      localEl.removeEventListener("pointercancel", up);
+      if (moved) {
+        localEl.dataset.dragged = "1";
+        setTimeout(() => delete localEl.dataset.dragged, 300);
+      }
+    };
+    localEl.addEventListener("pointermove", move);
+    localEl.addEventListener("pointerup", up);
+    localEl.addEventListener("pointercancel", up);
+  });
   const setMe = (mode) => {
     grid.dataset.me = mode;
+    placeMe();
     box.querySelectorAll(".rv-seg [data-me]").forEach((x) => x.classList.toggle("on", x.dataset.me === mode));
   };
   bar.addEventListener("click", (e) => {
     const seg = e.target.closest(".rv-seg [data-me]");
     if (seg) return setMe(seg.dataset.me);
-    if (e.target.closest('[data-c="me-toggle"]')) return setMe(grid.dataset.me === "mini" ? "side" : "mini");
+    if (e.target.closest('[data-c="me-toggle"]')) {
+      if (localEl.dataset.dragged) return void delete localEl.dataset.dragged; // 끌어서 옮긴 직후의 클릭은 무시
+      return setMe(grid.dataset.me === "mini" ? "side" : "mini");
+    }
     const b = e.target.closest("button[data-c]");
     if (!b) return;
     busy(b, async () => {
@@ -325,7 +377,7 @@ async function enterRoom(box, o, lk, join, pure) {
       } else if (b.dataset.c === "land") {
         await toggleLandscape(box.querySelector(".rv"));
       } else if (b.dataset.c === "leave") {
-        if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+        await exitFull(box.querySelector(".rv"));
         await room.disconnect();
       }
     });
@@ -342,7 +394,7 @@ async function enterRoom(box, o, lk, join, pure) {
     }
   });
   watchLeave(box, () => {
-    document.body.style.overflow = "";
+    forgetFull();
     room.disconnect();
   });
 }
@@ -351,27 +403,81 @@ async function enterRoom(box, o, lk, join, pure) {
  * 전체화면 켜고 끄기. 브라우저 전체화면(Fullscreen API)을 쓰고, 지원하지 않으면(아이폰 Safari) 화면을 꽉 채우는 모양으로.
  * 버튼 글자는 상태에 맞춰 바꾼다.
  */
+/*
+ * 전체화면 · 가로 보기. 끝내는 길은 모두 exitFull 하나로 모은다:
+ * 버튼 · PC Esc · 폰 뒤로 가기 · 브라우저가 전체화면을 스스로 끝냈을 때.
+ * 뒤로 가기는 들어갈 때 주소 기록에 표시(rvFull)를 하나 쌓아 두고, 그 표시가 빠지면(popstate) 방을 떠나지 않고 전체화면만 끝낸다.
+ */
+let fsMarker = false; // 주소 기록에 표시를 쌓아 둠
+let fsSkip = false; // 우리가 표시를 지우느라 부른 history.back()의 popstate는 무시
+window.__rvPopGuard = () => {
+  if (fsSkip) {
+    fsSkip = false;
+    return true;
+  }
+  if (fsMarker) {
+    fsMarker = false;
+    const rv = document.querySelector(".rv");
+    if (rv) exitFull(rv, { fromPop: true });
+    return true;
+  }
+  return false;
+};
+const isFull = (rv) => rv.classList.contains("full") || rv.dataset.fs === "1" || rv.dataset.land === "1";
+
+function markFull(rv) {
+  if (!fsMarker) {
+    history.pushState({ ...(history.state ?? {}), rvFull: true }, "", location.href);
+    fsMarker = true;
+  }
+  if (!rv.dataset.fsWatch) {
+    rv.dataset.fsWatch = "1";
+    // 브라우저 전체화면이 Esc · 뒤로 가기로 먼저 끝나도 화면 상태를 맞춘다
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && rv.isConnected && (rv.dataset.fs === "1" || rv.dataset.land === "1")) exitFull(rv);
+    });
+    // 전체화면 API가 없어 화면만 꽉 채운 경우(아이폰 등) Esc
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && rv.isConnected && rv.classList.contains("full")) exitFull(rv);
+    });
+  }
+}
+
+/** 전체화면 · 가로 보기를 모두 끝내고 작은 세로 화면으로 돌아간다. 방은 그대로 */
+async function exitFull(rv, { fromPop = false } = {}) {
+  rv.dataset.land = "";
+  rv.dataset.fs = "";
+  rv.classList.remove("full", "rot");
+  document.body.style.overflow = "";
+  try {
+    screen.orientation?.unlock?.();
+  } catch {
+    // 고정을 안 했으면 무시
+  }
+  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  rv.querySelectorAll(".rv-land").forEach((x) => (x.textContent = "전체화면 · 가로"));
+  const pc = rv.querySelector('[data-c="full"]');
+  if (pc) pc.textContent = "전체화면";
+  if (!fromPop && fsMarker) {
+    fsMarker = false;
+    fsSkip = true;
+    history.back();
+  }
+}
+
+/** 방을 떠날 때: 쌓아 둔 표시는 건드리지 않고(이미 다른 화면으로 가는 중) 상태만 푼다 */
+function forgetFull() {
+  fsMarker = false;
+  fsSkip = false;
+  document.body.style.overflow = "";
+}
+
 /**
- * 폰 · 태블릿의 '전체화면 · 가로': 페이지 전체를 전체화면으로 열고 화면을 가로로 고정한다.
- * 가로 고정이 안 되면(삼성 인터넷 일부 · 자동 회전 꺼짐 · 아이폰) 화상 화면 자체를 90도 돌려 가로로 보여 준다.
- * (화상 화면만 전체화면으로 열면 브라우저가 돌리기를 막아서 페이지 전체를 연다.) 끝내면 세로로 돌아온다.
+ * 폰 '전체화면 · 가로': 문서 전체를 전체화면으로 열고 가로로 고정한다(안드로이드).
+ * 가로 고정이 안 되면(아이폰 · 자동 회전 꺼짐) 화면을 90도 돌려서 가로로 보여 준다(.rot).
  */
 async function toggleLandscape(rv) {
-  const label = (t) => rv.querySelectorAll(".rv-land").forEach((x) => (x.textContent = t));
-  const off = async () => {
-    rv.dataset.land = "";
-    rv.classList.remove("full", "rot");
-    document.body.style.overflow = "";
-    try {
-      screen.orientation?.unlock?.();
-    } catch {
-      // 고정을 안 했으면 무시
-    }
-    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-    label("전체화면 · 가로");
-  };
-  if (rv.dataset.land === "1") return off();
-  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  if (isFull(rv)) return exitFull(rv);
   const root = document.documentElement;
   if (root.requestFullscreen && document.fullscreenEnabled) await root.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
   let locked = false;
@@ -385,36 +491,25 @@ async function toggleLandscape(rv) {
   rv.classList.add("full");
   if (!locked) rv.classList.add("rot");
   document.body.style.overflow = "hidden";
-  label("전체화면 끝내기");
-  // 뒤로 가기 · Esc로 전체화면이 끝나면 가로 보기도 끝낸다
-  if (document.fullscreenElement) {
-    const done = () => {
-      if (document.fullscreenElement) return;
-      document.removeEventListener("fullscreenchange", done);
-      if (rv.dataset.land === "1") off();
-    };
-    document.addEventListener("fullscreenchange", done);
-  }
+  rv.querySelectorAll(".rv-land").forEach((x) => (x.textContent = "전체화면 끝내기"));
+  markFull(rv);
 }
 
+/** PC '전체화면'. 전체화면 API가 없으면 화면을 꽉 채우는 모양으로 */
 async function toggleFull(rv) {
-  const btn = rv.querySelector('[data-c="full"]');
-  const sync = () => {
-    const on = document.fullscreenElement === rv || rv.classList.contains("full");
-    btn.textContent = on ? "전체화면 끝내기" : "전체화면";
-  };
-  if (!rv.dataset.fsWatch) {
-    rv.dataset.fsWatch = "1";
-    document.addEventListener("fullscreenchange", sync);
-  }
+  if (isFull(rv)) return exitFull(rv);
+  let real = false;
   if (rv.requestFullscreen && document.fullscreenEnabled) {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await rv.requestFullscreen();
-  } else {
-    rv.classList.toggle("full");
-    document.body.style.overflow = rv.classList.contains("full") ? "hidden" : "";
+    real = await rv.requestFullscreen().then(() => true, () => false);
   }
-  sync();
+  if (real) rv.dataset.fs = "1";
+  else {
+    rv.classList.add("full");
+    document.body.style.overflow = "hidden";
+  }
+  const pc = rv.querySelector('[data-c="full"]');
+  if (pc) pc.textContent = "전체화면 끝내기";
+  markFull(rv);
 }
 
 /** 마이크를 (다시) 내보낸다 — 원음 모드는 마이크 설정 자체가 달라서 트랙을 새로 만든다 */
