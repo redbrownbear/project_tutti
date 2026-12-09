@@ -50,9 +50,9 @@ export async function proServicesPage(el) {
     view(listEl, () => api.myServices(), ({ services }) => {
       const shown = services.filter((s) => s.status !== "deleted");
       return shown.length
-        ? html`<div class="tblw"><table class="tbl"><thead><tr><th>상품</th><th>분야</th><th>종류</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
-            (s) => html`<tr><td><b>${s.title}</b></td><td>${s.category?.name ?? ""}</td><td>${s.kind === "lesson" ? lessonText(s.lessonOptions) : `코멘트 · ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}`}</td><td>${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r">${won(s.priceKrw)}</td>
-              <td class="r" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
+        ? html`<div class="tblw"><table class="tbl stk"><thead><tr><th>상품</th><th>분야</th><th>종류</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
+            (s) => html`<tr><td class="ttl"><b>${s.title}</b></td><td data-l="분야">${s.category?.name ?? ""}</td><td data-l="종류">${s.kind === "lesson" ? lessonText(s.lessonOptions) : `코멘트 · ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}`}</td><td data-l="상태">${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r" data-l="가격">${won(s.priceKrw)}</td>
+              <td class="r acts" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("아직 만든 상품이 없어요", "상품을 추가하면 프로필에 보여요.");
     });
@@ -172,15 +172,15 @@ const PRODUCT = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노�
 export async function proSettlePage(el) {
   el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Settlement</div><h1>정산</h1><p>코멘트를 보내거나 레슨을 마치면 수수료를 뺀 금액이 정산돼요. 지급일이 지나면 운영팀이 계좌로 보내요.</p></div><div style="padding-bottom:80px" id="st"></div></div>`);
   await view(el.querySelector("#st"), () => api.settlements(), ({ settlements, totals }) =>
-    html`<div style="display:flex;margin-bottom:20px;gap:12px;flex-wrap:wrap">${[
+    html`<div class="sums">${[
       ["지급 예정", totals.pendingKrw],
       ["지급 대상", totals.payableKrw],
       ["지급 완료", totals.paidKrw],
-    ].map(([k, v]) => html`<div class="pn" style="flex:1;min-width:160px;margin:0"><small class="note">${k}</small><b style="display:block;font-size:24px;margin-top:6px">${won(v)}</b></div>`)}</div>
+    ].map(([k, v]) => html`<div class="pn sum"><small class="note">${k}</small><b>${won(v)}</b></div>`)}</div>
     ${settlements.length
-      ? html`<div class="tblw"><table class="tbl"><thead><tr><th>확정일</th><th>주문</th><th>종류</th><th class="r">금액</th><th class="r">수수료</th><th class="r">정산액</th><th>상태</th><th>지급일</th></tr></thead><tbody>${settlements.map(
-          (s) => html`<tr><td>${dateText(s.confirmedAt)}</td><td><a href="/orders/${s.orderId}">${s.orderTitle ?? "주문"}</a></td><td>${PRODUCT[s.productType] ?? s.productType}</td><td class="r">${won(s.grossKrw)}</td><td class="r">${won(s.feeKrw)}</td><td class="r"><b>${won(s.netKrw)}</b></td>
-            <td>${raw(`<span class="st ${SETTLE[s.status]?.[1] ?? "m"}">${SETTLE[s.status]?.[0] ?? s.status}</span>`)}</td><td>${s.paidAt ? dateText(s.paidAt) : s.payableAt ? `${dateText(s.payableAt)} 예정` : ""}</td></tr>`,
+      ? html`<div class="tblw"><table class="tbl stk"><thead><tr><th>확정일</th><th>주문</th><th>종류</th><th class="r">금액</th><th class="r">수수료</th><th class="r">정산액</th><th>상태</th><th>지급일</th></tr></thead><tbody>${settlements.map(
+          (s) => html`<tr><td data-l="확정일">${dateText(s.confirmedAt)}</td><td class="ttl"><a href="/orders/${s.orderId}">${s.orderTitle ?? "주문"}</a></td><td data-l="종류">${PRODUCT[s.productType] ?? s.productType}</td><td class="r" data-l="금액">${won(s.grossKrw)}</td><td class="r" data-l="수수료">${won(s.feeKrw)}</td><td class="r" data-l="정산액"><b>${won(s.netKrw)}</b></td>
+            <td data-l="상태">${raw(`<span class="st ${SETTLE[s.status]?.[1] ?? "m"}">${SETTLE[s.status]?.[0] ?? s.status}</span>`)}</td><td data-l="지급일">${s.paidAt ? dateText(s.paidAt) : s.payableAt ? `${dateText(s.payableAt)} 예정` : ""}</td></tr>`,
         )}</tbody></table></div>`
       : state.empty("아직 정산 내역이 없어요", "코멘트를 보내면 여기에 쌓여요.")}
     <p class="note" style="margin-top:14px">정산 계좌 등록 · 변경은 본인 확인 절차가 정해진 뒤에 열려요. 그 전에는 고객센터로 알려 주세요.</p>`,
