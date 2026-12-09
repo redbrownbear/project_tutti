@@ -51,7 +51,11 @@ export async function readLessonBooking(db: SqlExecutor, orderId: string): Promi
     confirmedAt: r.confirmed_at,
     rejectReason: r.reject_reason,
     completedAt: r.completed_at,
-    room: r.mode === 'online' ? await lessonRoomWindow(db, r.starts_at, r.duration_min) : null,
+    room: await (async () => {
+      // 대면 레슨은 방이 없다 — 테스트 모드에서만 대면 예약도 화상 방을 연다
+      const w = await lessonRoomWindow(db, r.starts_at, r.duration_min);
+      return r.mode === 'online' || w.testMode ? w : null;
+    })(),
   };
 }
 
