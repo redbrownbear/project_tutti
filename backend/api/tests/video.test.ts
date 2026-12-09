@@ -37,6 +37,7 @@ describe('화상 레슨 입장(LiveKit)', () => {
     await setup();
     // 정책값(관리자 정책)은 마이그레이션이 넣지 않는다 — 테스트에서 넣는다
     await setPolicy(10, 30);
+    await w.db.query(`delete from app_settings where key = 'lesson_room_test_mode'`);
   });
   const setPolicy = (before: number, after: number) =>
     w.db.query(
@@ -109,6 +110,22 @@ describe('화상 레슨 입장(LiveKit)', () => {
     await startIn(id, -61);
     await w.call('POST', `/orders/${id}/lesson/complete`, E);
     expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_closed');
+  });
+
+  it('테스트 모드: 신청만 하면(확정 · 결제 전) 시간과 상관없이 둘 다 입장, 취소 · 대면은 막는다', async () => {
+    await w.db.query(`insert into app_settings (key, value) values ('lesson_room_test_mode', 'true')`);
+    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60 * 24 * 3) } });
+    const id = (await w.json(res)).order.id as string;
+    const o = (await w.json(await w.call('GET', `/orders/${id}`, E))).order;
+    expect(o.status).toBe('awaiting_confirmation');
+    expect(o.lesson.room.testMode).toBe(true);
+    expect((await join(id, B)).status).toBe(200);
+    expect((await join(id, E)).status).toBe(200);
+    expect((await join(id, OTHER)).status).toBe(404);
+    await w.call('POST', `/orders/${id}/cancel`, B, {});
+    expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_closed');
+    const off = (await w.json(await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'offline', startsAt: inMin(60) } }))).order.id;
+    expect((await w.json(await join(off, B))).error.code).toBe('lesson.not_online');
   });
 
   it('LiveKit 키가 없으면 503 준비 중', async () => {

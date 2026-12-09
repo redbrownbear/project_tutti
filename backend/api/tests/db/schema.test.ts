@@ -90,6 +90,7 @@ describe('0001_init schema', () => {
       { key: 'feedback_headline_max_chars', value: 40 },
       { key: 'feedback_rating', value: { max: 10, step: 0.5 } },
       { key: 'file_retention_days', value: 7 },
+      { key: 'lesson_room_test_mode', value: true },
       { key: 'order_auto_confirm_days', value: 7 },
       { key: 'order_feedback_deadline_hours', value: 120 },
       { key: 'settlement_payout_day', value: 10 },
