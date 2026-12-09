@@ -430,9 +430,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
   .rv-grid[data-me="mini"] .rv-tile.me { width: 32%; min-width: 90px; left: 8px; bottom: 8px; aspect-ratio: 3 / 4; }
   .rv-seg .b { padding: 0 8px; }
 }
-/* 가로로 보기 버튼은 터치 기기(폰 · 태블릿)에서만 */
-.rv-land { display: none; }
-@media (pointer: coarse) { .rv-land { display: inline-flex; } }
+/* 폰 · 태블릿: '전체화면' 대신 '전체화면 · 가로'(전체화면 + 가로 고정), 상대 화면 오른쪽 위에도 같은 버튼 */
+.rv-land, .rv-fs { display: none; }
+.rv-fs { position: absolute; top: 8px; right: 8px; z-index: 3; width: 40px; height: 40px; border: 0; background: #14120fb3; color: #f8f3e6; font-size: 20px; line-height: 1; align-items: center; justify-content: center; }
+@media (pointer: coarse), (max-width: 900px) {
+  .rv-land { display: inline-flex; }
+  .rv-fs { display: inline-flex; }
+  .rv-pc { display: none; }
+}
 /* 폰을 가로로 눕혔을 때: 상대 화면을 화면 높이에 맞추고, 나란히는 좌우로 */
 @media (orientation: landscape) and (max-height: 520px) {
   .rv-tile { aspect-ratio: 16 / 9; }
