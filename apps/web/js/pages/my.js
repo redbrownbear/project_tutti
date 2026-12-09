@@ -33,6 +33,10 @@ export function myPage(key) {
         ? html`<div class="cols l"><aside class="side stick"><div class="me"><b>${name ? `${name} 님` : "내 계정"}</b><small>${session.me?.email ?? ""}</small></div>
             <nav>${MENU.map((m) => html`<a href="${m[1]}" class="${m[0] === key ? "on" : ""}">${m[2]}</a>`)}</nav></aside><div id="body"></div></div>`
         : html`<div id="body" style="padding-bottom:80px"></div>`}</div>`);
+    // 좁은 화면에서는 메뉴가 가로로 스크롤되니, 고른 메뉴가 보이게 옮겨 둔다
+    const nav = el.querySelector(".side nav");
+    const on = nav?.querySelector("a.on");
+    if (nav && on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
     await BODY[key](el.querySelector("#body"));
   };
 }

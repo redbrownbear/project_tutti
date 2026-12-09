@@ -272,10 +272,21 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
   .mn { gap: 22px; min-width: 0; overflow-x: auto; }
   .hme span { max-width: 120px; }
   .tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero .wrap, .cols, .cols.l, .login { grid-template-columns: 1fr; }
+  .hero .wrap, .cols, .cols.l, .login { grid-template-columns: minmax(0, 1fr); }
   .stick { position: static; }
   .how ol { grid-template-columns: 1fr; }
   .login .art { height: 200px; }
+  .login { grid-template-rows: auto 1fr; }
+  .login .art b { font-size: 64px; }
+  /* 선생님 프로필: 좁은 화면에서는 상품(신청 버튼)을 소개보다 먼저 */
+  .cols.af > aside { order: -1; }
+  /* 마이 · 선생님 마이: 왼쪽 세로 메뉴를 위쪽 가로 메뉴(가로 스크롤)로 */
+  .side .me { padding: 14px 18px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .side .me b { font-size: 16px; }
+  .side nav { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid var(--line); }
+  .side nav a { flex: none; border-bottom: 0; padding: 12px 16px; white-space: nowrap; }
+  .side nav a.on { box-shadow: inset 0 -3px 0 var(--au); }
+  .tph h1 { font-size: 44px; }
 }
 @media (max-width: 860px) {
   /* 머리줄: 1줄 로고 · 오른쪽 버튼, 2줄 메뉴(가로 스크롤). flex: 1이 넓이를 0으로 만들어 메뉴가 옆에 끼지 않게 basis를 100%로 */
@@ -300,6 +311,49 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
   .ord .chev { display: none; }
   .ft0 .wrap { grid-template-columns: 1fr; }
   .kpi { gap: 22px; }
+  .kpi b { font-size: 30px; }
+
+  /* 폰: 여백 · 글자 크기를 줄여 한 화면에 들어오게 */
+  .wrap, .wrap.pgh, .hd-in { padding-left: 16px; padding-right: 16px; }
+  /* 머리줄 1줄(로고 · 버튼)이 360px 폭에서도 줄바꿈되지 않게 */
+  .hd-in { gap: 4px 8px; padding-top: 10px; }
+  .logo { font-size: 21px; flex: none; }
+  .logo small { font-size: 10px; margin-left: 5px; letter-spacing: .08em; }
+  .hr { gap: 8px; }
+  .mswitch, .tjoin, .hlogin { padding: 5px 8px; font-size: 11.5px; }
+  .hme i { width: 30px; height: 30px; }
+  /* 메뉴: 폭에 맞춰 고르게 펼친다(넘치면 가로 스크롤) */
+  .mn { gap: 16px; justify-content: space-between; font-size: 14px; }
+  .pgh { padding: 26px 0 18px; }
+  .pgh h1 { font-size: 25px; }
+  .pn { padding: 20px 18px; }
+  .pn h3 { font-size: 17px; flex-wrap: wrap; }
+  .prod { padding: 18px; }
+  .b { padding: 0 14px; }
+  .state { padding: 30px 16px; }
+  .hero .wrap { padding-top: 40px; padding-bottom: 36px; gap: 30px; }
+  .hero p { margin-top: 14px; }
+  .fbar { padding-top: 28px; padding-bottom: 50px; }
+  .tc { height: 300px; }
+  .tc .gl { font-size: 150px; }
+  .how .wrap { padding-top: 40px; padding-bottom: 40px; }
+  .how ol { gap: 22px; margin-top: 20px; }
+  .tph .wrap { padding-top: 28px; padding-bottom: 30px; }
+  .tph h1 { font-size: 36px; }
+  .tph .gl { font-size: 140px; right: 4%; }
+  .tdash .wrap { padding-top: 30px; padding-bottom: 30px; }
+  .tdash h1 { font-size: 24px; }
+  .tban { flex-direction: column; align-items: flex-start; padding: 22px 20px; gap: 14px; }
+  .steps div { font-size: 12px; padding: 8px 2px; }
+  .tbl th, .tbl td { padding: 10px 12px; }
+  .login .art { height: 120px; }
+  .login .art b { font-size: 48px; }
+  .login .fm { padding: 36px 20px 48px; }
+  .login h1 { font-size: 23px; }
+  .dialog-ov { padding: 12px; }
+  .dialog { padding: 22px 18px; max-height: calc(100dvh - 24px); }
+  .dialog .acts { flex-wrap: wrap; }
+  .kv dd { overflow-wrap: anywhere; }
 }
 
 /* iOS Safari는 16px보다 작은 입력 칸을 누르면 화면을 확대한다 — 터치 기기에서만 16px로 */
