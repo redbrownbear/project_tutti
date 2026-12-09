@@ -161,13 +161,15 @@ async function enterRoom(box, o, lk, join, pure) {
   box.innerHTML = String(html`<div class="rv">
       <div class="rv-grid">
         <div class="rv-tile" id="remote"><p class="rv-wait" id="wait">${peerName}을 기다리고 있어요…</p><span class="rv-name">${peerName}</span></div>
-        <div class="rv-tile me" id="local"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span></div>
+        <div class="rv-tile me" id="local"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span>
+          <button type="button" class="rv-min" data-c="min" aria-label="내 화면 접기">—</button></div>
       </div>
       <div class="rv-bar">
         <button type="button" class="b sm" data-c="mic">마이크 끄기</button>
         <button type="button" class="b sm" data-c="cam">카메라 끄기</button>
         <label class="pure sm"><input type="checkbox" id="rpure" ${pure ? "checked" : ""}/> 원음 모드</label>
         <span class="rv-q" id="q"></span>
+        <button type="button" class="b sm" data-c="full">전체화면</button>
         <button type="button" class="b sm rd" data-c="leave">나가기</button>
       </div>
       <p class="alert gd" id="rnote" style="margin-top:10px;${pure ? "" : "display:none"}">원음 모드가 켜져 있어요. 꼭 <b>이어폰</b>을 써 주세요.</p>
@@ -229,7 +231,7 @@ async function enterRoom(box, o, lk, join, pure) {
     }),
   );
 
-  const bar = box.querySelector(".rv-bar");
+  const bar = box.querySelector(".rv");
   bar.addEventListener("click", (e) => {
     const b = e.target.closest("[data-c]");
     if (!b) return;
@@ -250,7 +252,16 @@ async function enterRoom(box, o, lk, join, pure) {
         }
         box.querySelector("#lwait").style.display = on ? "none" : "";
         b.textContent = on ? "카메라 끄기" : "카메라 켜기";
+      } else if (b.dataset.c === "min") {
+        // 내 화면 접기 · 펴기(카메라는 그대로 켜져 있다)
+        const tile = box.querySelector("#local");
+        tile.classList.toggle("mini");
+        b.textContent = tile.classList.contains("mini") ? "나" : "—";
+        b.setAttribute("aria-label", tile.classList.contains("mini") ? "내 화면 펴기" : "내 화면 접기");
+      } else if (b.dataset.c === "full") {
+        await toggleFull(box.querySelector(".rv"));
       } else if (b.dataset.c === "leave") {
+        if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
         await room.disconnect();
       }
     });
@@ -266,7 +277,34 @@ async function enterRoom(box, o, lk, join, pure) {
       toast("마이크를 다시 켜지 못했어요");
     }
   });
-  watchLeave(box, () => room.disconnect());
+  watchLeave(box, () => {
+    document.body.style.overflow = "";
+    room.disconnect();
+  });
+}
+
+/**
+ * 전체화면 켜고 끄기. 브라우저 전체화면(Fullscreen API)을 쓰고, 지원하지 않으면(아이폰 Safari) 화면을 꽉 채우는 모양으로.
+ * 버튼 글자는 상태에 맞춰 바꾼다.
+ */
+async function toggleFull(rv) {
+  const btn = rv.querySelector('[data-c="full"]');
+  const sync = () => {
+    const on = document.fullscreenElement === rv || rv.classList.contains("full");
+    btn.textContent = on ? "전체화면 끝내기" : "전체화면";
+  };
+  if (!rv.dataset.fsWatch) {
+    rv.dataset.fsWatch = "1";
+    document.addEventListener("fullscreenchange", sync);
+  }
+  if (rv.requestFullscreen && document.fullscreenEnabled) {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await rv.requestFullscreen();
+  } else {
+    rv.classList.toggle("full");
+    document.body.style.overflow = rv.classList.contains("full") ? "hidden" : "";
+  }
+  sync();
 }
 
 /** 마이크를 (다시) 내보낸다 — 원음 모드는 마이크 설정 자체가 달라서 트랙을 새로 만든다 */
