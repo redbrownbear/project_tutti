@@ -201,6 +201,7 @@ async function enterRoom(box, o, lk, join, pure) {
           <button type="button" class="b sm" data-me="side">나란히</button><button type="button" class="b sm on" data-me="mini">내 화면 작게</button><button type="button" class="b sm" data-me="hidden">내 화면 숨기기</button>
         </span>
         <button type="button" class="b sm" data-c="full">전체화면</button>
+        <button type="button" class="b sm rv-land" data-c="land">가로로 보기</button>
         <button type="button" class="b sm rd" data-c="leave">나가기</button>
       </div>
       <p class="alert gd" id="rnote" style="margin-top:10px;${pure ? "" : "display:none"}">원음 모드가 켜져 있어요. 꼭 <b>이어폰</b>을 써 주세요.</p>
@@ -321,6 +322,8 @@ async function enterRoom(box, o, lk, join, pure) {
         b.textContent = on ? "카메라 끄기" : "카메라 켜기";
       } else if (b.dataset.c === "full") {
         await toggleFull(box.querySelector(".rv"));
+      } else if (b.dataset.c === "land") {
+        await toggleLandscape(box.querySelector(".rv"));
       } else if (b.dataset.c === "leave") {
         if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
         await room.disconnect();
@@ -348,6 +351,48 @@ async function enterRoom(box, o, lk, join, pure) {
  * 전체화면 켜고 끄기. 브라우저 전체화면(Fullscreen API)을 쓰고, 지원하지 않으면(아이폰 Safari) 화면을 꽉 채우는 모양으로.
  * 버튼 글자는 상태에 맞춰 바꾼다.
  */
+/**
+ * 폰 가로 보기: 전체화면으로 열고 화면을 가로로 고정한다(안드로이드 크롬 · 삼성 인터넷).
+ * 가로 고정을 지원하지 않으면(아이폰) 화면을 꽉 채우고 폰을 옆으로 돌리라고 안내한다. 다시 누르면 원래대로.
+ */
+async function toggleLandscape(rv) {
+  const btn = rv.querySelector('[data-c="land"]');
+  const on = rv.dataset.land === "1";
+  if (on) {
+    rv.dataset.land = "";
+    try {
+      screen.orientation?.unlock?.();
+    } catch {
+      // 고정을 안 했으면 무시
+    }
+    if (document.fullscreenElement === rv) await document.exitFullscreen().catch(() => {});
+    else if (rv.classList.contains("full")) await toggleFull(rv);
+    btn.textContent = "가로로 보기";
+    return;
+  }
+  if (document.fullscreenElement !== rv && !rv.classList.contains("full")) await toggleFull(rv);
+  let locked = false;
+  try {
+    await screen.orientation.lock("landscape");
+    locked = true;
+  } catch {
+    locked = false;
+  }
+  if (!locked) toast("휴대폰의 화면 자동 회전을 켜고 옆으로 돌려 주세요");
+  rv.dataset.land = "1";
+  btn.textContent = "세로로 보기";
+  // 전체화면을 Esc · 뒤로 가기로 끝내면 가로 고정도 푼다
+  const off = () => {
+    if (document.fullscreenElement) return;
+    document.removeEventListener("fullscreenchange", off);
+    if (rv.dataset.land === "1" && !rv.classList.contains("full")) {
+      rv.dataset.land = "";
+      btn.textContent = "가로로 보기";
+    }
+  };
+  if (locked) document.addEventListener("fullscreenchange", off);
+}
+
 async function toggleFull(rv) {
   const btn = rv.querySelector('[data-c="full"]');
   const sync = () => {

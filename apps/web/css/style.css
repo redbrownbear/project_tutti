@@ -430,3 +430,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
   .rv-grid[data-me="mini"] .rv-tile.me { width: 32%; min-width: 90px; left: 8px; bottom: 8px; aspect-ratio: 3 / 4; }
   .rv-seg .b { padding: 0 8px; }
 }
+/* 가로로 보기 버튼은 터치 기기(폰 · 태블릿)에서만 */
+.rv-land { display: none; }
+@media (pointer: coarse) { .rv-land { display: inline-flex; } }
+/* 폰을 가로로 눕혔을 때: 상대 화면을 화면 높이에 맞추고, 나란히는 좌우로 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .rv-tile { aspect-ratio: 16 / 9; }
+  .rv-grid:not([data-me="side"]) > .rv-tile:not(.me) { max-height: calc(100dvh - 70px); margin: 0 auto; width: 100%; }
+  .rv-grid[data-me="side"] { grid-template-columns: 1fr 1fr; }
+  .rv-grid[data-me="mini"] .rv-tile.me { width: 22%; min-width: 0; aspect-ratio: 4 / 3; }
+  .rv:fullscreen, .rv.full { padding: 6px 8px 4px; }
+  .rv:fullscreen .rv-bar, .rv.full .rv-bar { margin-top: 6px; gap: 6px; }
+  .rv:fullscreen .rv-bar .b, .rv.full .rv-bar .b { height: 30px; padding: 0 8px; font-size: 12px; }
+  .rv:fullscreen .rv-q, .rv.full .rv-q { display: none; }
+}
