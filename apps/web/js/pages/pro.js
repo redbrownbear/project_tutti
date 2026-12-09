@@ -232,7 +232,7 @@ export async function proProfilePage(el) {
         <label class="lab">활동 이름</label><input class="inp" id="dn" maxlength="30" value="${p.displayName ?? ""}">
         <label class="lab">직함</label><input class="inp" id="hl" maxlength="100" value="${p.headline ?? ""}">
         <label class="lab">선생님 한마디</label><textarea class="inp" id="bio" maxlength="2000">${p.bio ?? ""}</textarea>
-        <p style="margin-top:16px;text-align:right"><a class="b" href="/teachers/${p.id}">수강생에게 보이는 프로필</a> <button type="button" class="b dk" id="save">저장</button></p></div>
+        <p class="row" style="margin-top:16px;justify-content:flex-end"><a class="b" href="/teachers/${p.id}">수강생에게 보이는 프로필</a><button type="button" class="b dk" id="save">저장</button></p></div>
       <div class="pn"><h3>경력 · 인증 서류 · 소개 영상</h3><div id="docs"></div></div>
     </div><aside><div class="pn"><h3>접수 설정</h3><div id="quota"></div></div>
       <a class="b w" href="/">수강생으로 전환</a><button type="button" class="b w" id="logout" style="margin-top:8px">로그아웃</button></aside></div></div>`);

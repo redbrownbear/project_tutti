@@ -20,7 +20,7 @@ export async function teacherPage(el, { params }) {
       <a class="back" href="/">선생님 찾기</a>
       <div class="tp">${(t.categories ?? []).map((c) => c.name).join(" · ")}</div>
       <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">경력 확인됨</span>` : ""}</h1><p class="ttl">${t.headline ?? ""}</p></div></section>
-      <div class="wrap"><div class="cols" style="padding-top:34px"><div>
+      <div class="wrap"><div class="cols af" style="padding-top:34px"><div>
         <div class="pn"><h3>선생님 한마디</h3>${t.bio ? html`<p class="quote" style="white-space:pre-line">${t.bio}</p>` : html`<p class="sub">아직 소개 글이 없어요.</p>`}</div>
         <div class="pn"><h3>연주 · 수업 영상</h3><div id="media"></div></div>
         <div class="pn"><h3>경력 · 재직 학교</h3><div id="creds"></div></div>
