@@ -31,7 +31,7 @@ export async function roomPage(el, { params }) {
   );
   if (!data) return;
   const o = data;
-  if (o.lesson?.mode !== "online") {
+  if (o.lesson?.mode !== "online" && !o.lesson?.room?.testMode) {
     el.querySelector("#rm").innerHTML = String(html`<div class="pn"><p>화상 레슨이 아니에요.</p></div>`);
     return;
   }

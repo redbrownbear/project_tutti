@@ -11,13 +11,13 @@ import '../../core/ui/widgets.dart';
 /// 화상 레슨 입장 가능 여부. 서버가 내려 준 입장 시간(lesson.room)으로 버튼을 켜고 끈다 — 실제 확인은 서버가 다시 한다.
 ({bool ok, String? text}) lessonRoomState(Json order) {
   final lesson = order['lesson'] as Json?;
-  if (lesson == null || lesson['mode'] != 'online') return (ok: false, text: null);
+  if (lesson == null) return (ok: false, text: null);
   final room = (lesson['room'] as Json?) ?? const {};
   // 테스트 모드(관리자 정책): 신청만 하면 확정 · 결제 전에도 바로 입장
   if (room['testMode'] == true && const ['awaiting_confirmation', 'pending_payment', 'scheduled'].contains(order['status'])) {
     return (ok: true, text: '테스트 모드라 결제 없이 들어갈 수 있어요.');
   }
-  if (order['status'] != 'scheduled') return (ok: false, text: null);
+  if (lesson['mode'] != 'online' || order['status'] != 'scheduled') return (ok: false, text: null);
   final now = DateTime.now();
   final opens = DateTime.tryParse('${room['opensAt'] ?? ''}');
   final closes = DateTime.tryParse('${room['closesAt'] ?? ''}');
