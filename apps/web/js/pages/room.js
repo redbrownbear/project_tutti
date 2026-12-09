@@ -352,31 +352,28 @@ async function enterRoom(box, o, lk, join, pure) {
  * 버튼 글자는 상태에 맞춰 바꾼다.
  */
 /**
- * 폰 가로 보기: 전체화면으로 열고 화면을 가로로 고정한다(안드로이드 크롬 · 삼성 인터넷).
- * 가로 고정을 지원하지 않으면(아이폰) 화면을 꽉 채우고 폰을 옆으로 돌리라고 안내한다. 다시 누르면 원래대로.
+ * 폰 · 태블릿의 '전체화면 · 가로': 페이지 전체를 전체화면으로 열고 화면을 가로로 고정한다.
+ * 가로 고정이 안 되면(삼성 인터넷 일부 · 자동 회전 꺼짐 · 아이폰) 화상 화면 자체를 90도 돌려 가로로 보여 준다.
+ * (화상 화면만 전체화면으로 열면 브라우저가 돌리기를 막아서 페이지 전체를 연다.) 끝내면 세로로 돌아온다.
  */
 async function toggleLandscape(rv) {
-  const label = (t) => rv.querySelectorAll('.rv-land').forEach((x) => (x.textContent = t));
-  const on = rv.dataset.land === "1";
-  if (on) {
+  const label = (t) => rv.querySelectorAll(".rv-land").forEach((x) => (x.textContent = t));
+  const off = async () => {
     rv.dataset.land = "";
+    rv.classList.remove("full", "rot");
+    document.body.style.overflow = "";
     try {
       screen.orientation?.unlock?.();
     } catch {
       // 고정을 안 했으면 무시
     }
-    if (document.fullscreenElement === rv) await document.exitFullscreen().catch(() => {});
-    else if (rv.classList.contains("full")) await toggleFull(rv);
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     label("전체화면 · 가로");
-    return;
-  }
-  if (document.fullscreenElement !== rv && !rv.classList.contains("full")) {
-    // 브라우저 전체화면이 거절되면 화면을 꽉 채우는 모양으로라도
-    await toggleFull(rv).catch(() => {
-      rv.classList.add("full");
-      document.body.style.overflow = "hidden";
-    });
-  }
+  };
+  if (rv.dataset.land === "1") return off();
+  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  const root = document.documentElement;
+  if (root.requestFullscreen && document.fullscreenEnabled) await root.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
   let locked = false;
   try {
     await screen.orientation.lock("landscape");
@@ -384,19 +381,20 @@ async function toggleLandscape(rv) {
   } catch {
     locked = false;
   }
-  if (!locked) toast("휴대폰의 화면 자동 회전을 켜고 옆으로 돌려 주세요");
   rv.dataset.land = "1";
+  rv.classList.add("full");
+  if (!locked) rv.classList.add("rot");
+  document.body.style.overflow = "hidden";
   label("전체화면 끝내기");
-  // 전체화면을 Esc · 뒤로 가기로 끝내면 가로 고정도 푼다
-  const off = () => {
-    if (document.fullscreenElement) return;
-    document.removeEventListener("fullscreenchange", off);
-    if (rv.dataset.land === "1" && !rv.classList.contains("full")) {
-      rv.dataset.land = "";
-      label("전체화면 · 가로");
-    }
-  };
-  if (locked) document.addEventListener("fullscreenchange", off);
+  // 뒤로 가기 · Esc로 전체화면이 끝나면 가로 보기도 끝낸다
+  if (document.fullscreenElement) {
+    const done = () => {
+      if (document.fullscreenElement) return;
+      document.removeEventListener("fullscreenchange", done);
+      if (rv.dataset.land === "1") off();
+    };
+    document.addEventListener("fullscreenchange", done);
+  }
 }
 
 async function toggleFull(rv) {

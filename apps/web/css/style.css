@@ -449,3 +449,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
   .rv:fullscreen .rv-bar .b, .rv.full .rv-bar .b { height: 30px; padding: 0 8px; font-size: 12px; }
   .rv:fullscreen .rv-q, .rv.full .rv-q { display: none; }
 }
+/* 가로 고정이 안 되는 폰: 세로로 든 채로 화상 화면을 90도 돌려 가로로 보여 준다(실제로 옆으로 돌리면 풀림) */
+@media (orientation: portrait) {
+  .rv.full.rot { top: 0; left: 100vw; right: auto; bottom: auto; width: 100vh; width: 100dvh; height: 100vw; transform-origin: top left; transform: rotate(90deg); padding: 6px 8px 4px; }
+  .rv.rot .rv-grid[data-me="side"] { grid-template-columns: 1fr 1fr; }
+  .rv.rot .rv-grid[data-me="mini"] .rv-tile.me { width: 22%; min-width: 0; aspect-ratio: 4 / 3; }
+  .rv.rot .rv-bar { margin-top: 6px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
+  .rv.rot .rv-bar .b { height: 30px; padding: 0 8px; font-size: 12px; flex: none; }
+  .rv.rot .rv-q { display: none; }
+}
