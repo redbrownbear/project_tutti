@@ -53,7 +53,7 @@ function drawLobby(box, o) {
   let pure = localStorage.getItem(PURE_KEY) === "1";
   const st = roomState(o);
   box.innerHTML = String(html`<div class="cols"><div><div class="pn"><h3>카메라 · 마이크 확인</h3>
-      <div class="rv-pre"><video id="pv" autoplay muted playsinline></video><p class="sub" id="pvmsg">카메라를 켜는 중…</p></div></div></div>
+      <div class="rv-pre"><video id="pv" autoplay muted playsinline></video><p class="sub" id="pvmsg">카메라 · 마이크를 확인하고 있어요…</p></div></div></div>
     <aside class="stick"><div class="pn">
       <label class="pure"><input type="checkbox" id="pure" ${pure ? "checked" : ""}/> <b>원음 모드</b></label>
       <p class="note">잡음 제거 · 에코 제거 · 자동 음량을 끄고 악기 소리를 고음질 스테레오로 그대로 보내요.</p>
@@ -62,18 +62,29 @@ function drawLobby(box, o) {
       ${st.text ? html`<p class="note">${st.text}</p>` : ""}</div>
     </div></aside></div>`);
   const pv = box.querySelector("#pv");
+  const msg = box.querySelector("#pvmsg");
   let preview = null;
-  navigator.mediaDevices
-    ?.getUserMedia({ video: true, audio: false })
-    .then((s) => {
+  const startPreview = async () => {
+    try {
+      // 카메라 · 마이크를 한 번에 묻는다(브라우저 권한 창이 한 번만 뜨게)
+      const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       preview = s;
       if (!pv.isConnected) return s.getTracks().forEach((t) => t.stop());
       pv.srcObject = s;
-      box.querySelector("#pvmsg").textContent = "";
-    })
-    .catch(() => {
-      box.querySelector("#pvmsg").textContent = "카메라를 쓸 수 없어요. 브라우저 주소창의 권한 설정을 확인해 주세요.";
-    });
+      msg.textContent = "";
+      return true;
+    } catch (err) {
+      msg.textContent = "카메라 · 마이크를 쓸 수 없어요.";
+      if (err?.name === "NotAllowedError") permissionDialog("denied", startPreview);
+      else if (err?.name === "NotFoundError") msg.textContent = "카메라나 마이크를 찾지 못했어요. 연결돼 있는지 확인해 주세요.";
+      return false;
+    }
+  };
+  // 이미 허용했으면 바로 미리보기, 아니면 화면 안 안내 창에서 '허용하기'를 눌러 브라우저 권한 창을 띄운다
+  mediaPermission().then((st) => {
+    if (st === "granted") startPreview();
+    else permissionDialog(st, startPreview);
+  });
   const stopPreview = () => preview?.getTracks().forEach((t) => t.stop());
   box.querySelector("#pure").addEventListener("change", (e) => {
     pure = e.target.checked;
@@ -82,12 +93,53 @@ function drawLobby(box, o) {
   });
   box.querySelector("#enter").addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
+      if (!preview) {
+        const st = await mediaPermission();
+        if (st !== "granted") return permissionDialog(st, startPreview);
+      }
       const [lk, join] = await Promise.all([loadSdk(), api.lessonRoom(o.id)]);
       stopPreview();
       await enterRoom(box, o, lk, join, pure);
     }),
   );
   watchLeave(box, stopPreview);
+}
+
+/** 카메라 · 마이크 권한 상태: granted / denied / prompt(묻기 전 · 알 수 없음) */
+async function mediaPermission() {
+  try {
+    const [c, m] = await Promise.all(["camera", "microphone"].map((name) => navigator.permissions.query({ name })));
+    if (c.state === "denied" || m.state === "denied") return "denied";
+    if (c.state === "granted" && m.state === "granted") return "granted";
+  } catch {
+    // Safari · Firefox 일부는 camera 권한 조회를 지원하지 않는다 → 물어본다
+  }
+  return "prompt";
+}
+
+/** 권한 안내 창. prompt: '허용하기'로 브라우저 권한 창을 띄운다. denied: 다시 켜는 방법을 알려 준다 */
+function permissionDialog(kind, retry) {
+  document.querySelector(".dialog-ov.perm")?.remove();
+  const ov = document.createElement("div");
+  ov.className = "dialog-ov perm";
+  ov.innerHTML = String(
+    kind === "prompt"
+      ? html`<div class="dialog" role="dialog" aria-modal="true"><h3>카메라 · 마이크를 켜 주세요</h3>
+          <p class="sub">화상 레슨에서 얼굴과 연주 소리를 전하려면 카메라 · 마이크가 필요해요. '허용하기'를 누른 뒤 브라우저가 묻는 창에서 <b>허용</b>을 눌러 주세요.</p>
+          <div class="acts" style="margin-top:20px"><button type="button" class="b" data-x>나중에</button><button type="button" class="b dk" data-ok>허용하기</button></div></div>`
+      : html`<div class="dialog" role="dialog" aria-modal="true"><h3>카메라 · 마이크가 막혀 있어요</h3>
+          <p class="sub">예전에 '차단'을 눌러서 브라우저가 다시 묻지 않아요. 아래처럼 풀어 주세요.</p>
+          <ol style="margin:12px 0 0 18px;font-size:14px;line-height:1.9;color:var(--sub)"><li>주소창 왼쪽의 자물쇠(또는 설정) 아이콘을 눌러요</li><li>카메라 · 마이크를 <b>허용</b>으로 바꿔요</li><li>아래 '다시 확인'을 눌러요(안 되면 새로고침)</li></ol>
+          <div class="acts" style="margin-top:20px"><button type="button" class="b" data-x>닫기</button><button type="button" class="b dk" data-ok>다시 확인</button></div></div>`,
+  );
+  document.body.append(ov);
+  const close = () => ov.remove();
+  ov.querySelector("[data-x]").addEventListener("click", close);
+  ov.querySelector("[data-ok]").addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true;
+    close();
+    await retry();
+  });
 }
 
 /** 화면을 떠나면(다른 주소로 이동 · 창 닫기) 정리한다 */
@@ -107,8 +159,10 @@ async function enterRoom(box, o, lk, join, pure) {
   const room = new lk.Room({ adaptiveStream: true, dynacast: true });
   const peerName = o.myRole === "expert" ? "수강생" : "선생님";
   box.innerHTML = String(html`<div class="rv">
-      <div class="rv-main" id="remote"><p class="rv-wait" id="wait">${peerName}을 기다리고 있어요…</p></div>
-      <div class="rv-me" id="local"></div>
+      <div class="rv-grid">
+        <div class="rv-tile" id="remote"><p class="rv-wait" id="wait">${peerName}을 기다리고 있어요…</p><span class="rv-name">${peerName}</span></div>
+        <div class="rv-tile me" id="local"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span></div>
+      </div>
       <div class="rv-bar">
         <button type="button" class="b sm" data-c="mic">마이크 끄기</button>
         <button type="button" class="b sm" data-c="cam">카메라 끄기</button>
@@ -127,7 +181,7 @@ async function enterRoom(box, o, lk, join, pure) {
     if (track.attachedElements.length) return;
     const m = track.attach();
     m.dataset.sid = track.sid ?? "";
-    if (track.kind === "video") target.append(m);
+    if (track.kind === "video") target.prepend(m);
     else document.body.append(m); // 소리는 화면 밖에서 재생
   };
   room
@@ -145,7 +199,10 @@ async function enterRoom(box, o, lk, join, pure) {
       waitEl.textContent = `${peerName}이 나갔어요. 다시 들어오면 이어져요.`;
     })
     .on(lk.RoomEvent.LocalTrackPublished, (pub) => {
-      if (pub.track?.kind === "video") localEl.replaceChildren(pub.track.attach());
+      if (pub.track?.kind !== "video") return;
+      localEl.querySelector("video")?.remove();
+      localEl.prepend(pub.track.attach());
+      box.querySelector("#lwait").style.display = "none";
     })
     .on(lk.RoomEvent.ConnectionQualityChanged, (q, p) => {
       if (p.isLocal) box.querySelector("#q").textContent = { excellent: "연결 좋음", good: "연결 보통", poor: "연결 약함", lost: "연결 끊김" }[q] ?? "";
@@ -186,7 +243,12 @@ async function enterRoom(box, o, lk, join, pure) {
       } else if (b.dataset.c === "cam") {
         const on = !lp.isCameraEnabled;
         await lp.setCameraEnabled(on);
-        if (!on) localEl.replaceChildren();
+        if (!on) localEl.querySelector("video")?.remove();
+        else {
+          const t = lp.getTrackPublication(lk.Track.Source.Camera)?.track;
+          if (t && !localEl.querySelector("video")) localEl.prepend(t.attach());
+        }
+        box.querySelector("#lwait").style.display = on ? "none" : "";
         b.textContent = on ? "카메라 끄기" : "카메라 켜기";
       } else if (b.dataset.c === "leave") {
         await room.disconnect();

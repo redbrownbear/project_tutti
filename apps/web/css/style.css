@@ -394,14 +394,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .pure { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .pure.sm { font-size: 13px; font-weight: 600; }
 .rv { padding-bottom: 40px; }
-.rv-main { position: relative; width: 100%; aspect-ratio: 16 / 9; background: var(--dark); overflow: hidden; }
-.rv-main video { width: 100%; height: 100%; object-fit: contain; display: block; }
-.rv-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #d8cfbd; font-size: 14px; }
-.rv-me { position: relative; width: 200px; aspect-ratio: 4 / 3; margin: -110px 12px 0 auto; background: #2a2620; border: 1px solid #3a342b; overflow: hidden; z-index: 1; }
-.rv-me video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+/* 상대 · 나를 나란히(같은 크기). 폰에서는 상대를 크게, 나는 오른쪽 아래 작은 창 */
+.rv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rv-tile { position: relative; aspect-ratio: 4 / 3; background: var(--dark); overflow: hidden; }
+.rv-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv-tile.me video { transform: scaleX(-1); }
+.rv-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #d8cfbd; font-size: 14px; text-align: center; padding: 0 12px; }
+.rv-name { position: absolute; left: 10px; bottom: 10px; background: #14120fb3; color: #f8f3e6; font-size: 12px; font-weight: 600; padding: 3px 8px; }
 .rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .rv-bar [data-c="leave"] { margin-left: auto; }
 .rv-q { font-size: 12.5px; color: var(--mute); }
-@media (max-width: 860px) {
-  .rv-me { width: 120px; margin-top: -70px; }
+@media (max-width: 640px) {
+  .rv-grid { grid-template-columns: 1fr; }
+  .rv-tile.me { width: 38%; justify-self: end; margin: -30% 8px 0 0; z-index: 1; border: 2px solid var(--dark); }
 }
