@@ -394,17 +394,22 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .pure { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .pure.sm { font-size: 13px; font-weight: 600; }
 .rv { padding-bottom: 40px; }
-/* 상대는 크게, 나는 오른쪽 아래 작은 창(— 로 접기) */
-.rv-grid { position: relative; }
+/* 내 화면 모드(data-me): mini = 상대 크게 + 나는 왼쪽 아래 작은 창, side = 나란히 같은 크기, hidden = 나 안 보임 */
+.rv-grid { position: relative; display: grid; gap: 10px; }
+.rv-grid[data-me="side"] { grid-template-columns: 1fr 1fr; }
 .rv-tile { position: relative; aspect-ratio: 16 / 9; background: var(--dark); overflow: hidden; }
+.rv-grid[data-me="side"] .rv-tile { aspect-ratio: 4 / 3; }
 .rv-tile video { width: 100%; height: 100%; object-fit: contain; display: block; }
-.rv-tile.me { position: absolute; right: 12px; bottom: 12px; width: 22%; min-width: 120px; aspect-ratio: 4 / 3; border: 2px solid #3a342b; z-index: 2; }
+.rv-tile.me { cursor: pointer; }
 .rv-tile.me video { object-fit: cover; transform: scaleX(-1); }
-.rv-tile.me .rv-wait { font-size: 12px; }
-.rv-tile.me.mini { width: auto; min-width: 0; aspect-ratio: auto; border: 0; background: none; }
-.rv-tile.me.mini > :not(.rv-min) { display: none; }
-.rv-min { position: absolute; top: 4px; right: 4px; z-index: 3; min-width: 28px; height: 26px; border: 0; background: #14120fb3; color: #f8f3e6; font-size: 12px; font-weight: 700; padding: 0 8px; }
-.rv-tile.me.mini .rv-min { position: static; height: 30px; }
+.rv-grid[data-me="mini"] .rv-tile.me { position: absolute; left: 12px; bottom: 12px; width: 22%; min-width: 120px; aspect-ratio: 4 / 3; border: 2px solid #3a342b; z-index: 2; }
+.rv-grid[data-me="mini"] .rv-tile.me .rv-wait { font-size: 12px; }
+.rv-grid[data-me="mini"] .rv-tile:not(.me) .rv-name { left: auto; right: 10px; }
+.rv-grid[data-me="hidden"] .rv-tile.me { display: none; }
+.rv-seg { display: inline-flex; }
+.rv-seg .b { margin-left: -1px; }
+.rv-seg .b.on { background: var(--ink); border-color: var(--ink); color: #f8f3e6; }
+.rv-wait { font-size: 12px; }
 .rv-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #d8cfbd; font-size: 14px; text-align: center; padding: 0 12px; }
 .rv-name { position: absolute; left: 10px; bottom: 10px; background: #14120fb3; color: #f8f3e6; font-size: 12px; font-weight: 600; padding: 3px 8px; }
 .rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
@@ -412,11 +417,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 /* 전체화면: 브라우저 전체화면(:fullscreen) 또는 아이폰처럼 지원하지 않을 때 화면 꽉 채우기(.full) */
 .rv:fullscreen, .rv.full { position: fixed; inset: 0; z-index: 70; background: var(--dark); padding: 12px 12px 10px; display: flex; flex-direction: column; overflow: auto; }
 .rv:fullscreen .rv-grid, .rv.full .rv-grid { flex: 1; min-height: 0; }
-.rv:fullscreen .rv-grid > .rv-tile:not(.me), .rv.full .rv-grid > .rv-tile:not(.me) { aspect-ratio: auto; height: 100%; }
+.rv:fullscreen .rv-grid, .rv.full .rv-grid { grid-auto-rows: 1fr; }
+.rv:fullscreen .rv-grid > .rv-tile:not(.me), .rv.full .rv-grid > .rv-tile:not(.me),
+.rv:fullscreen .rv-grid[data-me="side"] > .rv-tile, .rv.full .rv-grid[data-me="side"] > .rv-tile { aspect-ratio: auto; height: 100%; }
+.rv:fullscreen .rv-grid[data-me="side"] .rv-tile.me video, .rv.full .rv-grid[data-me="side"] .rv-tile.me video { object-fit: contain; }
 .rv:fullscreen .rv-bar .pure, .rv.full .rv-bar .pure, .rv:fullscreen .rv-q, .rv.full .rv-q { color: #d8cfbd; }
 .rv:fullscreen .alert, .rv.full .alert { display: none !important; }
 .rv-q { font-size: 12.5px; color: var(--mute); }
 @media (max-width: 640px) {
   .rv-tile { aspect-ratio: 3 / 4; }
-  .rv-tile.me { width: 32%; min-width: 90px; right: 8px; bottom: 8px; aspect-ratio: 3 / 4; }
+  .rv-grid[data-me="side"] { grid-template-columns: 1fr; }
+  .rv-grid[data-me="mini"] .rv-tile.me { width: 32%; min-width: 90px; left: 8px; bottom: 8px; aspect-ratio: 3 / 4; }
+  .rv-seg .b { padding: 0 8px; }
 }

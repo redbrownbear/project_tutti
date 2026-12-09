@@ -159,16 +159,18 @@ async function enterRoom(box, o, lk, join, pure) {
   const room = new lk.Room({ adaptiveStream: true, dynacast: true });
   const peerName = o.myRole === "expert" ? "수강생" : "선생님";
   box.innerHTML = String(html`<div class="rv">
-      <div class="rv-grid">
+      <div class="rv-grid" data-me="mini">
         <div class="rv-tile" id="remote"><p class="rv-wait" id="wait">${peerName}을 기다리고 있어요…</p><span class="rv-name">${peerName}</span></div>
-        <div class="rv-tile me" id="local"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span>
-          <button type="button" class="rv-min" data-c="min" aria-label="내 화면 접기">—</button></div>
+        <div class="rv-tile me" id="local" data-c="me-toggle" title="눌러서 나란히 보기 / 작게"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span></div>
       </div>
       <div class="rv-bar">
         <button type="button" class="b sm" data-c="mic">마이크 끄기</button>
         <button type="button" class="b sm" data-c="cam">카메라 끄기</button>
         <label class="pure sm"><input type="checkbox" id="rpure" ${pure ? "checked" : ""}/> 원음 모드</label>
         <span class="rv-q" id="q"></span>
+        <span class="rv-seg" role="group" aria-label="내 화면">
+          <button type="button" class="b sm" data-me="side">나란히</button><button type="button" class="b sm on" data-me="mini">내 화면 작게</button><button type="button" class="b sm" data-me="hidden">내 화면 숨기기</button>
+        </span>
         <button type="button" class="b sm" data-c="full">전체화면</button>
         <button type="button" class="b sm rd" data-c="leave">나가기</button>
       </div>
@@ -232,8 +234,17 @@ async function enterRoom(box, o, lk, join, pure) {
   );
 
   const bar = box.querySelector(".rv");
+  // 내 화면: 작게(왼쪽 아래) · 나란히 · 숨기기. 작은 창을 누르면 나란히, 나란히에서 누르면 다시 작게
+  const grid = box.querySelector(".rv-grid");
+  const setMe = (mode) => {
+    grid.dataset.me = mode;
+    box.querySelectorAll(".rv-seg [data-me]").forEach((x) => x.classList.toggle("on", x.dataset.me === mode));
+  };
   bar.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-c]");
+    const seg = e.target.closest(".rv-seg [data-me]");
+    if (seg) return setMe(seg.dataset.me);
+    if (e.target.closest('[data-c="me-toggle"]')) return setMe(grid.dataset.me === "mini" ? "side" : "mini");
+    const b = e.target.closest("button[data-c]");
     if (!b) return;
     busy(b, async () => {
       const lp = room.localParticipant;
@@ -252,12 +263,6 @@ async function enterRoom(box, o, lk, join, pure) {
         }
         box.querySelector("#lwait").style.display = on ? "none" : "";
         b.textContent = on ? "카메라 끄기" : "카메라 켜기";
-      } else if (b.dataset.c === "min") {
-        // 내 화면 접기 · 펴기(카메라는 그대로 켜져 있다)
-        const tile = box.querySelector("#local");
-        tile.classList.toggle("mini");
-        b.textContent = tile.classList.contains("mini") ? "나" : "—";
-        b.setAttribute("aria-label", tile.classList.contains("mini") ? "내 화면 펴기" : "내 화면 접기");
       } else if (b.dataset.c === "full") {
         await toggleFull(box.querySelector(".rv"));
       } else if (b.dataset.c === "leave") {
