@@ -93,7 +93,7 @@ export async function orderPage(el, { params }) {
             subs.length
               ? html`<div>${subs.map(
                   (s) => html`<a class="up" href="/submissions/${s.id}" style="text-decoration:none"><div class="gr"><b>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</b>
-                    <small>${bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small></div><span class="chev"></span></a>`,
+                    <small>${s.youtube ? "유튜브 링크" : bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small></div><span class="chev"></span></a>`,
                 )}</div>`
               : html`<p class="sub">${o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "결제한 뒤에 자료를 올릴 수 있어요." : "올린 자료가 없어요."}</p>`
           }</div>`}

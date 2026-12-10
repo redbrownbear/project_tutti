@@ -1,10 +1,13 @@
 // 자료 올리기 — 서버가 내준 업로드 주소(Signed URL)로 바로 올리고, 끝나면 제출물로 등록한다.
 // 순서: POST /uploads/presign → PUT(저장소) → POST /uploads/complete → POST /orders/:id/submissions
+// 영상은 파일 대신 유튜브 링크로 낼 수 있고(선생님이 화면 안에서 재생), 파일은 얼굴 모자이크를 고를 수 있다.
+// 얼굴 모자이크를 고르면 서버가 처리한 뒤(미리보기로 확인) 제출한다. 처리 중에 화면을 닫아도 다시 열면 이어진다.
 import { api } from "../api.js";
-import { uploadOne } from "../upload.js";
+import { uploadMedia, uploadOne } from "../upload.js";
 import { MEDIA_TYPE } from "../labels.js";
-import { bytesText, html, state, toast, view } from "../shared/ui.js";
+import { bytesText, html, raw, state, toast, view } from "../shared/ui.js";
 import { go } from "../router.js";
+import { youtubeEmbed, youtubeIdOf } from "../youtube.js";
 
 // 처음 올릴 때 · 선생님이 보완을 요청했을 때 올릴 수 있다(서버 submissions 서비스와 같은 조건)
 const OPEN = ["waiting_submission", "revision_requested"];
@@ -12,18 +15,34 @@ const OPEN = ["waiting_submission", "revision_requested"];
 export async function submitPage(el, { params }) {
   const data = await view(
     el,
-    () => api.order(params.id),
+    async () => {
+      const { order } = await api.order(params.id);
+      // 얼굴 모자이크 중이거나 끝난, 아직 내지 않은 영상(다시 열었을 때 이어 쓰기)
+      const pending = order.service?.mediaType === "video" ? await api.pendingUploads().then((r) => r.items).catch(() => []) : [];
+      return { order, pending };
+    },
     ({ order: o }) => {
       if (o.myRole !== "buyer" || !OPEN.includes(o.status)) {
         return html`<div class="wrap pgh">${state.empty("지금은 자료를 올릴 수 없어요", "결제가 끝나고 아직 자료를 올리지 않았거나, 선생님이 보완을 요청한 주문에서만 올릴 수 있어요.", html`<a class="b" href="/orders/${o.id}">주문으로</a>`)}</div>`;
       }
+      const video = o.service?.mediaType === "video";
       return html`<div class="wrap"><div class="pgh"><a class="back" href="/orders/${o.id}">주문 상세</a><div class="eyebrow">Upload</div>
         <h1>${MEDIA_TYPE[o.service?.mediaType] ?? "자료"}을(를) 올려 주세요</h1>
         <p>${o.service?.title ?? ""} · ${o.service?.expertDisplayName ?? ""} 선생님. 올린 파일은 신청한 선생님만 볼 수 있어요.</p></div>
         <div class="cols"><div>
-          <div class="pn"><h3><i>1</i>파일</h3>
-            <label class="drop" id="drop"><input type="file" id="file"><b>파일 고르기</b><br><small class="note">올릴 수 있는 형식과 크기는 서버 설정을 따라요. 맞지 않으면 바로 알려 드려요.</small></label>
-            <div id="picked"></div></div>
+          <div id="pendingBox"></div>
+          <div class="pn" id="srcPanel"><h3><i>1</i>${video ? "영상" : "파일"}</h3>
+            ${video ? html`<div class="tabs" id="src"><button type="button" class="on" data-src="file">파일 올리기</button><button type="button" data-src="youtube">유튜브 링크</button></div>` : ""}
+            <div id="srcFile">
+              <label class="drop" id="drop"><input type="file" id="file"><b>파일 고르기</b><br><small class="note">${video ? "영상은 90분 · 3GB까지 올릴 수 있어요." : "올릴 수 있는 형식과 크기는 서버 설정을 따라요. 맞지 않으면 바로 알려 드려요."}</small></label>
+              <div id="picked"></div>
+              ${video ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="blur" style="margin-top:3px"><span><b>얼굴 모자이크</b><br><small class="note">영상 속 얼굴을 자동으로 가려요. 올린 뒤 처리에 영상 길이만큼 시간이 걸릴 수 있고, 끝나면 미리보기로 확인하고 제출해요. 옆얼굴이나 가려진 얼굴은 놓칠 수 있어요. 성악 · 관악처럼 입 모양을 봐야 하는 레슨은 끄는 것을 권해요.</small></span></label>` : ""}
+            </div>
+            ${video ? html`<div id="srcYoutube" hidden>
+              <input class="inp" id="yt" inputmode="url" placeholder="https://youtu.be/..." autocomplete="off">
+              <p class="note" style="margin-top:8px">유튜브에 올린 영상 주소를 붙여 넣어 주세요. 선생님이 이 화면 안에서 재생하며 코멘트해요. ‘비공개’ 영상은 재생되지 않으니 ‘일부 공개’로 올려 주세요.</p>
+              <div id="ytPreview" style="margin-top:12px"></div></div>` : ""}
+          </div>
           <div class="pn"><h3><i>2</i>악보 <small>선택 · PDF나 사진</small></h3>
             <label class="drop"><input type="file" id="score" accept="application/pdf,image/*"><b>악보 고르기</b><br><small class="note">선생님이 이 악보 위에 직접 필기해 드려요.</small></label>
             <div id="pickedScore"></div></div>
@@ -42,8 +61,50 @@ export async function submitPage(el, { params }) {
   const msg = el.querySelector("#msg");
   const prog = el.querySelector("#prog");
   const scoreEl = el.querySelector("#score");
+  const blurEl = el.querySelector("#blur");
+  const ytEl = el.querySelector("#yt");
+  let source = "file";
   let file = null;
   let score = null;
+  let ytId = null;
+  // 얼굴 모자이크가 끝나 제출만 남은 영상
+  let readyMediaId = null;
+  let polling = null;
+
+  const setProgress = (ratio) => (prog.firstElementChild.style.width = `${Math.round(Math.min(1, ratio) * 100)}%`);
+  function refreshButton() {
+    if (readyMediaId) {
+      sendBtn.disabled = false;
+      sendBtn.textContent = "이대로 제출하기";
+      return;
+    }
+    sendBtn.textContent = source === "youtube" ? "링크로 제출하기" : blurEl?.checked ? "올리고 얼굴 가리기" : "올리고 제출하기";
+    sendBtn.disabled = source === "youtube" ? !ytId : !file;
+    msg.textContent =
+      source === "youtube"
+        ? ytId ? "제출하면 선생님에게 새 요청으로 전달돼요." : "유튜브 주소를 넣으면 제출할 수 있어요."
+        : !file ? "파일을 고르면 제출할 수 있어요."
+        : blurEl?.checked ? "올린 뒤 얼굴을 가리고, 확인한 다음 제출해요."
+        : "제출하면 선생님에게 새 요청으로 전달돼요.";
+  }
+
+  el.querySelector("#src")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-src]");
+    if (!b || readyMediaId) return;
+    source = b.dataset.src;
+    el.querySelectorAll("#src [data-src]").forEach((x) => x.classList.toggle("on", x === b));
+    el.querySelector("#srcFile").hidden = source !== "file";
+    el.querySelector("#srcYoutube").hidden = source !== "youtube";
+    refreshButton();
+  });
+  ytEl?.addEventListener("input", () => {
+    const id = youtubeIdOf(ytEl.value);
+    if (id === ytId) return;
+    ytId = id;
+    el.querySelector("#ytPreview").innerHTML = id ? youtubeEmbed(id, "제출할 영상") : ytEl.value.trim() ? `<p class="note">유튜브 영상 주소가 아니에요.</p>` : "";
+    refreshButton();
+  });
+  blurEl?.addEventListener("change", refreshButton);
   scoreEl.addEventListener("change", () => {
     score = scoreEl.files?.[0] ?? null;
     el.querySelector("#pickedScore").innerHTML = score ? String(html`<div class="up" style="margin-top:12px"><div class="gr"><b>${score.name}</b><small>${bytesText(score.size)} · ${score.type || "형식 모름"}</small></div></div>`) : "";
@@ -51,32 +112,98 @@ export async function submitPage(el, { params }) {
   fileEl.addEventListener("change", () => {
     file = fileEl.files?.[0] ?? null;
     el.querySelector("#picked").innerHTML = file ? String(html`<div class="up" style="margin-top:12px"><div class="gr"><b>${file.name}</b><small>${bytesText(file.size)} · ${file.type || "형식 모름"}</small></div></div>`) : "";
-    sendBtn.disabled = !file;
-    msg.textContent = file ? "제출하면 선생님에게 새 요청으로 전달돼요." : "파일을 고르면 제출할 수 있어요.";
+    refreshButton();
   });
+  refreshButton();
+
+  const lock = (on) => {
+    for (const x of [fileEl, scoreEl, blurEl, ytEl]) if (x) x.disabled = on;
+  };
+
+  // 얼굴 모자이크 기다리기: 5초마다 진행률을 본다. 끝나면 미리보기 + 제출 버튼
+  function waitForBlur(mediaId) {
+    lock(true);
+    sendBtn.disabled = true;
+    prog.hidden = false;
+    clearInterval(polling);
+    const box = el.querySelector("#pendingBox");
+    const tick = async () => {
+      if (!el.isConnected) return clearInterval(polling);
+      let st;
+      try {
+        st = await api.uploadStatus(mediaId);
+      } catch {
+        return; // 잠깐 끊겨도 다음에 다시 본다
+      }
+      const m = st.media;
+      if (m.status === "processing") {
+        setProgress(st.progress ?? 0);
+        msg.textContent = `얼굴을 가리는 중이에요(${Math.round((st.progress ?? 0) * 100)}%). 이 화면을 닫아도 계속되고, 끝나면 알림을 드려요.`;
+        return;
+      }
+      clearInterval(polling);
+      if (m.status === "uploaded") {
+        readyMediaId = mediaId;
+        setProgress(1);
+        msg.textContent = "얼굴을 가렸어요. 미리보기로 확인하고 제출해 주세요.";
+        const { url } = await api.mediaAccess(mediaId);
+        box.innerHTML = String(html`<div class="pn"><h3>얼굴을 가린 영상 미리보기</h3><video controls preload="metadata" src="${url}" style="width:100%"></video>
+          <p class="note" style="margin-top:8px">가려지지 않은 얼굴이 있으면 제출하지 말고 다시 올려 주세요(얼굴 모자이크를 끄고 올릴 수도 있어요).</p></div>`);
+        // 영상은 정해졌으니 고르는 칸은 숨기고, 악보 · 남길 말은 여기서 함께 낸다
+        el.querySelector("#srcPanel").hidden = true;
+        scoreEl.disabled = false;
+        refreshButton();
+      } else {
+        msg.textContent = "얼굴 가리기를 하지 못했어요. 다시 올리거나 얼굴 모자이크 없이 올려 주세요.";
+        box.innerHTML = "";
+        prog.hidden = true;
+        lock(false);
+        refreshButton();
+      }
+    };
+    tick();
+    polling = setInterval(tick, 5000);
+  }
+
+  // 다시 열었을 때: 처리 중이거나 끝난 영상이 있으면 이어 간다(가장 최근 것)
+  const resume = data.pending?.find((p) => p.media.status === "processing" || p.media.status === "uploaded");
+  if (resume) {
+    el.querySelector("#pendingBox").innerHTML = String(html`<div class="pn"><p class="note">${raw("얼굴 모자이크로 올린 영상이 있어요. 이어서 진행해요.")}</p></div>`);
+    waitForBlur(resume.media.id);
+  }
 
   sendBtn.addEventListener("click", async () => {
-    if (!file) return;
     sendBtn.disabled = true;
-    fileEl.disabled = true;
-    scoreEl.disabled = true;
+    lock(true);
     prog.hidden = false;
+    const note = el.querySelector("#note").value.trim();
     try {
-      msg.textContent = "올릴 준비를 하고 있어요…";
-      const total = file.size + (score?.size ?? 0) || 1;
-      const mediaId = await uploadOne(file, (loaded) => (prog.firstElementChild.style.width = `${Math.round((loaded / total) * 100)}%`), msg);
-      const scoreMediaId = score
-        ? await uploadOne(score, (loaded) => (prog.firstElementChild.style.width = `${Math.round(((file.size + loaded) / total) * 100)}%`), msg)
-        : null;
-      const note = el.querySelector("#note").value.trim();
-      await api.submit(params.id, { mediaId, ...(scoreMediaId ? { scoreMediaId } : {}), ...(note ? { note } : {}) });
+      let body;
+      if (readyMediaId) {
+        body = { mediaId: readyMediaId };
+      } else if (source === "youtube") {
+        body = { youtubeUrl: ytEl.value.trim() };
+      } else {
+        if (!file) return;
+        msg.textContent = "올릴 준비를 하고 있어요…";
+        const total = file.size || 1;
+        const media = await uploadMedia(file, { onLoaded: (loaded) => setProgress(loaded / total), msg, faceBlur: !!blurEl?.checked });
+        if (media.status === "processing") {
+          setProgress(0);
+          waitForBlur(media.id);
+          return;
+        }
+        body = { mediaId: media.id };
+      }
+      const scoreMediaId = score ? await uploadOne(score, () => {}, msg) : null;
+      await api.submit(params.id, { ...body, ...(scoreMediaId ? { scoreMediaId } : {}), ...(note ? { note } : {}) });
       toast("제출했어요. 선생님이 확인하면 알림이 가요.");
       go(`/orders/${params.id}`);
     } catch (err) {
       msg.textContent = err?.message ?? "올리지 못했어요. 다시 시도해 주세요.";
+      lock(!!readyMediaId);
+      if (readyMediaId) scoreEl.disabled = false;
       sendBtn.disabled = false;
-      fileEl.disabled = false;
-      scoreEl.disabled = false;
     }
   });
 }

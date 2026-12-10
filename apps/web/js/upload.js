@@ -3,13 +3,28 @@ import { api } from "./api.js";
 
 /** presign → 저장소에 올리기 → complete. 올린 파일의 media id를 돌려준다. */
 export async function uploadOne(f, onLoaded = () => {}, msg = { textContent: "" }, purpose = "submission") {
+  return (await uploadMedia(f, { onLoaded, msg, purpose })).id;
+}
+
+/**
+ * uploadOne과 같지만 올린 파일 정보(media)를 돌려준다. faceBlur면 서버가 얼굴을 가린 뒤에 쓸 수 있다(status processing).
+ * 길이를 먼저 읽어 보내서, 상한(90분)을 넘으면 올리기 전에 알려 준다.
+ */
+export async function uploadMedia(f, { onLoaded = () => {}, msg = { textContent: "" }, purpose = "submission", faceBlur = false } = {}) {
   msg.textContent = `${f.name} 올릴 준비를 하고 있어요…`;
-  const pre = await api.presignUpload({ purpose, fileName: f.name, mimeType: f.type || "application/octet-stream", sizeBytes: f.size });
+  const durationMs = await mediaDuration(f);
+  const pre = await api.presignUpload({
+    purpose,
+    fileName: f.name,
+    mimeType: f.type || "application/octet-stream",
+    sizeBytes: f.size,
+    ...(durationMs ? { durationMs } : {}),
+    ...(faceBlur ? { faceBlur: true } : {}),
+  });
   msg.textContent = `${f.name} 올리는 중이에요…`;
   await putFile(pre.upload, f, (p) => onLoaded(p * f.size));
-  const durationMs = await mediaDuration(f);
-  await api.completeUpload({ mediaId: pre.mediaId, ...(durationMs ? { durationMs } : {}) });
-  return pre.mediaId;
+  const { media } = await api.completeUpload({ mediaId: pre.mediaId, ...(durationMs ? { durationMs } : {}) });
+  return media;
 }
 
 function putFile(upload, file, onProgress) {

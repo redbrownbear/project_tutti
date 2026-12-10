@@ -61,7 +61,9 @@ export const api = {
   // 파일 · 제출 · 피드백
   presignUpload: (body) => client.post("/uploads/presign", body),
   completeUpload: (body) => client.post("/uploads/complete", body),
-  mediaAccess: (id) => client.get(`/media/${id}/access`),
+  mediaAccess: (id, download = false) => client.get(`/media/${id}/access${download ? "?download=1" : ""}`),
+  uploadStatus: (id) => client.get(`/uploads/${id}`),
+  pendingUploads: () => client.get("/uploads/pending"),
   submit: (orderId, body) => client.post(`/orders/${orderId}/submissions`, body),
   submissions: (orderId) => client.get(`/orders/${orderId}/submissions`),
   submission: (id) => client.get(`/submissions/${id}`),
