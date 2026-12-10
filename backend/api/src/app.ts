@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import type { AppDeps, AppEnv } from './lib/context.js';
 import { ApiError } from './lib/errors.js';
 import { BadRequest, fail } from './lib/http.js';
+import { isoTimes } from './lib/isoTimes.js';
 import { registerAdminRoutes } from './modules/admin/routes.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
 import { registerCategoryRoutes } from './modules/categories/routes.js';
@@ -53,6 +54,8 @@ export function createApp(deps: AppDeps) {
       maxAge: 600,
     }),
   );
+
+  app.use('*', isoTimes);
 
   app.notFound((c) => fail(c, 404, 'not_found', '찾을 수 없어요.'));
 
