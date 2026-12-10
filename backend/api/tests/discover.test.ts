@@ -114,3 +114,98 @@ describe('선생님 프로필 항목', () => {
     expect((await call('PUT', '/experts/profile/schools', 'pf-3', { schools: [{ schoolId: school, relation: 'alumni', status: 'dropped' }] })).status).toBe(400);
   });
 });
+
+describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추천', () => {
+  let major: string, hobby: string, off: string, plain: string, buyer: string;
+  const svc = (uid: string, body: Record<string, unknown>) => call('POST', '/expert-services', uid, { categoryId: cat['music-violin'], mediaType: 'video', ...body });
+  async function delivered(expertId: string, hours: number) {
+    const o = (
+      await db.query<{ id: string }>(
+        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, delivered_at)
+         select $1, $2, s.id, '{}', 1000, 'feedback_completed', now() from expert_services s where s.expert_id = $2 and s.kind = 'crit' limit 1 returning id`,
+        [buyer, expertId],
+      )
+    ).rows[0]!.id;
+    await db.query(`insert into order_status_history (order_id, to_status, created_at) values ($1, 'submitted', now() - make_interval(hours => $2))`, [o, hours]);
+  }
+
+  beforeAll(async () => {
+    buyer = (await json(await call('GET', '/auth/me', 'f-buyer'))).id;
+    major = await approvedExpert('f-major', ['music-violin'], { lessonGoals: ['major'], bio: '쇼팽 발라드 전곡을 지도해요' });
+    hobby = await approvedExpert('f-hobby', ['music-violin'], { lessonGoals: ['hobby'], offlineRegion: { sido: '부산광역시', sigungu: '해운대구' } });
+    off = await approvedExpert('f-off', ['music-violin'], { offlineRegion: { sido: '서울특별시', sigungu: '서초구' } });
+    plain = await approvedExpert('f-plain', ['music-violin']);
+    expect((await svc('f-major', { title: '코멘트', priceKrw: 50000 })).status).toBe(201);
+    expect((await svc('f-hobby', { title: '코멘트', priceKrw: 30000 })).status).toBe(201);
+    expect((await svc('f-plain', { title: '코멘트', priceKrw: 90000 })).status).toBe(201);
+    expect(
+      (await svc('f-off', { kind: 'lesson', title: '레슨', mediaType: 'other', priceKrw: 60000, lessonOptions: { durationMin: 60, weekdays: [1], offline: { priceKrw: 60000, location: '서초동' } } })).status,
+    ).toBe(201);
+    await delivered(major, 10);
+    await delivered(hobby, 2);
+  });
+  const list = async (q: string, uid?: string) => {
+    const res = await call('GET', `/experts?categoryId=${cat['music-violin']}&${q}`, uid);
+    expect(res.status, q).toBe(200);
+    return json<{ experts: any[]; nextCursor: string | null }>(res);
+  };
+
+  it('goal · segments', async () => {
+    expect(ids(await list('goal=major'))).toEqual([major]);
+    expect(ids(await list('segment=major'))).toEqual([major]);
+    expect(ids(await list('segment=beginner'))).toEqual([hobby]);
+    expect(ids(await list('segment=offline'))).toEqual([off]);
+    // 후기 100개 기준 — 아무도 없음
+    expect(ids(await list('segment=loved'))).toEqual([]);
+    const fresh = await list('segment=new');
+    expect(fresh.experts).toHaveLength(4);
+    expect(fresh.experts.every((e) => e.isNew)).toBe(true);
+    expect(fresh.nextCursor).toBeNull();
+    await db.query(`update app_settings set value = '1' where key = 'curation_loved_min_reviews'`);
+    await db.query(`insert into reviews (order_id, buyer_id, expert_id, stars, tags) select o.id, o.buyer_id, o.expert_id, 5, '{친절해요}' from orders o where o.expert_id = $1`, [major]);
+    expect(ids(await list('segment=loved'))).toEqual([major]);
+    expect((await call('GET', '/experts?segment=hot')).status).toBe(400);
+  });
+
+  it('stats on cards · sorts reply_fast · price_desc', async () => {
+    const r = await list('sort=reply_fast');
+    expect(ids(r).slice(0, 2)).toEqual([hobby, major]);
+    expect(r.experts[0].stats).toMatchObject({ commentCount: 1, replyAvgHours: 2 });
+    expect(ids(await list('sort=price_desc')).slice(0, 3)).toEqual([plain, major, hobby]);
+    expect(r.experts.find((e) => e.id === off).modes).toEqual({ comment: false, online: false, offline: true });
+  });
+
+  it('region filter and region list', async () => {
+    expect(ids(await list('sido=서울특별시'))).toEqual([off]);
+    expect(ids(await list(`sido=${encodeURIComponent('부산광역시')}&sigungu=${encodeURIComponent('해운대구')}`))).toEqual([hobby]);
+    const { regions } = await json(await call('GET', '/experts/regions'));
+    expect(regions).toEqual(expect.arrayContaining([{ sido: '서울특별시', sigungu: '서초구', expertCount: 1 }]));
+  });
+
+  it('favorites only needs login', async () => {
+    expect((await call('GET', '/experts?favorites=1')).status).toBe(401);
+    await call('PUT', `/me/favorites/${hobby}`, 'f-buyer');
+    expect(ids(await list('favorites=1', 'f-buyer'))).toEqual([hobby]);
+  });
+
+  it('fit: level · piece · modes reorder, offline-only filters', async () => {
+    expect(ids(await list('level=major&piece=' + encodeURIComponent('쇼팽 발라드 1번')))[0]).toBe(major);
+    expect(ids(await list('level=hobby'))[0]).toBe(hobby);
+    expect(ids(await list('modes=offline'))).toEqual([off]);
+    const both = ids(await list('modes=comment,online'));
+    expect(both[both.length - 1]).toBe(off);
+    expect((await call('GET', '/experts?modes=fax')).status).toBe(400);
+    expect((await call('GET', `/experts?piece=${'가'.repeat(31)}`)).status).toBe(400);
+  });
+
+  it('detail carries stats, hobby price from policy and guide policies', async () => {
+    await db.query(`insert into app_settings (key, value) values ('hobby_comment_price', '{"ratio":0.4,"minKrw":20000,"roundKrw":10000,"optionsKrw":[20000,30000,40000,50000]}') on conflict (key) do nothing`);
+    await db.query(`insert into reviews (order_id, buyer_id, expert_id, stars, tags) select o.id, o.buyer_id, o.expert_id, 4, '{곡 해석,친절해요}' from orders o where o.expert_id = $1`, [hobby]);
+    const { expert } = await json(await call('GET', `/experts/${hobby}`));
+    // 30,000 × 0.4 = 12,000 → 최저 20,000
+    expect(expert.hobby).toEqual({ fromPriceKrw: 20000, reviewWords: ['곡 해석', '친절해요'] });
+    expect(expert.policies.order_feedback_deadline_hours).toBe(120);
+    expect(expert.stats.reviewCount).toBe(1);
+    expect((await json(await call('GET', `/experts/${plain}`))).expert.hobby).toBeNull();
+  });
+});

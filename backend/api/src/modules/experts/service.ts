@@ -46,7 +46,7 @@ export type ProfileInput = {
 };
 
 
-type ProfileRow = {
+export type ProfileRow = {
   user_id: string;
   display_name: string | null;
   headline: string | null;
@@ -65,8 +65,8 @@ type ProfileRow = {
   hobby_price_krw: number | null;
 };
 
-const PROFILE_SELECT = `
-  select p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
+export const PROFILE_COLS = `
+         p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
          p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card, p.hobby_price_krw,
          coalesce((
            select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
@@ -76,9 +76,11 @@ const PROFILE_SELECT = `
              left join categories pc on pc.id = c.parent_id
             where ec.expert_id = p.user_id
          ), '[]') as categories,
-         exists (select 1 from expert_documents d where d.expert_id = p.user_id and d.status = 'verified') as verified
+         exists (select 1 from expert_documents d where d.expert_id = p.user_id and d.status = 'verified') as verified`;
+export const PROFILE_FROM = `
     from expert_profiles p
     join users u on u.id = p.user_id`;
+const PROFILE_SELECT = `select ${PROFILE_COLS} ${PROFILE_FROM}`;
 
 function toOwn(r: ProfileRow): OwnExpertProfile {
   return {
@@ -99,7 +101,7 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
   };
 }
 
-function toPublic(r: ProfileRow): PublicExpert {
+export function toPublic(r: ProfileRow): PublicExpert {
   const { status: _s, reviewNote: _n, hobbyPriceKrw: _h, ...rest } = toOwn(r);
   return rest;
 }
@@ -225,84 +227,10 @@ export async function submitProfile(db: Db, userId: string): Promise<OwnExpertPr
   return (await getOwnProfile(db, userId))!;
 }
 
-const PUBLIC_WHERE = `p.status = 'approved' and u.status = 'active'`;
-
-export const EXPERT_SORTS = ['recent', 'rating', 'reviews', 'comments', 'price'] as const;
-export type ExpertFilters = {
-  q?: string | undefined;
-  schoolId?: string | undefined;
-  relation?: 'alumni' | 'teaching' | undefined;
-  gender?: 'female' | 'male' | undefined;
-  ageBand?: number | undefined;
-  professorOnly?: boolean | undefined;
-  verifiedOnly?: boolean | undefined;
-  sort?: (typeof EXPERT_SORTS)[number] | undefined;
-  /** 음악 장르(클래식 · 실용 · 국악): 그 장르 악기를 하나라도 가르치는 선생님 */
-  genre?: 'classical' | 'popular' | 'gugak' | undefined;
-};
-/** 사용자가 고른 정렬(평점 · 리뷰 수 · 받은 코멘트 수 · 낮은 가격). 기본은 최신 등록 순 */
-const SORTS: Record<Exclude<(typeof EXPERT_SORTS)[number], 'recent'>, string> = {
-  rating: `(select avg(r.stars) from reviews r where r.expert_id = p.user_id and not r.is_hidden) desc nulls last`,
-  reviews: `(select count(*) from reviews r where r.expert_id = p.user_id and not r.is_hidden) desc`,
-  comments: `(select count(*) from orders o where o.expert_id = p.user_id and o.status in ('feedback_completed', 'completed')) desc`,
-  price: `(select min(s.price_krw) from expert_services s where s.expert_id = p.user_id and s.status = 'active' and s.kind = 'crit') asc nulls last`,
-};
+export const PUBLIC_WHERE = `p.status = 'approved' and u.status = 'active'`;
 
 export async function getPublicExpert(db: SqlExecutor, id: string): Promise<PublicExpert | null> {
   const row = (await db.query<ProfileRow>(`${PROFILE_SELECT} where p.user_id = $1 and ${PUBLIC_WHERE}`, [id]))
     .rows[0];
   return row ? toPublic(row) : null;
-}
-
-/**
- * 승인된 전문가 목록. 분야를 주면 그 분야와 바로 아래 분야의 전문가만.
- * 순서는 프로필을 만든 순서(최신 먼저) — 점수 · 랭킹 기준은 쓰지 않는다.
- */
-export async function listPublicExperts(
-  db: SqlExecutor,
-  opts: { categoryId?: string | undefined; limit: number; cursor?: Cursor | undefined } & ExpertFilters,
-): Promise<{ experts: PublicExpert[]; nextCursor: string | null }> {
-  const params: unknown[] = [opts.limit + 1];
-  const where = [PUBLIC_WHERE];
-  const add = (v: unknown) => (params.push(v), `$${params.length}`);
-  if (opts.q) where.push(`u.display_name ilike ${add(`%${opts.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`)}`);
-  if (opts.schoolId) {
-    where.push(`exists (select 1 from expert_schools es where es.expert_id = p.user_id and es.school_id = ${add(opts.schoolId)}${
-      opts.relation ? ` and es.relation = ${add(opts.relation)}` : ''
-    })`);
-  }
-  if (opts.gender) where.push(`p.gender = ${add(opts.gender)}`);
-  if (opts.ageBand) {
-    // 나이대(20 = 20대): 올해 기준 출생연도 범위
-    const y = new Date().getFullYear();
-    where.push(`p.birth_year between ${add(y - opts.ageBand - 9)} and ${add(y - opts.ageBand)}`);
-  }
-  if (opts.professorOnly) where.push(`p.professor_type is not null`);
-  if (opts.verifiedOnly) where.push(`exists (select 1 from expert_documents d where d.expert_id = p.user_id and d.status = 'verified')`);
-  if (opts.genre) {
-    where.push(`exists (select 1 from expert_categories ec join categories c on c.id = ec.category_id
-                         where ec.expert_id = p.user_id and c.genre = ${add(opts.genre)})`);
-  }
-  if (opts.categoryId) {
-    params.push(opts.categoryId);
-    where.push(`exists (
-      select 1 from expert_categories ec join categories c on c.id = ec.category_id
-       where ec.expert_id = p.user_id and (c.id = $${params.length} or c.parent_id = $${params.length}))`);
-  }
-  const sorted = opts.sort && opts.sort !== 'recent';
-  if (opts.cursor && !sorted) {
-    params.push(opts.cursor.createdAt, opts.cursor.id);
-    where.push(`(p.created_at, p.user_id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
-  }
-  const order = sorted ? `${SORTS[opts.sort as keyof typeof SORTS]}, p.created_at desc, p.user_id desc` : 'p.created_at desc, p.user_id desc';
-  const { rows } = await db.query<ProfileRow>(`${PROFILE_SELECT} where ${where.join(' and ')} order by ${order} limit $1`, params);
-  // 정렬을 바꾼 목록은 한 쪽만(더 보기 없음)
-  if (sorted) return { experts: rows.slice(0, opts.limit).map(toPublic), nextCursor: null };
-  const page = rows.slice(0, opts.limit);
-  const last = page[page.length - 1];
-  const nextCursor =
-    rows.length > opts.limit && last
-      ? encodeCursor({ createdAt: last.created_key, id: last.user_id })
-      : null;
-  return { experts: page.map(toPublic), nextCursor };
 }

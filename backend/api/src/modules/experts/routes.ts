@@ -1,20 +1,14 @@
 import { z } from 'zod';
-import type { App, AppDeps } from '../../lib/context.js';
+import type { MiddlewareHandler } from 'hono';
+import type { App, AppDeps, AppEnv } from '../../lib/context.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
 import { profileFieldsBody } from './profileFields.js';
-import {
-  createProfile,
-  getOwnProfile,
-  getPublicExpert,
-  listPublicExperts,
-  submitProfile,
-  updateProfile,
-  EXPERT_SORTS,
-} from './service.js';
-import type { ExpertFilters } from './service.js';
+import { createProfile, getOwnProfile, getPublicExpert, submitProfile, updateProfile } from './service.js';
+import { EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
+import type { ExpertFilters } from './search.js';
 
 const profileBody = z
   .object({
@@ -78,12 +72,27 @@ const filtersQuery = z
     verified: z.enum(['1']).optional(),
     sort: z.enum(EXPERT_SORTS).optional(),
     genre: z.enum(['classical', 'popular', 'gugak']).optional(),
+    goal: z.enum(['major', 'hobby']).optional(),
+    segment: z.enum(SEGMENTS).optional(),
+    sido: z.string().trim().min(1).max(20).optional(),
+    sigungu: z.string().trim().min(1).max(20).optional(),
+    favorites: z.enum(['1']).optional(),
+    // 맞춤 추천 3문항(모두 선택): 단계 · 곡(30자) · 방식(쉼표로 여러 개)
+    level: z.enum(FIT_LEVELS).optional(),
+    piece: z.string().trim().min(1).max(30).optional(),
+    modes: z
+      .string()
+      .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))])
+      .pipe(z.array(z.enum(FIT_MODES)).min(1))
+      .optional(),
   })
   .strict();
-function filtersFrom(get: (k: string) => string | undefined): ExpertFilters {
-  const raw = Object.fromEntries(
-    ['q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort', 'genre'].map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined),
-  );
+const FILTER_KEYS = [
+  'q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort', 'genre',
+  'goal', 'segment', 'sido', 'sigungu', 'favorites', 'level', 'piece', 'modes',
+] as const;
+function filtersFrom(get: (k: string) => string | undefined, userId: string | undefined): ExpertFilters {
+  const raw = Object.fromEntries(FILTER_KEYS.map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined));
   const r = filtersQuery.safeParse(raw);
   if (!r.success) throw new BadRequest('검색 조건이 올바르지 않아요.');
   const f = r.data;
@@ -97,22 +106,36 @@ function filtersFrom(get: (k: string) => string | undefined): ExpertFilters {
     verifiedOnly: f.verified === '1',
     sort: f.sort,
     genre: f.genre,
+    goal: f.goal,
+    segment: f.segment,
+    sido: f.sido,
+    sigungu: f.sido ? f.sigungu : undefined,
+    favoritesOf: f.favorites === '1' ? userId : undefined,
+    fit: f.level || f.piece || f.modes ? { level: f.level, piece: f.piece, modes: f.modes } : undefined,
   };
 }
 
 /** 공개 전문가 목록 · 상세 — 승인된 전문가만, 로그인 없이 볼 수 있다. */
 export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
-  app.get('/experts', async (c) => {
+  // 찜한 선생님만(favorites=1)은 로그인한 사용자 기준 — 그때만 토큰을 확인한다
+  const loginForFavorites: MiddlewareHandler<AppEnv> = async (c, next) =>
+    c.req.query('favorites') === '1' ? requireUser(deps)(c, next) : next();
+  app.get('/experts', loginForFavorites, async (c) => {
     const categoryId = c.req.query('categoryId');
     if (categoryId !== undefined && !UUID.test(categoryId)) throw new BadRequest('categoryId가 올바르지 않아요.');
     const limit = parseLimit(c.req.query('limit'));
     const cursor = parseCursor(c.req.query('cursor'));
-    return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor, ...filtersFrom((k) => c.req.query(k)) }));
+    const userId = c.get('user')?.id as string | undefined;
+    return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor, ...filtersFrom((k) => c.req.query(k), userId) }));
   });
 
+  // 대면 지역 필터 목록(선생님이 고른 시/도 · 구). /experts/:id 보다 먼저
+  app.get('/experts/regions', async (c) => c.json({ regions: await listOfflineRegions(deps.db) }));
+
+  // 공개 상세: 프로필 · 숫자 · 취미 카드 가격 · 서비스 안내 정책값
   app.get('/experts/:id', async (c) => {
     const id = idParam(c, '찾을 수 없어요.');
-    const expert = await getPublicExpert(deps.db, id);
+    const expert = await getPublicExpertDetail(deps.db, id);
     if (!expert) return fail(c, 404, 'not_found', '찾을 수 없어요.');
     return c.json({ expert });
   });

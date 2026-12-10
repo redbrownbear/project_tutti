@@ -34,6 +34,11 @@ export const POLICY_KEYS = {
   media_max_duration_sec: { label: '영상 · 녹음 최대 길이(초)', schema: posInt },
   voice_feedback_retention_days: { label: '음성 피드백 보관(일)', schema: posInt },
   feedback_page_retention_days: { label: '필기 피드백 이미지 보관(일)', schema: posInt },
+  curation_loved_min_reviews: { label: "홈 '후기가 많은 선생님' 줄 최소 후기 수", schema: posInt },
+  curation_new_expert: {
+    label: "홈 '새로 합류한 선생님' 기준(승인 후 일 · 누적 코멘트 미만)",
+    schema: z.object({ maxDays: posInt, maxComments: posInt }).strict(),
+  },
 } as const;
 type PolicyKey = keyof typeof POLICY_KEYS;
 

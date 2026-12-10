@@ -1,0 +1,343 @@
+// 선생님 찾기(웹 v4 #4 #5 #6 #7): 목록 필터 · 정렬 · 홈 큐레이션 줄(segment) · 맞춤 추천 점수 · 공개 상세(정책값 포함).
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import { getSetting } from '../../lib/settings.js';
+import { encodeCursor } from '../../lib/pagination.js';
+import type { Cursor } from '../../lib/pagination.js';
+import { hobbyPriceFor, hobbyPricePolicy } from './profileFields.js';
+import { PROFILE_COLS, PROFILE_FROM, PUBLIC_WHERE, toPublic } from './service.js';
+import type { ProfileRow, PublicExpert } from './service.js';
+
+export const EXPERT_SORTS = ['recent', 'rating', 'reviews', 'comments', 'price', 'price_desc', 'reply_fast'] as const;
+export const SEGMENTS = ['major', 'new', 'offline', 'loved', 'beginner'] as const;
+export const FIT_LEVELS = ['major', 'prep', 'hobby'] as const;
+export const FIT_MODES = ['comment', 'online', 'offline'] as const;
+
+export type Fit = {
+  /** 단계: 전공생 · 현역 / 전공 준비 중 / 취미 */
+  level?: (typeof FIT_LEVELS)[number] | undefined;
+  /** 지금 치는 곡 · 작곡가(30자) */
+  piece?: string | undefined;
+  /** 원하는 방식(복수) */
+  modes?: (typeof FIT_MODES)[number][] | undefined;
+};
+
+export type ExpertFilters = {
+  q?: string | undefined;
+  schoolId?: string | undefined;
+  relation?: 'alumni' | 'teaching' | undefined;
+  gender?: 'female' | 'male' | undefined;
+  ageBand?: number | undefined;
+  professorOnly?: boolean | undefined;
+  verifiedOnly?: boolean | undefined;
+  sort?: (typeof EXPERT_SORTS)[number] | undefined;
+  /** 음악 장르(클래식 · 실용 · 국악): 그 장르 악기를 하나라도 가르치는 선생님 */
+  genre?: 'classical' | 'popular' | 'gugak' | undefined;
+  /** 수업 목표 태그 */
+  goal?: 'major' | 'hobby' | undefined;
+  /** 홈 큐레이션 줄 */
+  segment?: (typeof SEGMENTS)[number] | undefined;
+  /** 대면 지역(선생님이 고른 시/도 · 구) */
+  sido?: string | undefined;
+  sigungu?: string | undefined;
+  /** 이 사용자가 찜한 선생님만(로그인 확인은 라우트에서) */
+  favoritesOf?: string | undefined;
+  fit?: Fit | undefined;
+};
+
+/** 목록 카드: 공개 프로필 + 숫자(후기 · 평점 · 누적 코멘트 · 평균 회신) + 카드 한 줄에 쓰는 값 */
+export type ExpertCard = PublicExpert & {
+  stats: { reviewCount: number; averageStars: number | null; commentCount: number; replyAvgHours: number | null };
+  teachingSchool: string | null;
+  professorType: string | null;
+  minCritPriceKrw: number | null;
+  modes: { comment: boolean; online: boolean; offline: boolean };
+  /** 새로 합류한 선생님 기준(정책값 curation_new_expert)에 드는지 */
+  isNew: boolean;
+};
+
+// ── 집계식(목록 · 상세 · 정렬 · 줄 조건에서 같이 쓴다) ──
+const REVIEW_COUNT = `(select count(*) from reviews r where r.expert_id = p.user_id and not r.is_hidden)`;
+const AVG_STARS = `(select avg(r.stars) from reviews r where r.expert_id = p.user_id and not r.is_hidden)`;
+// 누적 코멘트: 리뷰 요약(받은 코멘트 수)과 같은 기준
+const COMMENT_COUNT = `(select count(*) from orders o where o.expert_id = p.user_id and o.status in ('feedback_completed', 'completed'))`;
+const ACTIVE_SVC = `from expert_services s where s.expert_id = p.user_id and s.status = 'active'`;
+const MIN_CRIT = `(select min(s.price_krw) ${ACTIVE_SVC} and s.kind = 'crit')`;
+const MAX_CRIT = `(select max(s.price_krw) ${ACTIVE_SVC} and s.kind = 'crit')`;
+const HAS_CRIT = `exists (select 1 ${ACTIVE_SVC} and s.kind = 'crit')`;
+const HAS_ONLINE = `exists (select 1 ${ACTIVE_SVC} and s.kind = 'lesson' and s.lesson_options->'online' is not null)`;
+const HAS_OFFLINE = `exists (select 1 ${ACTIVE_SVC} and s.kind = 'lesson' and s.lesson_options->'offline' is not null)`;
+/** 평균 회신(시간): 처음 제출(submitted)부터 코멘트 도착(delivered_at)까지, 도착한 주문만 */
+const REPLY_AVG_HOURS = `(
+  select round((avg(extract(epoch from o.delivered_at - sh.at)) / 3600)::numeric, 1)
+    from orders o
+    cross join lateral (select min(h.created_at) as at from order_status_history h
+                         where h.order_id = o.id and h.to_status = 'submitted') sh
+   where o.expert_id = p.user_id and o.delivered_at is not null and sh.at is not null)`;
+const TEACHING_SCHOOL = `(select sc.name from expert_schools es join schools sc on sc.id = es.school_id
+                           where es.expert_id = p.user_id and es.relation = 'teaching' order by sc.name limit 1)`;
+const OVERSEAS_ALUMNI = `exists (select 1 from expert_schools es join schools sc on sc.id = es.school_id
+                                  where es.expert_id = p.user_id and es.relation = 'alumni' and sc.region = 'overseas')`;
+/** 오늘(한국 날짜) 기준으로 매일 바뀌는 순서 */
+const DAILY_SHUFFLE = `md5(p.user_id::text || ((now() at time zone 'Asia/Seoul')::date)::text)`;
+
+const STATS_COLS = `,
+  ${REVIEW_COUNT}::int as review_count,
+  round(${AVG_STARS}::numeric, 1)::text as avg_stars,
+  ${COMMENT_COUNT}::int as comment_count,
+  ${REPLY_AVG_HOURS}::text as reply_avg_hours,
+  ${TEACHING_SCHOOL} as teaching_school,
+  p.professor_type,
+  ${MIN_CRIT}::text as min_crit,
+  ${HAS_CRIT} as has_crit, ${HAS_ONLINE} as has_online, ${HAS_OFFLINE} as has_offline,
+  p.reviewed_at`;
+
+type CardRow = ProfileRow & {
+  review_count: number;
+  avg_stars: string | null;
+  comment_count: number;
+  reply_avg_hours: string | null;
+  teaching_school: string | null;
+  professor_type: string | null;
+  min_crit: string | null;
+  has_crit: boolean;
+  has_online: boolean;
+  has_offline: boolean;
+  reviewed_at: Date | string | null;
+};
+
+type NewExpertPolicy = { maxDays: number; maxComments: number };
+
+function toCard(r: CardRow, newPolicy: NewExpertPolicy | null): ExpertCard {
+  const approvedAt = r.reviewed_at ? new Date(r.reviewed_at).getTime() : null;
+  const isNew =
+    !!newPolicy &&
+    ((approvedAt !== null && Date.now() - approvedAt < newPolicy.maxDays * 86_400_000) || r.comment_count < newPolicy.maxComments);
+  return {
+    ...toPublic(r),
+    stats: {
+      reviewCount: r.review_count,
+      averageStars: r.avg_stars === null ? null : Number(r.avg_stars),
+      commentCount: r.comment_count,
+      replyAvgHours: r.reply_avg_hours === null ? null : Number(r.reply_avg_hours),
+    },
+    teachingSchool: r.teaching_school,
+    professorType: r.professor_type,
+    minCritPriceKrw: r.min_crit === null ? null : Number(r.min_crit),
+    modes: { comment: r.has_crit, online: r.has_online, offline: r.has_offline },
+    isNew,
+  };
+}
+
+/** 정렬 6종 + 기존 정렬. 'recent'(기본)는 최신 등록 순 */
+const SORTS: Record<Exclude<(typeof EXPERT_SORTS)[number], 'recent'>, string> = {
+  rating: `${AVG_STARS} desc nulls last`,
+  reviews: `${REVIEW_COUNT} desc`,
+  comments: `${COMMENT_COUNT} desc`,
+  price: `${MIN_CRIT} asc nulls last`,
+  price_desc: `${MAX_CRIT} desc nulls last`,
+  reply_fast: `${REPLY_AVG_HOURS} asc nulls last`,
+};
+
+/**
+ * 맞춤 추천 점수 가중치(시안 앱 v12 · admin v6 「맞춤 추천」 값). 순서에만 쓰고 화면에 점수를 보이지 않는다.
+ * - 단계: 선생님 목표 태그가 맞으면 +40, 태그가 있는데 다르면 −20(태그를 안 적은 선생님은 0)
+ * - 방식: 고른 방식마다 그 방식 상품이 있으면 +20, 없으면 −30. 대면만 고르면 대면 가능한 선생님만 남긴다
+ * - 곡: 곡 · 작곡가 글자가 선생님 글(직함 · 소개 · 커리큘럼 · 취미 카드 곡 · 판매 중인 노트 곡명/작곡가)에 있으면 +30
+ * - 평점: 평균 별점 × 4(최대 +20)
+ */
+export const FIT_WEIGHTS = { levelMatch: 40, levelMismatch: -20, modeMatch: 20, modeMismatch: -30, piece: 30, perStar: 4 } as const;
+
+/**
+ * 곡 입력을 검색어로 나눈다. "작곡가를 많이 지도한 선생님" 데이터(주문 곡명 집계)가 아직 없으므로,
+ * 선생님이 직접 쓴 글(레퍼토리 · 커리큘럼 · 소개)과 판매 중인 노트의 곡명 · 작곡가를 글자로 맞춰 본다.
+ * 숫자만 있는 말("1번", "op.23")은 너무 흔해 뺀다.
+ */
+export function pieceTerms(piece: string): string[] {
+  return [
+    ...new Set(
+      piece
+        .split(/[\s,·/()]+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2 && !/^(no\.?|op\.?)?\d+[번장악]?$/i.test(t)),
+    ),
+  ].slice(0, 5);
+}
+const PIECE_TEXT = `concat_ws(' ', p.headline, p.bio, p.curriculum::text, p.hobby_card->>'songs',
+  (select string_agg(n.title || ' ' || coalesce(n.composer, ''), ' ') from comment_notes n where n.expert_id = p.user_id and n.status = 'on_sale'))`;
+
+function fitScoreSql(fit: Fit, add: (v: unknown) => string): string | null {
+  const parts: string[] = [];
+  const W = FIT_WEIGHTS;
+  if (fit.level) {
+    const tag = fit.level === 'hobby' ? 'hobby' : 'major';
+    parts.push(`(case when ${add(tag)} = any(p.lesson_goals) then ${W.levelMatch}
+                      when cardinality(p.lesson_goals) > 0 then ${W.levelMismatch} else 0 end)`);
+  }
+  const has = { comment: HAS_CRIT, online: HAS_ONLINE, offline: HAS_OFFLINE };
+  for (const m of fit.modes ?? []) parts.push(`(case when ${has[m]} then ${W.modeMatch} else ${W.modeMismatch} end)`);
+  const terms = fit.piece ? pieceTerms(fit.piece) : [];
+  if (terms.length) {
+    const pats = terms.map((t) => `%${t.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
+    parts.push(`(case when ${PIECE_TEXT} ilike any(${add(pats)}::text[]) then ${W.piece} else 0 end)`);
+  }
+  if (!parts.length) return null;
+  parts.push(`coalesce(${AVG_STARS}, 0) * ${W.perStar}`);
+  return parts.join(' + ');
+}
+
+/**
+ * 승인된 선생님 목록. 분야를 주면 그 분야와 바로 아래 분야의 선생님만.
+ * 기본 순서는 최신 등록. 정렬 · 맞춤 추천 · '새로 합류' 줄(매일 섞기)은 한 쪽만 준다(더 보기 없음).
+ */
+export async function listPublicExperts(
+  db: SqlExecutor,
+  opts: { categoryId?: string | undefined; limit: number; cursor?: Cursor | undefined } & ExpertFilters,
+): Promise<{ experts: ExpertCard[]; nextCursor: string | null }> {
+  const params: unknown[] = [opts.limit + 1];
+  const where = [PUBLIC_WHERE];
+  const add = (v: unknown) => (params.push(v), `$${params.length}`);
+  if (opts.q) where.push(`u.display_name ilike ${add(`%${opts.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`)}`);
+  if (opts.schoolId) {
+    where.push(`exists (select 1 from expert_schools es where es.expert_id = p.user_id and es.school_id = ${add(opts.schoolId)}${
+      opts.relation ? ` and es.relation = ${add(opts.relation)}` : ''
+    })`);
+  }
+  if (opts.gender) where.push(`p.gender = ${add(opts.gender)}`);
+  if (opts.ageBand) {
+    // 나이대(20 = 20대): 올해 기준 출생연도 범위
+    const y = new Date().getFullYear();
+    where.push(`p.birth_year between ${add(y - opts.ageBand - 9)} and ${add(y - opts.ageBand)}`);
+  }
+  if (opts.professorOnly) where.push(`p.professor_type is not null`);
+  if (opts.verifiedOnly) where.push(`exists (select 1 from expert_documents d where d.expert_id = p.user_id and d.status = 'verified')`);
+  if (opts.genre) {
+    where.push(`exists (select 1 from expert_categories ec join categories c on c.id = ec.category_id
+                         where ec.expert_id = p.user_id and c.genre = ${add(opts.genre)})`);
+  }
+  if (opts.categoryId) {
+    const ph = add(opts.categoryId);
+    where.push(`exists (
+      select 1 from expert_categories ec join categories c on c.id = ec.category_id
+       where ec.expert_id = p.user_id and (c.id = ${ph} or c.parent_id = ${ph}))`);
+  }
+  if (opts.goal) where.push(`${add(opts.goal)} = any(p.lesson_goals)`);
+  if (opts.sido) where.push(`p.offline_sido = ${add(opts.sido)}`);
+  if (opts.sigungu) where.push(`p.offline_sigungu = ${add(opts.sigungu)}`);
+  if (opts.favoritesOf) where.push(`exists (select 1 from favorites f where f.user_id = ${add(opts.favoritesOf)} and f.expert_id = p.user_id)`);
+
+  const newPolicy = await getSetting<NewExpertPolicy>(db, 'curation_new_expert');
+  let shuffle = false;
+  switch (opts.segment) {
+    case 'major': // 입시 · 콩쿠르 · 유학 준비: 전공 레슨 태그 또는 해외 학교 출신
+      where.push(`('major' = any(p.lesson_goals) or ${OVERSEAS_ALUMNI})`);
+      break;
+    case 'beginner': // 초보자에게 잘 맞는: 취미 태그
+      where.push(`'hobby' = any(p.lesson_goals)`);
+      break;
+    case 'offline':
+      where.push(HAS_OFFLINE);
+      break;
+    case 'loved': {
+      // 후기가 많은 선생님: 기준은 정책값. 없으면 줄을 비운다
+      const min = await getSetting<number>(db, 'curation_loved_min_reviews');
+      where.push(typeof min === 'number' ? `${REVIEW_COUNT} >= ${add(min)}` : 'false');
+      break;
+    }
+    case 'new':
+      // 새로 합류: 승인 후 maxDays일 안 또는 누적 코멘트 maxComments건 미만. 순서는 매일 섞는다
+      where.push(
+        newPolicy
+          ? `((p.reviewed_at > now() - make_interval(days => ${add(newPolicy.maxDays)}::int)) or ${COMMENT_COUNT} < ${add(newPolicy.maxComments)})`
+          : 'false',
+      );
+      shuffle = true;
+      break;
+  }
+
+  const fit = opts.fit;
+  // 대면만 고르면 대면 가능한 선생님만 남긴다
+  if (fit?.modes?.length === 1 && fit.modes[0] === 'offline') where.push(HAS_OFFLINE);
+  const score = fit ? fitScoreSql(fit, add) : null;
+
+  const explicit = opts.sort && opts.sort !== 'recent' ? SORTS[opts.sort] : null;
+  const orderParts = [explicit, score ? `fit_score desc` : null, shuffle ? DAILY_SHUFFLE : null].filter(Boolean);
+  const onePage = orderParts.length > 0;
+  if (opts.cursor && !onePage) {
+    where.push(`(p.created_at, p.user_id) < (${add(opts.cursor.createdAt)}::timestamptz, ${add(opts.cursor.id)}::uuid)`);
+  }
+  const order = [...orderParts, 'p.created_at desc', 'p.user_id desc'].join(', ');
+  const sql = `select ${PROFILE_COLS}${STATS_COLS}${score ? `, (${score}) as fit_score` : ''} ${PROFILE_FROM}
+    where ${where.join(' and ')} order by ${order} limit $1`;
+  const { rows } = await db.query<CardRow>(sql, params);
+  const cards = rows.slice(0, opts.limit).map((r) => toCard(r, newPolicy));
+  if (onePage) return { experts: cards, nextCursor: null };
+  const last = rows[opts.limit - 1];
+  const nextCursor = rows.length > opts.limit && last ? encodeCursor({ createdAt: last.created_key, id: last.user_id }) : null;
+  return { experts: cards, nextCursor };
+}
+
+/** 대면 지역 목록(필터 셀렉트용): 승인된 선생님이 고른 시/도 · 구와 인원 */
+export async function listOfflineRegions(db: SqlExecutor) {
+  const { rows } = await db.query<{ sido: string; sigungu: string | null; n: number }>(
+    `select p.offline_sido as sido, p.offline_sigungu as sigungu, count(*)::int as n
+       from expert_profiles p join users u on u.id = p.user_id
+      where ${PUBLIC_WHERE} and p.offline_sido is not null
+      group by 1, 2 order by 1, 2 nulls first`,
+  );
+  return rows.map((r) => ({ sido: r.sido, sigungu: r.sigungu, expertCount: r.n }));
+}
+
+/**
+ * 서비스 안내에 쓰는 정책값(웹 v4 #8). 화면 문구의 숫자는 여기서 받아 그린다 — 값이 없으면 null(그 줄을 숨김).
+ * 아직 없는 키(분당 추가요금 등)는 다른 작업에서 생기면 그대로 내려간다.
+ */
+export const GUIDE_POLICY_KEYS = [
+  'order_feedback_deadline_hours',
+  'order_auto_confirm_days',
+  'order_followup_days',
+  'lesson_free_cancel_hours',
+  'lesson_room_open_before_min',
+  'lesson_room_close_after_min',
+  'crit_included_minutes',
+  'crit_per_minute_krw',
+  'repeat_request_discount_pct',
+] as const;
+
+export type ExpertDetail = ExpertCard & {
+  /** 취미 카드(취미 태그가 있을 때만): 가격은 서버 계산, 후기 말은 리뷰 태그 상위 3개 */
+  hobby: { fromPriceKrw: number | null; reviewWords: string[] } | null;
+  policies: Record<string, unknown>;
+};
+
+export async function getPublicExpertDetail(db: SqlExecutor, id: string): Promise<ExpertDetail | null> {
+  const row = (
+    await db.query<CardRow>(`select ${PROFILE_COLS}${STATS_COLS} ${PROFILE_FROM} where p.user_id = $1 and ${PUBLIC_WHERE}`, [id])
+  ).rows[0];
+  if (!row) return null;
+  const card = toCard(row, await getSetting<NewExpertPolicy>(db, 'curation_new_expert'));
+  let hobby: ExpertDetail['hobby'] = null;
+  if (card.lessonGoals.includes('hobby')) {
+    const policy = await hobbyPricePolicy(db);
+    const prices = (
+      await db.query<{ price_krw: string }>(
+        `select price_krw::text from expert_services where expert_id = $1 and status = 'active' and kind = 'crit'`,
+        [id],
+      )
+    ).rows
+      .map((s) => hobbyPriceFor(Number(s.price_krw), row.hobby_price_krw, policy))
+      .filter((x): x is number => x !== null);
+    const words = (
+      await db.query<{ tag: string }>(
+        `select t as tag from reviews r cross join unnest(r.tags) t
+          where r.expert_id = $1 and not r.is_hidden group by t order by count(*) desc, t limit 3`,
+        [id],
+      )
+    ).rows.map((r) => r.tag);
+    hobby = { fromPriceKrw: prices.length ? Math.min(...prices) : null, reviewWords: words };
+  }
+  const settings = (
+    await db.query<{ key: string; value: unknown }>('select key, value from app_settings where key = any($1)', [[...GUIDE_POLICY_KEYS]])
+  ).rows;
+  const policies = Object.fromEntries(GUIDE_POLICY_KEYS.map((k) => [k, settings.find((s) => s.key === k)?.value ?? null]));
+  return { ...card, hobby, policies };
+}
