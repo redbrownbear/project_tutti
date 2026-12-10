@@ -272,7 +272,13 @@ export async function completeUpload(
  * 파일 보기 주소. 올린 사람, 그리고 이 파일이 붙은 주문의 구매자 · 전문가만 받는다.
  * 만료된 파일은 원본이 아직 지워지지 않았어도 410으로 막는다.
  */
-export async function mediaAccess(db: SqlExecutor, storage: FileStorage | undefined, userId: string, mediaId: string) {
+export async function mediaAccess(
+  db: SqlExecutor,
+  storage: FileStorage | undefined,
+  userId: string,
+  mediaId: string,
+  opts: { download?: boolean } = {},
+) {
   const store = requireStorage(storage);
   const row = (
     await db.query<MediaRow & { allowed: boolean; expired: boolean }>(
@@ -306,7 +312,12 @@ export async function mediaAccess(db: SqlExecutor, storage: FileStorage | undefi
   if (row.status !== 'uploaded' || row.expired) {
     throw new ApiError(410, 'media.expired', '보관 기간이 지나 더는 볼 수 없는 파일이에요.');
   }
-  const url = await store.createDownloadUrl(row.storage_path, { expiresInSec: DOWNLOAD_URL_TTL_SEC });
+  // 내려받기(2026-12-10 결정: 선생님은 긴 영상을 내려받아 본다)
+  const ext = /\.([a-z0-9]+)$/i.exec(row.storage_path)?.[1] ?? 'bin';
+  const url = await store.createDownloadUrl(row.storage_path, {
+    expiresInSec: DOWNLOAD_URL_TTL_SEC,
+    downloadName: opts.download ? `lessonlink-${row.id.slice(0, 8)}.${ext}` : undefined,
+  });
   return { media: toMedia(row), url, expiresInSec: DOWNLOAD_URL_TTL_SEC };
 }
 

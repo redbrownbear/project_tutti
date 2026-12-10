@@ -53,6 +53,6 @@ export function registerUploadRoutes(app: App, deps: AppDeps) {
 
   app.get('/media/:id/access', async (c) => {
     const id = idParam(c, '파일이 없어요.');
-    return c.json(await mediaAccess(deps.db, deps.storage, c.get('user').id, id));
+    return c.json(await mediaAccess(deps.db, deps.storage, c.get('user').id, id, { download: c.req.query('download') === '1' }));
   });
 }

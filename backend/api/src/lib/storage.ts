@@ -15,7 +15,7 @@ export interface FileStorage {
     opts: { contentType: string; maxBytes: number; expiresInSec: number },
   ): Promise<{ url: string; headers: Record<string, string> }>;
   /** 받기 주소. */
-  createDownloadUrl(path: string, opts: { expiresInSec: number }): Promise<string>;
+  createDownloadUrl(path: string, opts: { expiresInSec: number; downloadName?: string | undefined }): Promise<string>;
   stat(path: string): Promise<StoredObject | null>;
   /** 지운다. 이미 없으면 그대로 성공으로 본다. */
   delete(path: string): Promise<void>;
@@ -38,11 +38,13 @@ export function createGcsStorage(projectId: string, bucketName: string): FileSto
       });
       return { url, headers };
     },
-    async createDownloadUrl(path, { expiresInSec }) {
+    async createDownloadUrl(path, { expiresInSec, downloadName }) {
       const [url] = await bucket.file(path).getSignedUrl({
         version: 'v4',
         action: 'read',
         expires: Date.now() + expiresInSec * 1000,
+        // 내려받기: 브라우저가 재생 대신 파일로 저장한다
+        ...(downloadName ? { responseDisposition: `attachment; filename="${downloadName.replace(/[^\w.-]/g, '_')}"` } : {}),
       });
       return url;
     },
