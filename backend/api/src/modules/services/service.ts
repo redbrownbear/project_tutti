@@ -100,13 +100,7 @@ async function getService(db: SqlExecutor, id: string): Promise<ExpertService> {
 /** 레슨 가격 단위(정책값 lesson_price_unit_krw, 시안 1천 원). 대면 · 온라인 공통. 정책이 없으면 검사하지 않는다 */
 async function checkLessonPrices(db: SqlExecutor, o: LessonOptions) {
   if (!o.offline && !o.online) throw new ApiError(400, 'validation', '대면 · 온라인 중 하나는 열어야 해요.');
-  const unit = await getSetting<number>(db, 'lesson_price_unit_krw');
-  if (typeof unit !== 'number' || unit <= 0) return;
-  for (const p of [o.offline?.priceKrw, o.online?.priceKrw]) {
-    if (p !== undefined && p % unit !== 0) {
-      throw new ApiError(400, 'validation', `레슨 가격은 ${unit.toLocaleString()}원 단위로 적어 주세요.`);
-    }
-  }
+  await assertLessonPriceUnit(db, o);
 }
 const lessonBasePrice = (o: LessonOptions) => Math.min(...[o.offline?.priceKrw, o.online?.priceKrw].filter((x): x is number => x !== undefined));
 
@@ -148,7 +142,6 @@ export async function createService(
       )
     ).rows[0];
     if (!category) throw new ApiError(400, 'validation', '내 전문 분야에만 서비스를 등록할 수 있어요.');
-    if (input.lessonOptions) await assertLessonPriceUnit(tx, input.lessonOptions);
     // 받는 자료 종류는 코멘트에만 의미가 있다(레슨은 웹이 'other'로 보낸다)
     if (kind === 'crit' && !category.media_types.includes(input.mediaType)) {
       throw new ApiError(400, 'validation', '이 분야에서 받지 않는 파일 종류예요.');

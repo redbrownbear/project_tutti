@@ -32,7 +32,6 @@ export const POLICY_KEYS = {
   lesson_room_open_before_min: { label: '화상 레슨 입장(시작 몇 분 전부터)', schema: posInt },
   lesson_room_test_mode: { label: '화상 레슨 테스트 모드(신청 즉시 결제 없이 입장)', schema: z.boolean() },
   lesson_room_close_after_min: { label: '화상 레슨 입장 마감(끝나고 몇 분까지)', schema: posInt },
-  lesson_price_unit_krw: { label: '레슨 가격 단위(원, 대면 · 온라인)', schema: posInt },
   lesson_change_min_days_before: { label: '선생님 레슨 시간 변경 요청(확정 레슨, 며칠 전까지)', schema: posInt },
   lesson_change_response_hours: { label: '레슨 시간 변경 답 기한(시간, 하루 옮기기는 지나면 취소 · 전액 환불)', schema: pos },
   note_price_range: {

@@ -217,7 +217,14 @@ export async function createOrder(
 
     // 레슨은 고른 방식(대면 · 온라인)의 가격, 취미 코멘트는 취미 가격, 그 밖에는 서비스 가격
     let priceKrw = Number(svc.price_krw);
-import { hobbyPriceFor, hobbyPricePolicy } from '../experts/profileFields.js';
+    if (audience === 'hobby') {
+      if (svc.kind !== 'crit' || !svc.lesson_goals.includes('hobby')) {
+        throw new ApiError(400, 'order.hobby_unavailable', '이 상품은 취미 코멘트로 신청할 수 없어요.');
+      }
+      const hobby = hobbyPriceFor(priceKrw, svc.hobby_price_krw, await hobbyPricePolicy(tx));
+      if (hobby === null) throw new ApiError(409, 'order.hobby_unavailable', '취미 코멘트 가격이 아직 정해지지 않았어요.');
+      priceKrw = hobby;
+    }
     let booking: { mode: 'offline' | 'online'; location: string | null; durationMin: number; lateAck: boolean } | null = null;
     if (lesson) {
       const opt = svc.lesson_options!;
