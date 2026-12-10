@@ -251,3 +251,22 @@ describe('선생님 악보 판매: 종류 · 저작권 확인 · 1천 원 단위
     expect((await call('GET', '/notes?kind=arrangement')).status).toBe(200);
   });
 });
+
+describe('레슨 가격 1천 원 단위 · 레슨 설정 수정', () => {
+  it('checks the unit on create and lets a lesson change its options', async () => {
+    await approvedExpert('l-teacher', ['music-flute']);
+    const base = { kind: 'lesson', categoryId: cat['music-flute'], title: '레슨', mediaType: 'other', priceKrw: 60000 };
+    const opts = (online: number, offline?: number) => ({ durationMin: 60, weekdays: [1], online: { priceKrw: online }, ...(offline ? { offline: { priceKrw: offline, location: '연습실' } } : {}) });
+    expect((await call('POST', '/expert-services', 'l-teacher', { ...base, lessonOptions: opts(60500) })).status).toBe(400);
+    const r = await call('POST', '/expert-services', 'l-teacher', { ...base, lessonOptions: opts(60000) });
+    expect(r.status).toBe(201);
+    const id = (await json(r)).service.id;
+    const up = await call('PATCH', `/expert-services/${id}`, 'l-teacher', { lessonOptions: opts(55000, 75000) });
+    expect(up.status).toBe(200);
+    expect((await json(up)).service).toMatchObject({ priceKrw: 55000, lessonOptions: { online: { priceKrw: 55000 }, offline: { priceKrw: 75000 } } });
+    expect((await call('PATCH', `/expert-services/${id}`, 'l-teacher', { lessonOptions: opts(55500) })).status).toBe(400);
+    expect((await call('PATCH', `/expert-services/${id}`, 'l-teacher', { lessonOptions: { durationMin: 60, weekdays: [] } })).status).toBe(400);
+    const crit = (await json(await call('POST', '/expert-services', 'l-teacher', { categoryId: cat['music-flute'], title: '코멘트', mediaType: 'video', priceKrw: 50000 }))).service.id;
+    expect((await call('PATCH', `/expert-services/${crit}`, 'l-teacher', { lessonOptions: opts(50000) })).status).toBe(400);
+  });
+});

@@ -33,6 +33,8 @@ const updateServiceBody = z
     description: z.string().trim().max(2000).optional(),
     priceKrw: priceKrw.optional(),
     status: z.enum(['active', 'paused', 'deleted']).optional(),
+    // 레슨 상품만: 방식 · 가격 · 시간 안내를 통째로 바꾼다(이미 만든 예약은 주문 사본을 따른다)
+    lessonOptions: lessonOptions.optional(),
   })
   .strict();
 

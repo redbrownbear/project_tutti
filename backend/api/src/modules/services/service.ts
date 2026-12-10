@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { getSetting } from '../../lib/settings.js';
 
 export type MediaType = 'audio' | 'video' | 'image' | 'document' | 'other';
 export type ServiceStatus = 'active' | 'paused' | 'deleted';
@@ -96,6 +97,19 @@ async function getService(db: SqlExecutor, id: string): Promise<ExpertService> {
   return toService(row);
 }
 
+/** 레슨 가격 단위(정책값 lesson_price_unit_krw, 시안 1천 원). 대면 · 온라인 공통. 정책이 없으면 검사하지 않는다 */
+async function checkLessonPrices(db: SqlExecutor, o: LessonOptions) {
+  if (!o.offline && !o.online) throw new ApiError(400, 'validation', '대면 · 온라인 중 하나는 열어야 해요.');
+  const unit = await getSetting<number>(db, 'lesson_price_unit_krw');
+  if (typeof unit !== 'number' || unit <= 0) return;
+  for (const p of [o.offline?.priceKrw, o.online?.priceKrw]) {
+    if (p !== undefined && p % unit !== 0) {
+      throw new ApiError(400, 'validation', `레슨 가격은 ${unit.toLocaleString()}원 단위로 적어 주세요.`);
+    }
+  }
+}
+const lessonBasePrice = (o: LessonOptions) => Math.min(...[o.offline?.priceKrw, o.online?.priceKrw].filter((x): x is number => x !== undefined));
+
 /**
  * 서비스를 등록한다. 승인된 전문가만, 내가 등록한 전문 분야에만, 그 분야가 받는 파일 종류로만.
  * 가격은 서버가 저장한 값이 주문 금액의 기준이 된다.
@@ -118,9 +132,7 @@ export async function createService(
   if ((kind === 'lesson') !== (input.lessonOptions !== undefined)) {
     throw new ApiError(400, 'validation', '레슨 설정(lessonOptions)은 1:1 레슨 상품에만, 레슨에는 꼭 필요해요.');
   }
-  if (input.lessonOptions && !input.lessonOptions.offline && !input.lessonOptions.online) {
-    throw new ApiError(400, 'validation', '대면 · 온라인 중 하나는 열어야 해요.');
-  }
+  if (input.lessonOptions) await checkLessonPrices(db, input.lessonOptions);
   const id = await db.transaction(async (tx) => {
     const profile = (
       await tx.query<{ status: string }>('select status from expert_profiles where user_id = $1', [expertId])
@@ -175,17 +187,28 @@ export async function updateService(
     description?: string | undefined;
     priceKrw?: number | undefined;
     status?: ServiceStatus | undefined;
+    lessonOptions?: LessonOptions | undefined;
   },
 ): Promise<ExpertService> {
   await db.transaction(async (tx) => {
     const cur = (
-      await tx.query<{ expert_id: string; status: ServiceStatus }>(
-        'select expert_id, status from expert_services where id = $1 for update',
+      await tx.query<{ expert_id: string; status: ServiceStatus; kind: ServiceKind }>(
+        'select expert_id, status, kind from expert_services where id = $1 for update',
         [serviceId],
       )
     ).rows[0];
     if (!cur || cur.expert_id !== expertId || cur.status === 'deleted') {
       throw new ApiError(404, 'not_found', '서비스가 없어요.');
+    }
+    if (input.lessonOptions) {
+      if (cur.kind !== 'lesson') throw new ApiError(400, 'validation', '레슨 설정은 1:1 레슨 상품에만 있어요.');
+      await checkLessonPrices(tx, input.lessonOptions);
+      // 대표 가격은 열린 방식 중 낮은 값(목록 · 정렬용). 예약 금액은 고른 방식의 가격
+      await tx.query('update expert_services set lesson_options = $2, price_krw = $3 where id = $1', [
+        serviceId,
+        JSON.stringify(input.lessonOptions),
+        lessonBasePrice(input.lessonOptions),
+      ]);
     }
     await tx.query(
       `update expert_services
