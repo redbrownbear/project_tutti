@@ -5,7 +5,50 @@
 	<key>NSCameraUsageDescription</key>
 	<string>화상 레슨에서 선생님과 얼굴을 보며 레슨하려면 카메라가 필요해요.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>화상 레슨에서 연주와 목소리를 전하려면 마이크가 필요해요.</string>
+	<string>화상 레슨에서 연주와 목소리를 전하고, 연주 영상을 찍으려면 마이크가 필요해요.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>코멘트 받을 연주 영상 · 악보 사진을 고르려면 사진 보관함 접근이 필요해요.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+		<string>audio</string>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>youtube</string>
+		<string>supertoss</string>
+		<string>kakaotalk</string>
+		<string>kakaopay</string>
+		<string>naversearchapp</string>
+		<string>naversearchthirdlogin</string>
+		<string>kb-acp</string>
+		<string>kbbank</string>
+		<string>liivbank</string>
+		<string>newliiv</string>
+		<string>shinhan-sr-ansimclick</string>
+		<string>smshinhanansimclick</string>
+		<string>hdcardappcardansimclick</string>
+		<string>smhyundaiansimclick</string>
+		<string>mpocket.online.ansimclick</string>
+		<string>lotteappcard</string>
+		<string>lottesmartpay</string>
+		<string>nhappcardansimclick</string>
+		<string>nhallonepayansimclick</string>
+		<string>citispay</string>
+		<string>citimobileapp</string>
+		<string>cloudpay</string>
+		<string>hanawalletmembers</string>
+		<string>wooripay</string>
+		<string>com.wooricard.wcard</string>
+		<string>newsmartpib</string>
+		<string>ispmobile</string>
+		<string>kftc-bankpay</string>
+		<string>samsungpay</string>
+		<string>lpayapp</string>
+		<string>payco</string>
+		<string>chai</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -19,7 +62,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>lessonnote</string>
+	<string>레슨링크</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
