@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../core/api/api.dart';
 import '../../core/api/api_client.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/ui/youtube.dart';
 import '../lesson/lesson_room_screen.dart';
 
 /// 내 코멘트(시안 s-orders) — 진행 중 / 지난 신청. role=buyer.
@@ -165,21 +166,71 @@ class OrderScreen extends StatelessWidget {
   }
 }
 
-/// 자료 올리기 — 연주(필수) + 악보(선택). 기기 파일 고르기는 패키지 승인 후 붙인다.
-class SubmitScreen extends StatelessWidget {
+/// 자료 올리기 — 연주(필수) + 악보(선택). 영상 코멘트는 유튜브 링크로도 낼 수 있다.
+/// 기기 파일 고르기는 패키지 승인 후 붙인다(웹에서는 파일 · 얼굴 모자이크까지 된다).
+class SubmitScreen extends StatefulWidget {
   const SubmitScreen({super.key});
 
   @override
+  State<SubmitScreen> createState() => _SubmitScreenState();
+}
+
+class _SubmitScreenState extends State<SubmitScreen> {
+  final _link = TextEditingController();
+  final _note = TextEditingController();
+  String? _videoId;
+
+  @override
+  void dispose() {
+    _link.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final orderId = ModalRoute.of(context)!.settings.arguments as String;
     return Scaffold(
       appBar: AppBar(title: const Text('자료 올리기')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 28), children: [
-        const Headline('연주와 악보를 올려 주세요', lead: '올린 파일은 신청한 선생님만 볼 수 있어요.'),
-        const SectionTitle('1. 연주 영상 또는 녹음'),
-        LineCard(onTap: () => runAction(context, () async => Api.pickAndUpload()), child: const Center(child: Text('🎬  ＋ 파일 고르기 · 바로 녹화'))),
-        const SectionTitle('2. 악보', trailing: 'PDF나 사진'),
-        LineCard(onTap: () => runAction(context, () async => Api.pickAndUpload()), child: const Center(child: Text('📄  ＋ 악보 고르기 · 촬영'))),
-      ]),
+      body: AsyncView<Json>(
+        load: () => Api.order(orderId),
+        builder: (context, data, _) {
+          final video = ((data['order'] as Json)['service'] as Json?)?['mediaType'] == 'video';
+          return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 28), children: [
+            const Headline('연주와 악보를 올려 주세요', lead: '올린 파일은 신청한 선생님만 볼 수 있어요.'),
+            const SectionTitle('1. 연주 영상 또는 녹음'),
+            LineCard(onTap: () => runAction(context, () async => Api.pickAndUpload()), child: const Center(child: Text('🎬  ＋ 파일 고르기 · 바로 녹화'))),
+            if (video) ...[
+              const SectionTitle('또는 유튜브 링크', trailing: '‘일부 공개’ 영상'),
+              TextField(
+                controller: _link,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(hintText: 'https://youtu.be/...'),
+                onChanged: (v) => setState(() => _videoId = youtubeIdOf(v)),
+              ),
+              if (_link.text.trim().isNotEmpty && _videoId == null)
+                const Padding(padding: EdgeInsets.only(top: 6), child: Text('유튜브 영상 주소가 아니에요.', style: TextStyle(fontSize: 12, color: Palette.mute))),
+              if (_videoId != null) ...[
+                const SizedBox(height: 12),
+                YoutubeView(_videoId!),
+                const SizedBox(height: 12),
+                TextField(controller: _note, maxLength: 1000, maxLines: 3, decoration: const InputDecoration(hintText: '선생님께 남길 말(선택) — 특히 봐 주었으면 하는 부분')),
+                FilledButton(
+                  onPressed: () => runAction(context, () async {
+                    await Api.submitYoutube(orderId, youtubeUrl: _link.text.trim(), note: _note.text.trim());
+                    if (!context.mounted) return;
+                    toast(context, '제출했어요. 선생님이 확인하면 알림이 가요.');
+                    Navigator.pop(context);
+                  }),
+                  child: const Text('링크로 제출하기'),
+                ),
+              ],
+            ],
+            const SectionTitle('2. 악보', trailing: 'PDF나 사진'),
+            LineCard(onTap: () => runAction(context, () async => Api.pickAndUpload()), child: const Center(child: Text('📄  ＋ 악보 고르기 · 촬영'))),
+          ]);
+        },
+      ),
     );
   }
 }
@@ -198,6 +249,7 @@ class ResultScreen extends StatelessWidget {
         builder: (context, data, _) {
           final s = data['submission'] as Json;
           final media = s['media'] as Json;
+          final youtube = s['youtube'] as Json?;
           final score = s['score'] as Json?;
           Future<void> open(String mediaId) => runAction(context, () async {
                 await Api.mediaAccess(mediaId);
@@ -208,10 +260,13 @@ class ResultScreen extends StatelessWidget {
             Headline('${s['seq']}번째 제출'),
             if (s['note'] != null) SoftBox(child: Text('내가 남긴 말: “${s['note']}”')),
             const SectionTitle('내 연주'),
-            LineCard(
-              onTap: media['expired'] == true ? null : () => open('${media['id']}'),
-              child: Text(media['expired'] == true ? '보관 기간이 지나 원본을 볼 수 없어요' : '▶  연주 열기'),
-            ),
+            if (youtube != null)
+              YoutubeView('${youtube['id']}')
+            else
+              LineCard(
+                onTap: media['expired'] == true ? null : () => open('${media['id']}'),
+                child: Text(media['expired'] == true ? '보관 기간이 지나 원본을 볼 수 없어요' : '▶  연주 열기'),
+              ),
             if (score != null) ...[
               const SectionTitle('올린 악보'),
               LineCard(onTap: score['expired'] == true ? null : () => open('${score['id']}'), child: const Text('📄  악보 열기')),

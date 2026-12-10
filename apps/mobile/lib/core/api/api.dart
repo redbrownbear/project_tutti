@@ -18,6 +18,7 @@ abstract final class Api {
       _c.get('/experts', query: {'categoryId': categoryId, 'cursor': cursor}, auth: false);
   static Future<Json> expert(String id) => _c.get('/experts/$id', auth: false);
   static Future<Json> expertServices(String id) => _c.get('/experts/$id/services', auth: false);
+  static Future<Json> expertCredentials(String id) => _c.get('/experts/$id/credentials', auth: false);
   static Future<Json> expertReviews(String id) => notReady('선생님 리뷰 · 평점'); // TODO
   static Future<Json> favorites() => notReady('찜한 선생님'); // TODO
 
@@ -40,6 +41,12 @@ abstract final class Api {
       _c.post('/orders/$orderId/submissions', {
         'mediaId': mediaId,
         'scoreMediaId': ?scoreMediaId,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+  /// 파일 대신 유튜브 링크로 낸다(영상 서비스만). 선생님은 앱 · 웹 안에서 재생하며 시간 코멘트를 남긴다.
+  static Future<Json> submitYoutube(String orderId, {required String youtubeUrl, String? note}) =>
+      _c.post('/orders/$orderId/submissions', {
+        'youtubeUrl': youtubeUrl,
         if (note != null && note.isNotEmpty) 'note': note,
       });
   static Future<Json> presignUpload(Json body) => _c.post('/uploads/presign', body);

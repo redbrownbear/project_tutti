@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../core/api/api.dart';
 import '../../core/api/api_client.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/ui/youtube.dart';
 import '../home/home_screen.dart';
 
 /// 선생님 프로필(시안 s-teacher) — 소개 · 경력 · 상품(연주 코멘트 / 레슨).
@@ -32,6 +33,25 @@ class TeacherScreen extends StatelessWidget {
             if (e['headline'] != null) Text('${e['headline']}', style: const TextStyle(color: Palette.sub)),
             const SectionTitle('선생님 한마디'),
             SoftBox(child: Text('${e['bio'] ?? '아직 소개가 없어요.'}')),
+            // 연주 · 수업 영상(유튜브, 관리자 승인된 것만 서버가 준다) — 앱 안에서 재생
+            AsyncView<Json>(
+              load: () => Api.expertCredentials(id).catchError((_) => <String, dynamic>{}),
+              builder: (_, c, _) {
+                final ids = [
+                  for (final m in (c['media'] as List? ?? const []))
+                    if (youtubeIdOf('${(m as Json)['url']}') case final v?) (v, m['title'] as String?),
+                ];
+                if (ids.isEmpty) return const SizedBox.shrink();
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const SectionTitle('연주 · 수업 영상'),
+                  for (final (vid, title) in ids) ...[
+                    YoutubeView(vid),
+                    if (title != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(title, style: const TextStyle(fontSize: 13, color: Palette.sub))),
+                    const SizedBox(height: 14),
+                  ],
+                ]);
+              },
+            ),
             const SectionTitle('만날 수 있는 방법'),
             if (services.isEmpty) const EmptyState(title: '아직 열어 둔 상품이 없어요'),
             for (final s in services)

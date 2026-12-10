@@ -36,6 +36,8 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   livekit_client: ^2.15.0
+  # 유튜브 링크 영상을 앱 안에서 재생(코멘트 신청 · 선생님 소개 영상). 2026-12-10 사용자 요청
+  youtube_player_iframe: ^6.0.4
 
 dev_dependencies:
   flutter_test:
