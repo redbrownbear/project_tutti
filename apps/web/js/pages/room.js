@@ -12,7 +12,11 @@ const LIVEKIT_SDK = "https://cdn.jsdelivr.net/npm/livekit-client@2.26.2/+esm";
 const PURE_KEY = "lessonlink.pureAudio";
 
 let sdkPromise = null;
-const loadSdk = () => (sdkPromise ??= import(LIVEKIT_SDK));
+const loadSdk = () =>
+  (sdkPromise ??= import(LIVEKIT_SDK).catch(() => {
+    sdkPromise = null; // 다음 시도에서 다시 받는다
+    throw new Error("화상 레슨 프로그램을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+  }));
 
 /** 원음 모드 on/off에 따른 마이크 설정 · 보내기 설정 */
 function micOptions(lk, pure) {

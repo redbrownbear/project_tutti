@@ -38,13 +38,15 @@ export function won(n) {
   return `${Number(n).toLocaleString("ko-KR")}원`;
 }
 
+/** 날짜 · 시각은 보는 사람의 기기 시간대와 상관없이 한국 시간(KST, UTC+9)으로 보여 준다 */
 export function dateText(iso, withTime = false) {
   if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso);
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return String(iso);
+  const d = new Date(t + 9 * 3600_000);
   const p = (n) => String(n).padStart(2, "0");
-  const day = `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
-  return withTime ? `${day} ${p(d.getHours())}:${p(d.getMinutes())}` : day;
+  const day = `${d.getUTCFullYear()}.${p(d.getUTCMonth() + 1)}.${p(d.getUTCDate())}`;
+  return withTime ? `${day} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}` : day;
 }
 
 export function msText(ms) {

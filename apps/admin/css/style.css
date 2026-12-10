@@ -94,8 +94,8 @@ table.t { width: 100%; min-width: 860px; border-collapse: collapse; table-layout
 .login h2 { font-family: var(--serif); font-size: 19px; margin-bottom: 6px; }
 .err { color: var(--r); font-size: 12px; min-height: 18px; margin-top: 8px; }
 /* 창 · 알림 */
-.dialog-ov { position: fixed; inset: 0; background: rgba(18, 16, 12, .42); display: grid; place-items: center; z-index: 40; overflow-y: auto; overscroll-behavior: contain; }
-.dialog { width: 460px; background: #fff; border-top: 2px solid var(--au); padding: 20px 22px 18px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.dialog-ov { position: fixed; inset: 0; background: rgba(18, 16, 12, .42); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; z-index: 40; overflow-y: auto; overscroll-behavior: contain; }
+.dialog { width: min(460px, 100%); background: #fff; border-top: 2px solid var(--au); padding: 20px 22px 18px; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .dialog h3 { font-family: var(--serif); font-size: 17px; font-weight: 600; }
 .dialog .sub { color: var(--sub); margin-top: 6px; }
 .dialog .acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }

@@ -1,7 +1,7 @@
 // 선생님 레슨 일정(web v4 #16 #28): 레슨 달력 하나(대면 · 온라인 예약 + 내 레슨), 하루 옮기기 · 취소, 주간 가능 시간 · 쉬는 날 · 레슨 기간.
 // 시간은 모두 한국 시간(KST) 기준.
 import { api } from "../api.js";
-import { busy, confirmDialog, esc, html, state, toast, view } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, esc, html, state, toast, view } from "../shared/ui.js";
 import { KST_NOTE, kst, kstIso, kstText, monthCalendar, pickTimeDialog, todayKst } from "../lesson-ui.js";
 
 const WD = "일월화수목금토";
@@ -154,10 +154,10 @@ async function renderAvailability(box) {
           const s = key(w, h);
           return html`<button type="button" data-w="${w}" data-h="${h}" class="${s ? (s.cycle === "weekly" ? "w" : "b2") : ""}" aria-label="${WD[w]} ${h}시">${s ? (s.cycle === "weekly" ? "매주" : "격주") : ""}</button>`;
         })}`)}</div>
-      <label class="lab">레슨 기간(선택)</label><div style="display:flex;gap:8px;align-items:center"><input class="inp" type="date" data-from value="${av.lessonFrom ?? ""}"> ~ <input class="inp" type="date" data-until value="${av.lessonUntil ?? ""}"></div>
-      <label class="lab">쉬는 날</label><div style="display:flex;gap:8px"><input class="inp" type="date" data-off><button type="button" class="b sm" data-addoff>더하기</button></div>
+      <label class="lab">레슨 기간(선택)</label><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input class="inp" style="flex:1 1 140px;min-width:0" type="date" data-from value="${av.lessonFrom ?? ""}"> ~ <input class="inp" style="flex:1 1 140px;min-width:0" type="date" data-until value="${av.lessonUntil ?? ""}"></div>
+      <label class="lab">쉬는 날</label><div style="display:flex;gap:8px"><input class="inp" style="flex:1;min-width:0" type="date" data-off><button type="button" class="b sm" data-addoff>더하기</button></div>
       <p class="chips" style="margin-top:8px">${av.offDays.map((d) => html`<button type="button" class="chip" data-deloff="${d}">${d} ✕</button>`)}</p>
-      <p class="note">격주 칸은 ${av.biweeklyAnchor} 이 있는 주부터 2주마다 열려요.</p>
+      <p class="note">격주 칸은 ${dateText(av.biweeklyAnchor)}이 있는 주부터 2주마다 열려요.</p>
       <button type="button" class="b dk w" data-save style="margin-top:14px">가능 시간 저장</button>`);
   };
   await view(box, () => api.availability(), (r) => {
