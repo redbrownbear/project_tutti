@@ -24,6 +24,8 @@ import {
 const createOrderBody = z
   .object({
     serviceId: z.string().regex(UUID),
+    // 취미 코멘트로 신청(취미 태그가 있는 선생님의 코멘트 상품만). 금액은 서버가 계산한다
+    audience: z.enum(['hobby']).optional(),
     // 1:1 레슨만: 방식 · 희망 시각(ISO) · 남길 말
     lesson: z
       .object({
@@ -59,8 +61,8 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   app.use('/orders/*', requireUser(deps));
 
   app.post('/orders', async (c) => {
-    const { serviceId, lesson } = await readBody(c, createOrderBody);
-    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId, lesson) }, 201);
+    const { serviceId, lesson, audience } = await readBody(c, createOrderBody);
+    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId, lesson, audience) }, 201);
   });
 
   app.get('/orders', async (c) => {

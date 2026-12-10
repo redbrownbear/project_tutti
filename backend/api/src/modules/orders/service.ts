@@ -9,6 +9,7 @@ import { getSetting } from '../../lib/settings.js';
 import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
 import { assertAccepting } from '../experts/intake.js';
+import { hobbyPriceFor, hobbyPricePolicy } from '../experts/profileFields.js';
 import { readLessonBooking, requireLessonFreeCancel } from './lessons.js';
 import type { LessonBooking } from './lessons.js';
 import type { OrderFeedback } from './feedback.js';
@@ -27,6 +28,9 @@ export type ServiceSnapshot = {
   priceKrw: number;
   category: { id: string; slug: string; name: string };
   expertDisplayName: string | null;
+  /** 취미 코멘트로 신청한 주문: priceKrw는 취미 가격, basePriceKrw는 그때의 기본 코멘트 가격 */
+  audience?: 'hobby';
+  basePriceKrw?: number;
 };
 
 export type Order = {
@@ -124,6 +128,7 @@ export async function createOrder(
   buyerId: string,
   serviceId: string,
   lesson?: LessonRequest | undefined,
+  audience?: 'hobby' | undefined,
 ): Promise<Order> {
   const id = await db.transaction(async (tx) => {
     const svc = (
@@ -139,8 +144,11 @@ export async function createOrder(
         category_name: string;
         display_name: string | null;
         lesson_options: LessonOptions | null;
+        lesson_goals: string[];
+        hobby_price_krw: number | null;
       }>(
         `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options,
+                p.lesson_goals, p.hobby_price_krw,
                 c.id as category_id, c.slug as category_slug, c.name as category_name, u.display_name
            from expert_services s
            join expert_profiles p on p.user_id = s.expert_id
@@ -158,8 +166,16 @@ export async function createOrder(
     }
     if (svc.kind === 'crit') await assertAccepting(tx, svc.expert_id);
 
-    // 레슨은 고른 방식(대면 · 온라인)의 가격, 그 밖에는 서비스 가격
+    // 레슨은 고른 방식(대면 · 온라인)의 가격, 취미 코멘트는 취미 가격, 그 밖에는 서비스 가격
     let priceKrw = Number(svc.price_krw);
+    if (audience === 'hobby') {
+      if (svc.kind !== 'crit' || !svc.lesson_goals.includes('hobby')) {
+        throw new ApiError(400, 'order.hobby_unavailable', '이 상품은 취미 코멘트로 신청할 수 없어요.');
+      }
+      const hobby = hobbyPriceFor(priceKrw, svc.hobby_price_krw, await hobbyPricePolicy(tx));
+      if (hobby === null) throw new ApiError(409, 'order.hobby_unavailable', '취미 코멘트 가격이 아직 정해지지 않았어요.');
+      priceKrw = hobby;
+    }
     let booking: { mode: 'offline' | 'online'; location: string | null; durationMin: number } | null = null;
     if (lesson) {
       const opt = svc.lesson_options!;
@@ -182,6 +198,7 @@ export async function createOrder(
       priceKrw,
       category: { id: svc.category_id, slug: svc.category_slug, name: svc.category_name },
       expertDisplayName: svc.display_name,
+      ...(audience === 'hobby' ? { audience, basePriceKrw: Number(svc.price_krw) } : {}),
     };
     // 레슨은 선생님 확정을 기다린 뒤 결제, 그 밖에는 바로 결제 대기
     const firstStatus: OrderStatus = lesson ? 'awaiting_confirmation' : 'pending_payment';

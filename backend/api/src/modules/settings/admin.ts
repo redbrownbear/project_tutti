@@ -34,6 +34,17 @@ export const POLICY_KEYS = {
   media_max_duration_sec: { label: '영상 · 녹음 최대 길이(초)', schema: posInt },
   voice_feedback_retention_days: { label: '음성 피드백 보관(일)', schema: posInt },
   feedback_page_retention_days: { label: '필기 피드백 이미지 보관(일)', schema: posInt },
+  hobby_comment_price: {
+    label: '취미 코멘트 가격(기본 코멘트 대비 비율 · 최저 · 반올림 단위 · 선생님 선택지)',
+    schema: z
+      .object({
+        ratio: z.number().positive().max(1),
+        minKrw: posInt,
+        roundKrw: posInt,
+        optionsKrw: z.array(z.number().int().positive().max(10_000_000)).min(1).max(10),
+      })
+      .strict(),
+  },
   curation_loved_min_reviews: { label: "홈 '후기가 많은 선생님' 줄 최소 후기 수", schema: posInt },
   curation_new_expert: {
     label: "홈 '새로 합류한 선생님' 기준(승인 후 일 · 누적 코멘트 미만)",

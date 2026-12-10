@@ -209,3 +209,26 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
     expect((await json(await call('GET', `/experts/${plain}`))).expert.hobby).toBeNull();
   });
 });
+
+describe('취미 코멘트 주문', () => {
+  it('charges the hobby price computed on the server', async () => {
+    await approvedExpert('h-teacher', ['music-cello'], { lessonGoals: ['hobby'] });
+    await approvedExpert('h-major', ['music-cello'], { lessonGoals: ['major'] });
+    const make = async (uid: string, priceKrw: number) =>
+      (await json(await call('POST', '/expert-services', uid, { categoryId: cat['music-cello'], title: '코멘트', mediaType: 'video', priceKrw }))).service.id as string;
+    const s = await make('h-teacher', 80000);
+    const m = await make('h-major', 80000);
+    const res = await call('POST', '/orders', 'h-buyer', { serviceId: s, audience: 'hobby' });
+    expect(res.status).toBe(201);
+    const { order } = await json(res);
+    // 80,000 × 0.4 = 32,000 → 1만 원 반올림 30,000
+    expect(order).toMatchObject({ amountKrw: 30000, service: { audience: 'hobby', basePriceKrw: 80000, priceKrw: 30000 } });
+    expect((await call('POST', '/orders', 'h-buyer', { serviceId: m, audience: 'hobby' })).status).toBe(400);
+    expect((await call('POST', '/orders', 'h-buyer', { serviceId: s, audience: 'kids' })).status).toBe(400);
+    // 선생님이 고른 가격
+    expect((await call('PATCH', '/experts/profile', 'h-teacher', { hobbyPriceKrw: 50000 })).status).toBe(200);
+    expect((await json(await call('POST', '/orders', 'h-buyer', { serviceId: s, audience: 'hobby' }))).order.amountKrw).toBe(50000);
+    // 일반 신청은 그대로
+    expect((await json(await call('POST', '/orders', 'h-buyer', { serviceId: s }))).order.amountKrw).toBe(80000);
+  });
+});
