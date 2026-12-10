@@ -56,7 +56,7 @@ describe('레슨 일정', () => {
   it('가능 시간(매주 · 격주) − 쉬는 날 − 기간 밖 − 예약 − 내 레슨 = 빈 시간, 서버가 고른 칸을 검사한다', async () => {
     // 아직 정하지 않았으면 빈 칸 없음(configured=false) · 예전처럼 자유 시간 요청 가능
     const none = await w.json(await w.call('GET', `/experts/${expertId}/lesson-slots?from=${day(1)}&to=${day(2)}`));
-    expect(none).toMatchObject({ timezone: 'Asia/Seoul', configured: false, days: [] });
+    expect(none).toMatchObject({ timezone: 'Asia/Seoul', configured: false, days: [], policy: { freeCancelHours: 72, roomOpenBeforeMin: 5 } });
     // 수강생은 선생님 설정 API를 못 쓴다
     expect((await w.call('PUT', '/experts/profile/availability', B, { slots: [] })).status).toBe(403);
 

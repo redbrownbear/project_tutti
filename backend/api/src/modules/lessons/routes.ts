@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { ApiError } from '../../lib/errors.js';
+import { getSetting } from '../../lib/settings.js';
 import { getPublicExpert } from '../experts/service.js';
 import { getOrderFor } from '../orders/service.js';
 import { cancelLessonDay, expertCancelLesson, moveLessonDay, requestLessonChange, respondLessonChange } from './changes.js';
@@ -116,13 +117,18 @@ export function registerLessonRoutes(app: App, deps: AppDeps) {
         )
       ).rows[0];
       if (!s) return fail(c, 404, 'not_found', '레슨 상품이 없어요.');
-      if (mode && !s.opt[mode]) return c.json({ timezone: 'Asia/Seoul', slotMin: SLOT_MIN, configured: true, days: [] });
+      if (mode && !s.opt[mode]) return c.json({ timezone: 'Asia/Seoul', slotMin: SLOT_MIN, policy: {}, configured: true, days: [] });
       durationMin = s.opt.durationMin;
     }
     const configured = (await deps.db.query('select 1 from expert_availability where expert_id = $1 limit 1', [id])).rows.length > 0;
     return c.json({
       timezone: 'Asia/Seoul',
       slotMin: SLOT_MIN,
+      // 화면 안내용 정책값(무료 취소 기한 · 입장 몇 분 전). 검사는 서버가 예약 때 다시 한다
+      policy: {
+        freeCancelHours: await getSetting<number>(deps.db, 'lesson_free_cancel_hours'),
+        roomOpenBeforeMin: await getSetting<number>(deps.db, 'lesson_room_open_before_min'),
+      },
       // 가능 시간을 정하지 않은 선생님은 빈 칸이 없다(예전처럼 희망 시간을 적어 요청)
       configured,
       days: configured ? await freeSlots(deps.db, id, from, to, { durationMin }) : [],
