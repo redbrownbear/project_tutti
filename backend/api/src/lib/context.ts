@@ -4,6 +4,7 @@ import type { Db } from './db/types.js';
 import type { FileStorage } from './storage.js';
 import type { SocialLoginDeps } from '../modules/auth/social.js';
 import type { PaymentDeps } from '../modules/payments/service.js';
+import type { PayoutDeps } from '../modules/payouts/service.js';
 import type { PushSender } from '../modules/push/service.js';
 import type { LiveKitConfig } from '../modules/video/livekit.js';
 
@@ -32,6 +33,8 @@ export type AppDeps = {
   socialLogin?: SocialLoginDeps | undefined;
   /** 토스페이먼츠. 없으면(키를 넣기 전) 결제 API는 503 '준비 중' */
   payments?: PaymentDeps | undefined;
+  /** 토스 지급대행(선생님 정산 지급). 없으면(계약 · 키 전) 정산 계좌 등록 · 지급 요청은 503 */
+  payouts?: PayoutDeps | undefined;
   /** FCM 푸시 발송. 없으면 /jobs/push는 503(알림함에는 그대로 쌓인다) */
   push?: PushSender | undefined;
   /** LiveKit Cloud(화상 레슨). 없으면(키를 넣기 전) 입장 API는 503 '준비 중' */

@@ -7,6 +7,7 @@ import { registerAdminNoteRoutes } from '../notes/routes.js';
 import { registerAdminOpsRoutes } from '../ops/routes.js';
 import { registerAdminSettingRoutes } from '../settings/admin.js';
 import { registerAdminSettlementRoutes } from '../settlements/routes.js';
+import { registerAdminPayoutRoutes } from '../payouts/routes.js';
 import { registerAdminOrderRoutes } from './orders.js';
 import { listExpertsForReview, reviewExpert, revokeExpert } from './service.js';
 import { registerAdminSupportRoutes } from './support.js';
@@ -59,6 +60,7 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
   registerAdminOrderRoutes(app, deps);
   registerAdminSupportRoutes(app, deps);
   registerAdminSettlementRoutes(app, deps);
+  registerAdminPayoutRoutes(app, deps);
   registerAdminNoteRoutes(app, deps);
   registerAdminSettingRoutes(app, deps);
 }

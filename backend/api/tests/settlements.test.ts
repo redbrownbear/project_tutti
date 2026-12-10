@@ -45,7 +45,7 @@ describe('정산', () => {
     expect(seoul.getUTCHours()).toBe(0);
     const nowSeoul = new Date(Date.now() + 9 * 3600_000);
     expect((seoul.getUTCMonth() - nowSeoul.getUTCMonth() + 12) % 12).toBe(1);
-    expect(totals).toEqual({ pendingKrw: 20000, payableKrw: 0, paidKrw: 0 });
+    expect(totals).toEqual({ pendingKrw: 20000, payableKrw: 0, processingKrw: 0, paidKrw: 0 });
     // 수강생 · 남은 볼 수 없다
     expect((await mine(B)).settlements).toEqual([]);
     expect((await w.call('GET', `/settlements/${settlements[0].id}`, B)).status).toBe(404);
@@ -60,7 +60,7 @@ describe('정산', () => {
     const paid = await w.call('POST', `/admin/settlements/${id}/mark-paid`, 'w-admin', { note: '12월분 이체' });
     expect(paid.status).toBe(200);
     expect((await w.json(paid)).settlement.status).toBe('paid');
-    expect((await mine()).totals).toEqual({ pendingKrw: 0, payableKrw: 0, paidKrw: 20000 });
+    expect((await mine()).totals).toEqual({ pendingKrw: 0, payableKrw: 0, processingKrw: 0, paidKrw: 20000 });
     const log = await w.db.query<any>(`select action from audit_logs where target_id = $1`, [id]);
     expect(log.rows).toEqual([{ action: 'settlement.mark_paid' }]);
     // 관리자가 아니면 못 한다

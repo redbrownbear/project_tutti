@@ -12,7 +12,7 @@ import {
 } from './service.js';
 import type { SettlementStatus } from './service.js';
 
-const STATUSES = ['pending', 'payable', 'paid', 'failed', 'held', 'cancelled'] as const;
+const STATUSES = ['pending', 'payable', 'processing', 'paid', 'failed', 'held', 'cancelled'] as const;
 const paidBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
 const feeBody = z
   .object({

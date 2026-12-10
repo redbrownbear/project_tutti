@@ -3,7 +3,7 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
 
-export type SettlementStatus = 'pending' | 'payable' | 'paid' | 'failed' | 'held' | 'cancelled';
+export type SettlementStatus = 'pending' | 'payable' | 'processing' | 'paid' | 'failed' | 'held' | 'cancelled';
 
 export type Settlement = {
   id: string;
@@ -116,7 +116,7 @@ export async function cancelSettlementForRefund(tx: SqlExecutor, orderId: string
     [orderId],
   );
   await tx.query(
-    `update settlements set failure_reason = '지급 뒤 환불 — 다음 정산에서 차감 필요' where order_id = $1 and status = 'paid'`,
+    `update settlements set failure_reason = '지급 뒤 환불 — 다음 정산에서 차감 필요' where order_id = $1 and status in ('paid', 'processing')`,
     [orderId],
   );
 }
@@ -153,7 +153,7 @@ export async function listMySettlements(db: SqlExecutor, expertId: string) {
   const sum = (s: SettlementStatus) => Number(totals.find((t) => t.status === s)?.net ?? 0);
   return {
     settlements: rows.map(toSettlement),
-    totals: { pendingKrw: sum('pending'), payableKrw: sum('payable'), paidKrw: sum('paid') },
+    totals: { pendingKrw: sum('pending'), payableKrw: sum('payable'), processingKrw: sum('processing'), paidKrw: sum('paid') },
   };
 }
 

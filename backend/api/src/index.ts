@@ -5,6 +5,7 @@ import { createPool } from './lib/db/pool.js';
 import { createCustomTokenIssuer, createFcmSender, createFirebaseVerifier } from './lib/firebase.js';
 import { createGcsStorage } from './lib/storage.js';
 import { createTossClient } from './modules/payments/toss.js';
+import { createTossPayoutClient } from './modules/payouts/toss.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -38,6 +39,12 @@ const socialLogin = {
 const tossSecret = env('TOSS_SECRET_KEY');
 const tossClientKey = env('TOSS_CLIENT_KEY');
 const payments = tossSecret && tossClientKey ? { toss: createTossClient(tossSecret), clientKey: tossClientKey } : undefined;
+// 지급대행(선생님 정산 지급). 보안 키(16진수 64자)는 상점관리자 > 개발 정보에서. 비어 있으면 계좌 등록 · 지급만 503
+const tossSecurityKey = env('TOSS_SECURITY_KEY');
+const payouts =
+  tossSecret && tossSecurityKey
+    ? { client: createTossPayoutClient(tossSecret, tossSecurityKey), securityKey: tossSecurityKey }
+    : undefined;
 
 // LiveKit Cloud(화상 레슨). 비어 있으면 입장 API만 503 '준비 중'. 비밀은 Secret Manager에서
 const lkUrl = env('LIVEKIT_URL');
@@ -56,6 +63,7 @@ const app = createApp({
   db,
   socialLogin,
   payments,
+  payouts,
   liveKit,
   // 웹 푸시를 눌렀을 때 열 주소의 앞부분
   push: createFcmSender(projectId, env('WEB_BASE_URL') ?? 'https://lesson-link.co/'),
