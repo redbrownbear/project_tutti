@@ -183,6 +183,8 @@ export type ExpertFilters = {
   professorOnly?: boolean | undefined;
   verifiedOnly?: boolean | undefined;
   sort?: (typeof EXPERT_SORTS)[number] | undefined;
+  /** 음악 장르(클래식 · 실용 · 국악): 그 장르 악기를 하나라도 가르치는 선생님 */
+  genre?: 'classical' | 'popular' | 'gugak' | undefined;
 };
 /** 사용자가 고른 정렬(평점 · 리뷰 수 · 받은 코멘트 수 · 낮은 가격). 기본은 최신 등록 순 */
 const SORTS: Record<Exclude<(typeof EXPERT_SORTS)[number], 'recent'>, string> = {
@@ -223,6 +225,10 @@ export async function listPublicExperts(
   }
   if (opts.professorOnly) where.push(`p.professor_type is not null`);
   if (opts.verifiedOnly) where.push(`exists (select 1 from expert_documents d where d.expert_id = p.user_id and d.status = 'verified')`);
+  if (opts.genre) {
+    where.push(`exists (select 1 from expert_categories ec join categories c on c.id = ec.category_id
+                         where ec.expert_id = p.user_id and c.genre = ${add(opts.genre)})`);
+  }
   if (opts.categoryId) {
     params.push(opts.categoryId);
     where.push(`exists (

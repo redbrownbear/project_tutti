@@ -9,6 +9,8 @@ export type Category = {
   sortOrder: number;
   /** false면 '오픈 예정' — 목록에만 보이고 등록 · 신청은 받지 않는다. */
   isOpen: boolean;
+  /** 음악 악기의 장르(classical · popular · gugak). 그 밖에는 null */
+  genre: string | null;
 };
 
 type CategoryRow = {
@@ -19,9 +21,10 @@ type CategoryRow = {
   media_types: string[];
   sort_order: number;
   is_open: boolean;
+  genre: string | null;
 };
 
-const COLUMNS = 'id, parent_id, slug, name, media_types, sort_order, is_open';
+const COLUMNS = 'id, parent_id, slug, name, media_types, sort_order, is_open, genre';
 
 function toCategory(r: CategoryRow): Category {
   return {
@@ -32,6 +35,7 @@ function toCategory(r: CategoryRow): Category {
     mediaTypes: r.media_types,
     sortOrder: r.sort_order,
     isOpen: r.is_open,
+    genre: r.genre,
   };
 }
 

@@ -67,6 +67,7 @@ const categoryBody = z
     sortOrder: z.number().int().min(0).max(100000).optional(),
     isOpen: z.boolean().optional(),
     isActive: z.boolean().optional(),
+    genre: z.enum(['classical', 'popular', 'gugak']).nullable().optional(),
   })
   .strict();
 
@@ -180,14 +181,14 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
 
   // 분야
   app.get('/admin/categories', async (c) => {
-    const { rows } = await deps.db.query<{ id: string; parent_id: string | null; slug: string; name: string; media_types: string[]; sort_order: number; is_open: boolean; is_active: boolean; experts: number; waitlist: number }>(
-      `select c.id, c.parent_id, c.slug, c.name, c.media_types, c.sort_order, c.is_open, c.is_active,
+    const { rows } = await deps.db.query<{ id: string; parent_id: string | null; slug: string; name: string; media_types: string[]; sort_order: number; is_open: boolean; is_active: boolean; genre: string | null; experts: number; waitlist: number }>(
+      `select c.id, c.parent_id, c.slug, c.name, c.media_types, c.sort_order, c.is_open, c.is_active, c.genre,
               (select count(*)::int from expert_categories ec where ec.category_id = c.id) as experts,
               (select count(*)::int from open_waitlist w where w.category_id = c.id) as waitlist
          from categories c order by c.sort_order, c.name`,
     );
     return c.json({
-      categories: rows.map((r) => ({ id: r.id, parentId: r.parent_id, slug: r.slug, name: r.name, mediaTypes: r.media_types, sortOrder: r.sort_order, isOpen: r.is_open, isActive: r.is_active, expertCount: r.experts, waitlistCount: r.waitlist })),
+      categories: rows.map((r) => ({ id: r.id, parentId: r.parent_id, slug: r.slug, name: r.name, mediaTypes: r.media_types, sortOrder: r.sort_order, isOpen: r.is_open, isActive: r.is_active, genre: r.genre, expertCount: r.experts, waitlistCount: r.waitlist })),
     });
   });
   app.post('/admin/categories', async (c) => {
@@ -195,9 +196,9 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     const r = await deps.db.transaction(async (tx) => {
       const row = (
         await tx.query<{ id: string }>(
-          `insert into categories (parent_id, slug, name, media_types, sort_order, is_open, is_active) values ($1, $2, $3, $4::text[], $5, $6, $7)
+          `insert into categories (parent_id, slug, name, media_types, sort_order, is_open, is_active, genre) values ($1, $2, $3, $4::text[], $5, $6, $7, $8)
            on conflict (slug) do nothing returning id`,
-          [b.parentId ?? null, b.slug, b.name, b.mediaTypes ?? ['audio', 'video', 'document'], b.sortOrder ?? 0, b.isOpen ?? true, b.isActive ?? true],
+          [b.parentId ?? null, b.slug, b.name, b.mediaTypes ?? ['audio', 'video', 'document'], b.sortOrder ?? 0, b.isOpen ?? true, b.isActive ?? true, b.genre ?? null],
         )
       ).rows[0];
       if (!row) throw new ApiError(409, 'category.exists', '같은 slug의 분야가 있어요.');
@@ -217,6 +218,7 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     if (b.sortOrder !== undefined) put('sort_order', b.sortOrder);
     if (b.isOpen !== undefined) put('is_open', b.isOpen);
     if (b.isActive !== undefined) put('is_active', b.isActive);
+    if (b.genre !== undefined) put('genre', b.genre);
     if (!sets.length) throw new BadRequest('바꿀 값이 없어요.');
     await deps.db.transaction(async (tx) => {
       const r = await tx.query(`update categories set ${sets.join(', ')} where id = $1 returning id`, params);

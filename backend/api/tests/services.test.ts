@@ -51,7 +51,7 @@ beforeAll(async () => {
   }
   const adminId = (await json<{ id: string }>(await call('GET', '/auth/me', 'svc-admin'))).id;
   await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
-  expertId = await approvedExpert('svc-expert', ['music-voice', 'dance-kpop']);
+  expertId = await approvedExpert('svc-expert', ['music-voice', 'acting-camera']);
 });
 
 describe('registering services', () => {
@@ -87,7 +87,7 @@ describe('registering services', () => {
     expect(other.status).toBe(400);
     const wrongType = await call('POST', '/expert-services', 'svc-expert', {
       ...vocalService(),
-      categoryId: cat['dance-kpop'],
+      categoryId: cat['acting-camera'],
       mediaType: 'audio',
     });
     expect(wrongType.status).toBe(400);
@@ -185,12 +185,12 @@ describe('open categories (오픈 예정 분야)', () => {
     const { categories } = await json<{ categories: { slug: string; isOpen: boolean }[] }>(await call('GET', '/categories'));
     expect(categories.find((c) => c.slug === 'music')?.isOpen).toBe(true);
     expect(categories.find((c) => c.slug === 'music-piano')?.isOpen).toBe(true);
-    expect(categories.find((c) => c.slug === 'dance')?.isOpen).toBe(false);
-    expect(categories.find((c) => c.slug === 'dance-ballet')?.isOpen).toBe(false);
+    expect(categories.find((c) => c.slug === 'acting')?.isOpen).toBe(false);
+    expect(categories.find((c) => c.slug === 'acting-free')?.isOpen).toBe(false);
 
-    await approvedExpert('svc-dancer', ['dance-ballet']);
+    await approvedExpert('svc-dancer', ['acting-free']);
     const res = await call('POST', '/expert-services', 'svc-dancer', {
-      categoryId: cat['dance-ballet'],
+      categoryId: cat['acting-free'],
       title: '발레 바리에이션 피드백',
       mediaType: 'video',
       priceKrw: 50000,

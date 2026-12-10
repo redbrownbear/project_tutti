@@ -75,11 +75,12 @@ const filtersQuery = z
     professor: z.enum(['1']).optional(),
     verified: z.enum(['1']).optional(),
     sort: z.enum(EXPERT_SORTS).optional(),
+    genre: z.enum(['classical', 'popular', 'gugak']).optional(),
   })
   .strict();
 function filtersFrom(get: (k: string) => string | undefined): ExpertFilters {
   const raw = Object.fromEntries(
-    ['q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort'].map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined),
+    ['q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort', 'genre'].map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined),
   );
   const r = filtersQuery.safeParse(raw);
   if (!r.success) throw new BadRequest('검색 조건이 올바르지 않아요.');
@@ -93,6 +94,7 @@ function filtersFrom(get: (k: string) => string | undefined): ExpertFilters {
     professorOnly: f.professor === '1',
     verifiedOnly: f.verified === '1',
     sort: f.sort,
+    genre: f.genre,
   };
 }
 

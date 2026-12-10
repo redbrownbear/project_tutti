@@ -122,13 +122,13 @@ describe('my expert profile', () => {
     });
     const res = await call('PATCH', '/experts/profile', 'e-patch', {
       headline: '바뀐 소개',
-      categoryIds: [cat['dance-ballet'], cat['dance-ballet']],
+      categoryIds: [cat['acting-free'], cat['acting-free']],
     });
     expect(res.status).toBe(200);
     expect((await json<{ profile: unknown }>(res)).profile).toMatchObject({
       headline: '바뀐 소개',
       bio: '소개 글',
-      categories: [{ slug: 'dance-ballet' }],
+      categories: [{ slug: 'acting-free' }],
     });
   });
 
@@ -145,7 +145,7 @@ describe('my expert profile', () => {
     });
 
     it('moves draft to pending, then blocks edits and resubmits', async () => {
-      await call('POST', '/experts/profile', 'e-sub', { headline: '소개', categoryIds: [cat['dance-kpop']] });
+      await call('POST', '/experts/profile', 'e-sub', { headline: '소개', categoryIds: [cat['acting-camera']] });
       const res = await call('POST', '/experts/profile/submit', 'e-sub');
       expect(res.status).toBe(200);
       expect((await json<{ profile: { status: string } }>(res)).profile.status).toBe('pending');
@@ -157,7 +157,7 @@ describe('my expert profile', () => {
     });
 
     it('a rejected profile can be fixed and resubmitted', async () => {
-      await call('POST', '/experts/profile', 'e-rej', { headline: '소개', categoryIds: [cat['dance-jazz']] });
+      await call('POST', '/experts/profile', 'e-rej', { headline: '소개', categoryIds: [cat['acting-stage']] });
       await db.query(
         `update expert_profiles p set status = 'rejected', review_note = '경력 증빙 필요'
            from users u where u.id = p.user_id and u.firebase_uid = 'e-rej'`,
@@ -186,7 +186,7 @@ describe('public experts', () => {
 
   beforeAll(async () => {
     golfA = await approvedExpert('p-golf-a', ['sports-golf'], '골프A');
-    golfB = await approvedExpert('p-golf-b', ['sports-golf', 'ceo-presentation'], '골프B');
+    golfB = await approvedExpert('p-golf-b', ['sports-golf', 'broadcast-mc'], '골프B');
     yoga = await approvedExpert('p-yoga', ['sports-taekwondo'], '요가');
     const pending = await call('POST', '/experts/profile', 'p-pending', {
       headline: '대기',
