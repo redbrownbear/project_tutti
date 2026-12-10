@@ -57,7 +57,9 @@ describe('my expert profile', () => {
   });
 
   it('404 before creating one', async () => {
-    expect((await call('GET', '/experts/profile', 'none-1')).status).toBe(404);
+    const none = await call('GET', '/experts/profile', 'none-1');
+    expect(none.status).toBe(200);
+    expect((await json<{ profile: unknown }>(none)).profile).toBeNull();
   });
 
   it('creates a draft profile with categories and display name', async () => {
@@ -102,7 +104,7 @@ describe('my expert profile', () => {
       expect(res.status, JSON.stringify(body)).toBe(400);
       expect(await json(res)).toMatchObject({ error: { code: 'validation' } });
     }
-    expect((await call('GET', '/experts/profile', 'e-bad')).status).toBe(404);
+    expect((await json<{ profile: unknown }>(await call('GET', '/experts/profile', 'e-bad'))).profile).toBeNull();
   });
 
   it('rejects an inactive category', async () => {

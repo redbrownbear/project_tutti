@@ -1,3 +1,4 @@
+import { ApiError } from '../../lib/errors.js';
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
@@ -87,7 +88,13 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
     const id = idParam(c, '예전 신청이 없어요.');
     const serviceId = c.req.query('serviceId');
     if (serviceId !== undefined && !UUID.test(serviceId)) throw new BadRequest('serviceId가 올바르지 않아요.');
-    return c.json({ offer: await getRepeatOffer(deps.db, c.get('user').id, id, serviceId) });
+    // 할인을 받을 수 없는 경우(선생님이 껐음 · 이미 썼음 등)는 오류 대신 offer: null + 이유(화면이 매번 409를 받지 않게)
+    try {
+      return c.json({ offer: await getRepeatOffer(deps.db, c.get('user').id, id, serviceId) });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) return c.json({ offer: null, reason: err.message });
+      throw err;
+    }
   });
 
   app.get('/orders', async (c) => {

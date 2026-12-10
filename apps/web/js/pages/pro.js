@@ -1,6 +1,7 @@
 // 선생님 모드 — 주문 관리(대시보드 · 받은 요청) · 상품 관리 · 정산 · 마이페이지. 승인된 선생님만 들어온다.
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
+import { kstText } from "../lesson-ui.js";
 import { logout, refreshMe, session } from "../session.js";
 import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { renderCredentialEditor } from "./credentials.js";
@@ -18,15 +19,17 @@ export async function proHomePage(el) {
   await view(el.querySelector("#todo"), () => api.orders({ role: "expert", kind: "crit", limit: 50 }), ({ orders }) => {
     const n = (s) => orders.filter((o) => o.status === s).length;
     kpi.innerHTML = String(html`<div>새 요청<b>${n("submitted")}</b></div><div>작성 중<b>${n("in_review")}</b></div><div>전달 완료<b>${n("feedback_completed") + n("completed")}</b></div>`);
-    const todo = orders.filter((o) => o.status === "submitted" || o.status === "in_review");
+    // 새 요청 · 작성 중 · 학생 보완 요청(답 기한이 있다) · 자료 보완 도착
+    const todo = orders.filter((o) => o.status === "submitted" || o.status === "in_review" || o.fixRequestOpen);
+    const tag = (o) => (o.fixRequestOpen ? ["r", "보완 요청"] : o.status === "submitted" ? ["k", o.resubmittedAfterRevision ? "보완 도착" : "새 요청"] : ["y", "작성 중"]);
     return todo.length
-      ? html`<div class="lst">${todo.map((o) => html`<a href="/orders/${o.id}"><span class="st ${o.status === "submitted" ? "k" : "y"}">${o.status === "submitted" ? "새 요청" : "작성 중"}</span><div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.category?.name ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
+      ? html`<div class="lst">${todo.map((o) => html`<a href="/orders/${o.id}"><span class="st ${tag(o)[0]}">${tag(o)[1]}</span><div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.category?.name ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
       : state.empty("지금 처리할 요청이 없어요");
   });
   view(el.querySelector("#lq"), () => api.lessons("expert"), ({ orders }) => {
     const ls = orders.filter((o) => o.status === "awaiting_confirmation" || o.status === "scheduled");
     return ls.length
-      ? html`<div class="lst">${ls.map((o) => html`<a href="/orders/${o.id}"><span class="st ${o.status === "scheduled" ? "k" : "y"}">${o.status === "scheduled" ? "레슨 예정" : "예약 요청"}</span><div class="gr"><b>${o.service?.title ?? "레슨"}</b><small>${won(o.amountKrw)} · ${dateText(o.createdAt)} 요청</small></div><span class="chev"></span></a>`)}</div>`
+      ? html`<div class="lst">${ls.map((o) => html`<a href="/orders/${o.id}"><span class="st ${o.status === "scheduled" ? "k" : "y"}">${o.status === "scheduled" ? "레슨 예정" : "예약 요청"}</span><div class="gr"><b>${o.service?.title ?? "레슨"}</b><small>${o.lessonSummary ? `${o.lessonSummary.buyerName ?? "수강생"} 님 · ${kstText(o.lessonSummary.startsAt)} ${o.lessonSummary.mode === "offline" ? "대면" : "온라인"}` : `${won(o.amountKrw)} · ${dateText(o.createdAt)} 요청`}</small></div><span class="chev"></span></a>`)}</div>`
       : state.empty("새 레슨 요청이 없어요");
   });
   view(el.querySelector("#st"), () => api.settlements(), ({ totals }) =>

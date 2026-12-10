@@ -70,12 +70,13 @@ export function monthCalendar(ym, { marks = {}, selected = null, enabled = () =>
 /**
  * 레슨 예약 창(수강생): 방식(가격 있는 것만) → 달력(빈 시간 있는 날에 점) → 시간 버튼 → 남길 말.
  * 무료 취소 기한 안 시간이면 "환불 불가 확인" 체크가 있어야 보낸다. 가능 시간을 정하지 않은 선생님은 희망 시간을 적는다.
+ * preferMode: 처음 고를 방식("offline" · "online", 없으면 첫 방식)
  * @returns {Promise<{mode, startsAt, note?, lateAck?} | null>}
  */
-export function bookingDialog(expertId, s) {
+export function bookingDialog(expertId, s, preferMode) {
   const opt = s.lessonOptions;
   const modes = [opt.offline ? ["offline", "대면 레슨", opt.offline.priceKrw, opt.offline.location] : null, opt.online ? ["online", "온라인 레슨", opt.online.priceKrw, null] : null].filter(Boolean);
-  const st = { mode: modes[0][0], ym: monthOf(todayKst()), date: null, at: null, data: null, policy: {} };
+  const st = { mode: (modes.find((m) => m[0] === preferMode) ?? modes[0])[0], ym: monthOf(todayKst()), date: null, at: null, data: null, policy: {} };
   const sh = sheet(`${s.title} 예약`, html`<div data-modes class="chips" style="margin-top:12px"></div><p class="note" data-where style="margin-top:8px"></p>
     <div data-cal style="margin-top:14px"></div><div data-times class="chips" style="margin-top:12px"></div>
     <p class="note" style="margin-top:10px">${KST_NOTE} 한 칸은 ${opt.durationMin}분이에요.</p>

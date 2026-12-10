@@ -19,7 +19,7 @@ const STUDENT_MENU = [
 ];
 const TEACHER_MENU = [
   ["/pro", "주문 관리", ["=/pro", "/pro/requests", "/orders", "/submissions"]],
-  ["/pro/lessons", "레슨 일정", ["/pro/lessons"]],
+  ["/pro/lessons", "레슨 일정", ["/pro/lessons", "/lessons"]],
   ["/pro/services", "상품 관리", ["/pro/services", "/pro/notes"]],
   ["/pro/settle", "정산", ["/pro/settle"]],
   ["/pro/profile", "마이페이지", ["/pro/profile"]],
@@ -36,7 +36,7 @@ setTimeout(() => {
   drawHeader();
 }, 3000);
 function drawHeader() {
-  const teacherMode = current.startsWith("/pro") || (teacherCtx && isTeacher() && SHARED.test(current));
+  const teacherMode = current.startsWith("/pro") || (teacherCtx && isTeacher() && (SHARED.test(current) || current === "/lessons"));
   const menu = teacherMode ? TEACHER_MENU : STUDENT_MENU;
   const on = (prefixes) => prefixes.some((p) => (p === "/" ? current === "/" : p.startsWith("=") ? current === p.slice(1) : current === p || current.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
@@ -69,10 +69,15 @@ const router = createRouter(routes, document.getElementById("app"), {
   },
   after: (_route, ctx) => {
     current = ctx.path;
-    if (current.startsWith("/pro")) teacherCtx = true;
+    if (current.startsWith("/pro") || (current === "/lessons" && new URLSearchParams(location.search).get("as") === "expert")) teacherCtx = true;
     else if (!SHARED.test(current)) teacherCtx = false;
     drawHeader();
   },
+});
+// 주문 · 코멘트 화면은 링크(알림 · 공유)로 바로 들어와도 내 역할(선생님 · 수강생)에 맞는 메뉴를 보여 준다
+window.addEventListener("lessonlink:role", (e) => {
+  teacherCtx = e.detail === "expert";
+  drawHeader();
 });
 
 // 푸터 사업자 정보 — 값은 js/config.js의 business에서. 빈 칸은 빼고 보여 준다

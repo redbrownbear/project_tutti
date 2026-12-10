@@ -80,6 +80,8 @@ export type OrderDetail = Order & {
   lesson: LessonBooking | null;
   /** 평점 · 한줄평. 수강생에게는 피드백이 도착한 뒤에만 보인다 */
   feedback: OrderFeedback | null;
+  /** 평점 범위 · 단위(정책값 feedback_rating). 없으면 평점을 받지 않는다 */
+  ratingRule: { max: number; step: number } | null;
   review: Review | null;
   /** 추가 질문(코멘트 도착 뒤 한 번) */
   question: OrderQuestion | null;
@@ -316,6 +318,7 @@ export async function getOrderFor(db: SqlExecutor, userId: string, id: string): 
     ...order,
     myRole: isBuyer ? 'buyer' : 'expert',
     feedback: isBuyer && !order.deliveredAt ? null : await readFeedback(db, id),
+    ratingRule: (await getSetting<{ max: number; step: number }>(db, 'feedback_rating')) ?? null,
     lesson: await readLessonBooking(db, id),
     review: await getOrderReview(db, id),
     question: await getOrderQuestion(db, id),
@@ -333,6 +336,9 @@ export async function getOrderFor(db: SqlExecutor, userId: string, id: string): 
 }
 
 /** 내 주문(구매자로 또는 전문가로). 최신 먼저, 커서로 넘긴다. */
+/** 목록 한 줄: 레슨이면 레슨 시각 · 방식 · 수강생 이름을 덧붙인다 */
+export type OrderListItem = Order & { lessonSummary?: { startsAt: string; mode: 'offline' | 'online'; buyerName: string | null } };
+
 export async function listOrdersFor(
   db: SqlExecutor,
   userId: string,
@@ -343,7 +349,7 @@ export async function listOrdersFor(
     limit: number;
     cursor?: { createdAt: string; id: string } | undefined;
   },
-): Promise<{ orders: Order[]; nextCursor: { createdAt: string; id: string } | null }> {
+): Promise<{ orders: OrderListItem[]; nextCursor: { createdAt: string; id: string } | null }> {
   const params: unknown[] = [userId, opts.limit + 1];
   const where = [opts.role === 'buyer' ? 'buyer_id = $1' : 'expert_id = $1'];
   if (opts.status) {
@@ -362,7 +368,22 @@ export async function listOrdersFor(
     `${SELECT} where ${where.join(' and ')} order by created_at desc, id desc limit $2`,
     params,
   );
-  const page = rows.slice(0, opts.limit).map(toOrder);
+  const page: OrderListItem[] = rows.slice(0, opts.limit).map(toOrder);
+  // 목록에서 레슨은 신청일보다 레슨 시각 · 방식 · 상대 이름이 중요하다
+  const lessonIds = page.filter((o) => o.service.kind === 'lesson').map((o) => o.id);
+  if (lessonIds.length) {
+    const info = await db.query<{ order_id: string; starts_at: string; mode: 'offline' | 'online'; buyer_name: string | null }>(
+      `select b.order_id, b.starts_at::text, b.mode, u.display_name as buyer_name
+         from lesson_bookings b join orders o on o.id = b.order_id join users u on u.id = o.buyer_id
+        where b.order_id = any($1::uuid[])`,
+      [lessonIds],
+    );
+    const by = new Map(info.rows.map((r) => [r.order_id, r]));
+    for (const o of page) {
+      const r = by.get(o.id);
+      if (r) o.lessonSummary = { startsAt: r.starts_at, mode: r.mode, buyerName: r.buyer_name };
+    }
+  }
   const last = page[page.length - 1];
   return {
     orders: page,
@@ -550,7 +571,7 @@ export async function finishReview(db: Db, expertId: string, id: string): Promis
         [id],
       )
     ).rows[0]!.n;
-    if (count === 0) throw new ApiError(409, 'review.no_comments', '피드백을 하나 이상 남긴 뒤 완료할 수 있어요.');
+    if (count === 0) throw new ApiError(409, 'review.no_comments', '코멘트를 하나 이상 남긴 뒤 보낼 수 있어요.');
     await transitionOrder(tx, id, 'feedback_completed', { actor: 'expert', userId: expertId });
   });
   return (await getOrderFor(db, expertId, id))!;

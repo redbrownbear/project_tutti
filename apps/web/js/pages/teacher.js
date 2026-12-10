@@ -82,7 +82,7 @@ export async function teacherPage(el, { params }) {
     if (!b) return;
     if (!session.user) return void go(`/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
     const s = lessonSvcs.find((x) => x.id === b.dataset.book);
-    const v = await bookingDialog(params.id, s);
+    const v = await bookingDialog(params.id, s, b.dataset.mode);
     if (!v) return;
     busy(b, async () => {
       const { order } = await api.createLessonOrder(s.id, v);
@@ -248,6 +248,12 @@ function renderGuide(box, t, services) {
     }
     // 레슨 예약은 오른쪽 레슨 칸의 예약 버튼과 같은 흐름을 쓴다
     const g = e.target.closest("[data-guide-book]");
-    if (g) document.querySelector(`[data-book="${g.dataset.guideBook}"]`)?.click();
+    if (!g) return;
+    const btn = document.querySelector(`[data-book="${g.dataset.guideBook}"]`);
+    if (!btn) return;
+    // 안내에서 고른 방식(대면 · 온라인)으로 예약 창을 연다
+    btn.dataset.mode = g.dataset.mode ?? "";
+    btn.click();
+    delete btn.dataset.mode;
   });
 }

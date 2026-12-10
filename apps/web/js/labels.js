@@ -17,8 +17,10 @@ export const ORDER_STATUS = {
   refunded: ["환불 완료", "환불 완료", "m"],
 };
 
-export function statusChip(status, role = "buyer") {
+export function statusChip(status, role = "buyer", kind = "crit") {
   const s = ORDER_STATUS[status] ?? [status, status, "m"];
+  // 레슨은 '확정'이 아니라 '레슨 완료'로 끝난다
+  if (kind === "lesson" && status === "completed") return `<span class="st ${s[2]}">레슨 완료</span>`;
   return `<span class="st ${s[2]}">${role === "expert" ? s[1] : s[0]}</span>`;
 }
 

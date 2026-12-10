@@ -7,6 +7,9 @@ import { busy, confirmDialog, dateText, html, msText, raw, state, toast, view } 
 import { uploadOne } from "../upload.js";
 import { mountYoutube } from "../youtube.js";
 
+/** 선생님이 코멘트를 쓸 수 있는 때: 작성 중, 또는 보낸 뒤 학생 보완 요청에 답하는 동안 */
+const writable = (o) => o.myRole === "expert" && (o.status === "in_review" || (o.status === "feedback_completed" && o.fixRequestOpen));
+
 export async function viewerPage(el, { params }) {
   const data = await view(
     el,
@@ -15,9 +18,9 @@ export async function viewerPage(el, { params }) {
       const [{ comments }, { order }] = await Promise.all([api.comments(s.id), api.order(s.orderId)]);
       return { s, comments, order };
     },
-    ({ s }) => {
-      const expert = s.order.myRole === "expert";
-      const canWrite = expert && s.order.status === "in_review";
+    ({ s, order }) => {
+      const expert = order.myRole === "expert";
+      const canWrite = writable(order);
       return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="/orders/${s.orderId}">주문 상세</a>
         <div class="eyebrow">${expert ? "Write Comments" : "Comments"}</div><h1>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</h1>
         ${s.note ? html`<p>수강생이 남긴 말: “${s.note}”</p>` : ""}
@@ -31,15 +34,17 @@ export async function viewerPage(el, { params }) {
           <div class="pn"><h3>코멘트 <small id="cnt"></small></h3><div id="list"></div></div>
           ${canWrite ? html`<div class="pn"><h3>코멘트 남기기</h3>
             <textarea class="inp" id="body" maxlength="5000" placeholder="${s.media.fileType === "image" ? "이미지를 누르면 그 자리에 남겨요" : "재생 중인 시간에 남겨요"}"></textarea>
-            <div class="row" style="margin-top:10px">${s.media.fileType === "audio" || s.media.fileType === "video" ? html`<button type="button" class="b sm dk" data-add="time">지금 시간에 남기기</button>` : ""}<button type="button" class="b sm" data-add="general">전체 코멘트로 남기기</button></div>
-            <p class="note" style="margin-top:8px">음성 코멘트 녹음은 앱에서 할 수 있게 준비 중이에요.</p></div>` : ""}
+            <div class="row" style="margin-top:10px">${s.media.fileType === "audio" || s.media.fileType === "video" ? html`<input class="inp" id="at" placeholder="0:00" inputmode="numeric" aria-label="코멘트 시간(분:초)" style="width:76px"><button type="button" class="b sm dk" data-add="time">이 시간에 남기기</button>` : ""}<button type="button" class="b sm" data-add="general">전체 코멘트로 남기기</button></div>
+            ${s.media.fileType === "audio" || s.media.fileType === "video" ? html`<p class="note" style="margin-top:8px">시간 칸을 비우면 재생 중인 시간에 남겨요.</p>` : ""}
+            ${order.fixRequestOpen ? html`<p class="note" style="margin-top:8px">학생이 보완을 요청했어요. 코멘트를 고친 뒤 주문 화면에서 '고쳐서 다시 보내기'를 눌러 주세요.</p>` : ""}</div>` : ""}
         </aside></div></div>`;
     },
   );
   if (!data) return;
   const { s } = data;
   let comments = data.comments ?? [];
-  const canWrite = s.order.myRole === "expert" && s.order.status === "in_review";
+  const canWrite = writable(data.order);
+  window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: data.order.myRole }));
   // 수강생은 코멘트가 도착하기 전에는 필기 · 평점을 받지 못한다(서버가 주지 않음) — '없어요' 대신 기다리는 안내
   const waiting = s.order.myRole !== "expert" && !["feedback_completed", "completed"].includes(s.order.status);
   const playerEl = el.querySelector("#player");
@@ -52,10 +57,11 @@ export async function viewerPage(el, { params }) {
   async function drawPages() {
     const pages = comments.filter((c) => c.attachment && c.pageNo).sort((a, b) => a.pageNo - b.pageNo);
     const urls = await Promise.all(pages.map((c) => api.mediaAccess(c.attachment.mediaId).then((a) => a.url).catch(() => null)));
-    const RATINGS = Array.from({ length: 21 }, (_, i) => i / 2);
+    const rule = data.order.ratingRule ?? { max: 10, step: 0.5 };
+    const RATINGS = Array.from({ length: Math.round(rule.max / rule.step) + 1 }, (_, i) => +(i * rule.step).toFixed(2));
     pagesEl.innerHTML = String(html`
       ${feedback?.rating != null || feedback?.headline
-        ? html`<div class="kv" style="margin-bottom:14px">${feedback.rating != null ? html`<div style="font-family:var(--wm);font-size:34px">${feedback.rating}<small class="note" style="font-size:14px"> / 10</small></div>` : ""}${feedback.headline ? html`<p class="quote">“${feedback.headline}”</p>` : ""}</div>`
+        ? html`<div class="kv" style="margin-bottom:14px">${feedback.rating != null ? html`<div style="font-family:var(--wm);font-size:34px">${feedback.rating}<small class="note" style="font-size:14px"> / ${rule.max}</small></div>` : ""}${feedback.headline ? html`<p class="quote">“${feedback.headline}”</p>` : ""}</div>`
         : canWrite || waiting ? "" : html`<p class="note" style="margin-bottom:10px">평점 · 한줄평은 남기지 않았어요.</p>`}
       ${canWrite
         ? html`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:14px"><select class="inp" id="rt" style="width:auto"><option value="">평점 없음</option>${RATINGS.map((r) => html`<option value="${r}" ${feedback?.rating === r ? raw("selected") : ""}>${r}</option>`)}</select>
@@ -156,12 +162,21 @@ export async function viewerPage(el, { params }) {
       return;
     }
     const input = { targetType: type, body };
-    if (type === "time") input.atMs = Math.round((media?.currentTime ?? 0) * 1000);
+    if (type === "time") {
+      // 시간 칸(분:초)을 적었으면 그 시간, 아니면 재생 중인 시간. 재생기가 없으면 시간을 꼭 적어야 한다
+      const typed = el.querySelector("#at")?.value.trim();
+      const m = typed ? /^(?:(\d+):)?(\d{1,2}):(\d{2})$|^(\d+)$/.exec(typed) : null;
+      if (typed && !m) return void toast("시간은 1:10 처럼 분:초로 적어 주세요.");
+      if (m) input.atMs = (m[4] != null ? Number(m[4]) : (Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]))) * 1000;
+      else if (media) input.atMs = Math.round(media.currentTime * 1000);
+      else return void toast("재생기를 열 수 없어 시간을 적어 주세요 (예: 1:10).");
+    }
     if (type === "position") Object.assign(input, pos);
     await busy(btn, async () => {
       const { comment } = await api.addComment(s.id, input);
       comments = comments.concat(comment);
       el.querySelector("#body").value = "";
+      if (el.querySelector("#at")) el.querySelector("#at").value = "";
       drawComments();
     });
   }
