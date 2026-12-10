@@ -13,6 +13,8 @@ const TABS = [
 ];
 const CHIP = { pending: "a", on_sale: "g", rejected: "r", suspended: "k", paused: "", draft: "" };
 const NAME = Object.fromEntries(TABS);
+const KIND = { annotated: "코멘트 악보", arrangement: "편곡", composition: "작곡" };
+const BASIS = { own_work: "직접 만든 곡", licensed_or_expired: "허락받았거나 저작권이 끝난 곡" };
 
 export async function notesPage(el, { query }) {
   const tab = NAME[query.status] ? query.status : "pending";
@@ -28,8 +30,8 @@ export async function notesPage(el, { query }) {
       rows = notes;
       return notes.length
         ? html`<div class="bar"><span class="cnt">${notes.length}개</span></div><div class="tw"><table class="t"><colgroup><col><col style="width:16%"><col style="width:12%"><col style="width:10%"><col style="width:9%"><col style="width:12%"></colgroup>
-            <thead><tr><th>제목 · 작곡가</th><th>선생님</th><th>분야</th><th>가격</th><th>쪽</th><th>등록일</th></tr></thead>
-            <tbody>${notes.map((n) => html`<tr data-id="${n.id}"><td><b>${n.title}</b>${n.composer ? ` · ${n.composer}` : ""}</td><td>${n.expertDisplayName ?? "-"}</td><td>${n.category?.name ?? ""}</td><td>${won(n.priceKrw)}</td><td>${n.pageCount}</td><td>${dateText(n.createdAt)}</td></tr>`)}</tbody></table></div>`
+            <thead><tr><th>종류 · 제목 · 작곡가</th><th>선생님</th><th>분야</th><th>가격</th><th>쪽</th><th>등록일</th></tr></thead>
+            <tbody>${notes.map((n) => html`<tr data-id="${n.id}"><td><span class="chip">${KIND[n.kind] ?? "코멘트 악보"}</span> <b>${n.title}</b>${n.composer ? ` · ${n.composer}` : ""}</td><td>${n.expertDisplayName ?? "-"}</td><td>${n.category?.name ?? ""}</td><td>${won(n.priceKrw)}</td><td>${n.pageCount}</td><td>${dateText(n.createdAt)}</td></tr>`)}</tbody></table></div>`
         : state.empty(`${NAME[tab]} 노트가 없어요`);
     });
   await draw();
@@ -44,10 +46,10 @@ function openPanel(n, redraw) {
   const p = panelEl();
   p.innerHTML = String(html`<div class="ph"><div><small>코멘트 노트 · ${NAME[n.status] ?? n.status}</small><h2>${n.title}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
     <div class="pb">
-      <div class="sec"><h4>노트</h4><dl class="kv"><dt>선생님</dt><dd>${n.expertDisplayName ?? "-"}</dd><dt>작곡가</dt><dd>${n.composer || "-"}</dd>
+      <div class="sec"><h4>노트</h4><dl class="kv"><dt>종류</dt><dd>${KIND[n.kind] ?? "코멘트 악보"}</dd><dt>선생님</dt><dd>${n.expertDisplayName ?? "-"}</dd><dt>작곡가</dt><dd>${n.composer || "-"}</dd>
         <dt>분야</dt><dd>${n.category?.name ?? "-"}</dd><dt>가격</dt><dd>${won(n.priceKrw)}</dd>
         <dt>맛보기 쪽</dt><dd>${n.previewPages?.length ? n.previewPages.join(", ") : "없음"}</dd>
-        <dt>저작권 확인</dt><dd>${n.copyrightConfirmed ? "선생님이 확인함" : "확인 안 함"}</dd><dt>등록일</dt><dd>${dateText(n.createdAt, true)}</dd></dl></div>
+        <dt>저작권 확인</dt><dd>${n.copyrightConfirmed ? `선생님이 확인함${n.copyrightBasis ? ` · ${BASIS[n.copyrightBasis]}` : ""}` : "확인 안 함"}</dd><dt>등록일</dt><dd>${dateText(n.createdAt, true)}</dd></dl></div>
       ${n.description ? html`<div class="sec"><h4>소개</h4><div class="note">${n.description}</div></div>` : ""}
       ${n.reviewNote ? html`<div class="sec"><h4>검수 메모</h4><div class="note">${n.reviewNote}</div></div>` : ""}
       <div class="sec"><h4>필기 쪽</h4><div id="pages"></div></div>
