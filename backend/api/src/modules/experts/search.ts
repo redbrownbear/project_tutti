@@ -305,7 +305,7 @@ export const GUIDE_POLICY_KEYS = [
 
 export type ExpertDetail = ExpertCard & {
   /** 취미 카드(취미 태그가 있을 때만): 가격은 서버 계산, 후기 말은 리뷰 태그 상위 3개 */
-  hobby: { fromPriceKrw: number | null; reviewWords: string[] } | null;
+  hobby: { fromPriceKrw: number | null; reviewWords: string[]; priceByService: Record<string, number> } | null;
   policies: Record<string, unknown>;
 };
 
@@ -318,14 +318,17 @@ export async function getPublicExpertDetail(db: SqlExecutor, id: string): Promis
   let hobby: ExpertDetail['hobby'] = null;
   if (card.lessonGoals.includes('hobby')) {
     const policy = await hobbyPricePolicy(db);
-    const prices = (
-      await db.query<{ price_krw: string }>(
-        `select price_krw::text from expert_services where expert_id = $1 and status = 'active' and kind = 'crit'`,
+    const priceByService: Record<string, number> = {};
+    for (const s of (
+      await db.query<{ id: string; price_krw: string }>(
+        `select id, price_krw::text from expert_services where expert_id = $1 and status = 'active' and kind = 'crit'`,
         [id],
       )
-    ).rows
-      .map((s) => hobbyPriceFor(Number(s.price_krw), row.hobby_price_krw, policy))
-      .filter((x): x is number => x !== null);
+    ).rows) {
+      const price = hobbyPriceFor(Number(s.price_krw), row.hobby_price_krw, policy);
+      if (price !== null) priceByService[s.id] = price;
+    }
+    const prices = Object.values(priceByService);
     const words = (
       await db.query<{ tag: string }>(
         `select t as tag from reviews r cross join unnest(r.tags) t
@@ -333,7 +336,7 @@ export async function getPublicExpertDetail(db: SqlExecutor, id: string): Promis
         [id],
       )
     ).rows.map((r) => r.tag);
-    hobby = { fromPriceKrw: prices.length ? Math.min(...prices) : null, reviewWords: words };
+    hobby = { fromPriceKrw: prices.length ? Math.min(...prices) : null, reviewWords: words, priceByService };
   }
   const settings = (
     await db.query<{ key: string; value: unknown }>('select key, value from app_settings where key = any($1)', [[...GUIDE_POLICY_KEYS]])
