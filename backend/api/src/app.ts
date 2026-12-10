@@ -16,6 +16,7 @@ import { registerNoteRoutes } from './modules/notes/routes.js';
 import { registerOpsRoutes } from './modules/ops/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
 import { registerLessonRoutes } from './modules/lessons/routes.js';
+import { registerLessonMaterialRoutes } from './modules/lessons/materialRoutes.js';
 import { registerPaymentRoutes } from './modules/payments/routes.js';
 import { registerSettlementRoutes } from './modules/settlements/routes.js';
 import { registerPayoutRoutes } from './modules/payouts/routes.js';
@@ -69,6 +70,7 @@ export function createApp(deps: AppDeps) {
   registerPublicExpertRoutes(app, deps);
   registerOrderRoutes(app, deps);
   registerLessonRoutes(app, deps);
+  registerLessonMaterialRoutes(app, deps);
   registerPaymentRoutes(app, deps);
   registerSubmissionRoutes(app, deps);
   registerCommentRoutes(app, deps);

@@ -8,7 +8,7 @@ export const FILE_TYPES = ['audio', 'video', 'image', 'document', 'other'] as co
 export type FileType = (typeof FILE_TYPES)[number];
 
 /** 지금 받는 파일 용도. 증빙 · 프로필 사진은 그 화면을 만들 때 더한다. */
-export const UPLOAD_PURPOSES = ['submission', 'voice_feedback', 'feedback_page', 'note_page', 'verification'] as const;
+export const UPLOAD_PURPOSES = ['submission', 'voice_feedback', 'feedback_page', 'note_page', 'verification', 'lesson_material'] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
 /** 파일 유형별 상한(app_settings `upload_limits`). 값은 정책이 정해지면 운영 설정으로 넣는다(기획서 19장 9번). */
@@ -291,6 +291,9 @@ export async function mediaAccess(
                            where m.id in (c.voice_file_id, c.attachment_file_id) and c.deleted_at is null
                              -- 수강생은 피드백이 도착한 뒤에만(작성 중인 임시 저장은 선생님만)
                              and (o.expert_id = $2 or (o.buyer_id = $2 and o.delivered_at is not null)))
+               -- 레슨 미리 볼 자료: 그 예약의 수강생 · 선생님
+               or exists (select 1 from lesson_materials l join orders o on o.id = l.order_id
+                           where l.media_file_id = m.id and $2 in (o.buyer_id, o.expert_id))
                -- 추가 질문 답변 이미지: 그 주문의 수강생
                or exists (select 1 from order_questions q join orders o on o.id = q.order_id
                            where q.answer_file_id = m.id and o.buyer_id = $2)
