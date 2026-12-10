@@ -69,11 +69,21 @@ function openPanel(x, redraw) {
   p.classList.add("on");
   view(
     p.querySelector("#pdocs"),
-    async () => (await Promise.all(["pending", "verified", "rejected"].map((st) => api.expertDocuments(st, x.id)))).flatMap((r) => r.documents),
-    (docs) =>
-      docs.length
-        ? html`${docs.map((d) => html`<div class="note" style="margin-bottom:4px"><span class="chip ${d.status === "verified" ? "g" : d.status === "rejected" ? "r" : "a"}">${{ pending: "확인 대기", verified: "확인함", rejected: "반려" }[d.status]}</span> ${d.title} <button type="button" class="btn" data-file="${d.id}">보기</button></div>`)}`
-        : html`<div class="note">올린 서류가 없어요.</div>`,
+    async () => {
+      const [docs, vids] = await Promise.all([
+        Promise.all(["pending", "verified", "rejected"].map((st) => api.expertDocuments(st, x.id))).then((rs) => rs.flatMap((r) => r.documents)),
+        api.expertVideos(x.id).then((r) => r.media ?? []),
+      ]);
+      return { docs, vids };
+    },
+    ({ docs, vids }) => {
+      const chip = (st) => html`<span class="chip ${["verified", "approved"].includes(st) ? "g" : st === "rejected" ? "r" : "a"}">${{ pending: "확인 대기", verified: "확인함", approved: "승인", rejected: "반려" }[st] ?? st}</span>`;
+      return docs.length || vids.length
+        ? html`${docs.map((d) => html`<div class="note" style="margin-bottom:4px">${chip(d.status)} ${d.title} <button type="button" class="btn" data-file="${d.id}">보기</button></div>`)}
+            ${vids.map((v) => html`<div class="note" style="margin-bottom:4px">${chip(v.status)} 영상 · ${v.title || "제목 없음"} <a class="btn" href="${v.url}" target="_blank" rel="noopener">열기</a></div>`)}
+            ${vids.some((v) => v.status === "pending") ? html`<div class="note">영상 승인 · 반려는 '경력 서류 · 영상' 메뉴에서 해요.</div>` : ""}`
+        : html`<div class="note">올린 서류 · 영상이 없어요.</div>`;
+    },
   );
   p.querySelector("#pdocs").onclick = (e) => {
     const b = e.target.closest("[data-file]");

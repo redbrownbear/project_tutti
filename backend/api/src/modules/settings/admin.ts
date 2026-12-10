@@ -9,8 +9,8 @@ import { BadRequest, fail, readBody } from '../../lib/http.js';
 const pos = z.number().positive().max(100000);
 const posInt = z.number().int().positive().max(100000);
 export const POLICY_KEYS = {
-  order_feedback_deadline_hours: { label: '크리틱 피드백 마감(시간, 접수부터)', schema: pos },
-  order_auto_confirm_days: { label: '크리틱 자동 확정(도착 후 일)', schema: pos },
+  order_feedback_deadline_hours: { label: '코멘트 작성 마감(시간, 접수부터)', schema: pos },
+  order_auto_confirm_days: { label: '코멘트 자동 확정(도착 후 일)', schema: pos },
   order_followup_days: { label: '추가 질문 기한(코멘트 도착 후 일)', schema: posInt },
   comment_fix_request_days: { label: '코멘트 보완 요청 기간(도착 후 일)', schema: posInt },
   comment_fix_reply_days: { label: '코멘트 보완 요청 선생님 답 기한(일)', schema: pos },
@@ -98,6 +98,8 @@ export function registerAdminSettingRoutes(app: App, deps: AppDeps) {
     }
     await deps.db.transaction(async (tx) => {
       const before = (await tx.query<{ value: unknown }>('select value from app_settings where key = $1', [key])).rows[0];
+      // 값이 그대로면 아무것도 바꾸지 않고 기록도 남기지 않는다
+      if (JSON.stringify(before?.value ?? null) === JSON.stringify(stored)) return;
       if (stored === null) await tx.query('delete from app_settings where key = $1', [key]);
       else
         await tx.query(

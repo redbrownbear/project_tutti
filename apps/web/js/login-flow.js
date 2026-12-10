@@ -2,7 +2,8 @@
 import { api } from "./api.js";
 import { onAuthChange, signInWithCustomToken } from "./shared/api/auth.js";
 import { buildAuthorizeUrl, readCallback } from "./shared/api/oauth.js";
-import { confirmDialog } from "./shared/ui.js";
+import { refreshMe, session } from "./session.js";
+import { confirmDialog, toast } from "./shared/ui.js";
 
 const NAMES = { kakao: "카카오", naver: "네이버", google: "구글" };
 // 탈퇴한 뒤 처음 로그인할 때 회사 쪽 계정 선택 · 동의를 다시 묻게 하는 표시(로그인에 성공하면 지운다)
@@ -115,33 +116,33 @@ export async function showJoinNotice(joined, { withdraw, logout, toast }) {
  */
 export async function askAge(toast) {
   const year = Number(new Intl.DateTimeFormat("en", { timeZone: "Asia/Seoul", year: "numeric" }).format(new Date()));
-  for (;;) {
-    const v = await confirmDialog({
-      title: "가입 정보",
-      body: "학생 · 선생님 같은 입구예요. 만 14세 미만은 보호자 동의가 필요해요.",
-      fields: [
-        { key: "year", label: "태어난 해", type: "number", required: true, placeholder: `예: ${year - 20}` },
-        { key: "guardian", label: "법정대리인 동의", type: "checkbox", text: "만 14세 미만이면 법정대리인(보호자)이 가입에 동의했어요" },
-      ],
-      ok: "확인",
-      cancel: "나중에",
-    });
-    if (!v) return;
-    if (!Number.isInteger(v.year) || v.year < 1900 || v.year > year) {
-      toast("태어난 해를 확인해 주세요");
-      continue;
-    }
-    const minor = year - v.year <= 14;
-    if (minor && !v.guardian) {
-      toast("만 14세 미만은 법정대리인 동의에 체크해 주세요");
-      continue;
-    }
-    try {
-      await api.confirmAge(v.year, minor);
-      toast("가입 정보를 저장했어요");
-      return;
-    } catch (err) {
-      toast(err?.message ?? "저장하지 못했어요");
-    }
-  }
+  const v = await confirmDialog({
+    title: "가입 정보",
+    body: "태어난 해를 알려 주세요. 만 14세 미만은 법정대리인(보호자) 동의가 필요해요.",
+    fields: [
+      { key: "year", label: "태어난 해", type: "number", required: true, placeholder: `예: ${year - 20}` },
+      { key: "guardian", label: "법정대리인 동의", type: "checkbox", text: "만 14세 미만이면 법정대리인(보호자)이 가입에 동의했어요" },
+    ],
+    ok: "확인",
+    cancel: "나중에",
+    // 창 안에서 확인 · 저장해서, 틀려도 적은 값이 남는다
+    validate: async (x) => {
+      if (!Number.isInteger(x.year) || x.year < 1900 || x.year > year) return "태어난 해를 확인해 주세요.";
+      const minor = year - x.year <= 14;
+      if (minor && !x.guardian) return "만 14세 미만은 법정대리인 동의에 체크해 주세요.";
+      await api.confirmAge(x.year, minor);
+      return null;
+    },
+  });
+  if (v) toast("가입 정보를 저장했어요");
+}
+
+/** 신청 전에 가입 정보(태어난 해 · 미성년 동의)를 아직 안 받았으면 다시 묻는다. 받았으면 true */
+export async function ensureAge() {
+  if (!session.me || session.me.ageConfirmedAt) return true;
+  await askAge(toast);
+  await refreshMe();
+  if (session.me?.ageConfirmedAt) return true;
+  toast("신청하려면 가입 정보(태어난 해)를 먼저 알려 주세요");
+  return false;
 }

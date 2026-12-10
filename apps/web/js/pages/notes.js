@@ -170,6 +170,10 @@ export async function proNotePage(el, { params }) {
     }
     reload();
   });
+  const noteForm = () => ({
+    previewPages: [...new Set(el.querySelector("#pv").value.split(",").map((x) => Number(x.trim())).filter((x) => Number.isInteger(x) && x > 0))],
+    copyrightConfirmed: el.querySelector("#cr").checked,
+  });
   el.firstElementChild.addEventListener("click", (e) => {
     const del = e.target.closest("[data-del]");
     if (del)
@@ -180,14 +184,15 @@ export async function proNotePage(el, { params }) {
     const st = e.target.closest("[data-step]");
     if (st)
       busy(st, async () => {
+        // 검수 요청 전에 화면의 미리보기 쪽 · 저작권 확인을 먼저 저장한다(저장을 따로 안 눌렀어도)
+        if (st.dataset.step === "submit" && el.querySelector("#cr")) await api.updateNote(n.id, noteForm());
         await api.noteStep(n.id, st.dataset.step);
         toast({ submit: "검수를 요청했어요", pause: "판매를 멈췄어요", resume: "다시 판매해요" }[st.dataset.step]);
         reload();
       });
     if (e.target.closest("#save"))
       busy(e.target.closest("#save"), async () => {
-        const previewPages = [...new Set(el.querySelector("#pv").value.split(",").map((x) => Number(x.trim())).filter((x) => Number.isInteger(x) && x > 0))];
-        await api.updateNote(n.id, { previewPages, copyrightConfirmed: el.querySelector("#cr").checked });
+        await api.updateNote(n.id, noteForm());
         toast("저장했어요");
         reload();
       });

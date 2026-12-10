@@ -140,10 +140,13 @@ export function registerAdminCredentialRoutes(app: App, deps: AppDeps) {
 
   app.get('/admin/expert-media', async (c) => {
     const status = pickStatus(c.req.query('status'), ['pending', 'approved', 'rejected'] as const, 'pending');
+    // expertId를 주면 그 선생님의 영상 전부(심사 패널에서 서류와 함께 본다)
+    const expertId = c.req.query('expertId');
+    if (expertId !== undefined && !UUID.test(expertId)) throw new BadRequest('expertId가 올바르지 않아요.');
     const { rows } = await deps.db.query<Parameters<typeof toMedia>[0] & { expert_id: string; expert_name: string | null }>(
       `select ${MEDIA_COLS}, v.expert_id, u.display_name as expert_name from expert_media v join users u on u.id = v.expert_id
-        where v.status = $1 order by v.created_at ${status === 'pending' ? 'asc' : 'desc'} limit 200`,
-      [status],
+        where ${expertId ? 'v.expert_id = $1' : 'v.status = $1'} order by v.created_at ${status === 'pending' || expertId ? 'asc' : 'desc'} limit 200`,
+      [expertId ?? status],
     );
     return c.json({ media: rows.map((r) => ({ ...toMedia(r), expertId: r.expert_id, expertName: r.expert_name })) });
   });

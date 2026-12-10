@@ -29,7 +29,7 @@ export async function submitPage(el, { params }) {
       return html`<div class="wrap"><div class="pgh"><a class="back" href="/orders/${o.id}">주문 상세</a><div class="eyebrow">Upload</div>
         <h1>${MEDIA_TYPE[o.service?.mediaType] ?? "자료"}을(를) 올려 주세요</h1>
         <p>${o.service?.title ?? ""} · ${o.service?.expertDisplayName ?? ""} 선생님. 올린 파일은 신청한 선생님만 볼 수 있어요.</p>
-        ${video || o.service?.mediaType === "audio" ? html`<p class="note" style="margin-top:8px"><b>한 영상에는 한 곡만</b> 담아 주세요. 다른 곡이 섞여 있으면 선생님이 수정 요청을 보낼 수 있어요.</p>` : ""}</div>
+        ${video || o.service?.mediaType === "audio" ? html`<p class="note" style="margin-top:8px"><b>${video ? "한 영상" : "한 녹음"}에는 한 곡만</b> 담아 주세요. 다른 곡이 섞여 있으면 선생님이 보완을 요청할 수 있어요.</p>` : ""}</div>
         <div class="cols"><div>
           <div id="pendingBox"></div>
           <div class="pn" id="srcPanel"><h3><i>1</i>${video ? "영상" : "파일"}</h3>

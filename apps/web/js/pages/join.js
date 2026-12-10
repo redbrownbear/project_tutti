@@ -103,8 +103,15 @@ export async function joinPage(el) {
   );
   el.querySelector("#submit")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
+      const first = !profile;
       await save();
-      await api.submitExpertProfile();
+      try {
+        await api.submitExpertProfile();
+      } catch (err) {
+        // 처음 저장은 됐으니(서류 · 영상 칸이 열림) 화면을 다시 그리고, 무엇이 빠졌는지는 오류 안내로 알린다
+        if (first) joinPage(el);
+        throw err;
+      }
       await refreshMe();
       toast("심사를 신청했어요");
       joinPage(el);

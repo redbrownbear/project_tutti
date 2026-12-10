@@ -9,6 +9,7 @@ import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 import { go } from "../router.js";
 import { bookingDialog } from "../lesson-ui.js";
+import { ensureAge } from "../login-flow.js";
 
 export async function teacherPage(el, { params }) {
   const data = await view(
@@ -82,6 +83,7 @@ export async function teacherPage(el, { params }) {
     if (!b) return;
     if (!session.user) return void go(`/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
     const s = lessonSvcs.find((x) => x.id === b.dataset.book);
+    if (!(await ensureAge())) return;
     const v = await bookingDialog(params.id, s, b.dataset.mode);
     if (!v) return;
     busy(b, async () => {

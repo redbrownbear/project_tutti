@@ -37,6 +37,42 @@ export function parseCursor(raw: string | undefined): Cursor | undefined {
   return cursor;
 }
 
+// 화면에 보일 칸 이름(영문 필드 이름이 그대로 보이지 않게). 없는 칸은 '입력값'
+const FIELD_LABELS: Record<string, string> = {
+  weeklyLimit: '주당 받는 신청 수',
+  priceKrw: '가격',
+  title: '제목',
+  displayName: '이름',
+  headline: '직함',
+  bio: '소개',
+  body: '내용',
+  reason: '사유',
+  message: '남길 말',
+  startsAt: '레슨 시간',
+  durationMin: '레슨 길이',
+  rating: '평점',
+  year: '태어난 해',
+  birthYear: '태어난 해',
+  email: '이메일',
+  phone: '전화번호',
+  url: '주소',
+  youtubeUrl: '유튜브 주소',
+  categoryIds: '분야',
+  note: '메모',
+};
+
+/** zod 오류 → 사용자에게 보일 한국어 한 줄. 스키마에 한국어 안내가 있으면 그대로 쓴다 */
+function issueText(issue: z.core.$ZodIssue | undefined): string {
+  if (!issue) return '입력값을 확인해 주세요.';
+  if (/[가-힣]/.test(issue.message)) return issue.message;
+  const key = [...issue.path].reverse().find((p): p is string => typeof p === 'string');
+  const label = key ? FIELD_LABELS[key] : undefined;
+  if (!label) return '입력값을 확인해 주세요.';
+  const c = label.charCodeAt(label.length - 1);
+  const josa = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 === 0 ? '를' : '을';
+  return `${label}${josa} 확인해 주세요.`;
+}
+
 /** JSON 본문을 읽고 스키마로 확인한다. 틀리면 400. */
 export async function readBody<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   let raw: unknown;
@@ -47,8 +83,7 @@ export async function readBody<T>(c: Context, schema: z.ZodType<T>): Promise<T> 
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new BadRequest(`입력값을 확인해 주세요${issue ? `: ${issue.path.join('.') || '본문'}` : ''}.`);
+    throw new BadRequest(issueText(parsed.error.issues[0]));
   }
   return parsed.data;
 }

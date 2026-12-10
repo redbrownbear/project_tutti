@@ -28,6 +28,7 @@ export const api = {
   verifyDocument: (id) => client.post(`/admin/expert-documents/${id}/verify`, {}),
   rejectDocument: (id, reason) => client.post(`/admin/expert-documents/${id}/reject`, { reason }),
   introVideos: (status = "pending") => client.get("/admin/expert-media", { query: { status } }),
+  expertVideos: (expertId) => client.get("/admin/expert-media", { query: { expertId } }),
   approveVideo: (id) => client.post(`/admin/expert-media/${id}/approve`, {}),
   rejectVideo: (id, reason) => client.post(`/admin/expert-media/${id}/reject`, { reason }),
 

@@ -60,22 +60,40 @@ export async function policiesPage(el) {
       : parts
         ? parts.map(([k, label]) => (LIST.has(k) ? { key: k, label, value: (s.value?.[k] ?? []).join(", ") } : { key: k, label, type: "number", value: s.value?.[k] ?? "" }))
         : [{ key: "v", label: s.label, type: "number", value: s.value ?? "" }];
-    const v = await confirmDialog({ title: s.label, body: "칸을 모두 비우고 저장하면 '정하지 않음'으로 돌아가요.", fields, ok: "저장" });
-    if (!v) return;
-    if (bool) v.v = v.v === "" ? null : v.v === "true";
-    for (const k of Object.keys(v)) {
-      if (!LIST.has(k)) continue;
-      const list = String(v[k] ?? "").split(/[,\s]+/).filter(Boolean).map(Number);
-      v[k] = list.length ? list : null;
-    }
-    const empty = Object.values(v).every((x) => x == null);
-    const value = empty ? null : parts ? Object.fromEntries(parts.map(([k]) => [k, v[k]])) : v.v;
-    if (!empty && (parts ? parts.some(([k]) => v[k] == null) : false)) return toast("모든 칸을 채워 주세요");
-    await busy(b, async () => {
-      await api.updatePolicy(s.key, value);
-      toast("저장했어요");
-      drawSettings();
+    // 창 안에서 값을 확인하고 저장한다(틀려도 적은 값이 남는다)
+    const toValue = (v) => {
+      if (bool) return { value: v.v === "" ? null : v.v === "true" };
+      const x = { ...v };
+      for (const k of Object.keys(x)) {
+        if (!LIST.has(k)) continue;
+        const list = String(x[k] ?? "").split(/[,\s]+/).filter(Boolean).map((t) => Number(t.replace(/원$/, "")));
+        if (list.some((n) => !Number.isFinite(n))) return { error: "숫자만 쉼표로 나눠 적어 주세요. 예: 20000, 30000" };
+        x[k] = list.length ? list : null;
+      }
+      const vals = Object.values(x);
+      if (vals.some((n) => typeof n === "number" && !Number.isFinite(n))) return { error: "숫자만 적어 주세요." };
+      const empty = vals.every((n) => n == null);
+      if (!empty && parts && parts.some(([k]) => x[k] == null)) return { error: "모든 칸을 채워 주세요. 모두 비우면 '정하지 않음'이 돼요." };
+      return { value: empty ? null : parts ? Object.fromEntries(parts.map(([k]) => [k, x[k]])) : x.v };
+    };
+    let saved = false;
+    const v = await confirmDialog({
+      title: s.label,
+      body: bool ? "켬 · 끔 · 정하지 않음 중에서 골라요." : "칸을 모두 비우고 저장하면 '정하지 않음'으로 돌아가요.",
+      fields,
+      ok: "저장",
+      validate: async (raw) => {
+        const r = toValue(raw);
+        if (r.error) return r.error;
+        if (JSON.stringify(r.value ?? null) === JSON.stringify(s.value ?? null)) return null; // 그대로면 저장하지 않음
+        await api.updatePolicy(s.key, r.value);
+        saved = true;
+        return null;
+      },
     });
+    if (!v || !saved) return;
+    toast("저장했어요");
+    drawSettings();
   };
 
   fEl.onclick = async (e) => {

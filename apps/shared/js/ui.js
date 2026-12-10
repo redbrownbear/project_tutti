@@ -132,7 +132,18 @@ export function toast(message) {
 }
 
 /** 확인 창. 확인을 누르면 true, 입력 칸이 있으면 그 값들을 돌려준다. 닫으면 null. */
-export function confirmDialog({ title, body = "", fields = [], ok = "확인", cancel = "닫기", danger = false }) {
+/** 받침에 맞는 목적격 조사(을/를). 한글이 아니면 '을(를)' */
+export function eulReul(word) {
+  const c = String(word).trim().slice(-1).charCodeAt(0);
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return `${word}을(를)`;
+  return `${word}${(c - 0xac00) % 28 ? "을" : "를"}`;
+}
+
+/**
+ * 확인 창. fields가 있으면 입력값 객체를, 없으면 true를, 닫으면 null을 돌려준다.
+ * validate(values)가 글자를 돌려주면(비동기도 됨) 창을 닫지 않고 그 안내를 보여 준다 — 입력한 값이 그대로 남는다.
+ */
+export function confirmDialog({ title, body = "", fields = [], ok = "확인", cancel = "닫기", danger = false, validate = null }) {
   return new Promise((resolve) => {
     const ov = document.createElement("div");
     ov.className = "dialog-ov";
@@ -158,9 +169,12 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", ca
       ov.remove();
       resolve(v);
     };
-    ov.addEventListener("click", (e) => {
+    ov.addEventListener("click", async (e) => {
       if (e.target === ov || e.target.closest("[data-x]")) close(null);
-      if (e.target.closest("[data-ok]")) {
+      const okBtn = e.target.closest("[data-ok]");
+      if (okBtn && !okBtn.disabled) {
+        const errEl = ov.querySelector("[data-err]");
+        errEl.textContent = "";
         const values = {};
         for (const f of fields) {
           const input = ov.querySelector(`[data-k="${f.key}"]`);
@@ -170,7 +184,7 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", ca
           }
           if (f.type === "checkbox") {
             if (f.required && !input.checked) {
-              ov.querySelector("[data-err]").textContent = `${f.label}에 체크해 주세요.`;
+              errEl.textContent = `${f.label}에 체크해 주세요.`;
               return;
             }
             values[f.key] = input.checked;
@@ -178,10 +192,24 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", ca
           }
           const v = input.value.trim();
           if (f.required && !v) {
-            ov.querySelector("[data-err]").textContent = `${f.label}을(를) 입력해 주세요.`;
+            errEl.textContent = `${eulReul(f.label)} ${f.type === "select" ? "골라" : "입력해"} 주세요.`;
             return;
           }
           values[f.key] = f.type === "number" ? (v === "" ? null : Number(v)) : v;
+        }
+        if (validate) {
+          okBtn.disabled = true;
+          let msg = null;
+          try {
+            msg = await validate(values);
+          } catch (err) {
+            msg = err?.message ?? "저장하지 못했어요.";
+          }
+          okBtn.disabled = false;
+          if (msg) {
+            errEl.textContent = msg;
+            return;
+          }
         }
         close(fields.length ? values : true);
       }

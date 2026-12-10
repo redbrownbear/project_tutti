@@ -11,6 +11,14 @@ const onTab = (el, base) =>
   });
 
 // ── 대시보드
+/** 기록 내용: { key: 값 } → "key: 값 · …", before/after 가 있으면 "이전 → 이후" */
+function detailText(d) {
+  if (!d || typeof d !== "object" || !Object.keys(d).length) return "";
+  const v = (x) => (x == null ? "없음" : typeof x === "object" ? JSON.stringify(x) : String(x));
+  if ("before" in d || "after" in d) return `${v(d.before)} → ${v(d.after)}${d.key ? ` (${d.key})` : ""}`;
+  return Object.entries(d).map(([k, x]) => `${k}: ${v(x)}`).join(" · ");
+}
+
 export async function dashboardPage(el) {
   await view(el, () => api.dashboard(), (d) => {
     const k = (label, value, href, hint) => html`<a class="kpi" href="${href}"><span>${label}</span><b>${value}</b><i>${hint}</i></a>`;
@@ -399,7 +407,7 @@ export async function auditPage(el, { query }) {
   const body = () =>
     logs.length
       ? html`<div class="tw"><table class="t"><thead><tr><th>시각</th><th>관리자</th><th>작업</th><th>대상</th><th>내용</th></tr></thead><tbody>${logs.map(
-          (l) => html`<tr><td>${dateText(l.createdAt, true)}</td><td>${l.actor ?? "시스템"}</td><td>${l.action}</td><td>${l.targetType ?? ""} ${String(l.targetId ?? "").slice(0, 8)}</td><td style="max-width:360px">${l.detail && Object.keys(l.detail).length ? JSON.stringify(l.detail) : ""}</td></tr>`,
+          (l) => html`<tr><td>${dateText(l.createdAt, true)}</td><td>${l.actor ?? (l.actorId ? `회원 ${l.actorId.slice(0, 8)}` : "시스템")}</td><td>${l.action}</td><td>${l.targetType ?? ""} ${String(l.targetId ?? "").slice(0, 8)}</td><td style="max-width:360px">${detailText(l.detail)}</td></tr>`,
         )}</tbody></table></div>${next ? html`<div class="bar" style="justify-content:center;margin-top:12px"><button type="button" class="btn" data-more>더 보기</button></div>` : ""}`
       : state.empty("기록이 없어요");
   await view(listEl, more, body);
