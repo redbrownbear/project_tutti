@@ -17,6 +17,7 @@ import {
   extendDeadline,
   finishReview,
   getOrderFor,
+  getRepeatOffer,
   listOrdersFor,
   reportOrderIssue,
   requestRevision,
@@ -37,6 +38,8 @@ const createOrderBody = z
       })
       .strict()
       .optional(),
+    // 같은 곡 다시 신청: 코멘트를 받은 예전 신청 id. 금액은 서버가 정한다
+    repeatOfOrderId: z.string().regex(UUID).optional(),
   })
   .strict();
 const cancelOrderBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
@@ -68,8 +71,16 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   app.use('/orders/*', requireUser(deps));
 
   app.post('/orders', async (c) => {
-    const { serviceId, lesson, audience } = await readBody(c, createOrderBody);
-    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId, lesson, audience) }, 201);
+    const { serviceId, lesson, audience, repeatOfOrderId } = await readBody(c, createOrderBody);
+    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId, lesson, audience, repeatOfOrderId) }, 201);
+  });
+
+  // 같은 곡 다시 신청 금액 미리 보기(수강생)
+  app.get('/orders/:id/repeat-offer', async (c) => {
+    const id = idParam(c, '예전 신청이 없어요.');
+    const serviceId = c.req.query('serviceId');
+    if (serviceId !== undefined && !UUID.test(serviceId)) throw new BadRequest('serviceId가 올바르지 않아요.');
+    return c.json({ offer: await getRepeatOffer(deps.db, c.get('user').id, id, serviceId) });
   });
 
   app.get('/orders', async (c) => {

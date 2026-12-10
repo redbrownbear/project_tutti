@@ -19,6 +19,8 @@ export const POLICY_KEYS = {
     label: '마감 미루기(주문당 횟수 · 한 번에 몇 시간)',
     schema: z.object({ maxCount: posInt, hours: pos }).strict(),
   },
+  repeat_request_discount_pct: { label: '같은 곡 다시 신청 할인(%)', schema: z.number().int().min(1).max(50) },
+  repeat_discount_default_on: { label: '같은 곡 할인 선생님 기본값(켬)', schema: z.boolean() },
   feedback_rating: {
     label: '평점 범위 · 단위',
     schema: z.object({ max: z.number().positive().max(100), step: z.number().positive().max(10) }).strict(),

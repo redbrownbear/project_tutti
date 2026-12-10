@@ -15,6 +15,7 @@ import { readLessonBooking, requireLessonFreeCancel } from './lessons.js';
 import type { LessonBooking } from './lessons.js';
 import type { OrderFeedback } from './feedback.js';
 import { transitionOrder } from './orderStates.js';
+import { checkRepeatOrder, repeatDiscountKrw } from './repeatDiscount.js';
 import { fixRequestOpenUntil, latestFixRequest } from './fixRequests.js';
 import type { FixRequest } from './fixRequests.js';
 import type { OrderStatus } from './orderStates.js';
@@ -34,6 +35,8 @@ export type ServiceSnapshot = {
   /** 취미 코멘트로 신청한 주문: priceKrw는 취미 가격, basePriceKrw는 그때의 기본 코멘트 가격 */
   audience?: 'hobby';
   basePriceKrw?: number;
+  /** 같은 곡 다시 신청 할인(정가는 priceKrw, 결제 금액은 주문 amountKrw) */
+  discount?: { kind: 'repeat'; pct: number; krw: number; repeatOfOrderId: string };
 };
 
 export type Order = {
@@ -44,6 +47,10 @@ export type Order = {
   noteId: string | null;
   service: ServiceSnapshot;
   amountKrw: number;
+  /** 할인 금액(없으면 0). amountKrw가 실제 결제 금액 */
+  discountKrw: number;
+  /** 같은 곡 다시 신청이면 예전 신청 id */
+  repeatOfOrderId: string | null;
   status: OrderStatus;
   paidAt: string | null;
   completedAt: string | null;
@@ -91,6 +98,8 @@ type OrderRow = {
   note_id: string | null;
   service_snapshot: ServiceSnapshot;
   amount_krw: string | number;
+  discount_krw: string | number;
+  repeat_of_order_id: string | null;
   status: OrderStatus;
   paid_at: string | null;
   completed_at: string | null;
@@ -109,7 +118,7 @@ type OrderRow = {
 };
 
 const SELECT = `
-  select id, buyer_id, expert_id, service_id, note_id, service_snapshot, amount_krw, status,
+  select id, buyer_id, expert_id, service_id, note_id, service_snapshot, amount_krw, discount_krw, repeat_of_order_id, status,
          paid_at::text, completed_at::text, cancelled_at::text, due_at::text, deadline_remaining_s,
          review_started_at::text, delivered_at::text, issue_reported_at::text, refunded_at::text, created_at::text,
          deadline_extension_count, deadline_extended_at::text,
@@ -127,6 +136,8 @@ function toOrder(r: OrderRow): Order {
     noteId: r.note_id,
     service: r.service_snapshot,
     amountKrw: Number(r.amount_krw),
+    discountKrw: Number(r.discount_krw),
+    repeatOfOrderId: r.repeat_of_order_id,
     status: r.status,
     paidAt: r.paid_at,
     completedAt: r.completed_at,
@@ -157,6 +168,7 @@ export async function createOrder(
   serviceId: string,
   lesson?: LessonRequest | undefined,
   audience?: 'hobby' | undefined,
+  repeatOfOrderId?: string | undefined,
 ): Promise<Order> {
   const id = await db.transaction(async (tx) => {
     const svc = (
@@ -193,6 +205,7 @@ export async function createOrder(
       throw new ApiError(400, 'validation', svc.kind === 'lesson' ? '레슨 예약 정보가 필요해요.' : '레슨 상품이 아니에요.');
     }
     if (svc.kind === 'crit') await assertAccepting(tx, svc.expert_id);
+    if (repeatOfOrderId && svc.kind !== 'crit') throw new ApiError(400, 'validation', '같은 곡 다시 신청은 코멘트 상품만 돼요.');
 
     // 레슨은 고른 방식(대면 · 온라인)의 가격, 취미 코멘트는 취미 가격, 그 밖에는 서비스 가격
     let priceKrw = Number(svc.price_krw);
@@ -228,13 +241,20 @@ export async function createOrder(
       expertDisplayName: svc.display_name,
       ...(audience === 'hobby' ? { audience, basePriceKrw: Number(svc.price_krw) } : {}),
     };
+    // 같은 곡 다시 신청: 서버가 조건을 확인하고 할인한 금액으로 주문한다(정산도 이 금액 기준)
+    let discountKrw = 0;
+    if (repeatOfOrderId) {
+      const pct = await checkRepeatOrder(tx, buyerId, svc.expert_id, repeatOfOrderId, true);
+      discountKrw = repeatDiscountKrw(priceKrw, pct);
+      snapshot.discount = { kind: 'repeat', pct, krw: discountKrw, repeatOfOrderId };
+    }
     // 레슨은 선생님 확정을 기다린 뒤 결제, 그 밖에는 바로 결제 대기
     const firstStatus: OrderStatus = lesson ? 'awaiting_confirmation' : 'pending_payment';
     const row = (
       await tx.query<{ id: string }>(
-        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status)
-         values ($1, $2, $3, $4, $5, $6) returning id`,
-        [buyerId, svc.expert_id, serviceId, JSON.stringify(snapshot), priceKrw, firstStatus],
+        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, discount_krw, repeat_of_order_id)
+         values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+        [buyerId, svc.expert_id, serviceId, JSON.stringify(snapshot), priceKrw - discountKrw, firstStatus, discountKrw, repeatOfOrderId ?? null],
       )
     ).rows[0]!;
     await tx.query(
@@ -410,6 +430,31 @@ export async function extendDeadline(db: Db, expertId: string, id: string): Prom
     });
   });
   return (await getOrderFor(db, expertId, id))!;
+}
+
+export type RepeatOffer = { pct: number; serviceId: string; priceKrw: number; discountKrw: number; amountKrw: number };
+
+/**
+ * 같은 곡 다시 신청 금액 미리 보기(수강생). serviceId가 없으면 예전 신청의 상품. 다시 신청할 수 없으면 409.
+ * 실제 금액은 주문을 만들 때 서버가 다시 계산한다.
+ */
+export async function getRepeatOffer(db: SqlExecutor, buyerId: string, orderId: string, serviceId?: string): Promise<RepeatOffer> {
+  const o = await getOrderRow(db, orderId);
+  if (!o || o.buyerId !== buyerId) throw new ApiError(404, 'not_found', '예전 신청이 없어요.');
+  const sid = serviceId ?? o.serviceId;
+  const svc = sid
+    ? (
+        await db.query<{ price_krw: string | number }>(
+          `select price_krw from expert_services where id = $1 and expert_id = $2 and kind = 'crit' and status = 'active'`,
+          [sid, o.expertId],
+        )
+      ).rows[0]
+    : undefined;
+  if (!sid || !svc) throw new ApiError(409, 'order.repeat_not_allowed', '지금 신청할 수 있는 상품이 없어요.');
+  const pct = await checkRepeatOrder(db, buyerId, o.expertId, orderId);
+  const price = Number(svc.price_krw);
+  const discountKrw = repeatDiscountKrw(price, pct);
+  return { pct, serviceId: sid, priceKrw: price, discountKrw, amountKrw: price - discountKrw };
 }
 
 /** 선생님이 보완을 요청한다(접수 · 작성 중 → 보완 요청). 마감이 멈추고, 수강생이 다시 내면 이어진다. */

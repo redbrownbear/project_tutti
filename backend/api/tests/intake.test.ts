@@ -19,7 +19,7 @@ describe('선생님 접수 설정(주간 한도 · 잠시 멈춤)', () => {
   it('멈추면 새 코멘트 신청을 막고, 공개 상태에 보인다', async () => {
     await w.call('PUT', '/experts/profile/intake', 'w-expert', { paused: true });
     expect((await order('buyer1')).status).toBe(409);
-    expect(await w.json(await w.call('GET', `/experts/${w.expertId}/intake`))).toEqual({ accepting: false, paused: true });
+    expect(await w.json(await w.call('GET', `/experts/${w.expertId}/intake`))).toMatchObject({ accepting: false, paused: true });
     await w.call('PUT', '/experts/profile/intake', 'w-expert', { paused: false });
     expect((await order('buyer1')).status).toBe(201);
   });
