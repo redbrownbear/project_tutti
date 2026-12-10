@@ -8,6 +8,18 @@ import { getOrderRow } from '../orders/service.js';
 import type { Order, ServiceSnapshot } from '../orders/service.js';
 
 export type NoteStatus = 'draft' | 'pending' | 'on_sale' | 'paused' | 'rejected' | 'suspended';
+/** 악보 종류: 코멘트를 적은 악보 · 편곡 악보 · 작곡 악보(웹 v4 #13) */
+export type NoteKind = 'annotated' | 'arrangement' | 'composition';
+export const NOTE_KINDS = ['annotated', 'arrangement', 'composition'] as const;
+/**
+ * 저작권 확인 문구(종류별). 동의하면 이 문구의 근거를 저장한다.
+ * 작곡: 직접 만든 곡 / 그 밖: 원곡 저작권자의 허락을 받았거나 저작권이 끝난 곡
+ */
+const COPYRIGHT_BASIS: Record<NoteKind, 'own_work' | 'licensed_or_expired'> = {
+  annotated: 'licensed_or_expired',
+  arrangement: 'licensed_or_expired',
+  composition: 'own_work',
+};
 
 export type CommentNote = {
   id: string;
@@ -20,7 +32,9 @@ export type CommentNote = {
   priceKrw: number;
   previewPages: number[];
   pageCount: number;
+  kind: NoteKind;
   copyrightConfirmed: boolean;
+  copyrightBasis: 'own_work' | 'licensed_or_expired' | null;
   status: NoteStatus;
   reviewNote: string | null;
   createdAt: string;
@@ -42,7 +56,9 @@ type Row = {
   price_krw: string | number;
   preview_pages: number[];
   page_count: number;
+  kind: NoteKind;
   copyright_confirmed: boolean;
+  copyright_basis: 'own_work' | 'licensed_or_expired' | null;
   status: NoteStatus;
   review_note: string | null;
   created_at: string;
@@ -52,7 +68,7 @@ const SELECT = `
   select n.id, n.expert_id, u.display_name, n.category_id, c.slug as category_slug, c.name as category_name,
          n.title, n.composer, n.description, n.price_krw, n.preview_pages,
          (select count(*)::int from comment_note_pages p where p.note_id = n.id) as page_count,
-         n.copyright_confirmed, n.status, n.review_note, n.created_at::text
+         n.kind, n.copyright_confirmed, n.copyright_basis, n.status, n.review_note, n.created_at::text
     from comment_notes n
     join users u on u.id = n.expert_id
     join categories c on c.id = n.category_id`;
@@ -69,7 +85,9 @@ function toNote(r: Row): CommentNote {
     priceKrw: Number(r.price_krw),
     previewPages: r.preview_pages ?? [],
     pageCount: r.page_count,
+    kind: r.kind,
     copyrightConfirmed: r.copyright_confirmed,
+    copyrightBasis: r.copyright_basis,
     status: r.status,
     reviewNote: r.review_note,
     createdAt: r.created_at,
@@ -89,12 +107,18 @@ export type NoteInput = {
   priceKrw?: number | undefined;
   previewPages?: number[] | undefined;
   copyrightConfirmed?: boolean | undefined;
+  kind?: NoteKind | undefined;
 };
 
 async function checkPrice(db: SqlExecutor, price: number) {
   const range = await getSetting<{ min: number; max: number }>(db, 'note_price_range');
   if (range && (price < range.min || price > range.max)) {
     throw new ApiError(400, 'validation', `노트 가격은 ${range.min.toLocaleString()}~${range.max.toLocaleString()}원이에요.`);
+  }
+  // 가격 단위(정책값 note_price_unit_krw, 시안 1천 원). 없으면 단위 검사 안 함
+  const unit = await getSetting<number>(db, 'note_price_unit_krw');
+  if (typeof unit === 'number' && unit > 0 && price % unit !== 0) {
+    throw new ApiError(400, 'validation', `악보 가격은 ${unit.toLocaleString()}원 단위로 적어 주세요.`);
   }
 }
 
@@ -117,8 +141,8 @@ export async function createNote(
     await checkPrice(tx, input.priceKrw);
     return (
       await tx.query<{ id: string }>(
-        `insert into comment_notes (expert_id, category_id, title, composer, description, price_krw, preview_pages, copyright_confirmed)
-         values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+        `insert into comment_notes (expert_id, category_id, title, composer, description, price_krw, preview_pages, copyright_confirmed, kind, copyright_basis)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
         [
           expertId,
           input.categoryId,
@@ -128,6 +152,8 @@ export async function createNote(
           input.priceKrw,
           input.previewPages ?? [],
           input.copyrightConfirmed ?? false,
+          input.kind ?? 'annotated',
+          input.copyrightConfirmed ? COPYRIGHT_BASIS[input.kind ?? 'annotated'] : null,
         ],
       )
     ).rows[0]!.id;
@@ -153,6 +179,13 @@ export async function updateNote(db: Db, expertId: string, id: string, input: No
   await db.transaction(async (tx) => {
     await lockOwn(tx, expertId, id);
     if (input.priceKrw !== undefined) await checkPrice(tx, input.priceKrw);
+    if (input.kind !== undefined) {
+      // 종류가 바뀌면 저작권 확인 문구도 달라지므로 다시 동의받는다
+      const cur = (await tx.query<{ kind: NoteKind }>('select kind from comment_notes where id = $1', [id])).rows[0]!;
+      if (cur.kind !== input.kind) {
+        await tx.query('update comment_notes set kind = $2, copyright_confirmed = false, copyright_basis = null where id = $1', [id, input.kind]);
+      }
+    }
     await tx.query(
       `update comment_notes set
           title = coalesce($2, title),
@@ -160,7 +193,10 @@ export async function updateNote(db: Db, expertId: string, id: string, input: No
           description = case when $5 then $6 else description end,
           price_krw = coalesce($7, price_krw),
           preview_pages = coalesce($8, preview_pages),
-          copyright_confirmed = coalesce($9, copyright_confirmed)
+          copyright_confirmed = coalesce($9, copyright_confirmed),
+          copyright_basis = case when $9 is null then copyright_basis
+                                 when $9 then case kind when 'composition' then 'own_work' else 'licensed_or_expired' end
+                                 else null end
         where id = $1`,
       [
         id,
@@ -251,10 +287,14 @@ export async function listMyNotes(db: SqlExecutor, expertId: string): Promise<Co
 /** 판매 중인 노트(선생님 · 분야로 거르기). 판매 중이 아니면 상세도 보이지 않는다. */
 export async function listNotesOnSale(
   db: SqlExecutor,
-  f: { categoryId?: string | undefined; expertId?: string | undefined },
+  f: { categoryId?: string | undefined; expertId?: string | undefined; kind?: NoteKind | undefined },
 ): Promise<CommentNote[]> {
   const params: unknown[] = [];
   const where = [`n.status = 'on_sale'`, `u.status = 'active'`];
+  if (f.kind) {
+    params.push(f.kind);
+    where.push(`n.kind = $${params.length}`);
+  }
   if (f.categoryId) {
     params.push(f.categoryId);
     where.push(`(n.category_id = $${params.length} or c.parent_id = $${params.length})`);

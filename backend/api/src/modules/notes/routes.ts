@@ -19,7 +19,8 @@ import {
   submitNote,
   updateNote,
 } from './service.js';
-import type { NoteStatus } from './service.js';
+import { NOTE_KINDS } from './service.js';
+import type { NoteKind, NoteStatus } from './service.js';
 
 const price = z.number().int().min(1).max(10_000_000);
 const pages = z.array(z.number().int().min(1).max(500)).max(100);
@@ -32,6 +33,7 @@ const createBody = z
     priceKrw: price,
     previewPages: pages.optional(),
     copyrightConfirmed: z.boolean().optional(),
+    kind: z.enum(NOTE_KINDS).optional(),
   })
   .strict();
 const patchBody = z
@@ -42,6 +44,7 @@ const patchBody = z
     priceKrw: price.optional(),
     previewPages: pages.optional(),
     copyrightConfirmed: z.boolean().optional(),
+    kind: z.enum(NOTE_KINDS).optional(),
   })
   .strict();
 const pageBody = z.object({ fileId: z.string().regex(UUID) }).strict();
@@ -67,7 +70,9 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
     const categoryId = c.req.query('categoryId');
     const expertId = c.req.query('expertId');
     if ((categoryId && !UUID.test(categoryId)) || (expertId && !UUID.test(expertId))) throw new BadRequest('id가 올바르지 않아요.');
-    return c.json({ notes: await listNotesOnSale(deps.db, { categoryId, expertId }) });
+    const kind = c.req.query('kind');
+    if (kind && !(NOTE_KINDS as readonly string[]).includes(kind)) throw new BadRequest('종류가 올바르지 않아요.');
+    return c.json({ notes: await listNotesOnSale(deps.db, { categoryId, expertId, kind: kind as NoteKind | undefined }) });
   });
 
   app.get('/notes/:id', async (c) => {

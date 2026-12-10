@@ -232,3 +232,22 @@ describe('취미 코멘트 주문', () => {
     expect((await json(await call('POST', '/orders', 'h-buyer', { serviceId: s }))).order.amountKrw).toBe(80000);
   });
 });
+
+describe('선생님 악보 판매: 종류 · 저작권 확인 · 1천 원 단위', () => {
+  it('stores kind with copyright basis, resets consent on kind change, checks unit', async () => {
+    await approvedExpert('n-teacher', ['music-pop-vocal']);
+    const base = { categoryId: cat['music-pop-vocal'], title: '내 노래', priceKrw: 9000 };
+    expect((await call('POST', '/notes', 'n-teacher', { ...base, priceKrw: 9500 })).status).toBe(400);
+    expect((await call('POST', '/notes', 'n-teacher', { ...base, kind: 'cover' })).status).toBe(400);
+    const r = await call('POST', '/notes', 'n-teacher', { ...base, kind: 'composition', copyrightConfirmed: true });
+    expect(r.status).toBe(201);
+    const { note } = await json(r);
+    expect(note).toMatchObject({ kind: 'composition', copyrightConfirmed: true, copyrightBasis: 'own_work' });
+    const changed = (await json(await call('PATCH', `/notes/${note.id}`, 'n-teacher', { kind: 'arrangement' }))).note;
+    expect(changed).toMatchObject({ kind: 'arrangement', copyrightConfirmed: false, copyrightBasis: null });
+    const again = (await json(await call('PATCH', `/notes/${note.id}`, 'n-teacher', { copyrightConfirmed: true }))).note;
+    expect(again.copyrightBasis).toBe('licensed_or_expired');
+    expect((await call('GET', '/notes?kind=nope')).status).toBe(400);
+    expect((await call('GET', '/notes?kind=arrangement')).status).toBe(200);
+  });
+});

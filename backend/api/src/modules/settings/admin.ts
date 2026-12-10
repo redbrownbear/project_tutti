@@ -29,6 +29,7 @@ export const POLICY_KEYS = {
       .strict()
       .refine((v) => v.min <= v.max),
   },
+  note_price_unit_krw: { label: '선생님 악보(노트 · 편곡 · 작곡) 가격 단위(원)', schema: posInt },
   settlement_payout_day: { label: '정산 지급일(다음 달 N일)', schema: z.number().int().min(1).max(28) },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   media_max_duration_sec: { label: '영상 · 녹음 최대 길이(초)', schema: posInt },
