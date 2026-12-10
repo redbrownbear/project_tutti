@@ -6,6 +6,7 @@ import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } fro
 import { renderCredentialEditor } from "./credentials.js";
 import { renderMyNotes } from "./notes.js";
 import { renderOrderList } from "./orders.js";
+import { renderProfileFields } from "./profile-fields.js";
 
 export async function proHomePage(el) {
   const name = session.expert?.displayName || session.me?.displayName || "";
@@ -43,11 +44,13 @@ const STATUS = { active: ["판매 중", "g"], paused: ["판매 멈춤", "m"], de
 export async function proServicesPage(el) {
   el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Products</div><h1>상품 관리</h1><p>수강생이 신청하는 코멘트 상품이에요. 가격 정책이 정해지면 정책 범위 안에서만 정할 수 있게 바뀌어요.</p></div>
     <div style="padding-bottom:80px"><p style="text-align:right;margin-bottom:12px"><button type="button" class="b" id="addLesson">+ 1:1 레슨 상품</button> <button type="button" class="b dk" id="add">+ 코멘트 상품</button></p><div id="list"></div>
-    <div class="pn" style="margin-top:16px"><h3>코멘트 노트</h3><div id="more"></div></div></div></div>`);
+    <div class="pn" style="margin-top:16px"><h3>내 악보 판매 <small class="note">코멘트 악보 · 편곡 · 작곡 · 1천 원 단위 · 운영팀 확인 뒤 판매</small></h3><div id="more"></div></div></div></div>`);
   const listEl = el.querySelector("#list");
   let categories = session.expert?.categories ?? [];
+  let mine = [];
   const draw = () =>
     view(listEl, () => api.myServices(), ({ services }) => {
+      mine = services;
       const shown = services.filter((s) => s.status !== "deleted");
       return shown.length
         ? html`<div class="tblw"><table class="tbl stk"><thead><tr><th>상품</th><th>분야</th><th>종류</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
@@ -71,9 +74,9 @@ export async function proServicesPage(el) {
         { key: "categoryId", label: "분야", type: "select", options: categories.map((c) => [c.id, c.name]), value: categories[0].id },
         { key: "title", label: "상품 이름", required: true, placeholder: "예: 1:1 레슨 60분" },
         { key: "durationMin", label: "레슨 길이(분)", type: "number", required: true, value: 60 },
-        { key: "offline", label: "대면 가격(원)", type: "number" },
+        { key: "offline", label: "대면 가격(원, 1천 원 단위)", type: "number" },
         { key: "location", label: "대면 장소", placeholder: "예: 서초동 연습실" },
-        { key: "online", label: "온라인 가격(원)", type: "number" },
+        { key: "online", label: "온라인 60분 가격(원, 1천 원 단위) · 앱 · 웹 안에서 화상", type: "number" },
         { key: "weekdays", label: "가능 요일(예: 월,수,금)" },
         { key: "timeNote", label: "가능 시간 안내", placeholder: "예: 평일 저녁 7시 이후" },
         { key: "description", label: "설명", type: "textarea" },
@@ -132,20 +135,39 @@ export async function proServicesPage(el) {
     const tg = e.target.closest("[data-toggle]");
     if (ed) {
       const lessonKind = ed.dataset.kind === "lesson";
+      const o = mine.find((x) => x.id === ed.dataset.edit)?.lessonOptions ?? null;
       const v = await confirmDialog({
         title: "상품 수정",
-        body: lessonKind ? "레슨 가격 · 방식을 바꾸려면 판매를 멈추고 새 레슨 상품을 만들어 주세요." : "",
+        body: lessonKind ? "가격은 1천 원 단위로 적어 주세요. 바꾼 가격 · 방식은 새 예약부터 적용돼요(안 여는 방식은 비워 두세요)." : "",
         fields: [
           { key: "title", label: "상품 이름", required: true, value: ed.dataset.title },
-          // 레슨 가격은 대면 · 온라인별 옵션에 들어 있어 여기서 바꾸지 않는다(대표 가격만 바뀌면 프로필과 어긋남)
-          ...(lessonKind ? [] : [{ key: "priceKrw", label: "가격(원)", type: "number", required: true, value: ed.dataset.price }]),
+          ...(lessonKind
+            ? [
+                { key: "offline", label: "대면 가격(원)", type: "number", value: o?.offline?.priceKrw ?? "" },
+                { key: "location", label: "대면 장소", value: o?.offline?.location ?? "" },
+                { key: "online", label: "온라인 가격(원)", type: "number", value: o?.online?.priceKrw ?? "" },
+                { key: "timeNote", label: "가능 시간 안내", value: o?.timeNote ?? "" },
+              ]
+            : [{ key: "priceKrw", label: "가격(원)", type: "number", required: true, value: ed.dataset.price }]),
           { key: "description", label: "설명", type: "textarea", value: ed.dataset.desc },
         ],
         ok: "저장",
       });
       if (!v) return;
+      let lessonOptions;
+      if (lessonKind && o) {
+        if (v.offline == null && v.online == null) return toast("대면이나 온라인 중 하나는 가격을 넣어 주세요.");
+        if (v.offline != null && !v.location) return toast("대면 레슨은 장소가 필요해요.");
+        lessonOptions = {
+          durationMin: o.durationMin,
+          weekdays: o.weekdays ?? [],
+          ...(v.offline != null ? { offline: { priceKrw: v.offline, location: v.location } } : {}),
+          ...(v.online != null ? { online: { priceKrw: v.online } } : {}),
+          ...(v.timeNote ? { timeNote: v.timeNote } : {}),
+        };
+      }
       await busy(ed, async () => {
-        await api.updateService(ed.dataset.edit, { title: v.title, ...(lessonKind ? {} : { priceKrw: v.priceKrw }), description: v.description });
+        await api.updateService(ed.dataset.edit, { title: v.title, ...(lessonKind ? (lessonOptions ? { lessonOptions } : {}) : { priceKrw: v.priceKrw }), description: v.description });
         toast("저장했어요");
         draw();
       });
@@ -309,11 +331,13 @@ export async function proProfilePage(el) {
         <label class="lab">직함</label><input class="inp" id="hl" maxlength="100" value="${p.headline ?? ""}">
         <label class="lab">선생님 한마디</label><textarea class="inp" id="bio" maxlength="2000">${p.bio ?? ""}</textarea>
         <p class="row" style="margin-top:16px;justify-content:flex-end"><a class="b" href="/teachers/${p.id}">수강생에게 보이는 프로필</a><button type="button" class="b dk" id="save">저장</button></p></div>
+      <div class="pn"><h3>수업 · 커리큘럼 · 취미 카드</h3><div id="fields"></div></div>
       <div class="pn"><h3>경력 · 인증 서류 · 소개 영상</h3><div id="docs"></div></div>
     </div><aside><div class="pn"><h3>접수 설정</h3><div id="quota"></div></div>
       <a class="b w" href="/">수강생으로 전환</a><button type="button" class="b w" id="logout" style="margin-top:8px">로그아웃</button></aside></div></div>`);
   el.querySelector("#logout").addEventListener("click", (e) => busy(e.currentTarget, logout));
   renderCredentialEditor(el.querySelector("#docs"));
+  renderProfileFields(el.querySelector("#fields"));
   renderIntake(el.querySelector("#quota"));
   el.querySelector("#save").addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {

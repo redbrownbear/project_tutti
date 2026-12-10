@@ -5,6 +5,7 @@ import { EXPERT_STATUS } from "../labels.js";
 import { refreshMe, session } from "../session.js";
 import { busy, html, state, toast, view } from "../shared/ui.js";
 import { renderCredentialEditor } from "./credentials.js";
+import { GOALS } from "./profile-fields.js";
 
 export async function joinPage(el) {
   const data = await view(
@@ -40,11 +41,17 @@ export async function joinPage(el) {
               ? genres.map((g) => {
                   const kids = categories.filter((c) => c.parentId === g.id);
                   const list = kids.length ? kids : [g];
-                  return html`<span class="lab">${g.name}</span><div class="chips">${list.map((c) => html`<button type="button" class="chip${picked.has(c.id) ? " on" : ""}" data-cat="${c.id}" ${editable ? "" : "disabled"}>${c.name}</button>`)}</div>`;
+                  const chipsOf = (xs) => html`<div class="chips">${xs.map((c) => html`<button type="button" class="chip${picked.has(c.id) ? " on" : ""}" data-cat="${c.id}" ${editable ? "" : "disabled"}>${c.name}</button>`)}</div>`;
+                  // 음악은 장르(클래식 · 실용음악 · 국악)별로 묶어 보여 준다
+                  const byGenre = [["classical", "클래식"], ["popular", "실용음악"], ["gugak", "국악"]].map(([k, n]) => [n, list.filter((c) => c.genre === k)]).filter(([, xs]) => xs.length);
+                  const rest = list.filter((c) => !c.genre);
+                  return html`<span class="lab">${g.name}${g.isOpen === false ? " · 오픈예정" : ""}</span>${byGenre.map(([n, xs]) => html`<small class="note">${n}</small>${chipsOf(xs)}`)}${rest.length ? chipsOf(rest) : ""}`;
                 })
               : state.empty("아직 열린 분야가 없어요")
           }</div>
-          <div class="pn"><h3><i>3</i>경력 · 인증 서류</h3><div id="docs"></div></div>
+          <div class="pn"><h3><i>3</i>수업 목표</h3><div class="chips">${GOALS.map(([k, n, sub]) => html`<button type="button" class="chip${(p?.lessonGoals ?? []).includes(k) ? " on" : ""}" data-goal="${k}" title="${sub}" ${editable ? "" : "disabled"}>${n}</button>`)}</div>
+            <p class="note" style="margin-top:6px">전공 레슨(입시 · 콩쿠르 · 연주회 준비)과 취미 중 맞는 것을 모두 골라 주세요.</p></div>
+          <div class="pn"><h3><i>4</i>경력 · 인증 서류</h3><div id="docs"></div></div>
         </div><aside class="stick"><div class="pn">
           ${editable ? html`<button type="button" class="b w" id="save">저장하기</button><button type="button" class="b dk w" style="margin-top:8px" id="submit">심사 신청하기</button>
             <p class="note" style="margin-top:12px">저장한 뒤 신청할 수 있어요. 직함과 분야가 있어야 신청돼요.</p>`
@@ -59,7 +66,15 @@ export async function joinPage(el) {
   else el.querySelector("#docs").innerHTML = String(html`<p class="sub">먼저 저장하면 학교 · 서류 · 영상을 올릴 수 있어요.</p>`);
   let profile = data.profile;
   const picked = new Set((profile?.categories ?? []).map((c) => c.id));
+  const goals = new Set(profile?.lessonGoals ?? []);
   el.onclick = (e) => {
+    const g = e.target.closest("[data-goal]");
+    if (g && !g.disabled) {
+      if (goals.has(g.dataset.goal)) goals.delete(g.dataset.goal);
+      else goals.add(g.dataset.goal);
+      g.classList.toggle("on");
+      return;
+    }
     const c = e.target.closest("[data-cat]");
     if (!c || c.disabled) return;
     if (picked.has(c.dataset.cat)) picked.delete(c.dataset.cat);
@@ -69,7 +84,7 @@ export async function joinPage(el) {
   };
   const body = () => {
     const v = (id) => el.querySelector(id).value.trim();
-    const b = { categoryIds: [...picked] };
+    const b = { categoryIds: [...picked], lessonGoals: [...goals] };
     if (v("#dn")) b.displayName = v("#dn");
     b.headline = v("#hl");
     b.bio = v("#bio");

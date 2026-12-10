@@ -6,6 +6,8 @@ import { uploadOne } from "../upload.js";
 export const DOC_KIND = { education: "학력", employment: "재직 · 출강", award: "입상 · 출연", other: "기타" };
 export const PROF_TYPE = { professor: "교수", adjunct: "겸임 · 초빙교수", lecturer: "강사" };
 const REL = { alumni: "출신", teaching: "출강" };
+const SCHOOL_ST = { graduated: "졸업", completed: "수료", enrolled: "재학 중" };
+const schoolBody = (s) => ({ schoolId: s.schoolId, relation: s.relation, ...(s.detail ? { detail: s.detail } : {}), ...(s.relation === "alumni" && s.status ? { status: s.status } : {}) });
 const DOC_ST = { pending: ["확인 중", "y"], verified: ["확인됨", "g"], rejected: ["반려", "r"] };
 const MEDIA_ST = { pending: ["승인 대기", "y"], approved: ["공개 중", "g"], rejected: ["반려", "r"] };
 const chip = (m, s) => raw(`<span class="st ${m[s]?.[1] ?? "m"}">${m[s]?.[0] ?? s}</span>`);
@@ -30,7 +32,7 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
           ${editable ? html`<button type="button" class="b" data-act="details">저장</button>` : ""}
         </div>
         <h4 style="margin:22px 0 8px">학교</h4>
-        ${c.schools.length ? html`<div class="lst">${c.schools.map((s, i) => html`<div><span class="st m">${REL[s.relation]}</span><div class="gr"><b>${s.name}</b><small>${s.detail ?? ""}</small></div>${editable ? html`<button type="button" class="b sm" data-del-school="${i}">빼기</button>` : ""}</div>`)}</div>` : html`<p class="sub">등록한 학교가 없어요.</p>`}
+        ${c.schools.length ? html`<div class="lst">${c.schools.map((s, i) => html`<div><span class="st m">${REL[s.relation]}</span><div class="gr"><b>${s.name}</b><small>${[s.status ? SCHOOL_ST[s.status] : "", s.detail ?? ""].filter(Boolean).join(" · ")}</small></div>${editable && s.relation === "alumni" ? html`<select class="inp" data-school-st="${i}" style="width:auto">${[["", "상태"], ...Object.entries(SCHOOL_ST)].map(([k, n]) => html`<option value="${k}"${(s.status ?? "") === k ? raw(" selected") : ""}>${n}</option>`)}</select>` : ""}${editable ? html`<button type="button" class="b sm" data-del-school="${i}">빼기</button>` : ""}</div>`)}</div>` : html`<p class="sub">등록한 학교가 없어요.</p>`}
         ${editable ? html`<p style="margin-top:8px"><button type="button" class="b sm" data-act="school">+ 학교 추가</button></p>` : ""}
         <h4 style="margin:22px 0 8px">인증 서류 <small class="note">운영팀이 확인한 항목만 프로필에 "경력 확인됨"으로 보여요. 서류 원본은 공개되지 않아요.</small></h4>
         ${c.documents.length ? html`<div class="lst">${c.documents.map((x) => html`<div>${chip(DOC_ST, x.status)}<div class="gr"><b>${DOC_KIND[x.kind]} · ${x.title}</b><small>${dateText(x.createdAt)} 올림${x.reviewNote ? ` · ${x.reviewNote}` : ""}</small></div>${editable ? html`<button type="button" class="b sm" data-del-doc="${x.id}">지우기</button>` : ""}</div>`)}</div>` : html`<p class="sub">올린 서류가 없어요.</p>`}
@@ -42,6 +44,13 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
   let cur = null;
   const load = async () => (cur = await draw());
   load();
+  // 학교 상태(졸업 · 수료 · 재학 중) 바꾸기
+  box.addEventListener("change", async (e) => {
+    const sel = e.target.closest("[data-school-st]");
+    if (!sel || !cur) return;
+    const next = cur.schools.map((s, i) => schoolBody(String(i) === sel.dataset.schoolSt ? { ...s, status: sel.value || null } : s));
+    await busy(null, async () => (await api.setExpertSchools(next), toast("저장했어요"), load()));
+  });
   box.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-act],[data-del-school],[data-del-doc],[data-del-media]");
     if (!t || !cur) return;
@@ -60,16 +69,17 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
         fields: [
           { key: "schoolId", label: "학교", type: "select", options: schools.map((s) => [s.id, s.name]), value: schools[0].id },
           { key: "relation", label: "관계", type: "select", options: Object.entries(REL), value: "alumni" },
+          { key: "status", label: "상태(출신 학교만)", type: "select", options: [["", "고르지 않음"], ...Object.entries(SCHOOL_ST)], value: "graduated" },
           { key: "detail", label: "학위 · 직위(선택)", placeholder: "예: 석사, 강사" },
         ],
         ok: "추가",
       });
       if (!v) return;
-      const next = [...cur.schools.map((s) => ({ schoolId: s.schoolId, relation: s.relation, ...(s.detail ? { detail: s.detail } : {}) })), { schoolId: v.schoolId, relation: v.relation, ...(v.detail ? { detail: v.detail } : {}) }];
+      const next = [...cur.schools.map(schoolBody), schoolBody(v)];
       return busy(t, async () => (await api.setExpertSchools(next), done("학교를 추가했어요")));
     }
     if (t.dataset.delSchool !== undefined) {
-      const next = cur.schools.filter((_, i) => String(i) !== t.dataset.delSchool).map((s) => ({ schoolId: s.schoolId, relation: s.relation, ...(s.detail ? { detail: s.detail } : {}) }));
+      const next = cur.schools.filter((_, i) => String(i) !== t.dataset.delSchool).map(schoolBody);
       return busy(t, async () => (await api.setExpertSchools(next), done("뺐어요")));
     }
     if (t.dataset.act === "doc") {
@@ -127,7 +137,7 @@ export function credentialsView(c) {
   const facts = [c.ageBand, c.professorType ? PROF_TYPE[c.professorType] : null].filter(Boolean);
   return html`${c.verified ? html`<p style="margin-bottom:12px"><span class="st g">경력 확인됨</span> <small class="note">운영팀이 서류로 확인한 경력이에요.</small></p>` : ""}
     ${facts.length ? html`<p class="sub" style="margin-bottom:10px">${facts.join(" · ")}</p>` : ""}
-    <dl class="kv" style="grid-template-columns:auto 1fr">${by("alumni").length ? html`<dt>출신 학교</dt><dd style="text-align:left">${by("alumni").map((s) => `${s.name}${s.detail ? `(${s.detail})` : ""}`).join(", ")}</dd>` : ""}
+    <dl class="kv" style="grid-template-columns:auto 1fr">${by("alumni").length ? html`<dt>출신 학교</dt><dd style="text-align:left">${by("alumni").map((s) => `${s.name}${[s.status ? SCHOOL_ST[s.status] : "", s.detail ?? ""].filter(Boolean).length ? `(${[s.status ? SCHOOL_ST[s.status] : "", s.detail ?? ""].filter(Boolean).join(" · ")})` : ""}`).join(", ")}</dd>` : ""}
     ${by("teaching").length ? html`<dt>출강 학교</dt><dd style="text-align:left">${by("teaching").map((s) => `${s.name}${s.detail ? `(${s.detail})` : ""}`).join(", ")}</dd>` : ""}</dl>
     ${c.credentials.length ? html`<ul style="margin:12px 0 0 18px">${c.credentials.map((x) => html`<li>${DOC_KIND[x.kind]} · ${x.title} <span class="note">✓ 확인</span></li>`)}</ul>` : ""}
     ${!c.verified && !c.schools.length && !facts.length ? html`<p class="sub">아직 등록한 경력이 없어요.</p>` : ""}`;
