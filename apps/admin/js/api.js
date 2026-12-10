@@ -46,6 +46,7 @@ export const api = {
   fixRequests: (status) => client.get("/admin/fix-requests", status ? { query: { status } } : {}),
   closeFixRequest: (id, note) => client.post(`/admin/fix-requests/${id}/close`, { note }),
   retryRefund: (id) => client.post(`/admin/orders/${id}/retry-refund`, {}),
+  lessons: (filter = "all") => client.get("/admin/lessons", { query: { filter } }),
   notes: (status = "pending") => client.get("/admin/notes", { query: { status } }),
   notePages: (id) => client.get(`/admin/notes/${id}/pages`),
   approveNote: (id, note) => client.post(`/admin/notes/${id}/approve`, note ? { note } : {}),

@@ -203,6 +203,11 @@ describe('레슨 일정', () => {
     const n = await w.db.query(`select 1 from notifications where title like '선생님 사정으로%'`);
     expect(n.rows).toHaveLength(3);
     expect((await w.call('POST', `/experts/profile/lesson-days/${day(4)}/cancel`, E, { reason: 'x' })).status).toBe(404);
+    // 관리자 목록: 취소 사유 · 누가
+    const adm = await w.json(await w.call('GET', '/admin/lessons?filter=cancelled', 'w-admin'));
+    expect(adm.lessons).toHaveLength(3);
+    expect(adm.lessons.every((l: any) => l.cancelledBy === 'expert' && l.cancelReasonCode === 'expert')).toBe(true);
+    expect((await w.call('GET', '/admin/lessons', E)).status).toBe(403);
   });
 
   it('하루 통째 옮기기: 같은 시각으로 제안, 겹치면 아무것도 안 보내고, 답이 없으면 취소 · 전액 환불', async () => {
@@ -214,6 +219,8 @@ describe('레슨 일정', () => {
     expect((await order(a)).lesson.changeRequests).toEqual([]);
     const mv = await w.json(await w.call('POST', `/experts/profile/lesson-days/${day(6)}/move`, E, { toDate: day(9) }));
     expect(mv).toMatchObject({ proposed: 2 });
+    const adm = await w.json(await w.call('GET', '/admin/lessons?filter=changes', 'w-admin'));
+    expect(adm.lessons.map((l: any) => l.openChange?.requestedBy)).toEqual(['expert', 'expert']);
     // a는 받아들임, b는 답 없음
     await w.call('POST', `/orders/${a}/lesson/change-request/respond`, B, { accept: true });
     expect(Date.parse((await order(a)).lesson.startsAt)).toBe(Date.parse(at(9, 10)));

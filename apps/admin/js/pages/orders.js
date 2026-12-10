@@ -2,12 +2,14 @@
 import { api } from "../api.js";
 import { KIND, label, ORDER_STATUS, PAYMENT_STATUS } from "../labels.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { CANCELLED_BY, LESSON_CANCEL_REASON } from "./lessons.js";
 import { panelEl } from "./panel.js";
 import { pagedTable } from "./table.js";
 
 // 관리자 환불이 되는 상태(서버 상태 전이표 TRANSITIONS에서 admin → refund_requested)
 const REFUNDABLE = new Set(["paid", "scheduled", "waiting_submission", "submitted", "in_review", "revision_requested", "feedback_completed", "completed"]);
 
+const CHANGE_STATUS = { open: "답 기다림", accepted: "받아들임", declined: "거절", replaced: "새 요청으로 바뀜", expired: "답 기한 지남", cancelled: "예약 취소로 닫힘" };
 const who = (p) => p.displayName ?? p.email ?? p.id.slice(0, 8);
 
 export async function ordersPage(el, { query }) {
@@ -61,7 +63,10 @@ export async function openOrder(id, redraw) {
           ${o.issueReportedAt ? html`<dt>문제 신고</dt><dd>${dateText(o.issueReportedAt, true)}</dd>` : ""}
           ${o.fixRequest ? html`<dt>코멘트 보완 요청</dt><dd><a href="#/fix-requests?tab=${o.fixRequest.status}">${FIX_STATUS[o.fixRequest.status] ?? o.fixRequest.status}</a> · ${dateText(o.fixRequest.createdAt, true)}</dd>` : ""}
           ${o.lesson ? html`<dt>레슨</dt><dd>${o.lesson.mode === "online" ? "온라인" : "대면"} · ${dateText(o.lesson.startsAt, true)}</dd>` : ""}
+          ${o.lesson?.lateAckAt ? html`<dt>환불 불가 확인</dt><dd>${dateText(o.lesson.lateAckAt, true)}</dd>` : ""}
+          ${o.lesson?.cancelledBy ? html`<dt>레슨 취소</dt><dd>${CANCELLED_BY[o.lesson.cancelledBy] ?? o.lesson.cancelledBy}${o.lesson.cancelReasonCode ? ` · ${LESSON_CANCEL_REASON[o.lesson.cancelReasonCode] ?? o.lesson.cancelReasonCode}` : ""}${o.lesson.cancelReasonText ? ` · ${o.lesson.cancelReasonText}` : ""}</dd>` : ""}
           ${o.feedback ? html`<dt>평점 · 한줄평</dt><dd>${o.feedback.rating ?? "-"} · ${o.feedback.headline ?? "-"}</dd>` : ""}</dl></div>
+        ${o.lesson?.changeRequests?.length ? html`<div class="sec"><h4>레슨 시간 변경</h4><dl class="kv">${o.lesson.changeRequests.map((r) => html`<dt>${dateText(r.createdAt, true)}</dt><dd>${r.requestedBy === "buyer" ? "수강생 부탁" : "선생님 제안"} · ${CHANGE_STATUS[r.status] ?? r.status}<br><span class="cnt">${dateText(r.previousStartsAt, true)} → ${r.proposedStartsAt ? dateText(r.proposedStartsAt, true) : "시간 미정"}${r.message ? ` · ${r.message}` : ""}</span></dd>`)}</dl></div>` : ""}
         <div class="sec"><h4>상태 이력</h4><dl class="kv">${o.history.map((h) => html`<dt>${dateText(h.at, true)}</dt><dd>${label(ORDER_STATUS, h.to)[0]}${h.by ? ` · ${h.by}` : " · 시스템"}${h.reason ? html`<br><span class="cnt">${h.reason}</span>` : ""}</dd>`)}</dl></div>
         <div class="sec"><h4>결제</h4>${o.payments.length
           ? html`<dl class="kv">${o.payments.map((pm) => html`<dt>${label(PAYMENT_STATUS, pm.status)[0]}</dt><dd>${won(pm.amountKrw)}${pm.canceledKrw ? ` (취소 ${won(pm.canceledKrw)})` : ""} · ${dateText(pm.approvedAt ?? pm.createdAt, true)}<br><span class="cnt">${pm.providerOrderId}</span></dd>`)}</dl>`
