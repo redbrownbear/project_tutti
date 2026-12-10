@@ -115,6 +115,7 @@ export async function statsPage(el, { query }) {
 }
 
 // ── 분야 · 노출
+const GENRE = { classical: "클래식", popular: "실용음악", gugak: "국악" };
 export async function categoriesPage(el) {
   el.innerHTML = String(html`<div class="bar"><span class="cnt">장르 · 악기를 추가하고 노출 순서 · 오픈 여부를 바꿔요. 오픈 예정 분야는 오픈 알림 신청을 받아요.</span><button type="button" class="btn p" id="add" style="margin-left:auto">+ 분야 추가</button></div><div id="list"></div>`);
   const listEl = el.querySelector("#list");
@@ -123,9 +124,9 @@ export async function categoriesPage(el) {
     view(listEl, () => api.categories(), ({ categories }) => {
       cats = categories;
       const roots = categories.filter((c) => !c.parentId);
-      const line = (c, depth) => html`<tr data-id="${c.id}"><td style="padding-left:${10 + depth * 18}px"><b>${c.name}</b> <small style="color:var(--dim)">${c.slug}</small></td><td>${c.sortOrder}</td>
+      const line = (c, depth) => html`<tr data-id="${c.id}"><td style="padding-left:${10 + depth * 18}px"><b>${c.name}</b> <small style="color:var(--dim)">${c.slug}</small></td><td>${c.genre ? GENRE[c.genre] ?? c.genre : ""}</td><td>${c.sortOrder}</td>
         <td><span class="chip ${c.isActive ? (c.isOpen ? "g" : "a") : ""}">${!c.isActive ? "숨김" : c.isOpen ? "오픈" : "오픈 예정"}</span></td><td>${c.expertCount}</td><td>${c.waitlistCount ? html`<button type="button" class="btn" data-wait="${c.id}">${c.waitlistCount}명</button>` : "0"}</td></tr>`;
-      return html`<div class="tw"><table class="t"><thead><tr><th>분야</th><th>순서</th><th>상태</th><th>선생님</th><th>오픈 알림</th></tr></thead><tbody>${roots.map(
+      return html`<div class="tw"><table class="t"><thead><tr><th>분야</th><th>장르</th><th>순서</th><th>상태</th><th>선생님</th><th>오픈 알림</th></tr></thead><tbody>${roots.map(
         (r) => html`${line(r, 0)}${categories.filter((c) => c.parentId === r.id).map((c) => line(c, 1))}`,
       )}</tbody></table></div>`;
     });
@@ -139,12 +140,13 @@ export async function categoriesPage(el) {
         { key: "slug", label: "주소용 이름(영문 소문자 · 숫자 · -)", required: true },
         { key: "sortOrder", label: "순서", type: "number", value: 0 },
         { key: "isOpen", label: "상태", type: "select", options: [["1", "오픈"], ["0", "오픈 예정"]], value: "1" },
+        { key: "genre", label: "장르(음악 악기만)", type: "select", options: [["", "없음"], ...Object.entries(GENRE)], value: "" },
       ],
       ok: "추가",
     });
     if (!v) return;
     await busy(null, async () => {
-      await api.createCategory({ ...(v.parentId ? { parentId: v.parentId } : {}), name: v.name, slug: v.slug, sortOrder: v.sortOrder ?? 0, isOpen: v.isOpen === "1" });
+      await api.createCategory({ ...(v.parentId ? { parentId: v.parentId } : {}), name: v.name, slug: v.slug, sortOrder: v.sortOrder ?? 0, isOpen: v.isOpen === "1", ...(v.genre ? { genre: v.genre } : {}) });
       toast("추가했어요");
       draw();
     });
@@ -166,12 +168,13 @@ export async function categoriesPage(el) {
         { key: "name", label: "이름", required: true, value: c.name },
         { key: "sortOrder", label: "순서", type: "number", value: c.sortOrder },
         { key: "state", label: "상태", type: "select", options: [["open", "오픈"], ["soon", "오픈 예정"], ["hidden", "숨김"]], value: !c.isActive ? "hidden" : c.isOpen ? "open" : "soon" },
+        ...(c.parentId ? [{ key: "genre", label: "장르(음악 악기만)", type: "select", options: [["", "없음"], ...Object.entries(GENRE)], value: c.genre ?? "" }] : []),
       ],
       ok: "저장",
     });
     if (!v) return;
     await busy(null, async () => {
-      await api.updateCategory(c.id, { name: v.name, sortOrder: v.sortOrder ?? 0, isActive: v.state !== "hidden", isOpen: v.state === "open" });
+      await api.updateCategory(c.id, { name: v.name, sortOrder: v.sortOrder ?? 0, isActive: v.state !== "hidden", isOpen: v.state === "open", ...(c.parentId ? { genre: v.genre || null } : {}) });
       toast("저장했어요");
       draw();
     });

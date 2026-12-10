@@ -1,6 +1,6 @@
 // 선생님 심사 — 상태별 목록, 줄을 누르면 오른쪽 패널에서 프로필을 보고 승인 · 반려한다.
 import { api } from "../api.js";
-import { busy, confirmDialog, dateText, html, raw, state, toast, view } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 
 const TABS = [
   ["pending", "심사 대기"],
@@ -60,6 +60,7 @@ function openPanel(x, redraw) {
       <div class="sec"><h4>프로필</h4><dl class="kv"><dt>이메일</dt><dd>${x.email ?? "-"}</dd><dt>직함</dt><dd>${x.headline || "-"}</dd>
         <dt>분야</dt><dd>${x.categories?.map((c) => c.name).join(", ") || "-"}</dd><dt>신청 · 수정</dt><dd>${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}</dd></dl></div>
       <div class="sec"><h4>소개</h4><dl class="kv"><dt>선생님 한마디</dt><dd>${x.bio || "-"}</dd></dl></div>
+      ${profileFields(x.profileFields)}
       ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="note">${x.reviewNote}</div></div>` : ""}
       <div class="sec"><h4>인증 서류 · 소개 영상</h4><div id="pdocs"></div></div>
     </div>
@@ -115,4 +116,24 @@ function openPanel(x, redraw) {
       redraw();
     });
   });
+}
+
+const GOAL = { major: "전공 레슨", hobby: "취미" };
+const AGE = { kid: "유치원 · 미취학", ele: "초등", teen: "중 · 고등", adult: "성인" };
+const SCHOOL_ST = { graduated: "졸업", completed: "수료", enrolled: "재학 중" };
+const HOBBY_ITEM = { years: "취미 레슨 경력", songs: "다뤄 주는 곡", time: "수업 시간", reviewWords: "후기 키워드" };
+
+/** 프로필 항목(수업 목표 · 나이 · 지역 · 학교 상태 · 커리큘럼 · 취미 카드) */
+function profileFields(f) {
+  if (!f) return "";
+  const c = f.curriculum;
+  const h = f.hobbyCard;
+  return html`<div class="sec"><h4>프로필 항목</h4><dl class="kv">
+    <dt>수업 목표</dt><dd>${f.lessonGoals.map((g) => GOAL[g] ?? g).join(" · ") || "-"}</dd>
+    <dt>수업하는 나이</dt><dd>${f.teachAges.map((a) => AGE[a] ?? a).join(" · ") || "-"}</dd>
+    <dt>대면 지역</dt><dd>${f.offlineRegion ? `${f.offlineRegion.sido} ${f.offlineRegion.sigungu ?? ""}` : "-"}</dd>
+    <dt>학교</dt><dd>${f.schools.map((s) => `${s.name}(${s.relation === "alumni" ? "출신" : "출강"}${s.status ? ` · ${SCHOOL_ST[s.status]}` : ""})`).join(", ") || "-"}</dd>
+    <dt>커리큘럼</dt><dd>${c ? `${c.title} · 단계 ${c.steps?.length ?? 0}개` : "비움"}</dd>
+    <dt>취미 카드</dt><dd>${h ? `${h.message ? `“${h.message}” · ` : ""}${(h.show ?? []).map((k) => HOBBY_ITEM[k] ?? k).join(" · ")}` : "-"}</dd>
+    <dt>취미 코멘트 가격</dt><dd>${f.hobbyPriceKrw ? won(f.hobbyPriceKrw) : "정하지 않음(정책값으로 계산)"}</dd></dl></div>`;
 }

@@ -14,6 +14,16 @@ export type ReviewItem = {
   categories: { id: string; slug: string; name: string }[];
   createdAt: string;
   updatedAt: string;
+  /** 프로필 항목(웹 v4): 심사 때 같이 본다 */
+  profileFields: {
+    lessonGoals: string[];
+    teachAges: string[];
+    offlineRegion: { sido: string; sigungu: string | null } | null;
+    curriculum: unknown;
+    hobbyCard: unknown;
+    hobbyPriceKrw: number | null;
+    schools: { name: string; relation: string; status: string | null; detail: string | null }[];
+  };
 };
 
 type ReviewRow = {
@@ -27,6 +37,14 @@ type ReviewRow = {
   categories: ReviewItem['categories'];
   created_at: string;
   updated_at: string;
+  lesson_goals: string[];
+  teach_ages: string[];
+  offline_sido: string | null;
+  offline_sigungu: string | null;
+  curriculum: unknown;
+  hobby_card: unknown;
+  hobby_price_krw: number | null;
+  schools: ReviewItem['profileFields']['schools'];
 };
 
 /** 관리자 작업 기록. 같은 트랜잭션 안에서 남겨, 작업이 되돌려지면 기록도 남지 않는다. */
@@ -47,7 +65,11 @@ export async function listExpertsForReview(db: SqlExecutor, status: ExpertStatus
             p.created_at::text as created_at, p.updated_at::text as updated_at,
             coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name) order by c.slug)
                         from expert_categories ec join categories c on c.id = ec.category_id
-                       where ec.expert_id = p.user_id), '[]') as categories
+                       where ec.expert_id = p.user_id), '[]') as categories,
+            p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card, p.hobby_price_krw,
+            coalesce((select json_agg(json_build_object('name', s.name, 'relation', es.relation, 'status', es.status, 'detail', es.detail) order by es.relation, s.name)
+                        from expert_schools es join schools s on s.id = es.school_id
+                       where es.expert_id = p.user_id), '[]') as schools
        from expert_profiles p join users u on u.id = p.user_id
       where p.status = $1
       order by p.updated_at, p.user_id
@@ -66,6 +88,15 @@ export async function listExpertsForReview(db: SqlExecutor, status: ExpertStatus
       categories: r.categories,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
+      profileFields: {
+        lessonGoals: r.lesson_goals,
+        teachAges: r.teach_ages,
+        offlineRegion: r.offline_sido ? { sido: r.offline_sido, sigungu: r.offline_sigungu } : null,
+        curriculum: r.curriculum,
+        hobbyCard: r.hobby_card,
+        hobbyPriceKrw: r.hobby_price_krw,
+        schools: r.schools,
+      },
     }),
   );
 }

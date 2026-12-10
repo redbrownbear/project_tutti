@@ -273,3 +273,32 @@ describe('레슨 가격 1천 원 단위 · 레슨 설정 수정', () => {
     expect((await call('PATCH', `/expert-services/${crit}`, 'l-teacher', { lessonOptions: opts(50000) })).status).toBe(400);
   });
 });
+
+describe('관리자: 분야 장르 · 선생님 프로필 항목', () => {
+  it('shows genre on categories and profile fields on expert review', async () => {
+    const adminId = (await json(await call('GET', '/auth/me', 'd-admin'))).id;
+    await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
+    const { categories } = await json(await call('GET', '/admin/categories', 'd-admin'));
+    expect(categories.find((c: any) => c.slug === 'music-haegeum').genre).toBe('gugak');
+    expect(categories.find((c: any) => c.slug === 'dance').isActive).toBe(false);
+    const id = cat['music-haegeum'];
+    expect((await call('PATCH', `/admin/categories/${id}`, 'd-admin', { genre: 'popular' })).status).toBe(200);
+    expect((await call('PATCH', `/admin/categories/${id}`, 'd-admin', { genre: 'rock' })).status).toBe(400);
+    await call('PATCH', `/admin/categories/${id}`, 'd-admin', { genre: 'gugak' });
+
+    await call('POST', '/experts/profile', 'd-teacher', { headline: '해금', categoryIds: [id], lessonGoals: ['hobby'], teachAges: ['adult'] });
+    await call('POST', '/experts/profile/submit', 'd-teacher');
+    const { experts } = await json(await call('GET', '/admin/experts?status=pending', 'd-admin'));
+    const me = experts.find((e: any) => e.headline === '해금');
+    expect(me.profileFields).toMatchObject({ lessonGoals: ['hobby'], teachAges: ['adult'], schools: [], hobbyPriceKrw: null });
+  });
+
+  it('policy keys for curation and hobby price are editable', async () => {
+    const { settings } = await json(await call('GET', '/admin/settings', 'd-admin'));
+    const keys = settings.map((s: any) => s.key);
+    for (const k of ['curation_loved_min_reviews', 'curation_new_expert', 'hobby_comment_price', 'note_price_unit_krw', 'lesson_price_unit_krw']) expect(keys).toContain(k);
+    expect(settings.find((s: any) => s.key === 'curation_new_expert').value).toEqual({ maxDays: 90, maxComments: 40 });
+    expect((await call('PUT', '/admin/settings/hobby_comment_price', 'd-admin', { value: { ratio: 0.5, minKrw: 20000, roundKrw: 10000, optionsKrw: [] } })).status).toBe(400);
+    expect((await call('PUT', '/admin/settings/hobby_comment_price', 'd-admin', { value: { ratio: 0.5, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000] } })).status).toBe(200);
+  });
+});
