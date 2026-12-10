@@ -1,6 +1,8 @@
 // 1:1 화상 레슨 방(LiveKit). 수강생 · 선생님 모두 이 화면으로 들어온다.
 // 서버(POST /orders/:id/lesson/room)가 본인 · 결제 완료 · 입장 시간을 확인하고 접속 토큰을 준다.
-// 원음 모드: 잡음 제거 · 에코 제거 · 자동 음량 · 음성 분리를 끄고 고음질 스테레오로 보낸다(악기 소리 그대로).
+// 원음 모드: 잡음 제거 · 에코 제거 · 자동 음량 · 음성 분리를 끄고 고음질로 보낸다(악기 소리 그대로).
+// 마이크는 항상 모노로 받는다 — 스테레오로 받으면 헤드셋 · 노트북 마이크는 한쪽 채널에만 소리가 들어 있어
+// 상대가 이어폰으로 한쪽 귀로만 듣거나, 두 채널이 서로 반대 위상이면 폰 스피커(모노)에서 소리가 사라진다.
 import { api } from "../api.js";
 import { busy, dateText, html, toast, view } from "../shared/ui.js";
 
@@ -13,10 +15,10 @@ const loadSdk = () => (sdkPromise ??= import(LIVEKIT_SDK));
 /** 원음 모드 on/off에 따른 마이크 설정 · 보내기 설정 */
 function micOptions(lk, pure) {
   const capture = pure
-    ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false, channelCount: 2, sampleRate: 48000 }
-    : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false, channelCount: 1, sampleRate: 48000 }
+    : { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
   const publish = pure
-    ? { audioPreset: lk.AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true }
+    ? { audioPreset: lk.AudioPresets.musicHighQuality, dtx: false, red: false }
     : { audioPreset: lk.AudioPresets.speech, dtx: true, red: true };
   return { capture, publish };
 }
@@ -56,7 +58,7 @@ function drawLobby(box, o) {
       <div class="rv-pre"><video id="pv" autoplay muted playsinline></video><p class="sub" id="pvmsg">카메라 · 마이크를 확인하고 있어요…</p></div></div></div>
     <aside class="stick"><div class="pn">
       <label class="pure"><input type="checkbox" id="pure" ${pure ? "checked" : ""}/> <b>원음 모드</b></label>
-      <p class="note">잡음 제거 · 에코 제거 · 자동 음량을 끄고 악기 소리를 고음질 스테레오로 그대로 보내요.</p>
+      <p class="note">잡음 제거 · 에코 제거 · 자동 음량을 끄고 악기 소리를 고음질로 그대로 보내요.</p>
       <p class="alert gd" id="pureNote" style="margin-top:10px;${pure ? "" : "display:none"}">원음 모드에서는 꼭 <b>이어폰</b>을 써 주세요. 스피커로 들으면 상대 소리가 다시 들어가 울려요.</p>
       <div style="margin-top:20px;display:grid;gap:8px"><button type="button" class="b dk w" id="enter" ${st.ok ? "" : "disabled"}>레슨 입장</button>
       ${st.text ? html`<p class="note">${st.text}</p>` : ""}</div>
@@ -189,11 +191,12 @@ async function enterRoom(box, o, lk, join, pure) {
   const peerName = o.myRole === "expert" ? "수강생" : "선생님";
   box.innerHTML = String(html`<div class="rv">
       <div class="rv-grid" data-me="mini">
-        <div class="rv-tile" id="remote"><p class="rv-wait" id="wait">${peerName}을 기다리고 있어요…</p><span class="rv-name">${peerName}</span><button type="button" class="rv-fs" data-c="land" aria-label="전체화면 · 가로로 보기">⛶</button></div>
+        <div class="rv-tile" id="remote"><p class="rv-wait" id="wait">${peerName}을 기다리고 있어요…</p><span class="rv-name">${peerName}<i class="rv-lvl" id="plvl"><b></b></i></span>
+          <button type="button" class="b rv-audio" id="playAudio" hidden>눌러서 ${peerName} 소리 켜기</button><button type="button" class="rv-fs" data-c="land" aria-label="전체화면 · 가로로 보기">⛶</button></div>
         <div class="rv-tile me" id="local" data-c="me-toggle" title="끌어서 옮기기 · 눌러서 나란히 보기 / 작게"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span></div>
       </div>
       <div class="rv-bar">
-        <button type="button" class="b sm" data-c="mic">마이크 끄기</button>
+        <button type="button" class="b sm" data-c="mic">마이크 끄기</button><span class="rv-lvl me" id="mlvl" title="내 마이크 소리 크기"><b></b></span>
         <button type="button" class="b sm" data-c="cam">카메라 끄기</button>
         <label class="pure sm"><input type="checkbox" id="rpure" ${pure ? "checked" : ""}/> 원음 모드</label>
         <span class="rv-q" id="q"></span>
@@ -209,6 +212,10 @@ async function enterRoom(box, o, lk, join, pure) {
   const remoteEl = box.querySelector("#remote");
   const localEl = box.querySelector("#local");
   const waitEl = box.querySelector("#wait");
+  const playBtn = box.querySelector("#playAudio");
+  // 브라우저가 소리 자동 재생을 막으면(아이폰 · 화면을 누르기 전) 상대 소리가 안 들린다 — 눌러서 켜는 버튼을 상대 화면 위에 띄운다
+  const syncAudio = () => (playBtn.hidden = room.canPlaybackAudio);
+  playBtn.addEventListener("click", () => room.startAudio().then(syncAudio, syncAudio));
 
   const attach = (track, target) => {
     // 먼저 들어와 있던 상대의 트랙은 구독 이벤트와 아래 순회 양쪽에서 올 수 있다 — 한 번만 붙인다
@@ -272,12 +279,13 @@ async function enterRoom(box, o, lk, join, pure) {
     .on(lk.RoomEvent.Disconnected, () => {
       if (box.isConnected) drawLeft(box, o);
     })
-    .on(lk.RoomEvent.AudioPlaybackStatusChanged, () => {
-      if (!room.canPlaybackAudio) toast("소리를 들으려면 화면을 한 번 눌러 주세요");
-    });
-  document.addEventListener("click", () => room.startAudio().catch(() => {}), { once: true });
+    .on(lk.RoomEvent.AudioPlaybackStatusChanged, syncAudio);
+  document.addEventListener("click", () => room.startAudio().then(syncAudio, syncAudio), { once: true });
 
   await room.connect(join.url, join.token);
+  // '레슨 입장'을 누른 직후라 대부분 바로 켜진다. 막히면 버튼이 뜬다
+  await room.startAudio().catch(() => {});
+  syncAudio();
   await room.localParticipant.setCameraEnabled(true).catch(() => toast("카메라를 켜지 못했어요"));
   await publishMic(lk, room, pure).catch(() => toast("마이크를 켜지 못했어요"));
   // 먼저 들어와 있던 상대
@@ -289,6 +297,8 @@ async function enterRoom(box, o, lk, join, pure) {
     }),
   );
   refreshPeer();
+  const stopMeters = startMeters(box, room);
+  room.on(lk.RoomEvent.Disconnected, stopMeters);
 
   const bar = box.querySelector(".rv");
   // 내 화면: 작게(왼쪽 아래) · 나란히 · 숨기기. 작은 창을 누르면 나란히, 나란히에서 누르면 다시 작게
@@ -520,6 +530,33 @@ async function publishMic(lk, room, pure) {
   const { capture, publish } = micOptions(lk, pure);
   const track = await lk.createLocalAudioTrack(capture);
   await lp.publishTrack(track, { ...publish, source: lk.Track.Source.Microphone });
+}
+
+/**
+ * 소리 크기 표시: 아래 바에 내 마이크, 상대 이름 옆에 상대 소리. 소리가 안 들린다는 문제를 어느 쪽 탓인지 바로 볼 수 있게.
+ * 마이크를 켰는데 20초 동안 내 소리가 전혀 안 잡히면 한 번 알려 준다.
+ */
+function startMeters(box, room) {
+  const mine = box.querySelector("#mlvl b");
+  const peer = box.querySelector("#plvl b");
+  let silentSince = Date.now();
+  let warned = false;
+  const bar = (el, v) => {
+    // audioLevel은 0~1, 말소리는 보통 0.01~0.3이라 제곱근으로 키워 보여 준다
+    el.style.width = `${Math.round(Math.min(1, Math.sqrt(v || 0) * 1.6) * 100)}%`;
+  };
+  const t = setInterval(() => {
+    const lp = room.localParticipant;
+    bar(mine, lp.isMicrophoneEnabled ? lp.audioLevel : 0);
+    const p = [...room.remoteParticipants.values()][0];
+    bar(peer, p?.audioLevel ?? 0);
+    if (!lp.isMicrophoneEnabled || lp.audioLevel > 0.002) silentSince = Date.now();
+    else if (!warned && Date.now() - silentSince > 20_000) {
+      warned = true;
+      toast("내 마이크 소리가 잡히지 않아요. 마이크 연결 · 기기 설정의 입력 장치를 확인해 주세요");
+    }
+  }, 150);
+  return () => clearInterval(t);
 }
 
 function drawLeft(box, o) {

@@ -33,7 +33,8 @@ String _when(String? iso) {
   return '${d.month}월 ${d.day}일 ${p(d.hour)}:${p(d.minute)}';
 }
 
-/// 원음 모드: 잡음 제거 · 에코 제거 · 자동 음량 · 음성 분리를 끄고 고음질 스테레오(128kbps)로 보낸다.
+/// 원음 모드: 잡음 제거 · 에코 제거 · 자동 음량 · 음성 분리를 끄고 고음질 모노로 보낸다.
+/// 스테레오로 보내면 마이크가 한쪽 채널에만 소리를 담는 기기에서 상대가 한쪽 귀로만 듣는다(웹과 같게 모노).
 AudioCaptureOptions _capture(bool pure) => pure
     ? const AudioCaptureOptions(
         echoCancellation: false,
@@ -46,7 +47,7 @@ AudioCaptureOptions _capture(bool pure) => pure
     : const AudioCaptureOptions();
 
 AudioPublishOptions _publish(bool pure) => pure
-    ? const AudioPublishOptions(encoding: AudioEncoding.presetMusicHighQualityStereo, dtx: false, red: false)
+    ? const AudioPublishOptions(encoding: AudioEncoding.presetMusicHighQuality, dtx: false, red: false)
     : const AudioPublishOptions(encoding: AudioEncoding.presetSpeech);
 
 /// 1:1 화상 레슨 방(LiveKit). arguments: 주문 id.
