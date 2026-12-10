@@ -2,6 +2,8 @@
 import { api } from "../api.js";
 import { startPayment } from "../pay-flow.js";
 import { uploadOne } from "../upload.js";
+import { cancelReasonDialog, entryDialog, KST_NOTE, kstText, pickTimeDialog, renderMaterials } from "../lesson-ui.js";
+import { go } from "../router.js";
 import { ACTIVE, DONE, LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STATUS, statusChip } from "../labels.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 
@@ -93,6 +95,7 @@ export async function orderPage(el, { params }) {
           ${o.status === "cancelled" ? html`<div class="alert gd" style="margin-bottom:16px"><b>취소된 신청이에요</b></div>` : ""}
           <div class="pn"><h3>진행 상태</h3><div class="steps">${STEPS.map((s, i) => html`<div class="${i <= idx ? "on" : ""}${i === idx ? " cur" : ""}">${s[0]}</div>`)}</div></div>
           ${o.lesson ? lessonPanel(o) : ""}
+          ${o.lesson ? html`<div class="pn"><h3>미리 볼 자료 <small>악보 · 영상 · 메모 · 유튜브</small></h3><div id="mats"></div></div>` : ""}
           ${o.service?.kind === "note" ? html`<div class="pn"><h3>코멘트 노트</h3>${["paid", "completed"].includes(o.status) ? html`<a class="b dk" href="/notes/${o.noteId}">노트 보기</a>` : html`<p class="sub">결제하면 바로 모든 쪽이 열려요.</p>`}</div>` : ""}
           ${o.service?.kind === "lesson" || o.service?.kind === "note" ? "" : html`<div class="pn"><h3>올린 자료 <small>${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></h3>${
             subs.length
@@ -116,13 +119,15 @@ export async function orderPage(el, { params }) {
   );
   if (!data) return;
   const o = data.order;
+  if (o.lesson) renderMaterials(el.querySelector("#mats"), o);
+
   el.querySelector("[data-img]")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
       const { url } = await api.mediaAccess(e.currentTarget.dataset.img);
       window.open(url, "_blank", "noopener");
     }),
   );
-  el.querySelector(".cols")?.addEventListener("click", (e) => {
+  const onAct = (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const run = {
@@ -230,11 +235,68 @@ export async function orderPage(el, { params }) {
         reload();
       },
       lcancel: async () => {
-        const v = await confirmDialog({ title: "레슨 취소", body: "무료 취소 기한 안이면 전액 환불돼요. 기한이 지났으면 고객센터로 문의해 주세요.", fields: [{ key: "reason", label: "취소 사유(선택)", type: "textarea" }], ok: "취소하기", danger: true });
+        const v = await cancelReasonDialog(won(o.amountKrw));
         if (!v) return;
-        await api.cancelOrder(o.id, v.reason || undefined);
+        await api.cancelOrder(o.id, v.reason, v.reasonCode);
+        toast("레슨을 취소했어요. 환불은 카드사에 따라 3~5일 걸려요");
+        reload();
+      },
+      lask: async () => {
+        const v = await pickTimeDialog({
+          title: "선생님께 시간 변경 부탁하기",
+          body: "원하는 시간이 있으면 골라 주세요. 선생님이 받아 주면 시간이 바뀌어요.",
+          expertId: o.expertId,
+          serviceId: o.serviceId,
+          optional: true,
+          ok: "부탁 보내기",
+          messageLabel: "선생님께 남길 말",
+        });
+        if (!v) return;
+        await api.lessonChangeRequest(o.id, { ...(v.startsAt ? { startsAt: v.startsAt } : {}), ...(v.message ? { message: v.message } : {}) });
+        toast("선생님께 시간 변경을 부탁했어요");
+        reload();
+      },
+      lpropose: async () => {
+        const v = await pickTimeDialog({ title: "시간 변경 제안", body: "수강생이 받아들이면 시간이 바뀌어요. 거절하면 원래 시간 그대로예요.", ok: "제안 보내기" });
+        if (!v) return;
+        await api.lessonChangeRequest(o.id, { startsAt: v.startsAt, ...(v.message ? { message: v.message } : {}) });
+        toast("수강생에게 새 시간을 제안했어요");
+        reload();
+      },
+      laccept: async () => {
+        const req = openChange(o);
+        let startsAt;
+        if (o.myRole === "expert" && !req?.proposedStartsAt) {
+          const v = await pickTimeDialog({ title: "새 레슨 시간", body: "수강생이 부탁한 대로 바꿀 시간을 골라 주세요.", ok: "이 시간으로 바꾸기", messageLabel: "남길 말(선택)" });
+          if (!v) return;
+          startsAt = v.startsAt;
+        } else if (!(await confirmDialog({ title: "시간 바꾸기", body: `레슨을 ${esc(kstText(req.proposedStartsAt))}(한국 시간)로 바꿀까요?`, ok: "바꾸기" }))) return;
+        await api.respondLessonChange(o.id, { accept: true, ...(startsAt ? { startsAt } : {}) });
+        toast("레슨 시간을 바꿨어요");
+        reload();
+      },
+      ldecline: async () => {
+        if (!(await confirmDialog({ title: "거절하기", body: "원래 시간 그대로 레슨해요.", ok: "거절", danger: true }))) return;
+        await api.respondLessonChange(o.id, { accept: false });
+        toast("거절했어요");
+        reload();
+      },
+      lxcancel: async () => {
+        const v = await confirmDialog({
+          title: "선생님 사정으로 취소",
+          body: o.status === "scheduled" ? `수강생에게 ${won(o.amountKrw)} 전액 환불돼요. 수강생에게 알림이 가요.` : "결제 전 예약이라 바로 취소돼요. 수강생에게 알림이 가요.",
+          fields: [{ key: "reason", label: "수강생에게 전할 이유", type: "textarea", required: true }],
+          ok: "취소하기",
+          danger: true,
+        });
+        if (!v) return;
+        await api.expertCancelLesson(o.id, v.reason.trim());
         toast("레슨을 취소했어요");
         reload();
+      },
+      enter: async () => {
+        if (!(await entryDialog(o.lesson?.room?.opensAt ? Math.round((Date.parse(o.lesson.startsAt) - Date.parse(o.lesson.room.opensAt)) / 60000) : null))) return;
+        go(`/orders/${o.id}/room`);
       },
       ask: async () => {
         const v = await confirmDialog({ title: "추가 질문하기", body: "코멘트에 대해 한 번 더 물어볼 수 있어요. 질문은 한 번만 할 수 있어요.", fields: [{ key: "q", label: "질문", type: "textarea", required: true }], ok: "보내기" });
@@ -285,7 +347,9 @@ export async function orderPage(el, { params }) {
       },
     }[b.dataset.act];
     busy(b, run);
-  });
+  };
+  // 버튼이 오른쪽(#acts) · 보완 요청 · 시간 변경(#chg) 패널에 흩어져 있어서 .cols 하나로 받는다
+  el.querySelector(".cols")?.addEventListener("click", onAct);
 }
 
 function actions(o, subs) {
@@ -409,12 +473,26 @@ function followUp(o) {
     : ""}`;
 }
 
-/** 레슨 예약 정보 */
+/** 레슨 예약 정보(시간은 한국 시간) · 시간 변경 요청 · 취소 사유 */
+const CANCEL_REASON = { schedule_changed: "일정이 바뀌었어요", other_teacher: "다른 선생님과 하기로 했어요", other: "기타", expert: "선생님 사정" };
+const openChange = (o) => o.lesson?.changeRequests?.find((r) => r.status === "open") ?? null;
 function lessonPanel(o) {
   const l = o.lesson;
-  return html`<div class="pn"><h3>레슨 예약</h3><dl class="kv"><dt>방식</dt><dd>${l.mode === "offline" ? "대면" : "온라인"}</dd><dt>시간</dt><dd>${dateText(l.startsAt, true)} · ${l.durationMin}분</dd>
-    ${l.location ? html`<dt>장소</dt><dd>${l.location}</dd>` : ""}${l.respondBy && o.status === "awaiting_confirmation" ? html`<dt>답변 기한</dt><dd>${dateText(l.respondBy, true)}</dd>` : ""}
-    ${l.rejectReason ? html`<dt>거절 사유</dt><dd>${l.rejectReason}</dd>` : ""}</dl>${l.buyerNote ? html`<p class="quote" style="margin-top:12px;white-space:pre-line">${l.buyerNote}</p>` : ""}</div>`;
+  const req = openChange(o);
+  const mine = req && req.requestedBy === o.myRole;
+  return html`<div class="pn"><h3>레슨 예약</h3><dl class="kv"><dt>방식</dt><dd>${l.mode === "offline" ? "대면" : "온라인 · 앱 · 웹 안에서 화상"}</dd><dt>시간</dt><dd>${kstText(l.startsAt)} · ${l.durationMin}분</dd>
+    ${l.location ? html`<dt>장소</dt><dd>${l.location}</dd>` : ""}${l.respondBy && o.status === "awaiting_confirmation" ? html`<dt>답변 기한</dt><dd>${kstText(l.respondBy)}</dd>` : ""}
+    ${l.freeCancelUntil && ["awaiting_confirmation", "pending_payment", "scheduled"].includes(o.status) ? html`<dt>무료 취소</dt><dd>${kstText(l.freeCancelUntil)}까지</dd>` : ""}
+    ${l.lateAckAt ? html`<dt>환불 불가 확인</dt><dd>${dateText(l.lateAckAt, true)}</dd>` : ""}
+    ${l.rejectReason ? html`<dt>거절 사유</dt><dd>${l.rejectReason}</dd>` : ""}
+    ${l.cancelledBy ? html`<dt>취소</dt><dd>${l.cancelledBy === "expert" ? "선생님 사정" : l.cancelledBy === "buyer" ? "수강생" : "운영"}${l.cancelReasonCode && l.cancelReasonCode !== "expert" ? ` · ${CANCEL_REASON[l.cancelReasonCode]}` : ""}${l.cancelReasonText ? ` · ${l.cancelReasonText}` : ""}</dd>` : ""}</dl>
+    <p class="note" style="margin-top:8px">${KST_NOTE}</p>
+    ${l.buyerNote ? html`<p class="quote" style="margin-top:12px;white-space:pre-line">${l.buyerNote}</p>` : ""}
+    ${req ? html`<div class="alert gd" id="chg" style="margin-top:14px"><b>${req.requestedBy === "buyer" ? "수강생이 시간 변경을 부탁했어요" : "선생님이 새 시간을 제안했어요"}</b>
+      <p style="margin-top:4px">${req.proposedStartsAt ? `${kstText(req.previousStartsAt)} → ${kstText(req.proposedStartsAt)}` : "원하는 시간은 선생님과 정해요"}${req.respondBy ? ` · ${kstText(req.respondBy)}까지 답해 주세요` : ""}</p>
+      ${req.message ? html`<p class="quote" style="margin-top:6px;white-space:pre-line">${req.message}</p>` : ""}
+      ${req.refundOnExpire && !mine ? html`<p class="note">답이 없으면 레슨이 취소되고 전액 환불돼요.</p>` : ""}
+      ${mine ? html`<p class="note" style="margin-top:6px">답을 기다리고 있어요.</p>` : html`<p style="margin-top:10px;display:flex;gap:8px"><button type="button" class="b sm dk" data-act="laccept">${o.myRole === "expert" && !req.proposedStartsAt ? "새 시간 정하기" : "받아들이기"}</button><button type="button" class="b sm" data-act="ldecline">거절</button></p>`}</div>` : ""}</div>`;
 }
 
 /** 화상 레슨 입장 버튼(온라인 · 결제 완료). 입장 시간 전이면 언제부터인지 알려 준다 */
@@ -424,7 +502,7 @@ function roomButton(o) {
   const now = Date.now();
   if (w.opensAt && now < Date.parse(w.opensAt)) return html`<button type="button" class="b dk w" disabled>레슨 입장</button><p class="note">${dateText(w.opensAt, true)}부터 입장할 수 있어요.</p>`;
   if (w.closesAt && now > Date.parse(w.closesAt)) return html`<p class="note">화상 레슨 입장 시간이 지났어요.</p>`;
-  return html`<a class="b dk w" href="/orders/${o.id}/room">레슨 입장</a>`;
+  return html`<button type="button" class="b dk w" data-act="enter">레슨 입장</button>`;
 }
 
 /** 테스트 모드(관리자 정책): 결제 · 확정과 상관없이 맨 아래에 '테스트 영상으로 입장' — 수강생 · 선생님 각자 */
@@ -441,9 +519,11 @@ function lessonActions(o) {
 
 function lessonActionsMain(o) {
   if (o.myRole === "expert") {
-    if (o.status === "awaiting_confirmation") return html`${roomButton(o)}<button type="button" class="b dk w" data-act="lconfirm">레슨 확정</button><button type="button" class="b rd w" data-act="lreject">거절</button>`;
-    if (o.status === "pending_payment") return html`${roomButton(o)}<p class="note">수강생 결제를 기다리고 있어요.</p>`;
-    if (o.status === "scheduled") return html`${roomButton(o)}<button type="button" class="b ${o.lesson?.mode === "online" ? "" : "dk "}w" data-act="ldone">레슨 완료</button><p class="note">레슨 시작 시각이 지난 뒤에 완료할 수 있어요.</p>`;
+    const future = Date.parse(o.lesson.startsAt) > Date.now();
+    const more = future ? html`<button type="button" class="b w" data-act="lpropose">시간 변경 제안</button><button type="button" class="b rd w" data-act="lxcancel">선생님 사정으로 취소</button>` : "";
+    if (o.status === "awaiting_confirmation") return html`${roomButton(o)}<button type="button" class="b dk w" data-act="lconfirm">레슨 확정</button>${more}<button type="button" class="b rd w" data-act="lreject">거절</button>`;
+    if (o.status === "pending_payment") return html`${roomButton(o)}<p class="note">수강생 결제를 기다리고 있어요.</p>${more}`;
+    if (o.status === "scheduled") return html`${roomButton(o)}<button type="button" class="b ${o.lesson?.mode === "online" ? "" : "dk "}w" data-act="ldone">레슨 완료</button><p class="note">레슨 시작 시각이 지난 뒤에 완료할 수 있어요.</p>${more}<p class="note">선생님 사정 취소는 늘 전액 환불돼요.</p>`;
     return html`<p class="note">지금 할 일이 없어요.</p>`;
   }
   switch (o.status) {
@@ -451,8 +531,16 @@ function lessonActionsMain(o) {
       return html`${roomButton(o)}<p class="note">선생님 확정을 기다리고 있어요. 확정되면 결제할 수 있어요.</p><button type="button" class="b rd w" data-act="cancel">요청 취소</button>`;
     case "pending_payment":
       return html`${roomButton(o)}<button type="button" class="b dk w" data-act="pay">${won(o.amountKrw)} 결제하기</button><button type="button" class="b rd w" data-act="cancel">취소</button>`;
-    case "scheduled":
-      return html`${roomButton(o)}<p class="note">레슨이 예정돼 있어요.</p><button type="button" class="b w" data-act="lcancel">레슨 취소</button>`;
+    case "scheduled": {
+      const until = o.lesson?.freeCancelUntil;
+      const started = Date.parse(o.lesson.startsAt) <= Date.now();
+      if (started) return html`${roomButton(o)}<p class="note">레슨 시간이에요.</p>`;
+      const ask = openChange(o) ? "" : html`<button type="button" class="b w" data-act="lask">선생님께 시간 변경 부탁하기</button>`;
+      if (until && Date.now() < Date.parse(until)) {
+        return html`${roomButton(o)}<p class="note">레슨이 예정돼 있어요. ${kstText(until)}까지 무료로 취소할 수 있어요.</p><button type="button" class="b w" data-act="lcancel">레슨 취소</button>${ask}`;
+      }
+      return html`${roomButton(o)}<div class="alert" style="margin-bottom:4px"><b>지금은 취소할 수 없어요</b><p style="margin-top:4px">${until ? "무료 취소 기한이 지났어요. " : ""}선생님께 시간 변경을 부탁해 보세요.</p></div>${ask}`;
+    }
     case "completed":
       return o.review ? html`<p class="note">레슨을 마쳤어요.</p>` : html`<button type="button" class="b dk w" data-act="review">리뷰 쓰기</button>`;
     default:

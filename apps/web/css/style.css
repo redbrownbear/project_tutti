@@ -496,3 +496,22 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .rv-rec { font-size: 12.5px; color: #c0392b; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rv-prec { position: absolute; left: 10px; top: 10px; z-index: 3; margin: 0; background: #c0392bd9; color: #fff; font-size: 12px; font-weight: 600; padding: 3px 8px; }
 .rv-prec[hidden] { display: none; }
+
+/* 레슨 달력(KST) · 예약 창 */
+.dialog.wide { width: 560px; }
+.cal-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal-w { font-size: 12px; color: var(--mute); padding: 4px 0; }
+.cal-d { position: relative; height: 42px; border: 1px solid var(--line); background: #fff; font-size: 14px; cursor: pointer; }
+.cal-d:disabled { color: var(--mute); background: var(--soft); cursor: default; }
+.cal-d.today { font-weight: 700; }
+.cal-d.on { background: var(--ink); color: #f8f3e6; border-color: var(--ink); }
+.cal-d i { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 3px; }
+.cal-d i b { width: 5px; height: 5px; border-radius: 50%; background: var(--au); }
+.cal-d i b.m { background: var(--mute); }
+.cal-d i b.r { background: var(--red); }
+.av-g { display: grid; grid-template-columns: 44px repeat(7, 1fr); gap: 3px; font-size: 12px; }
+.av-g span { text-align: center; color: var(--mute); padding: 4px 0; }
+.av-g button { height: 26px; border: 1px solid var(--line); background: #fff; font-size: 11px; cursor: pointer; }
+.av-g button.w { background: var(--au); border-color: var(--au); color: #fff; }
+.av-g button.b2 { background: var(--aul); border-color: var(--au); }

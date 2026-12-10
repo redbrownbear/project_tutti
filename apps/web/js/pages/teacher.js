@@ -8,6 +8,7 @@ import { NOTE_KIND } from "./notes.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 import { go } from "../router.js";
+import { bookingDialog } from "../lesson-ui.js";
 
 export async function teacherPage(el, { params }) {
   const data = await view(
@@ -72,8 +73,8 @@ export async function teacherPage(el, { params }) {
     lessonSvcs.length
       ? html`${lessonSvcs.map(
           (s) => html`<p><b>${s.title}</b><br><small class="note">${s.lessonOptions.durationMin}분${s.lessonOptions.offline ? ` · 대면 ${won(s.lessonOptions.offline.priceKrw)}(${s.lessonOptions.offline.location})` : ""}${s.lessonOptions.online ? ` · 온라인 ${won(s.lessonOptions.online.priceKrw)}` : ""}${s.lessonOptions.weekdays?.length ? ` · ${s.lessonOptions.weekdays.map((d) => "일월화수목금토"[d]).join("")}` : ""}${s.lessonOptions.timeNote ? ` · ${s.lessonOptions.timeNote}` : ""}</small></p>
-            <button type="button" class="b w" data-book="${s.id}" style="margin-bottom:10px">예약 요청</button>`,
-        )}<p class="note">선생님이 확정하면 결제할 수 있어요.</p>`
+            <button type="button" class="b w" data-book="${s.id}" style="margin-bottom:10px">날짜 · 시간 고르기</button>`,
+        )}<p class="note">선생님이 확정하면 결제할 수 있어요. 모든 시간은 한국 시간(KST) 기준이에요.</p>`
       : html`<p class="sub">지금 여는 레슨이 없어요.</p>`,
   );
   lessonEl.addEventListener("click", async (e) => {
@@ -81,22 +82,10 @@ export async function teacherPage(el, { params }) {
     if (!b) return;
     if (!session.user) return void go(`/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
     const s = lessonSvcs.find((x) => x.id === b.dataset.book);
-    const modes = [s.lessonOptions.offline ? ["offline", `대면 ${won(s.lessonOptions.offline.priceKrw)}`] : null, s.lessonOptions.online ? ["online", `온라인 ${won(s.lessonOptions.online.priceKrw)}`] : null].filter(Boolean);
-    const v = await confirmDialog({
-      title: `${s.title} 예약 요청`,
-      body: "원하는 시간을 보내면 선생님이 확정하거나 다른 시간을 알려 줘요.",
-      fields: [
-        { key: "mode", label: "방식", type: "select", options: modes, value: modes[0][0] },
-        { key: "at", label: "희망 날짜 · 시간", type: "datetime-local", required: true },
-        { key: "note", label: "선생님께 남길 말(선택)", type: "textarea" },
-      ],
-      ok: "요청 보내기",
-    });
+    const v = await bookingDialog(params.id, s);
     if (!v) return;
     busy(b, async () => {
-      const at = new Date(v.at);
-      if (!(at > new Date())) throw new Error("지금 이후 시간을 골라 주세요.");
-      const { order } = await api.createLessonOrder(s.id, { mode: v.mode, startsAt: at.toISOString(), ...(v.note?.trim() ? { note: v.note.trim() } : {}) });
+      const { order } = await api.createLessonOrder(s.id, v);
       toast("예약을 요청했어요. 선생님이 확정하면 알려 드려요");
       go(`/orders/${order.id}`);
     });
