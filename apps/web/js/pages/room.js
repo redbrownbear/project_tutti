@@ -230,7 +230,7 @@ async function enterRoom(box, o, lk, join, pure) {
         </span>
         <button type="button" class="b sm rv-pc" data-c="full">전체화면</button>
         <button type="button" class="b sm rv-land" data-c="land">전체화면 · 가로</button>
-        ${canRecord() ? html`<button type="button" class="b sm" data-c="rec">녹화 · 녹음</button><span class="rv-rec" id="recOn" hidden></span>` : ""}
+        ${join.recording !== false && canRecord() ? html`<button type="button" class="b sm" data-c="rec">녹화 · 녹음</button><span class="rv-rec" id="recOn" hidden></span>` : ""}
         <button type="button" class="b sm" id="refsIn">자료 · 지난 코멘트</button>
         <button type="button" class="b sm rd" data-c="leave">나가기</button>
       </div>

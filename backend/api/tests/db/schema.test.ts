@@ -102,6 +102,8 @@ describe('0001_init schema', () => {
       // web v4 · 앱 v12(0040): 무료 취소 3일, 화상 레슨 5분 전 열림
       { key: 'lesson_free_cancel_hours', value: 72 },
       { key: 'lesson_price_unit_krw', value: 1000 },
+      // 2026-12-10 사용자 결정: 녹화 유지 · 관리자가 끌 수 있음(0042)
+      { key: 'lesson_recording_enabled', value: true },
       { key: 'lesson_room_open_before_min', value: 5 },
       { key: 'lesson_room_test_mode', value: true },
       // 2026-12-10 결정: 영상 · 녹음 90분, 영상 3GB(0021)

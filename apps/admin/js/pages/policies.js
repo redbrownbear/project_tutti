@@ -14,7 +14,7 @@ const OBJ = {
 // 숫자 목록 칸(쉼표로 입력)
 const LIST = new Set(["optionsKrw"]);
 // 켬 · 끔 값
-const BOOL = new Set(["lesson_room_test_mode", "repeat_discount_default_on"]);
+const BOOL = new Set(["lesson_room_test_mode", "lesson_recording_enabled", "repeat_discount_default_on"]);
 
 function valueText(key, v) {
   if (v == null) return html`<span class="cnt">정하지 않음</span>`;

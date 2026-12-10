@@ -32,7 +32,8 @@ export async function lessonRoomWindow(db: SqlExecutor, startsAt: string, durati
  */
 export type RoomLimit = { lessonEndsAt: string; closesAt: string };
 
-export type RoomJoin = { url: string; token: string; room: string; identity: string; window: RoomWindow; limit: RoomLimit };
+/** recording: 브라우저 녹화 · 녹음 버튼을 보여 줄지(정책값 lesson_recording_enabled, 값이 없으면 켬) */
+export type RoomJoin = { url: string; token: string; room: string; identity: string; window: RoomWindow; limit: RoomLimit; recording: boolean };
 
 /**
  * 화상 레슨 입장 토큰. 그 주문의 수강생과 선생님만, 온라인 레슨이 결제 완료(scheduled)이고 입장 시간 안일 때만.
@@ -89,6 +90,7 @@ export async function joinLessonRoom(db: SqlExecutor, cfg: LiveKitConfig | undef
     room,
     identity: userId,
     window,
+    recording: (await getSetting<boolean>(db, 'lesson_recording_enabled')) !== false,
   };
 }
 

@@ -88,6 +88,17 @@ describe('화상 레슨 입장(LiveKit)', () => {
     expect(decode(b.token).payload.sub).not.toBe(ta.payload.sub);
   });
 
+  it('녹화 · 녹음 버튼은 정책값으로 끌 수 있다(값이 없거나 켬이면 보인다)', async () => {
+    const id = await booked();
+    await startIn(id, 5);
+    expect((await w.json(await join(id, B))).recording).toBe(true);
+    await w.db.query(`insert into app_settings (key, value) values ('lesson_recording_enabled', 'false') on conflict (key) do update set value = excluded.value`);
+    expect((await w.json(await join(id, B))).recording).toBe(false);
+    expect((await w.json(await join(id, E))).recording).toBe(false);
+    await w.db.query(`delete from app_settings where key = 'lesson_recording_enabled'`);
+    expect((await w.json(await join(id, B))).recording).toBe(true);
+  });
+
   it('남의 주문 · 이른 입장 · 지난 레슨 · 오프라인 · 결제 전은 막는다', async () => {
     const id = await booked();
     expect((await join(id, OTHER)).status).toBe(404);
