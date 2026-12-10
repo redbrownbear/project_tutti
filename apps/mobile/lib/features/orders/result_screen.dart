@@ -122,7 +122,11 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   bool get _expert => _s?['order']?['myRole'] == 'expert' || _order?['myRole'] == 'expert';
-  bool get _canWrite => _expert && _order?['status'] == 'in_review';
+  // 작성 중, 또는 보낸 뒤 학생 보완 요청에 답하는 동안 고칠 수 있다(서버 규칙과 같음)
+  bool get _canWrite => _expert && (_order?['status'] == 'in_review' || (_order?['status'] == 'feedback_completed' && _order?['fixRequestOpen'] == true));
+  /// 평점 범위 · 단위(정책값 feedback_rating). 없으면 10점 · 0.5 단위
+  double get _ratingMax => ((_order?['ratingRule'] as Map?)?['max'] as num?)?.toDouble() ?? 10;
+  double get _ratingStep => ((_order?['ratingRule'] as Map?)?['step'] as num?)?.toDouble() ?? 0.5;
   bool get _waiting => !_expert && !doneStatuses.contains(_order?['status']);
 
   List<Json> get _pages => _comments.where((c) => c['attachment'] != null && c['pageNo'] != null).toList()
@@ -197,12 +201,12 @@ class _ResultScreenState extends State<ResultScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('평점 · 한줄평', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            Text(rating == null ? '평점 없음' : '${rating!.toStringAsFixed(1)} / 10', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            Text(rating == null ? '평점 없음' : '${rating!.toStringAsFixed(_ratingStep < 1 ? 1 : 0)} / ${_ratingMax.toStringAsFixed(0)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
             Slider(
-              value: rating ?? 0,
+              value: (rating ?? 0).clamp(0, _ratingMax),
               min: 0,
-              max: 10,
-              divisions: 20,
+              max: _ratingMax,
+              divisions: (_ratingMax / _ratingStep).round(),
               activeColor: Palette.orange,
               onChanged: (v) => set(() => rating = v),
             ),
@@ -348,7 +352,7 @@ class _ResultScreenState extends State<ResultScreen> {
       if (f?['rating'] != null || f?['headline'] != null)
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           if (f?['rating'] != null) Text('${f!['rating']}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
-          if (f?['rating'] != null) const Text(' / 10   ', style: TextStyle(color: Palette.mute)),
+          if (f?['rating'] != null) Text(' / ${_ratingMax.toStringAsFixed(0)}   ', style: const TextStyle(color: Palette.mute)),
           if (f?['headline'] != null) Expanded(child: Text('“${f!['headline']}”', style: const TextStyle(fontSize: 14.5, height: 1.5))),
         ])
       else if (!_canWrite && !_waiting)

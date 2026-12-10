@@ -35,7 +35,7 @@ export async function renderOrderList(el, { role, tab = "all", base, kind }) {
       show.length
         ? show.map((o) => {
             const ls = o.lessonSummary;
-            const who = role === "expert" ? (ls ? `${ls.buyerName ?? "수강생"} 님` : "수강생 요청") : `${o.service?.expertDisplayName ?? "선생님"} 선생님`;
+            const who = role === "expert" ? (ls ? (ls.buyerName ? `${ls.buyerName} 님` : "수강생") : "수강생 요청") : `${o.service?.expertDisplayName ?? "선생님"} 선생님`;
             const when = ls ? `${kstText(ls.startsAt)} ${ls.mode === "offline" ? "대면" : "온라인"} 레슨` : `${dateText(o.createdAt)} 신청`;
             const flag = role === "expert" ? (o.fixRequestOpen ? html` <span class="chip">보완 요청 도착</span>` : o.resubmittedAfterRevision ? html` <span class="chip">보완 도착</span>` : "") : "";
             return html`<a class="ord" href="/orders/${o.id}"><span>${raw(statusChip(o.status, role, o.service?.kind))}</span>

@@ -73,6 +73,10 @@ export const state = {
     if (err?.code === "config.missing_base_url") {
       return html`<div class="state error"><b>서버 주소가 설정되지 않았어요</b><p>js/config.js의 apiBaseUrl을 채워 주세요.</p></div>`;
     }
+    // 없는 것(지워졌거나 주소가 틀림) · 볼 권한 없음은 다시 시도해도 같으니 돌아갈 곳을 준다
+    if (err?.status === 404 || err?.status === 403) {
+      return html`<div class="state empty"><b>${err.status === 404 ? "찾을 수 없어요" : "볼 수 없는 화면이에요"}</b><p>${err.status === 404 ? "지워졌거나 주소가 잘못됐을 수 있어요." : err.message ?? ""}</p><a class="b sm" href="${globalThis.location?.pathname?.startsWith("/admin") ? "/admin/" : "/"}" data-home>처음으로</a></div>`;
+    }
     return html`<div class="state error"><b>불러오지 못했어요</b><p>${err?.message ?? "잠시 후 다시 시도해 주세요."}</p><button type="button" class="b sm" data-retry>다시 시도</button></div>`;
   },
 };

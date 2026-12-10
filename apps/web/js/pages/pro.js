@@ -29,7 +29,7 @@ export async function proHomePage(el) {
   view(el.querySelector("#lq"), () => api.lessons("expert"), ({ orders }) => {
     const ls = orders.filter((o) => o.status === "awaiting_confirmation" || o.status === "scheduled");
     return ls.length
-      ? html`<div class="lst">${ls.map((o) => html`<a href="/orders/${o.id}"><span class="st ${o.status === "scheduled" ? "k" : "y"}">${o.status === "scheduled" ? "레슨 예정" : "예약 요청"}</span><div class="gr"><b>${o.service?.title ?? "레슨"}</b><small>${o.lessonSummary ? `${o.lessonSummary.buyerName ?? "수강생"} 님 · ${kstText(o.lessonSummary.startsAt)} ${o.lessonSummary.mode === "offline" ? "대면" : "온라인"}` : `${won(o.amountKrw)} · ${dateText(o.createdAt)} 요청`}</small></div><span class="chev"></span></a>`)}</div>`
+      ? html`<div class="lst">${ls.map((o) => html`<a href="/orders/${o.id}"><span class="st ${o.status === "scheduled" ? "k" : "y"}">${o.status === "scheduled" ? "레슨 예정" : "예약 요청"}</span><div class="gr"><b>${o.service?.title ?? "레슨"}</b><small>${o.lessonSummary ? `${o.lessonSummary.buyerName ? `${o.lessonSummary.buyerName} 님` : "수강생"} · ${kstText(o.lessonSummary.startsAt)} ${o.lessonSummary.mode === "offline" ? "대면" : "온라인"}` : `${won(o.amountKrw)} · ${dateText(o.createdAt)} 요청`}</small></div><span class="chev"></span></a>`)}</div>`
       : state.empty("새 레슨 요청이 없어요");
   });
   view(el.querySelector("#st"), () => api.settlements(), ({ totals }) =>
