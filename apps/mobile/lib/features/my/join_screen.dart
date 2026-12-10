@@ -1,0 +1,163 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../core/api/api.dart';
+import '../../core/auth/auth_state.dart';
+import '../../core/ui/widgets.dart';
+import '../../core/util/labels.dart';
+import '../pro/credentials_editor.dart';
+
+/// 선생님 가입 — 1 기본 정보 · 2 가르치는 분야 · 3 경력 · 서류 · 영상 → 심사 신청. 가격은 승인 뒤 내 정보에서.
+class JoinScreen extends StatefulWidget {
+  const JoinScreen({super.key});
+
+  @override
+  State<JoinScreen> createState() => _JoinScreenState();
+}
+
+class _JoinScreenState extends State<JoinScreen> {
+  final _name = TextEditingController();
+  final _headline = TextEditingController();
+  final _bio = TextEditingController();
+  final Set<String> _picked = {};
+  Json? _profile;
+  int _key = 0;
+
+  Future<(List<Json>, Json?)> _load() async {
+    final cats = [for (final c in ((await Api.categories())['categories'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
+    Json? p;
+    try {
+      p = ((await Api.myExpertProfile())['profile'] as Map?)?.cast<String, dynamic>();
+    } on ApiException catch (e) {
+      if (e.status != 404) rethrow;
+    }
+    _profile = p;
+    _name.text = '${p?['displayName'] ?? auth.user?.displayName ?? ''}';
+    _headline.text = '${p?['headline'] ?? ''}';
+    _bio.text = '${p?['bio'] ?? ''}';
+    _picked
+      ..clear()
+      ..addAll([for (final c in (p?['categories'] as List? ?? const [])) '${(c as Map)['id']}']);
+    if ((p?['status'] as String?) != auth.expertStatus) auth.refresh();
+    return (cats, p);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _headline.dispose();
+    _bio.dispose();
+    super.dispose();
+  }
+
+  Json get _body => {
+        if (_name.text.trim().isNotEmpty) 'displayName': _name.text.trim(),
+        'headline': _headline.text.trim(),
+        'bio': _bio.text.trim(),
+        'categoryIds': _picked.toList(),
+      };
+
+  Future<void> _save() async {
+    final r = _profile == null ? await Api.createExpertProfile(_body) : await Api.updateExpertProfile(_body);
+    _profile = (r['profile'] as Map).cast<String, dynamic>();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('선생님으로 시작하기')),
+      body: AsyncView<(List<Json>, Json?)>(
+        key: ValueKey(_key),
+        load: _load,
+        builder: (context, d, _) {
+          final p = d.$2;
+          final st = p?['status'] as String?;
+          final editable = p == null || st == 'draft' || st == 'rejected';
+          final genres = d.$1.where((c) => c['parentId'] == null).toList();
+          return StatefulBuilder(
+            builder: (context, set) => ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
+              Headline(
+                st == 'approved' ? '선생님 심사가 승인됐어요' : st == 'pending' ? '심사 신청이 완료됐어요' : '선생님으로 시작하기',
+                lead: st == 'pending'
+                    ? '운영팀이 확인하고 있어요. 결과는 알림으로 알려 드려요.'
+                    : st == 'approved'
+                        ? '선생님 모드에서 가격을 정하고 받은 요청을 관리하세요.'
+                        : '어떤 분야를 가르치는지와 소개를 적고 심사를 신청해 주세요.',
+              ),
+              if (st != null) Padding(padding: const EdgeInsets.only(top: 10), child: Align(alignment: Alignment.centerLeft, child: Badge2(expertStatus[st]?.$1 ?? st, tone: expertStatus[st]?.$2 ?? Tone.mute))),
+              if ((st == 'rejected' || st == 'draft') && p?['reviewNote'] != null)
+                LineCard(highlight: true, child: Text('${st == 'rejected' ? '반려 사유' : '선생님 자격이 해제됐어요'}\n${p!['reviewNote']}\n내용을 고쳐 다시 심사를 신청할 수 있어요.')),
+              const SectionHeader('1. 기본 정보'),
+              TextField(controller: _name, enabled: editable, maxLength: 30, decoration: const InputDecoration(labelText: '활동 이름')),
+              const SizedBox(height: 6),
+              TextField(controller: _headline, enabled: editable, maxLength: 100, decoration: const InputDecoration(labelText: '직함', hintText: '예: 피아니스트 · 음대 출강')),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _bio,
+                enabled: editable,
+                maxLength: 2000,
+                minLines: 3,
+                maxLines: 6,
+                decoration: const InputDecoration(labelText: '선생님 한마디', hintText: '수강생에게 어떤 점을 봐 드리는지 적어 주세요', alignLabelWithHint: true),
+              ),
+              const SectionHeader('2. 가르치는 분야 (10개까지)'),
+              if (genres.isEmpty) const Note('아직 열린 분야가 없어요.', top: 0),
+              for (final g in genres) ...[
+                Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('${g['name']}', style: const TextStyle(fontSize: 12.5, color: Palette.mute))),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final c in d.$1.where((c) => c['parentId'] == g['id']).isEmpty ? [g] : d.$1.where((c) => c['parentId'] == g['id']))
+                    PickChip('${c['name']}', selected: _picked.contains(c['id']), onTap: () {
+                      if (!editable) return;
+                      set(() {
+                        if (_picked.contains(c['id'])) {
+                          _picked.remove(c['id']);
+                        } else if (_picked.length >= 10) {
+                          toast(context, '분야는 10개까지 고를 수 있어요.');
+                        } else {
+                          _picked.add('${c['id']}');
+                        }
+                      });
+                    }),
+                ]),
+              ],
+              const SectionHeader('3. 경력 · 인증 서류 · 소개 영상'),
+              if (p == null)
+                const Note('먼저 저장하면 학교 · 서류 · 영상을 올릴 수 있어요.', top: 0)
+              else
+                CredentialsEditor(editable: st != 'pending' && st != 'suspended'),
+              const SizedBox(height: 24),
+              if (editable) ...[
+                BusyButton('저장하기', kind: BtnKind.secondary, onPressed: () async {
+                  final first = _profile == null;
+                  await _save();
+                  if (!context.mounted) return;
+                  toast(context, '저장했어요');
+                  if (first) setState(() => _key++);
+                }),
+                const SizedBox(height: 8),
+                BusyButton('심사 신청하기', onPressed: () async {
+                  await _save();
+                  await Api.submitExpertProfile();
+                  await auth.refresh();
+                  if (!context.mounted) return;
+                  toast(context, '심사를 신청했어요');
+                  setState(() => _key++);
+                }),
+                const Note('직함과 분야가 있어야 신청돼요. 가격은 승인 뒤 선생님 모드 → 내 정보에서 정해요.'),
+              ] else if (st == 'approved')
+                FilledButton(
+                  onPressed: () {
+                    auth.setTeacherMode(true);
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                  },
+                  child: const Text('선생님 모드로'),
+                )
+              else
+                const Note('심사 중에는 고칠 수 없어요.'),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
