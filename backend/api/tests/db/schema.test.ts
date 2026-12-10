@@ -87,12 +87,20 @@ describe('0001_init schema', () => {
   it('seeds only approved policy values (file retention 7, crit · feedback values from the mock) and mock fee policies', async () => {
     const { rows } = await db.query<{ key: string; value: unknown }>('select key, value from app_settings order by key');
     expect(rows).toEqual([
+      // 2026-12-10 결정(웹 v4): 홈 큐레이션 기준(0025)
+      { key: 'curation_loved_min_reviews', value: 100 },
+      { key: 'curation_new_expert', value: { maxDays: 90, maxComments: 40 } },
       { key: 'feedback_headline_max_chars', value: 40 },
       { key: 'feedback_rating', value: { max: 10, step: 0.5 } },
       { key: 'file_retention_days', value: 7 },
+      // 2026-12-10 결정(웹 v4): 취미 코멘트 가격(0026) · 레슨 가격 단위(0028)
+      { key: 'hobby_comment_price', value: { ratio: 0.4, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000, 30000, 40000, 50000] } },
+      { key: 'lesson_price_unit_krw', value: 1000 },
       { key: 'lesson_room_test_mode', value: true },
       // 2026-12-10 결정: 영상 · 녹음 90분, 영상 3GB(0021)
       { key: 'media_max_duration_sec', value: 5400 },
+      // 2026-12-10 결정(웹 v4): 악보 가격 단위(0027)
+      { key: 'note_price_unit_krw', value: 1000 },
       { key: 'order_auto_confirm_days', value: 7 },
       { key: 'order_feedback_deadline_hours', value: 120 },
       { key: 'settlement_payout_day', value: 10 },
