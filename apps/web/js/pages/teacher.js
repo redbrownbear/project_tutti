@@ -24,7 +24,7 @@ export async function teacherPage(el, { params }) {
         <div class="pn"><h3>선생님 한마디</h3>${t.bio ? html`<p class="quote" style="white-space:pre-line">${t.bio}</p>` : html`<p class="sub">아직 소개 글이 없어요.</p>`}</div>
         <div class="pn"><h3>연주 · 수업 영상</h3><div id="media"></div></div>
         <div class="pn"><h3>경력 · 재직 학교</h3><div id="creds"></div></div>
-        <div class="pn" id="notesPn" hidden><h3>코멘트 노트</h3><div id="notes"></div></div>
+        <div class="pn"><h3>코멘트 노트</h3><div id="notes"></div></div>
         <div class="pn"><h3>리뷰</h3><div id="reviews"></div></div>
       </div><aside class="stick">
         ${services.length
@@ -91,15 +91,11 @@ export async function teacherPage(el, { params }) {
       go(`/orders/${order.id}`);
     });
   });
-  // 코멘트 노트(필기 악보 판매)는 코멘트 상품과 다른 것이라, 없을 때 '판매 중인 … 없어요'를 띄우면
-  // 코멘트 상품까지 없는 것처럼 읽힌다. 판매 중인 노트가 있을 때만 칸을 보여 준다.
-  api.notes({ expertId: params.id }).then(({ notes }) => {
-    if (!notes.length) return;
-    el.querySelector("#notes").innerHTML = String(
-      html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${n.composer ? `${n.composer} · ` : ""}${n.pageCount}쪽 · 맛보기 ${n.previewPages.length}쪽</small></div><b>${won(n.priceKrw)}</b><span class="chev"></span></a>`)}</div>`,
-    );
-    el.querySelector("#notesPn").hidden = false;
-  }).catch(() => {});
+  view(el.querySelector("#notes"), () => api.notes({ expertId: params.id }), ({ notes }) =>
+    notes.length
+      ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${n.composer ? `${n.composer} · ` : ""}${n.pageCount}쪽 · 맛보기 ${n.previewPages.length}쪽</small></div><b>${won(n.priceKrw)}</b><span class="chev"></span></a>`)}</div>`
+      : html`<p class="sub">판매 중인 코멘트 노트가 없어요.</p>`,
+  );
   // 접수 멈춤 · 이번 주 마감이면 '코멘트 받기'를 막는다
   api.expertIntake(params.id).then((i) => {
     if (i.accepting) return;
