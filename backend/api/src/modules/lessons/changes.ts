@@ -288,12 +288,13 @@ export async function expertCancelLesson(
   return status;
 }
 
-/** 그날(KST) 살아 있는 레슨 */
+/** 그날(KST) 살아 있고 아직 시작하지 않은 레슨(이미 한 레슨은 옮기거나 환불하지 않는다) */
 async function lessonsOnDay(db: SqlExecutor, expertId: string, date: string) {
   return (
     await db.query<{ order_id: string; starts_at: string; status: OrderStatus }>(
       `select b.order_id, b.starts_at::text, o.status from lesson_bookings b join orders o on o.id = b.order_id
         where o.expert_id = $1 and o.status = any($4::text[]) and b.starts_at >= $2 and b.starts_at < $3
+          and b.starts_at > now()
         order by b.starts_at`,
       [expertId, kstAt(date, 0).toISOString(), kstAt(date, 24).toISOString(), [...ACTIVE_LESSON_STATUSES]],
     )
@@ -314,6 +315,7 @@ export async function cancelLessonDay(db: Db, toss: TossClient | undefined, expe
  * 답 기한(lesson_change_response_hours)이 지나면 그 학생은 취소 · 전액 환불(refund_on_expire).
  */
 export async function moveLessonDay(db: Db, expertId: string, date: string, toDate: string, message?: string) {
+  if (toDate === date) throw new ApiError(400, 'validation', '다른 날짜를 골라 주세요.');
   return db.transaction(async (tx) => {
     const rows = await lessonsOnDay(tx, expertId, date);
     if (!rows.length) throw new ApiError(404, 'not_found', '그날 잡힌 레슨이 없어요.');

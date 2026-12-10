@@ -125,7 +125,8 @@ describe('레슨 일정', () => {
     expect(ok.status).toBe(201);
     const o = await order((await w.json(ok)).order.id);
     expect(o.lesson.lateAckAt).not.toBeNull();
-    expect(Date.parse(o.lesson.freeCancelUntil)).toBe(Date.parse(at(2, 15)) - 72 * 3600_000);
+    // 환불 불가를 확인한 예약은 무료 취소 기한이 없다
+    expect(o.lesson.freeCancelUntil).toBeNull();
     const far = await order((await w.json(await book(B, at(10, 15)))).order.id);
     expect(far.lesson.lateAckAt).toBeNull();
   });
@@ -142,7 +143,7 @@ describe('레슨 일정', () => {
     const late = await scheduled(B, at(2, 15), { lateAck: true });
     const r = await w.json(await w.call('POST', `/orders/${late}/cancel`, B, { reasonCode: 'schedule_changed' }));
     expect(r.error.code).toBe('lesson.cancel_closed');
-    expect(r.error.message).toContain('지금은 취소할 수 없어요');
+    expect(r.error.message).toContain('무료로 취소할 수 없어요');
   });
 
   it('시간 변경: 수강생 부탁 → 선생님이 새 시간으로 받기, 선생님 제안 → 수강생 거절이면 그대로', async () => {

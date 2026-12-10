@@ -128,6 +128,8 @@ describe('1:1 레슨', () => {
   });
 
   it('확정된 레슨 취소: 정책값 없으면 막고, 있으면 기한 안에서만 전액 환불', async () => {
+    // 기한 밖에서 예약(환불 불가 확인 없이)
+    await setSetting('lesson_free_cancel_hours', 24);
     const id = await request('online', inHours(48));
     await w.call('POST', `/orders/${id}/lesson/confirm`, E);
     await pay(id);
@@ -139,6 +141,27 @@ describe('1:1 레슨', () => {
     const res = await w.call('POST', `/orders/${id}/cancel`, B, {});
     expect((await w.json(res)).order.status).toBe('refunded');
     expect(t.calls.filter((c) => c.op === 'cancel')).toHaveLength(1);
+  });
+
+  it('환불 불가를 확인하고 늦게 예약한 레슨은 시간을 옮겨도 무료 취소가 안 된다', async () => {
+    await setSetting('lesson_free_cancel_hours', 72);
+    const id = await request('online', inHours(48));
+    await w.call('POST', `/orders/${id}/lesson/confirm`, E);
+    await pay(id);
+    await w.db.query(`update lesson_bookings set starts_at = now() + interval '10 days' where order_id = $1`, [id]);
+    expect((await order(id)).lesson.freeCancelUntil).toBeNull();
+    const r = await w.json(await w.call('POST', `/orders/${id}/cancel`, B, {}));
+    expect(r.error.code).toBe('lesson.cancel_closed');
+  });
+
+  it('레슨 시작 시각이 지나면 확정 · 결제를 받지 않는다', async () => {
+    const id = await request('online', inHours(48));
+    await w.db.query(`update lesson_bookings set starts_at = now() - interval '1 minute' where order_id = $1`, [id]);
+    expect((await w.json(await w.call('POST', `/orders/${id}/lesson/confirm`, E))).error.code).toBe('lesson.already_started');
+    const id2 = await request('online', inHours(50));
+    await w.call('POST', `/orders/${id2}/lesson/confirm`, E);
+    await w.db.query(`update lesson_bookings set starts_at = now() - interval '1 minute' where order_id = $1`, [id2]);
+    expect((await w.json(await w.call('POST', '/payments/prepare', B, { orderId: id2 }))).error.code).toBe('lesson.already_started');
   });
 
   it('코멘트 노트는 서비스가 아니라 노트 등록으로만 올린다', async () => {

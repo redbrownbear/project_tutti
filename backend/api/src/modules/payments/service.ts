@@ -46,6 +46,14 @@ function newProviderOrderId(): string {
  * 결제를 준비한다. 금액은 주문에 서버가 정해 둔 값만 쓴다. 결제 전 주문에 이미 준비된 결제가 있으면 그대로 돌려준다
  * (결제창을 다시 열어도 주문번호가 늘지 않게).
  */
+/** 레슨 주문이면 시작 시각 전에만 결제를 받는다 */
+async function assertLessonNotStarted(db: SqlExecutor, orderId: string): Promise<void> {
+  const started = (
+    await db.query<{ started: boolean }>(`select starts_at <= now() as started from lesson_bookings where order_id = $1`, [orderId])
+  ).rows[0]?.started;
+  if (started) throw new ApiError(409, 'lesson.already_started', '레슨 시작 시각이 지나 결제할 수 없어요. 주문을 취소하고 새 시간으로 다시 예약해 주세요.');
+}
+
 export async function preparePayment(
   db: Db,
   deps: PaymentDeps,
@@ -63,6 +71,7 @@ export async function preparePayment(
     if (order.status !== 'pending_payment') {
       throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
     }
+    await assertLessonNotStarted(tx, orderId);
     const amount = Number(order.amount_krw);
     if (amount <= 0) throw new ApiError(409, 'payment.zero_amount', '결제 금액이 없는 주문이에요.');
 
@@ -119,6 +128,8 @@ export async function confirmPayment(
     throw new ApiError(400, 'payment.amount_mismatch', '결제 금액이 주문 금액과 달라요.');
   }
 
+  // 결제창을 연 뒤 레슨 시작 시각이 지났으면 승인하지 않는다(카드 승인 전이라 청구되지 않는다)
+  await assertLessonNotStarted(db, pay.order_id);
   let result: TossPayment;
   try {
     result = await deps.toss.confirm(

@@ -70,7 +70,9 @@ export async function readLessonBooking(db: SqlExecutor, orderId: string): Promi
     confirmedAt: r.confirmed_at,
     rejectReason: r.reject_reason,
     completedAt: r.completed_at,
+    // 무료 취소 기한 안에 '환불 불가'를 확인하고 예약한 레슨은 시간을 옮겨도 무료 취소가 없다
     freeCancelUntil: await (async () => {
+      if (r.late_ack_at) return null;
       const h = await getSetting<number>(db, 'lesson_free_cancel_hours');
       return typeof h === 'number' ? new Date(Date.parse(r.starts_at) - h * 3600_000).toISOString() : null;
     })(),
@@ -102,7 +104,10 @@ async function lockExpertLesson(tx: SqlExecutor, expertId: string, orderId: stri
 /** 선생님이 예약을 확정한다 → 수강생 결제 대기. */
 export async function confirmLesson(db: Db, expertId: string, orderId: string): Promise<void> {
   await db.transaction(async (tx) => {
-    await lockExpertLesson(tx, expertId, orderId);
+    const r = await lockExpertLesson(tx, expertId, orderId);
+    if (Date.parse(r.starts_at) <= Date.now()) {
+      throw new ApiError(409, 'lesson.already_started', '레슨 시작 시각이 지나 확정할 수 없어요. 거절하고 새 시간으로 다시 받아 주세요.');
+    }
     await transitionOrder(tx, orderId, 'pending_payment', { actor: 'expert', userId: expertId, reason: '레슨 확정' });
     await tx.query('update lesson_bookings set confirmed_at = now() where order_id = $1', [orderId]);
   });
@@ -142,15 +147,18 @@ export async function requireLessonFreeCancel(tx: SqlExecutor, orderId: string):
   if (typeof hours !== 'number') {
     throw new ApiError(409, 'lesson.cancel_closed', '확정된 레슨은 고객센터로 취소를 문의해 주세요.');
   }
-  const ok = (
-    await tx.query<{ ok: boolean }>(
-      `select starts_at - now() >= make_interval(secs => $2) as ok from lesson_bookings where order_id = $1`,
+  const row = (
+    await tx.query<{ ok: boolean; late: boolean }>(
+      `select starts_at - now() >= make_interval(secs => $2) as ok, late_ack_at is not null as late from lesson_bookings where order_id = $1`,
       [orderId, Math.round(hours * 3600)],
     )
-  ).rows[0]?.ok;
-  if (!ok) {
+  ).rows[0];
+  if (row?.late) {
+    throw new ApiError(409, 'lesson.cancel_closed', '취소 · 환불이 안 되는 것을 확인하고 예약한 레슨이라 무료로 취소할 수 없어요. 선생님께 시간 변경을 부탁해 보세요.');
+  }
+  if (!row?.ok) {
     const when = hours % 24 === 0 ? `${hours / 24}일` : `${hours}시간`;
-    throw new ApiError(409, 'lesson.cancel_closed', `지금은 취소할 수 없어요. 레슨 ${when} 전까지만 무료로 취소할 수 있어요. 선생님께 시간 변경을 부탁해 보세요.`);
+    throw new ApiError(409, 'lesson.cancel_closed', `지금은 무료로 취소할 수 없어요. 레슨 ${when} 전까지만 무료로 취소할 수 있어요. 선생님께 시간 변경을 부탁해 보세요.`);
   }
 }
 
