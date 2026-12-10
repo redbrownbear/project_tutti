@@ -160,7 +160,15 @@ function page<T extends { createdAt: string; id: string }>(rows: T[], limit: num
 /** 주문 검색. q는 주문 id(정확히) 또는 상품명 · 수강생 · 선생님 이름 · 이메일(부분). 최신 먼저. */
 export async function listOrdersForAdmin(
   db: SqlExecutor,
-  opts: { q?: string | undefined; status?: OrderStatus | undefined; kind?: Kind | undefined; limit: number; cursor?: Cursor | undefined },
+  opts: {
+    q?: string | undefined;
+    status?: OrderStatus | undefined;
+    kind?: Kind | undefined;
+    /** 코멘트 마감이 지난 주문(접수 · 검토 중이고 due_at 지남). 대시보드 '마감 지난 코멘트'와 같은 기준. */
+    overdue?: boolean | undefined;
+    limit: number;
+    cursor?: Cursor | undefined;
+  },
 ) {
   const params: unknown[] = [opts.limit + 1];
   const where: string[] = [];
@@ -181,6 +189,7 @@ export async function listOrdersForAdmin(
     params.push(opts.status);
     where.push(`o.status = $${params.length}`);
   }
+  if (opts.overdue) where.push(`o.status in ('submitted', 'in_review') and o.due_at < now()`);
   if (opts.kind) {
     params.push(opts.kind);
     where.push(`coalesce(o.service_snapshot->>'kind', 'crit') = $${params.length}`);
@@ -300,6 +309,7 @@ export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
         q: q || undefined,
         status: status as OrderStatus | undefined,
         kind: kind as Kind | undefined,
+        overdue: c.req.query('overdue') === '1',
         limit: parseLimit(c.req.query('limit')),
         cursor: parseCursor(c.req.query('cursor')),
       }),

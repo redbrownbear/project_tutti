@@ -48,7 +48,7 @@ export async function settlementsPage(el, { query }) {
       rows = settlements;
       if (!settlements.length) return state.empty(`${NAME[tab]} 정산이 없어요`);
       const sum = (k) => settlements.reduce((a, s) => a + Number(s[k] ?? 0), 0);
-      const manual = ["payable", "failed", "held"];
+      const manual = ["payable"]; // 서버는 지급 가능 상태만 수동 지급 완료로 받는다
       return html`<div class="bar"><span class="cnt">${settlements.length}건 · 결제 ${won(sum("grossKrw"))} · 수수료 ${won(sum("feeKrw"))} · 지급액 ${won(sum("netKrw"))}</span>
           ${tab === "payable" ? html`<button type="button" class="btn p" data-payout>토스로 지급 요청</button>` : ""}</div>
         <div class="tw"><table class="t"><colgroup><col><col style="width:11%"><col style="width:11%"><col style="width:10%"><col style="width:11%"><col style="width:11%"><col style="width:9%"><col style="width:12%"></colgroup>

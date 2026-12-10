@@ -40,7 +40,7 @@ export async function lessonsPage(el, { query }) {
           <thead><tr><th>레슨</th><th>수강생</th><th>선생님</th><th>시간</th><th>상태</th><th>변경 · 취소</th></tr></thead>
           <tbody>${lessons.map((l) => {
             const [sn, sc] = label(ORDER_STATUS, l.status);
-            return html`<tr data-id="${l.id}"><td><b>${l.title || "(상품명 없음)"}</b><br><span class="cnt">${l.mode === "online" ? "온라인" : "대면"} · ${won(l.amountKrw)}${l.materialCount ? ` · 자료 ${l.materialCount}` : ""}${l.lateAckAt ? " · 3일 안 예약(환불 불가 확인)" : ""}</span></td>
+            return html`<tr data-id="${l.id}"><td><b>${l.title || "(상품명 없음)"}</b><br><span class="cnt">${l.mode === "online" ? "온라인" : "대면"} · ${won(l.amountKrw)}${l.materialCount ? ` · 자료 ${l.materialCount}` : ""}${l.lateAckAt ? " · 무료 취소 기한 안 예약(환불 불가 확인)" : ""}</span></td>
               <td>${who(l.buyer)}</td><td>${who(l.expert)}</td><td>${dateText(l.startsAt, true)}</td><td><span class="chip ${sc}">${sn}</span></td>
               <td><span class="cnt">${changeText(l)}${changeText(l) && cancelText(l) ? html`<br>` : ""}${cancelText(l)}</span></td></tr>`;
           })}</tbody></table></div>`

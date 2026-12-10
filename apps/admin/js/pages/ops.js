@@ -17,7 +17,7 @@ export async function dashboardPage(el) {
     return html`<div class="kpis">
         ${k("오늘 주문", d.ordersToday, "#/orders", "주문으로 가기")}
         ${k("오늘 결제", won(d.paidTodayKrw), "#/payments", "결제 · 환불로 가기")}
-        ${k("마감 지난 코멘트", d.overdue, "#/orders?status=in_review", "자동 환불 대상")}
+        ${k("마감 지난 코멘트", d.overdue, "#/orders?overdue=1", "자동 환불 대상")}
         ${k("지급 대상 정산", won(d.payableKrw), "#/settlements", "정산으로 가기")}
       </div>
       <div class="card"><h3>처리 대기</h3><div><table class="t"><tbody>
@@ -155,8 +155,10 @@ export async function categoriesPage(el) {
     const w = e.target.closest("[data-wait]");
     if (w) {
       e.stopPropagation();
-      const { waitlist } = await api.categoryWaitlist(w.dataset.wait);
-      await confirmDialog({ title: "오픈 알림 신청", body: waitlist.map((x) => `${x.phone} · ${dateText(x.createdAt)}`).join("<br>") || "없어요", ok: "닫기" });
+      busy(w, async () => {
+        const { waitlist } = await api.categoryWaitlist(w.dataset.wait);
+        await confirmDialog({ title: "오픈 알림 신청", body: waitlist.map((x) => `${x.phone} · ${dateText(x.createdAt)}`).join("<br>") || "없어요", ok: "닫기" });
+      });
       return;
     }
     const tr = e.target.closest("tr[data-id]");
@@ -415,13 +417,13 @@ export async function filesPage(el) {
         ? html`<div class="bar"><span class="cnt">보관 기간이 지나 저장소에서 지우지 못한 파일 ${files.length}개. '다시 시도'를 누르면 다음 정리 작업 때 다시 지워요.</span></div>
           <div class="tw"><table class="t"><thead><tr><th>파일</th><th>용도</th><th>주인</th><th>만료</th><th>시도</th><th>마지막 오류</th><th></th></tr></thead><tbody>${files.map(
             (f) => html`<tr><td>${f.storagePath}</td><td>${f.purpose}</td><td>${f.owner ?? ""}</td><td>${dateText(f.expiresAt)}</td><td>${f.attempts}</td><td style="max-width:260px">${f.lastError ?? ""}</td>
-              <td><button type="button" class="btn" data-retry="${f.id}">다시 시도</button></td></tr>`,
+              <td><button type="button" class="btn" data-redel="${f.id}">다시 시도</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("지우지 못한 파일이 없어요"),
     );
   await draw();
   el.onclick = (e) => {
-    const b = e.target.closest("[data-retry]");
-    if (b) busy(b, async () => (await api.retryMediaDelete(b.dataset.retry), toast("다음 정리 작업 때 다시 지워요"), draw()));
+    const b = e.target.closest("[data-redel]");
+    if (b) busy(b, async () => (await api.retryMediaDelete(b.dataset.redel), toast("다음 정리 작업 때 다시 지워요"), draw()));
   };
 }

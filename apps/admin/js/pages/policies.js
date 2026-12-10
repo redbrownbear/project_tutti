@@ -17,7 +17,7 @@ const LIST = new Set(["optionsKrw"]);
 const BOOL = new Set(["lesson_room_test_mode", "lesson_recording_enabled", "repeat_discount_default_on"]);
 
 function valueText(key, v) {
-  if (v == null) return html`<span class="cnt">정하지 않음</span>`;
+  if (v == null) return html`<span class="cnt">${key === "lesson_recording_enabled" ? "정하지 않음(켬)" : "정하지 않음"}</span>`;
   if (key === "feedback_rating") return `${v.max}점 만점 · ${v.step}점 단위`;
   if (key === "note_price_range") return `${won(v.min)} ~ ${won(v.max)}`;
   if (key === "curation_new_expert") return `승인 후 ${v.maxDays}일 안 또는 누적 코멘트 ${v.maxComments}건 미만`;

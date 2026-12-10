@@ -5,7 +5,7 @@ import { dateText, html, won } from "../shared/ui.js";
 import { openOrder } from "./orders.js";
 import { pagedTable } from "./table.js";
 
-const TABS = [["", "전체"], ["done", "결제 완료"], ["canceled", "전액 취소"], ["partial_canceled", "부분 취소"], ["failed", "실패"], ["refunds", "환불 대기"]];
+const TABS = [["", "전체"], ["done", "결제 완료"], ["canceled", "전액 취소"], ["partial_canceled", "부분 취소"], ["failed", "실패"], ["refunds", "환불 요청"]];
 const NAME = Object.fromEntries(TABS);
 
 export async function paymentsPage(el, { query }) {
@@ -19,7 +19,7 @@ export async function paymentsPage(el, { query }) {
   if (tab === "refunds") {
     // 결제사 취소가 실패해 환불 대기로 남은 주문 — 다시 시도한다
     const draw = () => pagedTable(listEl, (cursor) => api.orders({ status: "refund_requested", cursor }), "orders", {
-      empty: "환불 대기 주문이 없어요",
+      empty: "환불 요청 주문이 없어요",
       head: html`<colgroup><col><col style="width:14%"><col style="width:16%"></colgroup><thead><tr><th>주문</th><th>금액</th><th>주문일</th></tr></thead>`,
       row: (o) => html`<tr data-id="${o.id}"><td><b>${o.title || "(상품명 없음)"}</b><br><span class="cnt">${o.buyer.displayName ?? o.buyer.email ?? ""}</span></td><td>${won(o.amountKrw)}</td><td>${dateText(o.createdAt)}</td></tr>`,
       onRow: (o) => openOrder(o.id, draw),

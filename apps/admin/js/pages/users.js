@@ -1,6 +1,6 @@
 // 회원 — 이름 · 이메일 · id로 찾고, 줄을 누르면 상세(최근 주문 · 정지 기록)와 이용 정지 · 해제.
 import { api } from "../api.js";
-import { label, ORDER_STATUS, PROVIDER, ROLE, USER_STATUS } from "../labels.js";
+import { EXPERT_STATUS, label, ORDER_STATUS, PROVIDER, ROLE, USER_STATUS } from "../labels.js";
 import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { panelEl } from "./panel.js";
 import { pagedTable } from "./table.js";
@@ -54,13 +54,13 @@ async function openUser(id, redraw) {
   await view(p, () => api.user(id), ({ user: u }) => {
     const [sn, sc] = label(USER_STATUS, u.status);
     const canToggle = u.status !== "deleted" && !u.roles.includes("admin");
-    // 선생님으로 활동 중(승인 · 선생님 정지 상태)이면 '선생님 정지' — 선생님 심사 화면의 자격 해제와 같은 API
+    // 선생님으로 활동 중(승인 · 선생님 정지 상태)이면 '선생님 자격 해제' — 선생님 심사 화면의 자격 해제와 같은 API
     const canRevoke = u.status !== "deleted" && (u.expertStatus === "approved" || u.expertStatus === "suspended");
     return html`<div class="ph"><div><small>회원 · <span class="chip ${sc}">${sn}</span></small><h2>${u.displayName ?? "(이름 없음)"}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
       <div class="pb">
         <div class="sec"><h4>정보</h4><dl class="kv"><dt>이메일</dt><dd>${u.email ?? "-"}</dd><dt>회원 id</dt><dd>${u.id}</dd>
           <dt>로그인</dt><dd>${PROVIDER[u.provider] ?? u.provider}</dd><dt>역할</dt><dd>${u.roles.map((r) => ROLE[r] ?? r).join(" · ")}</dd>
-          ${u.expertStatus ? html`<dt>선생님 심사</dt><dd>${u.expertStatus}</dd>` : ""}<dt>가입</dt><dd>${dateText(u.createdAt, true)}</dd></dl></div>
+          ${u.expertStatus ? html`<dt>선생님 심사</dt><dd>${EXPERT_STATUS[u.expertStatus] ?? u.expertStatus}</dd>` : ""}<dt>가입</dt><dd>${dateText(u.createdAt, true)}</dd></dl></div>
         <div class="sec"><h4>최근 주문</h4>${u.recentOrders.length
           ? html`<div class="tw"><table class="t"><tbody>${u.recentOrders.map((o) => {
               const [on, oc] = label(ORDER_STATUS, o.status);
@@ -69,7 +69,7 @@ async function openUser(id, redraw) {
           : state.empty("주문이 없어요")}</div>
         ${u.statusLog.length ? html`<div class="sec"><h4>정지 · 해제 기록</h4><dl class="kv">${u.statusLog.map((l) => html`<dt>${dateText(l.at, true)}</dt><dd>${l.action === "user.suspend" ? "정지" : "해제"}${l.reason ? ` · ${l.reason}` : ""}</dd>`)}</dl></div>` : ""}
       </div>
-      <div class="pf"><span class="sp"></span>${canRevoke ? html`<button type="button" class="btn d" data-act="revoke-expert">선생님 정지</button>` : raw("")}${canToggle
+      <div class="pf"><span class="sp"></span>${canRevoke ? html`<button type="button" class="btn d" data-act="revoke-expert">선생님 자격 해제</button>` : raw("")}${canToggle
         ? u.status === "suspended"
           ? html`<button type="button" class="btn p" data-act="activate">정지 해제</button>`
           : html`<button type="button" class="btn d" data-act="suspend">이용 정지</button>`
@@ -81,10 +81,10 @@ async function openUser(id, redraw) {
     if (!b) return;
     if (b.dataset.act === "revoke-expert") {
       const r = await confirmDialog({
-        title: "선생님 정지",
+        title: "선생님 자격 해제",
         body: "선생님 자격을 내려 학생(일반 회원)으로 돌려요. 판매 중인 상품 · 코멘트 노트는 일시 중지되고, 수강생으로는 계속 이용할 수 있어요. 본인이 다시 심사를 신청할 수 있어요. 진행 중인 주문이 있으면 정지할 수 없어요. 사유는 본인에게 보여요.",
         fields: [{ key: "reason", label: "사유", type: "textarea", required: true }],
-        ok: "선생님 정지",
+        ok: "선생님 자격 해제",
         danger: true,
       });
       if (!r) return;

@@ -106,6 +106,10 @@ describe('관리자 회원 · 주문 · 결제', () => {
         (await w.json(await w.call('GET', '/admin/orders?status=pending_payment', 'w-admin'))).orders.map((o: any) => o.id),
       ).toEqual([b]);
       expect((await w.json(await w.call('GET', '/admin/orders?kind=lesson', 'w-admin'))).orders).toEqual([]);
+      // 마감 지난 코멘트: 접수 · 작성 중이고 due_at이 지난 주문만(대시보드 숫자와 같은 기준)
+      expect((await w.json(await w.call('GET', '/admin/orders?overdue=1', 'w-admin'))).orders).toEqual([]);
+      await w.db.query(`update orders set status = 'submitted', due_at = now() - interval '1 hour' where id = $1`, [a]);
+      expect((await w.json(await w.call('GET', '/admin/orders?overdue=1', 'w-admin'))).orders.map((o: any) => o.id)).toEqual([a]);
       for (const q of ['status=shipped', 'kind=book', 'limit=99']) {
         expect((await w.call('GET', `/admin/orders?${q}`, 'w-admin')).status).toBe(400);
       }

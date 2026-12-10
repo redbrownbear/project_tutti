@@ -6,6 +6,9 @@ export function panelEl() {
     p.id = "panel";
     document.body.append(p);
     window.addEventListener("hashchange", () => p.classList.remove("on"));
+    // 불러오기 실패로 머리글(✕)이 안 그려져도 닫을 수 있게 ✕ 클릭은 위임하고 Esc로도 닫는다.
+    p.addEventListener("click", (e) => e.target.closest(".x") && p.classList.remove("on"));
+    window.addEventListener("keydown", (e) => e.key === "Escape" && p.classList.remove("on"));
   }
   return p;
 }

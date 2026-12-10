@@ -1,6 +1,6 @@
 // 주문 — 상품명 · 사람 · 주문 id로 찾고 상태 · 유형으로 거른다. 줄을 누르면 상세(상태 이력 · 결제 · 정산)와 관리자 환불.
 import { api } from "../api.js";
-import { KIND, label, ORDER_STATUS, PAYMENT_STATUS } from "../labels.js";
+import { KIND, label, ORDER_STATUS, PAYMENT_STATUS, SETTLEMENT_STATUS } from "../labels.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { CANCELLED_BY, LESSON_CANCEL_REASON } from "./lessons.js";
 import { panelEl } from "./panel.js";
@@ -16,10 +16,11 @@ export async function ordersPage(el, { query }) {
   const status = ORDER_STATUS[query.status] ? query.status : "";
   const kind = KIND[query.kind] ? query.kind : "";
   const q = query.q ?? "";
+  const overdue = query.overdue === "1";
   el.innerHTML = String(html`<form class="bar" id="f"><input class="in" name="q" value="${q}" placeholder="상품명 · 수강생 · 선생님 · 주문 id" style="flex:1;min-width:200px">
       <select class="sel" name="kind"><option value="">모든 상품</option>${Object.entries(KIND).map(([k, n]) => html`<option value="${k}" ${k === kind ? raw("selected") : ""}>${n}</option>`)}</select>
       <select class="sel" name="status"><option value="">모든 상태</option>${Object.entries(ORDER_STATUS).map(([k, [n]]) => html`<option value="${k}" ${k === status ? raw("selected") : ""}>${n}</option>`)}</select>
-      <button class="btn">찾기</button></form><div id="list"></div>`);
+      <button class="btn">찾기</button></form>${overdue ? html`<p class="cnt">코멘트 마감이 지난 주문만 보고 있어요 · <a href="#/orders">모두 보기</a></p>` : ""}<div id="list"></div>`);
   el.querySelector("#f").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -27,7 +28,7 @@ export async function ordersPage(el, { query }) {
     location.hash = `#/orders${p.size ? `?${p}` : ""}`;
   });
   const listEl = el.querySelector("#list");
-  const filter = { status: status || undefined, kind: kind || undefined, q: q || undefined };
+  const filter = { status: status || undefined, kind: kind || undefined, q: q || undefined, overdue: overdue ? "1" : undefined };
   const draw = () => pagedTable(listEl, (cursor) => api.orders({ ...filter, cursor }), "orders", {
     empty: "찾는 주문이 없어요",
     head: html`<colgroup><col><col style="width:15%"><col style="width:15%"><col style="width:11%"><col style="width:12%"><col style="width:11%"></colgroup>
@@ -71,7 +72,7 @@ export async function openOrder(id, redraw) {
         <div class="sec"><h4>결제</h4>${o.payments.length
           ? html`<dl class="kv">${o.payments.map((pm) => html`<dt>${label(PAYMENT_STATUS, pm.status)[0]}</dt><dd>${won(pm.amountKrw)}${pm.canceledKrw ? ` (취소 ${won(pm.canceledKrw)})` : ""} · ${dateText(pm.approvedAt ?? pm.createdAt, true)}<br><span class="cnt">${pm.providerOrderId}</span></dd>`)}</dl>`
           : state.empty("결제 기록이 없어요")}</div>
-        ${st ? html`<div class="sec"><h4>정산</h4><dl class="kv"><dt>상태</dt><dd>${st.status}</dd><dt>지급액</dt><dd>${won(st.netKrw)} (수수료 ${won(st.feeKrw)})</dd><dt>지급일</dt><dd>${dateText(st.payableAt)}</dd></dl></div>` : ""}
+        ${st ? html`<div class="sec"><h4>정산</h4><dl class="kv"><dt>상태</dt><dd>${SETTLEMENT_STATUS[st.status] ?? st.status}</dd><dt>지급액</dt><dd>${won(st.netKrw)} (수수료 ${won(st.feeKrw)})</dd><dt>지급일</dt><dd>${dateText(st.payableAt)}</dd></dl></div>` : ""}
       </div>
       <div class="pf"><span class="sp"></span>
         ${o.status === "refund_requested" ? html`<button type="button" class="btn p" data-act="retry">결제 취소 다시 시도</button>` : raw("")}
@@ -92,7 +93,7 @@ export async function openOrder(id, redraw) {
       if (!v) return;
       await busy(b, async () => {
         const r = await api.refundOrder(id, v.reason.trim());
-        toast(r.status === "refunded" ? "환불했어요" : "결제 취소가 아직 안 됐어요. 환불 대기로 두었어요");
+        toast(r.status === "refunded" ? "환불했어요" : "결제 취소가 아직 안 됐어요. 환불 요청 상태로 두었어요");
         openOrder(id, redraw);
         redraw?.();
       });
