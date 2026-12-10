@@ -79,7 +79,7 @@ describe('my expert profile', () => {
       ],
     });
     const again = await call('GET', '/experts/profile', 'e-create');
-    expect(await json(again)).toEqual({ profile });
+    expect(await json(again)).toMatchObject({ profile });
   });
 
   it('409 when a profile already exists', async () => {

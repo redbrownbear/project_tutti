@@ -69,7 +69,9 @@ describe('선생님 프로필 항목', () => {
       hobbyCard: { message: '편하게 오세요', show: ['songs', 'reviewWords'], songs: '쇼팽 녹턴' },
       offlineRegion: { sido: '서울특별시', sigungu: '서초구' },
     });
-    const { profile } = await json(await call('GET', '/experts/profile', 'pf-1'));
+    const own = await json(await call('GET', '/experts/profile', 'pf-1'));
+    expect(own.hobbyPricePolicy.optionsKrw).toEqual([20000, 30000, 40000, 50000]);
+    const { profile } = own;
     expect(profile).toMatchObject({ lessonGoals: ['major', 'hobby'], teachAges: ['teen', 'adult'], offlineRegion: { sido: '서울특별시', sigungu: '서초구' }, hobbyPriceKrw: null });
     const { expert } = await json(await call('GET', `/experts/${id}`));
     expect(expert.curriculum.steps).toHaveLength(1);

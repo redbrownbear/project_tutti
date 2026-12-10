@@ -5,7 +5,7 @@ import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } fr
 import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
-import { profileFieldsBody } from './profileFields.js';
+import { hobbyPricePolicy, profileFieldsBody } from './profileFields.js';
 import { createProfile, getOwnProfile, getPublicExpert, submitProfile, updateProfile } from './service.js';
 import { EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
@@ -32,7 +32,8 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
   app.get('/experts/profile', async (c) => {
     const profile = await getOwnProfile(deps.db, c.get('user').id);
     if (!profile) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
-    return c.json({ profile });
+    // 내 정보 화면의 취미 코멘트 가격 선택지 · 기본값 안내용
+    return c.json({ profile, hobbyPricePolicy: await hobbyPricePolicy(deps.db) });
   });
 
   app.post('/experts/profile', async (c) => {
