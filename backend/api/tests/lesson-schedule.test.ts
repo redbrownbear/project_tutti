@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeToss, makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';
-import { kstAt, kstDate } from '../src/modules/lessons/schedule.js';
+import { kstAt, kstDate } from '../src/lib/kst.js';
 
 // web v4 #16 #17 #18 #28 — 가능 시간 · 빈 시간 · 겹침 · 3일 규칙 · 취소 사유 · 시간 변경 · 선생님 사정 취소 · 하루 옮기기 · 자료
 describe('레슨 일정', () => {

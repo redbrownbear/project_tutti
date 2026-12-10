@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeToss, makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';
-import { kstAt, kstDate } from '../src/modules/lessons/schedule.js';
+import { kstAt, kstDate } from '../src/lib/kst.js';
 
 // web v4 #18 — 레슨 미리 볼 자료(악보 · 영상 · 메모 · 유튜브) · 레슨 화면의 지난 코멘트
 describe('레슨 미리 볼 자료', () => {

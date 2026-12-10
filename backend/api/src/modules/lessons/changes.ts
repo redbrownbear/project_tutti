@@ -12,7 +12,8 @@ import { refundOrder } from '../payments/service.js';
 import type { TossClient } from '../payments/toss.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
-import { ACTIVE_LESSON_STATUSES, assertBookable, kstAt, kstDate, kstHourMin } from './schedule.js';
+import { ACTIVE_LESSON_STATUSES, assertBookable } from './schedule.js';
+import { kstAt, kstDate, kstHourMin } from '../../lib/kst.js';
 
 export type ChangeRequest = {
   id: string;

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
+import { kstDate } from '../../lib/kst.js';
 import { requireUser } from '../auth/middleware.js';
 import { createPayouts, getMyPayoutAccount, handlePayoutWebhook, listPayoutsForAdmin, savePayoutAccount, syncPayout } from './service.js';
 import type { PayoutStatus } from './service.js';
@@ -32,11 +33,6 @@ const createBody = z
   .strict();
 
 const STATUSES = ['creating', 'approval_pending', 'requested', 'in_progress', 'completed', 'failed', 'canceled'] as const;
-
-/** 한국 시간 오늘 yyyy-MM-dd */
-function seoulToday(): string {
-  return new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-}
 
 /** 선생님 정산 계좌 · 지급대행 웹훅. 지급대행 키가 없으면(계약 전) 등록 · 웹훅은 503. */
 export function registerPayoutRoutes(app: App, deps: AppDeps) {
@@ -76,7 +72,7 @@ export function registerAdminPayoutRoutes(app: App, deps: AppDeps) {
     const input = await readBody(c, createBody);
     if (input.scheduleType === 'SCHEDULED') {
       if (!input.payoutDate) throw new BadRequest('예약 지급일을 골라 주세요.');
-      if (input.payoutDate <= seoulToday()) throw new BadRequest('예약 지급일은 내일 이후로 골라 주세요.');
+      if (input.payoutDate <= kstDate(Date.now())) throw new BadRequest('예약 지급일은 내일 이후로 골라 주세요.');
     } else if (input.payoutDate) {
       throw new BadRequest('바로 지급에는 지급일을 넣지 않아요.');
     }

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Db } from '../../lib/db/types.js';
+import { kstDate } from '../../lib/kst.js';
 import { findDates, htmlToText, pickCandidate } from './extract.js';
 
 /** 페이지 받기. 테스트는 가짜를 넘긴다. */
@@ -59,7 +60,7 @@ export async function collectCompetitions(
   fetchPage: FetchPage = defaultFetchPage,
   opts: { today?: string; pauseMs?: number; force?: boolean } = {},
 ): Promise<CollectResult> {
-  const today = opts.today ?? new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  const today = opts.today ?? kstDate(Date.now());
   const { rows } = await db.query<SourceRow>(
     `select id, name, url, last_hash from competition_sources
       where is_active and (last_checked_at is null or last_checked_at < now() - interval '20 hours' or $1)

@@ -2,6 +2,7 @@
 // "내 레슨"(외부 일정), 빈 시간(60분 칸) 계산과 예약 겹침 검사. 시각은 모두 한국 시간(KST, UTC+9 · 일광절약 없음) 기준.
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
+import { DAY_MS, kstAt, kstDate, kstHourMin } from '../../lib/kst.js';
 
 /** 슬롯 칸 길이(분). 시안: 60분 칸 */
 export const SLOT_MIN = 60;
@@ -10,24 +11,8 @@ export const MAX_RANGE_DAYS = 62;
 /** 예약 · 일정이 살아 있는 주문 상태(이 시간은 다른 예약을 막는다) */
 export const ACTIVE_LESSON_STATUSES = ['awaiting_confirmation', 'pending_payment', 'scheduled'] as const;
 
-const KST_MS = 9 * 3600_000;
-const DAY_MS = 86_400_000;
-export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** 그 순간의 한국 날짜(YYYY-MM-DD) */
-export function kstDate(t: number | Date): string {
-  return new Date(+t + KST_MS).toISOString().slice(0, 10);
-}
-/** 한국 시각 → ISO(UTC) */
-export function kstAt(date: string, hour: number, minute = 0): Date {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d, hour, minute) - KST_MS);
-}
-/** 한국 시각의 시(0~23) · 분 */
-export function kstHourMin(t: number | Date): { hour: number; minute: number } {
-  const d = new Date(+t + KST_MS);
-  return { hour: d.getUTCHours(), minute: d.getUTCMinutes() };
-}
 function dayNo(date: string): number {
   return Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
 }
@@ -56,6 +41,18 @@ export type Availability = {
 };
 
 export async function readAvailability(db: SqlExecutor, expertId: string): Promise<Availability> {
+  return loadAvailability(db, expertId, null);
+}
+
+/**
+ * 가능 시간 읽기. offRange가 없으면 쉬는 날은 어제(KST)부터, 있으면 그 범위 안 것(지난 날 포함)만 읽는다.
+ * 트랜잭션 안(assertBookable)에서도 불리므로 쿼리는 차례로 보낸다.
+ */
+async function loadAvailability(
+  db: SqlExecutor,
+  expertId: string,
+  offRange: { from: string; to: string } | null,
+): Promise<Availability> {
   const s = (
     await db.query<{ lesson_from: string | null; lesson_until: string | null; biweekly_anchor: string }>(
       `select lesson_from::text, lesson_until::text, biweekly_anchor::text from expert_lesson_settings where expert_id = $1`,
@@ -69,10 +66,15 @@ export async function readAvailability(db: SqlExecutor, expertId: string): Promi
     )
   ).rows.map((r) => ({ weekday: Number(r.weekday), hour: Number(r.hour), cycle: r.cycle }));
   const off = (
-    await db.query<{ day: string }>(
-      `select day::text from expert_availability_off where expert_id = $1 and day >= (now() at time zone 'Asia/Seoul')::date - 1 order by day`,
-      [expertId],
-    )
+    offRange
+      ? await db.query<{ day: string }>(
+          'select day::text from expert_availability_off where expert_id = $1 and day between $2 and $3',
+          [expertId, offRange.from, offRange.to],
+        )
+      : await db.query<{ day: string }>(
+          `select day::text from expert_availability_off where expert_id = $1 and day >= (now() at time zone 'Asia/Seoul')::date - 1 order by day`,
+          [expertId],
+        )
   ).rows.map((r) => r.day);
   return {
     slots,
@@ -176,15 +178,8 @@ export async function freeSlots(
 ): Promise<DaySlots[]> {
   const dur = (opts.durationMin ?? SLOT_MIN) * 60_000;
   const now = opts.now ?? Date.now();
-  const av = await readAvailability(db, expertId);
-  // 쉬는 날은 지난 것도 볼 수 있게 범위 안 것을 다시 읽는다
-  av.offDays = (
-    await db.query<{ day: string }>('select day::text from expert_availability_off where expert_id = $1 and day between $2 and $3', [
-      expertId,
-      from,
-      to,
-    ])
-  ).rows.map((r) => r.day);
+  // 쉬는 날은 지난 것도 볼 수 있게 범위 안 것을 읽는다
+  const av = await loadAvailability(db, expertId, { from, to });
   const busy = await busyIntervals(db, expertId, kstAt(from, 0), new Date(kstAt(to, 0).getTime() + DAY_MS + dur), opts.excludeOrderIds);
   const out: DaySlots[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
@@ -335,4 +330,3 @@ export function checkRange(from: string | undefined, to: string | undefined): { 
   return { from, to };
 }
 
-export { addDays, weekdayOf };

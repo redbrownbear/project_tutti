@@ -1,9 +1,9 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { getSetting } from '../../lib/settings.js';
+import { getSetting, getSettings } from '../../lib/settings.js';
 import { transitionOrder } from './orderStates.js';
-import { lessonRoomWindow } from '../video/service.js';
+import { ROOM_WINDOW_KEYS, roomWindowFrom } from '../video/service.js';
 import type { RoomWindow } from '../video/service.js';
 import { listChangeRequests } from '../lessons/changes.js';
 import type { ChangeRequest } from '../lessons/changes.js';
@@ -60,6 +60,11 @@ export async function readLessonBooking(db: SqlExecutor, orderId: string): Promi
     )
   ).rows[0];
   if (!r) return null;
+  // 정책값은 한 번에 읽는다(무료 취소 기한 + 화상 방 시간)
+  const settings = await getSettings(db, ['lesson_free_cancel_hours', ...ROOM_WINDOW_KEYS]);
+  const cancelHours = settings.lesson_free_cancel_hours;
+  const roomWindow = roomWindowFrom(settings, r.starts_at, r.duration_min);
+  const changeRequests = await listChangeRequests(db, orderId);
   return {
     mode: r.mode,
     startsAt: r.starts_at,
@@ -71,21 +76,15 @@ export async function readLessonBooking(db: SqlExecutor, orderId: string): Promi
     rejectReason: r.reject_reason,
     completedAt: r.completed_at,
     // 무료 취소 기한 안에 '환불 불가'를 확인하고 예약한 레슨은 시간을 옮겨도 무료 취소가 없다
-    freeCancelUntil: await (async () => {
-      if (r.late_ack_at) return null;
-      const h = await getSetting<number>(db, 'lesson_free_cancel_hours');
-      return typeof h === 'number' ? new Date(Date.parse(r.starts_at) - h * 3600_000).toISOString() : null;
-    })(),
+    freeCancelUntil:
+      !r.late_ack_at && typeof cancelHours === 'number' ? new Date(Date.parse(r.starts_at) - cancelHours * 3600_000).toISOString() : null,
     lateAckAt: r.late_ack_at,
     cancelledBy: r.cancelled_by,
     cancelReasonCode: r.cancel_reason_code,
     cancelReasonText: r.cancel_reason_text,
-    changeRequests: await listChangeRequests(db, orderId),
-    room: await (async () => {
-      // 대면 레슨은 방이 없다 — 테스트 모드에서만 대면 예약도 화상 방을 연다
-      const w = await lessonRoomWindow(db, r.starts_at, r.duration_min);
-      return r.mode === 'online' || w.testMode ? w : null;
-    })(),
+    changeRequests,
+    // 대면 레슨은 방이 없다 — 테스트 모드에서만 대면 예약도 화상 방을 연다
+    room: r.mode === 'online' || roomWindow.testMode ? roomWindow : null,
   };
 }
 

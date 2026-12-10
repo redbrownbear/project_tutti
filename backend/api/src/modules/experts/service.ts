@@ -1,8 +1,6 @@
 import { ApiError } from '../../lib/errors.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
-import { encodeCursor } from '../../lib/pagination.js';
-import type { Cursor } from '../../lib/pagination.js';
 import { hobbyPricePolicy } from './profileFields.js';
 import type { Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
 

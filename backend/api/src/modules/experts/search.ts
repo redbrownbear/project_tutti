@@ -1,9 +1,11 @@
 // 선생님 찾기(웹 v4 #4 #5 #6 #7): 목록 필터 · 정렬 · 홈 큐레이션 줄(segment) · 맞춤 추천 점수 · 공개 상세(정책값 포함).
 import type { SqlExecutor } from '../../lib/db/migrate.js';
-import { getSetting } from '../../lib/settings.js';
+import type { Db } from '../../lib/db/types.js';
+import { getSettings } from '../../lib/settings.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
-import { hobbyPriceFor, hobbyPricePolicy } from './profileFields.js';
+import { hobbyPriceFor } from './profileFields.js';
+import type { HobbyPricePolicy } from './profileFields.js';
 import { PROFILE_COLS, PROFILE_FROM, PUBLIC_WHERE, toPublic } from './service.js';
 import type { ProfileRow, PublicExpert } from './service.js';
 
@@ -225,7 +227,9 @@ export async function listPublicExperts(
   if (opts.sigungu) where.push(`p.offline_sigungu = ${add(opts.sigungu)}`);
   if (opts.favoritesOf) where.push(`exists (select 1 from favorites f where f.user_id = ${add(opts.favoritesOf)} and f.expert_id = p.user_id)`);
 
-  const newPolicy = await getSetting<NewExpertPolicy>(db, 'curation_new_expert');
+  // 이 목록에서 쓰는 정책값은 한 번에 읽는다
+  const curation = await getSettings(db, ['curation_new_expert', 'curation_loved_min_reviews']);
+  const newPolicy = curation.curation_new_expert as NewExpertPolicy | null;
   let shuffle = false;
   switch (opts.segment) {
     case 'major': // 입시 · 콩쿠르 · 유학 준비: 전공 레슨 태그 또는 해외 학교 출신
@@ -239,7 +243,7 @@ export async function listPublicExperts(
       break;
     case 'loved': {
       // 후기가 많은 선생님: 기준은 정책값. 없으면 줄을 비운다
-      const min = await getSetting<number>(db, 'curation_loved_min_reviews');
+      const min = curation.curation_loved_min_reviews;
       where.push(typeof min === 'number' ? `${REVIEW_COUNT} >= ${add(min)}` : 'false');
       break;
     }
@@ -309,38 +313,37 @@ export type ExpertDetail = ExpertCard & {
   policies: Record<string, unknown>;
 };
 
-export async function getPublicExpertDetail(db: SqlExecutor, id: string): Promise<ExpertDetail | null> {
-  const row = (
-    await db.query<CardRow>(`select ${PROFILE_COLS}${STATS_COLS} ${PROFILE_FROM} where p.user_id = $1 and ${PUBLIC_WHERE}`, [id])
-  ).rows[0];
+export async function getPublicExpertDetail(db: Db, id: string): Promise<ExpertDetail | null> {
+  // 프로필 행과 이 화면의 정책값(새로 합류 기준 · 취미 가격 · 서비스 안내)을 한꺼번에 읽는다(쿼리를 동시에 보내므로 tx가 아닌 db로만)
+  const [rowRes, settings] = await Promise.all([
+    db.query<CardRow>(`select ${PROFILE_COLS}${STATS_COLS} ${PROFILE_FROM} where p.user_id = $1 and ${PUBLIC_WHERE}`, [id]),
+    getSettings(db, ['curation_new_expert', 'hobby_comment_price', ...GUIDE_POLICY_KEYS]),
+  ]);
+  const row = rowRes.rows[0];
   if (!row) return null;
-  const card = toCard(row, await getSetting<NewExpertPolicy>(db, 'curation_new_expert'));
+  const card = toCard(row, settings.curation_new_expert as NewExpertPolicy | null);
   let hobby: ExpertDetail['hobby'] = null;
   if (card.lessonGoals.includes('hobby')) {
-    const policy = await hobbyPricePolicy(db);
-    const priceByService: Record<string, number> = {};
-    for (const s of (
-      await db.query<{ id: string; price_krw: string }>(
+    const policy = settings.hobby_comment_price as HobbyPricePolicy | null;
+    const [services, tags] = await Promise.all([
+      db.query<{ id: string; price_krw: string }>(
         `select id, price_krw::text from expert_services where expert_id = $1 and status = 'active' and kind = 'crit'`,
         [id],
-      )
-    ).rows) {
+      ),
+      db.query<{ tag: string }>(
+        `select t as tag from reviews r cross join unnest(r.tags) t
+          where r.expert_id = $1 and not r.is_hidden group by t order by count(*) desc, t limit 3`,
+        [id],
+      ),
+    ]);
+    const priceByService: Record<string, number> = {};
+    for (const s of services.rows) {
       const price = hobbyPriceFor(Number(s.price_krw), row.hobby_price_krw, policy);
       if (price !== null) priceByService[s.id] = price;
     }
     const prices = Object.values(priceByService);
-    const words = (
-      await db.query<{ tag: string }>(
-        `select t as tag from reviews r cross join unnest(r.tags) t
-          where r.expert_id = $1 and not r.is_hidden group by t order by count(*) desc, t limit 3`,
-        [id],
-      )
-    ).rows.map((r) => r.tag);
-    hobby = { fromPriceKrw: prices.length ? Math.min(...prices) : null, reviewWords: words, priceByService };
+    hobby = { fromPriceKrw: prices.length ? Math.min(...prices) : null, reviewWords: tags.rows.map((r) => r.tag), priceByService };
   }
-  const settings = (
-    await db.query<{ key: string; value: unknown }>('select key, value from app_settings where key = any($1)', [[...GUIDE_POLICY_KEYS]])
-  ).rows;
-  const policies = Object.fromEntries(GUIDE_POLICY_KEYS.map((k) => [k, settings.find((s) => s.key === k)?.value ?? null]));
+  const policies = Object.fromEntries(GUIDE_POLICY_KEYS.map((k) => [k, settings[k]]));
   return { ...card, hobby, policies };
 }

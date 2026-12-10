@@ -298,34 +298,47 @@ export async function getOrderRow(db: SqlExecutor, id: string): Promise<Order | 
   return row ? toOrder(row) : null;
 }
 
-/** 구매자나 전문가 본인에게만 보인다. 남의 주문은 있는지도 알려 주지 않게 null. */
-export async function getOrderFor(db: SqlExecutor, userId: string, id: string): Promise<OrderDetail | null> {
+/**
+ * 구매자나 전문가 본인에게만 보인다. 남의 주문은 있는지도 알려 주지 않게 null.
+ * 주문 행을 확인한 뒤 나머지 읽기는 서로 기대지 않아 한꺼번에 보낸다 — 그래서 트랜잭션(tx)이 아닌 db로만 부른다.
+ */
+export async function getOrderFor(db: Db, userId: string, id: string): Promise<OrderDetail | null> {
   const order = await getOrderRow(db, id);
   if (!order || (order.buyerId !== userId && order.expertId !== userId)) return null;
-  const { rows } = await db.query<{
-    from_status: OrderStatus | null;
-    to_status: OrderStatus;
-    created_at: string;
-    actor_id: string | null;
-    reason: string | null;
-  }>(
-    `select from_status, to_status, created_at::text, actor_id, reason
-       from order_status_history where order_id = $1 order by id`,
-    [id],
-  );
   const isBuyer = order.buyerId === userId;
+  const [history, feedback, ratingRule, lesson, review, question, fixRequest, openUntil, extendHours] = await Promise.all([
+    db.query<{
+      from_status: OrderStatus | null;
+      to_status: OrderStatus;
+      created_at: string;
+      actor_id: string | null;
+      reason: string | null;
+    }>(
+      `select from_status, to_status, created_at::text, actor_id, reason
+         from order_status_history where order_id = $1 order by id`,
+      [id],
+    ),
+    isBuyer && !order.deliveredAt ? null : readFeedback(db, id),
+    getSetting<{ max: number; step: number }>(db, 'feedback_rating'),
+    readLessonBooking(db, id),
+    getOrderReview(db, id),
+    getOrderQuestion(db, id),
+    latestFixRequest(db, id),
+    isBuyer ? fixRequestOpenUntil(db, id) : null,
+    isBuyer ? null : deadlineExtendHours(db, order),
+  ]);
   return {
     ...order,
     myRole: isBuyer ? 'buyer' : 'expert',
-    feedback: isBuyer && !order.deliveredAt ? null : await readFeedback(db, id),
-    ratingRule: (await getSetting<{ max: number; step: number }>(db, 'feedback_rating')) ?? null,
-    lesson: await readLessonBooking(db, id),
-    review: await getOrderReview(db, id),
-    question: await getOrderQuestion(db, id),
-    fixRequest: await latestFixRequest(db, id),
-    fixRequestOpenUntil: isBuyer ? await fixRequestOpenUntil(db, id) : null,
-    deadlineExtendHours: isBuyer ? null : await deadlineExtendHours(db, order),
-    history: rows.map((h) => ({
+    feedback,
+    ratingRule: ratingRule ?? null,
+    lesson,
+    review,
+    question,
+    fixRequest,
+    fixRequestOpenUntil: openUntil,
+    deadlineExtendHours: extendHours,
+    history: history.rows.map((h) => ({
       from: h.from_status,
       to: h.to_status,
       at: h.created_at,

@@ -3,7 +3,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { getSetting } from '../../lib/settings.js';
+import { getSetting, getSettings } from '../../lib/settings.js';
 import { notify } from '../me/notify.js';
 
 export const FIX_REASONS = ['position', 'answer', 'marking', 'other'] as const;
@@ -85,9 +85,11 @@ export async function latestFixRequest(db: SqlExecutor, orderId: string): Promis
  * 조건: 코멘트 도착(확정 전) · 도착 후 정책 기간 안 · 기다리는/운영팀 확인 중인 요청 없음 · 횟수 남음(정책값 없으면 제한 없음).
  */
 export async function fixRequestOpenUntil(db: SqlExecutor, orderId: string): Promise<string | null> {
-  const days = await getSetting<number>(db, 'comment_fix_request_days');
+  const { comment_fix_request_days: days, comment_fix_request_max: max } = await getSettings(db, [
+    'comment_fix_request_days',
+    'comment_fix_request_max',
+  ]);
   if (typeof days !== 'number' || days <= 0) return null;
-  const max = await getSetting<number>(db, 'comment_fix_request_max');
   const r = (
     await db.query<{ until: string; ok: boolean }>(
       `select (o.delivered_at + make_interval(secs => $2))::text as until,

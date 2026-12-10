@@ -1,6 +1,6 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
-import { getSetting } from '../../lib/settings.js';
+import { getSetting, getSettings } from '../../lib/settings.js';
 import { createLiveKitToken } from './livekit.js';
 import type { LiveKitConfig } from './livekit.js';
 
@@ -14,10 +14,22 @@ export type RoomWindow = { opensAt: string | null; closesAt: string | null; test
 const ROOM_STATUSES = ['scheduled'];
 const TEST_ROOM_STATUSES = ['awaiting_confirmation', 'pending_payment', 'scheduled'];
 
+/** 방 시간 계산에 쓰는 정책값 키. 다른 정책값과 한 번에 읽을 때 같이 넘긴다 */
+export const ROOM_WINDOW_KEYS = ['lesson_room_open_before_min', 'lesson_room_close_after_min', 'lesson_room_test_mode'] as const;
+
 export async function lessonRoomWindow(db: SqlExecutor, startsAt: string, durationMin: number): Promise<RoomWindow> {
-  const before = await getSetting<number>(db, 'lesson_room_open_before_min');
-  const after = await getSetting<number>(db, 'lesson_room_close_after_min');
-  const testMode = (await getSetting<boolean>(db, 'lesson_room_test_mode')) === true;
+  return roomWindowFrom(await getSettings(db, ROOM_WINDOW_KEYS), startsAt, durationMin);
+}
+
+/** 이미 읽은 정책값(ROOM_WINDOW_KEYS)으로 방 시간을 계산한다 */
+export function roomWindowFrom(
+  s: Record<(typeof ROOM_WINDOW_KEYS)[number], unknown>,
+  startsAt: string,
+  durationMin: number,
+): RoomWindow {
+  const before = s.lesson_room_open_before_min;
+  const after = s.lesson_room_close_after_min;
+  const testMode = s.lesson_room_test_mode === true;
   const start = Date.parse(startsAt);
   return {
     testMode,

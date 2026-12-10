@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
@@ -207,26 +208,26 @@ export async function listOrdersForAdmin(
   return { orders: items, nextCursor };
 }
 
-export async function getOrderForAdmin(db: SqlExecutor, id: string): Promise<AdminOrderDetail | null> {
-  const row = (await db.query<OrderRow>(`${ORDER_SELECT} where o.id = $1`, [id])).rows[0];
-  const order = row && (await getOrderRow(db, id));
-  if (!row || !order) return null;
-  const history = await db.query<{
-    from_status: OrderStatus | null;
-    to_status: OrderStatus;
-    created_at: string;
-    actor: string | null;
-    reason: string | null;
-  }>(
-    `select h.from_status, h.to_status, h.created_at::text, h.reason,
-            coalesce(u.display_name, u.email, u.id::text) as actor
-       from order_status_history h left join users u on u.id = h.actor_id
-      where h.order_id = $1 order by h.id`,
-    [id],
-  );
-  const payments = await db.query<PaymentRow>(`${PAYMENT_SELECT} where p.order_id = $1 order by p.created_at desc`, [id]);
-  const st = (
-    await db.query<{
+/** 관리자 주문 상세. 읽기는 서로 기대지 않아 한꺼번에 보낸다 — 그래서 트랜잭션(tx)이 아닌 db로만 부른다. */
+export async function getOrderForAdmin(db: Db, id: string): Promise<AdminOrderDetail | null> {
+  const [rowRes, order, history, payments, stRes, lesson, feedback, fixRequest] = await Promise.all([
+    db.query<OrderRow>(`${ORDER_SELECT} where o.id = $1`, [id]),
+    getOrderRow(db, id),
+    db.query<{
+      from_status: OrderStatus | null;
+      to_status: OrderStatus;
+      created_at: string;
+      actor: string | null;
+      reason: string | null;
+    }>(
+      `select h.from_status, h.to_status, h.created_at::text, h.reason,
+              coalesce(u.display_name, u.email, u.id::text) as actor
+         from order_status_history h left join users u on u.id = h.actor_id
+        where h.order_id = $1 order by h.id`,
+      [id],
+    ),
+    db.query<PaymentRow>(`${PAYMENT_SELECT} where p.order_id = $1 order by p.created_at desc`, [id]),
+    db.query<{
       id: string;
       status: string;
       gross_krw: string | number;
@@ -237,13 +238,19 @@ export async function getOrderForAdmin(db: SqlExecutor, id: string): Promise<Adm
       `select id, status, gross_krw, fee_krw, net_krw, payable_at::text from settlements
         where order_id = $1 order by created_at desc limit 1`,
       [id],
-    )
-  ).rows[0];
+    ),
+    readLessonBooking(db, id),
+    readFeedback(db, id),
+    latestFixRequest(db, id),
+  ]);
+  const row = rowRes.rows[0];
+  if (!row || !order) return null;
+  const st = stRes.rows[0];
   return {
     ...toOrder(row),
     order,
-    lesson: await readLessonBooking(db, id),
-    feedback: await readFeedback(db, id),
+    lesson,
+    feedback,
     history: history.rows.map((h) => ({
       from: h.from_status,
       to: h.to_status,
@@ -262,7 +269,7 @@ export async function getOrderForAdmin(db: SqlExecutor, id: string): Promise<Adm
           payableAt: st.payable_at,
         }
       : null,
-    fixRequest: await latestFixRequest(db, id),
+    fixRequest,
   };
 }
 
