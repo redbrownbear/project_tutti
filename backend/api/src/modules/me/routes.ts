@@ -4,6 +4,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import {
+  confirmAge,
   createInquiry,
   createReport,
   deleteMyFile,
@@ -35,6 +36,7 @@ const profileBody = z
     level: tag.nullable().optional(),
   })
   .strict();
+const ageBody = z.object({ birthYear: z.number().int(), guardianConsent: z.boolean().optional() }).strict();
 const withdrawBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
 const readBodySchema = z.object({ ids: z.array(z.string().regex(UUID)).min(1).max(100).optional() }).strict();
 const settingsBody = z
@@ -69,6 +71,8 @@ export function registerMeRoutes(app: App, deps: AppDeps) {
 
   app.get('/me', async (c) => c.json({ profile: await getMyProfile(deps.db, me(c)) }));
   app.patch('/me', async (c) => c.json({ profile: await updateMyProfile(deps.db, me(c), await readBody(c, profileBody)) }));
+  // 가입 정보: 태어난 해 · 법정대리인 동의(만 14세 미만일 수 있으면 필수)
+  app.put('/me/age', async (c) => c.json({ age: await confirmAge(deps.db, me(c), await readBody(c, ageBody)) }));
   app.delete('/me', async (c) => {
     const { reason } = await readBody(c, withdrawBody);
     const { firebaseUid } = await withdraw(deps.db, me(c), reason);

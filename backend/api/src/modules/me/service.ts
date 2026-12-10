@@ -65,6 +65,33 @@ export async function updateMyProfile(db: Db, userId: string, p: ProfilePatch): 
   return getMyProfile(db, userId);
 }
 
+/** 만 14세 미만일 수 있는 태어난 해인지(한국 시간 올해 기준, 태어난 해만 알므로 넉넉히) */
+export function mayBeUnder14(birthYear: number, now = new Date()): boolean {
+  const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(now));
+  return year - birthYear <= 14;
+}
+
+/**
+ * 가입 정보(웹 v4 #22): 태어난 해를 적는다. 만 14세 미만일 수 있으면 법정대리인 동의가 있어야 하고, 그 시각을 남긴다.
+ */
+export async function confirmAge(db: SqlExecutor, userId: string, input: { birthYear: number; guardianConsent?: boolean | undefined }) {
+  const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(new Date()));
+  if (input.birthYear < 1900 || input.birthYear > year) throw new ApiError(400, 'validation', '태어난 해를 확인해 주세요.');
+  const minor = mayBeUnder14(input.birthYear);
+  if (minor && input.guardianConsent !== true) {
+    throw new ApiError(400, 'user.guardian_consent_required', '만 14세 미만은 법정대리인(보호자) 동의가 필요해요.');
+  }
+  const r = (
+    await db.query<{ birth_year: number; age_confirmed_at: string; guardian_consent_at: string | null }>(
+      `update users set birth_year = $2, age_confirmed_at = now(),
+              guardian_consent_at = case when $3 then coalesce(guardian_consent_at, now()) else null end
+        where id = $1 returning birth_year, age_confirmed_at::text, guardian_consent_at::text`,
+      [userId, input.birthYear, minor],
+    )
+  ).rows[0]!;
+  return { birthYear: r.birth_year, ageConfirmedAt: r.age_confirmed_at, guardianConsentAt: r.guardian_consent_at };
+}
+
 /**
  * 회원 탈퇴. 진행 중인 주문(수강생 · 선생님 모두)이 있으면 막는다. 이름 · 이메일을 지우고, 같은 카카오 · 네이버 계정으로
  * 다시 들어오면 새 회원으로 시작하도록 로그인 연결(firebase_uid)을 끊는다. 주문 · 결제 기록은 법정 보관을 위해 남긴다.

@@ -22,9 +22,28 @@ const loginBody = z.union([
 export function registerAuthRoutes(app: App, deps: AppDeps) {
   app.use('/auth/me', requireUser(deps));
 
-  app.get('/auth/me', (c) => {
+  app.get('/auth/me', async (c) => {
     const { id, uid, email, displayName, roles } = c.get('user');
-    return c.json({ id, uid, email, displayName, roles });
+    const a = (
+      await deps.db.query<{ created_at: string; birth_year: number | null; age_confirmed_at: string | null; guardian_consent_at: string | null }>(
+        'select created_at::text, birth_year, age_confirmed_at::text, guardian_consent_at::text from users where id = $1',
+        [id],
+      )
+    ).rows[0]!;
+    return c.json({
+      id,
+      uid,
+      email,
+      displayName,
+      roles,
+      // 로그인 방법(google.com · custom 등) — 화면이 구글로 처음 들어온 회원에게 가입 안내를 띄울 때 쓴다
+      signInProvider: c.get('token').signInProvider ?? null,
+      createdAt: a.created_at,
+      // 가입 정보: 태어난 해 · 법정대리인 동의(만 14세 미만일 수 있을 때)
+      birthYear: a.birth_year,
+      ageConfirmedAt: a.age_confirmed_at,
+      guardianConsentAt: a.guardian_consent_at,
+    });
   });
 
   /** 로그인 화면을 여는 데 필요한 공개 값. 설정이 없는 회사는 null — 화면이 버튼을 '준비 중'으로 둔다. */
@@ -33,6 +52,8 @@ export function registerAuthRoutes(app: App, deps: AppDeps) {
     return c.json({
       kakao: s?.kakao ? { clientId: s.kakao.restApiKey } : null,
       naver: s?.naver ? { clientId: s.naver.clientId } : null,
+      // 구글은 Firebase가 바로 처리한다(서버 키 필요 없음)
+      google: true,
     });
   });
 

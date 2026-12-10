@@ -155,3 +155,24 @@ describe('마이 페이지', () => {
     expect(faqs.faqs.map((f: any) => f.question)).toEqual(['환불은?']);
   });
 });
+
+describe('가입 정보: 태어난 해 · 법정대리인 동의(웹 v4 #22)', () => {
+  it('만 14세 미만일 수 있으면 동의가 있어야 하고 동의 시각을 남긴다', async () => {
+    const w = await makeWorld();
+    const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(new Date()));
+    const put = (body: unknown) => w.call('PUT', '/me/age', 'age1', body);
+    expect((await put({ birthYear: year + 1 })).status).toBe(400);
+    const no = await put({ birthYear: year - 13 });
+    expect(no.status).toBe(400);
+    expect((await w.json(no)).error.code).toBe('user.guardian_consent_required');
+    expect((await put({ birthYear: year - 14 })).status).toBe(400);
+    const ok = await w.json(await put({ birthYear: year - 13, guardianConsent: true }));
+    expect(ok.age.guardianConsentAt).not.toBeNull();
+    const me = await w.json(await w.call('GET', '/auth/me', 'age1'));
+    expect(me).toMatchObject({ birthYear: year - 13 });
+    expect(me.ageConfirmedAt).not.toBeNull();
+    // 성인은 동의 없이, 동의 시각은 비운다
+    const adult = await w.json(await put({ birthYear: year - 30 }));
+    expect(adult.age).toMatchObject({ birthYear: year - 30, guardianConsentAt: null });
+  });
+});

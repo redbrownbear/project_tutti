@@ -65,12 +65,17 @@ describe('관리자 접속: 회사 Google 계정만', () => {
     expect(logs.rows).toEqual([{ action: 'admin.bootstrap_grant' }]);
   });
 
-  it('Google 로그인 토큰은 관리자 경로에서만 받고, 일반 API(/auth/me 등)는 거부한다', async () => {
-    const res = await app.request('/auth/me', { headers: { Authorization: 'Bearer google.com|g1|staff@marketmile.net|1' } });
-    expect(res.status).toBe(403);
-    expect((await res.json()).error.code).toBe('auth.provider_not_allowed');
+  it('일반 회원도 Google로 로그인한다(웹 v4 #22). 회사 도메인이 아니면 관리자 API는 여전히 막힌다', async () => {
+    const res = await app.request('/auth/me', { headers: { Authorization: 'Bearer google.com|g1|someone@gmail.com|1' } });
+    expect(res.status).toBe(200);
+    expect((await res.json()).signInProvider).toBe('google.com');
     const n = await db.query<any>(`select count(*)::int n from users where firebase_uid = 'g1'`);
-    expect(n.rows[0].n).toBe(0);
+    expect(n.rows[0].n).toBe(1);
+    // 역할을 줘도 회사 도메인 Google 계정이 아니면 관리자 API는 403
+    await db.query(`insert into user_roles (user_id, role) select id, 'admin' from users where firebase_uid = 'g1'`);
+    const admin = await get('google.com|g1|someone@gmail.com|1');
+    expect(admin.status).toBe(403);
+    expect((await admin.json()).error.code).toBe('auth.admin_account_required');
     const kakao = await app.request('/auth/me', { headers: { Authorization: 'Bearer custom|kakao:1||0' } });
     expect(kakao.status).toBe(200);
   });
