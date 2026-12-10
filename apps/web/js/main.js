@@ -3,7 +3,7 @@ import { api } from "./api.js";
 import { finishPayment } from "./pay-flow.js";
 import { createRouter, currentPath } from "./router.js";
 import { routes } from "./routes.js";
-import { isTeacher, logout, onSession, refreshMe, session, whenReady } from "./session.js";
+import { isTeacher, landingAfterLogin, logout, onSession, refreshMe, session, whenReady, whenUserLoaded } from "./session.js";
 import { html, toast } from "./shared/ui.js";
 
 if (!window.APP_CONFIG?.firebase?.apiKey) {
@@ -99,7 +99,13 @@ onSession(drawHeader);
 whenReady().then(drawHeader);
 drawHeader();
 // 카카오 · 네이버 로그인에서 돌아왔으면 먼저 마무리한다(로그인이 필요한 화면 확인이 그 뒤에 돌게)
-const { error: loginError, joined } = await finishSocialLogin();
+const { error: loginError, joined, loggedIn } = await finishSocialLogin();
+// 방금 로그인했고 첫 화면으로 가는 길이면, 선생님은 선생님 화면부터(새로 가입한 사람은 아직 선생님이 아니라 그대로)
+if (loggedIn && location.pathname === "/") {
+  await whenUserLoaded();
+  const to = landingAfterLogin("/");
+  if (to !== "/") history.replaceState(null, "", to);
+}
 // 토스 결제창에서 돌아왔으면 로그인 상태를 확인한 뒤 승인한다
 const payMessage = location.search.includes("paid=") || location.search.includes("payfail=") ? (await whenReady(), await finishPayment()) : null;
 router.start();

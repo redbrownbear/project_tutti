@@ -1,6 +1,6 @@
 // 로그인 — 카카오 · 네이버 간편로그인만(시안). 서버가 각 회사 토큰을 확인하고 Firebase 커스텀 토큰을 내준다.
 import { startSocialLogin } from "../login-flow.js";
-import { logout, onSession, session, whenReady } from "../session.js";
+import { landingAfterLogin, logout, onSession, session, whenReady } from "../session.js";
 import { signInWithEmail } from "../shared/api/auth.js";
 import { busy, html } from "../shared/ui.js";
 import { go } from "../router.js";
@@ -15,7 +15,7 @@ export async function loginPage(el, ctx) {
       <p style="margin-top:22px"><a class="lnk" href="/">먼저 둘러볼게요</a></p></div></div></div>`);
   await whenReady();
   if (session.user) {
-    go(`${next}`);
+    go(landingAfterLogin(next));
     return;
   }
   el.addEventListener("click", (e) => {
@@ -70,7 +70,7 @@ export async function testLoginPage(el, ctx) {
         if (session.user) return resolve();
         const off = onSession((s) => s.user && (off(), resolve()));
       });
-      go(`${next}`);
+      go(landingAfterLogin(next));
     }).then(() => {});
   });
 }

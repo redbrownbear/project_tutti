@@ -54,7 +54,7 @@ function waitForUser() {
  */
 export async function finishSocialLogin() {
   const cb = readCallback({ origin: location.origin, pathname: location.pathname, search: location.search, storage: sessionStorage });
-  if (!cb) return { error: null, joined: null };
+  if (!cb) return { error: null, joined: null, loggedIn: false };
   let error = cb.error ?? null;
   let joined = null;
   if (!error) {
@@ -76,7 +76,7 @@ export async function finishSocialLogin() {
   // code가 주소창 · 방문 기록에 남지 않게 바꾼다
   const target = error ? `/login?next=${encodeURIComponent(cb.next)}` : cb.next;
   history.replaceState(null, "", target);
-  return { error, joined };
+  return { error, joined, loggedIn: !error };
 }
 
 /**

@@ -50,6 +50,29 @@ export function isTeacher() {
   return session.expert?.status === "approved";
 }
 
+/**
+ * 로그인한 뒤 갈 곳(사용자 요청 2026-12-10: 선생님이면 선생님 화면부터).
+ * 따로 가려던 곳(next)이 있으면 그대로, 첫 화면('/')으로 가는 길이면 승인된 선생님은 '/pro'로.
+ */
+export function landingAfterLogin(next = "/") {
+  return (!next || next === "/") && isTeacher() ? "/pro" : next || "/";
+}
+
+/** 방금 로그인한 사용자의 내 정보 · 선생님 프로필을 받을 때까지(최대 5초) 기다린다 */
+export function whenUserLoaded() {
+  if (session.user && session.me) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => (off(), resolve()), 5000);
+    const off = onSession((s) => {
+      if (s.user) {
+        clearTimeout(timer);
+        off();
+        resolve();
+      }
+    });
+  });
+}
+
 export async function logout() {
   await disablePush();
   await signOut();
