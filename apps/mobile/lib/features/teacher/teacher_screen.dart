@@ -9,7 +9,7 @@ import '../../core/state/prefs.dart';
 import '../../core/ui/form_sheet.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/util/labels.dart';
-import '../../core/util/youtube.dart';
+import '../../core/ui/youtube.dart';
 import '../home/expert_widgets.dart';
 import '../lesson/booking_screen.dart';
 import '../login/login_screen.dart';
@@ -364,7 +364,22 @@ class _ProfileState extends State<_Profile> {
           final m = (media[i] as Map).cast<String, dynamic>();
           final yid = youtubeIdOf('${m['url']}');
           return GestureDetector(
-            onTap: () => launchUrl(Uri.parse('${m['url']}'), mode: LaunchMode.externalApplication),
+            // 유튜브는 앱 안에서 재생(바깥 앱으로 넘어가지 않음), 그 밖의 주소만 바깥으로
+            onTap: () => yid == null
+                ? launchUrl(Uri.parse('${m['url']}'), mode: LaunchMode.externalApplication)
+                : showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          YoutubeView(yid),
+                          if (m['title'] != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${m['title']}')),
+                        ]),
+                      ),
+                    ),
+                  ),
             child: SizedBox(
               width: 176,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
