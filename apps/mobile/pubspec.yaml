@@ -1,5 +1,5 @@
 name: lessonnote
-description: "A new Flutter project."
+description: "레슨링크 — 연주 코멘트 · 1:1 레슨 앱 (Android · iOS)"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -36,6 +36,16 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   livekit_client: ^2.15.0
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  firebase_messaging: ^17.1.0
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+  webview_flutter: ^4.14.1
+  file_picker: ^13.6.1
+  image_picker: ^1.2.4
+  video_player: ^2.14.1
+  intl: ^0.20.3
   # 유튜브 링크 영상을 앱 안에서 재생(코멘트 신청 · 선생님 소개 영상). 2026-12-10 사용자 요청
   youtube_player_iframe: ^6.0.4
 
@@ -64,6 +74,20 @@ flutter:
   # 카카오 · 네이버 공식 로그인 버튼(원본: design/login-buttons)
   assets:
     - assets/login/
+    - assets/brand/
+
+  # Pretendard v1.3.9 (SIL OFL 1.1, assets/fonts/Pretendard-LICENSE.txt)
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Pretendard-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Pretendard-Bold.otf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:
