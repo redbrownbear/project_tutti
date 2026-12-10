@@ -62,13 +62,13 @@ describe('GET /auth/providers', () => {
     const res = await app.request('/auth/providers');
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toEqual({ kakao: { clientId: 'kakao-rest' }, naver: { clientId: 'naver-id' } });
+    expect(body).toEqual({ kakao: { clientId: 'kakao-rest' }, naver: { clientId: 'naver-id' }, google: true });
     expect(JSON.stringify(body)).not.toContain('secret');
   });
 
   it('returns null for providers without keys (no auth needed)', async () => {
     const bare = createApp({ verifyIdToken: fakeVerify, db });
-    expect(await (await bare.request('/auth/providers')).json()).toEqual({ kakao: null, naver: null });
+    expect(await (await bare.request('/auth/providers')).json()).toEqual({ kakao: null, naver: null, google: true });
   });
 });
 

@@ -87,6 +87,10 @@ describe('0001_init schema', () => {
   it('seeds only approved policy values (file retention 7, crit · feedback values from the mock) and mock fee policies', async () => {
     const { rows } = await db.query<{ key: string; value: unknown }>('select key, value from app_settings order by key');
     expect(rows).toEqual([
+      // 2026-12-10 작업 지시(웹 v4 #20): 코멘트 보완 요청 도착 후 7일 · 선생님 답 3일 · 주문당 1번(0030)
+      { key: 'comment_fix_reply_days', value: 3 },
+      { key: 'comment_fix_request_days', value: 7 },
+      { key: 'comment_fix_request_max', value: 1 },
       // 2026-12-10 결정(웹 v4): 홈 큐레이션 기준(0025)
       { key: 'curation_loved_min_reviews', value: 100 },
       { key: 'curation_new_expert', value: { maxDays: 90, maxComments: 40 } },
@@ -102,7 +106,12 @@ describe('0001_init schema', () => {
       // 2026-12-10 결정(웹 v4): 악보 가격 단위(0027)
       { key: 'note_price_unit_krw', value: 1000 },
       { key: 'order_auto_confirm_days', value: 7 },
+      // 웹 v4 #27: 마감 미루기 한 번 · 24시간(0031)
+      { key: 'order_deadline_extension', value: { maxCount: 1, hours: 24 } },
       { key: 'order_feedback_deadline_hours', value: 120 },
+      // 웹 v4 #21: 같은 곡 다시 신청 10%, 선생님 기본 꺼짐(0032)
+      { key: 'repeat_discount_default_on', value: false },
+      { key: 'repeat_request_discount_pct', value: 10 },
       { key: 'settlement_payout_day', value: 10 },
       {
         key: 'upload_limits',
