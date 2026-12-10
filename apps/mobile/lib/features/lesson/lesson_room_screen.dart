@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../core/api/api.dart';
-import '../../core/api/api_client.dart';
 import '../../core/ui/widgets.dart';
 
 /// 화상 레슨 입장 가능 여부. 서버가 내려 준 입장 시간(lesson.room)으로 버튼을 켜고 끈다 — 실제 확인은 서버가 다시 한다.
@@ -52,7 +51,8 @@ AudioPublishOptions _publish(bool pure) => pure
 
 /// 1:1 화상 레슨 방(LiveKit). arguments: 주문 id.
 class LessonRoomScreen extends StatefulWidget {
-  const LessonRoomScreen({super.key});
+  const LessonRoomScreen({super.key, required this.orderId});
+  final String orderId;
 
   @override
   State<LessonRoomScreen> createState() => _LessonRoomScreenState();
@@ -67,10 +67,16 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
   bool _camOn = true;
   String? _notice;
 
-  String get _orderId => ModalRoute.of(context)!.settings.arguments as String;
+  String get _orderId => widget.orderId;
+  Timer? _timer;
+  String? _clock;
+  bool _warn = false;
+  bool _timeUp = false;
+  final _said = <String>{};
 
   @override
   void dispose() {
+    _timer?.cancel();
     _events?.dispose();
     _room?.disconnect();
     _room?.dispose();
@@ -91,6 +97,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
         ..on<RoomReconnectingEvent>((_) => _refresh(notice: '연결이 끊겨 다시 잇는 중이에요'))
         ..on<RoomReconnectedEvent>((_) => _refresh(notice: null))
         ..on<RoomDisconnectedEvent>((_) {
+          _timer?.cancel();
           if (mounted) setState(() => _room = null);
         });
       await room.connect('${join['url']}', '${join['token']}');
@@ -98,6 +105,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
       _events = events;
       await room.localParticipant?.setCameraEnabled(true);
       await _publishMic();
+      _startTimer(room, (join['limit'] as Map?)?.cast<String, dynamic>());
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message);
     } catch (_) {
@@ -105,6 +113,42 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
     } finally {
       if (mounted) setState(() => _joining = false);
     }
+  }
+
+  /// 시간제한(웹 room.js와 같음): 남은 시간을 보여 주고, 끝나기 5분 · 1분 전에 알리고, 방이 닫히는 시각에 나간다.
+  void _startTimer(Room room, Json? limit) {
+    final end = DateTime.tryParse('${limit?['lessonEndsAt'] ?? ''}');
+    final close = DateTime.tryParse('${limit?['closesAt'] ?? ''}');
+    if (close == null) return;
+    void once(String key, String text) {
+      if (_said.add(key) && mounted) toast(context, text);
+    }
+
+    void tick() {
+      final now = DateTime.now();
+      if (end != null && now.isBefore(end)) {
+        final left = end.difference(now);
+        _warn = left <= const Duration(minutes: 5);
+        _clock = '남은 시간 ${lessonClock(left)}';
+        if (left <= const Duration(minutes: 1)) {
+          once('1m', '레슨이 1분 남았어요');
+        } else if (_warn) {
+          once('5m', '레슨이 5분 남았어요');
+        }
+      } else if (now.isBefore(close)) {
+        _warn = true;
+        _clock = '레슨 시간 끝 · ${lessonClock(close.difference(now))} 뒤 방이 닫혀요';
+        once('end', '레슨 시간이 끝났어요. 마무리해 주세요');
+      } else {
+        _timer?.cancel();
+        _timeUp = true;
+        room.disconnect();
+      }
+      if (mounted) setState(() {});
+    }
+
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+    tick();
   }
 
   /// 마이크를 (다시) 내보낸다 — 원음 모드는 마이크 설정 자체가 달라서 트랙을 새로 만든다.
@@ -149,7 +193,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            color: Palette.goldSoft,
+            color: Palette.orangeTint,
             child: const Text('원음 모드에서는 꼭 이어폰을 써 주세요. 스피커로 들으면 상대 소리가 다시 들어가 울려요.', style: TextStyle(fontSize: 13)),
           ),
       ]);
@@ -164,7 +208,10 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
       const SizedBox(height: 12),
       _pureSwitch(onChanged: (v) => setState(() => _pure = v)),
       const SizedBox(height: 20),
-      FilledButton(onPressed: st.ok && !_joining ? () => _join(order) : null, child: Text(_joining ? '들어가는 중…' : '레슨 입장')),
+      if (_timeUp) const SoftBox(child: Text('레슨 시간이 끝나 방이 닫혔어요. 수고하셨어요.')),
+      const SizedBox(height: 12),
+      FilledButton(onPressed: st.ok && !_joining && !_timeUp ? () => _join(order) : null, child: Text(_joining ? '들어가는 중…' : '레슨 입장')),
+      const Note('카메라 · 마이크를 점검하고, 가능하면 이어폰을 써 주세요. 레슨 녹화는 웹에서만 할 수 있어요.'),
       if (st.text != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(st.text!, style: const TextStyle(fontSize: 12, color: Palette.mute))),
     ]);
   }
@@ -183,6 +230,16 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
                   ? VideoTrackRenderer(remoteVideo)
                   : Center(child: Text(_notice ?? '${_peer(order)}을 기다리고 있어요…', style: const TextStyle(color: Colors.white70))),
             ),
+            if (_clock != null)
+              Positioned(
+                left: 12,
+                top: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(color: _warn ? Palette.orange : Colors.black54, borderRadius: BorderRadius.circular(6)),
+                  child: Text(_clock!, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                ),
+              ),
             if (localVideo != null && _camOn)
               Positioned(
                 right: 12,
@@ -224,7 +281,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
                 },
               ),
               IconButton.filled(
-                style: IconButton.styleFrom(backgroundColor: Palette.red),
+                style: IconButton.styleFrom(backgroundColor: Palette.danger),
                 icon: const Icon(Icons.call_end),
                 onPressed: () => room.disconnect(),
               ),
@@ -234,4 +291,13 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
       ),
     ]);
   }
+}
+
+/// 남은 시간 "4:05" · "1:02:03"
+String lessonClock(Duration d) {
+  final s = d.inSeconds < 0 ? 0 : d.inSeconds;
+  String p(int n) => n.toString().padLeft(2, '0');
+  final h = s ~/ 3600;
+  final m = (s % 3600) ~/ 60;
+  return h > 0 ? '$h:${p(m)}:${p(s % 60)}' : '$m:${p(s % 60)}';
 }
