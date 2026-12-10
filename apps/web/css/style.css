@@ -470,3 +470,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .rv:fullscreen .rv-time.warn, .rv.full .rv-time.warn { color: #ff8a7a; }
 .rv-audio { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); z-index: 3; background: #f8f3e6; color: #14120f; border-color: #f8f3e6; }
 .rv-audio[hidden] { display: none; }
+/* 화상 레슨 녹화 */
+.rv-rec { font-size: 12.5px; color: #c0392b; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rv-prec { position: absolute; left: 10px; top: 10px; z-index: 3; margin: 0; background: #c0392bd9; color: #fff; font-size: 12px; font-weight: 600; padding: 3px 8px; }
+.rv-prec[hidden] { display: none; }

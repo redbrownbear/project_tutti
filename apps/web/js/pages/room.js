@@ -5,6 +5,7 @@
 // 상대가 이어폰으로 한쪽 귀로만 듣거나, 두 채널이 서로 반대 위상이면 폰 스피커(모노)에서 소리가 사라진다.
 import { api } from "../api.js";
 import { busy, dateText, html, toast, view } from "../shared/ui.js";
+import { canRecord, createRecorder } from "./room-recorder.js";
 
 const LIVEKIT_SDK = "https://cdn.jsdelivr.net/npm/livekit-client@2.26.2/+esm";
 const PURE_KEY = "lessonlink.pureAudio";
@@ -136,6 +137,26 @@ function drawLobby(box, o) {
   watchLeave(box, stopPreview);
 }
 
+/** 녹화 방식 고르기. 'video' · 'audio' · null(닫기) */
+function recordDialog() {
+  return new Promise((resolve) => {
+    const ov = document.createElement("div");
+    ov.className = "dialog-ov";
+    ov.innerHTML = String(html`<div class="dialog" role="dialog" aria-modal="true"><h3>녹화 · 녹음</h3>
+      <p class="sub">이 기기에서 녹화해 끝나면 파일로 바로 저장해요(서버에는 올리지 않아요). 시작하면 상대에게도 녹화 중이라고 알려요.</p>
+      <ul style="margin:12px 0 0 18px;font-size:13.5px;line-height:1.8;color:var(--sub)"><li><b>녹화</b>: 상대 화면을 크게, 내 화면을 작게 + 두 사람 소리</li><li><b>녹음</b>: 두 사람 소리만(파일이 훨씬 작아요)</li>
+      <li>녹화하는 동안 이 탭을 닫거나 다른 화면으로 가지 마세요. 길게 녹화하면 기기 메모리를 많이 써요(녹화 1시간 ≈ 700MB).</li></ul>
+      <div class="acts" style="margin-top:20px"><button type="button" class="b" data-k="">닫기</button><button type="button" class="b" data-k="audio">녹음 시작</button><button type="button" class="b dk" data-k="video">녹화 시작</button></div></div>`);
+    document.body.append(ov);
+    ov.addEventListener("click", (e) => {
+      const k = e.target.closest("[data-k]");
+      if (!k && e.target !== ov) return;
+      ov.remove();
+      resolve(k?.dataset.k || null);
+    });
+  });
+}
+
 /** 카메라 · 마이크 권한 상태: granted / denied / prompt(묻기 전 · 알 수 없음) */
 async function mediaPermission() {
   try {
@@ -192,7 +213,7 @@ async function enterRoom(box, o, lk, join, pure) {
   box.innerHTML = String(html`<div class="rv">
       <div class="rv-grid" data-me="mini">
         <div class="rv-tile" id="remote"><p class="rv-wait" id="wait">${peerName}을 기다리고 있어요…</p><span class="rv-name">${peerName}<i class="rv-lvl" id="plvl"><b></b></i></span>
-          <button type="button" class="b rv-audio" id="playAudio" hidden>눌러서 ${peerName} 소리 켜기</button><button type="button" class="rv-fs" data-c="land" aria-label="전체화면 · 가로로 보기">⛶</button></div>
+          <p class="rv-prec" id="peerRec" hidden>● ${peerName}이 녹화하고 있어요</p><button type="button" class="b rv-audio" id="playAudio" hidden>눌러서 ${peerName} 소리 켜기</button><button type="button" class="rv-fs" data-c="land" aria-label="전체화면 · 가로로 보기">⛶</button></div>
         <div class="rv-tile me" id="local" data-c="me-toggle" title="끌어서 옮기기 · 눌러서 나란히 보기 / 작게"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span></div>
       </div>
       <div class="rv-bar">
@@ -206,11 +227,46 @@ async function enterRoom(box, o, lk, join, pure) {
         </span>
         <button type="button" class="b sm rv-pc" data-c="full">전체화면</button>
         <button type="button" class="b sm rv-land" data-c="land">전체화면 · 가로</button>
+        ${canRecord() ? html`<button type="button" class="b sm" data-c="rec">녹화 · 녹음</button><span class="rv-rec" id="recOn" hidden></span>` : ""}
         <button type="button" class="b sm rd" data-c="leave">나가기</button>
       </div>
       <p class="alert gd" id="rnote" style="margin-top:10px;${pure ? "" : "display:none"}">원음 모드가 켜져 있어요. 꼭 <b>이어폰</b>을 써 주세요.</p>
     </div>`);
   const remoteEl = box.querySelector("#remote");
+  // 녹화 · 녹음(브라우저에서, 내 기기에 저장). 시작 · 끝은 상대에게 알린다
+  const recorder = createRecorder(room, box);
+  const recBtn = box.querySelector('[data-c="rec"]');
+  const recOn = box.querySelector("#recOn");
+  let recTick = null;
+  const sendRec = (on) =>
+    room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ on })), { reliable: true, topic: "rec" }).catch(() => {});
+  const startRec = async (kind) => {
+    await recorder.start(kind);
+    sendRec(true);
+    recBtn.textContent = kind === "video" ? "녹화 끝내고 저장" : "녹음 끝내고 저장";
+    recBtn.classList.add("rd");
+    recOn.hidden = false;
+    const label = kind === "video" ? "녹화 중" : "녹음 중";
+    const draw = () => {
+      const s = Math.floor((Date.now() - recorder.active.startedAt) / 1000);
+      recOn.textContent = `● ${label} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    };
+    draw();
+    recTick = setInterval(() => recorder.active && draw(), 1000);
+  };
+  const stopRec = async () => {
+    if (!recorder.active) return;
+    clearInterval(recTick);
+    if (recBtn) {
+      recBtn.textContent = "녹화 · 녹음";
+      recBtn.classList.remove("rd");
+    }
+    if (recOn) recOn.hidden = true;
+    sendRec(false);
+    const saved = await recorder.stop();
+    if (saved) toast(saved.size ? `${saved.name} 파일을 저장했어요` : "녹화된 내용이 없어요");
+  };
+  room.__stopRec = stopRec;
   const localEl = box.querySelector("#local");
   const waitEl = box.querySelector("#wait");
   const playBtn = box.querySelector("#playAudio");
@@ -251,14 +307,30 @@ async function enterRoom(box, o, lk, join, pure) {
     .on(lk.RoomEvent.TrackSubscribed, (track) => {
       attach(track, remoteEl);
       refreshPeer();
+      recorder.wireAudio();
     })
     .on(lk.RoomEvent.TrackUnsubscribed, (track) => {
       // SDK가 먼저 떼어 낸 경우도 있어서 붙일 때 단 표시(data-sid)로도 찾아 지운다
       track.detach().forEach((m) => m.remove());
       if (track.sid) document.querySelectorAll(`[data-sid="${track.sid}"]`).forEach((m) => m.remove());
       refreshPeer();
+      recorder.wireAudio();
     })
-    .on(lk.RoomEvent.ParticipantConnected, refreshPeer)
+    .on(lk.RoomEvent.ParticipantConnected, () => {
+      refreshPeer();
+      if (recorder.active) sendRec(true); // 녹화 중에 상대가 (다시) 들어오면 다시 알린다
+    })
+    .on(lk.RoomEvent.DataReceived, (payload, _p, _kind, topic) => {
+      if (topic !== "rec") return;
+      try {
+        const on = JSON.parse(new TextDecoder().decode(payload)).on === true;
+        box.querySelector("#peerRec").hidden = !on;
+        toast(on ? `${peerName}이 녹화를 시작했어요` : `${peerName}이 녹화를 끝냈어요`);
+      } catch {
+        // 모르는 메시지는 무시
+      }
+    })
+    .on(lk.RoomEvent.LocalTrackUnpublished, () => recorder.wireAudio())
     .on(lk.RoomEvent.TrackPublished, refreshPeer)
     .on(lk.RoomEvent.TrackUnpublished, refreshPeer)
     .on(lk.RoomEvent.TrackMuted, (_pub, p) => !p.isLocal && refreshPeer())
@@ -268,6 +340,7 @@ async function enterRoom(box, o, lk, join, pure) {
       refreshPeer();
     })
     .on(lk.RoomEvent.LocalTrackPublished, (pub) => {
+      recorder.wireAudio();
       if (pub.track?.kind !== "video") return;
       localEl.querySelector("video")?.remove();
       localEl.prepend(pub.track.attach());
@@ -278,6 +351,7 @@ async function enterRoom(box, o, lk, join, pure) {
     })
     .on(lk.RoomEvent.Reconnecting, () => toast("연결이 끊겨 다시 잇는 중이에요"))
     .on(lk.RoomEvent.Disconnected, () => {
+      stopRec(); // 연결이 끊겨도 그때까지 녹화한 것은 저장한다
       if (box.isConnected) drawLeft(box, o, room.__timeUp);
     })
     .on(lk.RoomEvent.AudioPlaybackStatusChanged, syncAudio);
@@ -391,7 +465,14 @@ async function enterRoom(box, o, lk, join, pure) {
         await toggleFull(box.querySelector(".rv"));
       } else if (b.dataset.c === "land") {
         await toggleLandscape(box.querySelector(".rv"));
+      } else if (b.dataset.c === "rec") {
+        if (recorder.active) await stopRec();
+        else {
+          const kind = await recordDialog();
+          if (kind) await startRec(kind).catch(() => toast("녹화를 시작하지 못했어요. 크롬 · 엣지 · 사파리 최신 버전에서 해 주세요"));
+        }
       } else if (b.dataset.c === "leave") {
+        await stopRec();
         await exitFull(box.querySelector(".rv"));
         await room.disconnect();
       }
@@ -409,6 +490,7 @@ async function enterRoom(box, o, lk, join, pure) {
     }
   });
   watchLeave(box, () => {
+    stopRec();
     forgetFull();
     room.disconnect();
   });
@@ -601,7 +683,9 @@ function startTimer(box, room, limit) {
     } else {
       clearInterval(t);
       room.__timeUp = true;
-      exitFull(box.querySelector(".rv")).finally(() => room.disconnect());
+      Promise.resolve(room.__stopRec?.())
+        .then(() => exitFull(box.querySelector(".rv")))
+        .finally(() => room.disconnect());
     }
   };
   const t = setInterval(tick, 1000);
