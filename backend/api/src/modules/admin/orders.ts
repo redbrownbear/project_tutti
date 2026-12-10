@@ -36,6 +36,8 @@ export type AdminOrder = {
   paidAt: string | null;
   dueAt: string | null;
   issueReportedAt: string | null;
+  /** 선생님이 마감을 미룬 때(없으면 null) */
+  deadlineExtendedAt: string | null;
   createdAt: string;
 };
 
@@ -80,12 +82,13 @@ type OrderRow = {
   paid_at: string | null;
   due_at: string | null;
   issue_reported_at: string | null;
+  deadline_extended_at: string | null;
   created_at: string;
 };
 
 const ORDER_SELECT = `
   select o.id, o.service_snapshot->>'kind' as kind, o.service_snapshot->>'title' as title, o.amount_krw, o.status,
-         o.paid_at::text, o.due_at::text, o.issue_reported_at::text, o.created_at::text, ${PEOPLE}
+         o.paid_at::text, o.due_at::text, o.issue_reported_at::text, o.deadline_extended_at::text, o.created_at::text, ${PEOPLE}
     from orders o join users b on b.id = o.buyer_id join users e on e.id = o.expert_id`;
 
 function toOrder(r: OrderRow): AdminOrder {
@@ -100,6 +103,7 @@ function toOrder(r: OrderRow): AdminOrder {
     paidAt: r.paid_at,
     dueAt: r.due_at,
     issueReportedAt: r.issue_reported_at,
+    deadlineExtendedAt: r.deadline_extended_at,
     createdAt: r.created_at,
   };
 }

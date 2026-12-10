@@ -15,6 +15,10 @@ export const POLICY_KEYS = {
   comment_fix_request_days: { label: '코멘트 보완 요청 기간(도착 후 일)', schema: posInt },
   comment_fix_reply_days: { label: '코멘트 보완 요청 선생님 답 기한(일)', schema: pos },
   comment_fix_request_max: { label: '코멘트 보완 요청 횟수(주문당)', schema: posInt },
+  order_deadline_extension: {
+    label: '마감 미루기(주문당 횟수 · 한 번에 몇 시간)',
+    schema: z.object({ maxCount: posInt, hours: pos }).strict(),
+  },
   feedback_rating: {
     label: '평점 범위 · 단위',
     schema: z.object({ max: z.number().positive().max(100), step: z.number().positive().max(10) }).strict(),

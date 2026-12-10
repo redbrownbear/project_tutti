@@ -14,6 +14,7 @@ import {
   cancelOrder,
   completeOrder,
   createOrder,
+  extendDeadline,
   finishReview,
   getOrderFor,
   listOrdersFor,
@@ -114,6 +115,8 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   step('/orders/:id/review/start', startReview);
   step('/orders/:id/review/finish', finishReview);
   step('/orders/:id/complete', completeOrder);
+  // 마감 미루기(선생님, 정책 횟수 · 시간)
+  step('/orders/:id/extend-deadline', extendDeadline);
 
   // 보완 요청(선생님) · 문제 신고(수강생) — 사유가 필요하다
   const withReason = (path: string, fn: typeof requestRevision) =>

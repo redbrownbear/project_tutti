@@ -6,6 +6,7 @@ import { getOrderQuestion, getOrderReview } from '../reviews/service.js';
 import type { OrderQuestion, Review } from '../reviews/service.js';
 import type { TossClient } from '../payments/toss.js';
 import { getSetting } from '../../lib/settings.js';
+import { notify } from '../me/notify.js';
 import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
 import { assertAccepting } from '../experts/intake.js';
@@ -55,6 +56,9 @@ export type Order = {
   issueReportedAt: string | null;
   refundedAt: string | null;
   createdAt: string;
+  /** 선생님이 마감을 미룬 횟수 · 마지막으로 미룬 때 */
+  deadlineExtensionCount: number;
+  deadlineExtendedAt: string | null;
   /** 학생 보완 요청이 선생님 답을 기다리는 중 */
   fixRequestOpen: boolean;
   /** 선생님이 요청한 자료 보완을 학생이 다시 올려 이어지는 중(보완 도착) */
@@ -75,6 +79,8 @@ export type OrderDetail = Order & {
   fixRequest: FixRequest | null;
   /** 지금 새 보완 요청을 낼 수 있으면 그 마감(수강생에게만) */
   fixRequestOpenUntil: string | null;
+  /** 선생님이 지금 마감을 미룰 수 있으면 몇 시간(선생님에게만) */
+  deadlineExtendHours: number | null;
 };
 
 type OrderRow = {
@@ -96,6 +102,8 @@ type OrderRow = {
   issue_reported_at: string | null;
   refunded_at: string | null;
   created_at: string;
+  deadline_extension_count: number;
+  deadline_extended_at: string | null;
   fix_request_open: boolean;
   resubmitted: boolean;
 };
@@ -104,6 +112,7 @@ const SELECT = `
   select id, buyer_id, expert_id, service_id, note_id, service_snapshot, amount_krw, status,
          paid_at::text, completed_at::text, cancelled_at::text, due_at::text, deadline_remaining_s,
          review_started_at::text, delivered_at::text, issue_reported_at::text, refunded_at::text, created_at::text,
+         deadline_extension_count, deadline_extended_at::text,
          exists (select 1 from comment_fix_requests f where f.order_id = orders.id and f.status = 'waiting') as fix_request_open,
          (status in ('submitted', 'in_review') and (select h.from_status from order_status_history h
             where h.order_id = orders.id order by h.id desc limit 1) = 'revision_requested') as resubmitted
@@ -129,6 +138,8 @@ function toOrder(r: OrderRow): Order {
     issueReportedAt: r.issue_reported_at,
     refundedAt: r.refunded_at,
     createdAt: r.created_at,
+    deadlineExtensionCount: r.deadline_extension_count,
+    deadlineExtendedAt: r.deadline_extended_at,
     fixRequestOpen: r.fix_request_open,
     resubmittedAfterRevision: r.resubmitted,
   };
@@ -273,6 +284,7 @@ export async function getOrderFor(db: SqlExecutor, userId: string, id: string): 
     question: await getOrderQuestion(db, id),
     fixRequest: await latestFixRequest(db, id),
     fixRequestOpenUntil: isBuyer ? await fixRequestOpenUntil(db, id) : null,
+    deadlineExtendHours: isBuyer ? null : await deadlineExtendHours(db, order),
     history: rows.map((h) => ({
       from: h.from_status,
       to: h.to_status,
@@ -356,6 +368,48 @@ export async function cancelOrder(
     });
   }
   return (await getOrderFor(db, buyerId, id))!;
+}
+
+type DeadlineExtensionPolicy = { maxCount: number; hours: number };
+
+/** 마감이 걸려 있고(접수 · 작성 중, 또는 보완 요청으로 멈춘 남은 시간) 횟수가 남았으면 미룰 시간 */
+async function deadlineExtendHours(db: SqlExecutor, o: Order): Promise<number | null> {
+  const p = await getSetting<DeadlineExtensionPolicy>(db, 'order_deadline_extension');
+  if (!p || !(p.hours > 0) || !(p.maxCount > 0)) return null;
+  const running = (o.status === 'submitted' || o.status === 'in_review') && o.dueAt !== null;
+  const paused = o.status === 'revision_requested' && o.deadlineRemainingSec !== null;
+  return (running || paused) && o.deadlineExtensionCount < p.maxCount ? p.hours : null;
+}
+
+/** 선생님이 마감을 미룬다(정책 횟수 · 시간). 누가 · 언제 미뤘는지 남기고 수강생에게 알린다. */
+export async function extendDeadline(db: Db, expertId: string, id: string): Promise<OrderDetail> {
+  await db.transaction(async (tx) => {
+    await tx.query('select 1 from orders where id = $1 for update', [id]);
+    const o = await getOrderRow(tx, id);
+    if (!o || o.expertId !== expertId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+    const hours = await deadlineExtendHours(tx, o);
+    if (hours === null) throw new ApiError(409, 'order.deadline_not_extendable', '이 주문은 마감을 더 미룰 수 없어요.');
+    const secs = Math.round(hours * 3600);
+    await tx.query(
+      `update orders set
+          due_at = case when due_at is null then null else due_at + make_interval(secs => $2) end,
+          deadline_remaining_s = case when deadline_remaining_s is null then null else deadline_remaining_s + $2 end,
+          deadline_extension_count = deadline_extension_count + 1, deadline_extended_at = now(), deadline_extended_by = $3
+        where id = $1`,
+      [id, secs, expertId],
+    );
+    const after = (await getOrderRow(tx, id))!;
+    const when = after.dueAt
+      ? new Date(after.dueAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : null;
+    await notify(tx, o.buyerId, {
+      kind: 'order',
+      title: `선생님이 코멘트 마감을 ${hours % 24 === 0 ? `${hours / 24}일` : `${hours}시간`} 미뤘어요${when ? ` · 새 마감 ${when}` : ''}`,
+      body: o.service.title,
+      link: `#/orders/${id}`,
+    });
+  });
+  return (await getOrderFor(db, expertId, id))!;
 }
 
 /** 선생님이 보완을 요청한다(접수 · 작성 중 → 보완 요청). 마감이 멈추고, 수강생이 다시 내면 이어진다. */
