@@ -103,7 +103,7 @@ export async function collectCompetitions(
             where not exists (select 1 from schedules where source_id = $1 and starts_on = $3)
            on conflict (source_id, starts_on) do nothing
            returning id`,
-          [src.id, `${src.name} ${cand.startsOn.slice(0, 4)}`, cand.startsOn, cand.endsOn, cand.applyEndsOn, src.url, cand.snippet],
+          [src.id, src.name.includes(cand.startsOn.slice(0, 4)) ? src.name : `${src.name} ${cand.startsOn.slice(0, 4)}`, cand.startsOn, cand.endsOn, cand.applyEndsOn, src.url, cand.snippet],
         );
         result.candidates += inserted.rows.length;
       }

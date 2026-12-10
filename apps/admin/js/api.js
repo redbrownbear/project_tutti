@@ -81,5 +81,11 @@ export const api = {
   schedules: () => client.get("/admin/schedules"),
   createSchedule: (body) => client.post("/admin/schedules", body),
   updateSchedule: (id, body) => client.patch(`/admin/schedules/${id}`, body),
+  competitionSources: () => client.get("/admin/competition-sources"),
+  createCompetitionSource: (body) => client.post("/admin/competition-sources", body),
+  updateCompetitionSource: (id, body) => client.patch(`/admin/competition-sources/${id}`, body),
+  scheduleCandidates: (status = "pending") => client.get(`/admin/schedule-candidates?status=${status}`),
+  approveCandidate: (id, body) => client.post(`/admin/schedule-candidates/${id}/approve`, body),
+  dismissCandidate: (id) => client.post(`/admin/schedule-candidates/${id}/dismiss`, {}),
   auditLogs: (query = {}) => client.get("/admin/audit-logs", { query }),
 };

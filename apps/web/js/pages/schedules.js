@@ -28,7 +28,7 @@ export async function schedulesPage(el, { query }) {
               const k = SCHEDULE_KIND[s.kind] ?? SCHEDULE_KIND.other;
               const on = followed.has(s.id);
               return html`<div><span class="st ${k[1]}">${k[0]}</span><div class="gr"><b>${s.title}</b>
-                <small>${dateText(s.startsOn)}${s.endsOn && s.endsOn !== s.startsOn ? ` ~ ${dateText(s.endsOn)}` : ""}${s.categoryName ? ` · ${s.categoryName}` : ""}${s.place ? ` · ${s.place}` : ""}</small>
+                <small>${dateText(s.startsOn)}${s.endsOn && s.endsOn !== s.startsOn ? ` ~ ${dateText(s.endsOn)}` : ""}${s.categoryName ? ` · ${s.categoryName}` : ""}${s.place ? ` · ${s.place}` : ""}${s.applyEndsOn ? ` · 접수 마감 ${dateText(s.applyEndsOn)}` : ""}</small>
                 ${s.note ? html`<small style="display:block">${s.note}</small>` : ""}</div>
                 ${s.url ? html`<a class="b sm" href="${s.url}" target="_blank" rel="noopener">안내</a>` : ""}
                 <button type="button" class="b sm ${on ? "dk" : ""}" data-follow="${s.id}" data-on="${on ? "1" : ""}">${on ? "목표 ✓" : "목표로 담기"}</button></div>`;
