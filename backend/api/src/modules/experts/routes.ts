@@ -4,6 +4,7 @@ import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } fr
 import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
+import { profileFieldsBody } from './profileFields.js';
 import {
   createProfile,
   getOwnProfile,
@@ -21,6 +22,7 @@ const profileBody = z
     headline: z.string().trim().max(100).optional(),
     bio: z.string().trim().max(2000).optional(),
     categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
+    ...profileFieldsBody,
   })
   .strict();
 

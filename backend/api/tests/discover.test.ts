@@ -59,3 +59,58 @@ describe('큰 분류 · 장르', () => {
     expect((await call('GET', '/experts?genre=rock')).status).toBe(400);
   });
 });
+
+describe('선생님 프로필 항목', () => {
+  it('saves goals · ages · curriculum · hobby card · region and shows them publicly', async () => {
+    const id = await approvedExpert('pf-1', ['music-piano'], {
+      lessonGoals: ['major', 'hobby'],
+      teachAges: ['teen', 'adult'],
+      curriculum: { title: '콩쿠르 준비 8주 과정', description: '곡 분석부터', steps: [{ period: '1–2주', content: '곡 분석 · 해석 방향 잡기' }] },
+      hobbyCard: { message: '편하게 오세요', show: ['songs', 'reviewWords'], songs: '쇼팽 녹턴' },
+      offlineRegion: { sido: '서울특별시', sigungu: '서초구' },
+    });
+    const { profile } = await json(await call('GET', '/experts/profile', 'pf-1'));
+    expect(profile).toMatchObject({ lessonGoals: ['major', 'hobby'], teachAges: ['teen', 'adult'], offlineRegion: { sido: '서울특별시', sigungu: '서초구' }, hobbyPriceKrw: null });
+    const { expert } = await json(await call('GET', `/experts/${id}`));
+    expect(expert.curriculum.steps).toHaveLength(1);
+    expect(expert.hobbyCard.songs).toBe('쇼팽 녹턴');
+    expect(expert).not.toHaveProperty('hobbyPriceKrw');
+    // 비우기
+    await call('PATCH', '/experts/profile', 'pf-1', { curriculum: null, offlineRegion: null });
+    const after = (await json(await call('GET', '/experts/profile', 'pf-1'))).profile;
+    expect(after.curriculum).toBeNull();
+    expect(after.offlineRegion).toBeNull();
+  });
+
+  it('400 for empty ages, same hobby items, long message, off-list hobby price', async () => {
+    await approvedExpert('pf-2', ['music-piano']);
+    for (const body of [
+      { teachAges: [] },
+      { teachAges: ['baby'] },
+      { lessonGoals: ['exam'] },
+      { hobbyCard: { show: ['songs', 'songs'] } },
+      { hobbyCard: { message: 'ㄱ'.repeat(41), show: ['songs', 'time'] } },
+      { curriculum: { title: 'x', steps: Array.from({ length: 9 }, () => ({ period: '1주', content: 'a' })) } },
+      { hobbyPriceKrw: 25000 },
+      { offlineRegion: { sigungu: '서초구' } },
+    ]) {
+      expect((await call('PATCH', '/experts/profile', 'pf-2', body)).status, JSON.stringify(body)).toBe(400);
+    }
+    await db.query(`insert into app_settings (key, value) values ('hobby_comment_price', '{"ratio":0.4,"minKrw":20000,"roundKrw":10000,"optionsKrw":[20000,30000,40000,50000]}') on conflict (key) do nothing`);
+    expect((await call('PATCH', '/experts/profile', 'pf-2', { hobbyPriceKrw: 25000 })).status).toBe(400);
+    expect((await call('PATCH', '/experts/profile', 'pf-2', { hobbyPriceKrw: 30000 })).status).toBe(200);
+  });
+
+  it('school status only on alumni schools', async () => {
+    await approvedExpert('pf-3', ['music-piano']);
+    const school = (await db.query<{ id: string }>(`insert into schools (name) values ('테스트음대') returning id`)).rows[0]!.id;
+    const r = await call('PUT', '/experts/profile/schools', 'pf-3', {
+      schools: [{ schoolId: school, relation: 'alumni', status: 'enrolled' }, { schoolId: school, relation: 'teaching', status: 'graduated' }],
+    });
+    expect(r.status).toBe(200);
+    const { schools } = await json(r);
+    expect(schools.find((s: any) => s.relation === 'alumni').status).toBe('enrolled');
+    expect(schools.find((s: any) => s.relation === 'teaching').status).toBeNull();
+    expect((await call('PUT', '/experts/profile/schools', 'pf-3', { schools: [{ schoolId: school, relation: 'alumni', status: 'dropped' }] })).status).toBe(400);
+  });
+});

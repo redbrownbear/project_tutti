@@ -24,7 +24,9 @@ export type ExpertDocument = {
   createdAt: string;
 };
 export type ExpertMedia = { id: string; url: string; title: string | null; status: 'pending' | 'approved' | 'rejected'; reviewNote: string | null; createdAt: string };
-export type ExpertSchool = { schoolId: string; name: string; relation: SchoolRelation; detail: string | null };
+/** 학교 상태(출신 학교만): 졸업 · 수료 · 재학 중 */
+export type SchoolStatus = 'graduated' | 'completed' | 'enrolled';
+export type ExpertSchool = { schoolId: string; name: string; relation: SchoolRelation; detail: string | null; status: SchoolStatus | null; region: 'domestic' | 'overseas' };
 
 const SCHOOL_COLS = 'id, name, short_name, name_en, region, is_active';
 type SchoolRow = { id: string; name: string; short_name: string | null; name_en: string | null; region: 'domestic' | 'overseas'; is_active: boolean };
@@ -65,12 +67,12 @@ export async function listSchools(db: SqlExecutor, q?: string | undefined, inclu
 }
 
 async function schoolsOf(db: SqlExecutor, expertId: string): Promise<ExpertSchool[]> {
-  const { rows } = await db.query<{ school_id: string; name: string; relation: SchoolRelation; detail: string | null }>(
-    `select es.school_id, s.name, es.relation, es.detail from expert_schools es join schools s on s.id = es.school_id
+  const { rows } = await db.query<{ school_id: string; name: string; relation: SchoolRelation; detail: string | null; status: SchoolStatus | null; region: 'domestic' | 'overseas' }>(
+    `select es.school_id, s.name, es.relation, es.detail, es.status, s.region from expert_schools es join schools s on s.id = es.school_id
       where es.expert_id = $1 order by es.relation, s.name`,
     [expertId],
   );
-  return rows.map((r) => ({ schoolId: r.school_id, name: r.name, relation: r.relation, detail: r.detail }));
+  return rows.map((r) => ({ schoolId: r.school_id, name: r.name, relation: r.relation, detail: r.detail, status: r.status, region: r.region }));
 }
 
 async function requireOwnProfile(db: SqlExecutor, expertId: string, lock = false) {
@@ -146,7 +148,11 @@ export async function updateDetails(
   return getOwnCredentials(db, expertId);
 }
 
-export async function replaceSchools(db: Db, expertId: string, list: { schoolId: string; relation: SchoolRelation; detail?: string | undefined }[]) {
+export async function replaceSchools(
+  db: Db,
+  expertId: string,
+  list: { schoolId: string; relation: SchoolRelation; detail?: string | undefined; status?: SchoolStatus | null | undefined }[],
+) {
   await db.transaction(async (tx) => {
     await requireOwnProfile(tx, expertId, true);
     const ids = [...new Set(list.map((s) => s.schoolId))];
@@ -160,11 +166,13 @@ export async function replaceSchools(db: Db, expertId: string, list: { schoolId:
       const k = `${s.schoolId}:${s.relation}`;
       if (seen.has(k)) continue;
       seen.add(k);
-      await tx.query('insert into expert_schools (expert_id, school_id, relation, detail) values ($1, $2, $3, $4)', [
+      // 졸업 · 수료 · 재학 중은 출신 학교에만 둔다
+      await tx.query('insert into expert_schools (expert_id, school_id, relation, detail, status) values ($1, $2, $3, $4, $5)', [
         expertId,
         s.schoolId,
         s.relation,
         s.detail?.trim() || null,
+        s.relation === 'alumni' ? (s.status ?? null) : null,
       ]);
     }
   });

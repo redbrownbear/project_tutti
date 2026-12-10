@@ -3,6 +3,8 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
+import { hobbyPricePolicy } from './profileFields.js';
+import type { Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
 
 export type ExpertStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
 
@@ -18,15 +20,29 @@ export type OwnExpertProfile = {
   categories: CategoryRef[];
   /** 관리자가 확인한 경력 서류가 하나 이상 있음('경력 확인됨') */
   verified: boolean;
+  lessonGoals: LessonGoal[];
+  teachAges: TeachAge[];
+  offlineRegion: OfflineRegion | null;
+  curriculum: Curriculum | null;
+  hobbyCard: HobbyCard | null;
+  /** 선생님이 고른 취미 코멘트 가격(없으면 정책으로 계산) */
+  hobbyPriceKrw: number | null;
 };
 
-export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote'>;
+/** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다 */
+export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'hobbyPriceKrw'>;
 
 export type ProfileInput = {
   displayName?: string | undefined;
   headline?: string | undefined;
   bio?: string | undefined;
   categoryIds?: string[] | undefined;
+  lessonGoals?: LessonGoal[] | undefined;
+  curriculum?: Curriculum | null | undefined;
+  teachAges?: TeachAge[] | undefined;
+  hobbyCard?: HobbyCard | null | undefined;
+  hobbyPriceKrw?: number | null | undefined;
+  offlineRegion?: { sido: string; sigungu?: string | undefined } | null | undefined;
 };
 
 
@@ -40,10 +56,18 @@ type ProfileRow = {
   categories: CategoryRef[] | null;
   created_key: string;
   verified: boolean;
+  lesson_goals: LessonGoal[];
+  teach_ages: TeachAge[];
+  offline_sido: string | null;
+  offline_sigungu: string | null;
+  curriculum: Curriculum | null;
+  hobby_card: HobbyCard | null;
+  hobby_price_krw: number | null;
 };
 
 const PROFILE_SELECT = `
   select p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
+         p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card, p.hobby_price_krw,
          coalesce((
            select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                            order by pc.sort_order, c.sort_order, c.name)
@@ -66,11 +90,17 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
     reviewNote: r.review_note,
     categories: r.categories ?? [],
     verified: r.verified,
+    lessonGoals: r.lesson_goals ?? [],
+    teachAges: r.teach_ages ?? [],
+    offlineRegion: r.offline_sido ? { sido: r.offline_sido, sigungu: r.offline_sigungu } : null,
+    curriculum: r.curriculum,
+    hobbyCard: r.hobby_card,
+    hobbyPriceKrw: r.hobby_price_krw,
   };
 }
 
 function toPublic(r: ProfileRow): PublicExpert {
-  const { status: _s, reviewNote: _n, ...rest } = toOwn(r);
+  const { status: _s, reviewNote: _n, hobbyPriceKrw: _h, ...rest } = toOwn(r);
   return rest;
 }
 
@@ -114,6 +144,30 @@ async function applyInput(tx: SqlExecutor, userId: string, input: ProfileInput) 
     );
   }
   if (input.categoryIds !== undefined) await replaceCategories(tx, userId, input.categoryIds);
+  if (input.hobbyPriceKrw) {
+    // 선생님은 정책의 선택지 안에서만 고른다(정책이 없으면 고를 수 없음)
+    const policy = await hobbyPricePolicy(tx);
+    if (!policy?.optionsKrw.includes(input.hobbyPriceKrw)) {
+      throw new ApiError(400, 'validation', '취미 코멘트 가격은 정해진 선택지 중에서 골라 주세요.');
+    }
+  }
+  const cols: [string, unknown][] = [];
+  const json = (v: unknown) => (v === null ? null : JSON.stringify(v));
+  if (input.lessonGoals !== undefined) cols.push(['lesson_goals', [...new Set(input.lessonGoals)]]);
+  if (input.teachAges !== undefined) cols.push(['teach_ages', [...new Set(input.teachAges)]]);
+  if (input.curriculum !== undefined) cols.push(['curriculum', json(input.curriculum)]);
+  if (input.hobbyCard !== undefined) cols.push(['hobby_card', json(input.hobbyCard)]);
+  if (input.hobbyPriceKrw !== undefined) cols.push(['hobby_price_krw', input.hobbyPriceKrw]);
+  if (input.offlineRegion !== undefined) {
+    cols.push(['offline_sido', input.offlineRegion?.sido ?? null]);
+    cols.push(['offline_sigungu', input.offlineRegion?.sigungu ?? null]);
+  }
+  if (cols.length) {
+    await tx.query(
+      `update expert_profiles set ${cols.map(([c], i) => `${c} = $${i + 2}`).join(', ')} where user_id = $1`,
+      [userId, ...cols.map(([, v]) => v)],
+    );
+  }
 }
 
 /** 전문가 프로필을 처음 만든다. 작성 중(draft)으로 시작하고, 검토 요청은 따로 한다. */

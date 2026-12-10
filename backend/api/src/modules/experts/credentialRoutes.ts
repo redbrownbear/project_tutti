@@ -35,7 +35,16 @@ const detailsBody = z
 const schoolsBody = z
   .object({
     schools: z
-      .array(z.object({ schoolId: z.string().regex(UUID), relation: z.enum(['alumni', 'teaching']), detail: z.string().trim().max(50).optional() }).strict())
+      .array(
+        z
+          .object({
+            schoolId: z.string().regex(UUID),
+            relation: z.enum(['alumni', 'teaching']),
+            detail: z.string().trim().max(50).optional(),
+            status: z.enum(['graduated', 'completed', 'enrolled']).nullable().optional(),
+          })
+          .strict(),
+      )
       .max(20),
   })
   .strict();
