@@ -291,6 +291,27 @@ function lessonText(o) {
   return `레슨 ${o.durationMin}분 · ${m}`;
 }
 
+/** 같은 곡 재신청 할인 켬 · 끔(비율은 운영 정책, 웹 v4 #21) */
+function renderRepeatDiscount(box) {
+  const draw = () =>
+    view(box, () => api.repeatDiscount(), ({ repeatDiscount: r }) => {
+      if (!r.pct) return html`<p class="note">지금은 운영 정책이 없어 쓸 수 없어요.</p>`;
+      return html`<p style="margin-bottom:10px">${raw(`<span class="st ${r.enabled ? "g" : "m"}">${r.enabled ? "켜짐" : "꺼짐"}</span>`)} <small class="note">${r.pct}% 할인</small></p>
+        <p class="note" style="margin-bottom:12px">같은 학생이 같은 곡을 다시 신청할 때 ${r.pct}% 할인돼요 · 할인분은 선생님 정산에서 빠져요.</p>
+        <button type="button" class="b w ${r.enabled ? "" : "dk"}" id="rpToggle" data-to="${r.enabled ? "0" : "1"}">${r.enabled ? "할인 끄기" : "할인 켜기"}</button>`;
+    });
+  draw();
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("#rpToggle");
+    if (!b) return;
+    busy(b, async () => {
+      await api.setRepeatDiscount(b.dataset.to === "1");
+      toast(b.dataset.to === "1" ? "같은 곡 할인을 켰어요" : "같은 곡 할인을 껐어요");
+      draw();
+    });
+  });
+}
+
 /** 접수 설정 — 주간 한도 · 잠시 멈춤 */
 function renderIntake(box) {
   const draw = () =>
@@ -334,11 +355,13 @@ export async function proProfilePage(el) {
       <div class="pn"><h3>수업 · 커리큘럼 · 취미 카드</h3><div id="fields"></div></div>
       <div class="pn"><h3>경력 · 인증 서류 · 소개 영상</h3><div id="docs"></div></div>
     </div><aside><div class="pn"><h3>접수 설정</h3><div id="quota"></div></div>
+      <div class="pn"><h3>같은 곡 재신청 할인</h3><div id="repeat"></div></div>
       <a class="b w" href="/">수강생으로 전환</a><button type="button" class="b w" id="logout" style="margin-top:8px">로그아웃</button></aside></div></div>`);
   el.querySelector("#logout").addEventListener("click", (e) => busy(e.currentTarget, logout));
   renderCredentialEditor(el.querySelector("#docs"));
   renderProfileFields(el.querySelector("#fields"));
   renderIntake(el.querySelector("#quota"));
+  renderRepeatDiscount(el.querySelector("#repeat"));
   el.querySelector("#save").addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
       const v = (id) => el.querySelector(id).value.trim();

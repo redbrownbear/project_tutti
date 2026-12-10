@@ -31,8 +31,9 @@ export async function renderOrderList(el, { role, tab = "all", base, kind }) {
       show.length
         ? show.map((o) => {
             const who = role === "expert" ? "수강생 요청" : `${o.service?.expertDisplayName ?? "선생님"} 선생님`;
+            const flag = role === "expert" ? (o.fixRequestOpen ? html` <span class="chip">보완 요청 도착</span>` : o.resubmittedAfterRevision ? html` <span class="chip">보완 도착</span>` : "") : "";
             return html`<a class="ord" href="/orders/${o.id}"><span>${raw(statusChip(o.status, role))}</span>
-              <span><b>${o.service?.title ?? "코멘트"}</b><small>${who} · ${o.service?.category?.name ?? ""} · ${dateText(o.createdAt)} 신청</small></span>
+              <span><b>${o.service?.title ?? "코멘트"}</b>${flag}<small>${who} · ${o.service?.category?.name ?? ""} · ${dateText(o.createdAt)} 신청</small></span>
               <span class="due">${won(o.amountKrw)}</span><span class="chev"></span></a>`;
           })
         : state.empty(
@@ -71,9 +72,13 @@ export async function orderPage(el, { params }) {
       const subs = ["pending_payment", "paid", "waiting_submission", "cancelled"].includes(order.status) || ["lesson", "note"].includes(order.service?.kind)
         ? []
         : ((await api.submissions(order.id)).submissions ?? []);
-      return { order, subs };
+      // 같은 곡 다시 신청(선생님이 할인을 켜 두었을 때만 서버가 금액을 준다)
+      const repeat = order.myRole === "buyer" && order.deliveredAt && ["feedback_completed", "completed"].includes(order.status)
+        ? await api.repeatOffer(order.id).then((r) => r.offer).catch(() => null)
+        : null;
+      return { order, subs, repeat };
     },
-    ({ order: o, subs }) => {
+    ({ order: o, subs, repeat }) => {
       const role = o.myRole;
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : ORDER_STEPS;
       const idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
@@ -97,12 +102,14 @@ export async function orderPage(el, { params }) {
                 )}</div>`
               : html`<p class="sub">${o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "결제한 뒤에 자료를 올릴 수 있어요." : "올린 자료가 없어요."}</p>`
           }</div>`}
+          ${fixPanel(o)}
+          ${repeatPanel(o, repeat)}
           ${followUp(o)}
           <div class="pn"><h3>상태 기록</h3><div class="tl">${[...(o.history ?? [])].reverse().map(
             (h) => html`<div><b>${ORDER_STATUS[h.to]?.[role === "expert" ? 1 : 0] ?? h.to}</b><small>${dateText(h.at, true)}${h.byMe ? " · 내가 함" : ""}${h.reason ? ` · ${h.reason}` : ""}</small></div>`,
           )}</div></div>
         </div><aside class="stick"><div class="pn">
-          <dl class="kv"><dt>주문번호</dt><dd style="font-size:12px">${o.id.slice(0, 8)}</dd><dt>결제 금액</dt><dd>${won(o.amountKrw)}</dd>${o.paidAt ? html`<dt>결제</dt><dd>${dateText(o.paidAt, true)}</dd>` : ""}</dl>
+          <dl class="kv"><dt>주문번호</dt><dd style="font-size:12px">${o.id.slice(0, 8)}</dd>${o.discountKrw ? html`<dt>정가</dt><dd>${won(o.service?.priceKrw ?? o.amountKrw + o.discountKrw)}</dd><dt>같은 곡 할인</dt><dd>−${won(o.discountKrw)}</dd>` : ""}<dt>결제 금액</dt><dd>${won(o.amountKrw)}</dd>${o.dueAt ? html`<dt>마감</dt><dd>${dateText(o.dueAt, true)}</dd>` : ""}${o.paidAt ? html`<dt>결제</dt><dd>${dateText(o.paidAt, true)}</dd>` : ""}</dl>
           <div id="acts" style="margin-top:20px;display:grid;gap:8px">${actions(o, subs)}</div>
         </div></aside></div></div>`;
     },
@@ -115,7 +122,7 @@ export async function orderPage(el, { params }) {
       window.open(url, "_blank", "noopener");
     }),
   );
-  el.querySelector("#acts")?.addEventListener("click", (e) => {
+  el.querySelector(".cols")?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const run = {
@@ -145,10 +152,62 @@ export async function orderPage(el, { params }) {
         reload();
       },
       fix: async () => {
-        const v = await confirmDialog({ title: "자료 보완 요청", body: "수강생이 다시 올릴 때까지 마감이 멈춰요.", fields: [{ key: "reason", label: "무엇을 보완하면 될까요?", type: "textarea", required: true }], ok: "요청하기" });
+        const v = await confirmDialog({
+          title: "자료 보완 요청",
+          body: "수강생이 다시 올릴 때까지 마감이 멈추고, 다시 올리면 마감 기한이 이어져요.",
+          fields: [
+            { key: "preset", label: "자주 쓰는 사유", type: "select", value: "", options: [["", "직접 쓰기"], ...REVISION_PRESETS.map((p, i) => [String(i), p[0]])] },
+            { key: "reason", label: "무엇을 보완하면 될까요? (자주 쓰는 사유를 고르면 비워 둬도 돼요)", type: "textarea" },
+          ],
+          ok: "수정 요청 보내기",
+        });
         if (!v) return;
-        await api.requestFix(o.id, v.reason.trim());
+        const reason = v.reason?.trim() || (v.preset !== "" ? REVISION_PRESETS[Number(v.preset)][1] : "");
+        if (!reason) return toast("보완할 내용을 적어 주세요");
+        await api.requestFix(o.id, reason);
         toast("보완을 요청했어요");
+        reload();
+      },
+      extend: async () => {
+        if (!(await confirmDialog({ title: "마감 미루기", body: `마감을 ${o.deadlineExtendHours % 24 === 0 ? `${o.deadlineExtendHours / 24}일` : `${o.deadlineExtendHours}시간`} 미뤄요. 주문마다 정해진 횟수만 미룰 수 있고, 수강생에게도 알려 드려요.`, ok: "미루기" }))) return;
+        await api.extendDeadline(o.id);
+        toast("마감을 미뤘어요");
+        reload();
+      },
+      fixreq: async () => {
+        const v = await confirmDialog({
+          title: "코멘트 보완 요청",
+          body: "선생님이 기한 안에 코멘트를 고치거나 답해 드려요. 그동안 자동 확정이 멈춰요.",
+          fields: [
+            { key: "reasonCode", label: "어떤 점이 이상한가요?", type: "select", value: "position", options: FIX_REASONS },
+            { key: "body", label: "자세히 적어 주세요 (기타는 꼭 적어 주세요)", type: "textarea" },
+          ],
+          ok: "보완 요청 보내기",
+        });
+        if (!v) return;
+        if (v.reasonCode === "other" && !v.body?.trim()) return toast("기타를 고르면 내용을 적어 주세요");
+        await api.fixRequest(o.id, { reasonCode: v.reasonCode, ...(v.body?.trim() ? { body: v.body.trim() } : {}) });
+        toast("보완을 요청했어요");
+        reload();
+      },
+      fixescalate: async () => {
+        const v = await confirmDialog({ title: "운영팀에 확인 요청", body: "선생님 답에 동의하지 않거나 답이 없으면 운영팀이 확인해요. 확인하는 동안 자동 확정이 멈춰요.", fields: [{ key: "note", label: "어떤 점이 아직 맞지 않나요? (선택)", type: "textarea" }], ok: "운영팀에 보내기" });
+        if (!v) return;
+        await api.fixEscalate(o.id, v.note?.trim() || undefined);
+        toast("운영팀에 보냈어요");
+        reload();
+      },
+      fixreply: async () => {
+        const v = await confirmDialog({ title: "답장 보내기", body: "학생이 답장에 동의하지 않으면 운영팀이 확인해요.", fields: [{ key: "body", label: "답장", type: "textarea", required: true }], ok: "답장 보내기" });
+        if (!v) return;
+        await api.fixReply(o.id, v.body.trim());
+        toast("답장을 보냈어요");
+        reload();
+      },
+      fixresend: async () => {
+        if (!(await confirmDialog({ title: "고친 코멘트 다시 보내기", body: "‘자료 보고 코멘트 쓰기’에서 코멘트를 고친 뒤 보내 주세요. 보내면 학생에게 알림이 가요.", ok: "다시 보내기" }))) return;
+        await api.fixResend(o.id);
+        toast("고친 코멘트를 다시 보냈어요");
         reload();
       },
       lconfirm: async () => {
@@ -234,8 +293,11 @@ function actions(o, subs) {
   const view = latest ? html`<a class="b w" href="/submissions/${latest.id}">${o.myRole === "expert" ? "자료 보고 코멘트 쓰기" : "코멘트 보기"}</a>` : "";
   if (o.service?.kind === "lesson") return lessonActions(o);
   if (o.myRole === "expert") {
-    if (o.status === "submitted") return html`<button type="button" class="b dk w" data-act="start">작성 시작</button>${view}<button type="button" class="b w" data-act="fix">자료 보완 요청</button>`;
-    if (o.status === "in_review") return html`${view}<button type="button" class="b dk w" data-act="finish">작성 완료하고 보내기</button><p class="note">코멘트를 하나 이상 남겨야 보낼 수 있어요.</p>`;
+    const ext = deadlineBox(o);
+    if (o.status === "submitted") return html`<button type="button" class="b dk w" data-act="start">작성 시작</button>${view}<button type="button" class="b w" data-act="fix">자료 보완 요청</button>${ext}`;
+    if (o.status === "in_review") return html`${view}<button type="button" class="b dk w" data-act="finish">작성 완료하고 보내기</button><p class="note">코멘트를 하나 이상 남겨야 보낼 수 있어요.</p><button type="button" class="b w" data-act="fix">자료 보완 요청</button>${ext}`;
+    if (o.status === "revision_requested") return html`${view}<p class="note">수강생이 자료를 다시 올리면 마감 기한이 이어져요.</p>${ext}`;
+    if (o.fixRequest?.status === "waiting") return html`${view}<p class="note">학생 보완 요청에 답해 주세요(왼쪽).</p>`;
     if (o.question && !o.question.answer) return html`${view}<button type="button" class="b dk w" data-act="answer">추가 질문에 답하기</button>`;
     return view || html`<p class="note">지금 할 일이 없어요.</p>`;
   }
@@ -258,6 +320,73 @@ function actions(o, subs) {
     default:
       return view || html`<p class="note">—</p>`;
   }
+}
+
+// 선생님 자료 보완 요청의 자주 쓰는 사유 [고르는 이름, 보낼 문구] (웹 v4 #15)
+const REVISION_PRESETS = [
+  ["한 영상에 다른 곡이 섞여 있어요", "한 영상에 다른 곡이 함께 들어 있어요. 이번 곡만 담아 다시 올려 주세요."],
+  ["소리가 잘 안 들려요", "소리가 작거나 잡음이 많아 잘 들리지 않아요. 조금 더 가까이에서 다시 녹음해 주세요."],
+  ["악보가 잘 안 보여요", "악보가 흐리거나 일부가 잘려 있어요. 전체가 잘 보이게 다시 올려 주세요."],
+];
+
+// 학생 코멘트 보완 요청 사유(서버 reason_code와 같다)
+const FIX_REASONS = [
+  ["position", "코멘트 위치가 안 맞아요"],
+  ["answer", "질문 답이 빠졌어요"],
+  ["marking", "악보 표시가 잘 안 보여요"],
+  ["other", "기타 (직접 쓰기)"],
+];
+const FIX_REASON = Object.fromEntries(FIX_REASONS.map(([k, v]) => [k, k === "other" ? "기타" : v]));
+
+/** 마감 미루기(선생님): 미룰 수 있으면 버튼, 이미 미뤘으면 안내 */
+function deadlineBox(o) {
+  if (o.deadlineExtendHours) {
+    const len = o.deadlineExtendHours % 24 === 0 ? `${o.deadlineExtendHours / 24 === 1 ? "하루" : `${o.deadlineExtendHours / 24}일`}` : `${o.deadlineExtendHours}시간`;
+    return html`<button type="button" class="b w" data-act="extend">마감 ${len} 미루기</button><p class="note">주문마다 정해진 횟수만 미룰 수 있어요 · 수강생에게도 알려 드려요.</p>`;
+  }
+  if (o.deadlineExtendedAt) return html`<p class="note">이미 마감을 미뤘어요${o.dueAt ? ` · 새 마감 ${dateText(o.dueAt, true)}` : ""} · 더 미룰 수 없어요.</p>`;
+  return "";
+}
+
+/** 학생 → 선생님 코멘트 보완 요청 상자(웹 v4 #20 #26) */
+function fixPanel(o) {
+  const f = o.fixRequest;
+  if (o.service?.kind === "lesson" || o.service?.kind === "note") return "";
+  const head = f ? html`<p><span class="chip">${FIX_REASON[f.reasonCode] ?? f.reasonCode}</span> <small class="note">${dateText(f.createdAt, true)} 요청</small></p>${f.body ? html`<p class="quote" style="margin-top:8px;white-space:pre-line;font-size:15px">${f.body}</p>` : ""}` : "";
+  const reply = f?.replyBody ? html`<div style="margin-top:12px"><b>선생님 답장</b><p style="white-space:pre-line;margin-top:4px">${f.replyBody}</p></div>` : "";
+  const overdue = f?.status === "waiting" && f.respondBy && Date.parse(f.respondBy) < Date.now();
+  if (o.myRole === "expert") {
+    if (!f) return "";
+    if (f.status === "waiting") {
+      return html`<div class="pn"><h3>학생 보완 요청 도착 <small>${f.respondBy ? `${dateText(f.respondBy, true)}까지 답해 주세요` : ""}</small></h3>${head}
+        <p class="note" style="margin-top:10px">코멘트를 고쳐서 다시 보내거나, 답장을 보내 주세요. 기한이 지나면 운영팀이 확인해요.</p>
+        <div style="display:grid;gap:8px;margin-top:12px"><button type="button" class="b dk w" data-act="fixresend">코멘트 고쳐서 다시 보내기</button><button type="button" class="b w" data-act="fixreply">답장 보내기</button></div>
+        <p class="note" style="margin-top:6px">학생이 답장에 동의하지 않으면 운영팀이 확인해요.</p></div>`;
+    }
+    return html`<div class="pn"><h3>학생 보완 요청</h3>${head}${reply}<p class="note" style="margin-top:10px">${FIX_STATUS_TEXT[f.status] ?? ""}${f.closedNote ? ` · ${f.closedNote}` : ""}</p></div>`;
+  }
+  if (f && (f.status !== "closed" || !o.fixRequestOpenUntil)) {
+    const canEscalate = o.status === "feedback_completed" && (["resent", "replied"].includes(f.status) || overdue);
+    return html`<div class="pn"><h3>${f.status === "waiting" ? "보완을 요청했어요" : "코멘트 보완 요청"}</h3>${head}${reply}
+      <p class="note" style="margin-top:10px">${f.status === "waiting" ? (overdue ? "선생님 답이 아직 없어요. 운영팀에 확인을 요청할 수 있어요." : `선생님 답을 기다려요${f.respondBy ? ` · ${dateText(f.respondBy, true)}까지` : ""}`) : (FIX_STATUS_BUYER[f.status] ?? "")}${f.closedNote ? ` · ${f.closedNote}` : ""}</p>
+      ${canEscalate ? html`<button type="button" class="b w" style="margin-top:10px" data-act="fixescalate">운영팀에 확인 요청</button><p class="note" style="margin-top:6px">답이 없거나 의견이 다르면 운영팀이 확인해요.</p>` : ""}</div>`;
+  }
+  if (o.fixRequestOpenUntil) {
+    return html`<div class="pn"><h3>코멘트가 이상한가요?</h3><p class="sub">${dateText(o.fixRequestOpenUntil, true)}까지 보완을 요청할 수 있어요. 선생님이 기한 안에 고치거나 답해 드려요.</p>
+      <button type="button" class="b w" style="margin-top:12px" data-act="fixreq">보완 요청하기</button><p class="note" style="margin-top:6px">답이 없거나 의견이 다르면 운영팀이 확인해요.</p></div>`;
+  }
+  return "";
+}
+const FIX_STATUS_TEXT = { resent: "고친 코멘트를 다시 보냈어요.", replied: "답장을 보냈어요.", escalated: "운영팀이 확인하고 있어요.", closed: "운영팀 확인을 마쳤어요." };
+const FIX_STATUS_BUYER = { resent: "선생님이 코멘트를 고쳐 다시 보냈어요. 코멘트 보기에서 확인해 보세요.", replied: "선생님이 답장을 보냈어요.", escalated: "운영팀이 확인하고 있어요. 그동안 자동 확정이 멈춰요.", closed: "운영팀 확인을 마쳤어요." };
+
+/** 같은 곡 다시 받기(선생님이 할인을 켜 두었을 때, 웹 v4 #21) */
+function repeatPanel(o, offer) {
+  if (!offer) return "";
+  return html`<div class="pn"><h3>같은 곡 다시 받기 <small>선생님이 켜 둔 할인</small></h3>
+    <p class="sub">연습한 뒤 같은 곡을 다시 올리면 <b>${offer.pct}% 할인</b>돼요 · 같은 선생님 · 같은 곡일 때만</p>
+    <p style="margin-top:8px"><s class="note">${won(offer.priceKrw)}</s> <b>${won(offer.amountKrw)}</b></p>
+    <a class="b w" style="margin-top:12px" href="/request/${offer.serviceId}?t=${o.expertId}&repeat=${o.id}">같은 곡 다시 신청</a></div>`;
 }
 
 /** 가장 최근 보완 요청 사유 */
