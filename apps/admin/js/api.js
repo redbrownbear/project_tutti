@@ -42,6 +42,9 @@ export const api = {
   orders: (query = {}) => client.get("/admin/orders", { query }),
   order: (id) => client.get(`/admin/orders/${id}`),
   refundOrder: (id, reason) => client.post(`/admin/orders/${id}/refund`, { reason }),
+  // 학생 → 선생님 코멘트 보완 요청(웹 v4 #20)
+  fixRequests: (status) => client.get("/admin/fix-requests", status ? { query: { status } } : {}),
+  closeFixRequest: (id, note) => client.post(`/admin/fix-requests/${id}/close`, { note }),
   retryRefund: (id) => client.post(`/admin/orders/${id}/retry-refund`, {}),
   notes: (status = "pending") => client.get("/admin/notes", { query: { status } }),
   notePages: (id) => client.get(`/admin/notes/${id}/pages`),

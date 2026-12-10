@@ -1,5 +1,6 @@
 // 관리자 웹 화면 목록. 메뉴 구성은 시안 admin_v5를 따른다. ready가 없는 메뉴는 서버 API가 아직 없다.
 import { expertsPage } from "./pages/experts.js";
+import { fixRequestsPage } from "./pages/fixRequests.js";
 import { loginPage } from "./pages/login.js";
 import { notesPage } from "./pages/notes.js";
 import { auditPage, categoriesPage, credentialsPage, dashboardPage, filesPage, schedulesPage, schoolsPage, statsPage } from "./pages/ops.js";
@@ -27,6 +28,7 @@ export const MENU = [
     items: [
       { path: "/notes", label: "코멘트 노트", title: "코멘트 노트", ready: true, desc: "선생님이 올린 필기 악보 검수 · 판매 중지", page: notesPage },
       { path: "/orders", label: "주문", title: "주문", ready: true, desc: "주문 검색 · 상태 이력 · 관리자 환불", page: ordersPage },
+      { path: "/fix-requests", label: "코멘트 보완 요청", title: "코멘트 보완 요청", ready: true, desc: "학생이 요청한 코멘트 보완 — 선생님 답이 없거나 학생이 이견을 내면 운영팀이 확인해요", page: fixRequestsPage },
       { path: "/payments", label: "결제 · 환불", title: "결제 · 환불", ready: true, desc: "결제 내역과 결제 취소가 안 된 환불 다시 시도", page: paymentsPage },
       { path: "/settlements", label: "정산", title: "정산", ready: true, desc: "지급일이 된 정산을 토스페이먼츠 지급대행으로 선생님 계좌에 보내요", page: settlementsPage },
     ],

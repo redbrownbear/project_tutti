@@ -32,7 +32,7 @@ export async function ordersPage(el, { query }) {
       <thead><tr><th>상품</th><th>수강생</th><th>선생님</th><th>금액</th><th>상태</th><th>주문일</th></tr></thead>`,
     row: (o) => {
       const [sn, sc] = label(ORDER_STATUS, o.status);
-      return html`<tr data-id="${o.id}"><td><b>${o.title || "(상품명 없음)"}</b><br><span class="cnt">${KIND[o.kind] ?? o.kind}${o.issueReportedAt ? " · 문제 신고됨" : ""}</span></td>
+      return html`<tr data-id="${o.id}"><td><b>${o.title || "(상품명 없음)"}</b><br><span class="cnt">${KIND[o.kind] ?? o.kind}${o.issueReportedAt ? " · 문제 신고됨" : ""}${o.deadlineExtendedAt ? " · 마감 미룸" : ""}</span></td>
         <td>${who(o.buyer)}</td><td>${who(o.expert)}</td><td>${won(o.amountKrw)}</td><td><span class="chip ${sc}">${sn}</span></td><td>${dateText(o.createdAt)}</td></tr>`;
     },
     onRow: (o) => openOrder(o.id, draw),
@@ -41,6 +41,8 @@ export async function ordersPage(el, { query }) {
   // 주문 id로 찾았으면 바로 상세를 연다(회원 상세 → 주문 링크)
   if (/^[0-9a-f-]{36}$/i.test(q)) openOrder(q, draw);
 }
+
+const FIX_STATUS = { waiting: "선생님 답 기다림", resent: "다시 보냄", replied: "답장함", escalated: "운영팀 확인", closed: "처리 마침" };
 
 export async function openOrder(id, redraw) {
   const p = panelEl();
@@ -54,7 +56,10 @@ export async function openOrder(id, redraw) {
           <dt>수강생</dt><dd><a href="#/users?q=${o.buyer.id}">${who(o.buyer)}</a></dd><dt>선생님</dt><dd><a href="#/users?q=${o.expert.id}">${who(o.expert)}</a></dd>
           <dt>주문일</dt><dd>${dateText(o.createdAt, true)}</dd>${o.paidAt ? html`<dt>결제</dt><dd>${dateText(o.paidAt, true)}</dd>` : ""}
           ${o.dueAt ? html`<dt>코멘트 마감</dt><dd>${dateText(o.dueAt, true)}</dd>` : ""}
+          ${o.order?.discountKrw ? html`<dt>같은 곡 할인</dt><dd>정가 ${won(o.order.service?.priceKrw ?? 0)} − ${won(o.order.discountKrw)}${o.order.repeatOfOrderId ? html` · <a href="#/orders?q=${o.order.repeatOfOrderId}">예전 신청</a>` : ""}</dd>` : ""}
+          ${o.deadlineExtendedAt ? html`<dt>마감 미룸</dt><dd>${dateText(o.deadlineExtendedAt, true)} · ${o.order?.deadlineExtensionCount ?? 1}번</dd>` : ""}
           ${o.issueReportedAt ? html`<dt>문제 신고</dt><dd>${dateText(o.issueReportedAt, true)}</dd>` : ""}
+          ${o.fixRequest ? html`<dt>코멘트 보완 요청</dt><dd><a href="#/fix-requests?tab=${o.fixRequest.status}">${FIX_STATUS[o.fixRequest.status] ?? o.fixRequest.status}</a> · ${dateText(o.fixRequest.createdAt, true)}</dd>` : ""}
           ${o.lesson ? html`<dt>레슨</dt><dd>${o.lesson.mode === "online" ? "온라인" : "대면"} · ${dateText(o.lesson.startsAt, true)}</dd>` : ""}
           ${o.feedback ? html`<dt>평점 · 한줄평</dt><dd>${o.feedback.rating ?? "-"} · ${o.feedback.headline ?? "-"}</dd>` : ""}</dl></div>
         <div class="sec"><h4>상태 이력</h4><dl class="kv">${o.history.map((h) => html`<dt>${dateText(h.at, true)}</dt><dd>${label(ORDER_STATUS, h.to)[0]}${h.by ? ` · ${h.by}` : " · 시스템"}${h.reason ? html`<br><span class="cnt">${h.reason}</span>` : ""}</dd>`)}</dl></div>

@@ -9,9 +9,12 @@ const OBJ = {
   note_price_range: [["min", "최저(원)"], ["max", "최고(원)"]],
   curation_new_expert: [["maxDays", "승인 후 며칠 안(일)"], ["maxComments", "누적 코멘트 몇 건 미만"]],
   hobby_comment_price: [["ratio", "기본 코멘트 대비 비율(예: 0.4)"], ["minKrw", "최저(원)"], ["roundKrw", "반올림 단위(원)"], ["optionsKrw", "선생님 선택지(원, 쉼표로)"]],
+  order_deadline_extension: [["maxCount", "주문당 횟수"], ["hours", "한 번에 몇 시간"]],
 };
 // 숫자 목록 칸(쉼표로 입력)
 const LIST = new Set(["optionsKrw"]);
+// 켬 · 끔 값
+const BOOL = new Set(["lesson_room_test_mode", "repeat_discount_default_on"]);
 
 function valueText(key, v) {
   if (v == null) return html`<span class="cnt">정하지 않음</span>`;
@@ -19,6 +22,8 @@ function valueText(key, v) {
   if (key === "note_price_range") return `${won(v.min)} ~ ${won(v.max)}`;
   if (key === "curation_new_expert") return `승인 후 ${v.maxDays}일 안 또는 누적 코멘트 ${v.maxComments}건 미만`;
   if (key === "hobby_comment_price") return `기본의 ${Math.round(v.ratio * 100)}% · ${won(v.roundKrw)} 단위 반올림 · 최저 ${won(v.minKrw)} · 선택지 ${v.optionsKrw.map(won).join(", ")}`;
+  if (key === "order_deadline_extension") return `${v.maxCount}번 · ${v.hours}시간씩`;
+  if (typeof v === "boolean") return v ? "켬" : "끔";
   return typeof v === "object" ? JSON.stringify(v) : String(v);
 }
 
@@ -49,11 +54,15 @@ export async function policiesPage(el) {
     const s = b && settings.find((x) => x.key === b.dataset.key);
     if (!s) return;
     const parts = OBJ[s.key];
-    const fields = parts
-      ? parts.map(([k, label]) => (LIST.has(k) ? { key: k, label, value: (s.value?.[k] ?? []).join(", ") } : { key: k, label, type: "number", value: s.value?.[k] ?? "" }))
-      : [{ key: "v", label: s.label, type: "number", value: s.value ?? "" }];
+    const bool = BOOL.has(s.key);
+    const fields = bool
+      ? [{ key: "v", label: s.label, type: "select", value: s.value == null ? "" : String(s.value), options: [["", "정하지 않음"], ["true", "켬"], ["false", "끔"]] }]
+      : parts
+        ? parts.map(([k, label]) => (LIST.has(k) ? { key: k, label, value: (s.value?.[k] ?? []).join(", ") } : { key: k, label, type: "number", value: s.value?.[k] ?? "" }))
+        : [{ key: "v", label: s.label, type: "number", value: s.value ?? "" }];
     const v = await confirmDialog({ title: s.label, body: "칸을 모두 비우고 저장하면 '정하지 않음'으로 돌아가요.", fields, ok: "저장" });
     if (!v) return;
+    if (bool) v.v = v.v === "" ? null : v.v === "true";
     for (const k of Object.keys(v)) {
       if (!LIST.has(k)) continue;
       const list = String(v[k] ?? "").split(/[,\s]+/).filter(Boolean).map(Number);
