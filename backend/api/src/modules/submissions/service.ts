@@ -4,6 +4,7 @@ import { ApiError } from '../../lib/errors.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import type { FileType } from '../uploads/service.js';
+import { youtubeIdOf } from '../../lib/youtube.js';
 
 export type SubmissionMedia = {
   id: string;
@@ -25,8 +26,13 @@ export type Submission = {
   seq: number;
   note: string | null;
   createdAt: string;
-  /** 연주(영상 · 녹음) — 주문한 서비스의 형식 */
-  media: SubmissionMedia;
+  /**
+   * 연주(영상 · 녹음) — 주문한 서비스의 형식. 유튜브 링크로 낸 것이면 id가 null이고 youtube가 채워진다
+   * (화면이 형식 · 길이를 그대로 쓰도록 fileType 'video'로 둔다).
+   */
+  media: Omit<SubmissionMedia, 'id'> & { id: string | null };
+  /** 유튜브 링크로 낸 연주. 선생님은 앱 · 웹 안에서 재생한다 */
+  youtube: { id: string; url: string } | null;
   /** 악보(PDF · 사진). 선생님이 이 위에 필기한다. 없으면 null */
   score: SubmissionMedia | null;
   order: { status: OrderStatus; myRole: 'buyer' | 'expert' };
@@ -38,14 +44,15 @@ type SubmissionRow = {
   seq: number;
   note: string | null;
   created_at: string;
-  media_id: string;
-  file_type: FileType;
-  mime_type: string;
-  file_size: string;
+  media_id: string | null;
+  youtube_id: string | null;
+  file_type: FileType | null;
+  mime_type: string | null;
+  file_size: string | null;
   duration_ms: number | null;
   width: number | null;
   height: number | null;
-  media_status: string;
+  media_status: string | null;
   expires_at: string | null;
   expired: boolean;
   score: SubmissionMedia | null;
@@ -55,10 +62,10 @@ type SubmissionRow = {
 };
 
 const SELECT = `
-  select s.id, s.order_id, s.seq, s.note, s.created_at::text,
+  select s.id, s.order_id, s.seq, s.note, s.created_at::text, s.youtube_id,
          m.id as media_id, m.file_type, m.mime_type, m.file_size::text, m.duration_ms, m.width, m.height,
          m.status as media_status, m.expires_at::text,
-         (m.status <> 'uploaded' or (m.expires_at is not null and m.expires_at <= now())) as expired,
+         (m.id is not null and (m.status <> 'uploaded' or (m.expires_at is not null and m.expires_at <= now()))) as expired,
          case when sc.id is null then null else json_build_object(
            'id', sc.id, 'fileType', sc.file_type, 'mimeType', sc.mime_type, 'fileSize', sc.file_size,
            'durationMs', sc.duration_ms, 'width', sc.width, 'height', sc.height, 'status', sc.status,
@@ -67,7 +74,7 @@ const SELECT = `
          ) end as score,
          o.status as order_status, o.buyer_id, o.expert_id
     from submissions s
-    join media_files m on m.id = s.media_file_id
+    left join media_files m on m.id = s.media_file_id
     left join media_files sc on sc.id = s.score_file_id
     join orders o on o.id = s.order_id`;
 
@@ -80,16 +87,17 @@ function toSubmission(r: SubmissionRow, userId: string): Submission {
     createdAt: r.created_at,
     media: {
       id: r.media_id,
-      fileType: r.file_type,
-      mimeType: r.mime_type,
-      fileSize: Number(r.file_size),
+      fileType: r.file_type ?? 'video',
+      mimeType: r.mime_type ?? 'video/youtube',
+      fileSize: Number(r.file_size ?? 0),
       durationMs: r.duration_ms,
       width: r.width,
       height: r.height,
-      status: r.media_status,
+      status: r.media_status ?? 'uploaded',
       expiresAt: r.expires_at,
       expired: r.expired,
     },
+    youtube: r.youtube_id ? { id: r.youtube_id, url: `https://www.youtube.com/watch?v=${r.youtube_id}` } : null,
     score: r.score ? { ...r.score, fileSize: Number(r.score.fileSize) } : null,
     order: { status: r.order_status, myRole: r.buyer_id === userId ? 'buyer' : 'expert' },
   };
@@ -124,8 +132,15 @@ export async function createSubmission(
   db: Db,
   buyerId: string,
   orderId: string,
-  input: { mediaId: string; scoreMediaId?: string | undefined; note?: string | undefined },
+  input: { mediaId?: string | undefined; youtubeUrl?: string | undefined; scoreMediaId?: string | undefined; note?: string | undefined },
 ): Promise<Submission> {
+  if ((input.mediaId === undefined) === (input.youtubeUrl === undefined)) {
+    throw new ApiError(400, 'submission.source_required', '파일이나 유튜브 링크 중 하나를 내 주세요.');
+  }
+  const youtubeId = input.youtubeUrl !== undefined ? youtubeIdOf(input.youtubeUrl) : null;
+  if (input.youtubeUrl !== undefined && !youtubeId) {
+    throw new ApiError(400, 'submission.youtube_invalid', '유튜브 영상 주소가 아니에요.');
+  }
   const id = await db.transaction(async (tx) => {
     const order = (
       await tx.query<{ buyer_id: string; status: OrderStatus; media_type: string; review_started_at: string | null }>(
@@ -139,9 +154,13 @@ export async function createSubmission(
       throw new ApiError(409, 'order.invalid_transition', '지금 주문 상태에서는 제출할 수 없어요.');
     }
 
-    const media = await usableFile(tx, buyerId, input.mediaId);
-    if (media.file_type !== order.media_type) {
-      throw new ApiError(400, 'submission.media_type_mismatch', '이 서비스에 맞는 형식의 파일이 아니에요.');
+    if (input.mediaId !== undefined) {
+      const media = await usableFile(tx, buyerId, input.mediaId);
+      if (media.file_type !== order.media_type) {
+        throw new ApiError(400, 'submission.media_type_mismatch', '이 서비스에 맞는 형식의 파일이 아니에요.');
+      }
+    } else if (order.media_type !== 'video') {
+      throw new ApiError(400, 'submission.media_type_mismatch', '유튜브 링크는 영상 코멘트에만 낼 수 있어요.');
     }
     if (input.scoreMediaId !== undefined) {
       if (input.scoreMediaId === input.mediaId) {
@@ -161,9 +180,9 @@ export async function createSubmission(
     ).rows[0]!.next;
     const inserted = (
       await tx.query<{ id: string }>(
-        `insert into submissions (order_id, submitter_id, media_file_id, score_file_id, seq, note)
-         values ($1, $2, $3, $4, $5, $6) returning id`,
-        [orderId, buyerId, input.mediaId, input.scoreMediaId ?? null, seq, input.note ?? null],
+        `insert into submissions (order_id, submitter_id, media_file_id, youtube_id, score_file_id, seq, note)
+         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+        [orderId, buyerId, input.mediaId ?? null, youtubeId, input.scoreMediaId ?? null, seq, input.note ?? null],
       )
     ).rows[0]!;
     // 보완 요청 뒤 다시 낸 것이면 멈췄던 단계(작성 중이었으면 작성 중)로 돌아가고 마감이 이어진다

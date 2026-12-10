@@ -6,7 +6,9 @@ import { createSubmission, getSubmissionFor, listSubmissionsFor } from './servic
 
 const createBody = z
   .object({
-    mediaId: z.string().regex(UUID),
+    mediaId: z.string().regex(UUID).optional(),
+    // 파일 대신 유튜브 링크(영상 서비스만). mediaId와 둘 중 하나
+    youtubeUrl: z.string().trim().max(300).optional(),
     scoreMediaId: z.string().regex(UUID).optional(),
     note: z.string().trim().max(1000).optional(),
   })

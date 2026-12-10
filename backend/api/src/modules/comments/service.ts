@@ -108,11 +108,11 @@ async function submissionContext(db: SqlExecutor, submissionId: string): Promise
   return (
     (
       await db.query<SubmissionContext>(
-        `select o.buyer_id, o.expert_id, o.status as order_status, m.file_type, m.duration_ms,
+        `select o.buyer_id, o.expert_id, o.status as order_status, coalesce(m.file_type, 'video') as file_type, m.duration_ms,
                 (o.delivered_at is not null) as delivered
            from submissions s
            join orders o on o.id = s.order_id
-           join media_files m on m.id = s.media_file_id
+           left join media_files m on m.id = s.media_file_id -- 유튜브 링크면 파일이 없다(영상으로 본다)
           where s.id = $1`,
         [submissionId],
       )
