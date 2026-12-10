@@ -6,6 +6,7 @@
 import { api } from "../api.js";
 import { busy, dateText, html, toast, view } from "../shared/ui.js";
 import { canRecord, createRecorder } from "./room-recorder.js";
+import { lessonRefsDialog } from "../lesson-ui.js";
 
 const LIVEKIT_SDK = "https://cdn.jsdelivr.net/npm/livekit-client@2.26.2/+esm";
 const PURE_KEY = "lessonlink.pureAudio";
@@ -63,7 +64,9 @@ function drawLobby(box, o) {
       <p class="alert gd" id="pureNote" style="margin-top:10px;${pure ? "" : "display:none"}">원음 모드에서는 꼭 <b>이어폰</b>을 써 주세요. 스피커로 들으면 상대 소리가 다시 들어가 울려요.</p>
       <div style="margin-top:20px;display:grid;gap:8px"><button type="button" class="b dk w" id="enter" ${st.ok ? "" : "disabled"}>레슨 입장</button>
       ${st.text ? html`<p class="note">${st.text}</p>` : ""}</div>
+      <button type="button" class="b w" id="refs" style="margin-top:14px">미리 볼 자료 · 지난 코멘트</button>
     </div></aside></div>`);
+  box.querySelector("#refs").addEventListener("click", () => lessonRefsDialog(o));
   const pv = box.querySelector("#pv");
   const msg = box.querySelector("#pvmsg");
   let preview = null;
@@ -228,11 +231,13 @@ async function enterRoom(box, o, lk, join, pure) {
         <button type="button" class="b sm rv-pc" data-c="full">전체화면</button>
         <button type="button" class="b sm rv-land" data-c="land">전체화면 · 가로</button>
         ${canRecord() ? html`<button type="button" class="b sm" data-c="rec">녹화 · 녹음</button><span class="rv-rec" id="recOn" hidden></span>` : ""}
+        <button type="button" class="b sm" id="refsIn">자료 · 지난 코멘트</button>
         <button type="button" class="b sm rd" data-c="leave">나가기</button>
       </div>
       <p class="alert gd" id="rnote" style="margin-top:10px;${pure ? "" : "display:none"}">원음 모드가 켜져 있어요. 꼭 <b>이어폰</b>을 써 주세요.</p>
     </div>`);
   const remoteEl = box.querySelector("#remote");
+  box.querySelector("#refsIn").addEventListener("click", () => lessonRefsDialog(o));
   // 녹화 · 녹음(브라우저에서, 내 기기에 저장). 시작 · 끝은 상대에게 알린다
   const recorder = createRecorder(room, box);
   const recBtn = box.querySelector('[data-c="rec"]');
