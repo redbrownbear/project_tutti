@@ -162,6 +162,7 @@ export async function proServicesPage(el) {
 const SETTLE = {
   pending: ["지급 예정", "y"],
   payable: ["지급 대상", "k"],
+  processing: ["지급 중", "y"],
   paid: ["지급 완료", "g"],
   failed: ["지급 실패", "r"],
   held: ["보류", "r"],
@@ -170,11 +171,12 @@ const SETTLE = {
 const PRODUCT = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노트" };
 
 export async function proSettlePage(el) {
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Settlement</div><h1>정산</h1><p>코멘트를 보내거나 레슨을 마치면 수수료를 뺀 금액이 정산돼요. 지급일이 지나면 운영팀이 계좌로 보내요.</p></div><div style="padding-bottom:80px" id="st"></div></div>`);
+  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Settlement</div><h1>정산</h1><p>코멘트를 보내거나 레슨을 마치면 수수료를 뺀 금액이 정산돼요. 지급일이 지나면 토스페이먼츠를 통해 등록한 계좌로 보내 드려요.</p></div><div class="pn" id="pa" style="margin-bottom:16px"></div><div style="padding-bottom:80px" id="st"></div></div>`);
+  renderPayoutAccount(el.querySelector("#pa"));
   await view(el.querySelector("#st"), () => api.settlements(), ({ settlements, totals }) =>
     html`<div class="sums">${[
       ["지급 예정", totals.pendingKrw],
-      ["지급 대상", totals.payableKrw],
+      ["지급 대상", totals.payableKrw + (totals.processingKrw ?? 0)],
       ["지급 완료", totals.paidKrw],
     ].map(([k, v]) => html`<div class="pn sum"><small class="note">${k}</small><b>${won(v)}</b></div>`)}</div>
     ${settlements.length
@@ -183,8 +185,82 @@ export async function proSettlePage(el) {
             <td data-l="상태">${raw(`<span class="st ${SETTLE[s.status]?.[1] ?? "m"}">${SETTLE[s.status]?.[0] ?? s.status}</span>`)}</td><td data-l="지급일">${s.paidAt ? dateText(s.paidAt) : s.payableAt ? `${dateText(s.payableAt)} 예정` : ""}</td></tr>`,
         )}</tbody></table></div>`
       : state.empty("아직 정산 내역이 없어요", "코멘트를 보내면 여기에 쌓여요.")}
-    <p class="note" style="margin-top:14px">정산 계좌 등록 · 변경은 본인 확인 절차가 정해진 뒤에 열려요. 그 전에는 고객센터로 알려 주세요.</p>`,
+`,
   );
+}
+
+// 토스페이먼츠 지급대행에 쓰는 금융결제원 은행 코드(세 자리)
+const BANKS = [
+  ["004", "KB국민"], ["088", "신한"], ["020", "우리"], ["081", "하나"], ["011", "NH농협"], ["003", "IBK기업"],
+  ["090", "카카오뱅크"], ["092", "토스뱅크"], ["089", "케이뱅크"], ["023", "SC제일"], ["027", "씨티"], ["002", "산업"],
+  ["007", "수협"], ["071", "우체국"], ["045", "새마을금고"], ["048", "신협"], ["012", "지역농축협"], ["031", "iM뱅크(대구)"],
+  ["032", "부산"], ["039", "경남"], ["034", "광주"], ["037", "전북"], ["035", "제주"], ["050", "저축은행"], ["064", "산림조합"],
+];
+const BANK_NAME = Object.fromEntries(BANKS);
+const BIZ = [["INDIVIDUAL", "개인(사업자 없음)"], ["INDIVIDUAL_BUSINESS", "개인사업자"], ["CORPORATE", "법인사업자"]];
+const SELLER = {
+  APPROVAL_REQUIRED: ["본인인증 필요", "r", "등록한 휴대폰으로 토스페이먼츠 본인인증 문자가 갔어요. 인증을 마쳐야 지급받을 수 있어요."],
+  PARTIALLY_APPROVED: ["지급 가능", "g", "일주일에 1천만 원까지 지급받을 수 있어요."],
+  KYC_REQUIRED: ["추가 심사 필요", "y", "지급액이 커서 토스페이먼츠 추가 심사가 필요해요. 등록한 이메일의 안내를 확인해 주세요."],
+  APPROVED: ["지급 가능", "g", ""],
+};
+
+/** 정산 계좌 — 토스페이먼츠 셀러로 등록. 계좌번호는 토스에만 보내고 화면에는 끝 4자리만 */
+function renderPayoutAccount(box) {
+  const draw = () =>
+    view(box, () => api.payoutAccount(), ({ account: a, available }) => {
+      const st = a?.status ? SELLER[a.status] : null;
+      return html`<h3>정산 계좌</h3>
+        ${a
+          ? html`<dl class="kv"><dt>계좌</dt><dd>${BANK_NAME[a.bankCode] ?? a.bankCode} ${a.accountMasked} · ${a.holderName}</dd>
+              <dt>상태</dt><dd>${raw(`<span class="st ${st?.[1] ?? "m"}">${st?.[0] ?? "확인 중"}</span>`)}</dd></dl>
+              ${st?.[2] ? html`<p class="note" style="margin-top:8px">${st[2]}</p>` : ""}`
+          : html`<p class="note">${available ? "정산금을 받을 계좌를 등록해 주세요. 본인 명의 계좌만 받을 수 있어요." : "정산 계좌 등록은 곧 열려요."}</p>`}
+        ${available ? html`<p style="margin-top:12px"><button type="button" class="b dk" data-acct>${a ? "계좌 바꾸기" : "계좌 등록"}</button></p>` : ""}`;
+    });
+  draw();
+  box.onclick = async (e) => {
+    const b = e.target.closest("[data-acct]");
+    if (!b) return;
+    const v = await confirmDialog({
+      title: "정산 계좌",
+      body: "토스페이먼츠 지급대행으로 보내 드려요. 개인 · 개인사업자는 입력한 휴대폰으로 본인인증 문자가 가요.",
+      fields: [
+        { key: "businessType", label: "구분", type: "select", options: BIZ, value: "INDIVIDUAL" },
+        { key: "bankCode", label: "은행", type: "select", options: BANKS, value: "004" },
+        { key: "accountNumber", label: "계좌번호(숫자만)", required: true },
+        { key: "holderName", label: "예금주", required: true },
+        { key: "phone", label: "휴대폰(숫자만)", required: true, placeholder: "01012345678" },
+        { key: "email", label: "이메일", type: "email", required: true },
+        { key: "companyName", label: "상호(사업자만)" },
+        { key: "representativeName", label: "대표자(사업자만)" },
+        { key: "businessNumber", label: "사업자등록번호(사업자만, 숫자 10자리)" },
+      ],
+      ok: "등록",
+    });
+    if (!v) return;
+    const digits = (x) => String(x ?? "").replace(/\D/g, "");
+    const body = {
+      businessType: v.businessType,
+      bankCode: v.bankCode,
+      accountNumber: digits(v.accountNumber),
+      holderName: v.holderName,
+      phone: digits(v.phone),
+      email: v.email,
+    };
+    if (v.businessType !== "INDIVIDUAL") {
+      if (!v.companyName || !v.representativeName || digits(v.businessNumber).length !== 10) {
+        toast("사업자는 상호 · 대표자 · 사업자등록번호를 모두 입력해 주세요.");
+        return;
+      }
+      body.company = { name: v.companyName, representativeName: v.representativeName, businessRegistrationNumber: digits(v.businessNumber) };
+    }
+    await busy(b, async () => {
+      await api.savePayoutAccount(body);
+      toast("정산 계좌를 등록했어요");
+      draw();
+    });
+  };
 }
 
 function lessonText(o) {
