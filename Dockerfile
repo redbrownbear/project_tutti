@@ -3,10 +3,13 @@
 FROM node:22-slim AS build
 WORKDIR /app/backend/api
 COPY backend/api/package.json backend/api/package-lock.json ./
-RUN npm ci --omit=optional
+RUN npm ci
 COPY backend/api/tsconfig.json backend/api/tsconfig.build.json ./
 COPY backend/api/src ./src
-RUN npm run build && npm prune --omit=dev
+# onnxruntime-node는 모자이크 처리기 전용이라 빌드가 끝난 뒤 그것만 지운다.
+# --omit=optional은 쓰지 않는다: TypeScript 7 리눅스 실행 파일과
+# firebase-admin이 쓰는 @google-cloud/storage까지 빠진다.
+RUN npm run build && npm prune --omit=dev && rm -rf node_modules/onnxruntime-node
 
 FROM node:22-slim
 ENV NODE_ENV=production
