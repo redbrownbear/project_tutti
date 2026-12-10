@@ -62,15 +62,24 @@ export async function notePage(el, { params }) {
       ? html`<p class="note">구매한 노트예요. 모든 쪽을 볼 수 있어요.</p>`
       : mine
         ? html`<a class="b w" href="/pro/notes/${n.id}">내 노트 관리</a>`
-        : html`<button type="button" class="b dk w" id="buyBtn">${won(n.priceKrw)} 구매하기</button><p class="note" style="margin-top:8px">결제하면 바로 모든 쪽이 열려요.</p>`,
+        : html`<button type="button" class="b dk w" id="buyBtn">${won(n.priceKrw)} 사기</button><p class="note" style="margin-top:8px">결제하면 바로 모든 쪽이 열려요. 복제 · 공유 · 재판매는 할 수 없어요.</p>`,
   );
   buyEl.querySelector("#buyBtn")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
+      const ok = await confirmDialog({ title: `${won(n.priceKrw)} 사기`, body: "디지털 악보라 결제하면 바로 볼 수 있어서 구매 뒤 환불이 어려워요.", ok: "결제하기" });
+      if (!ok) return;
       const { order } = await api.purchaseNote(n.id);
       await startPayment(order.id);
     }),
   );
 }
+
+export const NOTE_KIND = { annotated: "코멘트 악보", arrangement: "편곡", composition: "작곡" };
+const COPYRIGHT_TEXT = {
+  annotated: "원곡 저작권자의 허락을 받았거나 저작권이 끝난 곡이에요",
+  arrangement: "원곡 저작권자의 허락을 받았거나 저작권이 끝난 곡이에요",
+  composition: "제가 직접 만든 곡이에요",
+};
 
 /** 선생님: 내 노트 목록(상품 관리 안) */
 export function renderMyNotes(box) {
@@ -79,7 +88,7 @@ export function renderMyNotes(box) {
       html`<p style="text-align:right;margin-bottom:12px"><button type="button" class="b sm dk" data-new>+ 노트 등록</button></p>${
         notes.length
           ? html`<div class="lst">${notes.map(
-              (n) => html`<a href="/pro/notes/${n.id}">${noteChip(n.status)}<div class="gr"><b>${n.title}</b><small>${n.category.name} · ${n.pageCount}쪽 · ${won(n.priceKrw)}</small></div><span class="chev"></span></a>`,
+              (n) => html`<a href="/pro/notes/${n.id}">${noteChip(n.status)}<div class="gr"><b>${n.title}</b><small>${NOTE_KIND[n.kind] ?? "코멘트 악보"} · ${n.category.name} · ${n.pageCount}쪽 · ${won(n.priceKrw)}</small></div><span class="chev"></span></a>`,
             )}</div>`
           : state.empty("등록한 코멘트 노트가 없어요", "필기한 악보를 올려 팔 수 있어요. 운영팀 검수 뒤에 판매돼요.")
       }`,
@@ -90,20 +99,21 @@ export function renderMyNotes(box) {
     const cats = session.expert?.categories ?? [];
     if (!cats.length) return toast("프로필에 가르치는 분야가 없어요.");
     const v = await confirmDialog({
-      title: "코멘트 노트 등록",
-      body: "임시 저장한 뒤 쪽 이미지를 올리고 검수를 요청해요.",
+      title: "악보 등록",
+      body: "임시 저장한 뒤 쪽 이미지를 올리고 검수를 요청해요. 운영팀 확인 뒤에 판매돼요.",
       fields: [
+        { key: "kind", label: "종류", type: "select", options: Object.entries(NOTE_KIND), value: "annotated" },
         { key: "categoryId", label: "분야", type: "select", options: cats.map((c) => [c.id, c.name]), value: cats[0].id },
         { key: "title", label: "곡명", required: true },
         { key: "composer", label: "작곡가" },
-        { key: "priceKrw", label: "가격(원)", type: "number", required: true },
+        { key: "priceKrw", label: "가격(원, 1천 원 단위)", type: "number", required: true },
         { key: "description", label: "소개", type: "textarea" },
       ],
       ok: "임시 저장",
     });
     if (!v) return;
     await busy(null, async () => {
-      const body = { categoryId: v.categoryId, title: v.title, priceKrw: v.priceKrw };
+      const body = { kind: v.kind, categoryId: v.categoryId, title: v.title, priceKrw: v.priceKrw };
       if (v.composer) body.composer = v.composer;
       if (v.description) body.description = v.description;
       const { note } = await api.createNote(body);
@@ -128,7 +138,7 @@ export async function proNotePage(el, { params }) {
           <div id="pages"></div></div></div>
         <aside class="stick"><div class="pn">
           <label class="lab">맛보기 쪽(쉼표로 구분)</label><input class="inp" id="pv" value="${n.previewPages.join(", ")}" ${editable ? "" : "disabled"}>
-          <label class="lab" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cr" ${n.copyrightConfirmed ? "checked" : ""} ${editable ? "" : "disabled"}> 저작권 문제가 없음을 확인했어요</label>
+          <label class="lab" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cr" ${n.copyrightConfirmed ? "checked" : ""} ${editable ? "" : "disabled"}> ${COPYRIGHT_TEXT[n.kind] ?? COPYRIGHT_TEXT.annotated}</label>
           ${editable ? html`<button type="button" class="b w" id="save" style="margin-top:12px">저장</button>` : ""}
           <div style="display:grid;gap:8px;margin-top:8px">
             ${n.status === "draft" || n.status === "rejected" ? html`<button type="button" class="b dk w" data-step="submit">검수 요청</button>` : ""}

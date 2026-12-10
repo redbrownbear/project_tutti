@@ -1,7 +1,10 @@
-// 선생님 프로필 — 공개 프로필 · 경력(확인된 서류 · 학교) · 소개 영상 · 코멘트 상품 · 1:1 레슨 예약 · 코멘트 노트 · 리뷰.
+// 선생님 프로필 — 공개 프로필 · 숫자(누적 코멘트 · 평점 · 평균 회신) · 서비스 안내 · 커리큘럼 · 수업하는 나이 · 취미 카드
+// · 경력(확인된 서류 · 학교) · 소개 영상 · 코멘트 상품 · 1:1 레슨 예약 · 악보 판매 · 리뷰.
+// 안내 문구 속 숫자(마감 · 취소 · 입장 시간 등)는 서버 정책값(expert.policies)으로만 그린다 — 값이 없으면 그 줄을 숨긴다.
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { credentialsView, mediaView } from "./credentials.js";
+import { NOTE_KIND } from "./notes.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 import { go } from "../router.js";
@@ -16,22 +19,29 @@ export async function teacherPage(el, { params }) {
     ({ expert: t, services: all }) => {
       const services = all.filter((s) => s.kind !== "lesson");
       const name = t.displayName || "이름 없음";
+      const st = t.stats ?? {};
       return html`<section class="tph"><span class="gl" aria-hidden="true">${name[0]}</span><div class="wrap">
       <a class="back" href="/">선생님 찾기</a>
       <div class="tp">${(t.categories ?? []).map((c) => c.name).join(" · ")}</div>
-      <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">경력 확인됨</span>` : ""}</h1><p class="ttl">${t.headline ?? ""}</p></div></section>
+      <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">경력 확인됨</span>` : ""}</h1><p class="ttl">${[t.teachingSchool, t.headline].filter(Boolean).join(" · ")}</p>
+      <div class="kpi" style="margin-top:18px"><div>누적 코멘트<b>${st.commentCount ?? 0}</b></div><div>평점<b>${st.reviewCount ? `★ ${st.averageStars}` : "—"}</b></div><div>평균 회신<b>${replyText(st.replyAvgHours)}</b></div></div></div></section>
       <div class="wrap"><div class="cols af" style="padding-top:34px"><div>
+        <div class="pn"><h3>서비스 안내</h3><div id="guide"></div></div>
+        ${hobbyCard(t)}
         <div class="pn"><h3>선생님 한마디</h3>${t.bio ? html`<p class="quote" style="white-space:pre-line">${t.bio}</p>` : html`<p class="sub">아직 소개 글이 없어요.</p>`}</div>
+        ${t.teachAges?.length ? html`<div class="pn"><h3>수업하는 나이</h3>${agesView(t.teachAges)}</div>` : ""}
+        ${t.curriculum ? curriculumView(t.curriculum) : ""}
         <div class="pn"><h3>연주 · 수업 영상</h3><div id="media"></div></div>
         <div class="pn"><h3>경력 · 재직 학교</h3><div id="creds"></div></div>
-        <div class="pn"><h3>코멘트 노트</h3><div id="notes"></div></div>
+        <div class="pn"><h3>악보 판매 <small class="note">곡 단위로 골라서 사요 · 결제하면 바로 보기</small></h3><div id="notes"></div></div>
         <div class="pn"><h3>리뷰</h3><div id="reviews"></div></div>
       </div><aside class="stick">
         ${services.length
           ? services.map(
               (s) => html`<div class="prod"><div class="pt"><span>${s.title}</span><b>${won(s.priceKrw)}</b></div>
               <p>${s.description ?? ""}${s.description ? html`<br>` : ""}<small class="note">${s.category?.name ?? ""} · 올리는 자료: ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}</small></p>
-              <a class="b dk w" data-crit href="/request/${s.id}?t=${t.id}">코멘트 받기</a></div>`,
+              <a class="b dk w" data-crit href="/request/${s.id}?t=${t.id}">코멘트 받기</a>
+              ${t.hobby?.priceByService?.[s.id] ? html`<a class="b w" data-crit style="margin-top:6px" href="/request/${s.id}?t=${t.id}&a=hobby">취미 코멘트 ${won(t.hobby.priceByService[s.id])}</a>` : ""}</div>`,
             )
           : state.empty("지금 판매 중인 상품이 없어요")}
         <div class="prod"><div class="pt"><span>1:1 레슨</span></div><div id="lesson"></div></div>
@@ -48,13 +58,13 @@ export async function teacherPage(el, { params }) {
   });
   view(el.querySelector("#reviews"), () => api.expertReviews(params.id), ({ reviews, summary }) =>
     reviews.length
-      ? html`<p style="margin-bottom:14px"><b style="font-size:22px">★ ${summary.averageStars ?? "-"}</b> <span class="sub">리뷰 ${summary.reviewCount}개 · 받은 코멘트 ${summary.completedCount}건</span></p>
+      ? html`<p style="margin-bottom:14px"><b style="font-size:22px">★ ${summary.averageStars ?? "-"}</b> <span class="sub">리뷰 ${summary.reviewCount}개 · 누적 코멘트 ${summary.completedCount}건</span></p>
         <div class="tl">${reviews.map(
           (r) => html`<div><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} <small style="display:inline">${r.author ?? "탈퇴한 회원"} · ${r.serviceTitle} · ${dateText(r.createdAt)}</small></b>
             ${r.tags.length ? html`<p class="chips" style="margin:6px 0">${r.tags.map((t) => html`<span class="chip">${t}</span>`)}</p>` : ""}
             ${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}</div>`,
         )}</div>`
-      : state.empty("아직 리뷰가 없어요", summary.completedCount ? `받은 코멘트 ${summary.completedCount}건` : ""),
+      : state.empty("아직 리뷰가 없어요", summary.completedCount ? `누적 코멘트 ${summary.completedCount}건` : ""),
   );
   const lessonSvcs = data.services.filter((s) => s.kind === "lesson");
   const lessonEl = el.querySelector("#lesson");
@@ -93,9 +103,11 @@ export async function teacherPage(el, { params }) {
   });
   view(el.querySelector("#notes"), () => api.notes({ expertId: params.id }), ({ notes }) =>
     notes.length
-      ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${n.composer ? `${n.composer} · ` : ""}${n.pageCount}쪽 · 맛보기 ${n.previewPages.length}쪽</small></div><b>${won(n.priceKrw)}</b><span class="chev"></span></a>`)}</div>`
-      : html`<p class="sub">판매 중인 코멘트 노트가 없어요.</p>`,
+      ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><span class="st m">${NOTE_KIND[n.kind] ?? "악보"}</span><div class="gr"><b>${n.title}</b><small>${n.composer ? `${n.composer} · ` : ""}${n.pageCount}쪽 · 맛보기 ${n.previewPages.length}쪽</small></div><b>${won(n.priceKrw)}</b><span class="chev"></span></a>`)}</div>
+        <p class="note" style="margin-top:8px">디지털 악보라 결제하면 바로 볼 수 있어서 구매 뒤 환불이 어려워요. 복제 · 공유 · 재판매는 할 수 없어요.</p>`
+      : html`<p class="sub">판매 중인 악보가 없어요.</p>`,
   );
+  renderGuide(el.querySelector("#guide"), data.expert, data.services);
   // 접수 멈춤 · 이번 주 마감이면 '코멘트 받기'를 막는다
   api.expertIntake(params.id).then((i) => {
     if (i.accepting) return;
@@ -140,5 +152,113 @@ export async function teacherPage(el, { params }) {
       await api.report({ targetType: "expert", targetId: params.id, reason: v.reason, ...(v.detail?.trim() ? { detail: v.detail.trim() } : {}) });
       toast("신고를 접수했어요");
     });
+  });
+}
+
+const AGES = [["kid", "유치원 · 미취학"], ["ele", "초등학생"], ["teen", "중 · 고등학생"], ["adult", "성인"]];
+
+function replyText(h) {
+  if (h == null) return "—";
+  return h < 24 ? `${Math.max(1, Math.round(h))}시간` : `${Math.round(h / 24)}일`;
+}
+/** 시간(정책값) → "3일" / "36시간" */
+function hoursText(h) {
+  return h >= 24 && h % 24 === 0 ? `${h / 24}일` : `${h}시간`;
+}
+
+function agesView(ages) {
+  return html`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center">${AGES.map(
+    ([k, label]) => html`<div style="border:1px solid var(--line2);padding:10px 4px;${ages.includes(k) ? "" : "color:var(--mute)"}">${ages.includes(k) ? "✓ " : ""}${label}</div>`,
+  )}</div>${ages.includes("kid") ? "" : html`<p class="note" style="margin-top:8px">유치원 · 미취학은 받지 않아요.</p>`}`;
+}
+
+function curriculumView(c) {
+  return html`<div class="pn"><h3>커리큘럼 · 진행 방식</h3><p><b>${c.title}</b></p>${c.description ? html`<p class="sub" style="margin-top:6px;white-space:pre-line">${c.description}</p>` : ""}
+    ${c.steps?.length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:12px">${c.steps.map((x) => html`<dt>${x.period}</dt><dd style="text-align:left">${x.content}</dd>`)}</dl>` : ""}</div>`;
+}
+
+const HOBBY_ITEM = { years: "취미 레슨 경력", songs: "다뤄 주는 곡", time: "수업 시간", reviewWords: "후기에서 많이 나온 말" };
+function hobbyCard(t) {
+  if (!t.hobby) return "";
+  const c = t.hobbyCard ?? {};
+  const value = (k) => (k === "reviewWords" ? t.hobby.reviewWords.join(" · ") : c[k]);
+  const items = (c.show ?? []).filter((k) => value(k));
+  return html`<div class="pn" style="border-color:var(--aul)"><h3>취미로 배우는 분께${t.hobby.fromPriceKrw ? html` <small class="note">취미 코멘트 ${won(t.hobby.fromPriceKrw)}부터</small>` : ""}</h3>
+    ${c.message ? html`<p class="quote">“${c.message}”</p>` : ""}
+    ${items.length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:10px">${items.map((k) => html`<dt>${HOBBY_ITEM[k]}</dt><dd style="text-align:left">${value(k)}</dd>`)}</dl>` : ""}</div>`;
+}
+
+/** 서비스 안내 3종(연주 코멘트 / 온라인 레슨 / 대면 레슨). 상품이 없는 탭은 숨긴다 */
+function renderGuide(box, t, services) {
+  const p = t.policies ?? {};
+  const crit = services.filter((s) => s.kind === "crit");
+  const lessons = services.filter((s) => s.kind === "lesson");
+  const minOf = (xs) => (xs.length ? Math.min(...xs) : null);
+  const online = lessons.filter((s) => s.lessonOptions?.online);
+  const offline = lessons.filter((s) => s.lessonOptions?.offline);
+  const cancel = typeof p.lesson_free_cancel_hours === "number" ? `레슨 ${hoursText(p.lesson_free_cancel_hours)} 전까지 무료 취소 · 그 뒤에는 취소 · 환불이 안 돼요` : null;
+  const tabs = [
+    crit.length && {
+      key: "comment",
+      name: "연주 코멘트",
+      price: minOf(crit.map((s) => s.priceKrw)),
+      line: "연주 영상(또는 녹음)과 악보를 보내 두면 선생님이 보고 코멘트를 보내요. 시간을 맞출 필요가 없어요.",
+      steps: ["상품을 고르고 결제해요", "연주 영상 · 악보를 올려요", "코멘트가 도착하면 알려 드려요"],
+      gets: ["영상 시간 · 악보 위치에 남긴 코멘트", "선생님이 필기한 악보", "총평"],
+      rules: [
+        typeof p.order_feedback_deadline_hours === "number" ? ["도착", `자료를 올린 뒤 ${hoursText(p.order_feedback_deadline_hours)} 안 · 늦으면 전액 환불`] : null,
+        typeof p.crit_included_minutes === "number" ? ["기준", `${p.crit_included_minutes}분까지${typeof p.crit_per_minute_krw === "number" ? ` · 넘으면 1분당 ${won(p.crit_per_minute_krw)}` : ""}`] : null,
+        typeof p.order_followup_days === "number" ? ["추가 질문", `코멘트 도착 후 ${p.order_followup_days}일 안에 한 번`] : null,
+        typeof p.order_auto_confirm_days === "number" ? ["확정", `도착 후 ${p.order_auto_confirm_days}일이 지나면 자동 확정`] : null,
+      ],
+      cta: html`<a class="b dk" href="/request/${crit[0]?.id}?t=${t.id}">코멘트 신청하기</a>`,
+    },
+    online.length && {
+      key: "online",
+      name: "온라인 레슨",
+      price: minOf(online.map((s) => s.lessonOptions.online.priceKrw)),
+      line: "앱 · 웹 안에서 화상으로 만나요. 링크나 다른 앱은 필요 없어요.",
+      steps: ["원하는 날짜 · 시간으로 예약을 요청해요", "선생님이 확정하면 결제해요", typeof p.lesson_room_open_before_min === "number" ? `레슨 ${p.lesson_room_open_before_min}분 전부터 입장해요` : "레슨 시간에 입장해요"],
+      gets: ["1:1 화상 레슨", "받은 코멘트 · 악보를 보며 진행"],
+      rules: [["시간", "한국 시간(KST) 기준 · 끝나면 방이 닫혀요"], cancel ? ["취소", cancel] : null],
+      cta: html`<button type="button" class="b dk" data-guide-book="${online[0].id}" data-mode="online">온라인 레슨 예약 요청</button>`,
+    },
+    offline.length && {
+      key: "offline",
+      name: "대면 레슨",
+      price: minOf(offline.map((s) => s.lessonOptions.offline.priceKrw)),
+      line: "선생님과 직접 만나 배워요. 확정하면 정확한 주소를 알려 드려요.",
+      steps: ["원하는 날짜 · 시간으로 예약을 요청해요", "선생님이 확정하면 결제해요", "레슨 장소에서 만나요"],
+      gets: ["1:1 대면 레슨"],
+      rules: [
+        ["장소", [t.offlineRegion ? `${t.offlineRegion.sido}${t.offlineRegion.sigungu ? ` ${t.offlineRegion.sigungu}` : ""}` : "", offline[0].lessonOptions.offline.location].filter(Boolean).join(" · ")],
+        ["시간", "한국 시간(KST) 기준"],
+        cancel ? ["취소", cancel] : null,
+      ],
+      cta: html`<button type="button" class="b dk" data-guide-book="${offline[0].id}" data-mode="offline">대면 레슨 예약 요청</button>`,
+    },
+  ].filter(Boolean);
+  if (!tabs.length) return void (box.innerHTML = String(html`<p class="sub">지금 여는 서비스가 없어요.</p>`));
+  let cur = tabs[0].key;
+  const draw = () => {
+    const tb = tabs.find((x) => x.key === cur);
+    box.innerHTML = String(html`<div class="gtabs" role="tablist">${tabs.map((x) => html`<button type="button" data-tab="${x.key}" class="${x.key === cur ? "on" : ""}">${x.name}${x.price != null ? ` · ${won(x.price)}` : ""}</button>`)}</div>
+      <p>${tb.line}</p>
+      <h4 style="margin:14px 0 6px">이렇게 진행돼요</h4><ol style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.steps.map((x) => html`<li>${x}</li>`)}</ol>
+      <h4 style="margin:14px 0 6px">받는 것</h4><ul style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.gets.map((x) => html`<li>${x}</li>`)}</ul>
+      ${tb.rules.filter(Boolean).length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:12px">${tb.rules.filter(Boolean).map(([k, v]) => html`<dt>${k}</dt><dd style="text-align:left">${v}</dd>`)}</dl>` : ""}
+      <p style="margin-top:14px">${tb.cta}</p>`);
+  };
+  draw();
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]");
+    if (b) {
+      cur = b.dataset.tab;
+      draw();
+      return;
+    }
+    // 레슨 예약은 오른쪽 레슨 칸의 예약 버튼과 같은 흐름을 쓴다
+    const g = e.target.closest("[data-guide-book]");
+    if (g) document.querySelector(`[data-book="${g.dataset.guideBook}"]`)?.click();
   });
 }
