@@ -1,0 +1,160 @@
+/// 서버 상태 값 → 화면 글자. 상태 이름은 backend orders/orderStates.ts · 웹 labels.js와 맞춘다.
+library;
+
+enum Tone { mute, ink, orange, red, green }
+
+class StatusLabel {
+  const StatusLabel(this.buyer, this.expert, this.tone);
+  final String buyer;
+  final String expert;
+  final Tone tone;
+  String of(String role) => role == 'expert' ? expert : buyer;
+}
+
+const orderStatus = <String, StatusLabel>{
+  'pending_payment': StatusLabel('결제 대기', '결제 대기', Tone.mute),
+  'paid': StatusLabel('결제 완료', '결제 완료', Tone.ink),
+  'waiting_submission': StatusLabel('자료 올리기 전', '자료 기다리는 중', Tone.orange),
+  'submitted': StatusLabel('접수 완료', '새 요청', Tone.ink),
+  'in_review': StatusLabel('선생님 작성 중', '작성 중', Tone.orange),
+  'revision_requested': StatusLabel('자료 보완 요청', '보완 기다리는 중', Tone.red),
+  'awaiting_confirmation': StatusLabel('레슨 확정 대기', '예약 요청', Tone.orange),
+  'scheduled': StatusLabel('레슨 예정', '레슨 예정', Tone.ink),
+  'feedback_completed': StatusLabel('코멘트 도착', '전달 완료', Tone.green),
+  'completed': StatusLabel('확정 완료', '확정 완료', Tone.green),
+  'cancelled': StatusLabel('취소', '취소', Tone.mute),
+  'refund_requested': StatusLabel('환불 요청', '환불 요청', Tone.red),
+  'refunded': StatusLabel('환불 완료', '환불 완료', Tone.mute),
+};
+
+StatusLabel statusOf(String? s) => orderStatus[s] ?? StatusLabel(s ?? '-', s ?? '-', Tone.mute);
+
+/// 진행 막대 — [이름, 이 단계에 와 있는 상태들]
+const critSteps = <(String, List<String>)>[
+  ('결제', ['paid', 'waiting_submission', 'submitted', 'in_review', 'revision_requested', 'feedback_completed', 'completed']),
+  ('자료 올림', ['submitted', 'in_review', 'revision_requested', 'feedback_completed', 'completed']),
+  ('작성 중', ['in_review', 'feedback_completed', 'completed']),
+  ('도착', ['feedback_completed', 'completed']),
+  ('확정', ['completed']),
+];
+const lessonSteps = <(String, List<String>)>[
+  ('예약 요청', ['awaiting_confirmation', 'pending_payment', 'paid', 'scheduled', 'completed']),
+  ('확정', ['pending_payment', 'paid', 'scheduled', 'completed']),
+  ('결제', ['paid', 'scheduled', 'completed']),
+  ('레슨 완료', ['completed']),
+];
+const noteSteps = <(String, List<String>)>[
+  ('결제', ['paid', 'completed']),
+  ('노트 열림', ['paid', 'completed']),
+];
+
+/// 진행 막대에서 지금 단계(없으면 -1)
+int stepIndex(List<(String, List<String>)> steps, String? status) {
+  var n = -1;
+  for (var i = 0; i < steps.length; i++) {
+    if (steps[i].$2.contains(status)) n = i;
+  }
+  return n;
+}
+
+const activeStatuses = [
+  'awaiting_confirmation', 'pending_payment', 'paid', 'waiting_submission', 'submitted', 'in_review',
+  'revision_requested', 'scheduled', 'refund_requested',
+];
+const doneStatuses = ['feedback_completed', 'completed'];
+
+const mediaType = {'audio': '녹음', 'video': '영상', 'image': '이미지', 'document': '문서 · 악보', 'other': '기타'};
+
+const expertStatus = {
+  'draft': ('작성 중', Tone.mute),
+  'pending': ('심사 중', Tone.orange),
+  'approved': ('승인', Tone.green),
+  'rejected': ('반려', Tone.red),
+  'suspended': ('자격 정지', Tone.red),
+};
+
+const settleStatus = {
+  'pending': ('지급 예정', Tone.orange),
+  'payable': ('지급 대상', Tone.ink),
+  'processing': ('지급 중', Tone.orange),
+  'paid': ('지급 완료', Tone.green),
+  'failed': ('지급 실패', Tone.red),
+  'held': ('보류', Tone.red),
+  'cancelled': ('취소', Tone.mute),
+};
+const productType = {'crit': '코멘트', 'lesson': '1:1 레슨', 'note': '코멘트 노트'};
+
+const payStatus = {
+  'done': ('결제 완료', Tone.green),
+  'canceled': ('환불 완료', Tone.mute),
+  'partial_canceled': ('부분 환불', Tone.orange),
+};
+
+const inquiryStatus = {
+  'open': ('답변 기다리는 중', Tone.orange),
+  'answered': ('답변 완료', Tone.green),
+  'closed': ('닫힘', Tone.mute),
+};
+const inquiryCategories = [
+  ('order', '주문 · 코멘트'), ('payment', '결제 · 환불'), ('account', '계정'), ('teacher', '선생님'), ('etc', '기타'),
+];
+
+const scheduleKind = {
+  'competition': ('콩쿠르', Tone.ink),
+  'admission': ('입시', Tone.orange),
+  'audition': ('오디션', Tone.green),
+  'other': ('기타', Tone.mute),
+};
+
+const noteStatus = {
+  'draft': ('작성 중', Tone.mute),
+  'pending': ('검수 중', Tone.orange),
+  'on_sale': ('판매 중', Tone.green),
+  'paused': ('판매 멈춤', Tone.mute),
+  'rejected': ('반려', Tone.red),
+  'suspended': ('판매 중지', Tone.red),
+};
+
+const docKind = {'education': '학력', 'employment': '재직 · 출강', 'award': '입상 · 출연', 'other': '기타'};
+const professorType = {'professor': '교수', 'adjunct': '겸임 · 초빙교수', 'lecturer': '강사'};
+const schoolRelation = {'alumni': '출신', 'teaching': '출강'};
+const reviewState = {
+  'pending': ('확인 중', Tone.orange),
+  'verified': ('확인됨', Tone.green),
+  'approved': ('공개 중', Tone.green),
+  'rejected': ('반려', Tone.red),
+};
+
+/// 수업하는 나이(v12) — 서버 teach_ages 값
+const teachAges = [('kid', '유치원 · 미취학'), ('ele', '초등학생'), ('teen', '중 · 고등학생'), ('adult', '성인')];
+
+/// 코멘트 보완 요청 사유(v12) — 서버 reasonCode
+const fixReasons = [
+  ('position', '코멘트 위치가 안 맞아요'),
+  ('answer', '질문 답이 빠졌어요'),
+  ('marking', '악보 표시가 잘 안 보여요'),
+  ('other', '기타 (직접 쓰기)'),
+];
+
+/// 자료 보완 요청(선생님 → 수강생) 빠른 사유
+const revisionPresets = [
+  '한 영상에 다른 곡이 함께 들어 있어요. 이번 곡만 담아 다시 올려 주세요.',
+  '소리가 잘 들리지 않아요. 다시 녹음해 올려 주세요.',
+  '악보가 잘 보이지 않아요. 선명한 악보를 올려 주세요.',
+  '연주가 중간에 끊겨 있어요. 처음부터 끝까지 담아 주세요.',
+];
+
+/// 정산 계좌 은행(금융결제원 코드) — 웹 pro.js와 같은 목록
+const banks = [
+  ('004', 'KB국민'), ('088', '신한'), ('020', '우리'), ('081', '하나'), ('011', 'NH농협'), ('003', 'IBK기업'),
+  ('090', '카카오뱅크'), ('092', '토스뱅크'), ('089', '케이뱅크'), ('023', 'SC제일'), ('027', '씨티'), ('002', '산업'),
+  ('007', '수협'), ('071', '우체국'), ('045', '새마을금고'), ('048', '신협'), ('012', '지역농축협'), ('031', 'iM뱅크(대구)'),
+  ('032', '부산'), ('039', '경남'), ('034', '광주'), ('037', '전북'), ('035', '제주'), ('050', '저축은행'), ('064', '산림조합'),
+];
+const businessTypes = [('INDIVIDUAL', '개인(사업자 없음)'), ('INDIVIDUAL_BUSINESS', '개인사업자'), ('CORPORATE', '법인사업자')];
+const sellerStatus = {
+  'APPROVAL_REQUIRED': ('본인인증 필요', Tone.red, '등록한 휴대폰으로 토스페이먼츠 본인인증 문자가 갔어요. 인증을 마쳐야 지급받을 수 있어요.'),
+  'PARTIALLY_APPROVED': ('지급 가능', Tone.green, '일주일에 1천만 원까지 지급받을 수 있어요.'),
+  'KYC_REQUIRED': ('추가 심사 필요', Tone.orange, '지급액이 커서 토스페이먼츠 추가 심사가 필요해요. 등록한 이메일의 안내를 확인해 주세요.'),
+  'APPROVED': ('지급 가능', Tone.green, ''),
+};
