@@ -33,8 +33,10 @@ export const api = {
   // 분야 · 선생님
   categories: () => client.get("/categories", pub),
   category: (id) => client.get(`/categories/${id}`, pub),
-  experts: (query) => client.get("/experts", { ...pub, query }),
+  // 찜한 선생님만(favorites=1)은 로그인 토큰을 같이 보낸다
+  experts: (query) => client.get("/experts", query?.favorites ? { query } : { ...pub, query }),
   expert: (id) => client.get(`/experts/${id}`, pub),
+  expertRegions: () => client.get("/experts/regions", pub),
   expertServices: (id) => client.get(`/experts/${id}/services`, pub),
   expertCredentials: (id) => client.get(`/experts/${id}/credentials`, pub),
   expertReviews: (id) => client.get(`/experts/${id}/reviews`, pub),
@@ -45,7 +47,7 @@ export const api = {
   notifyOpen: (categoryId, phone) => client.post(`/categories/${categoryId}/notify-open`, { phone }),
 
   // 주문(크리틱)
-  createOrder: (serviceId) => client.post("/orders", { serviceId }),
+  createOrder: (serviceId, audience) => client.post("/orders", audience ? { serviceId, audience } : { serviceId }),
   orders: (query) => client.get("/orders", { query }),
   order: (id) => client.get(`/orders/${id}`),
   cancelOrder: (id, reason) => client.post(`/orders/${id}/cancel`, reason ? { reason } : {}),
