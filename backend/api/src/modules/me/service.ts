@@ -95,6 +95,7 @@ export async function confirmAge(db: SqlExecutor, userId: string, input: { birth
 /**
  * 회원 탈퇴. 진행 중인 주문(수강생 · 선생님 모두)이 있으면 막는다. 이름 · 이메일을 지우고, 같은 카카오 · 네이버 계정으로
  * 다시 들어오면 새 회원으로 시작하도록 로그인 연결(firebase_uid)을 끊는다. 주문 · 결제 기록은 법정 보관을 위해 남긴다.
+ * 선생님은 받지 못한 정산금이 있어도 막는다. 올린 파일은 만료 처리(삭제는 예약 작업).
  */
 export async function withdraw(db: Db, userId: string, reason: string | undefined): Promise<{ firebaseUid: string }> {
   return db.transaction(async (tx) => {
@@ -108,12 +109,32 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
     if (open.rows.length) {
       throw new ApiError(409, 'user.has_open_orders', '진행 중인 주문이 있어요. 끝나거나 취소한 뒤에 탈퇴할 수 있어요.');
     }
+    // 선생님: 아직 받지 못한 정산금이 있으면(지급 예정 · 지급 대상 · 지급 중 · 실패 · 보류) 받은 뒤에
+    const unpaid = await tx.query(
+      `select 1 from settlements where expert_id = $1 and status in ('pending', 'payable', 'processing', 'failed', 'held') limit 1`,
+      [userId],
+    );
+    if (unpaid.rows.length) {
+      throw new ApiError(409, 'user.has_unpaid_settlements', '남은 정산금을 받은 뒤에 탈퇴할 수 있어요.');
+    }
     await tx.query(
       `update users set status = 'deleted', deleted_at = now(), email = null, display_name = null,
               firebase_uid = 'deleted:' || id::text where id = $1`,
       [userId],
     );
     await tx.query(`update expert_profiles set status = 'suspended' where user_id = $1 and status <> 'suspended'`, [userId]);
+    // 판매 중인 코멘트 노트는 판매 중지
+    await tx.query(`update comment_notes set status = 'paused' where expert_id = $1 and status in ('pending', 'on_sale')`, [userId]);
+    // 내가 올린 영상 · 악보 · 서류 · 프로필 파일은 지금 만료 — API 접근이 바로 막히고, 원본은 파일 작업(/jobs/files)이 지운다.
+    // 선생님이 남긴 음성 · 필기 피드백과 판매한 노트 쪽은 받은 수강생 것이라 원래 보관 기간을 따른다.
+    await tx.query(
+      `update media_files set expires_at = now(),
+              status = case when status = 'pending_upload' then 'expired' else status end
+        where owner_id = $1 and status in ('uploaded', 'pending_upload')
+          and purpose not in ('voice_feedback', 'feedback_page', 'note_page')
+          and (expires_at is null or expires_at > now())`,
+      [userId],
+    );
     await tx.query(`delete from favorites where user_id = $1`, [userId]);
     await tx.query(`delete from push_tokens where user_id = $1`, [userId]);
     await tx.query(

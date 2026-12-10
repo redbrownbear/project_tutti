@@ -124,6 +124,33 @@ describe('마이 페이지', () => {
     expect((await w.call('DELETE', '/me', 'w-admin', {})).status).toBe(409);
   });
 
+  it('탈퇴: 올린 파일은 바로 만료(접근 막힘), 원본은 파일 작업이 지운다', async () => {
+    const f = await w.upload('buyer1');
+    expect((await w.call('DELETE', '/me', 'buyer1', {})).status).toBe(200);
+    const row = (await w.db.query<any>('select status, (expires_at <= now()) as expired from media_files where id = $1', [f])).rows[0];
+    expect(row.expired).toBe(true);
+    const { runFileJobs } = await import('../src/modules/jobs/files.js');
+    const r = await runFileJobs(w.db as any, w.storage);
+    expect(r).toMatchObject({ expired: 1, deleted: 1 });
+    expect((await w.db.query<any>('select status from media_files where id = $1', [f])).rows[0].status).toBe('deleted');
+  });
+
+  it('탈퇴: 선생님은 받지 못한 정산금이 있으면 막힌다', async () => {
+    const id = await paidOrder();
+    // 끝난 주문 + 지급 전 정산 한 줄
+    await w.db.query(`update orders set status = 'completed' where id = $1`, [id]);
+    await w.db.query(
+      `insert into settlements (order_id, expert_id, gross_krw, fee_krw, net_krw, status, payable_at)
+       values ($1, $2, 30000, 10000, 20000, 'payable', now())`,
+      [id, w.expertId],
+    );
+    const res = await w.call('DELETE', '/me', 'w-expert', {});
+    expect(res.status).toBe(409);
+    expect((await w.json(res)).error.code).toBe('user.has_unpaid_settlements');
+    await w.db.query(`update settlements set status = 'paid', paid_at = now() where order_id = $1`, [id]);
+    expect((await w.call('DELETE', '/me', 'w-expert', {})).status).toBe(200);
+  });
+
   it('1:1 문의 → 관리자 답변 → 알림', async () => {
     const id = await paidOrder();
     expect((await w.call('POST', '/me/inquiries', 'buyer1', { category: 'order', title: '마감', body: '언제 와요?', orderId: id })).status).toBe(201);
