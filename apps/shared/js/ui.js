@@ -144,6 +144,8 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", ca
               ? html`<select class="inp" data-k="${f.key}">${f.options.map((o) => html`<option value="${o[0]}"${o[0] === f.value ? raw(" selected") : ""}>${o[1]}</option>`)}</select>`
               : f.type === "file"
                 ? html`<input class="inp" data-k="${f.key}" type="file" accept="${f.accept ?? ""}">`
+                : f.type === "checkbox"
+                  ? html`<span style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input data-k="${f.key}" type="checkbox"${f.value ? raw(" checked") : ""} style="margin-top:3px"><small class="note">${f.text ?? ""}</small></span>`
                 : html`<input class="inp" data-k="${f.key}" type="${f.type ?? "text"}" value="${f.value ?? ""}" placeholder="${f.placeholder ?? ""}">`}
         </label>`,
       )}
@@ -162,6 +164,14 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", ca
           const input = ov.querySelector(`[data-k="${f.key}"]`);
           if (f.type === "file") {
             values[f.key] = [...(input.files ?? [])];
+            continue;
+          }
+          if (f.type === "checkbox") {
+            if (f.required && !input.checked) {
+              ov.querySelector("[data-err]").textContent = `${f.label}에 체크해 주세요.`;
+              return;
+            }
+            values[f.key] = input.checked;
             continue;
           }
           const v = input.value.trim();

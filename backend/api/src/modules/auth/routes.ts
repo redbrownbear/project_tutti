@@ -25,8 +25,9 @@ export function registerAuthRoutes(app: App, deps: AppDeps) {
   app.get('/auth/me', async (c) => {
     const { id, uid, email, displayName, roles } = c.get('user');
     const a = (
-      await deps.db.query<{ created_at: string; birth_year: number | null; age_confirmed_at: string | null; guardian_consent_at: string | null }>(
-        'select created_at::text, birth_year, age_confirmed_at::text, guardian_consent_at::text from users where id = $1',
+      await deps.db.query<{ created_at: string; recent: boolean; birth_year: number | null; age_confirmed_at: string | null; guardian_consent_at: string | null }>(
+        `select created_at::text, (created_at > now() - interval '10 minutes') as recent, birth_year, age_confirmed_at::text,
+                guardian_consent_at::text from users where id = $1`,
         [id],
       )
     ).rows[0]!;
@@ -39,6 +40,8 @@ export function registerAuthRoutes(app: App, deps: AppDeps) {
       // 로그인 방법(google.com · custom 등) — 화면이 구글로 처음 들어온 회원에게 가입 안내를 띄울 때 쓴다
       signInProvider: c.get('token').signInProvider ?? null,
       createdAt: a.created_at,
+      // 방금(10분 안) 만든 계정 — 구글로 처음 들어온 회원에게 가입 안내 · 가입 정보를 묻는 데 쓴다
+      joinedJustNow: a.recent,
       // 가입 정보: 태어난 해 · 법정대리인 동의(만 14세 미만일 수 있을 때)
       birthYear: a.birth_year,
       ageConfirmedAt: a.age_confirmed_at,

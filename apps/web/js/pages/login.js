@@ -1,8 +1,9 @@
-// 로그인 — 카카오 · 네이버 간편로그인만(시안). 서버가 각 회사 토큰을 확인하고 Firebase 커스텀 토큰을 내준다.
-import { startSocialLogin } from "../login-flow.js";
-import { landingAfterLogin, logout, onSession, session, whenReady } from "../session.js";
-import { signInWithEmail } from "../shared/api/auth.js";
-import { busy, html } from "../shared/ui.js";
+// 로그인 — 카카오 · 네이버(서버가 회사 토큰 확인 → Firebase 커스텀 토큰) · 구글(Firebase가 바로 처리, 웹 v4 #22).
+import { api } from "../api.js";
+import { showJoinNotice, startSocialLogin } from "../login-flow.js";
+import { landingAfterLogin, logout, onSession, refreshMe, session, whenReady } from "../session.js";
+import { prepareGoogleSignIn, signInWithEmail, signInWithGoogle } from "../shared/api/auth.js";
+import { busy, html, toast } from "../shared/ui.js";
 import { go } from "../router.js";
 
 export async function loginPage(el, ctx) {
@@ -11,14 +12,38 @@ export async function loginPage(el, ctx) {
     <div class="fm"><div><div class="eyebrow">Sign in</div><h1>Lesson Link에 오신 것을<br>환영해요</h1>
       <button type="button" class="lg-kk" data-p="kakao" aria-label="카카오 로그인">카카오 로그인</button>
       <button type="button" class="lg-nv" data-p="naver" aria-label="네이버 로그인">네이버 로그인</button>
-      <p class="note" style="margin-top:20px">처음이면 가입, 이미 회원이면 로그인돼요. 따로 만들 아이디나 비밀번호는 없어요.</p>
+      <button type="button" class="b w" data-g aria-label="구글로 시작하기" style="margin-top:8px"><b>G</b>&nbsp; 구글로 시작하기</button>
+      <p class="note" style="margin-top:20px">학생 · 선생님 같은 입구예요. 처음이면 가입으로, 이미 가입했다면 바로 홈으로 가요. 따로 만들 아이디나 비밀번호는 없어요.</p>
+      <p class="note" style="margin-top:6px">만 14세 미만은 보호자 동의가 필요해요.</p>
       <p style="margin-top:22px"><a class="lnk" href="/">먼저 둘러볼게요</a></p></div></div></div>`);
   await whenReady();
   if (session.user) {
     go(landingAfterLogin(next));
     return;
   }
+  // Safari는 클릭과 팝업 사이에 기다림이 끼면 막으므로 SDK를 미리 받아 둔다
+  prepareGoogleSignIn().catch(() => {});
   el.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-g]");
+    if (g) {
+      busy(g, async () => {
+        try {
+          await signInWithGoogle();
+        } catch (err) {
+          if (err?.code === "auth/popup-closed-by-user" || err?.code === "auth/cancelled-popup-request") return;
+          throw new Error("구글로 로그인하지 못했어요. 잠시 후 다시 해 주세요.");
+        }
+        await new Promise((resolve) => {
+          if (session.user && session.me) return resolve();
+          const off = onSession((s) => s.user && s.me && (off(), resolve()));
+        });
+        await refreshMe();
+        const isNew = session.me?.joinedJustNow && !session.me?.ageConfirmedAt;
+        go(landingAfterLogin(next));
+        if (isNew) showJoinNotice({ provider: "google", rejoin: false }, { withdraw: () => api.withdraw("가입 직후 취소"), logout, toast }).catch((err) => toast(err?.message ?? "처리하지 못했어요"));
+      }).then(() => {});
+      return;
+    }
     const b = e.target.closest("[data-p]");
     if (!b) return;
     // 회사 로그인 화면으로 갔다가 /oauth/<회사>로 돌아온다(main.js가 finishSocialLogin으로 마무리)
@@ -40,7 +65,7 @@ export async function testLoginPage(el, ctx) {
         <button type="submit" class="b dk w" style="margin-top:18px">로그인</button>
       </form>
       <p class="note" style="margin-top:20px">심사 · 테스트용으로 발급된 계정만 들어갈 수 있어요.</p>
-      <p style="margin-top:22px"><a class="lnk" href="/login">카카오 · 네이버로 로그인</a></p></div></div></div>`);
+      <p style="margin-top:22px"><a class="lnk" href="/login">카카오 · 네이버 · 구글로 로그인</a></p></div></div></div>`);
   await whenReady();
   if (session.user) {
     // 이미 로그인돼 있으면 바로 넘기지 않고, 로그아웃하고 테스트 계정으로 다시 들어갈 수 있게 한다

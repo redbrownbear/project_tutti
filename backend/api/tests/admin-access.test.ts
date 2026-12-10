@@ -68,7 +68,7 @@ describe('관리자 접속: 회사 Google 계정만', () => {
   it('일반 회원도 Google로 로그인한다(웹 v4 #22). 회사 도메인이 아니면 관리자 API는 여전히 막힌다', async () => {
     const res = await app.request('/auth/me', { headers: { Authorization: 'Bearer google.com|g1|someone@gmail.com|1' } });
     expect(res.status).toBe(200);
-    expect((await res.json()).signInProvider).toBe('google.com');
+    expect(await res.json()).toMatchObject({ signInProvider: 'google.com', joinedJustNow: true });
     const n = await db.query<any>(`select count(*)::int n from users where firebase_uid = 'g1'`);
     expect(n.rows[0].n).toBe(1);
     // 역할을 줘도 회사 도메인 Google 계정이 아니면 관리자 API는 403

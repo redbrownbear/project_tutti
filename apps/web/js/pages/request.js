@@ -41,7 +41,7 @@ export async function requestPage(el, { params, query }) {
   el.querySelector("#go")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
       const hobby = query.a === "hobby" && data.expert.hobby?.priceByService?.[data.service.id] ? "hobby" : undefined;
-      const { order } = await api.createOrder(data.service.id, hobby);
+      const { order } = await api.createOrder(data.service.id, { audience: hobby });
       go(`/orders/${order.id}`);
     }),
   );
