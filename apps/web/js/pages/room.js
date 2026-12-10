@@ -196,6 +196,7 @@ async function enterRoom(box, o, lk, join, pure) {
         <div class="rv-tile me" id="local" data-c="me-toggle" title="끌어서 옮기기 · 눌러서 나란히 보기 / 작게"><p class="rv-wait" id="lwait">카메라가 꺼져 있어요</p><span class="rv-name">나</span></div>
       </div>
       <div class="rv-bar">
+        <span class="rv-time" id="tm"></span>
         <button type="button" class="b sm" data-c="mic">마이크 끄기</button><span class="rv-lvl me" id="mlvl" title="내 마이크 소리 크기"><b></b></span>
         <button type="button" class="b sm" data-c="cam">카메라 끄기</button>
         <label class="pure sm"><input type="checkbox" id="rpure" ${pure ? "checked" : ""}/> 원음 모드</label>
@@ -277,7 +278,7 @@ async function enterRoom(box, o, lk, join, pure) {
     })
     .on(lk.RoomEvent.Reconnecting, () => toast("연결이 끊겨 다시 잇는 중이에요"))
     .on(lk.RoomEvent.Disconnected, () => {
-      if (box.isConnected) drawLeft(box, o);
+      if (box.isConnected) drawLeft(box, o, room.__timeUp);
     })
     .on(lk.RoomEvent.AudioPlaybackStatusChanged, syncAudio);
   document.addEventListener("click", () => room.startAudio().then(syncAudio, syncAudio), { once: true });
@@ -298,7 +299,11 @@ async function enterRoom(box, o, lk, join, pure) {
   );
   refreshPeer();
   const stopMeters = startMeters(box, room);
-  room.on(lk.RoomEvent.Disconnected, stopMeters);
+  const stopTimer = startTimer(box, room, join.limit);
+  room.on(lk.RoomEvent.Disconnected, () => {
+    stopMeters();
+    stopTimer();
+  });
 
   const bar = box.querySelector(".rv");
   // 내 화면: 작게(왼쪽 아래) · 나란히 · 숨기기. 작은 창을 누르면 나란히, 나란히에서 누르면 다시 작게
@@ -559,11 +564,61 @@ function startMeters(box, room) {
   return () => clearInterval(t);
 }
 
-function drawLeft(box, o) {
+/**
+ * 시간제한: 남은 시간을 보여 주고, 끝나기 5분 · 1분 전에 알리고, 방이 닫히는 시각에 방을 나간다.
+ * limit = 서버가 준 { lessonEndsAt, closesAt }(입장 마감 정책값이 있으면 레슨 끝보다 그만큼 늦게 닫힌다).
+ */
+function startTimer(box, room, limit) {
+  const tm = box.querySelector("#tm");
+  if (!limit?.closesAt) return () => {};
+  const end = Date.parse(limit.lessonEndsAt);
+  const close = Date.parse(limit.closesAt);
+  const said = new Set();
+  const mmss = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const pad = (n) => String(n).padStart(2, "0");
+    return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+  };
+  const once = (key, text) => {
+    if (!said.has(key)) {
+      said.add(key);
+      toast(text);
+    }
+  };
+  const tick = () => {
+    const now = Date.now();
+    if (now < end) {
+      tm.textContent = `남은 시간 ${mmss(end - now)}`;
+      tm.classList.toggle("warn", end - now <= 5 * 60_000);
+      if (end - now <= 60_000) once("1m", "레슨이 1분 남았어요");
+      else if (end - now <= 5 * 60_000) once("5m", "레슨이 5분 남았어요");
+    } else if (now < close) {
+      tm.textContent = `레슨 시간 끝 · ${mmss(close - now)} 뒤 방이 닫혀요`;
+      tm.classList.add("warn");
+      once("end", "레슨 시간이 끝났어요. 마무리해 주세요");
+    } else {
+      clearInterval(t);
+      room.__timeUp = true;
+      exitFull(box.querySelector(".rv")).finally(() => room.disconnect());
+    }
+  };
+  const t = setInterval(tick, 1000);
+  tick();
+  return () => clearInterval(t);
+}
+
+function drawLeft(box, o, timeUp = false) {
   document.querySelectorAll("body > audio").forEach((m) => m.remove());
-  box.innerHTML = String(html`<div class="pn"><h3>레슨 방에서 나왔어요</h3><p class="sub">입장 시간 안에는 다시 들어갈 수 있어요.</p>
-    <p style="margin-top:16px;display:flex;gap:8px"><a class="b dk" href="/orders/${o.id}/room" data-re>다시 입장</a><a class="b" href="/orders/${o.id}">레슨 상세</a></p></div>`);
-  box.querySelector("[data-re]").addEventListener("click", (e) => {
+  box.innerHTML = String(
+    timeUp
+      ? html`<div class="pn"><h3>레슨 시간이 끝나 방이 닫혔어요</h3><p class="sub">수고하셨어요.</p>
+          <p style="margin-top:16px;display:flex;gap:8px"><a class="b dk" href="/orders/${o.id}">레슨 상세</a></p></div>`
+      : html`<div class="pn"><h3>레슨 방에서 나왔어요</h3><p class="sub">레슨 시간 안에는 다시 들어갈 수 있어요.</p>
+          <p style="margin-top:16px;display:flex;gap:8px"><a class="b dk" href="/orders/${o.id}/room" data-re>다시 입장</a><a class="b" href="/orders/${o.id}">레슨 상세</a></p></div>`,
+  );
+  box.querySelector("[data-re]")?.addEventListener("click", (e) => {
     e.preventDefault();
     drawLobby(box, o);
   });

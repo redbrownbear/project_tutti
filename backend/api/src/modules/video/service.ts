@@ -26,7 +26,13 @@ export async function lessonRoomWindow(db: SqlExecutor, startsAt: string, durati
   };
 }
 
-export type RoomJoin = { url: string; token: string; room: string; identity: string; window: RoomWindow };
+/**
+ * 방 안의 시간제한. lessonEndsAt = 레슨이 끝나는 시각(남은 시간 안내 기준),
+ * closesAt = 방이 닫히는 시각(입장 마감 정책값이 있으면 그만큼 더, 없으면 레슨 끝). 이 시각에 화면이 방을 나간다.
+ */
+export type RoomLimit = { lessonEndsAt: string; closesAt: string };
+
+export type RoomJoin = { url: string; token: string; room: string; identity: string; window: RoomWindow; limit: RoomLimit };
 
 /**
  * 화상 레슨 입장 토큰. 그 주문의 수강생과 선생님만, 온라인 레슨이 결제 완료(scheduled)이고 입장 시간 안일 때만.
@@ -41,10 +47,11 @@ export async function joinLessonRoom(db: SqlExecutor, cfg: LiveKitConfig | undef
       mode: string;
       starts_at: string;
       duration_min: number;
+      room_started_at: string | null;
       buyer_name: string | null;
       expert_name: string | null;
     }>(
-      `select o.buyer_id, o.expert_id, o.status, b.mode, b.starts_at::text, b.duration_min,
+      `select o.buyer_id, o.expert_id, o.status, b.mode, b.starts_at::text, b.duration_min, b.room_started_at::text,
               bu.display_name as buyer_name, eu.display_name as expert_name
          from orders o
          join lesson_bookings b on b.order_id = o.id
@@ -71,14 +78,42 @@ export async function joinLessonRoom(db: SqlExecutor, cfg: LiveKitConfig | undef
   const isExpert = r.expert_id === userId;
   const name = (isExpert ? r.expert_name : r.buyer_name) ?? (isExpert ? '선생님' : '수강생');
   const room = `lesson-${orderId}`;
-  // 토큰은 입장 시간이 끝날 때까지(없으면 레슨 길이 + 1시간), 최소 10분
-  const end = window.closesAt && !window.testMode ? Date.parse(window.closesAt) : Date.parse(r.starts_at) + (r.duration_min + 60) * 60_000;
-  const ttlSec = Math.max(600, Math.ceil((end - now) / 1000));
+  const limit = await roomLimit(db, orderId, r, window, now);
+  if (now > Date.parse(limit.closesAt)) throw new ApiError(409, 'lesson.room_closed', '레슨 시간이 끝났어요.');
+  // 토큰은 방이 닫힐 때까지, 최소 10분(막 닫히기 직전 입장도 연결은 되게)
+  const ttlSec = Math.max(600, Math.ceil((Date.parse(limit.closesAt) - now) / 1000));
   return {
+    limit,
     url: cfg.url,
     token: createLiveKitToken(cfg, { room, identity: userId, name, ttlSec }, now),
     room,
     identity: userId,
     window,
   };
+}
+
+/**
+ * 시간제한 계산. 정식: 예약 시각 + 레슨 길이에 끝나고, 입장 마감 정책값(lesson_room_close_after_min)이 있으면 그만큼 뒤에 닫힌다.
+ * 테스트 모드: 처음 들어간 시각부터 레슨 길이만큼(방이 닫힌 뒤 다시 들어가면 다시 센다).
+ */
+async function roomLimit(
+  db: SqlExecutor,
+  orderId: string,
+  r: { starts_at: string; duration_min: number; room_started_at: string | null },
+  window: RoomWindow,
+  now: number,
+): Promise<RoomLimit> {
+  const after = await getSetting<number>(db, 'lesson_room_close_after_min');
+  const grace = (typeof after === 'number' ? after : 0) * 60_000;
+  const len = r.duration_min * 60_000;
+  let start = Date.parse(r.starts_at);
+  if (window.testMode) {
+    const prev = r.room_started_at ? Date.parse(r.room_started_at) : null;
+    if (prev !== null && now <= prev + len + grace) start = prev;
+    else {
+      start = now;
+      await db.query(`update lesson_bookings set room_started_at = $2 where order_id = $1`, [orderId, new Date(now).toISOString()]);
+    }
+  }
+  return { lessonEndsAt: new Date(start + len).toISOString(), closesAt: new Date(start + len + grace).toISOString() };
 }

@@ -460,9 +460,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
   .rv.rot .rv-q { display: none; }
 }
 
-/* 화상 레슨: 소리 크기 · 소리 켜기 */
+/* 화상 레슨: 소리 크기 · 남은 시간 · 소리 켜기 */
 .rv-lvl { display: inline-block; width: 34px; height: 6px; background: #ffffff33; vertical-align: middle; margin-left: 6px; position: relative; overflow: hidden; }
 .rv-lvl.me { background: var(--line); margin-left: -2px; }
 .rv-lvl b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #5fb36a; transition: width .12s linear; }
+.rv-time { font-size: 12.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.rv-time.warn { color: #c0392b; font-weight: 600; }
+.rv:fullscreen .rv-time, .rv.full .rv-time { color: #d8cfbd; }
+.rv:fullscreen .rv-time.warn, .rv.full .rv-time.warn { color: #ff8a7a; }
 .rv-audio { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); z-index: 3; background: #f8f3e6; color: #14120f; border-color: #f8f3e6; }
 .rv-audio[hidden] { display: none; }
