@@ -4,6 +4,7 @@ import { applyMigrations, loadMigrations } from './lib/db/migrate.js';
 import { createPool } from './lib/db/pool.js';
 import { createCustomTokenIssuer, createFcmSender, createFirebaseVerifier } from './lib/firebase.js';
 import { createGcsStorage } from './lib/storage.js';
+import { createMediaWorkerKick } from './lib/mediaWorker.js';
 import { createTossClient } from './modules/payments/toss.js';
 import { createTossPayoutClient } from './modules/payouts/toss.js';
 
@@ -68,6 +69,8 @@ const app = createApp({
   // 웹 푸시를 눌렀을 때 열 주소의 앞부분
   push: createFcmSender(projectId, env('WEB_BASE_URL') ?? 'https://lesson-link.co/'),
   jobsToken: env('JOBS_TOKEN'),
+  // 얼굴 모자이크 처리기(Cloud Run Job). 비어 있으면 예약 실행만 기다린다
+  mediaWorker: env('MEDIA_WORKER_JOB') ? createMediaWorkerKick(env('MEDIA_WORKER_JOB')!) : undefined,
   // 관리자는 회사 Google 계정(@marketmile.net)으로만. 바꾸려면 ADMIN_EMAIL_DOMAINS(쉼표 구분)
   adminAccess: {
     emailDomains: list(env('ADMIN_EMAIL_DOMAINS') ?? 'marketmile.net'),

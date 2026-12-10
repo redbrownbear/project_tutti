@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
-import { completeUpload, mediaAccess, presignUpload, UPLOAD_PURPOSES } from './service.js';
+import { completeUpload, listPendingSubmissionMedia, mediaAccess, ownMediaStatus, presignUpload, UPLOAD_PURPOSES } from './service.js';
 
 // 크기 상한은 정책(app_settings)이 정하고, 여기 값은 말이 안 되는 입력만 막는 안전선(10GB)
 const presignBody = z
@@ -11,6 +11,8 @@ const presignBody = z
     fileName: z.string().trim().min(1).max(200),
     mimeType: z.string().trim().min(3).max(100),
     sizeBytes: z.number().int().min(1).max(10 * 1024 ** 3),
+    durationMs: z.number().int().min(0).max(24 * 3600 * 1000).optional(),
+    faceBlur: z.boolean().optional(),
   })
   .strict();
 
@@ -35,7 +37,18 @@ export function registerUploadRoutes(app: App, deps: AppDeps) {
 
   app.post('/uploads/complete', async (c) => {
     const input = await readBody(c, completeBody);
-    return c.json({ media: await completeUpload(deps.db, deps.storage, c.get('user').id, input) });
+    const media = await completeUpload(deps.db, deps.storage, c.get('user').id, input);
+    // 얼굴 모자이크는 처리기(Cloud Run Job)를 바로 깨운다. 실패해도 예약 실행이 다시 가져간다
+    if (media.status === 'processing') await deps.mediaWorker?.kick().catch((err) => console.error('media worker kick failed', err));
+    return c.json({ media });
+  });
+
+  // 얼굴 모자이크 처리 중인(또는 끝난) 아직 내지 않은 내 영상
+  app.get('/uploads/pending', async (c) => c.json({ items: await listPendingSubmissionMedia(deps.db, c.get('user').id) }));
+
+  app.get('/uploads/:id', async (c) => {
+    const id = idParam(c, '파일이 없어요.');
+    return c.json(await ownMediaStatus(deps.db, c.get('user').id, id));
   });
 
   app.get('/media/:id/access', async (c) => {

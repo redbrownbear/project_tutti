@@ -91,9 +91,15 @@ describe('0001_init schema', () => {
       { key: 'feedback_rating', value: { max: 10, step: 0.5 } },
       { key: 'file_retention_days', value: 7 },
       { key: 'lesson_room_test_mode', value: true },
+      // 2026-12-10 결정: 영상 · 녹음 90분, 영상 3GB(0021)
+      { key: 'media_max_duration_sec', value: 5400 },
       { key: 'order_auto_confirm_days', value: 7 },
       { key: 'order_feedback_deadline_hours', value: 120 },
       { key: 'settlement_payout_day', value: 10 },
+      {
+        key: 'upload_limits',
+        value: { video: { maxBytes: 3221225472, mimeTypes: ['video/mp4', 'video/quicktime', 'video/webm'], extensions: ['mp4', 'mov', 'webm'] } },
+      },
     ]);
     const fee = await db.query<any>('select product_type, rate_bp, fixed_krw::int as fixed from fee_policies order by product_type');
     expect(fee.rows).toEqual([

@@ -39,6 +39,8 @@ export type AppDeps = {
   push?: PushSender | undefined;
   /** LiveKit Cloud(화상 레슨). 없으면(키를 넣기 전) 입장 API는 503 '준비 중' */
   liveKit?: LiveKitConfig | undefined;
+  /** 영상 처리기(얼굴 모자이크 Cloud Run Job) 깨우기. 없으면 예약 실행만 기다린다 */
+  mediaWorker?: { kick(): Promise<void> } | undefined;
   /** 예약 작업(/jobs/*) 호출 토큰. 없으면 예약 작업 API는 503 */
   jobsToken?: string | undefined;
   /**

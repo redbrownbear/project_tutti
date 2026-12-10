@@ -3,7 +3,7 @@
 FROM node:22-slim AS build
 WORKDIR /app/backend/api
 COPY backend/api/package.json backend/api/package-lock.json ./
-RUN npm ci
+RUN npm ci --omit=optional
 COPY backend/api/tsconfig.json backend/api/tsconfig.build.json ./
 COPY backend/api/src ./src
 RUN npm run build && npm prune --omit=dev

@@ -33,6 +33,8 @@ export type MediaFile = {
   height: number | null;
   uploadedAt: string | null;
   expiresAt: string | null;
+  /** 얼굴 모자이크를 골랐는지. 처리 중이면 status가 processing, 실패하면 process_failed */
+  faceBlur: boolean;
 };
 
 type MediaRow = {
@@ -49,10 +51,15 @@ type MediaRow = {
   height: number | null;
   uploaded_at: string | null;
   expires_at: string | null;
+  face_blur: boolean;
 };
 
 const MEDIA_COLUMNS = `id, owner_id, purpose, storage_path, file_type, mime_type, file_size::text, status,
-  duration_ms, width, height, uploaded_at::text, expires_at::text`;
+  duration_ms, width, height, uploaded_at::text, expires_at::text, face_blur`;
+
+// 다른 표와 이을 때(별칭 m)
+const M_COLUMNS = `m.id, m.owner_id, m.purpose, m.storage_path, m.file_type, m.mime_type, m.file_size::text, m.status,
+  m.duration_ms, m.width, m.height, m.uploaded_at::text, m.expires_at::text, m.face_blur`;
 
 export function toMedia(r: MediaRow): MediaFile {
   return {
@@ -67,6 +74,7 @@ export function toMedia(r: MediaRow): MediaFile {
     height: r.height,
     uploadedAt: r.uploaded_at,
     expiresAt: r.expires_at,
+    faceBlur: r.face_blur,
   };
 }
 
@@ -101,7 +109,7 @@ function classify(
   throw new ApiError(400, 'upload.unsupported_type', '올릴 수 없는 파일 형식이에요.');
 }
 
-async function retentionDays(db: SqlExecutor, purpose: string): Promise<number | null> {
+export async function retentionDays(db: SqlExecutor, purpose: string): Promise<number | null> {
   // 제출 파일은 기획서 5장의 보관 일수, 음성 피드백 보관 기간은 미정(19장 5번) — 정해지기 전에는 만료하지 않는다
   // 필기 피드백 이미지 보관 기간도 미정(시안: 확정 뒤 1년) — 정해지기 전에는 만료하지 않는다
   const key =
@@ -118,11 +126,29 @@ async function retentionDays(db: SqlExecutor, purpose: string): Promise<number |
   return typeof days === 'number' && days > 0 ? days : null;
 }
 
+/** 영상 · 녹음 길이 상한(app_settings `media_max_duration_sec`, 2026-12-10 결정 90분). 설정이 없으면 확인하지 않는다. */
+async function checkDuration(db: SqlExecutor, fileType: FileType, durationMs: number | undefined) {
+  if (durationMs === undefined || (fileType !== 'video' && fileType !== 'audio')) return;
+  const maxSec = await getSetting<number>(db, 'media_max_duration_sec');
+  if (typeof maxSec === 'number' && maxSec > 0 && durationMs > maxSec * 1000) {
+    throw new ApiError(400, 'upload.too_long', `${Math.floor(maxSec / 60)}분이 넘는 파일은 올릴 수 없어요.`);
+  }
+}
+
 export async function presignUpload(
   db: SqlExecutor,
   storage: FileStorage | undefined,
   ownerId: string,
-  input: { purpose: UploadPurpose; fileName: string; mimeType: string; sizeBytes: number },
+  input: {
+    purpose: UploadPurpose;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    /** 클라이언트가 읽은 길이. 있으면 올리기 전에 길이 상한을 먼저 확인한다 */
+    durationMs?: number | undefined;
+    /** 얼굴 모자이크(제출용 영상만). 올리기가 끝나면 서버가 처리한 뒤에 쓸 수 있다 */
+    faceBlur?: boolean | undefined;
+  },
 ) {
   const store = requireStorage(storage);
   const limits = await getSetting<UploadLimits>(db, 'upload_limits');
@@ -132,6 +158,11 @@ export async function presignUpload(
   const { fileType, limit } = classify(limits, input.purpose, input.mimeType, ext);
   if (input.sizeBytes > limit.maxBytes) {
     throw new ApiError(400, 'upload.too_large', `파일이 너무 커요(최대 ${Math.floor(limit.maxBytes / 1024 / 1024)}MB).`);
+  }
+  await checkDuration(db, fileType, input.durationMs);
+  const faceBlur = input.faceBlur === true;
+  if (faceBlur && (fileType !== 'video' || input.purpose !== 'submission')) {
+    throw new ApiError(400, 'upload.face_blur_unsupported', '얼굴 모자이크는 제출하는 영상에만 쓸 수 있어요.');
   }
   const pending = (
     await db.query<{ n: number }>(
@@ -148,9 +179,9 @@ export async function presignUpload(
   const storagePath = `uploads/${ownerId}/${id}.${ext}`;
   const mimeType = input.mimeType.toLowerCase();
   await db.query(
-    `insert into media_files (id, owner_id, purpose, storage_path, file_type, mime_type, file_size)
-     values ($1, $2, $3, $4, $5, $6, $7)`,
-    [id, ownerId, input.purpose, storagePath, fileType, mimeType, input.sizeBytes],
+    `insert into media_files (id, owner_id, purpose, storage_path, file_type, mime_type, file_size, face_blur)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [id, ownerId, input.purpose, storagePath, fileType, mimeType, input.sizeBytes, faceBlur],
   );
   const { url, headers } = await store.createUploadUrl(storagePath, {
     contentType: mimeType,
@@ -180,7 +211,7 @@ export async function completeUpload(
   ).rows[0];
   if (!row) throw new ApiError(404, 'not_found', '파일이 없어요.');
   if (row.status !== 'pending_upload') {
-    if (row.status === 'uploaded') return toMedia(row);
+    if (row.status === 'uploaded' || row.status === 'processing') return toMedia(row);
     throw new ApiError(409, 'upload.invalid_state', '이미 처리된 파일이에요.');
   }
 
@@ -194,6 +225,32 @@ export async function completeUpload(
     await store.delete(row.storage_path);
     await db.query(`update media_files set status = 'deleted', deleted_at = now() where id = $1`, [row.id]);
     throw new ApiError(400, 'upload.invalid_file', '올린 파일이 신청한 형식 · 크기와 달라요. 다시 올려 주세요.');
+  }
+
+  try {
+    await checkDuration(db, row.file_type, input.durationMs);
+  } catch (err) {
+    await store.delete(row.storage_path);
+    await db.query(`update media_files set status = 'deleted', deleted_at = now() where id = $1`, [row.id]);
+    throw err;
+  }
+
+  if (row.face_blur) {
+    // 원본은 처리기만 읽는다. 처리가 끝나면 모자이크한 파일로 바뀌고 그때부터 보관 기간을 센다
+    const processing = (
+      await db.query<MediaRow>(
+        `update media_files
+            set status = 'processing', file_size = $2, duration_ms = $3, width = $4, height = $5
+          where id = $1
+         returning ${MEDIA_COLUMNS}`,
+        [row.id, object.size, input.durationMs ?? null, input.width ?? null, input.height ?? null],
+      )
+    ).rows[0]!;
+    await db.query(
+      `insert into media_jobs (media_id, kind) values ($1, 'face_blur') on conflict (media_id, kind) do nothing`,
+      [row.id],
+    );
+    return toMedia(processing);
   }
 
   const days = await retentionDays(db, row.purpose);
@@ -244,9 +301,40 @@ export async function mediaAccess(db: SqlExecutor, storage: FileStorage | undefi
   ).rows[0];
   if (!row || !row.allowed) throw new ApiError(404, 'not_found', '파일이 없어요.');
   if (row.status === 'pending_upload') throw new ApiError(409, 'upload.invalid_state', '아직 올리는 중인 파일이에요.');
+  if (row.status === 'processing') throw new ApiError(409, 'media.processing', '얼굴을 가리는 중이에요. 끝나면 볼 수 있어요.');
+  if (row.status === 'process_failed') throw new ApiError(409, 'media.process_failed', '얼굴 가리기에 실패한 파일이에요.');
   if (row.status !== 'uploaded' || row.expired) {
     throw new ApiError(410, 'media.expired', '보관 기간이 지나 더는 볼 수 없는 파일이에요.');
   }
   const url = await store.createDownloadUrl(row.storage_path, { expiresInSec: DOWNLOAD_URL_TTL_SEC });
   return { media: toMedia(row), url, expiresInSec: DOWNLOAD_URL_TTL_SEC };
+}
+
+/** 올린 사람이 자기 파일 상태(처리 중 · 진행률)를 본다. 얼굴 모자이크가 끝났는지 확인할 때 쓴다. */
+export async function ownMediaStatus(db: SqlExecutor, ownerId: string, mediaId: string) {
+  const row = (
+    await db.query<MediaRow & { progress: number | null; job_error: string | null }>(
+      `select ${M_COLUMNS}, j.progress, j.last_error as job_error
+         from media_files m left join media_jobs j on j.media_id = m.id and j.kind = 'face_blur'
+        where m.id = $1 and m.owner_id = $2`,
+      [mediaId, ownerId],
+    )
+  ).rows[0];
+  if (!row) throw new ApiError(404, 'not_found', '파일이 없어요.');
+  return { media: toMedia(row), progress: row.status === 'processing' ? (row.progress ?? 0) : null };
+}
+
+/** 아직 어디에도 내지 않은 내 제출용 영상(얼굴 모자이크 처리 중이거나 끝난 것). 제출 화면을 다시 열었을 때 이어 쓴다. */
+export async function listPendingSubmissionMedia(db: SqlExecutor, ownerId: string) {
+  const { rows } = await db.query<MediaRow & { progress: number | null }>(
+    `select ${M_COLUMNS}, j.progress
+       from media_files m left join media_jobs j on j.media_id = m.id and j.kind = 'face_blur'
+      where m.owner_id = $1 and m.purpose = 'submission' and m.face_blur
+        and m.status in ('processing', 'process_failed', 'uploaded')
+        and m.created_at > now() - interval '7 days'
+        and not exists (select 1 from submissions s where s.media_file_id = m.id)
+      order by m.created_at desc limit 10`,
+    [ownerId],
+  );
+  return rows.map((r) => ({ media: toMedia(r), progress: r.status === 'processing' ? (r.progress ?? 0) : null }));
 }

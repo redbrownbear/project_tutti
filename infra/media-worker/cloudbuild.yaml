@@ -1,0 +1,6 @@
+# 얼굴 모자이크 처리기 이미지 빌드. 저장소 루트에서:
+#   gcloud builds submit --config infra/media-worker/cloudbuild.yaml --substitutions=_IMAGE=asia-northeast3-docker.pkg.dev/PROJECT/REPO/media-worker .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ['build', '-f', 'Dockerfile.worker', '-t', '${_IMAGE}', '.']
+images: ['${_IMAGE}']

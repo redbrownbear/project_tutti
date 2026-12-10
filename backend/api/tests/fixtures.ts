@@ -35,10 +35,15 @@ export async function makeWorld(opts: { limits?: boolean; payments?: PaymentDeps
   const db: PGlite = await freshDb();
   const storage = createMemoryStorage();
   const app = createApp({ verifyIdToken: fakeVerify, db, storage, payments: opts.payments, payouts: opts.payouts, jobsToken: opts.jobsToken, push: opts.push, liveKit: opts.liveKit });
+  // 마이그레이션이 영상 상한(0021)을 넣어 두므로 테스트 값으로 덮어쓴다
   if (opts.limits !== false) {
-    await db.query(`insert into app_settings (key, value) values ('upload_limits', $1)`, [
-      JSON.stringify(TEST_UPLOAD_LIMITS),
-    ]);
+    await db.query(
+      `insert into app_settings (key, value) values ('upload_limits', $1)
+       on conflict (key) do update set value = excluded.value`,
+      [JSON.stringify(TEST_UPLOAD_LIMITS)],
+    );
+  } else {
+    await db.query(`delete from app_settings where key = 'upload_limits'`);
   }
 
   async function call(method: string, path: string, uid?: string, body?: unknown, extra: Record<string, string> = {}) {
