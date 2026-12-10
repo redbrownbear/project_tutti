@@ -19,13 +19,14 @@ type ScheduleRow = {
   title: string;
   starts_on: string;
   ends_on: string | null;
+  apply_ends_on: string | null;
   place: string | null;
   url: string | null;
   note: string | null;
   is_active: boolean;
 };
 const SCHEDULE_SELECT = `select s.id, s.category_id, c.name as category_name, s.kind, s.title, s.starts_on::text, s.ends_on::text,
-       s.place, s.url, s.note, s.is_active
+       s.apply_ends_on::text, s.place, s.url, s.note, s.is_active
   from schedules s left join categories c on c.id = s.category_id`;
 const toSchedule = (r: ScheduleRow) => ({
   id: r.id,
@@ -35,6 +36,7 @@ const toSchedule = (r: ScheduleRow) => ({
   title: r.title,
   startsOn: r.starts_on,
   endsOn: r.ends_on,
+  applyEndsOn: r.apply_ends_on,
   place: r.place,
   url: r.url,
   note: r.note,
@@ -49,6 +51,7 @@ const scheduleBody = z
     title: z.string().trim().min(1).max(200),
     startsOn: z.string().regex(DATE),
     endsOn: z.string().regex(DATE).nullable().optional(),
+    applyEndsOn: z.string().regex(DATE).nullable().optional(),
     place: z.string().trim().max(200).nullable().optional(),
     url: z.string().trim().max(500).regex(/^https?:\/\//).nullable().optional(),
     note: z.string().trim().max(1000).nullable().optional(),
@@ -237,9 +240,9 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     const b = await readBody(c, scheduleBody);
     const row = (
       await deps.db.query<{ id: string }>(
-        `insert into schedules (category_id, kind, title, starts_on, ends_on, place, url, note, is_active, created_by)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
-        [b.categoryId ?? null, b.kind, b.title, b.startsOn, b.endsOn ?? null, b.place ?? null, b.url ?? null, b.note ?? null, b.isActive ?? true, c.get('user').id],
+        `insert into schedules (category_id, kind, title, starts_on, ends_on, apply_ends_on, place, url, note, is_active, created_by)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
+        [b.categoryId ?? null, b.kind, b.title, b.startsOn, b.endsOn ?? null, b.applyEndsOn ?? null, b.place ?? null, b.url ?? null, b.note ?? null, b.isActive ?? true, c.get('user').id],
       )
     ).rows[0]!;
     return c.json({ id: row.id }, 201);
@@ -253,6 +256,7 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
       ['title', 'title'],
       ['startsOn', 'starts_on'],
       ['endsOn', 'ends_on'],
+      ['applyEndsOn', 'apply_ends_on'],
       ['place', 'place'],
       ['url', 'url'],
       ['note', 'note'],

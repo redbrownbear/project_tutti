@@ -5,6 +5,7 @@ import { requireAdmin, requireUser } from '../auth/middleware.js';
 import { registerAdminCredentialRoutes } from '../experts/credentialRoutes.js';
 import { registerAdminNoteRoutes } from '../notes/routes.js';
 import { registerAdminOpsRoutes } from '../ops/routes.js';
+import { registerAdminCompetitionRoutes } from '../competitions/routes.js';
 import { registerAdminSettingRoutes } from '../settings/admin.js';
 import { registerAdminSettlementRoutes } from '../settlements/routes.js';
 import { registerAdminPayoutRoutes } from '../payouts/routes.js';
@@ -57,6 +58,7 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
   registerAdminUserRoutes(app, deps);
   registerAdminCredentialRoutes(app, deps);
   registerAdminOpsRoutes(app, deps);
+  registerAdminCompetitionRoutes(app, deps);
   registerAdminOrderRoutes(app, deps);
   registerAdminSupportRoutes(app, deps);
   registerAdminSettlementRoutes(app, deps);

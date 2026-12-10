@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail } from '../../lib/http.js';
 import { dispatchPush } from '../push/service.js';
+import { collectCompetitions } from '../competitions/collect.js';
 import { runFileJobs } from './files.js';
 import { runOrderJobs } from './service.js';
 
@@ -11,6 +12,7 @@ import { runOrderJobs } from './service.js';
  *  - /jobs/orders: 몇 분마다(마감 환불 · 자동 확정 · 환불 재시도 · 정산 · 레슨 요청 만료)
  *  - /jobs/push:   1분마다(알림 푸시 발송)
  *  - /jobs/files:  하루 몇 번(파일 만료 · 원본 삭제)
+ *  - /jobs/competitions: 하루 한 번(콩쿠르 공식 페이지 → 일정 후보)
  */
 export function registerJobRoutes(app: App, deps: AppDeps) {
   app.use('/jobs/*', async (c, next) => {
@@ -34,4 +36,6 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
     if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
     return c.json(await runFileJobs(deps.db, deps.storage));
   });
+
+  app.post('/jobs/competitions', async (c) => c.json(await collectCompetitions(deps.db, deps.fetchPage, { force: c.req.query('force') === '1' })));
 }
