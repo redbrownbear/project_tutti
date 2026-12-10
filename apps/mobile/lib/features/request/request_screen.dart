@@ -1,96 +1,81 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/routes.dart';
 import '../../app/theme.dart';
 import '../../core/api/api.dart';
-import '../../core/api/api_client.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/util/labels.dart';
+import '../pay/pay_screens.dart';
 
-/// 연주 코멘트 신청(시안 s-request) — 연주 영상/녹음 + 악보 + 질문 → 주문 만들기 → 결제.
-/// 파일은 결제 후 주문에 제출한다(서버 순서: 주문 → 결제 → 자료 대기 → 제출).
-class RequestScreen extends StatefulWidget {
-  const RequestScreen({super.key});
+/// 연주 코멘트 신청 — 상품 확인 → 주문 만들기(결제 대기) → 결제 → 자료 올리기.
+/// 서버 흐름: 주문(pending_payment) → 결제 확인(paid → waiting_submission) → 자료 제출(submitted).
+class RequestScreen extends StatelessWidget {
+  const RequestScreen({super.key, required this.expert, required this.service, this.repeatOfOrderId, this.pieceTitle});
 
-  @override
-  State<RequestScreen> createState() => _RequestScreenState();
-}
+  final Json expert;
+  final Json service;
 
-class _RequestScreenState extends State<RequestScreen> {
-  final _question = TextEditingController();
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _question.dispose();
-    super.dispose();
-  }
+  /// 같은 곡 다시 신청(v12) — 할인 여부와 금액은 서버가 정한다
+  final String? repeatOfOrderId;
+  final String? pieceTitle;
 
   @override
   Widget build(BuildContext context) {
-    final args = ModalRoute.of(context)!.settings.arguments as Map;
-    final expert = args['expert'] as Json;
-    final service = args['service'] as Json;
-    final price = service['priceKrw'] as num? ?? 0;
+    final name = (expert['displayName'] as String?) ?? '선생님';
+    final s = service;
     return Scaffold(
-      appBar: AppBar(title: const Text('연주 코멘트 신청')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 28), children: [
-        const Headline('연주 영상과 악보를\n올려 주세요',
-            lead: '실시간 수업이 아니에요. 선생님이 연주를 끝까지 보고 악보에 직접 써 드려요. 영상이 없으면 녹음만 올려도 돼요.'),
-        SoftBox(child: Text('${expert['displayName'] ?? ''} 선생님 · ${service['title']}')),
-        const SectionTitle('1. 연주 영상 또는 녹음'),
-        const SoftBox(
-          color: Palette.paper,
-          child: Text('· 소리가 깨끗하게 (전문 마이크 녹음 추천)\n· 팔 · 어깨 · 다리까지 다 보이게\n· 녹음만 올리면 소리 위주로만 볼 수 있어요'),
-        ),
-        _slot('🎬', '영상 · 녹음 고르기'),
-        const SectionTitle('2. 악보'),
-        _slot('📄', 'PDF나 사진 고르기'),
-        const SectionTitle('3. 선생님께 질문', trailing: '선택'),
-        TextField(
-          controller: _question,
-          maxLines: 3,
-          maxLength: 1000,
-          decoration: const InputDecoration(hintText: '어느 마디 · 어떤 부분이 궁금한지 구체적으로 적어 주세요'),
-        ),
-        SoftBox(
-          child: Column(children: [
-            _row('연주 코멘트 · 곡당', won(price)),
-            _row('도착', '5일 안에 · 늦으면 전액 환불'),
-          ]),
-        ),
-        const SizedBox(height: 18),
-        FilledButton(
-          onPressed: _busy ? null : () => _order(service),
-          child: Text('${won(price)} 결제하고 신청하기'),
-        ),
-        const Padding(
-          padding: EdgeInsets.only(top: 10),
-          child: Text('결제가 끝나면 주문 화면에서 영상과 악보를 올려요.', style: TextStyle(fontSize: 12, color: Palette.mute)),
-        ),
+      appBar: AppBar(title: Text(repeatOfOrderId == null ? '연주 코멘트 신청' : '같은 곡 다시 신청')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(22, 8, 22, 40), children: [
+        Row(children: [
+          Avatar(name: name, url: expert['photoUrl'] as String?, size: 48, radius: Radii.card),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$name 선생님', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Text('${s['title']} · ${(s['category'] as Map?)?['name'] ?? ''}', style: const TextStyle(fontSize: 12.5, color: Palette.mute)),
+            ]),
+          ),
+        ]),
+        const SectionHeader('이렇게 찍어 주세요'),
+        const _Guide(['악기와 손, 얼굴이 함께 보이게 가로로 찍어요', '한 영상에는 한 곡만 담아 주세요. 다른 곡이 섞이면 선생님이 다시 올려 달라고 할 수 있어요.', '소리가 잘 들리게 조용한 곳에서 찍어요']),
+        const SectionHeader('진행 순서'),
+        const _Guide(['주문하고 결제해요', '연주 영상(또는 녹음, 유튜브 링크) · 악보를 올려요', '선생님이 작성을 마치면 알림이 가요', '받은 코멘트를 보고 확정해요']),
+        if (pieceTitle != null) SoftBox(color: Palette.orangeTint, child: Text('같은 곡 다시 신청 · $pieceTitle\n할인이 있으면 결제 금액에 반영돼요.')),
+        const SectionHeader('결제 금액'),
+        KeyValues([
+          ('상품', '${s['title']}'),
+          ('올리는 자료', mediaType[s['mediaType']] ?? '${s['mediaType']}'),
+          ('금액', won(s['priceKrw'] as num?)),
+        ]),
+        if ((s['description'] as String?)?.isNotEmpty ?? false) Note('${s['description']}'),
+        const Note('실시간 수업이 아니에요. 결제 전에는 언제든 취소할 수 있어요.'),
       ]),
+      bottomNavigationBar: BottomCta(
+        child: BusyButton('주문하고 결제하기', onPressed: () async {
+          final r = await Api.createOrder('${s['id']}', repeatOfOrderId: repeatOfOrderId);
+          final order = (r['order'] as Map).cast<String, dynamic>();
+          if (context.mounted) {
+            Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PayScreen(orderId: '${order['id']}')));
+          }
+        }),
+      ),
     );
   }
+}
 
-  Widget _slot(String icon, String label) => LineCard(
-        onTap: () => runAction(context, () async => Api.pickAndUpload()),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text('$icon  ＋ $label', style: const TextStyle(color: Palette.mute)),
-        ]),
-      );
+class _Guide extends StatelessWidget {
+  const _Guide(this.items);
+  final List<String> items;
 
-  Widget _row(String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [Text(k), const Spacer(), Text(v, style: const TextStyle(color: Palette.ink, fontWeight: FontWeight.w700))]),
-      );
-
-  Future<void> _order(Json service) async {
-    setState(() => _busy = true);
-    await runAction(context, () async {
-      final res = await Api.createOrder('${service['id']}');
-      final orderId = '${(res['order'] as Json)['id']}';
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, Routes.order, arguments: orderId);
-    });
-    if (mounted) setState(() => _busy = false);
-  }
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        for (var i = 0; i < items.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${i + 1}', style: const TextStyle(fontSize: 13, color: Palette.orangeDark, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(items[i], style: const TextStyle(fontSize: 13.5, height: 1.5))),
+            ]),
+          ),
+      ]);
 }
