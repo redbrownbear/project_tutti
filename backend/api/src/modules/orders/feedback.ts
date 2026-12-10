@@ -17,12 +17,16 @@ export async function saveOrderFeedback(
 ): Promise<OrderFeedback> {
   await db.transaction(async (tx) => {
     const o = (
-      await tx.query<{ expert_id: string; status: string }>('select expert_id, status from orders where id = $1 for update', [
-        orderId,
-      ])
+      await tx.query<{ expert_id: string; status: string; fix_open: boolean }>(
+        `select expert_id, status,
+                exists (select 1 from comment_fix_requests f where f.order_id = orders.id and f.status = 'waiting') as fix_open
+           from orders where id = $1 for update`,
+        [orderId],
+      )
     ).rows[0];
     if (!o || o.expert_id !== expertId) throw new ApiError(404, 'not_found', '주문이 없어요.');
-    if (o.status !== 'in_review') {
+    // 작성 중, 또는 도착 뒤 학생 보완 요청에 답하는 동안
+    if (o.status !== 'in_review' && !(o.status === 'feedback_completed' && o.fix_open)) {
       throw new ApiError(409, 'comment.not_in_review', '작성 중일 때만 평점 · 한줄평을 쓸 수 있어요.');
     }
     const cur = (

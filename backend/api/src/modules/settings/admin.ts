@@ -12,6 +12,9 @@ export const POLICY_KEYS = {
   order_feedback_deadline_hours: { label: '크리틱 피드백 마감(시간, 접수부터)', schema: pos },
   order_auto_confirm_days: { label: '크리틱 자동 확정(도착 후 일)', schema: pos },
   order_followup_days: { label: '추가 질문 기한(코멘트 도착 후 일)', schema: posInt },
+  comment_fix_request_days: { label: '코멘트 보완 요청 기간(도착 후 일)', schema: posInt },
+  comment_fix_reply_days: { label: '코멘트 보완 요청 선생님 답 기한(일)', schema: pos },
+  comment_fix_request_max: { label: '코멘트 보완 요청 횟수(주문당)', schema: posInt },
   feedback_rating: {
     label: '평점 범위 · 단위',
     schema: z.object({ max: z.number().positive().max(100), step: z.number().positive().max(10) }).strict(),

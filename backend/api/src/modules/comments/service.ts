@@ -102,6 +102,7 @@ type SubmissionContext = {
   file_type: string;
   duration_ms: number | null;
   delivered: boolean;
+  fix_open: boolean;
 };
 
 async function submissionContext(db: SqlExecutor, submissionId: string): Promise<SubmissionContext | null> {
@@ -109,7 +110,8 @@ async function submissionContext(db: SqlExecutor, submissionId: string): Promise
     (
       await db.query<SubmissionContext>(
         `select o.buyer_id, o.expert_id, o.status as order_status, coalesce(m.file_type, 'video') as file_type, m.duration_ms,
-                (o.delivered_at is not null) as delivered
+                (o.delivered_at is not null) as delivered,
+                exists (select 1 from comment_fix_requests f where f.order_id = o.id and f.status = 'waiting') as fix_open
            from submissions s
            join orders o on o.id = s.order_id
            left join media_files m on m.id = s.media_file_id -- 유튜브 링크면 파일이 없다(영상으로 본다)
@@ -120,10 +122,13 @@ async function submissionContext(db: SqlExecutor, submissionId: string): Promise
   );
 }
 
-/** 코멘트는 그 주문의 전문가가, 검토 중(in_review)일 때만 쓰고 고친다. 완료 뒤 수정은 정책 미정. */
+/**
+ * 코멘트는 그 주문의 전문가가, 검토 중(in_review)일 때 쓰고 고친다.
+ * 도착 뒤에는 학생 보완 요청이 답을 기다리는 동안만 고칠 수 있다(고친 뒤 '다시 보내기').
+ */
 function requireWritable(ctx: SubmissionContext | null, userId: string): SubmissionContext {
   if (!ctx || ctx.expert_id !== userId) throw new ApiError(404, 'not_found', '제출물이 없어요.');
-  if (ctx.order_status !== 'in_review') {
+  if (ctx.order_status !== 'in_review' && !(ctx.order_status === 'feedback_completed' && ctx.fix_open)) {
     throw new ApiError(409, 'comment.not_in_review', '검토 중일 때만 피드백을 남기거나 고칠 수 있어요.');
   }
   return ctx;

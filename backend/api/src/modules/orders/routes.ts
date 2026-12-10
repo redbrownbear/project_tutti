@@ -4,6 +4,7 @@ import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } fr
 import { encodeCursor } from '../../lib/pagination.js';
 import { requireUser } from '../auth/middleware.js';
 import { saveOrderFeedback } from './feedback.js';
+import { createFixRequest, escalateFixRequest, FIX_REASONS, replyFixRequest, resendFixRequest } from './fixRequests.js';
 import { completeLesson, confirmLesson, rejectLesson } from './lessons.js';
 import { joinLessonRoom } from '../video/service.js';
 import { answerQuestion, askQuestion, writeReview } from '../reviews/service.js';
@@ -45,6 +46,11 @@ const feedbackBody = z
   })
   .strict();
 const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+const fixRequestBody = z
+  .object({ reasonCode: z.enum(FIX_REASONS), body: z.string().trim().max(1000).optional() })
+  .strict();
+const fixReplyBody = z.object({ body: z.string().trim().min(1).max(2000) }).strict();
+const fixEscalateBody = z.object({ note: z.string().trim().max(1000).optional() }).strict();
 const reviewBody = z
   .object({
     stars: z.number().int().min(1).max(5),
@@ -118,6 +124,31 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
     });
   withReason('/orders/:id/revision-request', requestRevision);
   withReason('/orders/:id/report-issue', reportOrderIssue);
+
+  // 학생 → 선생님 코멘트 보완 요청: 요청(수강생) · 다시 보내기 · 답장(선생님) · 운영팀에 넘기기(수강생)
+  app.post('/orders/:id/fix-request', async (c) => {
+    const id = idParam(c, '주문이 없어요.');
+    const body = await readBody(c, fixRequestBody);
+    await createFixRequest(deps.db, c.get('user').id, id, body);
+    return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) }, 201);
+  });
+  app.post('/orders/:id/fix-request/resend', async (c) => {
+    const id = idParam(c, '주문이 없어요.');
+    await resendFixRequest(deps.db, c.get('user').id, id);
+    return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
+  });
+  app.post('/orders/:id/fix-request/reply', async (c) => {
+    const id = idParam(c, '주문이 없어요.');
+    const { body } = await readBody(c, fixReplyBody);
+    await replyFixRequest(deps.db, c.get('user').id, id, body);
+    return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
+  });
+  app.post('/orders/:id/fix-request/escalate', async (c) => {
+    const id = idParam(c, '주문이 없어요.');
+    const { note } = await readBody(c, fixEscalateBody);
+    await escalateFixRequest(deps.db, c.get('user').id, id, note);
+    return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
+  });
 
   // 1:1 레슨(선생님): 예약 확정 · 거절(사유) · 레슨 완료
   const lessonStep = (path: string, fn: (db: AppDeps['db'], uid: string, id: string) => Promise<void>) =>

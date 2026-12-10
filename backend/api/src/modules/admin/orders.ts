@@ -7,6 +7,8 @@ import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
 import { readFeedback } from '../orders/feedback.js';
 import type { OrderFeedback } from '../orders/feedback.js';
+import { closeFixRequest, latestFixRequest, listFixRequestsForAdmin } from '../orders/fixRequests.js';
+import type { FixRequest, FixStatus } from '../orders/fixRequests.js';
 import { readLessonBooking } from '../orders/lessons.js';
 import type { LessonBooking } from '../orders/lessons.js';
 import { ORDER_STATUSES } from '../orders/orderStates.js';
@@ -59,6 +61,8 @@ export type AdminOrderDetail = AdminOrder & {
   history: { from: OrderStatus | null; to: OrderStatus; at: string; by: string | null; reason: string | null }[];
   payments: AdminPayment[];
   settlement: { id: string; status: string; grossKrw: number; feeKrw: number; netKrw: number; payableAt: string } | null;
+  /** 가장 최근 학생 보완 요청 */
+  fixRequest: FixRequest | null;
 };
 
 const PEOPLE = `
@@ -245,6 +249,7 @@ export async function getOrderForAdmin(db: SqlExecutor, id: string): Promise<Adm
           payableAt: st.payable_at,
         }
       : null,
+    fixRequest: await latestFixRequest(db, id),
   };
 }
 
@@ -273,6 +278,8 @@ export async function listPaymentsForAdmin(
 }
 
 const refundBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+const closeFixBody = z.object({ note: z.string().trim().min(1).max(1000) }).strict();
+const FIX_STATUSES = ['waiting', 'resent', 'replied', 'escalated', 'closed'] as const;
 
 /** /admin/* 미들웨어(관리자 확인) 뒤에서 등록한다. */
 export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
@@ -321,6 +328,19 @@ export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
     if (order.status !== 'refund_requested') return fail(c, 409, 'order.not_refund_requested', '환불 대기 주문이 아니에요.');
     const status = await processRefund(deps.db, deps.payments?.toss, id, '관리자 환불 재시도');
     return c.json({ status, order: await getOrderForAdmin(deps.db, id) });
+  });
+
+  // 학생 → 선생님 코멘트 보완 요청: 목록(상태별) · 처리 마치기(운영팀 확인 뒤)
+  app.get('/admin/fix-requests', async (c) => {
+    const status = c.req.query('status');
+    if (status !== undefined && !(FIX_STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
+    return c.json({ fixRequests: await listFixRequestsForAdmin(deps.db, status as FixStatus | undefined) });
+  });
+  app.post('/admin/fix-requests/:id/close', async (c) => {
+    const id = idParam(c, '보완 요청이 없어요.');
+    const { note } = await readBody(c, closeFixBody);
+    await closeFixRequest(deps.db, c.get('user').id, id, note);
+    return c.json({ ok: true });
   });
 
   app.get('/admin/payments', async (c) => {

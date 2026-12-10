@@ -14,6 +14,8 @@ import { readLessonBooking, requireLessonFreeCancel } from './lessons.js';
 import type { LessonBooking } from './lessons.js';
 import type { OrderFeedback } from './feedback.js';
 import { transitionOrder } from './orderStates.js';
+import { fixRequestOpenUntil, latestFixRequest } from './fixRequests.js';
+import type { FixRequest } from './fixRequests.js';
 import type { OrderStatus } from './orderStates.js';
 
 export type ServiceSnapshot = {
@@ -53,6 +55,10 @@ export type Order = {
   issueReportedAt: string | null;
   refundedAt: string | null;
   createdAt: string;
+  /** 학생 보완 요청이 선생님 답을 기다리는 중 */
+  fixRequestOpen: boolean;
+  /** 선생님이 요청한 자료 보완을 학생이 다시 올려 이어지는 중(보완 도착) */
+  resubmittedAfterRevision: boolean;
 };
 
 export type OrderDetail = Order & {
@@ -65,6 +71,10 @@ export type OrderDetail = Order & {
   /** 추가 질문(코멘트 도착 뒤 한 번) */
   question: OrderQuestion | null;
   history: { from: OrderStatus | null; to: OrderStatus; at: string; byMe: boolean; reason: string | null }[];
+  /** 가장 최근 학생 보완 요청 */
+  fixRequest: FixRequest | null;
+  /** 지금 새 보완 요청을 낼 수 있으면 그 마감(수강생에게만) */
+  fixRequestOpenUntil: string | null;
 };
 
 type OrderRow = {
@@ -86,12 +96,17 @@ type OrderRow = {
   issue_reported_at: string | null;
   refunded_at: string | null;
   created_at: string;
+  fix_request_open: boolean;
+  resubmitted: boolean;
 };
 
 const SELECT = `
   select id, buyer_id, expert_id, service_id, note_id, service_snapshot, amount_krw, status,
          paid_at::text, completed_at::text, cancelled_at::text, due_at::text, deadline_remaining_s,
-         review_started_at::text, delivered_at::text, issue_reported_at::text, refunded_at::text, created_at::text
+         review_started_at::text, delivered_at::text, issue_reported_at::text, refunded_at::text, created_at::text,
+         exists (select 1 from comment_fix_requests f where f.order_id = orders.id and f.status = 'waiting') as fix_request_open,
+         (status in ('submitted', 'in_review') and (select h.from_status from order_status_history h
+            where h.order_id = orders.id order by h.id desc limit 1) = 'revision_requested') as resubmitted
     from orders`;
 
 function toOrder(r: OrderRow): Order {
@@ -114,6 +129,8 @@ function toOrder(r: OrderRow): Order {
     issueReportedAt: r.issue_reported_at,
     refundedAt: r.refunded_at,
     createdAt: r.created_at,
+    fixRequestOpen: r.fix_request_open,
+    resubmittedAfterRevision: r.resubmitted,
   };
 }
 
@@ -254,6 +271,8 @@ export async function getOrderFor(db: SqlExecutor, userId: string, id: string): 
     lesson: await readLessonBooking(db, id),
     review: await getOrderReview(db, id),
     question: await getOrderQuestion(db, id),
+    fixRequest: await latestFixRequest(db, id),
+    fixRequestOpenUntil: isBuyer ? await fixRequestOpenUntil(db, id) : null,
     history: rows.map((h) => ({
       from: h.from_status,
       to: h.to_status,
