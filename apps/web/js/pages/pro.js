@@ -13,7 +13,7 @@ export async function proHomePage(el) {
   el.innerHTML = String(html`<section class="tdash"><div class="wrap"><div><div class="eyebrow">Teacher</div><h1>${name ? `${name} 선생님,` : "선생님,"}<br>받은 요청을 확인해 보세요</h1></div>
     <div class="kpi" id="kpi"></div></div></section>
     <div class="wrap"><div class="cols" style="padding-top:34px"><div class="pn"><h3>지금 할 일</h3><div id="todo"></div><p style="margin-top:14px"><a class="lnk" href="/pro/requests">받은 요청 전체 보기</a></p></div>
-    <div><div class="pn"><h3>레슨 예약 요청</h3><div id="lq"></div></div><div class="pn"><h3>정산</h3><div id="st"></div></div></div></div></div>`);
+    <div><div class="pn"><h3>레슨 예약 요청</h3><div id="lq"></div><p style="margin-top:14px"><a class="lnk" href="/pro/lessons">레슨 달력 · 가능 시간</a></p></div><div class="pn"><h3>정산</h3><div id="st"></div></div></div></div></div>`);
   const kpi = el.querySelector("#kpi");
   await view(el.querySelector("#todo"), () => api.orders({ role: "expert", kind: "crit", limit: 50 }), ({ orders }) => {
     const n = (s) => orders.filter((o) => o.status === s).length;
@@ -67,7 +67,7 @@ export async function proServicesPage(el) {
       categories = session.expert?.categories ?? [];
     }
     if (!categories.length) return toast("프로필에 가르치는 분야가 없어요. 마이페이지에서 먼저 분야를 정해 주세요.");
-    const v = await confirmDialog({
+    const asked = confirmDialog({
       title: "1:1 레슨 상품 추가",
       body: "대면 · 온라인 중 여는 방식의 가격을 넣어 주세요(안 여는 방식은 비워 두세요).",
       fields: [
@@ -77,14 +77,26 @@ export async function proServicesPage(el) {
         { key: "offline", label: "대면 가격(원, 1천 원 단위)", type: "number" },
         { key: "location", label: "대면 장소", placeholder: "예: 서초동 연습실" },
         { key: "online", label: "온라인 60분 가격(원, 1천 원 단위) · 앱 · 웹 안에서 화상", type: "number" },
-        { key: "weekdays", label: "가능 요일(예: 월,수,금)" },
+        { key: "weekdays", label: "가능 요일 안내(예: 월,수,금) — 예약 칸은 레슨 일정에서 정해요" },
         { key: "timeNote", label: "가능 시간 안내", placeholder: "예: 평일 저녁 7시 이후" },
         { key: "description", label: "설명", type: "textarea" },
       ],
       ok: "추가",
     });
+    // 온라인 기본 가격(시안): 대면 − 2만 원, 최소 5만 원. 화면 기본값일 뿐이고 고칠 수 있다
+    const ov = [...document.querySelectorAll(".dialog-ov")].pop();
+    const offIn = ov?.querySelector('[data-k="offline"]');
+    const onIn = ov?.querySelector('[data-k="online"]');
+    let onTouched = false;
+    onIn?.addEventListener("input", () => (onTouched = true));
+    offIn?.addEventListener("input", () => {
+      const off = Number(offIn.value);
+      if (!onTouched && off > 0) onIn.value = String(Math.max(Math.round((off - 20000) / 1000) * 1000, 50000));
+    });
+    const v = await asked;
     if (!v) return;
     if (v.offline == null && v.online == null) return toast("대면이나 온라인 중 하나는 가격을 넣어 주세요.");
+    if ([v.offline, v.online].some((p) => p != null && p % 1000 !== 0)) return toast("레슨 가격은 1천 원 단위로 적어 주세요.");
     if (v.offline != null && !v.location) return toast("대면 레슨은 장소가 필요해요.");
     const DAYS = "일월화수목금토";
     const lessonOptions = {

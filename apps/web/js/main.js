@@ -19,6 +19,7 @@ const STUDENT_MENU = [
 ];
 const TEACHER_MENU = [
   ["/pro", "주문 관리", ["=/pro", "/pro/requests", "/orders", "/submissions"]],
+  ["/pro/lessons", "레슨 일정", ["/pro/lessons"]],
   ["/pro/services", "상품 관리", ["/pro/services", "/pro/notes"]],
   ["/pro/settle", "정산", ["/pro/settle"]],
   ["/pro/profile", "마이페이지", ["/pro/profile"]],

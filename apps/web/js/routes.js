@@ -7,6 +7,7 @@ import { loginPage, testLoginPage } from "./pages/login.js";
 import { myPage } from "./pages/my.js";
 import { notePage, proNotePage } from "./pages/notes.js";
 import { orderPage, ordersPage } from "./pages/orders.js";
+import { proLessonsPage } from "./pages/pro-lessons.js";
 import { proHomePage, proProfilePage, proRequestsPage, proServicesPage, proSettlePage } from "./pages/pro.js";
 import { requestPage } from "./pages/request.js";
 import { roomPage } from "./pages/room.js";
@@ -39,6 +40,7 @@ export const routes = [
   { path: "/join", page: joinPage, auth: true },
   { path: "/pro", page: proHomePage, teacher: true },
   { path: "/pro/requests", page: proRequestsPage, teacher: true },
+  { path: "/pro/lessons", page: proLessonsPage, teacher: true },
   { path: "/pro/services", page: proServicesPage, teacher: true },
   { path: "/pro/settle", page: proSettlePage, teacher: true },
   { path: "/pro/notes/:id", page: proNotePage, teacher: true },
