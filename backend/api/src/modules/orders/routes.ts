@@ -35,6 +35,7 @@ const createOrderBody = z
         mode: z.enum(['offline', 'online']),
         startsAt: z.string().datetime({ offset: true }),
         note: z.string().trim().max(500).optional(),
+        lateAck: z.boolean().optional(),
       })
       .strict()
       .optional(),
@@ -42,7 +43,13 @@ const createOrderBody = z
     repeatOfOrderId: z.string().regex(UUID).optional(),
   })
   .strict();
-const cancelOrderBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+const cancelOrderBody = z
+  .object({
+    reason: z.string().trim().max(500).optional(),
+    // 레슨 취소 사유(기타면 reason 글 필수)
+    reasonCode: z.enum(['schedule_changed', 'other_teacher', 'other']).optional(),
+  })
+  .strict();
 const feedbackBody = z
   .object({
     rating: z.number().min(0).max(100).nullable().optional(),
@@ -113,8 +120,8 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
 
   app.post('/orders/:id/cancel', async (c) => {
     const id = idParam(c, '주문이 없어요.');
-    const { reason } = await readBody(c, cancelOrderBody);
-    return c.json({ order: await cancelOrder(deps.db, deps.payments?.toss, c.get('user').id, id, reason) });
+    const { reason, reasonCode } = await readBody(c, cancelOrderBody);
+    return c.json({ order: await cancelOrder(deps.db, deps.payments?.toss, c.get('user').id, id, reason, reasonCode) });
   });
 
   // 검토 시작 · 피드백 완료(전문가), 완료 확인(구매자) — 모두 상태 전이표를 거친다

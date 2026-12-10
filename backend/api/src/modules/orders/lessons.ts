@@ -5,6 +5,12 @@ import { getSetting } from '../../lib/settings.js';
 import { transitionOrder } from './orderStates.js';
 import { lessonRoomWindow } from '../video/service.js';
 import type { RoomWindow } from '../video/service.js';
+import { listChangeRequests } from '../lessons/changes.js';
+import type { ChangeRequest } from '../lessons/changes.js';
+
+/** 수강생 취소 사유 코드(시안: 일정이 바뀌었어요 · 다른 선생님과 하기로 했어요 · 기타(글 필수)) */
+export const LESSON_CANCEL_REASONS = { schedule_changed: '일정이 바뀌었어요', other_teacher: '다른 선생님과 하기로 했어요', other: '기타' } as const;
+export type LessonCancelReason = keyof typeof LESSON_CANCEL_REASONS;
 
 /** 1:1 레슨 예약. 주문 하나에 하나. */
 export type LessonBooking = {
@@ -19,6 +25,15 @@ export type LessonBooking = {
   completedAt: string | null;
   /** 화상 레슨 입장 가능 시간(온라인만). 입장은 POST /orders/:id/lesson/room */
   room: RoomWindow | null;
+  /** 수강생 무료 취소 마감(정책값 lesson_free_cancel_hours, 없으면 null = 수강생 취소 없음) */
+  freeCancelUntil: string | null;
+  /** 무료 취소 기한 안 예약에 "취소 · 환불이 안 되는 것을 확인했어요"에 동의한 시각 */
+  lateAckAt: string | null;
+  cancelledBy: 'buyer' | 'expert' | 'admin' | 'system' | null;
+  cancelReasonCode: LessonCancelReason | 'expert' | null;
+  cancelReasonText: string | null;
+  /** 시간 변경 요청(부탁 · 제안) 기록, 오래된 것부터. 열린 것은 status = 'open' */
+  changeRequests: ChangeRequest[];
 };
 
 export async function readLessonBooking(db: SqlExecutor, orderId: string): Promise<LessonBooking | null> {
@@ -33,9 +48,13 @@ export async function readLessonBooking(db: SqlExecutor, orderId: string): Promi
       confirmed_at: string | null;
       reject_reason: string | null;
       completed_at: string | null;
+      late_ack_at: string | null;
+      cancelled_by: LessonBooking['cancelledBy'];
+      cancel_reason_code: LessonBooking['cancelReasonCode'];
+      cancel_reason_text: string | null;
     }>(
       `select mode, starts_at::text, duration_min, location, buyer_note, respond_by::text, confirmed_at::text,
-              reject_reason, completed_at::text
+              reject_reason, completed_at::text, late_ack_at::text, cancelled_by, cancel_reason_code, cancel_reason_text
          from lesson_bookings where order_id = $1`,
       [orderId],
     )
@@ -51,6 +70,15 @@ export async function readLessonBooking(db: SqlExecutor, orderId: string): Promi
     confirmedAt: r.confirmed_at,
     rejectReason: r.reject_reason,
     completedAt: r.completed_at,
+    freeCancelUntil: await (async () => {
+      const h = await getSetting<number>(db, 'lesson_free_cancel_hours');
+      return typeof h === 'number' ? new Date(Date.parse(r.starts_at) - h * 3600_000).toISOString() : null;
+    })(),
+    lateAckAt: r.late_ack_at,
+    cancelledBy: r.cancelled_by,
+    cancelReasonCode: r.cancel_reason_code,
+    cancelReasonText: r.cancel_reason_text,
+    changeRequests: await listChangeRequests(db, orderId),
     room: await (async () => {
       // 대면 레슨은 방이 없다 — 테스트 모드에서만 대면 예약도 화상 방을 연다
       const w = await lessonRoomWindow(db, r.starts_at, r.duration_min);
@@ -120,7 +148,10 @@ export async function requireLessonFreeCancel(tx: SqlExecutor, orderId: string):
       [orderId, Math.round(hours * 3600)],
     )
   ).rows[0]?.ok;
-  if (!ok) throw new ApiError(409, 'lesson.cancel_closed', `레슨 ${hours}시간 전까지만 무료로 취소할 수 있어요.`);
+  if (!ok) {
+    const when = hours % 24 === 0 ? `${hours / 24}일` : `${hours}시간`;
+    throw new ApiError(409, 'lesson.cancel_closed', `지금은 취소할 수 없어요. 레슨 ${when} 전까지만 무료로 취소할 수 있어요. 선생님께 시간 변경을 부탁해 보세요.`);
+  }
 }
 
 /** 예약 작업: 답변 기한이 지난 확정 대기 예약을 취소한다. */

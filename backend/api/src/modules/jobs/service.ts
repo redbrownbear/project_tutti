@@ -2,6 +2,7 @@ import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
 import { escalateOverdueFixRequests } from '../orders/fixRequests.js';
 import { expireLessonRequests } from '../orders/lessons.js';
+import { expireLessonChanges } from '../lessons/changes.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import { processRefund, refundOrder } from '../payments/service.js';
 import type { TossClient } from '../payments/toss.js';
@@ -17,6 +18,9 @@ export type OrderJobResult = {
   settlementsPayable: number;
   lessonRequestsExpired: number;
   fixRequestsEscalated: number;
+  /** 답 기한이 지난 레슨 시간 변경 요청 · 그중 취소 · 전액 환불된 것(하루 옮기기) */
+  lessonChangesExpired: number;
+  lessonChangesRefunded: number;
   errors: number;
 };
 
@@ -48,6 +52,8 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
     settlementsPayable: 0,
     lessonRequestsExpired: 0,
     fixRequestsEscalated: 0,
+    lessonChangesExpired: 0,
+    lessonChangesRefunded: 0,
     errors: 0,
   };
 
@@ -126,6 +132,9 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
     console.error('fix request escalation failed', err);
     result.errors++;
   }
+  const lc = await expireLessonChanges(db, toss);
+  result.lessonChangesExpired = lc.expired;
+  result.lessonChangesRefunded = lc.refunded;
   return result;
 }
 

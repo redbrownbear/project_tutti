@@ -210,7 +210,9 @@ describe('transition table', () => {
   it('allows only listed moves for listed actors', () => {
     expect(canTransition('pending_payment', 'paid', 'system')).toBe(true);
     expect(canTransition('pending_payment', 'paid', 'buyer')).toBe(false);
-    expect(canTransition('pending_payment', 'cancelled', 'expert')).toBe(false);
+    // 선생님 사정 취소(레슨)는 결제 전 예약도 취소할 수 있다
+    expect(canTransition('pending_payment', 'cancelled', 'expert')).toBe(true);
+    expect(canTransition('waiting_submission', 'refund_requested', 'expert')).toBe(false);
     expect(canTransition('submitted', 'in_review', 'expert')).toBe(true);
     expect(canTransition('completed', 'refunded', 'admin')).toBe(false);
     expect(canTransition('cancelled', 'paid', 'system')).toBe(false);

@@ -38,8 +38,8 @@ describe('1:1 레슨', () => {
       key,
       JSON.stringify(value),
     ]);
-  async function request(mode: 'offline' | 'online' = 'offline', startsAt = inHours(72)) {
-    const res = await w.call('POST', '/orders', B, { serviceId: lessonService, lesson: { mode, startsAt, note: '입시곡 봐 주세요' } });
+  async function request(mode: 'offline' | 'online' = 'offline', startsAt = inHours(96)) {
+    const res = await w.call('POST', '/orders', B, { serviceId: lessonService, lesson: { mode, startsAt, note: '입시곡 봐 주세요', lateAck: true } });
     expect(res.status).toBe(201);
     return (await w.json(res)).order.id as string;
   }
@@ -131,6 +131,7 @@ describe('1:1 레슨', () => {
     const id = await request('online', inHours(48));
     await w.call('POST', `/orders/${id}/lesson/confirm`, E);
     await pay(id);
+    await w.db.query(`delete from app_settings where key = 'lesson_free_cancel_hours'`);
     expect((await w.json(await w.call('POST', `/orders/${id}/cancel`, B, {}))).error.code).toBe('lesson.cancel_closed');
     await setSetting('lesson_free_cancel_hours', 72);
     expect((await w.call('POST', `/orders/${id}/cancel`, B, {})).status).toBe(409);

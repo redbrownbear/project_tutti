@@ -46,8 +46,10 @@ describe('화상 레슨 입장(LiveKit)', () => {
       [JSON.stringify(before), JSON.stringify(after)],
     );
 
+  // 같은 시간 예약은 겹침 검사에 막히므로 부를 때마다 2시간씩 뒤로. 무료 취소 기한 안이라 환불 불가 확인을 함께 보낸다
+  let nth = 0;
   async function booked(mode: 'online' | 'offline' = 'online') {
-    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode, startsAt: inMin(60 * 24) } });
+    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode, startsAt: inMin(60 * 24 + 120 * nth++), lateAck: true } });
     const id = (await w.json(res)).order.id as string;
     await w.call('POST', `/orders/${id}/lesson/confirm`, E);
     const p = (await w.json(await w.call('POST', '/payments/prepare', B, { orderId: id }))).payment;
@@ -97,7 +99,7 @@ describe('화상 레슨 입장(LiveKit)', () => {
     await startIn(off, 0);
     expect((await w.json(await join(off, B))).error.code).toBe('lesson.not_online');
 
-    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60) } });
+    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60), lateAck: true } });
     const unpaid = (await w.json(res)).order.id as string;
     await startIn(unpaid, 0);
     expect((await w.json(await join(unpaid, B))).error.code).toBe('lesson.room_closed');
@@ -121,7 +123,7 @@ describe('화상 레슨 입장(LiveKit)', () => {
   it('테스트 모드 시간제한: 처음 들어간 때부터 레슨 길이만큼, 지난 뒤 다시 들어가면 다시 센다', async () => {
     await w.db.query(`insert into app_settings (key, value) values ('lesson_room_test_mode', 'true')`);
     await w.db.query(`delete from app_settings where key = 'lesson_room_close_after_min'`);
-    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60 * 24 * 3) } });
+    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60 * 24 * 3 + 7), lateAck: true } });
     const id = (await w.json(res)).order.id as string;
     const before = Date.now();
     const a = await w.json(await join(id, B));
@@ -148,7 +150,7 @@ describe('화상 레슨 입장(LiveKit)', () => {
 
   it('테스트 모드: 신청만 하면(확정 · 결제 전) 시간과 상관없이 둘 다 입장(대면 예약도), 취소는 막는다', async () => {
     await w.db.query(`insert into app_settings (key, value) values ('lesson_room_test_mode', 'true')`);
-    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60 * 24 * 3) } });
+    const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60 * 24 * 3 + 9), lateAck: true } });
     const id = (await w.json(res)).order.id as string;
     const o = (await w.json(await w.call('GET', `/orders/${id}`, E))).order;
     expect(o.status).toBe('awaiting_confirmation');
@@ -158,7 +160,7 @@ describe('화상 레슨 입장(LiveKit)', () => {
     expect((await join(id, OTHER)).status).toBe(404);
     await w.call('POST', `/orders/${id}/cancel`, B, {});
     expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_closed');
-    const off = (await w.json(await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'offline', startsAt: inMin(60) } }))).order.id;
+    const off = (await w.json(await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'offline', startsAt: inMin(60 * 5), lateAck: true } }))).order.id;
     expect((await join(off, B)).status).toBe(200);
     expect((await w.json(await w.call('GET', `/orders/${off}`, B))).order.lesson.room.testMode).toBe(true);
   });

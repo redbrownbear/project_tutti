@@ -12,12 +12,14 @@ describe('관리자 정책값', () => {
     const { settings } = await w.json(await w.call('GET', '/admin/settings', 'w-admin'));
     const byKey = Object.fromEntries(settings.map((s: any) => [s.key, s.value]));
     expect(byKey.order_feedback_deadline_hours).toBe(120);
-    expect(byKey.lesson_free_cancel_hours).toBeNull();
+    expect(byKey.lesson_free_cancel_hours).toBe(72);
+    expect(byKey.lesson_change_response_hours).toBeNull();
     expect(byKey.upload_limits).toBeUndefined();
     expect((await w.call('GET', '/admin/settings', 'w-expert')).status).toBe(403);
   });
 
   it('값을 넣고 · 고치고 · 지우면 감사 로그가 남고, 틀린 값 · 모르는 키는 막는다', async () => {
+    await w.db.query(`delete from app_settings where key = 'lesson_free_cancel_hours'`);
     expect((await w.call('PUT', '/admin/settings/lesson_free_cancel_hours', 'w-admin', { value: 24 })).status).toBe(200);
     expect((await w.call('PUT', '/admin/settings/lesson_free_cancel_hours', 'w-admin', { value: -1 })).status).toBe(400);
     expect((await w.call('PUT', '/admin/settings/note_price_range', 'w-admin', { value: { min: 9, max: 1 } })).status).toBe(400);

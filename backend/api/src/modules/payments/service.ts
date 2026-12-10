@@ -263,7 +263,7 @@ export async function handleTossWebhook(db: Db, toss: TossClient, body: unknown)
   }
 }
 
-export type RefundBy = { actor: 'buyer' | 'admin' | 'system'; userId: string | null; reason: string };
+export type RefundBy = { actor: 'buyer' | 'expert' | 'admin' | 'system'; userId: string | null; reason: string };
 
 /**
  * 주문을 환불 대기(refund_requested)로 옮기고 결제사 취소를 시도한다. 결제사 취소가 실패하면 환불 대기로 남고,

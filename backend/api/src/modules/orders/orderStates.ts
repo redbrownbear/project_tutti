@@ -36,11 +36,12 @@ export type Actor = 'buyer' | 'expert' | 'admin' | 'system';
 export const TRANSITIONS: Partial<Record<OrderStatus, Partial<Record<OrderStatus, readonly Actor[]>>>> = {
   // 1:1 레슨: 예약 요청 → 선생님 확정(결제 대기) / 거절 · 수강생 철회 · 답변 기한 지남(취소)
   awaiting_confirmation: { pending_payment: ['expert'], cancelled: ['expert', 'buyer', 'system'] },
-  pending_payment: { paid: ['system'], cancelled: ['buyer', 'system'] },
+  // 선생님 사정 취소(expert)는 결제 전이면 취소, 확정 레슨이면 전액 환불
+  pending_payment: { paid: ['system'], cancelled: ['buyer', 'expert', 'system'] },
   // 결제 뒤: 크리틱은 제출 대기, 레슨은 예약 확정, 코멘트 노트는 바로 제공(완료)
   paid: { waiting_submission: ['system'], scheduled: ['system'], completed: ['system'], refund_requested: ['admin', 'system'] },
   // 레슨 확정 · 결제 완료 → 선생님이 레슨 뒤 완료 처리. 무료 취소 기한 안이면 수강생 환불
-  scheduled: { completed: ['expert', 'admin'], refund_requested: ['buyer', 'admin', 'system'] },
+  scheduled: { completed: ['expert', 'admin'], refund_requested: ['buyer', 'expert', 'admin', 'system'] },
   waiting_submission: { submitted: ['buyer'], refund_requested: ['buyer', 'admin', 'system'] },
   submitted: {
     in_review: ['expert'],

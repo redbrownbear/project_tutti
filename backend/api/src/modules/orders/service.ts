@@ -11,7 +11,9 @@ import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
 import { assertAccepting } from '../experts/intake.js';
 import { hobbyPriceFor, hobbyPricePolicy } from '../experts/profileFields.js';
-import { readLessonBooking, requireLessonFreeCancel } from './lessons.js';
+import { LESSON_CANCEL_REASONS, readLessonBooking, requireLessonFreeCancel } from './lessons.js';
+import type { LessonCancelReason } from './lessons.js';
+import { assertBookable } from '../lessons/schedule.js';
 import type { LessonBooking } from './lessons.js';
 import type { OrderFeedback } from './feedback.js';
 import { transitionOrder } from './orderStates.js';
@@ -160,7 +162,13 @@ function toOrder(r: OrderRow): Order {
  * 주문을 만든다. 금액은 클라이언트가 보낸 값이 아니라 지금 서비스 가격으로 서버가 정하고,
  * 그때의 서비스 내용을 사본으로 남긴다. 결제 전(pending_payment) 상태로 시작한다.
  */
-export type LessonRequest = { mode: 'offline' | 'online'; startsAt: string; note?: string | undefined };
+export type LessonRequest = {
+  mode: 'offline' | 'online';
+  startsAt: string;
+  note?: string | undefined;
+  /** 무료 취소 기한 안 시간을 고를 때 "취소 · 환불이 안 되는 것을 확인했어요" */
+  lateAck?: boolean | undefined;
+};
 
 export async function createOrder(
   db: Db,
@@ -209,25 +217,27 @@ export async function createOrder(
 
     // 레슨은 고른 방식(대면 · 온라인)의 가격, 취미 코멘트는 취미 가격, 그 밖에는 서비스 가격
     let priceKrw = Number(svc.price_krw);
-    if (audience === 'hobby') {
-      if (svc.kind !== 'crit' || !svc.lesson_goals.includes('hobby')) {
-        throw new ApiError(400, 'order.hobby_unavailable', '이 상품은 취미 코멘트로 신청할 수 없어요.');
-      }
-      const hobby = hobbyPriceFor(priceKrw, svc.hobby_price_krw, await hobbyPricePolicy(tx));
-      if (hobby === null) throw new ApiError(409, 'order.hobby_unavailable', '취미 코멘트 가격이 아직 정해지지 않았어요.');
-      priceKrw = hobby;
-    }
-    let booking: { mode: 'offline' | 'online'; location: string | null; durationMin: number } | null = null;
+import { hobbyPriceFor, hobbyPricePolicy } from '../experts/profileFields.js';
+    let booking: { mode: 'offline' | 'online'; location: string | null; durationMin: number; lateAck: boolean } | null = null;
     if (lesson) {
       const opt = svc.lesson_options!;
       const mode = lesson.mode === 'offline' ? opt.offline : opt.online;
       if (!mode) throw new ApiError(400, 'validation', '이 선생님은 그 방식의 레슨을 열지 않았어요.');
       if (!(Date.parse(lesson.startsAt) > Date.now())) throw new ApiError(400, 'validation', '레슨 시간은 지금 이후여야 해요.');
       priceKrw = mode.priceKrw;
+      // 빈 시간 · 겹침 검사(선생님이 가능 시간을 정해 뒀으면 그 빈 칸만)
+      await assertBookable(tx, svc.expert_id, lesson.startsAt, opt.durationMin, { requireAvailability: true });
+      // 무료 취소 기한 안 예약은 "환불 불가 확인"이 있어야 받는다(동의 시각을 남긴다)
+      const cancelHours = await getSetting<number>(tx, 'lesson_free_cancel_hours');
+      const late = typeof cancelHours === 'number' && Date.parse(lesson.startsAt) - Date.now() < cancelHours * 3600_000;
+      if (late && !lesson.lateAck) {
+        throw new ApiError(400, 'lesson.late_ack_required', '레슨까지 시간이 얼마 안 남았어요. 취소 · 환불이 안 되는 것을 확인해 주세요.');
+      }
       booking = {
         mode: lesson.mode,
         location: lesson.mode === 'offline' ? (opt.offline?.location ?? null) : null,
         durationMin: opt.durationMin,
+        lateAck: late,
       };
     }
     const snapshot: ServiceSnapshot = {
@@ -264,9 +274,9 @@ export async function createOrder(
     if (booking && lesson) {
       const hours = await getSetting<number>(tx, 'lesson_response_hours');
       await tx.query(
-        `insert into lesson_bookings (order_id, mode, starts_at, duration_min, location, buyer_note, respond_by)
-         values ($1, $2, $3, $4, $5, $6, ${typeof hours === 'number' && hours > 0 ? `now() + make_interval(secs => ${Math.round(hours * 3600)})` : 'null'})`,
-        [row.id, booking.mode, lesson.startsAt, booking.durationMin, booking.location, lesson.note ?? null],
+        `insert into lesson_bookings (order_id, mode, starts_at, duration_min, location, buyer_note, late_ack_at, respond_by)
+         values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, ${typeof hours === 'number' && hours > 0 ? `now() + make_interval(secs => ${Math.round(hours * 3600)})` : 'null'})`,
+        [row.id, booking.mode, lesson.startsAt, booking.durationMin, booking.location, lesson.note ?? null, booking.lateAck],
       );
     }
     return row.id;
@@ -363,13 +373,33 @@ export async function cancelOrder(
   buyerId: string,
   id: string,
   reason?: string,
+  reasonCode?: LessonCancelReason,
 ): Promise<OrderDetail> {
+  if (reasonCode === 'other' && !reason) throw new ApiError(400, 'validation', '취소 이유를 적어 주세요.');
+  // 레슨 취소 사유는 예약에 남긴다(관리자 목록 · 통계). 상태 기록에는 사유 글을 함께 적는다
+  const label = reasonCode ? (reasonCode === 'other' ? reason : LESSON_CANCEL_REASONS[reasonCode]) : reason;
+  reason = label || reason;
+  const markLesson = async (tx: SqlExecutor) => {
+    if (reasonCode || reason) {
+      await tx.query(
+        `update lesson_bookings set cancelled_by = 'buyer', cancel_reason_code = $2, cancel_reason_text = $3 where order_id = $1`,
+        [id, reasonCode ?? null, reasonCode && reasonCode !== 'other' ? null : (reason ?? null)],
+      );
+    } else await tx.query(`update lesson_bookings set cancelled_by = 'buyer' where order_id = $1`, [id]);
+    await tx.query(
+      `update lesson_change_requests set status = 'cancelled', responded_at = now() where order_id = $1 and status = 'open'`,
+      [id],
+    );
+  };
   const cur = (
     await db.query<{ buyer_id: string; status: OrderStatus }>('select buyer_id, status from orders where id = $1', [id])
   ).rows[0];
   if (!cur || cur.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
   if (cur.status === 'pending_payment' || cur.status === 'awaiting_confirmation') {
-    await db.transaction((tx) => transitionOrder(tx, id, 'cancelled', { actor: 'buyer', userId: buyerId, reason }));
+    await db.transaction(async (tx) => {
+      await transitionOrder(tx, id, 'cancelled', { actor: 'buyer', userId: buyerId, reason });
+      await markLesson(tx);
+    });
   } else {
     await refundOrder(db, toss, id, { actor: 'buyer', userId: buyerId, reason: reason || '수강생 취소' }, async (tx) => {
       const o = (
@@ -380,6 +410,7 @@ export async function cancelOrder(
       ).rows[0]!;
       if (o.status === 'scheduled') {
         await requireLessonFreeCancel(tx, id);
+        await markLesson(tx);
         return;
       }
       if (o.review_started_at || o.status === 'in_review' || o.status === 'revision_requested') {

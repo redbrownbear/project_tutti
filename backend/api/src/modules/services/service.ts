@@ -148,6 +148,7 @@ export async function createService(
       )
     ).rows[0];
     if (!category) throw new ApiError(400, 'validation', '내 전문 분야에만 서비스를 등록할 수 있어요.');
+    if (input.lessonOptions) await assertLessonPriceUnit(tx, input.lessonOptions);
     // 받는 자료 종류는 코멘트에만 의미가 있다(레슨은 웹이 'other'로 보낸다)
     if (kind === 'crit' && !category.media_types.includes(input.mediaType)) {
       throw new ApiError(400, 'validation', '이 분야에서 받지 않는 파일 종류예요.');
@@ -228,4 +229,15 @@ export async function updateService(
     );
   });
   return getService(db, serviceId);
+}
+
+/** 레슨 가격 단위(정책값 lesson_price_unit_krw, 시안 1천 원). 값이 없으면 확인하지 않는다. */
+export async function assertLessonPriceUnit(db: SqlExecutor, opt: Pick<LessonOptions, 'offline' | 'online'>): Promise<void> {
+  const unit = await getSetting<number>(db, 'lesson_price_unit_krw');
+  if (typeof unit !== 'number' || unit <= 0) return;
+  for (const p of [opt.offline?.priceKrw, opt.online?.priceKrw]) {
+    if (p !== undefined && p % unit !== 0) {
+      throw new ApiError(400, 'lesson.price_unit', `레슨 가격은 ${unit.toLocaleString('ko-KR')}원 단위로 적어 주세요.`);
+    }
+  }
 }

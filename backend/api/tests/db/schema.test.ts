@@ -97,9 +97,12 @@ describe('0001_init schema', () => {
       { key: 'feedback_headline_max_chars', value: 40 },
       { key: 'feedback_rating', value: { max: 10, step: 0.5 } },
       { key: 'file_retention_days', value: 7 },
-      // 2026-12-10 결정(웹 v4): 취미 코멘트 가격(0026) · 레슨 가격 단위(0028)
+      // 2026-12-10 결정(웹 v4): 취미 코멘트 가격(0026) · 레슨 가격 단위(0028/0040)
       { key: 'hobby_comment_price', value: { ratio: 0.4, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000, 30000, 40000, 50000] } },
+      // web v4 · 앱 v12(0040): 무료 취소 3일, 화상 레슨 5분 전 열림
+      { key: 'lesson_free_cancel_hours', value: 72 },
       { key: 'lesson_price_unit_krw', value: 1000 },
+      { key: 'lesson_room_open_before_min', value: 5 },
       { key: 'lesson_room_test_mode', value: true },
       // 2026-12-10 결정: 영상 · 녹음 90분, 영상 3GB(0021)
       { key: 'media_max_duration_sec', value: 5400 },
