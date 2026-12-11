@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { onAuthChange, signInWithCustomToken } from "./shared/api/auth.js";
 import { buildAuthorizeUrl, readCallback } from "./shared/api/oauth.js";
-import { refreshMe, session } from "./session.js";
+import { refreshMe, safeNext, session } from "./session.js";
 import { confirmDialog, toast } from "./shared/ui.js";
 
 const NAMES = { kakao: "카카오", naver: "네이버", google: "구글" };
@@ -31,7 +31,7 @@ export async function startSocialLogin(provider, next = "/") {
   const providers = await api.authProviders();
   const p = providers?.[provider];
   if (!p?.clientId) throw new Error(`${NAMES[provider] ?? provider} 로그인은 아직 준비 중이에요.`);
-  location.assign(buildAuthorizeUrl(provider, p.clientId, { origin: location.origin, next, storage: sessionStorage, reprompt: needReprompt() }));
+  location.assign(buildAuthorizeUrl(provider, p.clientId, { origin: location.origin, next: safeNext(next), storage: sessionStorage, reprompt: needReprompt() }));
 }
 
 /** Firebase가 로그인한 사용자를 알려 줄 때까지(최대 5초) 기다린다 — 화면 권한 확인이 그 뒤에 돌게. */
@@ -75,7 +75,8 @@ export async function finishSocialLogin() {
     }
   }
   // code가 주소창 · 방문 기록에 남지 않게 바꾼다
-  const target = error ? `/login?next=${encodeURIComponent(cb.next)}` : cb.next;
+  const safe = safeNext(cb.next);
+  const target = error ? `/login?next=${encodeURIComponent(safe)}` : safe;
   history.replaceState(null, "", target);
   return { error, joined, loggedIn: !error };
 }

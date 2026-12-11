@@ -1,13 +1,13 @@
 // 로그인 — 카카오 · 네이버(서버가 회사 토큰 확인 → Firebase 커스텀 토큰) · 구글(Firebase가 바로 처리, 웹 v4 #22).
 import { api } from "../api.js";
 import { showJoinNotice, startSocialLogin } from "../login-flow.js";
-import { landingAfterLogin, logout, onSession, refreshMe, session, whenReady } from "../session.js";
+import { landingAfterLogin, logout, onSession, refreshMe, safeNext, session, whenReady } from "../session.js";
 import { prepareGoogleSignIn, signInWithEmail, signInWithGoogle } from "../shared/api/auth.js";
 import { busy, html, toast } from "../shared/ui.js";
 import { go } from "../router.js";
 
 export async function loginPage(el, ctx) {
-  const next = ctx.query.next || "/";
+  const next = safeNext(ctx.query.next || "/");
   el.innerHTML = String(html`<div class="login"><div class="art" aria-hidden="true"><b>Lesson Link</b></div>
     <div class="fm"><div><div class="eyebrow">Sign in</div><h1>Lesson Link에 오신 것을<br>환영해요</h1>
       <button type="button" class="lg-kk" data-p="kakao" aria-label="카카오 로그인">카카오 로그인</button>
@@ -56,7 +56,7 @@ export async function loginPage(el, ctx) {
  * 서버는 허용 목록(TEST_LOGIN_EMAILS)에 있는 이메일만 받는다.
  */
 export async function testLoginPage(el, ctx) {
-  const next = ctx.query.next || "/";
+  const next = safeNext(ctx.query.next || "/");
   el.innerHTML = String(html`<div class="login"><div class="art" aria-hidden="true"><b>Lesson Link</b></div>
     <div class="fm"><div><div class="eyebrow">Test sign in</div><h1>테스트 계정 로그인</h1>
       <form class="test-login" autocomplete="on">

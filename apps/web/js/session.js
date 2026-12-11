@@ -55,7 +55,24 @@ export function isTeacher() {
  * 따로 가려던 곳(next)이 있으면 그대로, 첫 화면('/')으로 가는 길이면 승인된 선생님은 '/pro'로.
  */
 export function landingAfterLogin(next = "/") {
-  return (!next || next === "/") && isTeacher() ? "/pro" : next || "/";
+  next = safeNext(next);
+  return next === "/" && isTeacher() ? "/pro" : next;
+}
+
+/**
+ * 로그인 뒤 갈 곳은 이 사이트 안 경로만 받는다(QA H-1: javascript: · 외부 주소 · //host 차단).
+ * '/'로 시작하고 '//' · '/\'로 시작하지 않으며, 같은 출처로 풀리는 경로만. 아니면 '/'.
+ */
+export function safeNext(next) {
+  if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
+  if (/[\u0000-\u001f\\]/.test(next)) return "/";
+  try {
+    const u = new URL(next, location.origin);
+    if (u.origin !== location.origin) return "/";
+    return u.pathname + u.search + u.hash;
+  } catch {
+    return "/";
+  }
 }
 
 /** 방금 로그인한 사용자의 내 정보 · 선생님 프로필을 받을 때까지(최대 5초) 기다린다 */
