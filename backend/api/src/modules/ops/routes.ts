@@ -285,7 +285,7 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     const { rows } = await deps.db.query<{ id: string; action: string; target_type: string | null; target_id: string | null; detail: unknown; created_at: string; actor: string | null; actor_email: string | null; actor_id: string | null }>(
       `select l.id::text, l.action, l.target_type, l.target_id, l.detail, l.created_at::text, u.display_name as actor, u.email as actor_email, l.actor_id::text
          from audit_logs l left join users u on u.id = l.actor_id
-        where ($1::bigint is null or l.id < $1::bigint) and ($2::text is null or l.action like $2 || '%')
+        where ($1::bigint is null or l.id < $1::bigint) and ($2::text is null or l.action ilike '%' || replace(replace($2, '%', '\\%'), '_', '\\_') || '%')
         order by l.id desc limit 100`,
       [before ?? null, action],
     );

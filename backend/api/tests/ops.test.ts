@@ -60,6 +60,8 @@ describe('오픈 알림 · 일정 · 관리자 운영 메뉴', () => {
     expect((await w.call('PATCH', `/admin/categories/${id}`, 'w-admin', { isOpen: true, sortOrder: 9 })).status).toBe(200);
     const logs = await w.json(await w.call('GET', '/admin/audit-logs?action=category', 'w-admin'));
     expect(logs.logs.map((l: any) => l.action)).toEqual(['category.update', 'category.create']);
+    // QA L-20: 가운데 일부 · 대소문자 무시
+    expect((await w.json(await w.call('GET', '/admin/audit-logs?action=EGORY.UPD', 'w-admin'))).logs.map((l: any) => l.action)).toEqual(['category.update']);
 
     const m = await w.upload('buyer1');
     await w.db.query(`update media_files set status = 'delete_failed', delete_attempts = 5, last_delete_error = 'boom', expires_at = now() where id = $1`, [m]);
