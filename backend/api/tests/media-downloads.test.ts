@@ -15,6 +15,8 @@ beforeAll(async () => {
   mediaId = await w.upload(B, { fileName: 'play.mp4', mimeType: 'video/mp4' });
   const res = await w.call('POST', `/orders/${order}/submissions`, B, { mediaId });
   expect(res.status).toBe(201);
+  // 선생님은 수락해야 원본을 볼 수 있다
+  expect((await w.call('POST', `/orders/${order}/review/start`, E)).status).toBe(200);
 });
 
 const access = (uid: string, download = false) => w.call('GET', `/media/${mediaId}/access${download ? '?download=1' : ''}`, uid);

@@ -33,7 +33,13 @@ describe('submitting', () => {
     );
     expect(history.rows.map((r) => r.to_status).at(-1)).toBe('submitted');
 
-    // 구매자와 전문가는 보고, 다른 사람은 못 본다
+    // 선생님은 수락하기 전에는 자료를 못 본다(목록은 비고, 제출물 · 파일은 404)
+    expect((await w.call('GET', `/submissions/${submission.id}`, 'w-expert')).status).toBe(404);
+    expect((await w.json(await w.call('GET', `/orders/${orderId}/submissions`, 'w-expert'))).submissions).toEqual([]);
+    expect((await w.call('GET', `/media/${mediaId}/access`, 'w-expert')).status).toBe(404);
+    expect((await w.call('POST', `/orders/${orderId}/review/start`, 'w-expert')).status).toBe(200);
+
+    // 구매자와 (수락한) 전문가는 보고, 다른 사람은 못 본다
     expect((await w.call('GET', `/submissions/${submission.id}`, 's-buyer')).status).toBe(200);
     const asExpert = await w.json(await w.call('GET', `/submissions/${submission.id}`, 'w-expert'));
     expect(asExpert.submission.order.myRole).toBe('expert');
@@ -131,6 +137,8 @@ describe('score attachment (악보)', () => {
     const { submission } = await w.json(res);
     expect(submission.media).toMatchObject({ id: mediaId, fileType: 'audio' });
     expect(submission.score).toMatchObject({ id: scoreMediaId, fileType: 'document', expired: false, fileSize: 1000 });
+    expect((await w.call('GET', `/media/${scoreMediaId}/access`, 'w-expert')).status).toBe(404);
+    expect((await w.call('POST', `/orders/${orderId}/review/start`, 'w-expert')).status).toBe(200);
     const asExpert = await w.json(await w.call('GET', `/submissions/${submission.id}`, 'w-expert'));
     expect(asExpert.submission.score.id).toBe(scoreMediaId);
     expect((await w.call('GET', `/media/${scoreMediaId}/access`, 'w-expert')).status).toBe(200);

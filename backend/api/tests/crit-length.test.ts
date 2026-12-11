@@ -64,11 +64,13 @@ describe('코멘트 영상 길이 가격', () => {
     expect(list).not.toContain(id);
     expect((await w.json(await w.call('GET', `/orders/${id}/submissions`, E))).submissions).toEqual([]);
 
-    // 결제하면 바로 접수(수락 기한이 잡힌다), 선생님이 영상을 본다
+    // 결제하면 바로 접수(수락 기한이 잡힌다). 선생님은 수락한 뒤에 영상을 본다
     expect(await pay(id)).toBe(60000);
     o = await order(id);
     expect(o.status).toBe('submitted');
     expect(o.dueAt).not.toBeNull();
+    expect((await w.json(await w.call('GET', `/orders/${id}/submissions`, E))).submissions).toEqual([]);
+    expect((await w.call('POST', `/orders/${id}/review/start`, E)).status).toBe(200);
     const subs = (await w.json(await w.call('GET', `/orders/${id}/submissions`, E))).submissions;
     expect(subs).toHaveLength(1);
     expect((await w.call('GET', `/submissions/${subs[0].id}`, E)).status).toBe(200);

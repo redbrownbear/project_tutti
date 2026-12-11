@@ -44,11 +44,11 @@ describe('youtube submissions', () => {
     expect(sub.youtube).toEqual({ id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
     expect(sub.media).toMatchObject({ id: null, fileType: 'video', expired: false });
 
+    // 선생님은 수락한 뒤에 링크를 보고 시간 코멘트를 남길 수 있다
+    expect((await w.json(await w.call('GET', `/orders/${order}/submissions`, 'w-expert'))).submissions).toEqual([]);
+    expect((await w.call('POST', `/orders/${order}/review/start`, 'w-expert')).status).toBe(200);
     const list = await w.json(await w.call('GET', `/orders/${order}/submissions`, 'w-expert'));
     expect(list.submissions[0].youtube.id).toBe('dQw4w9WgXcQ');
-
-    // 선생님이 검토를 시작하면 시간 코멘트를 남길 수 있다
-    expect((await w.call('POST', `/orders/${order}/review/start`, 'w-expert')).status).toBe(200);
     const c = await w.call('POST', `/submissions/${sub.id}/comments`, 'w-expert', { targetType: 'time', atMs: 125_000, body: '여기 템포' });
     expect(c.status).toBe(201);
   });

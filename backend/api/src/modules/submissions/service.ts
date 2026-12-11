@@ -108,20 +108,20 @@ function toSubmission(r: SubmissionRow, userId: string): Submission {
 /** 구매자 · 그 주문의 전문가만 본다. 다른 사람에게는 없는 것처럼(404). */
 export async function getSubmissionFor(db: SqlExecutor, userId: string, id: string): Promise<Submission | null> {
   const row = (
-    await db.query<SubmissionRow>(`${SELECT} where s.id = $1 and (o.buyer_id = $2 or (o.expert_id = $2 and o.paid_at is not null))`, [id, userId])
+    await db.query<SubmissionRow>(`${SELECT} where s.id = $1 and (o.buyer_id = $2 or (o.expert_id = $2 and o.review_started_at is not null))`, [id, userId])
   ).rows[0];
   return row ? toSubmission(row, userId) : null;
 }
 
 export async function listSubmissionsFor(db: SqlExecutor, userId: string, orderId: string): Promise<Submission[] | null> {
   const order = (
-    await db.query<{ ok: boolean; visible: boolean }>(`select $2 in (buyer_id, expert_id) as ok, (buyer_id = $2 or paid_at is not null) as visible from orders where id = $1`, [
+    await db.query<{ ok: boolean; visible: boolean }>(`select $2 in (buyer_id, expert_id) as ok, (buyer_id = $2 or review_started_at is not null) as visible from orders where id = $1`, [
       orderId,
       userId,
     ])
   ).rows[0];
   if (!order?.ok) return null;
-  // 선생님은 결제가 끝난 뒤에만 영상을 본다(결제 전에 올린 영상 포함, 2026-12-10 회의)
+  // 선생님은 주문을 수락(review_started_at)한 뒤에만 자료를 본다(2026-12-11 요청). 수락은 결제 뒤에만 된다.
   if (!order.visible) return [];
   const { rows } = await db.query<SubmissionRow>(`${SELECT} where s.order_id = $1 order by s.seq`, [orderId]);
   return rows.map((r) => toSubmission(r, userId));
