@@ -25,7 +25,7 @@ export async function viewerPage(el, { params }) {
         <div class="eyebrow">${expert ? "Write Comments" : "Comments"}</div><h1>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</h1>
         ${s.note ? html`<p>수강생이 남긴 말: “${s.note}”</p>` : ""}
         ${s.youtube ? html`<p class="note">유튜브 링크로 낸 영상이에요. <a href="${s.youtube.url}" target="_blank" rel="noopener">유튜브에서 열기</a></p>` : ""}
-        ${!s.youtube && !s.media.expired && (s.media.fileType === "video" || s.media.fileType === "audio") ? html`<p><button type="button" class="b sm" id="dl">원본 내려받기</button> <small class="note">${expert ? "내려받은 파일을 아래에서 열어 재생해요. " : ""}내려받기는 횟수가 정해져 있어요. 보관 기간이 지나면 받을 수 없어요.</small></p>` : ""}</div>
+        ${!s.youtube && !s.media.expired && (s.media.fileType === "video" || s.media.fileType === "audio") ? html`<p><button type="button" class="b sm" id="dl">원본 내려받기</button> <small class="note">내려받은 파일은 아래에서 열어 재생해요. 내려받기는 횟수가 정해져 있어요. 보관 기간이 지나면 받을 수 없어요.</small></p>` : ""}</div>
         <div class="cols"><div>
           <div class="pn player" id="player">${s.media.expired ? state.empty("보관 기간이 지나 원본을 볼 수 없어요", "코멘트 기록은 그대로 남아 있어요.") : state.loading("원본을 여는 중이에요")}</div>
           ${s.score ? html`<div class="pn"><h3>올린 악보</h3><div id="score">${s.score.expired ? state.empty("보관 기간이 지나 악보를 볼 수 없어요") : state.loading("악보를 여는 중이에요")}</div></div>` : ""}
@@ -146,14 +146,14 @@ export async function viewerPage(el, { params }) {
       .then((p) => (media = p))
       .catch(() => (playerEl.innerHTML = String(html`<p class="sub">유튜브 재생기를 열지 못했어요.</p><a class="b" href="${s.youtube.url}" target="_blank" rel="noopener">유튜브에서 열기</a>`)));
   } else if (!s.media.expired) {
-    // 선생님의 영상 · 음성은 서버에서 흘려 보내지 않는다(볼 때마다 전송 비용). 한 번 내려받은 파일을 여기서 열어 재생한다(2026-12-11 결정)
-    const localPlay = data.order.myRole === "expert" && (s.media.fileType === "video" || s.media.fileType === "audio");
+    // 영상 · 음성은 서버에서 흘려 보내지 않는다(볼 때마다 전송 비용). 선생님 · 수강생 모두 가진 파일(내려받은 원본, 수강생은 올린 원본)을 열어 재생한다(2026-12-11 결정)
+    const localPlay = s.media.fileType === "video" || s.media.fileType === "audio";
     view(playerEl, () => api.mediaAccess(s.media.id), (a) => {
       showLeft(a.downloads);
       const t = s.media.fileType;
       if (localPlay)
-        return html`<div class="localplay"><p class="sub">위 '원본 내려받기'로 받은 파일을 열면 여기서 재생돼요. 재생하면서 시간 코멘트를 남길 수 있어요.</p>
-          <label class="b dk">내려받은 파일 열기<input type="file" id="localFile" accept="${t === "video" ? "video/*" : "audio/*"}" hidden></label></div>`;
+        return html`<div class="localplay"><p class="sub">${data.order.myRole === "expert" ? "위 '원본 내려받기'로 받은 파일을 열면 여기서 재생돼요. 재생하면서 시간 코멘트를 남길 수 있어요." : "올린 원본 파일(또는 위 '원본 내려받기'로 받은 파일)을 열면 여기서 재생돼요. 코멘트 시간을 누르면 그 자리로 가요."}</p>
+          <label class="b dk">${data.order.myRole === "expert" ? "내려받은 파일 열기" : "내 영상 파일 열기"}<input type="file" id="localFile" accept="${t === "video" ? "video/*" : "audio/*"}" hidden></label></div>`;
       if (t === "video") return html`<video controls controlsList="nodownload" preload="metadata" src="${a.url}"></video>`;
       if (t === "audio") return html`<audio controls controlsList="nodownload" preload="metadata" src="${a.url}"></audio>`;
       if (t === "image") return html`<img src="${a.url}" alt="제출한 이미지" style="cursor:${canWrite ? "crosshair" : "default"}">`;

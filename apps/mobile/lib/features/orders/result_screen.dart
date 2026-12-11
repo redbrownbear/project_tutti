@@ -120,12 +120,8 @@ class _ResultScreenState extends State<ResultScreen> {
       final url = '${a['url']}';
       if (mounted) setState(() => _dlLeft = downloadsLeft(a));
       if (media['fileType'] == 'video' || media['fileType'] == 'audio') {
-        // 선생님은 서버에서 흘려 받지 않고 내려받은 파일을 열어 재생한다(볼 때마다 전송 비용, 2026-12-11 결정)
-        if (_expert) return;
-        final p = VideoPlayerController.networkUrl(Uri.parse(url));
-        await p.initialize();
-        p.addListener(() => mounted ? setState(() {}) : null);
-        if (mounted) setState(() => _player = p);
+        // 서버에서 흘려 받지 않고 가진 파일(내려받은 원본, 수강생은 올린 원본)을 열어 재생한다(볼 때마다 전송 비용, 2026-12-11 결정)
+        return;
       } else if (media['fileType'] == 'image') {
         setState(() => _imageUrl = url);
       }
@@ -284,7 +280,7 @@ class _ResultScreenState extends State<ResultScreen> {
       if ((s['note'] as String?)?.isNotEmpty ?? false) SoftBox(child: Text('수강생이 남긴 말\n${s['note']}')),
       const SizedBox(height: 14),
       _playerView(media),
-      // 원본 내려받기: 선생님 · 수강생 각자 정해진 횟수만큼(선생님은 받은 파일을 열어 재생)
+      // 원본 내려받기: 선생님 · 수강생 각자 정해진 횟수만큼(받은 파일을 열어 재생)
       if (s['youtube'] == null && media['expired'] != true && (media['fileType'] == 'video' || media['fileType'] == 'audio'))
         Align(
           alignment: Alignment.centerLeft,
@@ -339,12 +335,14 @@ class _ResultScreenState extends State<ResultScreen> {
     }
     final p = _player;
     final av = media['fileType'] == 'video' || media['fileType'] == 'audio';
-    if (p == null && _expert && av) {
+    if (p == null && av) {
       return SoftBox(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('아래 \'원본 내려받기\'로 받은 파일을 열면 여기서 재생돼요. 재생하면서 시간 코멘트를 남길 수 있어요.'),
+          Text(_expert
+              ? '아래 \'원본 내려받기\'로 받은 파일을 열면 여기서 재생돼요. 재생하면서 시간 코멘트를 남길 수 있어요.'
+              : '올린 원본 파일(또는 아래 \'원본 내려받기\'로 받은 파일)을 열면 여기서 재생돼요. 코멘트 시간을 누르면 그 자리로 가요.'),
           const SizedBox(height: 8),
-          BusyButton('내려받은 파일 열기', onPressed: () => _openLocal(media['fileType'] == 'audio')),
+          BusyButton(_expert ? '내려받은 파일 열기' : '내 영상 파일 열기', onPressed: () => _openLocal(media['fileType'] == 'audio')),
         ]),
       );
     }
