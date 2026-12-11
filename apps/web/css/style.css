@@ -136,7 +136,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .fitb { display: flex; gap: 12px; align-items: center; justify-content: space-between; border: 1px solid var(--aul); background: #fffaf0; padding: 14px 18px; margin: 6px 0 18px; flex-wrap: wrap; }
 .fitb small { color: var(--sub); }
 .crow { margin: 22px 0 8px; }
-.crow .hd { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+/* 사이트 머리줄(.hd)의 sticky · 배경을 물려받아 모바일에서 로고를 덮던 것(QA M-7) */
+.crow .hd { position: static; z-index: auto; background: none; border-bottom: 0; display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .crow .hd h4 { font-family: var(--serif); font-size: 19px; font-weight: 500; }
 .crow .hd small { color: var(--mute); font-size: 12.5px; }
 .crow .hd .sp { flex: 1; }
