@@ -134,3 +134,5 @@ table.t { width: 100%; min-width: 860px; border-collapse: collapse; table-layout
 @supports (-webkit-touch-callout: none) {
   .in, .sel, .inp, input, select, textarea { font-size: 16px; }
 }
+/* 처리 대기처럼 두 칸짜리 표는 좁은 화면에서도 안에 들어가게(QA L-18) */
+table.t.compact { min-width: 0; }

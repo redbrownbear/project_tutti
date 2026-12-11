@@ -24,11 +24,11 @@ export async function dashboardPage(el) {
     const k = (label, value, href, hint) => html`<a class="kpi" href="${href}"><span>${label}</span><b>${value}</b><i>${hint}</i></a>`;
     return html`<div class="kpis">
         ${k("오늘 주문", d.ordersToday, "#/orders", "주문으로 가기")}
-        ${k("오늘 결제", won(d.paidTodayKrw), "#/payments", "결제 · 환불로 가기")}
+        ${k("오늘 결제(승인 기준 · 테스트 제외)", won(d.paidTodayKrw), "#/payments", "결제 · 환불로 가기")}
         ${k("마감 지난 코멘트", d.overdue, "#/orders?overdue=1", "자동 환불 대상")}
         ${k("지급 대상 정산", won(d.payableKrw), "#/settlements", "정산으로 가기")}
       </div>
-      <div class="card"><h3>처리 대기</h3><div><table class="t"><tbody>
+      <div class="card"><h3>처리 대기</h3><div><table class="t compact"><tbody>
         ${[
           ["선생님 심사", d.pendingExperts, "#/experts"],
           ["경력 서류 확인", d.pendingDocuments, "#/videos?tab=docs"],
@@ -108,7 +108,12 @@ export async function statsPage(el, { query }) {
   const from = query.from ?? new Date(Date.now() + 9 * 3600e3 - 29 * 86400e3).toISOString().slice(0, 10);
   const to = query.to ?? today;
   el.innerHTML = String(html`<div class="bar"><input class="inp" type="date" id="from" value="${from}" style="width:auto"> ~ <input class="inp" type="date" id="to" value="${to}" style="width:auto"><button type="button" class="btn" id="go">보기</button></div><div id="body"></div>`);
-  el.querySelector("#go").addEventListener("click", () => (location.hash = `#/stats?from=${el.querySelector("#from").value}&to=${el.querySelector("#to").value}`));
+  el.querySelector("#go").addEventListener("click", () => {
+    const f = el.querySelector("#from").value;
+    const t = el.querySelector("#to").value;
+    if (f && t && f > t) return toast("시작일이 끝나는 날보다 늦어요."); // QA L-19
+    location.hash = `#/stats?from=${f}&to=${t}`;
+  });
   await view(el.querySelector("#body"), () => api.stats({ from, to }), ({ days }) => {
     const sum = (k) => days.reduce((a, d) => a + d[k], 0);
     const max = Math.max(1, ...days.map((d) => d.paidKrw));
