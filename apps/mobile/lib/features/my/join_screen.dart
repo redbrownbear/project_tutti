@@ -23,13 +23,17 @@ class _JoinScreenState extends State<JoinScreen> {
   final _ref = TextEditingController();
   final Set<String> _picked = {};
   Json? _profile;
+  // 출시 전 사전 등록을 받는 중인지(서버 정책값)
+  bool _preOpen = false;
   int _key = 0;
 
   Future<(List<Json>, Json?)> _load() async {
     final cats = [for (final c in ((await Api.categories())['categories'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
     Json? p;
     try {
-      p = ((await Api.myExpertProfile())['profile'] as Map?)?.cast<String, dynamic>();
+      final r = await Api.myExpertProfile();
+      p = (r['profile'] as Map?)?.cast<String, dynamic>();
+      _preOpen = r['preregistrationOpen'] == true;
     } on ApiException catch (e) {
       if (e.status != 404) rethrow;
     }
@@ -90,6 +94,9 @@ class _JoinScreenState extends State<JoinScreen> {
                         ? '선생님 모드에서 가격을 정하고 받은 요청을 관리하세요.'
                         : '어떤 분야를 가르치는지와 소개를 적고 심사를 신청해 주세요.',
               ),
+              if (_preOpen && st != 'approved')
+                const LineCard(highlight: true, child: Text('출시 전 사전 등록 중이에요\n사전 등록 선생님께는 혜택을 드려요(내용은 곧 알려 드려요).')),
+              if (p?['preregistered'] == true) const Padding(padding: EdgeInsets.only(top: 10), child: Align(alignment: Alignment.centerLeft, child: Badge2('사전 등록', tone: Tone.green))),
               if (st != null) Padding(padding: const EdgeInsets.only(top: 10), child: Align(alignment: Alignment.centerLeft, child: Badge2(expertStatus[st]?.$1 ?? st, tone: expertStatus[st]?.$2 ?? Tone.mute))),
               if ((st == 'rejected' || st == 'draft') && p?['reviewNote'] != null)
                 LineCard(highlight: true, child: Text('${st == 'rejected' ? '반려 사유' : '선생님 자격이 해제됐어요'}\n${p!['reviewNote']}\n내용을 고쳐 다시 심사를 신청할 수 있어요.')),
