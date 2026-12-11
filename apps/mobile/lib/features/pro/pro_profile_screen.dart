@@ -267,6 +267,21 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
                       },
                       child: Text(s['status'] == 'active' ? '판매 멈춤' : '판매 시작'),
                     ),
+                    TextButton(
+                      style: TextButton.styleFrom(foregroundColor: Palette.danger),
+                      onPressed: () async {
+                        if (!await confirmDialog(context,
+                            title: '상품 삭제',
+                            body: '‘${s['title']}’ 상품을 지워요. 프로필에서 바로 사라지고 되살릴 수 없어요. 이미 받은 주문 · 예약은 그대로 진행돼요.',
+                            ok: '삭제',
+                            danger: true)) {
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        if (await runAction(context, () => Api.updateService('${s['id']}', {'status': 'deleted'}))) _reload();
+                      },
+                      child: const Text('삭제'),
+                    ),
                   ]),
                 ]),
               ),

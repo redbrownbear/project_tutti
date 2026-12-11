@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { kstText } from "../lesson-ui.js";
 import { logout, refreshMe, session } from "../session.js";
-import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { renderCredentialEditor } from "./credentials.js";
 import { renderMyNotes } from "./notes.js";
 import { renderOrderList } from "./orders.js";
@@ -58,7 +58,7 @@ export async function proServicesPage(el) {
       return shown.length
         ? html`<div class="tblw"><table class="tbl stk"><thead><tr><th>상품</th><th>분야</th><th>종류</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
             (s) => html`<tr><td class="ttl"><b>${s.title}</b></td><td data-l="분야">${s.category?.name ?? ""}</td><td data-l="종류">${s.kind === "lesson" ? lessonText(s.lessonOptions) : `코멘트 · ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}`}</td><td data-l="상태">${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r" data-l="가격">${won(s.priceKrw)}${s.perMinuteKrw ? html`<br><small class="note">넘으면 1분당 ${won(s.perMinuteKrw)}</small>` : ""}</td>
-              <td class="r acts" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-per-min="${s.perMinuteKrw ?? ""}" data-media="${s.mediaType}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
+              <td class="r acts" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-per-min="${s.perMinuteKrw ?? ""}" data-media="${s.mediaType}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button> <button type="button" class="b sm rd" data-del="${s.id}" data-title="${s.title}">삭제</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("아직 만든 상품이 없어요", "상품을 추가하면 프로필에 보여요.");
     });
@@ -151,6 +151,16 @@ export async function proServicesPage(el) {
   listEl.addEventListener("click", async (e) => {
     const ed = e.target.closest("[data-edit]");
     const tg = e.target.closest("[data-toggle]");
+    const del = e.target.closest("[data-del]");
+    if (del) {
+      if (!(await confirmDialog({ title: "상품 삭제", body: `‘${esc(del.dataset.title)}’ 상품을 지워요. 프로필에서 바로 사라지고 되살릴 수 없어요. 이미 받은 주문 · 예약은 그대로 진행돼요.`, ok: "삭제", danger: true }))) return;
+      await busy(del, async () => {
+        await api.updateService(del.dataset.del, { status: "deleted" });
+        toast("상품을 지웠어요");
+        draw();
+      });
+      return;
+    }
     if (ed) {
       const lessonKind = ed.dataset.kind === "lesson";
       const o = mine.find((x) => x.id === ed.dataset.edit)?.lessonOptions ?? null;
