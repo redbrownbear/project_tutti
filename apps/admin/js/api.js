@@ -19,7 +19,8 @@ export const api = {
   me: () => client.get("/admin/me"),
 
   // 선생님 심사
-  experts: (status = "pending") => client.get("/admin/experts", { query: { status } }),
+  // preregistered: true면 사전 등록 선생님만
+  experts: (status = "pending", preregistered = false) => client.get("/admin/experts", { query: preregistered ? { status, preregistered: "1" } : { status } }),
   approveExpert: (id, note) => client.post(`/admin/experts/${id}/approve`, note ? { note } : {}),
   rejectExpert: (id, reason) => client.post(`/admin/experts/${id}/reject`, { reason }),
   revokeExpert: (id, reason) => client.post(`/admin/experts/${id}/revoke`, { reason }),

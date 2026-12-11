@@ -14,7 +14,7 @@ const OBJ = {
 // 숫자 목록 칸(쉼표로 입력)
 const LIST = new Set(["optionsKrw"]);
 // 켬 · 끔 값
-const BOOL = new Set(["lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "repeat_discount_default_on"]);
+const BOOL = new Set(["lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "repeat_discount_default_on", "teacher_preregistration_open"]);
 // 날짜 · 시각 값(한국 시간으로 넣고 보여 준다, 서버에는 +09:00이 붙은 ISO로)
 const TIME = new Set(["referral_event_starts_at", "referral_event_ends_at"]);
 const kstInput = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 16) : "");

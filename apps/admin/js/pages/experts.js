@@ -14,23 +14,29 @@ const NAME = Object.fromEntries(TABS);
 
 export async function expertsPage(el, { query }) {
   const tab = NAME[query.status] ? query.status : "pending";
+  // 사전 등록 선생님만 보기(출시 전 사전 등록 · 혜택은 미정)
+  const pre = query.pre === "1";
   el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div>
+    <label style="display:inline-flex;gap:6px;align-items:center;margin:10px 0;font-size:13px"><input type="checkbox" id="pre"${pre ? raw(" checked") : ""}> 사전 등록 선생님만</label>
     <div id="list"></div><p style="margin-top:12px;font-size:12.5px;color:var(--dim)">인증 서류 확인 · 소개 영상 승인은 <a href="#/videos">경력 서류 · 영상</a> 메뉴에서 해요.</p>`);
   el.querySelector(".tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
-    if (b) location.hash = `#/experts?status=${b.dataset.tab}`;
+    if (b) location.hash = `#/experts?status=${b.dataset.tab}${pre ? "&pre=1" : ""}`;
+  });
+  el.querySelector("#pre").addEventListener("change", (e) => {
+    location.hash = `#/experts?status=${tab}${e.target.checked ? "&pre=1" : ""}`;
   });
 
   const listEl = el.querySelector("#list");
   let rows = [];
   const draw = () =>
-    view(listEl, () => api.experts(tab), ({ experts }) => {
+    view(listEl, () => api.experts(tab, pre), ({ experts }) => {
       rows = experts;
       return experts.length
         ? html`<div class="bar"><span class="cnt">${experts.length}명</span></div><div class="tw"><table class="t"><colgroup><col style="width:18%"><col style="width:22%"><col><col style="width:12%"><col style="width:13%"></colgroup>
             <thead><tr><th>활동 이름</th><th>이메일</th><th>직함 · 분야</th><th>상태</th><th>바뀐 날</th></tr></thead>
-            <tbody>${experts.map((x) => html`<tr data-id="${x.id}"><td><b>${x.displayName || "(이름 없음)"}</b></td><td>${x.email ?? ""}</td><td>${x.headline ?? ""}${x.categories?.length ? ` · ${x.categories.map((c) => c.name).join(", ")}` : ""}</td><td><span class="chip ${CHIP[x.status] ?? ""}">${NAME[x.status] ?? x.status}</span>${x.noResponseCount ? html` <span class="chip r" title="수락 · 완료 기한을 넘겨 자동 환불된 주문 수">무응답 ${x.noResponseCount}</span>` : ""}</td><td>${dateText(x.updatedAt)}</td></tr>`)}</tbody></table></div>`
-        : state.empty(`${NAME[tab]} 선생님이 없어요`);
+            <tbody>${experts.map((x) => html`<tr data-id="${x.id}"><td><b>${x.displayName || "(이름 없음)"}</b>${x.preregistered ? html` <span class="chip k">사전 등록</span>` : ""}</td><td>${x.email ?? ""}</td><td>${x.headline ?? ""}${x.categories?.length ? ` · ${x.categories.map((c) => c.name).join(", ")}` : ""}</td><td><span class="chip ${CHIP[x.status] ?? ""}">${NAME[x.status] ?? x.status}</span>${x.noResponseCount ? html` <span class="chip r" title="수락 · 완료 기한을 넘겨 자동 환불된 주문 수">무응답 ${x.noResponseCount}</span>` : ""}</td><td>${dateText(x.updatedAt)}</td></tr>`)}</tbody></table></div>`
+        : state.empty(`${NAME[tab]}${pre ? " · 사전 등록" : ""} 선생님이 없어요`);
     });
   await draw();
 
@@ -55,10 +61,11 @@ function panelEl() {
 function openPanel(x, redraw) {
   const p = panelEl();
   const pending = x.status === "pending";
-  p.innerHTML = String(html`<div class="ph"><div><small>선생님 심사 · ${NAME[x.status] ?? x.status}</small><h2>${x.displayName || "(이름 없음)"}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
+  p.innerHTML = String(html`<div class="ph"><div><small>선생님 심사 · ${NAME[x.status] ?? x.status}${x.preregistered ? " · 사전 등록" : ""}</small><h2>${x.displayName || "(이름 없음)"}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
     <div class="pb">
       <div class="sec"><h4>프로필</h4><dl class="kv"><dt>이메일</dt><dd>${x.email ?? "-"}</dd><dt>직함</dt><dd>${x.headline || "-"}</dd>
         <dt>분야</dt><dd>${x.categories?.map((c) => c.name).join(", ") || "-"}</dd><dt>신청 · 수정</dt><dd>${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}</dd><dt>무응답 환불</dt><dd>${x.noResponseCount ? `${x.noResponseCount}건(수락 · 완료 기한 초과)` : "없음"}</dd>
+        <dt>사전 등록</dt><dd>${x.preregistered ? `사전 등록 선생님(${dateText(x.preregisteredAt, true)} 신청)` : "-"}</dd>
         <dt>추천한 분</dt><dd>${x.referrer ? `${x.referrer.displayName || "(이름 없음)"}${x.referrer.email ? ` · ${x.referrer.email}` : ""}` : "-"}</dd></dl></div>
       <div class="sec"><h4>소개</h4><dl class="kv"><dt>선생님 한마디</dt><dd>${x.bio || "-"}</dd></dl></div>
       ${profileFields(x.profileFields)}
