@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
@@ -118,6 +120,8 @@ class _ResultScreenState extends State<ResultScreen> {
       final url = '${a['url']}';
       if (mounted) setState(() => _dlLeft = downloadsLeft(a));
       if (media['fileType'] == 'video' || media['fileType'] == 'audio') {
+        // 선생님은 서버에서 흘려 받지 않고 내려받은 파일을 열어 재생한다(볼 때마다 전송 비용, 2026-12-11 결정)
+        if (_expert) return;
         final p = VideoPlayerController.networkUrl(Uri.parse(url));
         await p.initialize();
         p.addListener(() => mounted ? setState(() {}) : null);
@@ -128,6 +132,19 @@ class _ResultScreenState extends State<ResultScreen> {
     } catch (_) {
       // 재생 실패는 화면에 '열 수 없어요'로 남는다
     }
+  }
+
+  /// 내려받아 둔 원본 파일을 골라 화면에서 재생한다(선생님)
+  Future<void> _openLocal(bool audio) async {
+    final f = await FilePicker.pickFile(type: audio ? FileType.audio : FileType.video);
+    final path = f?.path;
+    if (path == null) return;
+    final p = VideoPlayerController.file(File(path));
+    await p.initialize();
+    p.addListener(() => mounted ? setState(() {}) : null);
+    final old = _player;
+    if (mounted) setState(() => _player = p);
+    await old?.dispose();
   }
 
   Future<void> _download(String mediaId) async {
@@ -267,7 +284,7 @@ class _ResultScreenState extends State<ResultScreen> {
       if ((s['note'] as String?)?.isNotEmpty ?? false) SoftBox(child: Text('수강생이 남긴 말\n${s['note']}')),
       const SizedBox(height: 14),
       _playerView(media),
-      // 원본 내려받기: 선생님 · 수강생 각자 정해진 횟수만큼(재생은 얼마든지)
+      // 원본 내려받기: 선생님 · 수강생 각자 정해진 횟수만큼(선생님은 받은 파일을 열어 재생)
       if (s['youtube'] == null && media['expired'] != true && (media['fileType'] == 'video' || media['fileType'] == 'audio'))
         Align(
           alignment: Alignment.centerLeft,
@@ -321,6 +338,16 @@ class _ResultScreenState extends State<ResultScreen> {
       );
     }
     final p = _player;
+    final av = media['fileType'] == 'video' || media['fileType'] == 'audio';
+    if (p == null && _expert && av) {
+      return SoftBox(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('아래 \'원본 내려받기\'로 받은 파일을 열면 여기서 재생돼요. 재생하면서 시간 코멘트를 남길 수 있어요.'),
+          const SizedBox(height: 8),
+          BusyButton('내려받은 파일 열기', onPressed: () => _openLocal(media['fileType'] == 'audio')),
+        ]),
+      );
+    }
     if (p == null) return Container(height: 200, color: Palette.soft, alignment: Alignment.center, child: const Text('원본을 여는 중이에요', style: TextStyle(color: Palette.mute)));
     final v = p.value;
     final isAudio = media['fileType'] == 'audio';
