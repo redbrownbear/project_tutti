@@ -51,7 +51,7 @@ export const POLICY_KEYS = {
   // 추천 보상(2026-12-10 회의): 비율은 플랫폼 수수료(최대 15%) 안에서. 이벤트 시작 · 끝이 모두 있어야 켜진다
   referral_reward_pct: { label: '추천 보상(추천한 선생님 결제 금액의 %, 수수료 안에서)', schema: z.number().positive().max(15) },
   referral_event_starts_at: { label: '추천 이벤트 시작(이 시각 이후 결제부터)', schema: isoTime },
-  referral_event_ends_at: { label: '추천 이벤트 끝(이 시각 전 결제까지, 모두에게 같이 끝남)', schema: isoTime },
+  referral_event_ends_at: { label: '추천 이벤트 끝(이 시각 전 결제까지, 모두에게 같이 끝남 · 비우면 계속)', schema: isoTime },
   // 선생님 사전 등록(2026-12-10 회의): 출시 전엔 켬, 출시할 때 끈다. 켜져 있을 때 낸 심사 신청은 '사전 등록'으로 표시
   teacher_preregistration_open: { label: '선생님 사전 등록 받는 중(출시 전, 심사 신청 때 사전 등록 표시)', schema: z.boolean() },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },

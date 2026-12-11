@@ -9,7 +9,8 @@ import { getSettings } from '../../lib/settings.js';
  *  - 선생님을 '직접' 추천한 사람에게 그 선생님 주문(실제 결제 금액)의 N%(정책값 referral_reward_pct)를 준다.
  *    추천의 추천(다단계)은 보상하지 않는다.
  *  - 보상은 플랫폼 수수료 안에서 나간다 — 선생님 정산액은 줄지 않고, 보상은 그 주문 수수료를 넘지 않는다.
- *  - 이벤트는 모두에게 같은 기간(정책값 referral_event_starts_at ~ referral_event_ends_at). 둘 중 하나라도 없으면 꺼짐.
+ *  - 이벤트는 모두에게 같은 기간(정책값 referral_event_starts_at ~ referral_event_ends_at). 시작이 없으면 꺼짐,
+ *    끝이 없으면 관리자가 끝을 넣을 때까지 계속(2026-12-11 사용자 결정).
  *    이벤트 기간 안에 결제된 주문만 보상한다.
  */
 
@@ -55,7 +56,7 @@ export async function referralEvent(db: SqlExecutor, at: number = Date.now()): P
   const end = toTime(s.referral_event_ends_at);
   const pct = typeof s.referral_reward_pct === 'number' && s.referral_reward_pct > 0 ? s.referral_reward_pct : null;
   return {
-    active: start !== null && end !== null && pct !== null && start <= at && at < end,
+    active: start !== null && pct !== null && start <= at && (end === null || at < end),
     startsAt: start === null ? null : new Date(start).toISOString(),
     endsAt: end === null ? null : new Date(end).toISOString(),
     rewardPct: pct,

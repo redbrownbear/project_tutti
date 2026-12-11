@@ -14,7 +14,7 @@ const NAME = Object.fromEntries(TABS);
 
 export async function expertsPage(el, { query }) {
   const tab = NAME[query.status] ? query.status : "pending";
-  // 사전 등록 선생님만 보기(출시 전 사전 등록 · 혜택은 미정)
+  // 사전 등록 선생님만 보기(출시 전 사전 등록 · 혜택 없음)
   const pre = query.pre === "1";
   el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div>
     <label style="display:inline-flex;gap:6px;align-items:center;margin:10px 0;font-size:13px"><input type="checkbox" id="pre"${pre ? raw(" checked") : ""}> 사전 등록 선생님만</label>

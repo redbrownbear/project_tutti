@@ -95,7 +95,7 @@ class _JoinScreenState extends State<JoinScreen> {
                         : '어떤 분야를 가르치는지와 소개를 적고 심사를 신청해 주세요.',
               ),
               if (_preOpen && st != 'approved')
-                const LineCard(highlight: true, child: Text('출시 전 사전 등록 중이에요\n사전 등록 선생님께는 혜택을 드려요(내용은 곧 알려 드려요).')),
+                const LineCard(highlight: true, child: Text('출시 전 사전 등록 중이에요\n지금 신청하면 출시 전에 미리 심사해 드려요.')),
               if (p?['preregistered'] == true) const Padding(padding: EdgeInsets.only(top: 10), child: Align(alignment: Alignment.centerLeft, child: Badge2('사전 등록', tone: Tone.green))),
               if (st != null) Padding(padding: const EdgeInsets.only(top: 10), child: Align(alignment: Alignment.centerLeft, child: Badge2(expertStatus[st]?.$1 ?? st, tone: expertStatus[st]?.$2 ?? Tone.mute))),
               if ((st == 'rejected' || st == 'draft') && p?['reviewNote'] != null)

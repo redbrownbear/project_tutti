@@ -67,7 +67,7 @@ async function paged(el, load, key, render, empty) {
 /** 친구 초대 · 추천 보상: 내 링크(복사) · 추천한 선생님 수 · 보상 합계. 보상 받는 방법(계좌 등록)은 아직 정하지 않았다 */
 function inviteSection(el) {
   const when = (ev) => {
-    if (ev.active) return `지금 추천 보상 이벤트 중이에요(${dateText(ev.startsAt)} ~ ${dateText(ev.endsAt)}).`;
+    if (ev.active) return ev.endsAt ? `지금 추천 보상 이벤트 중이에요(${dateText(ev.startsAt)} ~ ${dateText(ev.endsAt)}).` : `지금 추천 보상 이벤트 중이에요(${dateText(ev.startsAt)}부터, 끝나는 날은 미리 알려 드려요).`;
     if (ev.endsAt && Date.parse(ev.endsAt) <= Date.now()) return "추천 보상 이벤트가 끝났어요.";
     if (ev.startsAt) return `추천 보상 이벤트는 ${dateText(ev.startsAt)}에 시작해요.`;
     return "추천 보상 이벤트는 곧 시작해요. 링크로 가입한 선생님은 지금도 기록돼요.";

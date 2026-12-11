@@ -13,7 +13,11 @@ class InviteScreen extends StatelessWidget {
   static String link(String code) => '${AppConfig.webOrigin}/?ref=${Uri.encodeComponent(code)}';
 
   static String eventText(Json ev) {
-    if (ev['active'] == true) return '지금 추천 보상 이벤트 중이에요(${dateText(ev['startsAt'])} ~ ${dateText(ev['endsAt'])}).';
+    if (ev['active'] == true) {
+      return ev['endsAt'] == null
+          ? '지금 추천 보상 이벤트 중이에요(${dateText(ev['startsAt'])}부터, 끝나는 날은 미리 알려 드려요).'
+          : '지금 추천 보상 이벤트 중이에요(${dateText(ev['startsAt'])} ~ ${dateText(ev['endsAt'])}).';
+    }
     final end = DateTime.tryParse('${ev['endsAt'] ?? ''}');
     if (end != null && !end.isAfter(DateTime.now())) return '추천 보상 이벤트가 끝났어요.';
     if (ev['startsAt'] != null) return '추천 보상 이벤트는 ${dateText(ev['startsAt'])}에 시작해요.';

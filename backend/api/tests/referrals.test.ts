@@ -54,14 +54,14 @@ describe('추천 보상', () => {
     expect(computeReferralReward(10000, 1500, 2.5)).toBe(250);
   });
 
-  it('내 추천 코드는 처음 볼 때 만들고 그대로 유지된다 · 비율 3%만 정해져 있고 이벤트는 꺼짐', async () => {
+  it('내 추천 코드는 처음 볼 때 만들고 그대로 유지된다 · 비율 3% · 이벤트는 2026-12-11부터, 끝은 정하지 않아 계속', async () => {
     const a = await myReferral(FRIEND);
     expect(a.code).toMatch(/^[A-Z0-9]{8}$/);
     expect((await myReferral(FRIEND)).code).toBe(a.code);
     expect(a).toMatchObject({
       referredTeachers: 0,
       totals: { pendingKrw: 0, payableKrw: 0, paidKrw: 0, cancelledKrw: 0 },
-      event: { active: false, startsAt: null, endsAt: null, rewardPct: 3 },
+      event: { active: true, startsAt: '2026-12-10T15:00:00.000Z', endsAt: null, rewardPct: 3 },
     });
     // 코드 확인: 소문자로 넣어도 찾고, 내 코드는 안 된다
     const found = await w.call('GET', `/referral-codes/${a.code.toLowerCase()}`, 'someone');
@@ -114,8 +114,9 @@ describe('추천 보상', () => {
     expect((await w.json(late)).error.code).toBe('referral.too_late');
   });
 
-  it('이벤트가 꺼져 있으면 보상이 쌓이지 않는다', async () => {
-    await myReferral(FRIEND);
+  it('이벤트가 꺼져 있으면(시작 값 없음) 보상이 쌓이지 않는다 · 끝 값이 없으면 계속 진행', async () => {
+    await w.db.query(`delete from app_settings where key = 'referral_event_starts_at'`);
+    expect((await myReferral(FRIEND)).event.active).toBe(false);
     await referExpert();
     await delivered();
     expect(await rewards()).toEqual([]);

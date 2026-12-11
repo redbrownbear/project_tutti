@@ -94,6 +94,9 @@ describe('0001_init schema', () => {
       // 2026-12-10 결정(웹 v4): 홈 큐레이션 기준(0025)
       { key: 'curation_loved_min_reviews', value: 100 },
       { key: 'curation_new_expert', value: { maxDays: 90, maxComments: 40 } },
+      // 2026-12-11 사용자 결정: 무응답 3번 경고 · 5번 휴면(0048)
+      { key: 'expert_no_response_pause_count', value: 5 },
+      { key: 'expert_no_response_warn_count', value: 3 },
       // 2026-12-10 회의: 얼굴 자동 모자이크는 끔 — 학생이 편집 앱에서 직접 가린다(0045)
       { key: 'face_blur_auto_enabled', value: false },
       { key: 'feedback_headline_max_chars', value: 40 },
@@ -120,6 +123,8 @@ describe('0001_init schema', () => {
       { key: 'order_deadline_extension', value: { maxCount: 1, hours: 24 } },
       { key: 'order_feedback_deadline_hours', value: 168 },
       // 2026-12-10 회의 결정: 추천 보상 3%(0046). 이벤트 시작 · 끝은 미정이라 넣지 않는다
+      // 2026-12-11 사용자 결정: 추천 이벤트는 지금부터, 끝은 나중에(0048)
+      { key: 'referral_event_starts_at', value: '2026-12-11T00:00:00+09:00' },
       { key: 'referral_reward_pct', value: 3 },
       // 웹 v4 #21: 같은 곡 다시 신청 10%, 선생님 기본 꺼짐(0032)
       { key: 'repeat_discount_default_on', value: false },

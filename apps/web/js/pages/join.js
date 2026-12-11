@@ -32,7 +32,7 @@ export async function joinPage(el) {
         <h1>${st === "approved" ? "선생님 심사가 승인됐어요" : st === "pending" ? "심사 신청이 완료됐어요" : "선생님으로 시작하기"}</h1>
         <p>${st === "pending" ? "운영팀이 확인하고 있어요. 결과는 알림으로 알려 드려요." : st === "approved" ? "선생님 모드에서 상품을 만들고 받은 요청을 관리하세요." : "어떤 분야를 가르치는지와 소개를 적고 심사를 신청해 주세요."}</p>
         ${st ? html`<p style="margin-top:12px"><span class="st ${EXPERT_STATUS[st]?.[1] ?? "m"}">${EXPERT_STATUS[st]?.[0] ?? st}</span>${p.preregistered ? html` <span class="st g">사전 등록</span>` : ""}</p>` : ""}</div>
-        ${preregistrationOpen && st !== "approved" ? html`<div class="alert gd" style="margin-bottom:16px"><b>출시 전 사전 등록 중이에요</b><p style="margin-top:6px">사전 등록 선생님께는 혜택을 드려요(내용은 곧 알려 드려요).</p></div>` : ""}
+        ${preregistrationOpen && st !== "approved" ? html`<div class="alert gd" style="margin-bottom:16px"><b>출시 전 사전 등록 중이에요</b><p style="margin-top:6px">지금 신청하면 출시 전에 미리 심사해 드려요.</p></div>` : ""}
         ${st === "draft" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>선생님 자격이 해제됐어요</b><p style="margin-top:6px">${p.reviewNote}</p><p style="margin-top:6px">내용을 고쳐 다시 심사를 신청할 수 있어요.</p></div>` : ""}
         ${st === "rejected" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>반려 사유</b><p style="margin-top:6px">${p.reviewNote}</p></div>` : ""}
         <div class="cols"><div>
