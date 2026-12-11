@@ -80,6 +80,8 @@ export type OrderDetail = Order & {
   lesson: LessonBooking | null;
   /** 평점 · 한줄평. 수강생에게는 피드백이 도착한 뒤에만 보인다 */
   feedback: OrderFeedback | null;
+  /** 선생님 무응답으로 자동 환불된 주문이면 어느 단계였는지(수락 · 완료). 화면이 비슷한 선생님을 추천한다 */
+  noResponse: 'accept' | 'deliver' | null;
   /** 평점 범위 · 단위(정책값 feedback_rating). 없으면 평점을 받지 않는다 */
   ratingRule: { max: number; step: number } | null;
   review: Review | null;
@@ -306,7 +308,7 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
   const order = await getOrderRow(db, id);
   if (!order || (order.buyerId !== userId && order.expertId !== userId)) return null;
   const isBuyer = order.buyerId === userId;
-  const [history, feedback, ratingRule, lesson, review, question, fixRequest, openUntil, extendHours] = await Promise.all([
+  const [history, feedback, ratingRule, lesson, review, question, fixRequest, openUntil, extendHours, noResp] = await Promise.all([
     db.query<{
       from_status: OrderStatus | null;
       to_status: OrderStatus;
@@ -326,6 +328,7 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
     latestFixRequest(db, id),
     isBuyer ? fixRequestOpenUntil(db, id) : null,
     isBuyer ? null : deadlineExtendHours(db, order),
+    db.query<{ stage: 'accept' | 'deliver' }>('select stage from expert_no_responses where order_id = $1 order by id desc limit 1', [id]),
   ]);
   return {
     ...order,
@@ -338,6 +341,7 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
     fixRequest,
     fixRequestOpenUntil: openUntil,
     deadlineExtendHours: extendHours,
+    noResponse: noResp.rows[0]?.stage ?? null,
     history: history.rows.map((h) => ({
       from: h.from_status,
       to: h.to_status,

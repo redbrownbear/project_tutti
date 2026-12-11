@@ -9,7 +9,10 @@ import { BadRequest, fail, readBody } from '../../lib/http.js';
 const pos = z.number().positive().max(100000);
 const posInt = z.number().int().positive().max(100000);
 export const POLICY_KEYS = {
-  order_feedback_deadline_hours: { label: '코멘트 작성 마감(시간, 접수부터)', schema: pos },
+  order_accept_hours: { label: '코멘트 수락 기한(시간, 접수부터 · 지나면 자동 취소 · 환불)', schema: pos },
+  order_feedback_deadline_hours: { label: '코멘트 완료 마감(시간, 수락부터)', schema: pos },
+  expert_no_response_warn_count: { label: '선생님 무응답 경고(누적 횟수)', schema: posInt },
+  expert_no_response_pause_count: { label: '선생님 무응답 휴면 · 새 신청 멈춤(누적 횟수)', schema: posInt },
   order_auto_confirm_days: { label: '코멘트 자동 확정(도착 후 일)', schema: pos },
   order_followup_days: { label: '추가 질문 기한(코멘트 도착 후 일)', schema: posInt },
   comment_fix_request_days: { label: '코멘트 보완 요청 기간(도착 후 일)', schema: posInt },

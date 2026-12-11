@@ -1,5 +1,7 @@
 import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
+import { notify } from '../me/notify.js';
+import { recordNoResponse } from '../orders/noResponse.js';
 import { escalateOverdueFixRequests } from '../orders/fixRequests.js';
 import { expireLessonRequests } from '../orders/lessons.js';
 import { expireLessonChanges } from '../lessons/changes.js';
@@ -57,13 +59,16 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
     errors: 0,
   };
 
-  const overdue = await db.query<{ id: string }>(
-    `select id from orders where status in ('submitted', 'in_review') and due_at <= now() order by due_at limit ${BATCH}`,
+  // 접수(submitted)에서 기한이 지남 = 선생님이 수락하지 않음, 작성 중(in_review)에서 지남 = 완료 마감 초과
+  const overdue = await db.query<{ id: string; status: 'submitted' | 'in_review' }>(
+    `select id, status from orders where status in ('submitted', 'in_review') and due_at <= now() order by due_at limit ${BATCH}`,
   );
-  for (const { id } of overdue.rows) {
+  for (const { id, status } of overdue.rows) {
+    const noAccept = status === 'submitted';
     try {
       let skipped = false;
-      await refundOrder(db, toss, id, { actor: 'system', userId: null, reason: '피드백 마감 초과 자동 환불' }, async (tx) => {
+      const reason = noAccept ? '선생님이 기한 안에 수락하지 않아 자동 취소 · 전액 환불' : '완료 마감 초과 자동 환불';
+      await refundOrder(db, toss, id, { actor: 'system', userId: null, reason }, async (tx) => {
         const still = (
           await tx.query<{ ok: boolean }>(
             `select (status in ('submitted', 'in_review') and due_at <= now()) as ok from orders where id = $1`,
@@ -75,7 +80,20 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
           throw new SkipJob();
         }
       });
-      if (!skipped) result.overdueRefunded++;
+      if (!skipped) {
+        result.overdueRefunded++;
+        await recordNoResponse(db, id, noAccept ? 'accept' : 'deliver');
+        // 수강생에게: 환불 안내 + 주문 화면에서 비슷한 선생님을 추천한다
+        const o = (await db.query<{ buyer_id: string; title: string | null }>(`select buyer_id, service_snapshot->>'title' as title from orders where id = $1`, [id])).rows[0];
+        if (o) {
+          await notify(db, o.buyer_id, {
+            kind: 'order',
+            title: noAccept ? '선생님이 기한 안에 수락하지 않아 취소하고 전액 환불했어요' : '선생님이 기한 안에 코멘트를 보내지 않아 전액 환불했어요',
+            body: '비슷한 선생님을 추천해 드릴게요. 주문 화면에서 확인해 보세요.',
+            link: `#/orders/${id}`,
+          });
+        }
+      }
     } catch (err) {
       if (!(err instanceof SkipJob)) {
         console.error('overdue refund failed', id, err);

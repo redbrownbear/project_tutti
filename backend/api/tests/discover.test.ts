@@ -207,7 +207,7 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
     // 30,000 × 0.4 = 12,000 → 최저 20,000
     expect(expert.hobby).toMatchObject({ fromPriceKrw: 20000, reviewWords: ['곡 해석', '친절해요'] });
     expect(Object.values(expert.hobby.priceByService)).toEqual([20000]);
-    expect(expert.policies.order_feedback_deadline_hours).toBe(120);
+    expect(expert.policies.order_feedback_deadline_hours).toBe(168);
     expect(expert.stats.reviewCount).toBe(1);
     expect((await json(await call('GET', `/experts/${plain}`))).expert.hobby).toBeNull();
   });

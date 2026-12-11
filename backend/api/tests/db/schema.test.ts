@@ -110,10 +110,11 @@ describe('0001_init schema', () => {
       { key: 'media_max_duration_sec', value: 5400 },
       // 2026-12-10 결정(웹 v4): 악보 가격 단위(0027)
       { key: 'note_price_unit_krw', value: 1000 },
+      { key: 'order_accept_hours', value: 72 },
       { key: 'order_auto_confirm_days', value: 7 },
       // 웹 v4 #27: 마감 미루기 한 번 · 24시간(0031)
       { key: 'order_deadline_extension', value: { maxCount: 1, hours: 24 } },
-      { key: 'order_feedback_deadline_hours', value: 120 },
+      { key: 'order_feedback_deadline_hours', value: 168 },
       // 웹 v4 #21: 같은 곡 다시 신청 10%, 선생님 기본 꺼짐(0032)
       { key: 'repeat_discount_default_on', value: false },
       { key: 'repeat_request_discount_pct', value: 10 },

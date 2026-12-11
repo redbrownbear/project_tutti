@@ -11,7 +11,7 @@ describe('관리자 정책값', () => {
   it('목록은 정해진 키만, 값이 없으면 null', async () => {
     const { settings } = await w.json(await w.call('GET', '/admin/settings', 'w-admin'));
     const byKey = Object.fromEntries(settings.map((s: any) => [s.key, s.value]));
-    expect(byKey.order_feedback_deadline_hours).toBe(120);
+    expect(byKey.order_feedback_deadline_hours).toBe(168);
     expect(byKey.lesson_free_cancel_hours).toBe(72);
     expect(byKey.lesson_change_response_hours).toBeNull();
     expect(byKey.upload_limits).toBeUndefined();

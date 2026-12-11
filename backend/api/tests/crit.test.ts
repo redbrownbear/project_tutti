@@ -41,17 +41,63 @@ describe('크리틱 주문 흐름', () => {
 
   const clearSetting = (key: string) => w.db.query('delete from app_settings where key = $1', [key]);
 
-  it('dev 임시값(마감 120시간 · 자동 확정 7일)이 들어 있다', async () => {
+  it('임시값(수락 72시간 · 수락 후 완료 168시간 · 자동 확정 7일)이 들어 있다', async () => {
     const rows = await w.db.query<any>(
-      `select key, value from app_settings where key in ('order_feedback_deadline_hours', 'order_auto_confirm_days') order by key`,
+      `select key, value from app_settings where key in ('order_feedback_deadline_hours', 'order_auto_confirm_days', 'order_accept_hours') order by key`,
     );
     expect(rows.rows).toEqual([
+      { key: 'order_accept_hours', value: 72 },
       { key: 'order_auto_confirm_days', value: 7 },
-      { key: 'order_feedback_deadline_hours', value: 120 },
+      { key: 'order_feedback_deadline_hours', value: 168 },
     ]);
   });
 
-  it('접수하면 정책 시간만큼 마감이 잡힌다(정책값 없으면 마감 없음)', async () => {
+  it('수락 기한: 접수하면 수락 기한, 수락하면 그때부터 완료 마감이 잡힌다', async () => {
+    const id = await paidOrder();
+    await submit(id);
+    let h = (Date.parse((await order(id)).dueAt) - Date.now()) / 3600_000;
+    expect(h).toBeGreaterThan(71.9);
+    expect(h).toBeLessThanOrEqual(72);
+    await w.call('POST', `/orders/${id}/review/start`, E);
+    h = (Date.parse((await order(id)).dueAt) - Date.now()) / 3600_000;
+    expect(h).toBeGreaterThan(167.9);
+    expect(h).toBeLessThanOrEqual(168);
+  });
+
+  it('예약 작업: 수락 기한이 지나면 자동 취소 · 전액 환불, 무응답이 기록되고 수강생에게 알린다', async () => {
+    const id = await paidOrder();
+    await submit(id);
+    await ago(id, 'due_at', `now() - interval '1 minute'`);
+    expect(await w.json(await runJobs())).toMatchObject({ overdueRefunded: 1 });
+    const o = await order(id);
+    expect(o).toMatchObject({ status: 'refunded', noResponse: 'accept' });
+    const rec = await w.db.query<any>('select stage from expert_no_responses where order_id = $1', [id]);
+    expect(rec.rows).toEqual([{ stage: 'accept' }]);
+    const n = await w.db.query<any>(`select n.title from notifications n join users u on u.id = n.user_id where u.firebase_uid = $1 order by n.created_at desc limit 1`, [B]);
+    expect(n.rows[0]?.title ?? '').toContain('수락');
+  });
+
+  it('무응답이 쌓이면 경고 후 접수를 멈춘다(정책값 없으면 아무것도 안 함)', async () => {
+    const paused = async () =>
+      (await w.db.query<any>(`select p.intake_paused from expert_profiles p join users u on u.id = p.user_id where u.firebase_uid = $1`, [E])).rows[0].intake_paused;
+    const miss = async () => {
+      const id = await paidOrder();
+      await submit(id);
+      await ago(id, 'due_at', `now() - interval '1 minute'`);
+      await runJobs();
+    };
+    await miss();
+    expect(await paused()).toBe(false);
+    await setSetting('expert_no_response_warn_count', 2);
+    await setSetting('expert_no_response_pause_count', 3);
+    await miss();
+    expect(await paused()).toBe(false);
+    await miss();
+    expect(await paused()).toBe(true);
+  });
+
+  it('수락 기한 정책이 없으면 접수 때 완료 마감을 잡는다(둘 다 없으면 마감 없음)', async () => {
+    await clearSetting('order_accept_hours');
     await clearSetting('order_feedback_deadline_hours');
     const a = await paidOrder();
     await submit(a);

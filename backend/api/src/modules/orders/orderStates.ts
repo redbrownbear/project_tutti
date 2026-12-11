@@ -72,14 +72,28 @@ const STAMP: Partial<Record<OrderStatus, string>> = {
 
 /**
  * 상태가 바뀔 때 함께 바꾸는 마감 · 시각 칸.
- *  - 접수(제출 대기 → 접수): 마감 = 지금 + 정책 시간(정책값 없으면 마감 없음)
+ *  - 접수(제출 대기 → 접수): 수락 기한 = 지금 + order_accept_hours (없으면 작성 마감)
+ *  - 수락(접수 → 작성 중): 완료 마감 = 지금 + order_feedback_deadline_hours
  *  - 보완 요청: 남은 시간을 적어 두고 마감을 멈춤 / 다시 내면 남은 시간만큼 이어짐
  *  - 작성 시작: review_started_at(처음 한 번) / 도착: delivered_at, 마감 해제
  */
 async function timingUpdate(tx: SqlExecutor, from: OrderStatus, to: OrderStatus): Promise<string[]> {
+  // 접수: 선생님 수락 기한(정책 order_accept_hours, 회의 결정 3일). 없으면 예전처럼 작성 마감을 바로 건다
   if (from === 'waiting_submission' && to === 'submitted') {
-    const hours = await getSetting<number>(tx, 'order_feedback_deadline_hours');
+    const accept = await getSetting<number>(tx, 'order_accept_hours');
+    const hours = typeof accept === 'number' && accept > 0 ? accept : await getSetting<number>(tx, 'order_feedback_deadline_hours');
     return typeof hours === 'number' && hours > 0 ? [`due_at = now() + make_interval(secs => ${Math.round(hours * 3600)})`] : [];
+  }
+  // 수락(작성 시작): 이때부터 완료 마감(정책 order_feedback_deadline_hours, 회의 결정 7일)
+  if (from === 'submitted' && to === 'in_review') {
+    const accept = await getSetting<number>(tx, 'order_accept_hours');
+    const hours = await getSetting<number>(tx, 'order_feedback_deadline_hours');
+    const sets = ['review_started_at = coalesce(review_started_at, now())'];
+    // 수락 기한을 따로 쓰는 경우에만 마감을 새로 건다(아니면 접수 때 건 마감 유지)
+    if (typeof accept === 'number' && accept > 0) {
+      sets.push(typeof hours === 'number' && hours > 0 ? `due_at = now() + make_interval(secs => ${Math.round(hours * 3600)})` : 'due_at = null');
+    }
+    return sets;
   }
   if (to === 'revision_requested') {
     return [

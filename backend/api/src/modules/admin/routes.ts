@@ -1,3 +1,4 @@
+import { noResponseCounts } from '../orders/noResponse.js';
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, idParam, readBody } from '../../lib/http.js';
@@ -34,7 +35,9 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
     const status = c.req.query('status') ?? 'pending';
     if (!(EXPERT_STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
     const experts = await listExpertsForReview(deps.db, status as (typeof EXPERT_STATUSES)[number], 100);
-    return c.json({ experts });
+    // 기한 안에 응답하지 않은 횟수(내부 기록, 공개하지 않음)
+    const noResp = await noResponseCounts(deps.db, experts.map((e) => e.id));
+    return c.json({ experts: experts.map((e) => ({ ...e, noResponseCount: noResp.get(e.id) ?? 0 })) });
   });
 
   app.post('/admin/experts/:id/approve', async (c) => {
