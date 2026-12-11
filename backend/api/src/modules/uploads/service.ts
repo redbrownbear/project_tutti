@@ -273,6 +273,13 @@ export async function completeUpload(
       [row.id, object.size, days, input.durationMs ?? null, input.width ?? null, input.height ?? null],
     )
   ).rows[0]!;
+  // 제출 영상은 서버가 뒤에서 압축해 원본을 바꾼다(2026-12-11 사용자 요청, 정책값이 있을 때만). 그동안에도 그대로 쓸 수 있다
+  if (row.file_type === 'video' && row.purpose === 'submission') {
+    const maxShort = await getSetting<number>(db, 'video_compress_max_short_px');
+    if (typeof maxShort === 'number' && maxShort > 0) {
+      await db.query(`insert into media_jobs (media_id, kind) values ($1, 'compress') on conflict (media_id, kind) do nothing`, [row.id]);
+    }
+  }
   return toMedia(updated);
 }
 

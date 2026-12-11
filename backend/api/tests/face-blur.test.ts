@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { blurFaces, outputSize } from '../src/worker/faceBlur.js';
+import { blurFaces, compressVideo, outputSize } from '../src/worker/faceBlur.js';
 import type { WorkerDeps } from '../src/worker/jobs.js';
 import { processNextJob } from '../src/worker/jobs.js';
 import { expandBox, FaceTracker, pixelate } from '../src/worker/mosaic.js';
@@ -105,6 +105,10 @@ describe('job runner', () => {
         onProgress(0.5);
         return { width: 1280, height: 720, durationMs: 61_000 };
       },
+      compress: async (_i, _o, _max, onProgress) => {
+        onProgress(0.5);
+        return { width: 1280, height: 720, durationMs: 61_000 };
+      },
       tmpFile: () => '/tmp/x.mp4',
       removeTmp: async () => {},
       ...over,
@@ -147,5 +151,69 @@ describe('job runner', () => {
     const { d } = deps({ blur: async () => ({ width: 2, height: 2, durationMs: 5400_001 }) });
     await processNextJob(d);
     expect((await w.db.query<any>('select status from media_files where id = $1', [m.id])).rows[0].status).toBe('process_failed');
+  });
+
+  async function plainVideo(uid: string, size = 5000) {
+    const pre = await w.json(
+      await w.call('POST', '/uploads/presign', uid, { purpose: 'submission', fileName: 'p.mp4', mimeType: 'video/mp4', sizeBytes: size }),
+    );
+    const path = (await w.db.query<{ storage_path: string }>('select storage_path from media_files where id = $1', [pre.mediaId])).rows[0]!.storage_path;
+    w.storage.put(path, size, 'video/mp4');
+    const done = await w.json(await w.call('POST', '/uploads/complete', uid, { mediaId: pre.mediaId, durationMs: 61_000 }));
+    expect(done.media.status).toBe('uploaded'); // 압축을 기다리지 않고 바로 쓸 수 있다
+    return { id: pre.mediaId as string, path };
+  }
+
+  it('compress: a plain video upload queues compression; a smaller result replaces the original', async () => {
+    const m = await plainVideo('u-cmp');
+    const job = (await w.db.query<any>(`select kind, status from media_jobs where media_id = $1`, [m.id])).rows;
+    expect(job).toEqual([{ kind: 'compress', status: 'queued' }]);
+    const { d, deleted, uploaded } = deps({ upload: async (_l, p) => (uploaded.push(p), 1200) });
+    expect(await processNextJob(d)).toBe(true);
+    const row = (await w.db.query<any>('select * from media_files where id = $1', [m.id])).rows[0];
+    expect(row).toMatchObject({ status: 'uploaded', mime_type: 'video/mp4', width: 1280, height: 720 });
+    expect(Number(row.file_size)).toBe(1200);
+    expect(row.storage_path).toMatch(/-c\.mp4$/);
+    expect(deleted).toEqual([m.path]);
+    expect(await processNextJob(d)).toBe(false);
+  });
+
+  it('compress: keeps the original when the result is not smaller, and on failure', async () => {
+    const m = await plainVideo('u-cmp2', 1000);
+    const { d, deleted } = deps({ upload: async () => 5000 });
+    await processNextJob(d);
+    const row = (await w.db.query<any>('select storage_path, file_size from media_files where id = $1', [m.id])).rows[0];
+    expect(row.storage_path).toBe(m.path);
+    expect(deleted).toEqual([`${m.path.replace(/\.[a-z0-9]+$/i, '')}-c.mp4`]);
+
+    const f = await plainVideo('u-cmp3');
+    const bad = deps({ compress: async () => Promise.reject(new Error('nope')) });
+    for (let i = 0; i < 3; i++) await processNextJob(bad.d);
+    expect((await w.db.query<any>('select status from media_jobs where media_id = $1', [f.id])).rows[0].status).toBe('failed');
+    expect((await w.db.query<any>('select status, storage_path from media_files where id = $1', [f.id])).rows[0]).toMatchObject({ status: 'uploaded', storage_path: f.path });
+  });
+
+  it('compress: no policy value → nothing is queued', async () => {
+    await w.db.query(`delete from app_settings where key = 'video_compress_max_short_px'`);
+    const m = await plainVideo('u-cmp4');
+    expect((await w.db.query<any>('select 1 from media_jobs where media_id = $1', [m.id])).rows).toEqual([]);
+    await w.db.query(`insert into app_settings (key, value) values ('video_compress_max_short_px', '720')`);
+  });
+});
+
+describe.skipIf(!hasFfmpeg)('compressVideo with ffmpeg', () => {
+  it('scales 1080p down to 720p and keeps audio', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cmp-'));
+    const input = join(dir, 'in.mp4');
+    const output = join(dir, 'out.mp4');
+    execFileSync('ffmpeg', [
+      '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=1920x1080:d=1:r=15', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1',
+      '-c:v', 'libx264', '-crf', '10', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', input,
+    ]);
+    const r = await compressVideo(input, output, 720);
+    expect(r).toMatchObject({ width: 1280, height: 720 });
+    const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', output]).toString());
+    expect(probe.streams.map((s: any) => s.codec_type).sort()).toEqual(['audio', 'video']);
+    expect(outputSize(1080, 1920, 720)).toEqual({ width: 720, height: 1280 });
   });
 });
