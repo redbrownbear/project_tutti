@@ -26,6 +26,7 @@ export type AdminUser = {
   roles: Role[];
   expertStatus: ExpertStatus | null;
   buyerOrders: number;
+  expertOrders: number;
   createdAt: string;
 };
 
@@ -52,6 +53,7 @@ type UserRow = {
   roles: Role[];
   expert_status: ExpertStatus | null;
   buyer_orders: string | number;
+  expert_orders: string | number;
   created_at: string;
   deleted_at: string | null;
 };
@@ -60,7 +62,8 @@ const SELECT = `
   select u.id, u.firebase_uid, u.email, u.display_name, u.status, u.created_at::text, u.deleted_at::text,
          coalesce((select array_agg(r.role order by r.role) from user_roles r where r.user_id = u.id), '{}') as roles,
          (select p.status from expert_profiles p where p.user_id = u.id) as expert_status,
-         (select count(*) from orders o where o.buyer_id = u.id) as buyer_orders
+         (select count(*) from orders o where o.buyer_id = u.id) as buyer_orders,
+         (select count(*) from orders o where o.expert_id = u.id) as expert_orders
     from users u`;
 
 function providerOf(uid: string): string {
@@ -78,6 +81,7 @@ function toUser(r: UserRow): AdminUser {
     roles: r.roles,
     expertStatus: r.expert_status,
     buyerOrders: Number(r.buyer_orders),
+    expertOrders: Number(r.expert_orders),
     createdAt: r.created_at,
   };
 }
