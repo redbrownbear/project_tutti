@@ -5,6 +5,7 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
+import { getSetting } from '../../lib/settings.js';
 import { TossError } from './toss.js';
 import type { TossClient, TossPayment } from './toss.js';
 
@@ -106,6 +107,46 @@ export async function preparePayment(
       customerKey: buyerId,
       clientKey: deps.clientKey,
     };
+  });
+}
+
+/** 정책 payment_test_mode가 켜져 있는지(테스트 기간에만 켠다) */
+export async function paymentTestMode(db: SqlExecutor): Promise<boolean> {
+  return (await getSetting<boolean>(db, 'payment_test_mode')) === true;
+}
+
+/**
+ * 테스트 결제: 토스 결제창 없이 주문을 결제 완료로 옮긴다(정책 payment_test_mode가 켜져 있을 때만).
+ * 확인은 실제 결제 준비와 같다(본인 주문 · 결제 전 · 레슨 시작 전 · 길이 가격이면 영상 먼저).
+ * provider 'test'로 남기며, 이 주문은 정산(선생님 지급)을 만들지 않는다.
+ */
+export async function testPay(db: Db, buyerId: string, orderId: string): Promise<{ orderId: string; status: PaymentStatus }> {
+  return db.transaction(async (tx) => {
+    if (!(await paymentTestMode(tx))) throw new ApiError(403, 'payment.test_mode_off', '테스트 결제가 꺼져 있어요.');
+    const order = (
+      await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; kind: string; has_sub: boolean; per_min: number | null }>(
+        `select buyer_id, status, amount_krw, coalesce(service_snapshot->>'kind', 'crit') as kind,
+                (service_snapshot->>'perMinuteKrw')::int as per_min,
+                exists (select 1 from submissions s where s.order_id = orders.id) as has_sub
+           from orders where id = $1 for update`,
+        [orderId],
+      )
+    ).rows[0];
+    if (!order || order.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+    if (order.status !== 'pending_payment') throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
+    await assertLessonNotStarted(tx, orderId);
+    if (order.kind === 'crit' && !order.has_sub && (await critPricing(tx, order.per_min))) {
+      throw new ApiError(409, 'payment.submission_required', '영상을 먼저 올려 주세요. 영상 길이로 금액이 정해져요.');
+    }
+    // 열어 둔 토스 결제는 쓰지 않는다
+    await tx.query(`update payments set status = 'failed' where order_id = $1 and status = 'ready'`, [orderId]);
+    await tx.query(
+      `insert into payments (order_id, provider, provider_order_id, payment_key, amount_krw, status, approved_at, raw)
+       values ($1, 'test', $2, $3, $4, 'done', now(), '{"test":true}')`,
+      [orderId, newProviderOrderId(), `test_${randomBytes(12).toString('base64url')}`, Number(order.amount_krw)],
+    );
+    if (!(await markOrderPaid(tx, orderId))) throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
+    return { orderId, status: 'done' as const };
   });
 }
 
@@ -331,7 +372,11 @@ export async function processRefund(
       [orderId],
     )
   ).rows[0];
-  if (pay && Number(pay.canceled_krw) < Number(pay.amount_krw)) {
+  const isTest = pay ? (await db.query<{ provider: string }>('select provider from payments where id = $1', [pay.id])).rows[0]?.provider === 'test' : false;
+  if (pay && isTest) {
+    // 테스트 결제는 결제사가 없으니 바로 취소로 둔다
+    await db.query(`update payments set status = 'canceled', canceled_krw = amount_krw where id = $1`, [pay.id]);
+  } else if (pay && Number(pay.canceled_krw) < Number(pay.amount_krw)) {
     if (!toss) return 'refund_requested';
     try {
       const canceled = await toss.cancel(pay.payment_key!, { cancelReason: reason.slice(0, 200) }, `refund-${orderId}`);

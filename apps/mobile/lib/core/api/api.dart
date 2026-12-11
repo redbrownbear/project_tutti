@@ -143,6 +143,8 @@ abstract final class Api {
   static Future<Json> deleteMyFile(String id) => _c.delete('/me/files/$id');
 
   // ── 결제
+  static Future<Json> paymentTestStatus() => _c.get('/payments/test/status');
+  static Future<Json> testPay(String orderId) => _c.post('/payments/test/pay', {'orderId': orderId});
   static Future<Json> preparePayment(String orderId) => _c.post('/payments/prepare', {'orderId': orderId});
   static Future<Json> confirmPayment({required String paymentKey, required String orderId, required int amount}) =>
       _c.post('/payments/confirm', {'paymentKey': paymentKey, 'orderId': orderId, 'amount': amount});

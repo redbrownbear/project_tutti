@@ -153,6 +153,8 @@ export const api = {
   purchaseNote: (id) => client.post(`/notes/${id}/purchase`, {}),
   preparePayment: (orderId) => client.post("/payments/prepare", { orderId }),
   confirmPayment: (body) => client.post("/payments/confirm", body),
+  paymentTestStatus: () => client.get("/payments/test/status"),
+  testPay: (orderId) => client.post("/payments/test/pay", { orderId }),
   payments: (query) => client.get("/me/payments", { query }),
 
   // 기타

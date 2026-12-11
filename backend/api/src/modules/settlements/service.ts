@@ -81,6 +81,11 @@ export async function createSettlement(tx: SqlExecutor, orderId: string): Promis
     )
   ).rows[0];
   if (!order) return false;
+  // 테스트 결제(결제 건너뛰기)로 진행한 주문은 선생님에게 실제로 지급하면 안 된다
+  const testPaid = (
+    await tx.query(`select 1 from payments where order_id = $1 and provider = 'test' and status = 'done' limit 1`, [orderId])
+  ).rows.length > 0;
+  if (testPaid) return false;
   const policy = (
     await tx.query<{ id: string; rate_bp: number; fixed_krw: string | number }>(
       `select id, rate_bp, fixed_krw from fee_policies
@@ -134,6 +139,7 @@ export async function runSettlementJobs(
     `select o.id from orders o
       where o.delivered_at is not null and o.status in ('feedback_completed', 'completed')
         and not exists (select 1 from settlements s where s.order_id = o.id)
+        and not exists (select 1 from payments p where p.order_id = o.id and p.provider = 'test' and p.status = 'done')
       order by o.delivered_at limit 100`,
   );
   let created = 0;

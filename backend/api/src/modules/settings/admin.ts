@@ -35,6 +35,7 @@ export const POLICY_KEYS = {
   lesson_free_cancel_hours: { label: '레슨 무료 취소(시작 몇 시간 전까지)', schema: pos },
   lesson_price_unit_krw: { label: '레슨 가격 단위(원, 대면 · 온라인)', schema: posInt },
   lesson_room_open_before_min: { label: '화상 레슨 입장(시작 몇 분 전부터)', schema: posInt },
+  payment_test_mode: { label: '테스트 결제(결제창 없이 결제 완료 — 출시 전에 끄기)', schema: z.boolean() },
   lesson_room_test_mode: { label: '화상 레슨 테스트 모드(신청 즉시 결제 없이 입장)', schema: z.boolean() },
   lesson_recording_enabled: { label: '화상 레슨 녹화 · 녹음 버튼(브라우저에서 내 기기에 저장)', schema: z.boolean() },
   lesson_room_close_after_min: { label: '화상 레슨 방 열어 두는 시간(예정 끝나고 몇 분까지 · 없으면 120분 · 끝에 내보내지 않음)', schema: posInt },

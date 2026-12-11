@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
-import { confirmPayment, handleTossWebhook, preparePayment } from './service.js';
+import { confirmPayment, handleTossWebhook, paymentTestMode, preparePayment, testPay } from './service.js';
 
 const prepareBody = z.object({ orderId: z.string().regex(UUID) }).strict();
 const confirmBody = z
@@ -25,6 +25,14 @@ export function registerPaymentRoutes(app: App, deps: AppDeps) {
 
   app.use('/payments/prepare', requireUser(deps));
   app.use('/payments/confirm', requireUser(deps));
+  app.use('/payments/test/*', requireUser(deps));
+
+  // 테스트 결제(정책 payment_test_mode). 결제 키가 없어도 된다 — 화면은 testMode를 보고 버튼을 바꾼다
+  app.get('/payments/test/status', async (c) => c.json({ testMode: await paymentTestMode(deps.db) }));
+  app.post('/payments/test/pay', async (c) => {
+    const { orderId } = await readBody(c, prepareBody);
+    return c.json(await testPay(deps.db, c.get('user').id, orderId));
+  });
 
   app.post('/payments/prepare', async (c) => {
     if (!deps.payments) return fail(c, 503, 'payment.unavailable', '결제 준비 중이에요.');

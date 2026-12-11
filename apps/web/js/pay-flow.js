@@ -17,6 +17,13 @@ function loadSdk() {
 
 /** 결제창을 연다. 성공 · 실패 모두 이 사이트로 돌아온다(?paid= · ?payfail=, 토스가 결과 값을 덧붙인다) */
 export async function startPayment(orderId) {
+  // 테스트 기간(정책 payment_test_mode): 결제창 없이 결제 완료로 처리하고 주문 화면으로 간다
+  const { testMode } = await api.paymentTestStatus().catch(() => ({ testMode: false }));
+  if (testMode) {
+    await api.testPay(orderId);
+    location.assign(`${location.origin}/orders/${orderId}`);
+    return;
+  }
   const [{ payment: p }, TossPayments] = await Promise.all([api.preparePayment(orderId), loadSdk()]);
   const back = (k) => `${location.origin}/?${k}=${encodeURIComponent(orderId)}`;
   await TossPayments(p.clientKey)

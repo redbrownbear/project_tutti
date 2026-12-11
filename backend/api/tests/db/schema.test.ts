@@ -124,6 +124,8 @@ describe('0001_init schema', () => {
       // 웹 v4 #27: 마감 미루기 한 번 · 24시간(0031)
       { key: 'order_deadline_extension', value: { maxCount: 1, hours: 24 } },
       { key: 'order_feedback_deadline_hours', value: 168 },
+      // 2026-12-11 사용자 요청: 테스트 기간 결제 건너뛰기(0052) — 출시 전에 끈다
+      { key: 'payment_test_mode', value: true },
       // 2026-12-10 회의 결정: 추천 보상 3%(0046). 이벤트 시작 · 끝은 미정이라 넣지 않는다
       // 2026-12-11 사용자 결정: 추천 이벤트는 지금부터, 끝은 나중에(0048)
       { key: 'referral_event_starts_at', value: '2026-12-11T00:00:00+09:00' },

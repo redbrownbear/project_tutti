@@ -20,6 +20,12 @@ class PayResult {
 /// 토스페이먼츠 결제창(SDK v2 standard)을 앱 웹뷰에서 연다. 금액 · 주문번호는 서버가 정한 값(/payments/prepare)만 쓰고,
 /// 결제창이 돌아오면 서버 승인(/payments/confirm)이 금액을 다시 확인한다(웹 pay-flow.js와 같은 흐름).
 Future<PayResult?> startPayment(BuildContext context, String orderId) async {
+  // 테스트 기간(정책 payment_test_mode): 결제창 없이 결제 완료로 처리한다
+  final test = await Api.paymentTestStatus().catchError((_) => <String, dynamic>{});
+  if (test['testMode'] == true) {
+    await Api.testPay(orderId);
+    return const PayResult(true, '테스트 결제로 결제 완료 처리했어요.');
+  }
   final prep = await Api.preparePayment(orderId);
   final p = (prep['payment'] as Map).cast<String, dynamic>();
   if (!context.mounted) return null;
