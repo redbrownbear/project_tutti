@@ -29,7 +29,7 @@ export async function expertsPage(el, { query }) {
       return experts.length
         ? html`<div class="bar"><span class="cnt">${experts.length}명</span></div><div class="tw"><table class="t"><colgroup><col style="width:18%"><col style="width:22%"><col><col style="width:12%"><col style="width:13%"></colgroup>
             <thead><tr><th>활동 이름</th><th>이메일</th><th>직함 · 분야</th><th>상태</th><th>바뀐 날</th></tr></thead>
-            <tbody>${experts.map((x) => html`<tr data-id="${x.id}"><td><b>${x.displayName || "(이름 없음)"}</b></td><td>${x.email ?? ""}</td><td>${x.headline ?? ""}${x.categories?.length ? ` · ${x.categories.map((c) => c.name).join(", ")}` : ""}</td><td><span class="chip ${CHIP[x.status] ?? ""}">${NAME[x.status] ?? x.status}</span></td><td>${dateText(x.updatedAt)}</td></tr>`)}</tbody></table></div>`
+            <tbody>${experts.map((x) => html`<tr data-id="${x.id}"><td><b>${x.displayName || "(이름 없음)"}</b></td><td>${x.email ?? ""}</td><td>${x.headline ?? ""}${x.categories?.length ? ` · ${x.categories.map((c) => c.name).join(", ")}` : ""}</td><td><span class="chip ${CHIP[x.status] ?? ""}">${NAME[x.status] ?? x.status}</span>${x.noResponseCount ? html` <span class="chip r" title="수락 · 완료 기한을 넘겨 자동 환불된 주문 수">무응답 ${x.noResponseCount}</span>` : ""}</td><td>${dateText(x.updatedAt)}</td></tr>`)}</tbody></table></div>`
         : state.empty(`${NAME[tab]} 선생님이 없어요`);
     });
   await draw();
@@ -58,7 +58,7 @@ function openPanel(x, redraw) {
   p.innerHTML = String(html`<div class="ph"><div><small>선생님 심사 · ${NAME[x.status] ?? x.status}</small><h2>${x.displayName || "(이름 없음)"}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
     <div class="pb">
       <div class="sec"><h4>프로필</h4><dl class="kv"><dt>이메일</dt><dd>${x.email ?? "-"}</dd><dt>직함</dt><dd>${x.headline || "-"}</dd>
-        <dt>분야</dt><dd>${x.categories?.map((c) => c.name).join(", ") || "-"}</dd><dt>신청 · 수정</dt><dd>${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}</dd></dl></div>
+        <dt>분야</dt><dd>${x.categories?.map((c) => c.name).join(", ") || "-"}</dd><dt>신청 · 수정</dt><dd>${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}</dd><dt>무응답 환불</dt><dd>${x.noResponseCount ? `${x.noResponseCount}건(수락 · 완료 기한 초과)` : "없음"}</dd></dl></div>
       <div class="sec"><h4>소개</h4><dl class="kv"><dt>선생님 한마디</dt><dd>${x.bio || "-"}</dd></dl></div>
       ${profileFields(x.profileFields)}
       ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="note">${x.reviewNote}</div></div>` : ""}
