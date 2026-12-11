@@ -95,7 +95,7 @@ function drawLobby(box, o) {
     let micErr = null;
     if (r.err?.name === "NotAllowedError" || r.err?.name === "SecurityError") {
       msg.textContent = "카메라 · 마이크 권한이 막혀 있어요.";
-      permissionDialog("denied", startPreview);
+      permissionDialog("denied", startPreview, enterWithout);
       return false;
     }
     if (r.err) {
@@ -123,7 +123,7 @@ function drawLobby(box, o) {
   // 이미 허용했으면 바로 미리보기, 아니면 화면 안 안내 창에서 '허용하기'를 눌러 브라우저 권한 창을 띄운다
   mediaPermission().then((st) => {
     if (st === "granted") startPreview();
-    else permissionDialog(st, startPreview);
+    else permissionDialog(st, startPreview, enterWithout);
   });
   const stopPreview = () => preview?.getTracks().forEach((t) => t.stop());
   box.querySelector("#pure").addEventListener("change", (e) => {
@@ -131,15 +131,23 @@ function drawLobby(box, o) {
     localStorage.setItem(PURE_KEY, pure ? "1" : "0");
     box.querySelector("#pureNote").style.display = pure ? "" : "none";
   });
-  box.querySelector("#enter").addEventListener("click", (e) =>
+  const enterBtn = box.querySelector("#enter");
+  const doEnter = async (viewOnly = false) => {
+    const [lk, join] = await Promise.all([loadSdk(), api.lessonRoom(o.id)]);
+    stopPreview();
+    await enterRoom(box, o, lk, join, pure, { viewOnly });
+  };
+  // 카메라 · 마이크 없이 보기 · 듣기만 하고 들어간다(QA M-12). 안에서 권한을 풀면 켤 수 있다
+  function enterWithout() {
+    return busy(enterBtn, () => doEnter(true));
+  }
+  enterBtn.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
       if (!preview && !checked) {
         const st = await mediaPermission();
-        if (st !== "granted") return permissionDialog(st, startPreview);
+        if (st !== "granted") return permissionDialog(st, startPreview, enterWithout);
       }
-      const [lk, join] = await Promise.all([loadSdk(), api.lessonRoom(o.id)]);
-      stopPreview();
-      await enterRoom(box, o, lk, join, pure);
+      await doEnter(!preview);
     }),
   );
   watchLeave(box, stopPreview);
@@ -178,7 +186,7 @@ async function mediaPermission() {
 }
 
 /** 권한 안내 창. prompt: '허용하기'로 브라우저 권한 창을 띄운다. denied: 다시 켜는 방법을 알려 준다 */
-function permissionDialog(kind, retry) {
+function permissionDialog(kind, retry, without = null) {
   document.querySelector(".dialog-ov.perm")?.remove();
   const ov = document.createElement("div");
   ov.className = "dialog-ov perm";
@@ -186,15 +194,18 @@ function permissionDialog(kind, retry) {
     kind === "prompt"
       ? html`<div class="dialog" role="dialog" aria-modal="true"><h3>카메라 · 마이크를 켜 주세요</h3>
           <p class="sub">화상 레슨에서 얼굴과 연주 소리를 전하려면 카메라 · 마이크가 필요해요. '허용하기'를 누른 뒤 브라우저가 묻는 창에서 <b>허용</b>을 눌러 주세요.</p>
-          <div class="acts" style="margin-top:20px"><button type="button" class="b" data-x>나중에</button><button type="button" class="b dk" data-ok>허용하기</button></div></div>`
+          ${without ? html`<p class="note" style="margin-top:10px">카메라 · 마이크가 없어도 상대를 보고 들을 수는 있어요.</p>` : ""}
+          <div class="acts" style="margin-top:20px"><button type="button" class="b" data-x>나중에</button>${without ? html`<button type="button" class="b" data-wo>보기 · 듣기만 하고 들어가기</button>` : ""}<button type="button" class="b dk" data-ok>허용하기</button></div></div>`
       : html`<div class="dialog" role="dialog" aria-modal="true"><h3>카메라 · 마이크가 막혀 있어요</h3>
           <p class="sub">예전에 '차단'을 눌러서 브라우저가 다시 묻지 않아요. 아래처럼 풀어 주세요.</p>
           <ol style="margin:12px 0 0 18px;font-size:14px;line-height:1.9;color:var(--sub)"><li>주소창 왼쪽의 자물쇠(또는 설정) 아이콘을 눌러요</li><li>카메라 · 마이크를 <b>허용</b>으로 바꿔요</li><li>아래 '다시 확인'을 눌러요(안 되면 새로고침)</li></ol>
-          <div class="acts" style="margin-top:20px"><button type="button" class="b" data-x>닫기</button><button type="button" class="b dk" data-ok>다시 확인</button></div></div>`,
+          ${without ? html`<p class="note" style="margin-top:10px">풀지 않아도 상대를 보고 들을 수는 있어요(상대는 내 얼굴 · 소리를 못 받아요).</p>` : ""}
+          <div class="acts" style="margin-top:20px"><button type="button" class="b" data-x>닫기</button>${without ? html`<button type="button" class="b" data-wo>보기 · 듣기만 하고 들어가기</button>` : ""}<button type="button" class="b dk" data-ok>다시 확인</button></div></div>`,
   );
   document.body.append(ov);
   const close = () => ov.remove();
   ov.querySelector("[data-x]").addEventListener("click", close);
+  ov.querySelector("[data-wo]")?.addEventListener("click", () => (close(), without()));
   ov.querySelector("[data-ok]").addEventListener("click", async (e) => {
     e.currentTarget.disabled = true;
     close();
@@ -215,7 +226,7 @@ function watchLeave(box, fn) {
   window.addEventListener("pagehide", fn, { once: true });
 }
 
-async function enterRoom(box, o, lk, join, pure) {
+async function enterRoom(box, o, lk, join, pure, { viewOnly = false } = {}) {
   const room = new lk.Room({ adaptiveStream: true, dynacast: true });
   const peerName = o.myRole === "expert" ? "수강생" : "선생님";
   box.innerHTML = String(html`<div class="rv">
@@ -226,8 +237,8 @@ async function enterRoom(box, o, lk, join, pure) {
       </div>
       <div class="rv-bar">
         <span class="rv-time" id="tm"></span>
-        <button type="button" class="b sm" data-c="mic">마이크 끄기</button><span class="rv-lvl me" id="mlvl" title="내 마이크 소리 크기"><b></b></span>
-        <button type="button" class="b sm" data-c="cam">카메라 끄기</button>
+        <button type="button" class="b sm" data-c="mic">${viewOnly ? "마이크 켜기" : "마이크 끄기"}</button><span class="rv-lvl me" id="mlvl" title="내 마이크 소리 크기"><b></b></span>
+        <button type="button" class="b sm" data-c="cam">${viewOnly ? "카메라 켜기" : "카메라 끄기"}</button>
         <label class="pure sm"><input type="checkbox" id="rpure" ${pure ? "checked" : ""}/> 원음 모드</label>
         <span class="rv-q" id="q"></span>
         <span class="rv-seg" role="group" aria-label="내 화면">
@@ -370,8 +381,11 @@ async function enterRoom(box, o, lk, join, pure) {
   // '레슨 입장'을 누른 직후라 대부분 바로 켜진다. 막히면 버튼이 뜬다
   await room.startAudio().catch(() => {});
   syncAudio();
-  await room.localParticipant.setCameraEnabled(true).catch(() => toast("카메라를 켜지 못했어요"));
-  await publishMic(lk, room, pure).catch(() => toast("마이크를 켜지 못했어요"));
+  if (viewOnly) toast("보기 · 듣기만 하고 들어왔어요. 권한을 풀면 아래 버튼으로 카메라 · 마이크를 켤 수 있어요");
+  else {
+    await room.localParticipant.setCameraEnabled(true).catch(() => toast("카메라를 켜지 못했어요"));
+    await publishMic(lk, room, pure).catch(() => toast("마이크를 켜지 못했어요"));
+  }
   // 먼저 들어와 있던 상대
   room.remoteParticipants.forEach((p) =>
     p.trackPublications.forEach((pub) => {
