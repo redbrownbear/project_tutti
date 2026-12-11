@@ -280,6 +280,14 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     return c.json({ ok: true });
   });
 
+  // QA L-3: 일정 지우기(수강생이 담아 둔 것도 함께 빠진다)
+  app.delete('/admin/schedules/:id', async (c) => {
+    const id = idParam(c, '일정이 없어요.');
+    const r = await deps.db.query('delete from schedules where id = $1 returning id', [id]);
+    if (!r.rows.length) return fail(c, 404, 'not_found', '일정이 없어요.');
+    return c.json({ ok: true });
+  });
+
   // 운영 기록
   app.get('/admin/audit-logs', async (c) => {
     const before = c.req.query('before');

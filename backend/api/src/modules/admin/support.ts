@@ -118,4 +118,35 @@ export function registerAdminSupportRoutes(app: App, deps: AppDeps) {
     if (!rows[0]) throw new ApiError(404, 'not_found', '질문이 없어요.');
     return c.json({ faq: rows[0] });
   });
+  // QA L-3: 자주 묻는 질문 지우기(다른 데서 쓰지 않아 바로 지운다)
+  app.delete('/admin/faqs/:id', async (c) => {
+    const id = idParam(c, '질문이 없어요.');
+    const r = await deps.db.query('delete from faqs where id = $1 returning id', [id]);
+    if (!r.rows.length) throw new ApiError(404, 'not_found', '질문이 없어요.');
+    return c.json({ ok: true });
+  });
+
+  // QA L-2: 리뷰 관리 — 목록 · 숨김/다시 보이기(지우지 않고 숨긴다: 평점 계산에서도 빠진다)
+  app.get('/admin/reviews', async (c) => {
+    const hidden = c.req.query('hidden') === '1';
+    const { rows } = await deps.db.query(
+      `select r.id, r.order_id as "orderId", r.stars, r.tags, r.body, r.is_hidden as "isHidden", r.created_at::text as "createdAt",
+              b.display_name as "buyerName", e.display_name as "expertName", r.expert_id as "expertId"
+         from reviews r join users b on b.id = r.buyer_id join users e on e.id = r.expert_id
+        where r.is_hidden = $1 order by r.created_at desc limit 200`,
+      [hidden],
+    );
+    return c.json({ reviews: rows });
+  });
+  app.patch('/admin/reviews/:id', async (c) => {
+    const id = idParam(c, '리뷰가 없어요.');
+    const b = await readBody(c, z.object({ isHidden: z.boolean() }).strict());
+    const r = await deps.db.transaction(async (tx) => {
+      const r = await tx.query('update reviews set is_hidden = $2 where id = $1 returning id', [id, b.isHidden]);
+      if (r.rows.length) await audit(tx, { actorId: c.get('user').id, action: b.isHidden ? 'review.hide' : 'review.show', targetType: 'review', targetId: id });
+      return r;
+    });
+    if (!r.rows.length) throw new ApiError(404, 'not_found', '리뷰가 없어요.');
+    return c.json({ ok: true });
+  });
 }

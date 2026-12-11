@@ -43,6 +43,13 @@ describe('리뷰 · 추가 질문', () => {
     expect(order.order.review).toMatchObject({ stars: 4 });
     const n = await w.json(await w.call('GET', '/me/notifications', 'w-expert'));
     expect(n.notifications.map((x: any) => x.title)).toContain('새 리뷰가 달렸어요');
+
+    // QA L-2: 관리자 숨김 → 공개 목록 · 평균에서 빠짐
+    const list = await w.json(await w.call('GET', '/admin/reviews', 'w-admin'));
+    const target = list.reviews.find((x: any) => x.orderId === id);
+    expect((await w.call('PATCH', `/admin/reviews/${target.id}`, 'buyer1', { isHidden: true })).status).toBe(403);
+    expect((await w.call('PATCH', `/admin/reviews/${target.id}`, 'w-admin', { isHidden: true })).status).toBe(200);
+    expect((await w.json(await w.call('GET', `/experts/${w.expertId}/reviews`))).summary).toMatchObject({ averageStars: 5, reviewCount: 1 });
   });
 
   it('추가 질문: 도착 뒤 한 번, 선생님 답변(필기 이미지)과 수강생 보기', async () => {
