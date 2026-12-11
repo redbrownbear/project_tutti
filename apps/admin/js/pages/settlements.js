@@ -105,7 +105,7 @@ async function requestPayouts(btn, redraw) {
 function payoutsList(listEl) {
   const draw = () =>
     view(listEl, () => api.payouts(), ({ payouts, available }) => {
-      const head = available ? "" : html`<p class="cnt" style="margin-bottom:10px">지급대행 키가 아직 없어요(TOSS_SECURITY_KEY). 계약 뒤 서버에 넣으면 열려요.</p>`;
+      const head = available ? "" : html`<p class="cnt" style="margin-bottom:10px">토스 지급대행이 아직 연결되지 않았어요. 지급대행 계약 뒤 개발 담당이 서버 설정을 마치면 열려요.</p>`;
       if (!payouts.length) return html`${head}${state.empty("지급 요청 내역이 없어요")}`;
       return html`${head}<div class="tw"><table class="t"><colgroup><col><col style="width:13%"><col style="width:14%"><col style="width:10%"><col style="width:16%"><col style="width:12%"></colgroup>
         <thead><tr><th>선생님</th><th>금액</th><th>방식</th><th>정산</th><th>상태</th><th></th></tr></thead>
