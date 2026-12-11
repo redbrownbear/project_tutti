@@ -277,6 +277,21 @@ describe('지급대행 — 정산 계좌 · 지급', () => {
     expect(list.payouts[0]).toMatchObject({ status: 'completed', tossStatus: 'COMPLETED' });
   });
 
+  it('테스트 결제로 생긴 정산은 지급 요청에서 빠진다', async () => {
+    const real = await payableSettlement();
+    const test = await payableSettlement();
+    await w.db.query(`update settlements set is_test = true where order_id = $1`, [test]);
+    await verifiedAccount();
+    const out = await w.json(await w.call('POST', '/admin/payouts', 'w-admin', { scheduleType: 'EXPRESS' }));
+    expect(out.payouts).toHaveLength(1);
+    expect(out.payouts[0]).toMatchObject({ amountKrw: 20000, settlementCount: 1 });
+    expect((await settlementStatus(real)).status).toBe('processing');
+    expect((await settlementStatus(test)).status).toBe('payable');
+    const mine = (await w.json(await w.call('GET', '/settlements', E))).settlements;
+    expect(mine.find((s: any) => s.orderId === test).isTest).toBe(true);
+    expect(mine.find((s: any) => s.orderId === real).isTest).toBe(false);
+  });
+
   it('서명이 틀린 웹훅은 403', async () => {
     expect((await webhook({ eventType: 'payout.changed', eventId: 'x', entityBody: { id: 'FPA_1' } }, { sign: false })).status).toBe(403);
   });

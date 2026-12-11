@@ -20,6 +20,8 @@ export type Settlement = {
   payableAt: string | null;
   paidAt: string | null;
   failureReason: string | null;
+  /** 테스트 결제로 생긴 정산(실제 지급 안 함) */
+  isTest: boolean;
 };
 
 type Row = {
@@ -36,13 +38,14 @@ type Row = {
   payable_at: string | null;
   paid_at: string | null;
   failure_reason: string | null;
+  is_test: boolean;
 };
 
 const SELECT = `
   select st.id, st.order_id, st.expert_id, o.service_snapshot->>'title' as order_title,
          coalesce(o.service_snapshot->>'kind', 'crit') as product_type,
          st.gross_krw, st.fee_krw, st.net_krw, st.status, st.confirmed_at::text, st.payable_at::text,
-         st.paid_at::text, st.failure_reason
+         st.paid_at::text, st.failure_reason, st.is_test
     from settlements st join orders o on o.id = st.order_id`;
 
 function toSettlement(r: Row): Settlement {
@@ -60,6 +63,7 @@ function toSettlement(r: Row): Settlement {
     payableAt: r.payable_at,
     paidAt: r.paid_at,
     failureReason: r.failure_reason,
+    isTest: r.is_test,
   };
 }
 
@@ -81,11 +85,10 @@ export async function createSettlement(tx: SqlExecutor, orderId: string): Promis
     )
   ).rows[0];
   if (!order) return false;
-  // 테스트 결제(결제 건너뛰기)로 진행한 주문은 선생님에게 실제로 지급하면 안 된다
+  // 테스트 결제(결제 건너뛰기)로 진행한 주문은 '테스트' 정산으로 남긴다 — 화면에는 보이지만 지급대행에서 빠진다
   const testPaid = (
     await tx.query(`select 1 from payments where order_id = $1 and provider = 'test' and status = 'done' limit 1`, [orderId])
   ).rows.length > 0;
-  if (testPaid) return false;
   const policy = (
     await tx.query<{ id: string; rate_bp: number; fixed_krw: string | number }>(
       `select id, rate_bp, fixed_krw from fee_policies
@@ -104,14 +107,14 @@ export async function createSettlement(tx: SqlExecutor, orderId: string): Promis
       ? `(date_trunc('month', now() at time zone 'Asia/Seoul') + interval '1 month' + make_interval(days => ${Math.floor(day) - 1})) at time zone 'Asia/Seoul'`
       : 'null';
   const inserted = await tx.query<{ id: string }>(
-    `insert into settlements (order_id, expert_id, fee_policy_id, gross_krw, fee_krw, net_krw, payable_at)
-     values ($1, $2, $3, $4, $5, $6, ${payableSql})
+    `insert into settlements (order_id, expert_id, fee_policy_id, gross_krw, fee_krw, net_krw, payable_at, is_test)
+     values ($1, $2, $3, $4, $5, $6, ${payableSql}, $7)
      on conflict (order_id) do nothing returning id`,
-    [orderId, order.expert_id, policy.id, gross, fee, gross - fee],
+    [orderId, order.expert_id, policy.id, gross, fee, gross - fee, testPaid],
   );
   // 추천 보상: 정산이 새로 생길 때 플랫폼 수수료 안에서 쌓는다(선생님 지급액 net은 그대로)
   const settlementId = inserted.rows[0]?.id;
-  if (settlementId) await accrueReferralReward(tx, { orderId, settlementId, grossKrw: gross, feeKrw: fee });
+  if (settlementId && !testPaid) await accrueReferralReward(tx, { orderId, settlementId, grossKrw: gross, feeKrw: fee });
   return true;
 }
 
@@ -139,7 +142,6 @@ export async function runSettlementJobs(
     `select o.id from orders o
       where o.delivered_at is not null and o.status in ('feedback_completed', 'completed')
         and not exists (select 1 from settlements s where s.order_id = o.id)
-        and not exists (select 1 from payments p where p.order_id = o.id and p.provider = 'test' and p.status = 'done')
       order by o.delivered_at limit 100`,
   );
   let created = 0;

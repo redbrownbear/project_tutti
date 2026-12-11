@@ -111,7 +111,7 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
     }
     // 선생님: 아직 받지 못한 정산금이 있으면(지급 예정 · 지급 대상 · 지급 중 · 실패 · 보류) 받은 뒤에
     const unpaid = await tx.query(
-      `select 1 from settlements where expert_id = $1 and status in ('pending', 'payable', 'processing', 'failed', 'held') limit 1`,
+      `select 1 from settlements where expert_id = $1 and not is_test and status in ('pending', 'payable', 'processing', 'failed', 'held') limit 1`,
       [userId],
     );
     if (unpaid.rows.length) {

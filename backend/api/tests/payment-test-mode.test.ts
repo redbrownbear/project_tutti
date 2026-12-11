@@ -13,7 +13,7 @@ describe('테스트 결제', () => {
     (await w.json(await w.call('POST', '/orders', buyer, { serviceId: w.services.audio }))).order.id as string;
   const status = async (id: string) => (await w.db.query<{ status: string }>('select status from orders where id = $1', [id])).rows[0]!.status;
 
-  it('켜져 있으면 결제창 없이 결제 완료로 가고, 정산은 만들지 않는다', async () => {
+  it('켜져 있으면 결제창 없이 결제 완료로 가고, 정산은 테스트 정산으로 만든다', async () => {
     expect(await w.json(await w.call('GET', '/payments/test/status', 'tp1'))).toEqual({ testMode: true });
     const id = await newOrder('tp1');
     expect((await w.call('POST', '/payments/test/pay', 'someone', { orderId: id })).status).toBe(404);
@@ -24,7 +24,11 @@ describe('테스트 결제', () => {
     expect(pay).toEqual([{ provider: 'test', status: 'done', amt: 30000 }]);
     // 두 번은 안 된다
     expect((await w.call('POST', '/payments/test/pay', 'tp1', { orderId: id })).status).toBe(409);
-    expect(await w.db.transaction((tx) => createSettlement(tx, id))).toBe(false);
+    expect(await w.db.transaction((tx) => createSettlement(tx, id))).toBe(true);
+    const st = (await w.db.query<any>('select is_test from settlements where order_id = $1', [id])).rows;
+    expect(st).toEqual([{ is_test: true }]);
+    // 추천 보상은 쌓지 않는다
+    expect((await w.db.query('select 1 from referral_rewards where order_id = $1', [id])).rows).toEqual([]);
   });
 
   it('취소하면 결제사 없이 바로 환불 완료', async () => {

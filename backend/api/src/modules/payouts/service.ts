@@ -396,7 +396,7 @@ export async function createPayouts(db: Db, deps: PayoutDeps, adminId: string, i
            from settlements s
            left join users u on u.id = s.expert_id
            left join payout_accounts a on a.expert_id = s.expert_id and a.is_active
-          where s.status = 'payable'
+          where s.status = 'payable' and not s.is_test
           group by s.expert_id, u.display_name, a.id, a.toss_status, a.toss_seller_id`,
       )
     ).rows;
@@ -416,7 +416,7 @@ export async function createPayouts(db: Db, deps: PayoutDeps, adminId: string, i
       // 같은 정산이 동시에 두 지급에 묶이지 않게 잠그고 다시 확인한다
       const locked = (
         await tx.query<{ id: string; net_krw: string }>(
-          `select id, net_krw::text from settlements where id = any($1::uuid[]) and status = 'payable' for update`,
+          `select id, net_krw::text from settlements where id = any($1::uuid[]) and status = 'payable' and not is_test for update`,
           [g.ids],
         )
       ).rows;

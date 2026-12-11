@@ -150,7 +150,7 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
       one(`select count(*) as n from expert_documents where status = 'pending'`),
       one(`select count(*) as n from expert_media where status = 'pending'`),
       one(`select count(*) as n from comment_notes where status = 'pending'`),
-      one(`select coalesce(sum(net_krw), 0) as n from settlements where status = 'payable'`),
+      one(`select coalesce(sum(net_krw), 0) as n from settlements where status = 'payable' and not is_test`),
       one(`select count(*) as n from media_files where status = 'delete_failed'`),
     ]);
     return c.json({ ordersToday, paidTodayKrw: paidToday, overdue, refundRequested: refunds, openReports: reports, openInquiries: inquiries, pendingExperts: experts, pendingDocuments: docs, pendingMedia: media, pendingNotes: notes, payableKrw: payable, deleteFailed });
