@@ -1,3 +1,4 @@
+import type { LengthPrice } from './critPricing.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -39,6 +40,10 @@ export type ServiceSnapshot = {
   basePriceKrw?: number;
   /** 같은 곡 다시 신청 할인(정가는 priceKrw, 결제 금액은 주문 amountKrw) */
   discount?: { kind: 'repeat'; pct: number; krw: number; repeatOfOrderId: string };
+  /** 주문 때 상품의 1분당 추가 금액(선생님이 정함, 없으면 곡당 단일가) */
+  perMinuteKrw?: number;
+  /** 영상 길이 가격(결제 전에 낸 영상 기준). priceKrw는 기본가, 결제 금액은 주문 amountKrw */
+  length?: LengthPrice;
 };
 
 export type Order = {
@@ -198,8 +203,9 @@ export async function createOrder(
         lesson_options: LessonOptions | null;
         lesson_goals: string[];
         hobby_price_krw: number | null;
+        per_minute_krw: number | null;
       }>(
-        `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options,
+        `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options, s.per_minute_krw,
                 p.lesson_goals, p.hobby_price_krw,
                 c.id as category_id, c.slug as category_slug, c.name as category_name, u.display_name
            from expert_services s
@@ -261,6 +267,7 @@ export async function createOrder(
       category: { id: svc.category_id, slug: svc.category_slug, name: svc.category_name },
       expertDisplayName: svc.display_name,
       ...(audience === 'hobby' ? { audience, basePriceKrw: Number(svc.price_krw) } : {}),
+      ...(svc.kind === 'crit' && svc.per_minute_krw ? { perMinuteKrw: svc.per_minute_krw } : {}),
     };
     // 같은 곡 다시 신청: 서버가 조건을 확인하고 할인한 금액으로 주문한다(정산도 이 금액 기준)
     let discountKrw = 0;
@@ -368,7 +375,12 @@ export async function listOrdersFor(
   },
 ): Promise<{ orders: OrderListItem[]; nextCursor: { createdAt: string; id: string } | null }> {
   const params: unknown[] = [userId, opts.limit + 1];
-  const where = [opts.role === 'buyer' ? 'buyer_id = $1' : 'expert_id = $1'];
+  // 선생님에게 코멘트는 결제가 끝난 뒤부터 보인다(결제 전에 영상을 올리는 흐름, 2026-12-10 회의)
+  const where = [
+    opts.role === 'buyer'
+      ? 'buyer_id = $1'
+      : `expert_id = $1 and not (status = 'pending_payment' and coalesce(service_snapshot->>'kind', 'crit') = 'crit')`,
+  ];
   if (opts.status) {
     params.push(opts.status);
     where.push(`status = $${params.length}`);

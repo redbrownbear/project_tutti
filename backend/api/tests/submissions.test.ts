@@ -54,7 +54,7 @@ describe('submitting', () => {
     expect(res.status).toBe(409);
   });
 
-  it('only the buyer, only after payment', async () => {
+  it('only the buyer; before payment it is held (no status change) until paid', async () => {
     const orderId = await w.orderReady('s-buyer');
     const mediaId = await w.upload('w-expert');
     expect((await w.call('POST', `/orders/${orderId}/submissions`, 'w-expert', { mediaId })).status).toBe(404);
@@ -63,8 +63,11 @@ describe('submitting', () => {
       await w.json(await w.call('POST', '/orders', 's-buyer', { serviceId: w.services.audio }))
     ).order.id as string;
     const res = await w.call('POST', `/orders/${unpaid}/submissions`, 's-buyer', { mediaId: await w.upload('s-buyer') });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(201);
     expect(await orderStatus(unpaid)).toBe('pending_payment');
+    await w.call('POST', `/orders/${unpaid}/cancel`, 's-buyer', {});
+    const late = await w.call('POST', `/orders/${unpaid}/submissions`, 's-buyer', { mediaId: await w.upload('s-buyer') });
+    expect(late.status).toBe(409);
   });
 
   it('the file must be mine, uploaded, unused and of the service type', async () => {

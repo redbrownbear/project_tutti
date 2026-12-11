@@ -42,7 +42,8 @@ export const TRANSITIONS: Partial<Record<OrderStatus, Partial<Record<OrderStatus
   paid: { waiting_submission: ['system'], scheduled: ['system'], completed: ['system'], refund_requested: ['admin', 'system'] },
   // 레슨 확정 · 결제 완료 → 선생님이 레슨 뒤 완료 처리. 무료 취소 기한 안이면 수강생 환불
   scheduled: { completed: ['expert', 'admin'], refund_requested: ['buyer', 'expert', 'admin', 'system'] },
-  waiting_submission: { submitted: ['buyer'], refund_requested: ['buyer', 'admin', 'system'] },
+  // 결제 전에 영상을 낸 코멘트는 결제 확인(system)과 함께 바로 접수
+  waiting_submission: { submitted: ['buyer', 'system'], refund_requested: ['buyer', 'admin', 'system'] },
   submitted: {
     in_review: ['expert'],
     revision_requested: ['expert'],

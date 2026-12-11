@@ -27,6 +27,8 @@ export type ExpertService = {
   description: string | null;
   mediaType: MediaType;
   priceKrw: number;
+  /** 코멘트 길이 가격: 기본 길이를 넘은 1분당 추가 금액(없으면 곡당 단일가) */
+  perMinuteKrw: number | null;
   lessonOptions: LessonOptions | null;
   status: ServiceStatus;
 };
@@ -42,13 +44,14 @@ type ServiceRow = {
   description: string | null;
   media_type: MediaType;
   price_krw: string | number;
+  per_minute_krw: number | null;
   lesson_options: LessonOptions | null;
   status: ServiceStatus;
 };
 
 const SELECT = `
   select s.id, s.expert_id, s.category_id, c.slug as category_slug, c.name as category_name,
-         s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options, s.status
+         s.kind, s.title, s.description, s.media_type, s.price_krw, s.per_minute_krw, s.lesson_options, s.status
     from expert_services s join categories c on c.id = s.category_id`;
 
 function toService(r: ServiceRow): ExpertService {
@@ -62,6 +65,7 @@ function toService(r: ServiceRow): ExpertService {
     mediaType: r.media_type,
     // bigint는 문자열로 오기도 한다. 가격 상한이 안전한 정수 범위 안이라 숫자로 바꿔도 된다
     priceKrw: Number(r.price_krw),
+    perMinuteKrw: r.per_minute_krw,
     lessonOptions: r.lesson_options,
     status: r.status,
   };
@@ -97,6 +101,14 @@ async function getService(db: SqlExecutor, id: string): Promise<ExpertService> {
   return toService(row);
 }
 
+/** 1분당 추가 금액은 영상 · 녹음 코멘트에만 */
+function assertPerMinute(kind: ServiceKind, mediaType: MediaType, perMinuteKrw: number | null | undefined) {
+  if (perMinuteKrw == null) return;
+  if (kind !== 'crit' || (mediaType !== 'video' && mediaType !== 'audio')) {
+    throw new ApiError(400, 'validation', '1분당 추가 금액은 영상 · 녹음 코멘트에만 정할 수 있어요.');
+  }
+}
+
 /** 레슨 가격 단위(정책값 lesson_price_unit_krw, 시안 1천 원). 대면 · 온라인 공통. 정책이 없으면 검사하지 않는다 */
 async function checkLessonPrices(db: SqlExecutor, o: LessonOptions) {
   if (!o.offline && !o.online) throw new ApiError(400, 'validation', '대면 · 온라인 중 하나는 열어야 해요.');
@@ -118,10 +130,12 @@ export async function createService(
     description?: string | undefined;
     mediaType: MediaType;
     priceKrw: number;
+    perMinuteKrw?: number | null | undefined;
     lessonOptions?: LessonOptions | undefined;
   },
 ): Promise<ExpertService> {
   const kind = input.kind ?? 'crit';
+  assertPerMinute(kind, input.mediaType, input.perMinuteKrw);
   if (kind === 'note') throw new ApiError(400, 'validation', '코멘트 노트는 노트 등록(/notes)으로 올려 주세요.');
   if ((kind === 'lesson') !== (input.lessonOptions !== undefined)) {
     throw new ApiError(400, 'validation', '레슨 설정(lessonOptions)은 1:1 레슨 상품에만, 레슨에는 꼭 필요해요.');
@@ -148,8 +162,8 @@ export async function createService(
     }
     const row = (
       await tx.query<{ id: string }>(
-        `insert into expert_services (expert_id, category_id, kind, title, description, media_type, price_krw, lesson_options)
-         values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+        `insert into expert_services (expert_id, category_id, kind, title, description, media_type, price_krw, lesson_options, per_minute_krw)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
         [
           expertId,
           input.categoryId,
@@ -159,6 +173,7 @@ export async function createService(
           input.mediaType,
           input.priceKrw,
           input.lessonOptions ? JSON.stringify(input.lessonOptions) : null,
+          input.perMinuteKrw ?? null,
         ],
       )
     ).rows[0]!;
@@ -180,19 +195,24 @@ export async function updateService(
     title?: string | undefined;
     description?: string | undefined;
     priceKrw?: number | undefined;
+    perMinuteKrw?: number | null | undefined;
     status?: ServiceStatus | undefined;
     lessonOptions?: LessonOptions | undefined;
   },
 ): Promise<ExpertService> {
   await db.transaction(async (tx) => {
     const cur = (
-      await tx.query<{ expert_id: string; status: ServiceStatus; kind: ServiceKind }>(
-        'select expert_id, status, kind from expert_services where id = $1 for update',
+      await tx.query<{ expert_id: string; status: ServiceStatus; kind: ServiceKind; media_type: MediaType }>(
+        'select expert_id, status, kind, media_type from expert_services where id = $1 for update',
         [serviceId],
       )
     ).rows[0];
     if (!cur || cur.expert_id !== expertId || cur.status === 'deleted') {
       throw new ApiError(404, 'not_found', '서비스가 없어요.');
+    }
+    if (input.perMinuteKrw !== undefined) {
+      assertPerMinute(cur.kind, cur.media_type, input.perMinuteKrw);
+      await tx.query('update expert_services set per_minute_krw = $2 where id = $1', [serviceId, input.perMinuteKrw]);
     }
     if (input.lessonOptions) {
       if (cur.kind !== 'lesson') throw new ApiError(400, 'validation', '레슨 설정은 1:1 레슨 상품에만 있어요.');

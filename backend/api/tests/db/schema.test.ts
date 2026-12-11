@@ -92,6 +92,8 @@ describe('0001_init schema', () => {
       { key: 'comment_fix_request_days', value: 7 },
       { key: 'comment_fix_request_max', value: 1 },
       // 2026-12-10 결정(웹 v4): 홈 큐레이션 기준(0025)
+      // 2026-12-11 사용자 결정: 코멘트 기본가에 4분 포함, 넘으면 선생님이 정한 1분당 금액(0049)
+      { key: 'crit_included_minutes', value: 4 },
       { key: 'curation_loved_min_reviews', value: 100 },
       { key: 'curation_new_expert', value: { maxDays: 90, maxComments: 40 } },
       // 2026-12-11 사용자 결정: 무응답 3번 경고 · 5번 휴면(0048)

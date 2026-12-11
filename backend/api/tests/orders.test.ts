@@ -159,7 +159,11 @@ describe('reading orders', () => {
     expect(pages).toBe(2);
     expect(seen).toEqual([...ids].reverse());
 
-    const asExpert = await json<{ orders: OrderJson[] }>(await call('GET', '/orders?role=expert&limit=50', 'ord-expert'));
+    // 결제 전 코멘트는 선생님 목록에 없다(결제 뒤에 넘어간다)
+    let asExpert = await json<{ orders: OrderJson[] }>(await call('GET', '/orders?role=expert&limit=50', 'ord-expert'));
+    expect(asExpert.orders.map((o) => o.id)).toEqual([]);
+    for (const id of ids) await db.query(`update orders set status = 'paid', paid_at = now() where id = $1`, [id]);
+    asExpert = await json<{ orders: OrderJson[] }>(await call('GET', '/orders?role=expert&limit=50', 'ord-expert'));
     expect(asExpert.orders.map((o) => o.id)).toEqual(expect.arrayContaining(ids));
     const strangerView = await json<{ orders: OrderJson[] }>(await call('GET', '/orders?role=expert', 'buyer-list'));
     expect(strangerView.orders).toEqual([]);

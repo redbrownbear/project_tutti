@@ -1,3 +1,4 @@
+import { critPricing } from '../orders/critPricing.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
@@ -62,8 +63,11 @@ export async function preparePayment(
 ): Promise<PreparedPayment> {
   return db.transaction(async (tx) => {
     const order = (
-      await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; title: string }>(
-        `select buyer_id, status, amount_krw, service_snapshot->>'title' as title from orders where id = $1 for update`,
+      await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; title: string; kind: string; has_sub: boolean; per_min: number | null }>(
+        `select buyer_id, status, amount_krw, service_snapshot->>'title' as title, coalesce(service_snapshot->>'kind', 'crit') as kind,
+                (service_snapshot->>'perMinuteKrw')::int as per_min,
+                exists (select 1 from submissions s where s.order_id = orders.id) as has_sub
+           from orders where id = $1 for update`,
         [orderId],
       )
     ).rows[0];
@@ -72,6 +76,10 @@ export async function preparePayment(
       throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
     }
     await assertLessonNotStarted(tx, orderId);
+    // 길이 가격이 켜져 있으면 코멘트는 영상을 먼저 내야 금액이 정해진다
+    if (order.kind === 'crit' && !order.has_sub && (await critPricing(tx, order.per_min))) {
+      throw new ApiError(409, 'payment.submission_required', '영상을 먼저 올려 주세요. 영상 길이로 금액이 정해져요.');
+    }
     const amount = Number(order.amount_krw);
     if (amount <= 0) throw new ApiError(409, 'payment.zero_amount', '결제 금액이 없는 주문이에요.');
 
@@ -221,6 +229,11 @@ async function markOrderPaid(tx: SqlExecutor, orderId: string): Promise<boolean>
   // 레슨은 예약 확정, 코멘트 노트는 바로 제공(완료 — 이 순간 정산 확정), 크리틱은 제출 대기
   const next = order.kind === 'lesson' ? 'scheduled' : order.kind === 'note' ? 'completed' : 'waiting_submission';
   await transitionOrder(tx, orderId, next, { actor: 'system', userId: null });
+  // 결제 전에 영상을 낸 코멘트는 바로 접수(이때부터 선생님이 보고 수락 기한이 잡힌다)
+  if (next === 'waiting_submission') {
+    const has = (await tx.query('select 1 from submissions where order_id = $1 limit 1', [orderId])).rows.length > 0;
+    if (has) await transitionOrder(tx, orderId, 'submitted', { actor: 'system', userId: null, reason: '결제 전에 낸 영상' });
+  }
   return true;
 }
 

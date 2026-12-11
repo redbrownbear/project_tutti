@@ -303,7 +303,6 @@ export const GUIDE_POLICY_KEYS = [
   'lesson_room_open_before_min',
   'lesson_room_close_after_min',
   'crit_included_minutes',
-  'crit_per_minute_krw',
   'repeat_request_discount_pct',
 ] as const;
 

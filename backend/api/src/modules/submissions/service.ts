@@ -4,6 +4,8 @@ import { ApiError } from '../../lib/errors.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import type { FileType } from '../uploads/service.js';
+import { critPricing, lengthPrice, totalWithLength } from '../orders/critPricing.js';
+import type { ServiceSnapshot } from '../orders/service.js';
 import { youtubeIdOf } from '../../lib/youtube.js';
 
 export type SubmissionMedia = {
@@ -106,19 +108,21 @@ function toSubmission(r: SubmissionRow, userId: string): Submission {
 /** 구매자 · 그 주문의 전문가만 본다. 다른 사람에게는 없는 것처럼(404). */
 export async function getSubmissionFor(db: SqlExecutor, userId: string, id: string): Promise<Submission | null> {
   const row = (
-    await db.query<SubmissionRow>(`${SELECT} where s.id = $1 and $2 in (o.buyer_id, o.expert_id)`, [id, userId])
+    await db.query<SubmissionRow>(`${SELECT} where s.id = $1 and (o.buyer_id = $2 or (o.expert_id = $2 and o.paid_at is not null))`, [id, userId])
   ).rows[0];
   return row ? toSubmission(row, userId) : null;
 }
 
 export async function listSubmissionsFor(db: SqlExecutor, userId: string, orderId: string): Promise<Submission[] | null> {
   const order = (
-    await db.query<{ ok: boolean }>(`select $2 in (buyer_id, expert_id) as ok from orders where id = $1`, [
+    await db.query<{ ok: boolean; visible: boolean }>(`select $2 in (buyer_id, expert_id) as ok, (buyer_id = $2 or paid_at is not null) as visible from orders where id = $1`, [
       orderId,
       userId,
     ])
   ).rows[0];
   if (!order?.ok) return null;
+  // 선생님은 결제가 끝난 뒤에만 영상을 본다(결제 전에 올린 영상 포함, 2026-12-10 회의)
+  if (!order.visible) return [];
   const { rows } = await db.query<SubmissionRow>(`${SELECT} where s.order_id = $1 order by s.seq`, [orderId]);
   return rows.map((r) => toSubmission(r, userId));
 }
@@ -127,35 +131,50 @@ export async function listSubmissionsFor(db: SqlExecutor, userId: string, orderI
  * 구매자가 결과물을 낸다. 연주 파일(필수) + 악보 파일(선택: PDF · 사진).
  * 파일은 본인이 올린 제출용 파일이어야 하고, 유형은 주문한 서비스와 같아야 한다.
  * 주문은 상태 전이표를 거쳐 submitted가 된다(제출 대기, 또는 선생님이 보완을 요청했을 때만).
+ * 코멘트는 결제 전에도 낼 수 있다(영상 길이로 금액을 정한 뒤 결제) — 이때는 상태를 바꾸지 않고 금액만 다시 계산하며,
+ * 결제 전에 다시 내면 앞의 것을 바꾼다. 결제가 끝나면 바로 접수된다.
  */
 export async function createSubmission(
   db: Db,
   buyerId: string,
   orderId: string,
-  input: { mediaId?: string | undefined; youtubeUrl?: string | undefined; scoreMediaId?: string | undefined; note?: string | undefined },
+  input: {
+    mediaId?: string | undefined;
+    youtubeUrl?: string | undefined;
+    youtubeDurationSec?: number | undefined;
+    scoreMediaId?: string | undefined;
+    note?: string | undefined;
+  },
 ): Promise<Submission> {
   if ((input.mediaId === undefined) === (input.youtubeUrl === undefined)) {
     throw new ApiError(400, 'submission.source_required', '파일이나 유튜브 링크 중 하나를 내 주세요.');
   }
   const youtubeId = input.youtubeUrl !== undefined ? youtubeIdOf(input.youtubeUrl) : null;
+  if (input.youtubeDurationSec !== undefined && input.youtubeUrl === undefined) {
+    throw new ApiError(400, 'validation', '영상 길이는 유튜브 링크와 함께만 낼 수 있어요.');
+  }
   if (input.youtubeUrl !== undefined && !youtubeId) {
     throw new ApiError(400, 'submission.youtube_invalid', '유튜브 영상 주소가 아니에요.');
   }
   const id = await db.transaction(async (tx) => {
     const order = (
-      await tx.query<{ buyer_id: string; status: OrderStatus; media_type: string; review_started_at: string | null }>(
-        `select buyer_id, status, service_snapshot->>'mediaType' as media_type, review_started_at::text
+      await tx.query<{ buyer_id: string; status: OrderStatus; media_type: string; review_started_at: string | null; kind: string; snapshot: ServiceSnapshot }>(
+        `select buyer_id, status, service_snapshot->>'mediaType' as media_type, review_started_at::text,
+                coalesce(service_snapshot->>'kind', 'crit') as kind, service_snapshot as snapshot
            from orders where id = $1 for update`,
         [orderId],
       )
     ).rows[0];
     if (!order || order.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
-    if (order.status !== 'waiting_submission' && order.status !== 'revision_requested') {
+    const beforePay = order.status === 'pending_payment' && order.kind === 'crit';
+    if (!beforePay && order.status !== 'waiting_submission' && order.status !== 'revision_requested') {
       throw new ApiError(409, 'order.invalid_transition', '지금 주문 상태에서는 제출할 수 없어요.');
     }
 
+    let durationSec: number | null = input.youtubeDurationSec ?? null;
     if (input.mediaId !== undefined) {
       const media = await usableFile(tx, buyerId, input.mediaId);
+      durationSec = media.duration_ms === null ? null : media.duration_ms / 1000;
       if (media.file_type !== order.media_type) {
         throw new ApiError(400, 'submission.media_type_mismatch', '이 서비스에 맞는 형식의 파일이 아니에요.');
       }
@@ -172,6 +191,11 @@ export async function createSubmission(
       }
     }
 
+    if (beforePay) {
+      // 결제 전에 다시 내면 앞의 것을 바꾸고, 길이로 금액을 다시 정한다
+      await tx.query('delete from submissions where order_id = $1', [orderId]);
+      await repriceForLength(tx, orderId, order.snapshot, durationSec);
+    }
     const seq = (
       await tx.query<{ next: number }>(
         `select coalesce(max(seq), 0) + 1 as next from submissions where order_id = $1`,
@@ -185,6 +209,7 @@ export async function createSubmission(
         [orderId, buyerId, input.mediaId ?? null, youtubeId, input.scoreMediaId ?? null, seq, input.note ?? null],
       )
     ).rows[0]!;
+    if (beforePay) return inserted.id;
     // 보완 요청 뒤 다시 낸 것이면 멈췄던 단계(작성 중이었으면 작성 중)로 돌아가고 마감이 이어진다
     const next = order.status === 'revision_requested' && order.review_started_at ? 'in_review' : 'submitted';
     await transitionOrder(tx, orderId, next, { actor: 'buyer', userId: buyerId });
@@ -193,11 +218,36 @@ export async function createSubmission(
   return (await getSubmissionFor(db, buyerId, id))!;
 }
 
+/**
+ * 결제 전 코멘트: 영상 길이로 결제 금액을 다시 정한다(길이 가격 정책이 없으면 기본가 그대로).
+ * 이미 열어 둔 결제창(ready)은 금액이 바뀔 수 있어 닫는다 — 다시 결제하기를 누르면 새 금액으로 열린다.
+ */
+async function repriceForLength(tx: SqlExecutor, orderId: string, snap: ServiceSnapshot, durationSec: number | null) {
+  const pricing = await critPricing(tx, snap.perMinuteKrw);
+  if (pricing && (durationSec === null || !(durationSec > 0))) {
+    throw new ApiError(400, 'submission.duration_required', '영상 길이를 알 수 없어요. 다시 올려 주세요.');
+  }
+  const length = pricing && durationSec !== null ? lengthPrice(pricing, durationSec) : null;
+  const pct = snap.discount?.pct ?? null;
+  const t = totalWithLength(snap.priceKrw, length, pct);
+  const next: ServiceSnapshot = { ...snap };
+  if (length) next.length = length;
+  else delete next.length;
+  if (snap.discount) next.discount = { ...snap.discount, krw: t.discountKrw };
+  await tx.query('update orders set amount_krw = $2, discount_krw = $3, service_snapshot = $4 where id = $1', [
+    orderId,
+    t.amountKrw,
+    t.discountKrw,
+    JSON.stringify(next),
+  ]);
+  await tx.query(`update payments set status = 'failed' where order_id = $1 and status = 'ready'`, [orderId]);
+}
+
 /** 본인이 올린 제출용 파일이고, 올리기가 끝났고, 아직 어디에도 내지 않은 파일인지 확인한다. */
-async function usableFile(tx: SqlExecutor, ownerId: string, mediaId: string): Promise<{ file_type: string }> {
+async function usableFile(tx: SqlExecutor, ownerId: string, mediaId: string): Promise<{ file_type: string; duration_ms: number | null }> {
   const media = (
-    await tx.query<{ purpose: string; status: string; file_type: string; expired: boolean; used: boolean }>(
-      `select purpose, status, file_type,
+    await tx.query<{ purpose: string; status: string; file_type: string; duration_ms: number | null; expired: boolean; used: boolean }>(
+      `select purpose, status, file_type, duration_ms,
               (expires_at is not null and expires_at <= now()) as expired,
               exists (select 1 from submissions where media_file_id = m.id or score_file_id = m.id) as used
          from media_files m where id = $1 and owner_id = $2`,

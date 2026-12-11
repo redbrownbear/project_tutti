@@ -293,7 +293,9 @@ export async function mediaAccess(
       `select ${MEDIA_COLUMNS},
               (m.owner_id = $2
                or exists (select 1 from submissions s join orders o on o.id = s.order_id
-                           where m.id in (s.media_file_id, s.score_file_id) and $2 in (o.buyer_id, o.expert_id))
+                           -- 선생님은 결제가 끝난 주문의 영상만(결제 전에 올린 영상은 결제 뒤에 넘어간다)
+                           where m.id in (s.media_file_id, s.score_file_id)
+                             and (o.buyer_id = $2 or (o.expert_id = $2 and o.paid_at is not null)))
                or exists (select 1 from comments c join submissions s on s.id = c.submission_id
                             join orders o on o.id = s.order_id
                            where m.id in (c.voice_file_id, c.attachment_file_id) and c.deleted_at is null

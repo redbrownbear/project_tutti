@@ -24,6 +24,8 @@ const createServiceBody = z
     description: z.string().trim().max(2000).optional(),
     mediaType: z.enum(['audio', 'video', 'image', 'document', 'other']),
     priceKrw,
+    // 코멘트 영상 · 녹음: 기본 길이(정책)를 넘으면 1분마다 더 받는 금액. 비우면 곡당 단일가
+    perMinuteKrw: priceKrw.min(1).nullable().optional(),
     lessonOptions: lessonOptions.optional(),
   })
   .strict();
@@ -32,6 +34,7 @@ const updateServiceBody = z
     title: z.string().trim().min(1).max(100).optional(),
     description: z.string().trim().max(2000).optional(),
     priceKrw: priceKrw.optional(),
+    perMinuteKrw: priceKrw.min(1).nullable().optional(),
     status: z.enum(['active', 'paused', 'deleted']).optional(),
     // 레슨 상품만: 방식 · 가격 · 시간 안내를 통째로 바꾼다(이미 만든 예약은 주문 사본을 따른다)
     lessonOptions: lessonOptions.optional(),

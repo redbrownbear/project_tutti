@@ -11,6 +11,7 @@ const posInt = z.number().int().positive().max(100000);
 const isoTime = z.iso.datetime({ offset: true });
 export const POLICY_KEYS = {
   order_accept_hours: { label: '코멘트 수락 기한(시간, 접수부터 · 지나면 자동 취소 · 환불)', schema: pos },
+  crit_included_minutes: { label: '코멘트 기본가에 포함된 영상 길이(분, 넘으면 선생님이 정한 1분당 금액 추가)', schema: posInt },
   order_feedback_deadline_hours: { label: '코멘트 완료 마감(시간, 수락부터)', schema: pos },
   expert_no_response_warn_count: { label: '선생님 무응답 경고(누적 횟수)', schema: posInt },
   expert_no_response_pause_count: { label: '선생님 무응답 휴면 · 새 신청 멈춤(누적 횟수)', schema: posInt },
