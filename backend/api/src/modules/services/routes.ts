@@ -11,7 +11,8 @@ const lessonOptions = z
   .object({
     offline: z.object({ priceKrw, location: z.string().trim().min(1).max(200) }).strict().optional(),
     online: z.object({ priceKrw }).strict().optional(),
-    durationMin: z.number().int().min(10).max(600),
+    // 한 번 레슨은 4시간까지(QA H-2: 600분이 저장되던 것)
+    durationMin: z.number().int().min(10).max(240),
     weekdays: z.array(z.number().int().min(0).max(6)).max(7),
     timeNote: z.string().trim().max(200).optional(),
   })

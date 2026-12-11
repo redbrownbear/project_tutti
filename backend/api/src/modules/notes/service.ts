@@ -111,7 +111,11 @@ export type NoteInput = {
 };
 
 async function checkPrice(db: SqlExecutor, price: number) {
-  const range = await getSetting<{ min: number; max: number }>(db, 'note_price_range');
+  // 노트 범위가 없으면 상품 공통 범위(service_price_range)를 쓴다(QA H-2: 1천만 원 노트)
+  const range =
+    (await getSetting<{ min: number; max: number }>(db, 'note_price_range')) ??
+    (await getSetting<{ min: number; max: number }>(db, 'service_price_range'));
+  if (!(price > 0)) throw new ApiError(400, 'validation', '노트 가격은 0원보다 커야 해요.');
   if (range && (price < range.min || price > range.max)) {
     throw new ApiError(400, 'validation', `노트 가격은 ${range.min.toLocaleString()}~${range.max.toLocaleString()}원이에요.`);
   }

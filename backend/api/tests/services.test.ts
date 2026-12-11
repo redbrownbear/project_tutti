@@ -198,3 +198,16 @@ describe('open categories (오픈 예정 분야)', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('QA H-2: 가격 검증', () => {
+  it('0원 · 단위 밖 · 범위 밖 가격을 막는다', async () => {
+    for (const priceKrw of [0, 12345, 100_000_000]) {
+      const res = await call('POST', '/expert-services', 'svc-expert', { ...vocalService(), priceKrw });
+      expect(res.status).toBe(400);
+    }
+    const ok = await call('POST', '/expert-services', 'svc-expert', { ...vocalService(), priceKrw: 30000 });
+    expect(ok.status).toBe(201);
+    const id = (await json<{ service: { id: string } }>(ok)).service.id;
+    expect((await call('PATCH', `/expert-services/${id}`, 'svc-expert', { priceKrw: 0 })).status).toBe(400);
+  });
+});

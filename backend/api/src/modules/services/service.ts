@@ -112,7 +112,27 @@ function assertPerMinute(kind: ServiceKind, mediaType: MediaType, perMinuteKrw: 
 /** 레슨 가격 단위(정책값 lesson_price_unit_krw, 시안 1천 원). 대면 · 온라인 공통. 정책이 없으면 검사하지 않는다 */
 async function checkLessonPrices(db: SqlExecutor, o: LessonOptions) {
   if (!o.offline && !o.online) throw new ApiError(400, 'validation', '대면 · 온라인 중 하나는 열어야 해요.');
+  await assertServicePrices(db, 'lesson', [o.offline?.priceKrw, o.online?.priceKrw]);
   await assertLessonPriceUnit(db, o);
+}
+
+/**
+ * 상품 가격 범위(정책값 service_price_range {min,max}, 0055 임시 1천~500만 원)와 코멘트 가격 단위(crit_price_unit_krw).
+ * 정책이 없어도 0원 이하는 받지 않는다(QA H-2: 0원 상품이 공개되던 것).
+ */
+export async function assertServicePrices(db: SqlExecutor, kind: ServiceKind, prices: Array<number | null | undefined>, label = '가격') {
+  const range = await getSetting<{ min: number; max: number }>(db, 'service_price_range');
+  const unit = kind === 'crit' ? await getSetting<number>(db, 'crit_price_unit_krw') : null;
+  for (const p of prices) {
+    if (p === undefined || p === null) continue;
+    if (p <= 0) throw new ApiError(400, 'service.price_range', `${label}은 0원보다 커야 해요.`);
+    if (range && (p < range.min || p > range.max)) {
+      throw new ApiError(400, 'service.price_range', `${label}은 ${range.min.toLocaleString('ko-KR')}원~${range.max.toLocaleString('ko-KR')}원 사이로 적어 주세요.`);
+    }
+    if (typeof unit === 'number' && unit > 0 && p % unit !== 0) {
+      throw new ApiError(400, 'service.price_unit', `${label}은 ${unit.toLocaleString('ko-KR')}원 단위로 적어 주세요.`);
+    }
+  }
 }
 const lessonBasePrice = (o: LessonOptions) => Math.min(...[o.offline?.priceKrw, o.online?.priceKrw].filter((x): x is number => x !== undefined));
 
@@ -141,6 +161,10 @@ export async function createService(
     throw new ApiError(400, 'validation', '레슨 설정(lessonOptions)은 1:1 레슨 상품에만, 레슨에는 꼭 필요해요.');
   }
   if (input.lessonOptions) await checkLessonPrices(db, input.lessonOptions);
+  else {
+    await assertServicePrices(db, kind, [input.priceKrw]);
+    await assertServicePrices(db, kind, [input.perMinuteKrw], '1분당 금액');
+  }
   const id = await db.transaction(async (tx) => {
     const profile = (
       await tx.query<{ status: string }>('select status from expert_profiles where user_id = $1', [expertId])
@@ -212,8 +236,10 @@ export async function updateService(
     }
     if (input.perMinuteKrw !== undefined) {
       assertPerMinute(cur.kind, cur.media_type, input.perMinuteKrw);
+      await assertServicePrices(tx, cur.kind, [input.perMinuteKrw], '1분당 금액');
       await tx.query('update expert_services set per_minute_krw = $2 where id = $1', [serviceId, input.perMinuteKrw]);
     }
+    if (input.priceKrw !== undefined && cur.kind !== 'lesson') await assertServicePrices(tx, cur.kind, [input.priceKrw]);
     if (input.lessonOptions) {
       if (cur.kind !== 'lesson') throw new ApiError(400, 'validation', '레슨 설정은 1:1 레슨 상품에만 있어요.');
       await checkLessonPrices(tx, input.lessonOptions);

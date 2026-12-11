@@ -48,6 +48,14 @@ export const POLICY_KEYS = {
       .strict()
       .refine((v) => v.min <= v.max),
   },
+  service_price_range: {
+    label: '코멘트 · 레슨 상품 가격 범위(원, 노트 범위가 없으면 노트에도)',
+    schema: z
+      .object({ min: z.number().int().min(1), max: z.number().int().min(1) })
+      .strict()
+      .refine((v) => v.min <= v.max),
+  },
+  crit_price_unit_krw: { label: '코멘트 가격 단위(원, 기본가 · 1분당 금액)', schema: posInt },
   note_price_unit_krw: { label: '선생님 악보(노트 · 편곡 · 작곡) 가격 단위(원)', schema: posInt },
   settlement_payout_day: { label: '정산 지급일(다음 달 N일)', schema: z.number().int().min(1).max(28) },
   // 추천 보상(2026-12-10 회의): 비율은 플랫폼 수수료(최대 15%) 안에서. 이벤트 시작 · 끝이 모두 있어야 켜진다
