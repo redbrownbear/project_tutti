@@ -59,6 +59,7 @@ const FIELD_LABELS: Record<string, string> = {
   youtubeUrl: '유튜브 주소',
   categoryIds: '분야',
   note: '메모',
+  referralCode: '추천 코드',
 };
 
 /** zod 오류 → 사용자에게 보일 한국어 한 줄. 스키마에 한국어 안내가 있으면 그대로 쓴다 */

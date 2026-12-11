@@ -1,6 +1,7 @@
 import { ApiError } from '../../lib/errors.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
+import { attachReferrer } from '../referrals/service.js';
 import { hobbyPricePolicy } from './profileFields.js';
 import type { Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
 
@@ -41,7 +42,12 @@ export type ProfileInput = {
   hobbyCard?: HobbyCard | null | undefined;
   hobbyPriceKrw?: number | null | undefined;
   offlineRegion?: { sido: string; sigungu?: string | undefined } | null | undefined;
+  /** 추천 코드(선생님을 추천한 분). 심사 신청 전에만, 한 번 정하면 바꾸지 않는다 */
+  referralCode?: string | undefined;
 };
+
+/** 본인에게만 보이는 것: 추천한 분 */
+export type MyExpertProfile = OwnExpertProfile & { referrer: { displayName: string | null } | null };
 
 
 export type ProfileRow = {
@@ -104,9 +110,18 @@ export function toPublic(r: ProfileRow): PublicExpert {
   return rest;
 }
 
-export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<OwnExpertProfile | null> {
-  const row = (await db.query<ProfileRow>(`${PROFILE_SELECT} where p.user_id = $1`, [userId])).rows[0];
-  return row ? toOwn(row) : null;
+export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<MyExpertProfile | null> {
+  const row = (
+    await db.query<ProfileRow & { referrer_id: string | null; referrer_name: string | null }>(
+      `select ${PROFILE_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name
+         ${PROFILE_FROM}
+         left join users ru on ru.id = p.referred_by
+        where p.user_id = $1`,
+      [userId],
+    )
+  ).rows[0];
+  if (!row) return null;
+  return { ...toOwn(row), referrer: row.referrer_id ? { displayName: row.referrer_name } : null };
 }
 
 /** 켜져 있는 카테고리만 받는다. 하나라도 없거나 꺼져 있으면 거부. */
@@ -171,7 +186,7 @@ async function applyInput(tx: SqlExecutor, userId: string, input: ProfileInput) 
 }
 
 /** 전문가 프로필을 처음 만든다. 작성 중(draft)으로 시작하고, 검토 요청은 따로 한다. */
-export async function createProfile(db: Db, userId: string, input: ProfileInput): Promise<OwnExpertProfile> {
+export async function createProfile(db: Db, userId: string, input: ProfileInput): Promise<MyExpertProfile> {
   await db.transaction(async (tx) => {
     const inserted = await tx.query<{ user_id: string }>(
       'insert into expert_profiles (user_id) values ($1) on conflict do nothing returning user_id',
@@ -179,6 +194,7 @@ export async function createProfile(db: Db, userId: string, input: ProfileInput)
     );
     if (!inserted.rows[0]) throw new ApiError(409, 'expert.exists', '이미 전문가 프로필이 있어요.');
     await applyInput(tx, userId, input);
+    if (input.referralCode) await attachReferrer(tx, userId, input.referralCode);
   });
   return (await getOwnProfile(db, userId))!;
 }
@@ -187,7 +203,7 @@ export async function createProfile(db: Db, userId: string, input: ProfileInput)
  * 프로필을 고친다. 검토 중에는 관리자가 보는 내용이 바뀌지 않게 막고, 정지된 프로필도 막는다.
  * 승인된 뒤 고쳐도 승인 상태는 그대로 둔다(재검토 여부는 정책 미정).
  */
-export async function updateProfile(db: Db, userId: string, input: ProfileInput): Promise<OwnExpertProfile> {
+export async function updateProfile(db: Db, userId: string, input: ProfileInput): Promise<MyExpertProfile> {
   await db.transaction(async (tx) => {
     const cur = (
       await tx.query<{ status: ExpertStatus }>('select status from expert_profiles where user_id = $1 for update', [
@@ -198,12 +214,13 @@ export async function updateProfile(db: Db, userId: string, input: ProfileInput)
     if (cur.status === 'pending') throw new ApiError(409, 'expert.under_review', '검토 중에는 고칠 수 없어요.');
     if (cur.status === 'suspended') throw new ApiError(403, 'expert.suspended', '정지된 프로필이에요.');
     await applyInput(tx, userId, input);
+    if (input.referralCode) await attachReferrer(tx, userId, input.referralCode);
   });
   return (await getOwnProfile(db, userId))!;
 }
 
 /** 작성 중이거나 반려된 프로필을 관리자 검토로 보낸다. 소개 한 줄과 분야 하나 이상이 있어야 한다. */
-export async function submitProfile(db: Db, userId: string): Promise<OwnExpertProfile> {
+export async function submitProfile(db: Db, userId: string): Promise<MyExpertProfile> {
   await db.transaction(async (tx) => {
     const cur = (
       await tx.query<{ status: ExpertStatus; headline: string | null; n: number }>(

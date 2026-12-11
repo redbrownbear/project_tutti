@@ -17,6 +17,7 @@ const profileBody = z
     headline: z.string().trim().max(100).optional(),
     bio: z.string().trim().max(2000).optional(),
     categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
+    referralCode: z.string().trim().min(1).max(32).optional(),
     ...profileFieldsBody,
   })
   .strict();

@@ -2,6 +2,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import { accrueReferralReward, cancelReferralRewardForRefund, makeReferralRewardsPayable } from '../referrals/service.js';
 
 export type SettlementStatus = 'pending' | 'payable' | 'processing' | 'paid' | 'failed' | 'held' | 'cancelled';
 
@@ -97,12 +98,15 @@ export async function createSettlement(tx: SqlExecutor, orderId: string): Promis
     typeof day === 'number' && day >= 1 && day <= 28
       ? `(date_trunc('month', now() at time zone 'Asia/Seoul') + interval '1 month' + make_interval(days => ${Math.floor(day) - 1})) at time zone 'Asia/Seoul'`
       : 'null';
-  await tx.query(
+  const inserted = await tx.query<{ id: string }>(
     `insert into settlements (order_id, expert_id, fee_policy_id, gross_krw, fee_krw, net_krw, payable_at)
      values ($1, $2, $3, $4, $5, $6, ${payableSql})
-     on conflict (order_id) do nothing`,
+     on conflict (order_id) do nothing returning id`,
     [orderId, order.expert_id, policy.id, gross, fee, gross - fee],
   );
+  // 추천 보상: 정산이 새로 생길 때 플랫폼 수수료 안에서 쌓는다(선생님 지급액 net은 그대로)
+  const settlementId = inserted.rows[0]?.id;
+  if (settlementId) await accrueReferralReward(tx, { orderId, settlementId, grossKrw: gross, feeKrw: fee });
   return true;
 }
 
@@ -119,10 +123,13 @@ export async function cancelSettlementForRefund(tx: SqlExecutor, orderId: string
     `update settlements set failure_reason = '지급 뒤 환불 — 다음 정산에서 차감 필요' where order_id = $1 and status in ('paid', 'processing')`,
     [orderId],
   );
+  await cancelReferralRewardForRefund(tx, orderId);
 }
 
 /** 예약 작업: 정책이 없어서 못 만든 정산을 채우고, 지급 예정일이 지난 정산을 지급 대상으로 옮긴다. */
-export async function runSettlementJobs(db: Db): Promise<{ created: number; madePayable: number }> {
+export async function runSettlementJobs(
+  db: Db,
+): Promise<{ created: number; madePayable: number; referralRewardsPayable: number }> {
   const missing = await db.query<{ id: string }>(
     `select o.id from orders o
       where o.delivered_at is not null and o.status in ('feedback_completed', 'completed')
@@ -136,7 +143,9 @@ export async function runSettlementJobs(db: Db): Promise<{ created: number; made
   const payable = await db.query<{ id: string }>(
     `update settlements set status = 'payable' where status = 'pending' and payable_at <= now() returning id`,
   );
-  return { created, madePayable: payable.rows.length };
+  // 정산이 지급 대상이 된 주문의 추천 보상도 지급 대상으로
+  const referralRewardsPayable = await makeReferralRewardsPayable(db);
+  return { created, madePayable: payable.rows.length, referralRewardsPayable };
 }
 
 /** 선생님 본인 정산 목록과 상태별 합계. */

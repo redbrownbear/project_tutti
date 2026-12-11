@@ -8,6 +8,7 @@ import { BadRequest, fail, readBody } from '../../lib/http.js';
  */
 const pos = z.number().positive().max(100000);
 const posInt = z.number().int().positive().max(100000);
+const isoTime = z.iso.datetime({ offset: true });
 export const POLICY_KEYS = {
   order_accept_hours: { label: '코멘트 수락 기한(시간, 접수부터 · 지나면 자동 취소 · 환불)', schema: pos },
   order_feedback_deadline_hours: { label: '코멘트 완료 마감(시간, 수락부터)', schema: pos },
@@ -47,6 +48,10 @@ export const POLICY_KEYS = {
   },
   note_price_unit_krw: { label: '선생님 악보(노트 · 편곡 · 작곡) 가격 단위(원)', schema: posInt },
   settlement_payout_day: { label: '정산 지급일(다음 달 N일)', schema: z.number().int().min(1).max(28) },
+  // 추천 보상(2026-12-10 회의): 비율은 플랫폼 수수료(최대 15%) 안에서. 이벤트 시작 · 끝이 모두 있어야 켜진다
+  referral_reward_pct: { label: '추천 보상(추천한 선생님 결제 금액의 %, 수수료 안에서)', schema: z.number().positive().max(15) },
+  referral_event_starts_at: { label: '추천 이벤트 시작(이 시각 이후 결제부터)', schema: isoTime },
+  referral_event_ends_at: { label: '추천 이벤트 끝(이 시각 전 결제까지, 모두에게 같이 끝남)', schema: isoTime },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   face_blur_auto_enabled: { label: '제출 영상 얼굴 자동 모자이크(끔: 학생이 편집 앱에서 직접 가려요)', schema: z.boolean() },
   media_download_limit: { label: '원본 영상 내려받기 횟수(파일 · 사람마다, 재생은 세지 않음)', schema: posInt },

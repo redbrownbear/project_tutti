@@ -3,6 +3,7 @@ import { unlinkSocial } from '../auth/social.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import { idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
+import { getMyReferral } from '../referrals/service.js';
 import {
   confirmAge,
   createInquiry,
@@ -79,6 +80,9 @@ export function registerMeRoutes(app: App, deps: AppDeps) {
     await unlinkSocial(deps.socialLogin, firebaseUid);
     return c.json({ status: 'deleted' });
   });
+
+  // 친구 초대 · 추천 보상: 내 코드(처음 볼 때 만든다) · 추천한 선생님 수 · 보상 합계 · 이벤트 기간
+  app.get('/me/referral', async (c) => c.json({ referral: await getMyReferral(deps.db, me(c)) }));
 
   app.get('/me/payments', async (c) =>
     c.json(await listMyPayments(deps.db, me(c), parseLimit(c.req.query('limit')), parseCursor(c.req.query('cursor')))),

@@ -119,6 +119,8 @@ describe('0001_init schema', () => {
       // 웹 v4 #27: 마감 미루기 한 번 · 24시간(0031)
       { key: 'order_deadline_extension', value: { maxCount: 1, hours: 24 } },
       { key: 'order_feedback_deadline_hours', value: 168 },
+      // 2026-12-10 회의 결정: 추천 보상 3%(0046). 이벤트 시작 · 끝은 미정이라 넣지 않는다
+      { key: 'referral_reward_pct', value: 3 },
       // 웹 v4 #21: 같은 곡 다시 신청 10%, 선생님 기본 꺼짐(0032)
       { key: 'repeat_discount_default_on', value: false },
       { key: 'repeat_request_discount_pct', value: 10 },

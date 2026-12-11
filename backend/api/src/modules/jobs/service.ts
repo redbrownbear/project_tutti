@@ -18,6 +18,8 @@ export type OrderJobResult = {
   refundsRetried: number;
   settlementsCreated: number;
   settlementsPayable: number;
+  /** 정산이 지급 대상이 되어 함께 지급 대상으로 옮긴 추천 보상 */
+  referralRewardsPayable: number;
   lessonRequestsExpired: number;
   fixRequestsEscalated: number;
   /** 답 기한이 지난 레슨 시간 변경 요청 · 그중 취소 · 전액 환불된 것(하루 옮기기) */
@@ -52,6 +54,7 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
     refundsRetried: 0,
     settlementsCreated: 0,
     settlementsPayable: 0,
+    referralRewardsPayable: 0,
     lessonRequestsExpired: 0,
     fixRequestsEscalated: 0,
     lessonChangesExpired: 0,
@@ -143,6 +146,7 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
   const st = await runSettlementJobs(db);
   result.settlementsCreated = st.created;
   result.settlementsPayable = st.madePayable;
+  result.referralRewardsPayable = st.referralRewardsPayable;
   result.lessonRequestsExpired = await expireLessonRequests(db);
   try {
     result.fixRequestsEscalated = await escalateOverdueFixRequests(db);
