@@ -47,7 +47,7 @@ export async function submitPage(el, { params }) {
           <div class="pn" id="srcPanel"><h3><i>1</i>${video ? "영상" : "파일"}</h3>
             ${video ? html`<div class="tabs" id="src"><button type="button" class="on" data-src="file">파일 올리기</button><button type="button" data-src="youtube">유튜브 링크</button></div>` : ""}
             <div id="srcFile">
-              <label class="drop" id="drop"><input type="file" id="file"><b>파일 고르기</b><br><small class="note">${video ? "영상은 90분 · 3GB까지 올릴 수 있어요." : "올릴 수 있는 형식과 크기는 서버 설정을 따라요. 맞지 않으면 바로 알려 드려요."}</small></label>
+              <label class="drop" id="drop"><input type="file" id="file" accept="${video ? "video/*" : "audio/*,.m4a,.mp3,.wav"}"><b>파일 고르기</b><br><small class="note">${video ? "영상은 90분 · 3GB까지 올릴 수 있어요." : "mp3 · m4a · wav 녹음 파일을 90분까지 올릴 수 있어요."}</small></label>
               <div id="picked"></div>
               ${video ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="blur" style="margin-top:3px"><span><b>얼굴 모자이크</b><br><small class="note">영상 속 얼굴을 자동으로 가려요. 올린 뒤 처리에 영상 길이만큼 시간이 걸릴 수 있고, 끝나면 미리보기로 확인하고 제출해요. 옆얼굴이나 가려진 얼굴은 놓칠 수 있어요. 성악 · 관악처럼 입 모양을 봐야 하는 레슨은 끄는 것을 권해요.</small></span></label>` : ""}
             </div>
@@ -214,7 +214,12 @@ export async function submitPage(el, { params }) {
         }
         body = { mediaId: media.id };
       }
-      const scoreMediaId = score ? await uploadOne(score, () => {}, msg) : null;
+      // 악보에서 실패하면 어느 파일이 문제인지 알려 준다(QA L-17)
+      const scoreMediaId = score
+        ? await uploadOne(score, () => {}, msg).catch((e) => {
+            throw new Error(`악보 파일(${score.name}): ${e?.message ?? "올리지 못했어요."}`);
+          })
+        : null;
       await api.submit(params.id, { ...body, ...(scoreMediaId ? { scoreMediaId } : {}), ...(note ? { note } : {}) });
       toast(beforePay ? "올렸어요. 금액을 확인하고 결제해 주세요." : "제출했어요. 선생님이 확인하면 알림이 가요.");
       go(`/orders/${params.id}`);

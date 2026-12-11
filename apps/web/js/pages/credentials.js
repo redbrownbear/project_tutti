@@ -92,14 +92,16 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
           { key: "file", label: "파일", type: "file", accept: "image/*,application/pdf" },
         ],
         ok: "올리기",
+        // 올리다 실패해도 창을 닫지 않는다 — 적은 내용이 남고 이유가 창 안에 보인다(QA L-17)
+        validate: async (v) => {
+          if (!v.file?.[0]) return "파일을 골라 주세요.";
+          const fileId = await uploadOne(v.file[0], undefined, undefined, "verification");
+          await api.addExpertDocument({ kind: v.kind, title: v.title, fileId });
+          return null;
+        },
       });
       if (!v) return;
-      if (!v.file?.[0]) return toast("파일을 골라 주세요.");
-      return busy(t, async () => {
-        const fileId = await uploadOne(v.file[0], undefined, undefined, "verification");
-        await api.addExpertDocument({ kind: v.kind, title: v.title, fileId });
-        done("서류를 올렸어요. 운영팀이 확인하면 알려 드려요");
-      });
+      return done("서류를 올렸어요. 운영팀이 확인하면 알려 드려요");
     }
     if (t.dataset.delDoc) return busy(t, async () => (await api.deleteExpertDocument(t.dataset.delDoc), done("지웠어요")));
     if (t.dataset.act === "media") {

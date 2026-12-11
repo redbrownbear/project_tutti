@@ -49,10 +49,28 @@ function mediaDuration(file) {
       URL.revokeObjectURL(url);
       resolve(v);
     };
+    let settled = false;
+    const finish = (v) => {
+      if (settled) return;
+      settled = true;
+      done(v);
+    };
     m.preload = "metadata";
-    m.onloadedmetadata = () => done(Number.isFinite(m.duration) ? Math.round(m.duration * 1000) : null);
-    m.onerror = () => done(null);
-    setTimeout(() => done(null), 5000);
+    m.onloadedmetadata = () => {
+      if (Number.isFinite(m.duration)) return finish(Math.round(m.duration * 1000));
+      // 화면 녹화 webm 등은 길이가 Infinity로 나온다 — 끝으로 넘기면 브라우저가 실제 길이를 계산한다(QA M-13)
+      m.ondurationchange = () => {
+        if (Number.isFinite(m.duration) && m.duration > 0) finish(Math.round(m.duration * 1000));
+      };
+      m.ontimeupdate = m.ondurationchange;
+      try {
+        m.currentTime = 1e7;
+      } catch {
+        finish(null);
+      }
+    };
+    m.onerror = () => finish(null);
+    setTimeout(() => finish(null), 15000);
     m.src = url;
   });
 }

@@ -316,11 +316,13 @@ export async function orderPage(el, { params }) {
         reload();
       },
       answer: async () => {
-        const v = await confirmDialog({ title: "추가 질문에 답하기", body: esc(o.question?.question ?? ""), fields: [{ key: "a", label: "답변", type: "textarea", required: true }, { key: "img", label: "필기 이미지(선택)", type: "file", accept: "image/*" }], ok: "답 보내기" });
+        const v = await confirmDialog({ title: "추가 질문에 답하기", body: esc(o.question?.question ?? ""), fields: [{ key: "a", label: "답변", type: "textarea", required: true }, { key: "img", label: "필기 이미지(선택)", type: "file", accept: "image/jpeg,image/png,image/webp" }], ok: "답 보내기", validate: async (v) => {
+          const f = v.img?.[0];
+          const fileId = f ? await uploadOne(f, undefined, undefined, "feedback_page") : undefined;
+          await api.answerFollowUp(o.id, v.a.trim(), fileId);
+          return null;
+        } });
         if (!v) return;
-        const f = v.img?.[0];
-        const fileId = f ? await uploadOne(f, undefined, undefined, "feedback_page") : undefined;
-        await api.answerFollowUp(o.id, v.a.trim(), fileId);
         toast("답변을 보냈어요");
         reload();
       },
