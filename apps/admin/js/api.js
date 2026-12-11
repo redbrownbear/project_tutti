@@ -38,6 +38,12 @@ export const api = {
   user: (id) => client.get(`/admin/users/${id}`),
   suspendUser: (id, reason) => client.post(`/admin/users/${id}/suspend`, { reason }),
   activateUser: (id, reason) => client.post(`/admin/users/${id}/activate`, reason ? { reason } : {}),
+  // 관리자 계정 — 회사 Google 계정만. 이메일로 추가하면 이미 가입한 회원은 바로, 아니면 처음 들어올 때 지정된다
+  admins: () => client.get("/admin/admins"),
+  addAdmin: (email) => client.post("/admin/admins", { email }),
+  cancelAdminInvite: (email) => client.delete(`/admin/admins/invites/${encodeURIComponent(email)}`),
+  grantAdmin: (id) => client.post(`/admin/users/${id}/admin`, {}),
+  revokeAdmin: (id, reason) => client.post(`/admin/users/${id}/admin/revoke`, reason ? { reason } : {}),
 
   // 거래
   dashboard: () => client.get("/admin/dashboard"),

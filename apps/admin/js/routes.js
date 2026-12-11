@@ -20,7 +20,7 @@ export const MENU = [
   {
     group: "회원",
     items: [
-      { path: "/users", label: "회원", title: "회원", ready: true, desc: "수강생 · 선생님 검색과 이용 정지", page: usersPage },
+      { path: "/users", label: "회원", title: "회원", ready: true, desc: "수강생 · 선생님 검색, 이용 정지, 관리자 지정", page: usersPage },
       { path: "/experts", label: "선생님 심사", ready: true, title: "선생님 심사", desc: "프로필을 보고 승인하거나 반려해요", page: expertsPage },
       { path: "/videos", label: "경력 서류 · 영상", title: "경력 서류 · 소개 영상", ready: true, desc: "서류를 확인하면 '경력 확인됨', 영상은 승인해야 프로필에 보여요", page: credentialsPage },
     ],
