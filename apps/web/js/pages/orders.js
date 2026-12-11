@@ -109,15 +109,15 @@ export async function orderPage(el, { params }) {
             subs.length
               ? html`<div>${subs.map(
                   (s) => html`<a class="up" href="/submissions/${s.id}" style="text-decoration:none"><div class="gr"><b>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</b>
-                    <small>${s.youtube ? "유튜브 링크" : bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small></div><span class="chev"></span></a>`,
+                    <small>${s.youtube ? "유튜브 링크" : bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small>${s.note ? html`<small style="white-space:pre-line">남긴 말: ${s.note}</small>` : ""}</div><span class="chev"></span></a>`,
                 )}</div>`
               : html`<p class="sub">${o.myRole === "expert" && !o.reviewStartedAt && ["submitted", "revision_requested"].includes(o.status) ? "수락하면 수강생이 올린 영상 · 악보를 볼 수 있어요." : o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "자료를 먼저 올리면 금액이 정해지고 결제할 수 있어요." : "올린 자료가 없어요."}</p>`
           }</div>`}
           ${fixPanel(o)}
           ${repeatPanel(o, repeat)}
           ${followUp(o)}
-          <div class="pn"><h3>상태 기록</h3><div class="tl">${[...(o.history ?? [])].reverse().map(
-            (h) => html`<div><b>${ORDER_STATUS[h.to]?.[role === "expert" ? 1 : 0] ?? h.to}</b><small>${dateText(h.at, true)}${h.byMe ? " · 내가 함" : ""}${h.reason ? ` · ${h.reason}` : ""}</small></div>`,
+          <div class="pn"><h3>상태 기록</h3><div class="tl">${timeline(o, role).map(
+            (h) => html`<div><b>${h.label}</b><small>${dateText(h.at, true)}${h.byMe ? " · 내가 함" : ""}${h.reason ? ` · ${h.reason}` : ""}</small></div>`,
           )}</div></div>
         </div><aside class="stick"><div class="pn">
           <dl class="kv"><dt>주문번호</dt><dd style="font-size:12px">${o.id.slice(0, 8)}</dd>${o.discountKrw ? html`<dt>정가</dt><dd>${won(o.service?.priceKrw ?? o.amountKrw + o.discountKrw)}</dd><dt>같은 곡 할인</dt><dd>−${won(o.discountKrw)}</dd>` : ""}${o.service?.length?.extraKrw ? html`<dt>기본 (${o.service.length.includedMin}분까지)</dt><dd>${won(o.service.priceKrw)}</dd><dt>길이 추가 ${o.service.length.extraMin}분</dt><dd>+${won(o.service.length.extraKrw)}</dd>` : ""}${o.service?.length ? html`<dt>올린 길이</dt><dd>${Math.floor(o.service.length.durationSec / 60)}분 ${o.service.length.durationSec % 60}초</dd>` : ""}<dt>결제 금액</dt><dd>${won(o.amountKrw)}</dd>${o.dueAt ? html`<dt>${o.status === "submitted" ? "수락 기한" : "완료 마감"}</dt><dd>${dateText(o.dueAt, true)}</dd>` : ""}${o.paidAt ? html`<dt>결제</dt><dd>${dateText(o.paidAt, true)}</dd>` : ""}</dl>
@@ -368,6 +368,29 @@ export async function orderPage(el, { params }) {
   };
   // 버튼이 오른쪽(#acts) · 보완 요청 · 시간 변경(#chg) 패널에 흩어져 있어서 .cols 하나로 받는다
   el.querySelector(".cols")?.addEventListener("click", onAct);
+}
+
+/**
+ * 상태 기록: 주문 상태 + 마감 연장 · 레슨 시간 변경(QA L-5). 결제 직후 거쳐 가는 내부 상태(결제 완료 → 자료 올리기 전)는
+ * 바로 다음 단계로 넘어갔으면 숨긴다(QA L-6). 최신이 위.
+ */
+function timeline(o, role) {
+  const hist = [...(o.history ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const rows = hist
+    .filter((h, i) => {
+      const next = hist[i + 1];
+      return !(next && ["paid", "waiting_submission"].includes(h.to) && Date.parse(next.at) - Date.parse(h.at) < 60_000);
+    })
+    .map((h) => ({ at: h.at, label: ORDER_STATUS[h.to]?.[role === "expert" ? 1 : 0] ?? h.to, byMe: h.byMe, reason: h.reason }));
+  if (o.deadlineExtendedAt) rows.push({ at: o.deadlineExtendedAt, label: `마감 연장${o.deadlineExtensionCount > 1 ? ` (${o.deadlineExtensionCount}번)` : ""}` });
+  const RES = { accepted: "받아들임", declined: "거절", replaced: "새 요청으로 바뀜", expired: "답 기한 지남", cancelled: "취소됨" };
+  for (const r of o.lesson?.changeRequests ?? []) {
+    const who = r.requestedBy === "expert" ? "선생님" : "수강생";
+    const what = r.requestedBy === "expert" ? "시간 변경 제안" : "시간 변경 부탁";
+    rows.push({ at: r.createdAt, label: `${who} ${what}`, reason: r.proposedStartsAt ? `${kstText(r.proposedStartsAt)}로` : "" });
+    if (r.respondedAt && RES[r.status]) rows.push({ at: r.respondedAt, label: `${what} ${RES[r.status]}` });
+  }
+  return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
 function actions(o, subs) {
