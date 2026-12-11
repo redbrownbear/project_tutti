@@ -94,6 +94,8 @@ describe('0001_init schema', () => {
       // 2026-12-10 결정(웹 v4): 홈 큐레이션 기준(0025)
       // 2026-12-11 사용자 결정: 코멘트 기본가에 4분 포함, 넘으면 선생님이 정한 1분당 금액(0049)
       { key: 'crit_included_minutes', value: 4 },
+      // 2026-12-12 QA H-2: 코멘트 가격 1천 원 단위 · 상품 가격 1천~500만 원(0056, 임시값 — 확정 필요)
+      { key: 'crit_price_unit_krw', value: 1000 },
       { key: 'curation_loved_min_reviews', value: 100 },
       { key: 'curation_new_expert', value: { maxDays: 90, maxComments: 40 } },
       // 2026-12-11 사용자 결정: 무응답 3번 경고 · 5번 휴면(0048)
@@ -133,12 +135,23 @@ describe('0001_init schema', () => {
       // 웹 v4 #21: 같은 곡 다시 신청 10%, 선생님 기본 꺼짐(0032)
       { key: 'repeat_discount_default_on', value: false },
       { key: 'repeat_request_discount_pct', value: 10 },
+      { key: 'service_price_range', value: { min: 1000, max: 5000000 } },
       { key: 'settlement_payout_day', value: 10 },
       // 2026-12-10 회의 결정: 출시 전 선생님 사전 등록 받는 중(0047)
       { key: 'teacher_preregistration_open', value: true },
       {
         key: 'upload_limits',
-        value: { video: { maxBytes: 3221225472, mimeTypes: ['video/mp4', 'video/quicktime', 'video/webm'], extensions: ['mp4', 'mov', 'webm'] } },
+        value: {
+          video: { maxBytes: 3221225472, mimeTypes: ['video/mp4', 'video/quicktime', 'video/webm'], extensions: ['mp4', 'mov', 'webm'] },
+          // 2026-12-12 QA C-1: 이미지 · PDF · 녹음(0055, 임시 상한)
+          image: { maxBytes: 20971520, mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'], extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'] },
+          document: { maxBytes: 31457280, mimeTypes: ['application/pdf'], extensions: ['pdf'] },
+          audio: {
+            maxBytes: 1073741824,
+            mimeTypes: ['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/webm', 'audio/ogg'],
+            extensions: ['mp3', 'm4a', 'aac', 'wav', 'webm', 'ogg'],
+          },
+        },
       },
       // 2026-12-11 사용자 요청: 올린 제출 영상 720p로 자동 압축(0051)
       { key: 'video_compress_max_short_px', value: 720 },
