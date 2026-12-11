@@ -110,9 +110,10 @@ whenReady().then(drawHeader);
 drawHeader();
 // 카카오 · 네이버 로그인에서 돌아왔으면 먼저 마무리한다(로그인이 필요한 화면 확인이 그 뒤에 돌게)
 const { error: loginError, joined, loggedIn } = await finishSocialLogin();
-// 방금 로그인했고 첫 화면으로 가는 길이면, 선생님은 선생님 화면부터(새로 가입한 사람은 아직 선생님이 아니라 그대로)
-if (loggedIn && location.pathname === "/") {
-  await whenUserLoaded();
+// 첫 화면으로 들어오면(방금 로그인했거나 로그인된 채로 사이트를 열었을 때) 승인된 선생님은 선생님 화면부터
+// (2026-12-11 사용자 요청: 선생님이 됐으면 로그인 때 바로 선생님으로. 새로 가입한 사람은 아직 선생님이 아니라 그대로)
+if (location.pathname === "/" && !location.search) {
+  await (loggedIn ? whenUserLoaded() : whenReady());
   const to = landingAfterLogin("/");
   if (to !== "/") history.replaceState(null, "", to);
 }

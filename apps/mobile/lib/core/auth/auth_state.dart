@@ -59,7 +59,10 @@ class AuthState extends ChangeNotifier {
       if (u == null) {
         setSession(null, null);
       } else {
+        final first = !ready;
         await refresh();
+        // 로그인된 채로 앱을 열면 승인된 선생님은 선생님 화면부터(2026-12-11 사용자 요청)
+        if (first) landAfterLogin();
       }
       _markReady();
     });

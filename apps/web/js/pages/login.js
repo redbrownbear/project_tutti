@@ -72,7 +72,7 @@ export async function testLoginPage(el, ctx) {
     const who = session.me?.displayName || session.me?.email || session.user.email || "다른 계정";
     el.querySelector(".test-login").outerHTML = String(html`<p>지금 <b>${who}</b>(으)로 로그인돼 있어요.</p>
       <button type="button" class="b dk w" style="margin-top:18px" data-out>로그아웃하고 테스트 계정으로 로그인</button>
-      <a class="b w" style="margin-top:10px" href="${next}">이 계정으로 계속</a>`);
+      <a class="b w" style="margin-top:10px" href="${landingAfterLogin(next)}">이 계정으로 계속</a>`);
     el.querySelector("[data-out]").addEventListener("click", (e) =>
       busy(e.currentTarget, async () => {
         await logout();
@@ -91,9 +91,11 @@ export async function testLoginPage(el, ctx) {
       } catch {
         throw new Error("아이디 또는 비밀번호가 맞지 않아요.");
       }
+      // 방금 들어온 계정의 정보 · 선생님 프로필까지 받은 뒤에 갈 곳을 정한다(앞 계정이 남아 있을 수 있어 이메일로 확인)
+      const email = String(fd.get("email")).trim().toLowerCase();
       await new Promise((resolve) => {
-        if (session.user) return resolve();
-        const off = onSession((s) => s.user && (off(), resolve()));
+        if (session.user?.email?.toLowerCase() === email && session.me) return resolve();
+        const off = onSession((s) => s.user?.email?.toLowerCase() === email && s.me && (off(), resolve()));
       });
       go(landingAfterLogin(next));
     }).then(() => {});
