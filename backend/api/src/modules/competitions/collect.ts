@@ -96,7 +96,7 @@ export async function collectCompetitions(
         await mark('unchanged', null);
         continue;
       }
-      const cand = pickCandidate(findDates(text), today);
+      const cand = pickCandidate(findDates(text), today, src.name);
       if (cand) {
         const inserted = await db.query(
           `insert into schedule_candidates (source_id, title, starts_on, ends_on, apply_ends_on, url, snippet)

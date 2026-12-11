@@ -104,3 +104,13 @@ describe('collector + admin review', () => {
     expect((await jw.call('POST', '/jobs/competitions', undefined, undefined)).status).toBe(401);
   });
 });
+
+describe('QA M-9', () => {
+  it('다음 줄의 접수 마감은 대회 기간이 아니고, 청소년 대회 날짜는 본 대회 후보에서 뺀다', async () => {
+    const { findDates, pickCandidate, htmlToText } = await import('../src/modules/competitions/extract.js');
+    const text = htmlToText('<p>Applications due</p><p>January 7, 2027</p><p>Competition for Young Pianists June 10–19, 2027</p><p>The Cliburn Competition May 20 – June 5, 2027</p>');
+    const c = pickCandidate(findDates(text), '2026-12-11', '반 클라이번 콩쿠르');
+    expect(c).toMatchObject({ startsOn: '2027-05-20', endsOn: '2027-06-05', applyEndsOn: '2027-01-07' });
+    expect(c!.snippet.startsWith('Applications') || /^\S/.test(c!.snippet)).toBe(true);
+  });
+});

@@ -3,7 +3,7 @@
  * 형식이 제각각이라 완벽하지 않다. 그래서 바로 올리지 않고 관리자가 확인한다.
  */
 
-export type FoundDate = { start: string; end: string | null; context: string; apply: boolean };
+export type FoundDate = { start: string; end: string | null; context: string; apply: boolean; youth?: boolean };
 export type Candidate = { startsOn: string; endsOn: string | null; applyEndsOn: string | null; snippet: string };
 
 const MONTHS: Record<string, number> = {
@@ -14,7 +14,9 @@ const MONTHS: Record<string, number> = {
 const MON = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const DASH = '\\s*(?:-|–|—|~|to|until|부터|～)\\s*';
 // 접수 · 마감 · 신청: 이 말이 날짜 가까이에 있으면 접수 기간으로 본다
-const APPLY = /(접수|마감|신청|원서|application|apply|deadline|registration|entries|submission)/i;
+const APPLY = /(접수|마감|신청|원서|모집|application|apply|deadline|registration|entries|submission|due\b)/i;
+// 청소년 · 주니어 대회 글: 본 대회 페이지에 같이 실려 있으면 섞이지 않게 뺀다(QA M-9)
+const YOUTH = /(for young|young (?:pianists|artists|musicians|violinists)|junior|youth|청소년|주니어|학생부)/i;
 
 /** HTML → 읽을 수 있는 글(스크립트 · 스타일 제거, 태그는 줄바꿈). */
 export function htmlToText(html: string): string {
@@ -33,6 +35,15 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
+/** 단어 중간에서 자르지 않는다(QA M-9: '읽은 글'이 단어 중간에서 잘리던 것) */
+function wordSlice(text: string, from: number, to: number): string {
+  let a = from;
+  let b = Math.min(text.length, to);
+  if (a > 0 && /\S/.test(text[a - 1]!)) while (a < b && /\S/.test(text[a]!)) a++;
+  if (b < text.length && /\S/.test(text[b]!)) while (b > a && /\S/.test(text[b - 1]!)) b--;
+  return text.slice(a, b).replace(/\s+/g, ' ').trim();
+}
+
 function iso(y: number, m: number, d: number): string | null {
   if (m < 1 || m > 12 || d < 1 || d > 31 || y < 2000 || y > 2100) return null;
   const dt = new Date(Date.UTC(y, m - 1, d));
@@ -46,10 +57,17 @@ export function findDates(text: string): FoundDate[] {
   const push = (idx: number, len: number, start: string | null, end: string | null) => {
     if (!start) return;
     if (end && end < start) end = null;
-    const ctx = text.slice(Math.max(0, idx - 80), idx + len + 40).replace(/\s+/g, ' ').trim();
-    // 접수 여부는 날짜 바로 앞(같은 줄)을 본다
-    const before = text.slice(Math.max(0, idx - 40), idx).split('\n').pop() ?? '';
-    out.push({ start, end, context: ctx, apply: APPLY.test(before) });
+    const ctx = wordSlice(text, Math.max(0, idx - 80), idx + len + 40);
+    // 접수 여부는 날짜 바로 앞을 본다. 'Applications due' 다음 줄에 날짜가 오는 경우도 있어 앞 줄까지(QA M-9)
+    const lines = text.slice(Math.max(0, idx - 60), idx).split('\n');
+    const cur = lines.pop() ?? '';
+    const before = cur.trim() ? cur : `${lines.pop() ?? ''} ${cur}`;
+    // 청소년 대회 글인지는 날짜가 있는 줄(과 바로 앞 줄 제목)만 본다
+    const lineStart = text.lastIndexOf('\n', idx - 1) + 1;
+    const prevStart = lineStart > 0 ? text.lastIndexOf('\n', lineStart - 2) + 1 : 0;
+    const lineEnd = text.indexOf('\n', idx);
+    const near = text.slice(cur.trim() ? lineStart : prevStart, lineEnd < 0 ? undefined : lineEnd);
+    out.push({ start, end, context: ctx, apply: APPLY.test(before), youth: YOUTH.test(near) });
   };
   const used: [number, number][] = [];
   const free = (i: number, l: number) => !used.some(([a, b]) => i < b && i + l > a);
@@ -109,9 +127,12 @@ export function findDates(text: string): FoundDate[] {
  * 날짜들 → 후보 하나. 오늘 이후 3년 안의 날짜만 본다.
  * 대회 기간 = 접수가 아닌 가장 이른 날짜(기간이면 그 끝까지), 접수 마감 = 대회 시작 전 접수 날짜 중 가장 늦은 것.
  */
-export function pickCandidate(dates: FoundDate[], today: string): Candidate | null {
+export function pickCandidate(dates: FoundDate[], today: string, sourceName = ''): Candidate | null {
   const limit = `${Number(today.slice(0, 4)) + 3}${today.slice(4)}`;
-  const future = dates.filter((d) => (d.end ?? d.start) >= today && d.start <= limit);
+  const youthSource = YOUTH.test(sourceName);
+  const future = dates.filter(
+    (d) => (d.end ?? d.start) >= today && d.start <= limit && (youthSource || !d.youth),
+  );
   const events = future.filter((d) => !d.apply).sort((a, b) => a.start.localeCompare(b.start));
   const first = events[0];
   if (!first) return null;
@@ -131,6 +152,6 @@ export function pickCandidate(dates: FoundDate[], today: string): Candidate | nu
     startsOn: first.start,
     endsOn: end,
     applyEndsOn: applies.at(-1) ?? null,
-    snippet: first.context.slice(0, 300),
+    snippet: first.context.length > 300 ? first.context.slice(0, 300).replace(/\s+\S*$/, '') + '…' : first.context,
   };
 }
