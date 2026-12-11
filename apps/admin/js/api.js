@@ -55,6 +55,8 @@ export const api = {
   payments: (query = {}) => client.get("/admin/payments", { query }),
   settlements: (status) => client.get("/admin/settlements", { query: status ? { status } : {} }),
   markSettlementPaid: (id, note) => client.post(`/admin/settlements/${id}/mark-paid`, note ? { note } : {}),
+  referralRewards: (status) => client.get("/admin/referral-rewards", { query: status ? { status } : {} }),
+  markReferralRewardPaid: (id, note) => client.post(`/admin/referral-rewards/${id}/mark-paid`, note ? { note } : {}),
   payouts: (status) => client.get("/admin/payouts", { query: status ? { status } : {} }),
   createPayouts: (body) => client.post("/admin/payouts", body),
   syncPayout: (id) => client.post(`/admin/payouts/${id}/sync`, {}),

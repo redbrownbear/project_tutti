@@ -15,6 +15,9 @@ const OBJ = {
 const LIST = new Set(["optionsKrw"]);
 // 켬 · 끔 값
 const BOOL = new Set(["lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "repeat_discount_default_on"]);
+// 날짜 · 시각 값(한국 시간으로 넣고 보여 준다, 서버에는 +09:00이 붙은 ISO로)
+const TIME = new Set(["referral_event_starts_at", "referral_event_ends_at"]);
+const kstInput = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 16) : "");
 
 function valueText(key, v) {
   if (v == null) return html`<span class="cnt">${key === "lesson_recording_enabled" ? "정하지 않음(켬)" : "정하지 않음"}</span>`;
@@ -23,6 +26,7 @@ function valueText(key, v) {
   if (key === "curation_new_expert") return `승인 후 ${v.maxDays}일 안 또는 누적 코멘트 ${v.maxComments}건 미만`;
   if (key === "hobby_comment_price") return `기본의 ${Math.round(v.ratio * 100)}% · ${won(v.roundKrw)} 단위 반올림 · 최저 ${won(v.minKrw)} · 선택지 ${v.optionsKrw.map(won).join(", ")}`;
   if (key === "order_deadline_extension") return `${v.maxCount}번 · ${v.hours}시간씩`;
+  if (TIME.has(key)) return `${dateText(v, true)} (한국 시간)`;
   if (typeof v === "boolean") return v ? "켬" : "끔";
   return typeof v === "object" ? JSON.stringify(v) : String(v);
 }
@@ -55,7 +59,10 @@ export async function policiesPage(el) {
     if (!s) return;
     const parts = OBJ[s.key];
     const bool = BOOL.has(s.key);
-    const fields = bool
+    const time = TIME.has(s.key);
+    const fields = time
+      ? [{ key: "v", label: `${s.label} · 한국 시간`, type: "datetime-local", value: kstInput(s.value) }]
+      : bool
       ? [{ key: "v", label: s.label, type: "select", value: s.value == null ? "" : String(s.value), options: [["", "정하지 않음"], ["true", "켬"], ["false", "끔"]] }]
       : parts
         ? parts.map(([k, label]) => (LIST.has(k) ? { key: k, label, value: (s.value?.[k] ?? []).join(", ") } : { key: k, label, type: "number", value: s.value?.[k] ?? "" }))
@@ -63,6 +70,7 @@ export async function policiesPage(el) {
     // 창 안에서 값을 확인하고 저장한다(틀려도 적은 값이 남는다)
     const toValue = (v) => {
       if (bool) return { value: v.v === "" ? null : v.v === "true" };
+      if (time) return v.v ? { value: `${v.v.length === 16 ? `${v.v}:00` : v.v}+09:00` } : { value: null };
       const x = { ...v };
       for (const k of Object.keys(x)) {
         if (!LIST.has(k)) continue;
@@ -79,7 +87,7 @@ export async function policiesPage(el) {
     let saved = false;
     const v = await confirmDialog({
       title: s.label,
-      body: bool ? "켬 · 끔 · 정하지 않음 중에서 골라요." : "칸을 모두 비우고 저장하면 '정하지 않음'으로 돌아가요.",
+      body: bool ? "켬 · 끔 · 정하지 않음 중에서 골라요." : time ? "추천 이벤트는 시작 · 끝이 모두 있어야 켜져요. 비우고 저장하면 '정하지 않음'(이벤트 꺼짐)으로 돌아가요." : "칸을 모두 비우고 저장하면 '정하지 않음'으로 돌아가요.",
       fields,
       ok: "저장",
       validate: async (raw) => {

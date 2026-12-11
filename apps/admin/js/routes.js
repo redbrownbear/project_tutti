@@ -10,6 +10,7 @@ import { paymentsPage } from "./pages/payments.js";
 import { policiesPage } from "./pages/policies.js";
 import { settlementsPage } from "./pages/settlements.js";
 import { readyPage } from "./pages/ready.js";
+import { referralsPage } from "./pages/referrals.js";
 import { inquiriesPage, reportsPage } from "./pages/support.js";
 import { usersPage } from "./pages/users.js";
 import { api } from "./api.js";
@@ -33,6 +34,7 @@ export const MENU = [
       { path: "/lessons", label: "레슨 예약", title: "레슨 예약", ready: true, desc: "다가오는 레슨 · 시간 변경 요청 · 취소 사유(KST)", page: lessonsPage },
       { path: "/payments", label: "결제 · 환불", title: "결제 · 환불", ready: true, desc: "결제 내역과 결제 취소가 안 된 환불 다시 시도", page: paymentsPage },
       { path: "/settlements", label: "정산", title: "정산", ready: true, desc: "지급일이 된 정산을 토스페이먼츠 지급대행으로 선생님 계좌에 보내요", page: settlementsPage },
+      { path: "/referrals", label: "추천 보상", title: "추천 보상", ready: true, desc: "선생님을 추천한 분에게 주는 보상 — 직접 보낸 뒤 지급 완료로 기록해요", page: referralsPage },
     ],
   },
   {

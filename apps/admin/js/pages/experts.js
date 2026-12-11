@@ -58,7 +58,8 @@ function openPanel(x, redraw) {
   p.innerHTML = String(html`<div class="ph"><div><small>선생님 심사 · ${NAME[x.status] ?? x.status}</small><h2>${x.displayName || "(이름 없음)"}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
     <div class="pb">
       <div class="sec"><h4>프로필</h4><dl class="kv"><dt>이메일</dt><dd>${x.email ?? "-"}</dd><dt>직함</dt><dd>${x.headline || "-"}</dd>
-        <dt>분야</dt><dd>${x.categories?.map((c) => c.name).join(", ") || "-"}</dd><dt>신청 · 수정</dt><dd>${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}</dd><dt>무응답 환불</dt><dd>${x.noResponseCount ? `${x.noResponseCount}건(수락 · 완료 기한 초과)` : "없음"}</dd></dl></div>
+        <dt>분야</dt><dd>${x.categories?.map((c) => c.name).join(", ") || "-"}</dd><dt>신청 · 수정</dt><dd>${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}</dd><dt>무응답 환불</dt><dd>${x.noResponseCount ? `${x.noResponseCount}건(수락 · 완료 기한 초과)` : "없음"}</dd>
+        <dt>추천한 분</dt><dd>${x.referrer ? `${x.referrer.displayName || "(이름 없음)"}${x.referrer.email ? ` · ${x.referrer.email}` : ""}` : "-"}</dd></dl></div>
       <div class="sec"><h4>소개</h4><dl class="kv"><dt>선생님 한마디</dt><dd>${x.bio || "-"}</dd></dl></div>
       ${profileFields(x.profileFields)}
       ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="note">${x.reviewNote}</div></div>` : ""}
