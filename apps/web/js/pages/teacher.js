@@ -203,7 +203,7 @@ function renderGuide(box, t, services) {
         typeof p.order_followup_days === "number" ? ["추가 질문", `코멘트 도착 후 ${p.order_followup_days}일 안에 한 번`] : null,
         typeof p.order_auto_confirm_days === "number" ? ["확정", `도착 후 ${p.order_auto_confirm_days}일이 지나면 자동 확정`] : null,
       ],
-      cta: html`<a class="b dk" href="/request/${crit[0]?.id}?t=${t.id}">코멘트 신청하기</a>`,
+      cta: html`<a class="b dk" data-crit href="/request/${crit[0]?.id}?t=${t.id}">코멘트 신청하기</a>`,
     },
     online.length && {
       key: "online",

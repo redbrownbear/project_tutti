@@ -398,7 +398,9 @@ export async function proProfilePage(el) {
   el.querySelector("#save").addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
       const v = (id) => el.querySelector(id).value.trim();
-      await api.updateExpertProfile({ ...(v("#dn") ? { displayName: v("#dn") } : {}), headline: v("#hl"), bio: v("#bio") });
+      // 이름을 비우면 저장되지 않으니 성공처럼 보이지 않게 막는다(QA M-3)
+      if (!v("#dn")) return toast("활동 이름을 입력해 주세요.");
+      await api.updateExpertProfile({ displayName: v("#dn"), headline: v("#hl"), bio: v("#bio") });
       await refreshMe();
       toast("저장했어요");
     }),

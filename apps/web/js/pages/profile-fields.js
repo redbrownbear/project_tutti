@@ -71,6 +71,8 @@ export function renderProfileFields(box) {
       return { period: period.trim().slice(0, 20), content: rest.join("|").trim().slice(0, 100) };
     });
     if (stepsArr.some((s) => !s.period || !s.content)) return toast('단계는 "기간 | 하는 것"으로 적어 주세요.');
+    // 구 · 시 · 군만 적고 시 · 도를 안 고르면 저장되지 않으니 먼저 알린다(QA M-3)
+    if (!v("#sido") && v("#sigungu")) return toast("대면 지역은 시 · 도를 먼저 골라 주세요.");
     const opt = (k, val) => (val ? { [k]: val } : {});
     const body = {
       lessonGoals: checked("goal"),
