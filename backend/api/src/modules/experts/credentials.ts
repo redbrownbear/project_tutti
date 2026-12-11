@@ -129,6 +129,11 @@ export async function updateDetails(
   input: { birthYear?: number | null | undefined; gender?: 'female' | 'male' | null | undefined; professorType?: ProfessorType | null | undefined },
 ) {
   await requireOwnProfile(db, expertId);
+  // 올해(한국 시간) 이후 연도는 받지 않는다(QA H-3: 2030년이 '10대'로 공개되던 것)
+  const thisYear = new Date(Date.now() + 9 * 3600_000).getUTCFullYear();
+  if (typeof input.birthYear === 'number' && input.birthYear > thisYear) {
+    throw new ApiError(400, 'validation', '태어난 해를 확인해 주세요.');
+  }
   await db.query(
     `update expert_profiles set
         birth_year = case when $2::boolean then $3::int else birth_year end,

@@ -90,3 +90,11 @@ describe('선생님 경력 · 인증 서류 · 소개 영상 · 학교 · 검색
     expect(pub.schools.map((s: any) => s.relation)).toEqual(['alumni', 'teaching']);
   });
 });
+
+describe('QA H-3', () => {
+  it('미래 출생연도는 막는다', async () => {
+    const w = await makeWorld();
+    const res = await w.call('PATCH', '/experts/profile/details', 'w-expert', { birthYear: new Date().getFullYear() + 2 });
+    expect(res.status).toBe(400);
+  });
+});
