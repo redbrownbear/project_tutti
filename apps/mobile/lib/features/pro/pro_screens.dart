@@ -53,7 +53,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
               Headline(name.isEmpty ? '선생님,\n받은 요청을 확인해 보세요' : '$name 선생님,\n받은 요청을 확인해 보세요'),
               const SizedBox(height: 16),
               Row(children: [
-                _kpi('새 요청', n('submitted')),
+                _kpi('수락 대기', n('submitted')),
                 _kpi('작성 중', n('in_review')),
                 _kpi('전달 완료', n('feedback_completed') + n('completed')),
               ]),

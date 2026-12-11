@@ -63,7 +63,7 @@ class _OrderScreenState extends State<OrderScreen> {
           OrderStatusBadge(o['status'] as String?, role: role),
           const Spacer(),
           if (role == 'expert' && ['submitted', 'in_review'].contains(o['status']) && dDay(o['dueAt']) != null)
-            Text('마감 ${dDay(o['dueAt'])} · ${dateText(o['dueAt'], withTime: true)}', style: const TextStyle(fontSize: 12, color: Palette.danger)),
+            Text('${o['status'] == 'submitted' ? '수락 기한' : '완료 마감'} ${dDay(o['dueAt'])} · ${dateText(o['dueAt'], withTime: true)}', style: const TextStyle(fontSize: 12, color: Palette.danger)),
         ]),
         const SizedBox(height: 10),
         Headline('${s['title'] ?? '코멘트'}',
@@ -150,17 +150,19 @@ class _OrderScreenState extends State<OrderScreen> {
       text = switch (st) {
         'pending_payment' => '결제하면 신청이 접수돼요.',
         'waiting_submission' => '연주 영상과 악보를 올려 주세요. 올리기 전에는 전액 환불로 취소할 수 있어요.',
-        'submitted' => '선생님이 곧 확인해요. 작성을 시작하기 전에는 전액 환불로 취소할 수 있어요.',
+        'submitted' => '선생님 수락을 기다리고 있어요. 수락 전에는 전액 환불로 취소할 수 있고, 수락 기한이 지나면 자동으로 전액 환불돼요.',
         'in_review' => '선생님이 작성하고 있어요. 도착하면 알림으로 알려 드려요.',
         'revision_requested' => '선생님이 자료 보완을 요청했어요: “${_fixReason(o)}” 다시 올리면 이어서 봐 드려요.',
         'feedback_completed' => '코멘트가 도착했어요. 확인하고 확정해 주세요.',
         'awaiting_confirmation' => '선생님 확정을 기다리고 있어요. 확정되면 결제할 수 있어요.',
+        'refunded' when o['noResponse'] == 'accept' => '선생님이 기한 안에 수락하지 않아 전액 환불했어요. 홈에서 같은 분야의 다른 선생님을 찾아보세요.',
+        'refunded' when o['noResponse'] == 'deliver' => '선생님이 마감 안에 코멘트를 보내지 못해 전액 환불했어요. 홈에서 같은 분야의 다른 선생님을 찾아보세요.',
         _ => null,
       };
       hl = st == 'revision_requested' || st == 'feedback_completed';
     } else {
       text = switch (st) {
-        'submitted' => '새 요청이에요. 자료를 보고 작성을 시작해 주세요.',
+        'submitted' => '새 요청이에요. 자료를 보고 수락해 주세요. 수락 기한이 지나면 자동으로 취소 · 환불돼요.',
         'in_review' => '작성 중이에요. 코멘트를 하나 이상 남겨야 보낼 수 있어요.',
         'revision_requested' => '수강생이 자료를 다시 올리기를 기다리고 있어요(그동안 마감이 멈춰요).',
         'awaiting_confirmation' => '예약 요청이에요. 확정하거나 거절해 주세요.',
@@ -355,7 +357,7 @@ class _OrderScreenState extends State<OrderScreen> {
     if (role == 'expert') {
       return [
         if (st == 'submitted') ...[
-          gap(BusyButton('작성 시작', onPressed: () => _do(() => Api.startReview(id), '작성을 시작했어요. 이제 취소 · 환불은 운영팀을 거쳐요.'))),
+          gap(BusyButton('수락하기', onPressed: () => _do(() => Api.startReview(id), '수락했어요. 완료 마감 안에 코멘트를 보내 주세요.'))),
           ?viewBtn,
           gap(BusyButton('자료 보완 요청', kind: BtnKind.secondary, onPressed: () => _revision(id))),
         ],
@@ -414,7 +416,7 @@ class _OrderScreenState extends State<OrderScreen> {
         ],
       'submitted' => [
           ?viewBtn,
-          gap(BusyButton('취소하고 환불받기', kind: BtnKind.secondary, onPressed: () => _cancel(id, '취소하고 환불받기', '선생님이 작성을 시작하기 전이라 ${won(o['amountKrw'] as num?)} 전액 환불돼요.'))),
+          gap(BusyButton('취소하고 환불받기', kind: BtnKind.secondary, onPressed: () => _cancel(id, '취소하고 환불받기', '선생님이 수락하기 전이라 ${won(o['amountKrw'] as num?)} 전액 환불돼요.'))),
         ],
       'feedback_completed' => [
           ?viewBtn,
