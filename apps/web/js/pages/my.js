@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { markReprompt } from "../login-flow.js";
 import { isTeacher, logout, refreshMe, session, whenReady } from "../session.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { EXPERT_STATUS, MEDIA_TYPE, statusChip } from "../labels.js";
+import { EXPERT_STATUS, MEDIA_TYPE, statusChip, teacherName } from "../labels.js";
 import { inviteLink } from "../referral.js";
 
 const MENU = [
@@ -103,7 +103,7 @@ const BODY = {
     inviteSection(el.querySelector("#invite"));
     view(el.querySelector("#recent"), () => api.orders({ role: "buyer", limit: 3 }), ({ orders }) =>
       orders.length
-        ? html`<div class="lst">${orders.map((o) => html`<a href="/orders/${o.id}">${raw(statusChip(o.status))}<div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.expertDisplayName ?? ""} 선생님 · ${dateText(o.createdAt)} 신청</small></div><span class="chev"></span></a>`)}</div>`
+        ? html`<div class="lst">${orders.map((o) => html`<a href="/orders/${o.id}">${raw(statusChip(o.status))}<div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${teacherName(o.service?.expertDisplayName)} · ${dateText(o.createdAt)} 신청</small></div><span class="chev"></span></a>`)}</div>`
         : state.empty("아직 신청이 없어요", "", html`<a class="b" href="/">선생님 찾기</a>`),
     );
     const ex = session.expert;
@@ -168,7 +168,7 @@ const BODY = {
       (items) =>
         html`<div class="lst">${items.map((p) => {
           const [n, c] = PAY_STATUS[p.status] ?? [p.status, "m"];
-          return html`<a href="/orders/${p.orderId}"><span class="st ${c}">${n}</span><div class="gr"><b>${p.orderTitle || "코멘트"}</b><small>${p.expertDisplayName ?? ""} 선생님 · ${dateText(p.approvedAt ?? p.createdAt, true)}</small></div>
+          return html`<a href="/orders/${p.orderId}"><span class="st ${c}">${n}</span><div class="gr"><b>${p.orderTitle || "코멘트"}</b><small>${teacherName(p.expertDisplayName)} · ${dateText(p.approvedAt ?? p.createdAt, true)}</small></div>
             <span style="text-align:right">${won(p.amountKrw)}${p.canceledKrw ? html`<br><small>환불 ${won(p.canceledKrw)}</small>` : ""}</span><span class="chev"></span></a>`;
         })}</div>`,
       state.empty("결제 내역이 없어요"),

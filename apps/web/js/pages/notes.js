@@ -1,4 +1,5 @@
 // 코멘트 노트(필기 악보 판매) — 수강생: 노트 보기 · 맛보기 · 구매. 선생님: 노트 만들기 · 쪽 올리기 · 검수 요청 · 판매 멈춤.
+import { teacherName } from "../labels.js";
 import { api } from "../api.js";
 import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
@@ -37,7 +38,7 @@ export async function notePage(el, { params }) {
   const data = await view(
     el,
     () => api.note(params.id),
-    ({ note: n }) => html`<div class="wrap"><div class="pgh"><a class="back" href="/teachers/${n.expertId}">${n.expertDisplayName ?? ""} 선생님</a><div class="eyebrow">Comment Note</div>
+    ({ note: n }) => html`<div class="wrap"><div class="pgh"><a class="back" href="/teachers/${n.expertId}">${teacherName(n.expertDisplayName)}</a><div class="eyebrow">Comment Note</div>
       <h1>${n.title}</h1><p>${n.composer ? `${n.composer} · ` : ""}${n.category.name} · ${n.pageCount}쪽 · 맛보기 ${n.previewPages.length}쪽</p></div>
       <div class="cols"><div><div class="pn"><h3>소개</h3>${n.description ? html`<p style="white-space:pre-line">${n.description}</p>` : html`<p class="sub">소개가 없어요.</p>`}</div>
         <div class="pn"><h3>필기 악보</h3><div id="pages"></div></div></div>

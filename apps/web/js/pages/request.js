@@ -1,7 +1,7 @@
 // 코멘트 신청 — 상품 확인 → 주문 만들기(결제 대기) → 주문 화면에서 결제 · 자료 올리기.
 // 서버 흐름: 주문(pending_payment) → 결제 확인(paid → waiting_submission) → 자료 제출(submitted).
 import { api } from "../api.js";
-import { MEDIA_TYPE } from "../labels.js";
+import { MEDIA_TYPE, teacherName } from "../labels.js";
 import { busy, html, state, view, won } from "../shared/ui.js";
 import { go } from "../router.js";
 import { ensureAge } from "../login-flow.js";
@@ -33,7 +33,7 @@ export async function requestPage(el, { params, query }) {
       const inc = t.policies?.crit_included_minutes;
       const per = s.perMinuteKrw;
       const byLength = typeof inc === "number" && typeof per === "number" && (s.mediaType === "video" || s.mediaType === "audio");
-      return html`<div class="wrap"><div class="pgh"><a class="back" href="/teachers/${t.id}">${name} 선생님</a>
+      return html`<div class="wrap"><div class="pgh"><a class="back" href="/teachers/${t.id}">${teacherName(name)}</a>
         <div class="eyebrow">Request</div><h1>신청 내용을 확인해 주세요</h1>
         <p>실시간 수업이 아니에요. ${MEDIA_TYPE[s.mediaType] ?? "자료"}을(를) 먼저 올리고 결제하면 선생님이 보고 코멘트를 보내 드려요.</p></div>
         <div class="cols"><div>

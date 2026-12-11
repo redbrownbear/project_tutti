@@ -32,6 +32,7 @@ const TEACHER_MENU = [
 let current = "/";
 // 주문 상세 · 코멘트 보기는 수강생 · 선생님이 같이 쓰는 화면이라, 선생님 모드에서 들어왔으면 선생님 메뉴를 그대로 둔다
 let teacherCtx = false;
+let lessonPath = null;
 const SHARED = /^\/(orders|submissions)\/[^/]+$/;
 // 로그인 확인이 늦어도(네트워크 · Firebase 불러오기 실패) 3초 뒤에는 오른쪽 버튼을 보여 준다
 let headerTimedOut = false;
@@ -42,7 +43,8 @@ setTimeout(() => {
 function drawHeader() {
   const teacherMode = current.startsWith("/pro") || (teacherCtx && isTeacher() && (SHARED.test(current) || current === "/lessons"));
   const menu = teacherMode ? TEACHER_MENU : STUDENT_MENU;
-  const on = (prefixes) => prefixes.some((p) => (p === "/" ? current === "/" : p.startsWith("=") ? current === p.slice(1) : current === p || current.startsWith(`${p}/`)));
+  const cur = lessonPath && lessonPath === current ? "/lessons" : current;
+  const on = (prefixes) => prefixes.some((p) => (p === "/" ? cur === "/" : p.startsWith("=") ? cur === p.slice(1) : cur === p || cur.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
   const right = [];
   if (teacherMode) right.push(html`<a class="mswitch" href="/">수강생으로 전환</a>`);
@@ -80,7 +82,10 @@ const router = createRouter(routes, document.getElementById("app"), {
 });
 // 주문 · 코멘트 화면은 링크(알림 · 공유)로 바로 들어와도 내 역할(선생님 · 수강생)에 맞는 메뉴를 보여 준다
 window.addEventListener("lessonlink:role", (e) => {
-  teacherCtx = e.detail === "expert";
+  // detail: 'expert' | 'buyer' 또는 { role, lesson } — 레슨 주문 화면이면 '레슨' 메뉴에 불을 켠다(QA L-10)
+  const d = typeof e.detail === "object" && e.detail ? e.detail : { role: e.detail };
+  teacherCtx = d.role === "expert";
+  lessonPath = d.lesson ? location.pathname : null;
   drawHeader();
 });
 

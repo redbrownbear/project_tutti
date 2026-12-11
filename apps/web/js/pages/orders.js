@@ -4,7 +4,7 @@ import { startPayment } from "../pay-flow.js";
 import { uploadOne } from "../upload.js";
 import { cancelReasonDialog, entryDialog, KST_NOTE, kstText, pickTimeDialog, renderMaterials } from "../lesson-ui.js";
 import { go } from "../router.js";
-import { ACTIVE, DONE, LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STATUS, statusChip } from "../labels.js";
+import { ACTIVE, DONE, LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STATUS, statusChip, teacherName } from "../labels.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 
 const TABS = [
@@ -35,7 +35,7 @@ export async function renderOrderList(el, { role, tab = "all", base, kind }) {
       show.length
         ? show.map((o) => {
             const ls = o.lessonSummary;
-            const who = role === "expert" ? (ls ? (ls.buyerName ? `${ls.buyerName} 님` : "수강생") : "수강생 요청") : `${o.service?.expertDisplayName ?? "선생님"} 선생님`;
+            const who = role === "expert" ? (ls ? (ls.buyerName ? `${ls.buyerName} 님` : "수강생") : "수강생 요청") : `${teacherName(o.service?.expertDisplayName)}`;
             const when = ls ? `${kstText(ls.startsAt)} ${ls.mode === "offline" ? "대면" : "온라인"} 레슨` : `${dateText(o.createdAt)} 신청`;
             const flag = role === "expert" ? (o.fixRequestOpen ? html` <span class="chip">보완 요청 도착</span>` : o.resubmittedAfterRevision ? html` <span class="chip">보완 도착</span>` : "") : "";
             return html`<a class="ord" href="/orders/${o.id}"><span>${raw(statusChip(o.status, role, o.service?.kind))}</span>
@@ -86,7 +86,7 @@ export async function orderPage(el, { params }) {
     },
     ({ order: o, subs, repeat }) => {
       const role = o.myRole;
-      window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: role }));
+      window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role, lesson: o.service?.kind === "lesson" } }));
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : ORDER_STEPS;
       const idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
       const lesson = o.service?.kind === "lesson";
@@ -95,7 +95,7 @@ export async function orderPage(el, { params }) {
         : role === "expert" ? html`<a class="back" href="/pro/requests">받은 요청</a>` : html`<a class="back" href="/orders">내 코멘트</a>`;
       return html`<div class="wrap"><div class="pgh">${back}<div>${raw(statusChip(o.status, role, o.service?.kind))}</div>
         <h1>${o.service?.title ?? "코멘트"}</h1>
-        <p>${role === "expert" ? "수강생 요청" : `${o.service?.expertDisplayName ?? ""} 선생님`} · ${o.service?.category?.name ?? ""} · ${dateText(o.createdAt)} 신청</p></div>
+        <p>${role === "expert" ? "수강생 요청" : `${teacherName(o.service?.expertDisplayName)}`} · ${o.service?.category?.name ?? ""} · ${dateText(o.createdAt)} 신청</p></div>
         <div class="cols af"><div>
           ${o.status === "cancelled" ? html`<div class="alert gd" style="margin-bottom:16px"><b>취소된 신청이에요</b></div>` : ""}
           ${o.status === "refunded" ? html`<div class="alert gd" style="margin-bottom:16px"><b>환불된 신청이에요</b><p style="margin-top:4px">${won(o.amountKrw)}${o.refundedAt ? ` · ${dateText(o.refundedAt, true)}` : ""}. 카드사에 따라 며칠 걸릴 수 있어요.</p></div>` : ""}
@@ -155,6 +155,12 @@ export async function orderPage(el, { params }) {
         reload();
       },
       finish: async () => {
+        // 코멘트가 없으면 확인 창 전에 바로 알린다(QA L-11)
+        const last = data.subs?.[data.subs.length - 1];
+        if (last) {
+          const { comments } = await api.comments(last.id).catch(() => ({ comments: null }));
+          if (comments && !comments.length) return toast("코멘트를 하나 이상 남겨 주세요.");
+        }
         if (!(await confirmDialog({ title: "작성 완료하고 보내기", body: "수강생에게 코멘트가 도착했다고 알려요. 보낸 뒤에는 수강생이 보완을 요청했을 때만 고칠 수 있어요.", ok: "보내기" }))) return;
         await api.finishReview(o.id);
         toast("코멘트를 보냈어요");
@@ -420,7 +426,7 @@ async function renderSimilar(box, o) {
   const list = (r?.experts ?? []).filter((t) => t.id !== o.expertId).slice(0, 6);
   box.innerHTML = list.length
     ? html`<div>${list.map(
-        (t) => html`<a class="up" href="/teachers/${t.id}" style="text-decoration:none"><div class="gr"><b>${t.displayName || "이름 없음"} 선생님</b><small>${[t.teachingSchool, t.headline].filter(Boolean).join(" · ") || (t.categories ?? []).map((c) => c.name).join(" · ")}</small></div><span class="chev"></span></a>`,
+        (t) => html`<a class="up" href="/teachers/${t.id}" style="text-decoration:none"><div class="gr"><b>${teacherName(t.displayName, "이름 없음")}</b><small>${[t.teachingSchool, t.headline].filter(Boolean).join(" · ") || (t.categories ?? []).map((c) => c.name).join(" · ")}</small></div><span class="chev"></span></a>`,
       )}</div>`.toString()
     : html`<a class="b w" href="/">선생님 둘러보기</a>`.toString();
 }

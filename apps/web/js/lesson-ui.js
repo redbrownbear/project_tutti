@@ -303,7 +303,7 @@ export async function renderMaterials(box, o, { editable = true } = {}) {
     }
     const open = editable && ["awaiting_confirmation", "pending_payment", "scheduled"].includes(o.status) && Date.parse(o.lesson.startsAt) > Date.now();
     box.innerHTML = String(html`${materials.length
-      ? html`<div class="lst">${materials.map((m) => html`<div class="up" style="display:flex;gap:10px;align-items:center"><span class="st m">${MAT_KIND[m.kind]}</span><div class="gr" style="flex:1"><b>${m.title || (m.kind === "memo" && m.memo ? m.memo.slice(0, 40) : MAT_KIND[m.kind])}</b><small>${m.byRole === "expert" ? "선생님" : "수강생"} · ${dateText(m.createdAt, true)}</small>${m.kind === "memo" && m.memo ? html`<p style="white-space:pre-line;font-size:13.5px;margin-top:4px">${m.memo}</p>` : ""}</div>
+      ? html`<div class="lst">${materials.map((m) => html`<div class="up" style="display:flex;gap:10px;align-items:center"><span class="st m">${MAT_KIND[m.kind]}</span><div class="gr" style="flex:1">${m.title ? html`<b>${m.title}</b>` : m.kind === "memo" ? "" : html`<b>${MAT_KIND[m.kind]}</b>`}<small>${m.byRole === "expert" ? "선생님" : "수강생"} · ${dateText(m.createdAt, true)}</small>${m.kind === "memo" && m.memo ? html`<p style="white-space:pre-line;font-size:13.5px;margin-top:4px">${m.memo}</p>` : ""}</div>
           ${m.mediaFileId ? html`<button type="button" class="b sm" data-open="${m.mediaFileId}">보기</button>` : ""}${m.youtubeUrl ? html`<a class="b sm" href="${m.youtubeUrl}" target="_blank" rel="noopener">열기</a>` : ""}
           ${open && m.mine ? html`<button type="button" class="b sm" data-del="${m.id}">지우기</button>` : ""}</div>`)}</div>`
       : html`<p class="sub">아직 올린 자료가 없어요.</p>`}

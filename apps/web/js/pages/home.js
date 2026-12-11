@@ -1,5 +1,6 @@
 // 홈 · 선생님 찾기(웹 v4) — 큰 분류 → (음악) 장르 → 악기 → 큐레이션 줄 · 맞춤 추천 → 필터 막대 → 선생님 목록.
 // 목록 · 분야 · 줄 조건 · 추천 순서는 모두 서버가 정한다. 숨긴 줄 · 맞춤 추천 답은 이 기기에만 둔다.
+import { teacherName } from "../labels.js";
 import { api } from "../api.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, html, raw, state, toast, view } from "../shared/ui.js";
@@ -305,7 +306,7 @@ function card(t, k, n) {
   const name = t.displayName || "이름 없음";
   const cats = (t.categories ?? []).map((c) => c.name);
   const s = t.stats ?? { reviewCount: 0 };
-  return html`<a class="tc" href="/teachers/${t.id}" aria-label="${name} 선생님 프로필">
+  return html`<a class="tc" href="/teachers/${t.id}" aria-label="${teacherName(name)} 프로필">
     <span class="gl" aria-hidden="true">${name[0]}</span>
     <div class="tp"><span>${cats[0] ?? ""}</span><span>${P2(k + 1)} / ${P2(n)}</span></div>
     <div><div class="nm">${name}${t.isNew ? html`<i class="tag">NEW</i>` : ""}</div><i class="ln"></i>

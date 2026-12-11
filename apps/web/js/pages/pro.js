@@ -1,6 +1,6 @@
 // 선생님 모드 — 주문 관리(대시보드 · 받은 요청) · 상품 관리 · 정산 · 마이페이지. 승인된 선생님만 들어온다.
 import { api } from "../api.js";
-import { MEDIA_TYPE } from "../labels.js";
+import { MEDIA_TYPE, teacherName } from "../labels.js";
 import { kstText } from "../lesson-ui.js";
 import { logout, refreshMe, session } from "../session.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
@@ -11,7 +11,7 @@ import { renderProfileFields } from "./profile-fields.js";
 
 export async function proHomePage(el) {
   const name = session.expert?.displayName || session.me?.displayName || "";
-  el.innerHTML = String(html`<section class="tdash"><div class="wrap"><div><div class="eyebrow">Teacher</div><h1>${name ? `${name} 선생님,` : "선생님,"}<br>받은 요청을 확인해 보세요</h1></div>
+  el.innerHTML = String(html`<section class="tdash"><div class="wrap"><div><div class="eyebrow">Teacher</div><h1>${teacherName(name)},<br>받은 요청을 확인해 보세요</h1></div>
     <div class="kpi" id="kpi"></div></div></section>
     <div class="wrap"><div class="cols" style="padding-top:34px"><div class="pn"><h3>지금 할 일</h3><div id="todo"></div><p style="margin-top:14px"><a class="lnk" href="/pro/requests">받은 요청 전체 보기</a></p></div>
     <div><div class="pn"><h3>레슨 예약 요청</h3><div id="lq"></div><p style="margin-top:14px"><a class="lnk" href="/pro/lessons">레슨 달력 · 가능 시간</a></p></div><div class="pn"><h3>정산</h3><div id="st"></div></div></div></div></div>`);

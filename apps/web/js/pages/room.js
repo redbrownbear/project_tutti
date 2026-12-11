@@ -3,6 +3,7 @@
 // 원음 모드: 잡음 제거 · 에코 제거 · 자동 음량 · 음성 분리를 끄고 고음질로 보낸다(악기 소리 그대로).
 // 마이크는 항상 모노로 받는다 — 스테레오로 받으면 헤드셋 · 노트북 마이크는 한쪽 채널에만 소리가 들어 있어
 // 상대가 이어폰으로 한쪽 귀로만 듣거나, 두 채널이 서로 반대 위상이면 폰 스피커(모노)에서 소리가 사라진다.
+import { teacherName } from "../labels.js";
 import { api } from "../api.js";
 import { busy, dateText, html, toast, view } from "../shared/ui.js";
 import { canRecord, createRecorder } from "./room-recorder.js";
@@ -32,9 +33,14 @@ function micOptions(lk, pure) {
 export async function roomPage(el, { params }) {
   const data = await view(
     el,
-    async () => (await api.order(params.id)).order,
+    async () => {
+      const o = (await api.order(params.id)).order;
+      // 머리줄에서 '레슨' 메뉴에 불을 켠다(QA L-10)
+      queueMicrotask(() => window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role: o.myRole, lesson: true } })));
+      return o;
+    },
     (o) => html`<div class="wrap room-pre"><div class="pgh"><a class="back" href="/orders/${o.id}">레슨 상세</a><div class="eyebrow">Online Lesson</div>
-      <h1>${o.service?.title ?? "화상 레슨"}</h1><p>${dateText(o.lesson?.startsAt, true)} · ${o.lesson?.durationMin ?? ""}분 · ${o.myRole === "expert" ? "수강생과" : `${o.service?.expertDisplayName ?? ""} 선생님과`} 1:1</p></div>
+      <h1>${o.service?.title ?? "화상 레슨"}</h1><p>${dateText(o.lesson?.startsAt, true)} · ${o.lesson?.durationMin ?? ""}분 · ${o.myRole === "expert" ? "수강생과" : `${teacherName(o.service?.expertDisplayName)}과`} 1:1</p></div>
       <div id="rm"></div></div>`,
   );
   if (!data) return;

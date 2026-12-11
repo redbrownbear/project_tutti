@@ -56,3 +56,10 @@ export const EXPERT_STATUS = {
   rejected: ["반려", "r"],
   suspended: ["자격 정지", "r"],
 };
+
+/** 'OO 선생님' — 이름에 이미 '선생님'이 있으면 붙이지 않는다(QA L-8: '테스트 선생님 선생님') */
+export function teacherName(name, fallback = "") {
+  const n = String(name ?? "").trim() || fallback;
+  if (!n) return "선생님";
+  return /선생님$/.test(n) ? n : `${n} 선생님`;
+}
