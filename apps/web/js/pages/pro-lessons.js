@@ -86,6 +86,7 @@ export async function proLessonsPage(el) {
       });
     }
     const unb = t.closest("[data-unblock]");
+    if (unb && !(await confirmDialog({ title: "내 레슨을 지울까요?", body: "그 시간이 다시 예약 가능한 시간으로 열려요.", ok: "지우기", danger: true }))) return;
     if (unb) return busy(unb, async () => (await api.deleteBusyBlock(unb.dataset.unblock), toast("내 레슨을 지웠어요"), drawCal()));
     const active = (st.data?.lessons ?? []).filter((l) => kst(l.startsAt).date === st.date && l.status !== "completed");
     if (t.closest("[data-move]")) {

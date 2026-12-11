@@ -1,7 +1,7 @@
 // 선생님 내 정보(웹 v4 #29): 수업 목표 · 수업하는 나이 · 대면 지역 · 커리큘럼 · 취미 카드(취미 코멘트 가격).
 // 값 검사(나이 1개 이상 · 글자 수 · 가격 선택지)는 서버가 다시 한다.
 import { api } from "../api.js";
-import { busy, html, raw, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, html, raw, toast, view, won } from "../shared/ui.js";
 
 export const GOALS = [["major", "전공 레슨", "입시 · 콩쿠르 · 연주회 준비"], ["hobby", "취미", "취미로 배우는 분"]];
 const AGES = [["kid", "유치원 · 미취학"], ["ele", "초등학생"], ["teen", "중 · 고등학생"], ["adult", "성인"]];
@@ -48,15 +48,17 @@ export function renderProfileFields(box) {
         <p class="row" style="margin-top:16px;justify-content:flex-end;gap:8px"><button type="button" class="b" data-clear-cur>커리큘럼 비우기</button><button type="button" class="b dk" data-save-fields>저장</button></p>`;
     });
   draw();
-  box.addEventListener("click", (e) => {
+  box.addEventListener("click", async (e) => {
     const save = e.target.closest("[data-save-fields]");
     const clear = e.target.closest("[data-clear-cur]");
-    if (clear)
+    if (clear) {
+      if (!(await confirmDialog({ title: "커리큘럼을 비울까요?", body: "적어 둔 커리큘럼이 모두 지워져요.", ok: "비우기", danger: true }))) return;
       return busy(clear, async () => {
         await api.updateExpertProfile({ curriculum: null });
         toast("커리큘럼을 비웠어요");
         draw();
       });
+    }
     if (!save) return;
     const v = (id) => box.querySelector(id)?.value.trim() ?? "";
     const checked = (name) => [...box.querySelectorAll(`input[name="${name}"]:checked`)].map((x) => x.value);

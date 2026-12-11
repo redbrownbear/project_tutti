@@ -39,7 +39,7 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
         ${editable ? html`<p style="margin-top:8px"><button type="button" class="b sm" data-act="doc">+ 서류 올리기</button></p>` : ""}
         <h4 style="margin:22px 0 8px">소개 영상 <small class="note">유튜브 링크, 최대 6개. 운영팀 확인 뒤 공개돼요.</small></h4>
         ${c.media.length ? html`<div class="lst">${c.media.map((m) => html`<div>${chip(MEDIA_ST, m.status)}<div class="gr"><b>${m.title ?? "제목 없음"}</b><small><a href="${m.url}" target="_blank" rel="noopener">${m.url}</a>${m.reviewNote ? ` · ${m.reviewNote}` : ""}</small></div>${editable ? html`<button type="button" class="b sm" data-del-media="${m.id}">지우기</button>` : ""}</div>`)}</div>` : html`<p class="sub">올린 영상이 없어요.</p>`}
-        ${editable ? html`<p style="margin-top:8px"><button type="button" class="b sm" data-act="media">+ 영상 링크 추가</button></p>` : ""}`;
+        ${editable && c.media.filter((m) => m.status !== "rejected").length < 6 ? html`<p style="margin-top:8px"><button type="button" class="b sm" data-act="media">+ 영상 링크 추가</button></p>` : editable ? html`<p class="note" style="margin-top:8px">소개 영상은 6개까지 올릴 수 있어요.</p>` : ""}`;
     });
   let cur = null;
   const load = async () => (cur = await draw());
@@ -78,7 +78,10 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
       const next = [...cur.schools.map(schoolBody), schoolBody(v)];
       return busy(t, async () => (await api.setExpertSchools(next), done("학교를 추가했어요")));
     }
+    // 지우기 · 빼기는 한 번 더 묻는다(QA L-16)
+    const sure = (what) => confirmDialog({ title: `${what}`, body: "되돌릴 수 없어요.", ok: "지우기", danger: true });
     if (t.dataset.delSchool !== undefined) {
+      if (!(await sure("학교를 뺄까요?"))) return;
       const next = cur.schools.filter((_, i) => String(i) !== t.dataset.delSchool).map(schoolBody);
       return busy(t, async () => (await api.setExpertSchools(next), done("뺐어요")));
     }
@@ -103,6 +106,7 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
       if (!v) return;
       return done("서류를 올렸어요. 운영팀이 확인하면 알려 드려요");
     }
+    if (t.dataset.delDoc && !(await sure("서류를 지울까요?"))) return;
     if (t.dataset.delDoc) return busy(t, async () => (await api.deleteExpertDocument(t.dataset.delDoc), done("지웠어요")));
     if (t.dataset.act === "media") {
       const v = await confirmDialog({
@@ -117,6 +121,7 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
       if (!youtubeId(v.url)) return toast("유튜브 주소만 넣을 수 있어요.");
       return busy(t, async () => (await api.addExpertMedia({ url: v.url, ...(v.title ? { title: v.title } : {}) }), done("영상을 올렸어요. 운영팀이 확인하면 공개돼요")));
     }
+    if (t.dataset.delMedia && !(await sure("영상을 지울까요?"))) return;
     if (t.dataset.delMedia) return busy(t, async () => (await api.deleteExpertMedia(t.dataset.delMedia), done("지웠어요")));
   });
 }
