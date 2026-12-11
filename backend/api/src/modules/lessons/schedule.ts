@@ -183,8 +183,12 @@ export async function freeSlots(
   const busy = await busyIntervals(db, expertId, kstAt(from, 0), new Date(kstAt(to, 0).getTime() + DAY_MS + dur), opts.excludeOrderIds);
   const out: DaySlots[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const slots = hoursOn(av, d)
+    const hours = hoursOn(av, d);
+    const need = Math.ceil(dur / 3_600_000);
+    const slots = hours
       .sort((a, b) => a - b)
+      // 레슨이 끝날 때까지 이어진 가능 시간 칸 안에 있어야 한다(QA M-4: 90분 레슨이 가능 시간 끝을 넘던 것)
+      .filter((h) => Array.from({ length: need }, (_, k) => h + k).every((x) => x < 24 && hours.includes(x)))
       .map((h) => kstAt(d, h))
       .filter((t) => t.getTime() > now && !overlaps(busy, t.getTime(), t.getTime() + dur))
       .map((t) => {

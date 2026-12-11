@@ -267,7 +267,7 @@ export async function orderPage(el, { params }) {
         reload();
       },
       lpropose: async () => {
-        const v = await pickTimeDialog({ title: "시간 변경 제안", body: "수강생이 받아들이면 시간이 바뀌어요. 거절하면 원래 시간 그대로예요.", ok: "제안 보내기" });
+        const v = await pickTimeDialog({ title: "시간 변경 제안", body: "내 가능 시간 중에서 골라 주세요. 수강생이 받아들이면 시간이 바뀌고, 거절하면 원래 시간 그대로예요.", expertId: o.expertId, serviceId: o.serviceId, ok: "제안 보내기" });
         if (!v) return;
         await api.lessonChangeRequest(o.id, { startsAt: v.startsAt, ...(v.message ? { message: v.message } : {}) });
         toast("수강생에게 새 시간을 제안했어요");
@@ -277,7 +277,7 @@ export async function orderPage(el, { params }) {
         const req = openChange(o);
         let startsAt;
         if (o.myRole === "expert" && !req?.proposedStartsAt) {
-          const v = await pickTimeDialog({ title: "새 레슨 시간", body: "수강생이 부탁한 대로 바꿀 시간을 골라 주세요.", ok: "이 시간으로 바꾸기", messageLabel: "남길 말(선택)" });
+          const v = await pickTimeDialog({ title: "새 레슨 시간", body: "수강생이 부탁한 대로 바꿀 시간을 내 가능 시간 중에서 골라 주세요.", expertId: o.expertId, serviceId: o.serviceId, ok: "이 시간으로 바꾸기", messageLabel: "남길 말(선택)" });
           if (!v) return;
           startsAt = v.startsAt;
         } else if (!(await confirmDialog({ title: "시간 바꾸기", body: `레슨을 ${esc(kstText(req.proposedStartsAt))}(한국 시간)로 바꿀까요?`, ok: "바꾸기" }))) return;
@@ -565,7 +565,7 @@ function lessonActionsMain(o) {
     const propose = future ? html`<button type="button" class="b w" data-act="lpropose">시간 변경 제안</button>` : "";
     const more = future ? html`${propose}<button type="button" class="b rd w" data-act="lxcancel">선생님 사정으로 취소</button>` : "";
     // 확정 전에는 '거절'이 곧 취소라 '선생님 사정으로 취소'를 따로 두지 않는다
-    if (o.status === "awaiting_confirmation") return html`${roomButton(o)}${future ? html`<button type="button" class="b dk w" data-act="lconfirm">레슨 확정</button>` : html`<p class="note">레슨 시각이 지나 확정할 수 없어요. 거절하고 새 시간으로 다시 받아 주세요.</p>`}${propose}<button type="button" class="b rd w" data-act="lreject">거절</button>`;
+    if (o.status === "awaiting_confirmation") return html`${roomButton(o)}${future && openChange(o)?.requestedBy === "expert" ? html`<button type="button" class="b dk w" disabled>레슨 확정</button><p class="note">시간 변경 제안에 수강생이 답하면 확정할 수 있어요.</p>` : future ? html`<button type="button" class="b dk w" data-act="lconfirm">레슨 확정</button>` : html`<p class="note">레슨 시각이 지나 확정할 수 없어요. 거절하고 새 시간으로 다시 받아 주세요.</p>`}${propose}<button type="button" class="b rd w" data-act="lreject">거절</button>`;
     if (o.status === "pending_payment") return html`${roomButton(o)}<p class="note">수강생 결제를 기다리고 있어요.</p>${more}`;
     if (o.status === "scheduled") {
       const done = future

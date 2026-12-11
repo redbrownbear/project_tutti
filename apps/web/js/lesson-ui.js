@@ -189,7 +189,7 @@ export function pickTimeDialog({ title, body = "", expertId = null, serviceId = 
     <div class="acts"><button type="button" class="b" data-x>닫기</button><button type="button" class="b dk" data-ok>${ok}</button></div>`, { wide: true });
   const $ = (q) => sh.el.querySelector(q);
   const free = () => {
-    $("[data-cal]").innerHTML = String(html`<label class="lab">${optional ? "원하는 날짜 · 시간(선택)" : "새 날짜 · 시간"}<input class="inp" type="datetime-local" data-free></label>`);
+    $("[data-cal]").innerHTML = String(html`<label class="lab">${optional ? "원하는 날짜 · 시간(선택)" : "새 날짜 · 시간"}<input class="inp" type="datetime-local" step="3600" data-free></label><p class="note">정각으로 골라 주세요.</p>`);
     $("[data-free]").addEventListener("change", (e) => (st.at = e.target.value ? kstIso(e.target.value.slice(0, 10), e.target.value.slice(11, 16)) : null));
   };
   const drawTimes = () => {

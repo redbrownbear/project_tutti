@@ -143,6 +143,11 @@ async function insertRequest(
   });
 }
 
+function assertOnTheHour(iso: string) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t) || t % 3_600_000 !== 0) throw new ApiError(400, 'validation', '레슨 시간은 정각으로 골라 주세요.');
+}
+
 /** 시간 변경 부탁(수강생) · 새 시간 제안(선생님). 한 예약에 열린 요청은 하나 — 새로 내면 이전 것은 대체된다. */
 export async function requestLessonChange(
   db: Db,
@@ -172,7 +177,9 @@ export async function requestLessonChange(
         await tx.query(`select 1 from lesson_change_requests where order_id = $1 and status = 'open' and requested_by = 'buyer'`, [orderId])
       ).rows.length;
       if (!askOpen) await assertExpertChangeWindow(tx, l);
-      await assertBookable(tx, l.expert_id, input.startsAt, l.duration_min, { excludeOrderIds: [orderId] });
+      // 선생님 제안도 가능 시간 칸 안에서만(QA H-6: 새벽 3:07 제안이 들어가던 것). 가능 시간을 안 정한 선생님은 정각만
+      assertOnTheHour(input.startsAt);
+      await assertBookable(tx, l.expert_id, input.startsAt, l.duration_min, { excludeOrderIds: [orderId], requireAvailability: true });
     }
     await insertRequest(tx, orderId, l, { role, userId }, input);
   });
@@ -212,7 +219,12 @@ export async function respondLessonChange(
     if (!isActive(l.status)) throw new ApiError(409, 'order.invalid_transition', '지금은 시간을 바꿀 수 없는 예약이에요.');
     const newStart = (role === 'expert' ? input.startsAt : undefined) ?? req.proposed_starts_at;
     if (!newStart) throw new ApiError(400, 'validation', '바꿀 시간을 골라 주세요.');
-    await assertBookable(tx, l.expert_id, newStart, l.duration_min, { excludeOrderIds: [orderId] });
+    if (role === 'expert' && input.startsAt) assertOnTheHour(input.startsAt);
+    await assertBookable(tx, l.expert_id, newStart, l.duration_min, {
+      excludeOrderIds: [orderId],
+      // 선생님이 새로 정하는 시간은 가능 시간 칸 안에서만
+      requireAvailability: role === 'expert' && !!input.startsAt,
+    });
     await tx.query('update lesson_bookings set starts_at = $2, room_started_at = null where order_id = $1', [orderId, newStart]);
     await tx.query(
       `update lesson_change_requests set status = 'accepted', responded_at = now(), proposed_starts_at = $2 where id = $1`,

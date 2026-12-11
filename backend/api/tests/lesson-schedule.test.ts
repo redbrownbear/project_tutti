@@ -245,4 +245,33 @@ describe('레슨 일정', () => {
     expect((await w.json(await w.call('POST', '/expert-services', E, body(55500)))).error.code).toBe('lesson.price_unit');
     expect((await w.call('POST', '/expert-services', E, body(55000))).status).toBe(201);
   });
+
+  it('QA H-6 · M-4 · M-6: 선생님 제안은 가능 시간 칸 · 정각만, 90분은 칸 끝을 넘지 않음, 제안 중 확정 막기', async () => {
+    await w.call('PUT', '/experts/profile/availability', E, {
+      slots: [
+        { weekday: wd(10), hour: 19, cycle: 'weekly' },
+        { weekday: wd(10), hour: 20, cycle: 'weekly' },
+      ],
+      offDays: [],
+    });
+    const id = (await w.json(await book(B, at(10, 19)))).order.id;
+    // 가능 시간 밖 · 정각 아님
+    expect((await w.call('POST', `/orders/${id}/lesson/change-request`, E, { startsAt: at(11, 3) })).status).toBe(409);
+    const odd = new Date(Date.parse(at(10, 20)) + 7 * 60_000).toISOString();
+    expect((await w.call('POST', `/orders/${id}/lesson/change-request`, E, { startsAt: odd })).status).toBe(400);
+    expect((await w.call('POST', `/orders/${id}/lesson/change-request`, E, { startsAt: at(10, 20) })).status).toBe(200);
+    // 답을 기다리는 중에는 확정 못 함
+    const c = await w.call('POST', `/orders/${id}/lesson/confirm`, E);
+    expect(c.status).toBe(409);
+    expect((await w.json(c)).error.code).toBe('lesson.change_pending');
+
+    // 90분이면 19시만(20시 시작은 21:30에 끝나 칸 밖)
+    const vocal = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
+    const long = (await w.json(await w.call('POST', '/expert-services', E, {
+      categoryId: vocal, kind: 'lesson', title: '90분', mediaType: 'other', priceKrw: 90000,
+      lessonOptions: { online: { priceKrw: 90000 }, durationMin: 90, weekdays: [] },
+    }))).service.id;
+    const d = (await w.json(await w.call('GET', `/experts/${expertId}/lesson-slots?from=${day(17)}&to=${day(17)}&mode=online&serviceId=${long}`))).days;
+    expect(d[0].slots.map((x: any) => x.time)).toEqual(['19:00']);
+  });
 });

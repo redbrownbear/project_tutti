@@ -107,6 +107,11 @@ export async function confirmLesson(db: Db, expertId: string, orderId: string): 
     if (Date.parse(r.starts_at) <= Date.now()) {
       throw new ApiError(409, 'lesson.already_started', '레슨 시작 시각이 지나 확정할 수 없어요. 거절하고 새 시간으로 다시 받아 주세요.');
     }
+    // 시간 변경 제안에 답을 기다리는 동안은 어느 시간으로 확정하는지 모호하다(QA M-6)
+    const open = (
+      await tx.query(`select 1 from lesson_change_requests where order_id = $1 and status = 'open' and requested_by = 'expert'`, [orderId])
+    ).rows.length;
+    if (open) throw new ApiError(409, 'lesson.change_pending', '시간 변경 제안에 수강생이 답한 뒤에 확정할 수 있어요.');
     await transitionOrder(tx, orderId, 'pending_payment', { actor: 'expert', userId: expertId, reason: '레슨 확정' });
     await tx.query('update lesson_bookings set confirmed_at = now() where order_id = $1', [orderId]);
   });
