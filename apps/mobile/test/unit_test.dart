@@ -12,6 +12,7 @@ import 'package:lessonnote/core/util/labels.dart';
 import 'package:lessonnote/core/util/youtube.dart';
 import 'package:lessonnote/features/lesson/booking_screen.dart';
 import 'package:lessonnote/features/orders/result_screen.dart';
+import 'package:lessonnote/features/my/invite_screen.dart';
 
 import 'support/fake_api.dart';
 
@@ -162,5 +163,18 @@ void main() {
     expect(downloadLabel(4), '원본 내려받기 · 4번 남음');
     expect(downloadLabel(0), '원본 내려받기 · 다 썼어요');
     expect(downloadLabel(null), '원본 내려받기');
+  });
+
+  group('친구 초대', () {
+    test('초대 링크는 웹 주소 + ?ref=코드', () {
+      expect(InviteScreen.link('AB23CD45'), '${AppConfig.webOrigin}/?ref=AB23CD45');
+    });
+
+    test('이벤트 안내: 진행 중 · 시작 전 · 끝남 · 기간 미정', () {
+      expect(InviteScreen.eventText({'active': true, 'startsAt': '2027-01-01T00:00:00Z', 'endsAt': '2028-01-01T00:00:00Z'}), contains('이벤트 중'));
+      expect(InviteScreen.eventText({'active': false, 'startsAt': '2999-01-01T00:00:00Z', 'endsAt': null}), contains('에 시작해요'));
+      expect(InviteScreen.eventText({'active': false, 'startsAt': '2020-01-01T00:00:00Z', 'endsAt': '2021-01-01T00:00:00Z'}), '추천 보상 이벤트가 끝났어요.');
+      expect(InviteScreen.eventText({'active': false, 'startsAt': null, 'endsAt': null}), contains('곧 시작해요'));
+    });
   });
 }

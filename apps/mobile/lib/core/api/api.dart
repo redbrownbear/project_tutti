@@ -24,6 +24,8 @@ abstract final class Api {
   static Future<Json> myProfile() => _c.get('/me');
   static Future<Json> updateMe(Json body) => _c.patch('/me', body);
   static Future<Json> withdraw(String? reason) => _c.delete('/me', reason == null || reason.isEmpty ? const {} : {'reason': reason});
+  /// 친구 초대 · 추천 보상: 내 코드 · 추천한 선생님 수 · 보상 합계 · 이벤트 기간
+  static Future<Json> myReferral() => _c.get('/me/referral');
   static Future<Json> notificationSettings() => _c.get('/me/notification-settings');
   static Future<Json> updateNotificationSettings(Json body) => _c.put('/me/notification-settings', body);
   static Future<Json> registerPushToken(String token, String platform) =>

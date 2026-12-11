@@ -19,6 +19,8 @@ class _JoinScreenState extends State<JoinScreen> {
   final _name = TextEditingController();
   final _headline = TextEditingController();
   final _bio = TextEditingController();
+  // 추천 코드(선택): 심사를 한 번도 받지 않은 작성 중일 때만, 한 번 정하면 바꿀 수 없다
+  final _ref = TextEditingController();
   final Set<String> _picked = {};
   Json? _profile;
   int _key = 0;
@@ -47,6 +49,7 @@ class _JoinScreenState extends State<JoinScreen> {
     _name.dispose();
     _headline.dispose();
     _bio.dispose();
+    _ref.dispose();
     super.dispose();
   }
 
@@ -55,6 +58,7 @@ class _JoinScreenState extends State<JoinScreen> {
         'headline': _headline.text.trim(),
         'bio': _bio.text.trim(),
         'categoryIds': _picked.toList(),
+        if (_ref.text.trim().isNotEmpty && _profile?['referrer'] == null) 'referralCode': _ref.text.trim(),
       };
 
   Future<void> _save() async {
@@ -73,6 +77,8 @@ class _JoinScreenState extends State<JoinScreen> {
           final p = d.$2;
           final st = p?['status'] as String?;
           final editable = p == null || st == 'draft' || st == 'rejected';
+          final referrer = (p?['referrer'] as Map?)?.cast<String, dynamic>();
+          final refEditable = referrer == null && (p == null || (st == 'draft' && p['reviewNote'] == null));
           final genres = d.$1.where((c) => c['parentId'] == null).toList();
           return StatefulBuilder(
             builder: (context, set) => ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
@@ -125,6 +131,19 @@ class _JoinScreenState extends State<JoinScreen> {
                 const Note('먼저 저장하면 학교 · 서류 · 영상을 올릴 수 있어요.', top: 0)
               else
                 CredentialsEditor(editable: st != 'pending' && st != 'suspended'),
+              if (referrer != null) ...[
+                const SectionHeader('추천한 분'),
+                Note('${referrer['displayName'] ?? '이름 없는 회원'} 님의 추천으로 가입했어요.', top: 0),
+              ] else if (refEditable) ...[
+                const SectionHeader('추천 코드 (선택)'),
+                TextField(
+                  controller: _ref,
+                  maxLength: 16,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(hintText: '추천받은 코드가 있으면 적어 주세요'),
+                ),
+                const Note('추천한 분은 한 번 정하면 바꿀 수 없어요. 심사 신청 전까지만 넣을 수 있어요.', top: 0),
+              ],
               const SizedBox(height: 24),
               if (editable) ...[
                 BusyButton('저장하기', kind: BtnKind.secondary, onPressed: () async {
