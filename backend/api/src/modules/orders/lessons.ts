@@ -166,24 +166,33 @@ export async function requireLessonFreeCancel(tx: SqlExecutor, orderId: string):
   }
 }
 
-/** 예약 작업: 답변 기한이 지난 확정 대기 예약을 취소한다. */
+/**
+ * 예약 작업: 답변 기한이 지난 확정 대기 예약, 그리고 레슨 시작 시각이 지나도록 확정 · 결제되지 않은 예약을 취소한다
+ * (QA M-5: 지난 레슨이 '결제 대기'로 계속 남던 것).
+ */
 export async function expireLessonRequests(db: Db): Promise<number> {
+  const cond = `((o.status = 'awaiting_confirmation' and b.respond_by <= now())
+      or (o.status in ('awaiting_confirmation', 'pending_payment') and b.starts_at <= now()))`;
   const due = await db.query<{ order_id: string }>(
-    `select b.order_id from lesson_bookings b join orders o on o.id = b.order_id
-      where o.status = 'awaiting_confirmation' and b.respond_by <= now() limit 100`,
+    `select b.order_id from lesson_bookings b join orders o on o.id = b.order_id where ${cond} limit 100`,
   );
   let n = 0;
   for (const { order_id } of due.rows) {
     const done = await db.transaction(async (tx) => {
       const still = (
-        await tx.query<{ ok: boolean }>(
-          `select (o.status = 'awaiting_confirmation' and b.respond_by <= now()) as ok
+        await tx.query<{ ok: boolean; unpaid: boolean }>(
+          `select ${cond} as ok, o.status = 'pending_payment' as unpaid
              from orders o join lesson_bookings b on b.order_id = o.id where o.id = $1 for update of o`,
           [order_id],
         )
-      ).rows[0]?.ok;
-      if (!still) return false;
-      await transitionOrder(tx, order_id, 'cancelled', { actor: 'system', userId: null, reason: '답변 기한 지남' });
+      ).rows[0];
+      if (!still?.ok) return false;
+      await transitionOrder(tx, order_id, 'cancelled', {
+        actor: 'system',
+        userId: null,
+        reason: still.unpaid ? '레슨 시간까지 결제 안 됨' : '답변 기한 지남',
+      });
+      if (still.unpaid) await tx.query(`update payments set status = 'failed' where order_id = $1 and status = 'ready'`, [order_id]);
       return true;
     });
     if (done) n++;

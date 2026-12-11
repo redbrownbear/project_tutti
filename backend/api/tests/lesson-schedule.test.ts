@@ -276,6 +276,23 @@ describe('레슨 일정', () => {
   });
 });
 
+describe('QA M-5', () => {
+  it('레슨 시각이 지나도록 결제 안 된 예약은 주문 작업이 취소한다', async () => {
+    const w = await makeWorld({ jobsToken: 'j' });
+    const vocal = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
+    const svc = (await w.json(await w.call('POST', '/expert-services', 'w-expert', {
+      categoryId: vocal, kind: 'lesson', title: 'L', mediaType: 'other', priceKrw: 60000,
+      lessonOptions: { online: { priceKrw: 60000 }, durationMin: 60, weekdays: [] },
+    }))).service.id;
+    const startsAt = kstAt(kstDate(Date.now() + 5 * 86_400_000), 15).toISOString();
+    const id = (await w.json(await w.call('POST', '/orders', 'm5-buyer', { serviceId: svc, lesson: { mode: 'online', startsAt } }))).order.id;
+    expect((await w.call('POST', `/orders/${id}/lesson/confirm`, 'w-expert')).status).toBe(200);
+    await w.db.query(`update lesson_bookings set starts_at = now() - interval '1 hour' where order_id = $1`, [id]);
+    await w.call('POST', '/jobs/orders', undefined, undefined, { 'x-jobs-token': 'j' });
+    expect((await w.json(await w.call('GET', `/orders/${id}`, 'm5-buyer'))).order.status).toBe('cancelled');
+  });
+});
+
 describe('QA H-7', () => {
   it('환불 정책 화면용 정책값을 로그인 없이 준다', async () => {
     const w = await makeWorld();
