@@ -97,4 +97,10 @@ describe('QA H-3', () => {
     const res = await w.call('PATCH', '/experts/profile/details', 'w-expert', { birthYear: new Date().getFullYear() + 2 });
     expect(res.status).toBe(400);
   });
+
+  it('QA L-4: 같은 유튜브 영상은 주소 모양이 달라도 한 번만', async () => {
+    const w = await makeWorld();
+    expect((await w.call('POST', '/experts/profile/media', 'w-expert', { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })).status).toBe(201);
+    expect((await w.call('POST', '/experts/profile/media', 'w-expert', { url: 'https://youtu.be/dQw4w9WgXcQ' })).status).toBe(409);
+  });
 });

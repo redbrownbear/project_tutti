@@ -3,6 +3,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { youtubeIdOf } from '../../lib/youtube.js';
 import { notify } from '../me/notify.js';
 
 export type DocKind = 'education' | 'employment' | 'award' | 'other';
@@ -220,6 +221,12 @@ export async function addMedia(db: Db, expertId: string, input: { url: string; t
     await requireOwnProfile(tx, expertId, true);
     const n = (await tx.query<{ n: number }>(`select count(*)::int as n from expert_media where expert_id = $1 and status <> 'rejected'`, [expertId])).rows[0]!.n;
     if (n >= MAX_MEDIA) throw new ApiError(409, 'media.too_many', `소개 영상은 ${MAX_MEDIA}개까지 올릴 수 있어요.`);
+    // 주소 모양이 달라도(watch?v= · youtu.be/) 같은 영상이면 막는다(QA L-4)
+    const vid = youtubeIdOf(input.url);
+    if (vid) {
+      const urls = (await tx.query<{ url: string }>(`select url from expert_media where expert_id = $1 and status <> 'rejected'`, [expertId])).rows;
+      if (urls.some((u) => youtubeIdOf(u.url) === vid)) throw new ApiError(409, 'media.duplicate', '이미 올린 영상이에요.');
+    }
     const r = (
       await tx.query<MediaRow>(
         `insert into expert_media (expert_id, url, title) values ($1, $2, $3) returning id, url, title, status, review_note, created_at::text`,
