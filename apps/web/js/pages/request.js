@@ -38,7 +38,7 @@ export async function requestPage(el, { params, query }) {
           ${s.description ? html`<p class="sub" style="margin-top:16px;white-space:pre-line">${s.description}</p>` : ""}
           ${s.mediaType === "video" || s.mediaType === "audio" ? html`<p class="note" style="margin-top:16px"><b>${s.mediaType === "audio" ? "한 녹음" : "한 영상"}에는 한 곡만</b> 담아 주세요. 다른 곡이 섞여 있으면 선생님이 보완을 요청할 수 있어요. 곡마다 따로 신청해 주세요.</p>` : ""}</div>
           <div class="pn"><h3>진행 순서</h3><ol style="padding-left:18px;color:var(--sub);line-height:2">
-            <li>주문을 만들고 결제해요</li><li>주문 화면에서 ${s.mediaType === "video" ? "연주 영상" : s.mediaType === "audio" ? "연주 녹음" : MEDIA_TYPE[s.mediaType] ?? "자료"} · 악보를 올려요</li><li>선생님이 작성을 시작하고, 끝나면 알림이 가요</li><li>받은 코멘트를 확인하고 확정해요</li></ol></div>
+            <li>주문을 만들고 결제해요</li><li>주문 화면에서 ${s.mediaType === "video" ? "연주 영상" : s.mediaType === "audio" ? "연주 녹음" : MEDIA_TYPE[s.mediaType] ?? "자료"} · 악보를 올려요</li><li>선생님이 수락하고 코멘트를 써요. 기한 안에 수락하지 않으면 자동으로 전액 환불돼요</li><li>받은 코멘트를 확인하고 확정해요</li></ol></div>
         </div><aside class="stick"><div class="pn">
           <dl class="kv"><dt>${title}</dt><dd>${won(repeat ? repeat.priceKrw : price)}</dd>${repeat ? html`<dt>같은 곡 할인 ${repeat.pct}%</dt><dd>−${won(repeat.discountKrw)}</dd>` : ""}<dt class="tot">결제 금액</dt><dd class="tot">${won(repeat ? repeat.amountKrw : price)}</dd></dl>
           <button type="button" class="b dk w" style="margin-top:20px" id="go">주문하고 결제하기</button>

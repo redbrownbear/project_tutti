@@ -18,10 +18,10 @@ export async function proHomePage(el) {
   const kpi = el.querySelector("#kpi");
   await view(el.querySelector("#todo"), () => api.orders({ role: "expert", kind: "crit", limit: 50 }), ({ orders }) => {
     const n = (s) => orders.filter((o) => o.status === s).length;
-    kpi.innerHTML = String(html`<div>새 요청<b>${n("submitted")}</b></div><div>작성 중<b>${n("in_review")}</b></div><div>전달 완료<b>${n("feedback_completed") + n("completed")}</b></div>`);
+    kpi.innerHTML = String(html`<div>수락 대기<b>${n("submitted")}</b></div><div>작성 중<b>${n("in_review")}</b></div><div>전달 완료<b>${n("feedback_completed") + n("completed")}</b></div>`);
     // 새 요청 · 작성 중 · 학생 보완 요청(답 기한이 있다) · 자료 보완 도착
     const todo = orders.filter((o) => o.status === "submitted" || o.status === "in_review" || o.fixRequestOpen);
-    const tag = (o) => (o.fixRequestOpen ? ["r", "보완 요청"] : o.status === "submitted" ? ["k", o.resubmittedAfterRevision ? "보완 도착" : "새 요청"] : ["y", "작성 중"]);
+    const tag = (o) => (o.fixRequestOpen ? ["r", "보완 요청"] : o.status === "submitted" ? ["k", o.resubmittedAfterRevision ? "보완 도착" : "수락 대기"] : ["y", "작성 중"]);
     return todo.length
       ? html`<div class="lst">${todo.map((o) => html`<a href="/orders/${o.id}"><span class="st ${tag(o)[0]}">${tag(o)[1]}</span><div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.category?.name ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
       : state.empty("지금 처리할 요청이 없어요");

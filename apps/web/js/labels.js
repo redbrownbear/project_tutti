@@ -5,8 +5,8 @@ export const ORDER_STATUS = {
   pending_payment: ["결제 대기", "결제 대기", "m"],
   paid: ["결제 완료", "결제 완료", "k"],
   waiting_submission: ["자료 올리기 전", "자료 기다리는 중", "y"],
-  submitted: ["접수 완료", "새 요청", "k"],
-  in_review: ["선생님 작성 중", "작성 중", "y"],
+  submitted: ["선생님 수락 기다리는 중", "수락 대기", "k"],
+  in_review: ["선생님 수락 · 작성 중", "작성 중", "y"],
   revision_requested: ["자료 보완 요청", "보완 기다리는 중", "r"],
   awaiting_confirmation: ["레슨 확정 대기", "예약 요청", "y"],
   scheduled: ["레슨 예정", "레슨 예정", "k"],
@@ -28,7 +28,7 @@ export function statusChip(status, role = "buyer", kind = "crit") {
 export const ORDER_STEPS = [
   ["결제", ["paid", "waiting_submission", "submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
   ["자료 올림", ["submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
-  ["작성 중", ["in_review", "feedback_completed", "completed"]],
+  ["수락 · 작성", ["in_review", "feedback_completed", "completed"]],
   ["도착", ["feedback_completed", "completed"]],
   ["확정", ["completed"]],
 ];

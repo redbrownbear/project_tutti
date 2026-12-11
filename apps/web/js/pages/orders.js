@@ -99,6 +99,7 @@ export async function orderPage(el, { params }) {
         <div class="cols af"><div>
           ${o.status === "cancelled" ? html`<div class="alert gd" style="margin-bottom:16px"><b>취소된 신청이에요</b></div>` : ""}
           ${o.status === "refunded" ? html`<div class="alert gd" style="margin-bottom:16px"><b>환불된 신청이에요</b><p style="margin-top:4px">${won(o.amountKrw)}${o.refundedAt ? ` · ${dateText(o.refundedAt, true)}` : ""}. 카드사에 따라 며칠 걸릴 수 있어요.</p></div>` : ""}
+          ${o.noResponse && role !== "expert" ? html`<div class="pn" id="similar"><h3>비슷한 선생님 <small>${o.service?.category?.name ?? ""}</small></h3><p class="sub">${o.noResponse === "accept" ? "선생님이 기한 안에 수락하지 않아 전액 환불했어요." : "선생님이 마감 안에 코멘트를 보내지 못해 전액 환불했어요."} 같은 분야의 다른 선생님께 다시 신청해 보세요.</p><div class="sim-list"></div></div>` : ""}
           ${o.status === "refund_requested" ? html`<div class="alert" style="margin-bottom:16px"><b>환불을 처리하고 있어요</b><p style="margin-top:4px">결제사 취소가 끝나면 환불 완료로 바뀌어요.</p></div>` : ""}
           <div class="pn"><h3>진행 상태</h3><div class="steps">${STEPS.map((s, i) => html`<div class="${i <= idx ? "on" : ""}${i === idx ? " cur" : ""}">${s[0]}</div>`)}</div></div>
           ${o.lesson ? lessonPanel(o) : ""}
@@ -119,7 +120,7 @@ export async function orderPage(el, { params }) {
             (h) => html`<div><b>${ORDER_STATUS[h.to]?.[role === "expert" ? 1 : 0] ?? h.to}</b><small>${dateText(h.at, true)}${h.byMe ? " · 내가 함" : ""}${h.reason ? ` · ${h.reason}` : ""}</small></div>`,
           )}</div></div>
         </div><aside class="stick"><div class="pn">
-          <dl class="kv"><dt>주문번호</dt><dd style="font-size:12px">${o.id.slice(0, 8)}</dd>${o.discountKrw ? html`<dt>정가</dt><dd>${won(o.service?.priceKrw ?? o.amountKrw + o.discountKrw)}</dd><dt>같은 곡 할인</dt><dd>−${won(o.discountKrw)}</dd>` : ""}<dt>결제 금액</dt><dd>${won(o.amountKrw)}</dd>${o.dueAt ? html`<dt>마감</dt><dd>${dateText(o.dueAt, true)}</dd>` : ""}${o.paidAt ? html`<dt>결제</dt><dd>${dateText(o.paidAt, true)}</dd>` : ""}</dl>
+          <dl class="kv"><dt>주문번호</dt><dd style="font-size:12px">${o.id.slice(0, 8)}</dd>${o.discountKrw ? html`<dt>정가</dt><dd>${won(o.service?.priceKrw ?? o.amountKrw + o.discountKrw)}</dd><dt>같은 곡 할인</dt><dd>−${won(o.discountKrw)}</dd>` : ""}<dt>결제 금액</dt><dd>${won(o.amountKrw)}</dd>${o.dueAt ? html`<dt>${o.status === "submitted" ? "수락 기한" : "완료 마감"}</dt><dd>${dateText(o.dueAt, true)}</dd>` : ""}${o.paidAt ? html`<dt>결제</dt><dd>${dateText(o.paidAt, true)}</dd>` : ""}</dl>
           <div id="acts" style="margin-top:20px;display:grid;gap:8px">${actions(o, subs)}</div>
         </div></aside></div></div>`;
     },
@@ -127,6 +128,7 @@ export async function orderPage(el, { params }) {
   if (!data) return;
   const o = data.order;
   if (o.lesson) renderMaterials(el.querySelector("#mats"), o);
+  if (o.noResponse && o.myRole !== "expert") renderSimilar(el.querySelector("#similar .sim-list"), o);
 
   el.querySelector("[data-img]")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
@@ -147,8 +149,9 @@ export async function orderPage(el, { params }) {
         reload();
       },
       start: async () => {
+        if (!(await confirmDialog({ title: "요청 수락하기", body: "수락하면 이때부터 정해진 기간 안에 코멘트를 보내야 해요. 수락한 뒤에는 수강생이 직접 취소할 수 없어요.", ok: "수락하기" }))) return;
         await api.startReview(o.id);
-        toast("작성을 시작했어요. 이제 취소 · 환불은 운영팀을 거쳐요.");
+        toast("수락했어요. 완료 마감 안에 코멘트를 보내 주세요.");
         reload();
       },
       finish: async () => {
@@ -346,7 +349,7 @@ export async function orderPage(el, { params }) {
         reload();
       },
       refund: async () => {
-        const v = await confirmDialog({ title: "취소하고 환불받기", body: `${o.status === "waiting_submission" ? "자료를 올리기 전" : "선생님이 작성을 시작하기 전"}이라 ${won(o.amountKrw)} 전액 환불돼요.`, fields: [{ key: "reason", label: "취소 사유(선택)", type: "textarea" }], ok: "취소 · 환불", danger: true });
+        const v = await confirmDialog({ title: "취소하고 환불받기", body: `${o.status === "waiting_submission" ? "자료를 올리기 전" : "선생님이 수락하기 전"}이라 ${won(o.amountKrw)} 전액 환불돼요.`, fields: [{ key: "reason", label: "취소 사유(선택)", type: "textarea" }], ok: "취소 · 환불", danger: true });
         if (!v) return;
         await api.cancelOrder(o.id, v.reason || undefined);
         toast("취소했어요. 환불은 카드사에 따라 며칠 걸릴 수 있어요");
@@ -367,7 +370,7 @@ function actions(o, subs) {
   if (o.service?.kind === "lesson") return lessonActions(o);
   if (o.myRole === "expert") {
     const ext = deadlineBox(o);
-    if (o.status === "submitted") return html`<button type="button" class="b dk w" data-act="start">작성 시작</button>${view}<button type="button" class="b w" data-act="fix">자료 보완 요청</button>${ext}`;
+    if (o.status === "submitted") return html`<button type="button" class="b dk w" data-act="start">수락하기</button><p class="note">수락 기한이 지나면 자동으로 취소 · 전액 환불돼요.</p>${view}<button type="button" class="b w" data-act="fix">자료 보완 요청</button>${ext}`;
     if (o.status === "in_review") return html`${view}<button type="button" class="b dk w" data-act="finish">작성 완료하고 보내기</button><p class="note">코멘트를 하나 이상 남겨야 보낼 수 있어요.</p><button type="button" class="b w" data-act="fix">자료 보완 요청</button>${ext}`;
     if (o.status === "revision_requested") return html`${view}<p class="note">수강생이 자료를 다시 올리면 마감 기한이 이어져요.</p>${ext}`;
     if (o.fixRequest?.status === "waiting") return html`${view}<p class="note">학생 보완 요청에 답해 주세요(왼쪽).</p>`;
@@ -383,7 +386,7 @@ function actions(o, subs) {
     case "revision_requested":
       return html`<p class="note">선생님이 자료 보완을 요청했어요${fixReason(o) ? ` — “${fixReason(o).replace(/[.。]\s*$/, "")}”` : ""}. 다시 올리면 이어서 봐 드려요.</p><a class="b dk w" href="/orders/${o.id}/submit">자료 다시 올리기</a>${view}`;
     case "submitted":
-      return html`<p class="note">선생님이 작성을 시작하기 전이라 전액 환불로 취소할 수 있어요.</p><button type="button" class="b w" data-act="refund">취소하고 환불받기</button>`;
+      return html`<p class="note">선생님이 수락하기 전이라 전액 환불로 취소할 수 있어요. 수락 기한이 지나면 자동으로 전액 환불돼요.</p><button type="button" class="b w" data-act="refund">취소하고 환불받기</button>`;
     case "in_review":
       return html`<p class="note">선생님이 작성하고 있어요. 도착하면 알림으로 알려 드려요.</p>`;
     case "feedback_completed":
@@ -399,6 +402,18 @@ function actions(o, subs) {
     default:
       return view || html`<p class="note">—</p>`;
   }
+}
+
+/** 무응답으로 환불된 주문: 같은 분야의 다른 선생님 추천(회의 2026-12-10) */
+async function renderSimilar(box, o) {
+  if (!box) return;
+  const r = await api.experts({ categoryId: o.service?.category?.id, limit: 7 }).catch(() => null);
+  const list = (r?.experts ?? []).filter((t) => t.id !== o.expertId).slice(0, 6);
+  box.innerHTML = list.length
+    ? html`<div>${list.map(
+        (t) => html`<a class="up" href="/teachers/${t.id}" style="text-decoration:none"><div class="gr"><b>${t.displayName || "이름 없음"} 선생님</b><small>${[t.teachingSchool, t.headline].filter(Boolean).join(" · ") || (t.categories ?? []).map((c) => c.name).join(" · ")}</small></div><span class="chev"></span></a>`,
+      )}</div>`.toString()
+    : html`<a class="b w" href="/">선생님 둘러보기</a>`.toString();
 }
 
 // 선생님 자료 보완 요청의 자주 쓰는 사유 [고르는 이름, 보낼 문구] (웹 v4 #15)
