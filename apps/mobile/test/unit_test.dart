@@ -13,6 +13,8 @@ import 'package:lessonnote/core/util/youtube.dart';
 import 'package:lessonnote/features/lesson/booking_screen.dart';
 import 'package:lessonnote/features/orders/result_screen.dart';
 import 'package:lessonnote/features/my/invite_screen.dart';
+import 'package:lessonnote/features/orders/order_screen.dart';
+import 'package:lessonnote/features/request/submit_screen.dart';
 
 import 'support/fake_api.dart';
 
@@ -175,6 +177,27 @@ void main() {
       expect(InviteScreen.eventText({'active': false, 'startsAt': '2999-01-01T00:00:00Z', 'endsAt': null}), contains('에 시작해요'));
       expect(InviteScreen.eventText({'active': false, 'startsAt': '2020-01-01T00:00:00Z', 'endsAt': '2021-01-01T00:00:00Z'}), '추천 보상 이벤트가 끝났어요.');
       expect(InviteScreen.eventText({'active': false, 'startsAt': null, 'endsAt': null}), contains('곧 시작해요'));
+    });
+  });
+
+  group('영상 길이 가격', () {
+    test('유튜브 길이 입력: 분:초 · 분 초', () {
+      expect(parseLength('4:30'), 270);
+      expect(parseLength('4분 30초'), 270);
+      expect(parseLength('3분'), 180);
+      expect(parseLength('abc'), isNull);
+      expect(parseLength(''), isNull);
+    });
+
+    test('결제 정보 줄: 추가가 있으면 기본 · 추가 · 길이, 없으면 길이만', () {
+      final o = {
+        'service': {'priceKrw': 30000, 'length': {'includedMin': 4, 'perMinKrw': 10000, 'durationSec': 361, 'extraMin': 3, 'extraKrw': 30000}},
+      };
+      expect(lengthRows(o).map((r) => r.$1), ['기본 (4분까지)', '길이 추가 3분', '올린 길이']);
+      expect(lengthRows(o).last.$2, '6분 1초');
+      expect(lengthRows({'service': {'priceKrw': 30000}}), isEmpty);
+      expect(canUpload({'status': 'pending_payment', 'service': {'kind': 'crit'}}), isTrue);
+      expect(canUpload({'status': 'pending_payment', 'service': {'kind': 'lesson'}}), isFalse);
     });
   });
 }

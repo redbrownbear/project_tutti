@@ -22,6 +22,22 @@ class SubmitScreen extends StatefulWidget {
 
 const _open = ['waiting_submission', 'revision_requested'];
 
+/// 코멘트는 결제 전에 먼저 올린다(영상 길이로 금액이 정해짐, 2026-12-10 회의)
+bool canUpload(Json o) {
+  final kind = (o['service'] as Map?)?['kind'] ?? 'crit';
+  return _open.contains(o['status']) || (o['status'] == 'pending_payment' && kind == 'crit');
+}
+
+/// "4:30" · "4분 30초" → 초(모르면 null)
+int? parseLength(String v) {
+  final t = v.trim();
+  var m = RegExp(r'^(\d{1,3}):([0-5]?\d)$').firstMatch(t);
+  if (m != null) return int.parse(m[1]!) * 60 + int.parse(m[2]!);
+  m = RegExp(r'^(?:(\d{1,3})\s*분)?\s*(?:(\d{1,2})\s*초)?$').firstMatch(t);
+  if (m != null && (m[1] != null || m[2] != null)) return int.parse(m[1] ?? '0') * 60 + int.parse(m[2] ?? '0');
+  return null;
+}
+
 class _SubmitScreenState extends State<SubmitScreen> {
   Json? _order;
   Object? _error;
@@ -29,6 +45,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
   PickedFile? _file;
   PickedFile? _score;
   final _yt = TextEditingController();
+  final _ytLen = TextEditingController();
   final _piece = TextEditingController();
   final _goal = TextEditingController();
   final _question = TextEditingController();
@@ -62,7 +79,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
   @override
   void dispose() {
     _poll?.cancel();
-    for (final c in [_yt, _piece, _goal, _question]) {
+    for (final c in [_yt, _ytLen, _piece, _goal, _question]) {
       c.dispose();
     }
     super.dispose();
@@ -70,7 +87,9 @@ class _SubmitScreenState extends State<SubmitScreen> {
 
   bool get _video => (_order?['service'] as Map?)?['mediaType'] == 'video';
   String? get _ytId => youtubeIdOf(_yt.text);
-  bool get _canSend => !_busy && (_readyMediaId != null || (_youtube ? _ytId != null : _file != null));
+  bool get _beforePay => _order?['status'] == 'pending_payment';
+  bool get _canSend =>
+      !_busy && (_readyMediaId != null || (_youtube ? _ytId != null && (!_beforePay || parseLength(_ytLen.text) != null) : _file != null));
 
   Future<void> _pick({bool record = false}) async {
     final ok = await runAction(context, () async {
@@ -136,7 +155,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
       if (_readyMediaId != null) {
         body = {'mediaId': _readyMediaId};
       } else if (_youtube) {
-        body = {'youtubeUrl': _yt.text.trim()};
+        body = {'youtubeUrl': _yt.text.trim(), if (_beforePay) 'youtubeDurationSec': parseLength(_ytLen.text)};
       } else {
         setState(() => _msg = '올리는 중이에요…');
         final media = await uploadMedia(_file!, onProgress: (r) => mounted ? setState(() => _progress = r) : null);
@@ -154,7 +173,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
       final note = _note;
       await Api.submit(widget.orderId, {...body, 'scoreMediaId': ?scoreId, if (note.isNotEmpty) 'note': note});
       if (!mounted) return;
-      toast(context, '제출했어요. 선생님이 확인하면 알림이 가요.');
+      toast(context, _beforePay ? '올렸어요. 금액을 확인하고 결제해 주세요.' : '제출했어요. 선생님이 확인하면 알림이 가요.');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -172,10 +191,10 @@ class _SubmitScreenState extends State<SubmitScreen> {
       appBar: AppBar(title: const Text('자료 올리기')),
       body: o == null
           ? (_error == null ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) : EmptyState(title: '불러오지 못했어요', body: errorText(_error!)))
-          : o['myRole'] != 'buyer' || !_open.contains(o['status'])
+          : o['myRole'] != 'buyer' || !canUpload(o)
               ? const EmptyState(title: '지금은 자료를 올릴 수 없어요', body: '결제 뒤 아직 올리지 않았거나, 선생님이 보완을 요청한 주문에서만 올릴 수 있어요.')
               : _form(o),
-      bottomNavigationBar: o == null || !_open.contains(o['status'])
+      bottomNavigationBar: o == null || !canUpload(o)
           ? null
           : BottomCta(
               note: _msg.isEmpty ? null : _msg,
@@ -183,7 +202,11 @@ class _SubmitScreenState extends State<SubmitScreen> {
                 if (_progress != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(value: _progress)),
                 FilledButton(
                   onPressed: _canSend ? _send : null,
-                  child: Text(_readyMediaId != null ? '이대로 제출하기' : _youtube ? '링크로 제출하기' : '올리고 제출하기'),
+                  child: Text(_readyMediaId != null
+                      ? '이대로 제출하기'
+                      : _beforePay
+                          ? (_youtube ? '링크 내고 금액 확인하기' : '올리고 금액 확인하기')
+                          : _youtube ? '링크로 제출하기' : '올리고 제출하기'),
                 ),
               ]),
             ),
@@ -216,6 +239,19 @@ class _SubmitScreenState extends State<SubmitScreen> {
               errorMaxLines: 2,
             ),
           ),
+          if (_beforePay) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _ytLen,
+              enabled: !_busy,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: '영상 길이 (예: 4:30)',
+                errorText: _ytLen.text.trim().isNotEmpty && parseLength(_ytLen.text) == null ? '4:30처럼 분:초로 적어 주세요.' : null,
+              ),
+            ),
+            const Note('금액을 정하려고 영상 길이를 받아요. 유튜브에 보이는 길이를 그대로 적어 주세요.'),
+          ],
           const Note('‘비공개’ 영상은 재생되지 않으니 ‘일부 공개’로 올려 주세요. 선생님이 앱 안에서 재생하며 코멘트해요.'),
         ] else ...[
           Row(children: [

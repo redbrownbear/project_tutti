@@ -51,6 +51,7 @@ class _PayScreenState extends State<PayScreen> {
                   if (lesson != null) ('방식', lesson['mode'] == 'offline' ? '대면${lesson['location'] != null ? ' · ${lesson['location']}' : ''}' : '온라인(앱 안 화상)'),
                   if (o['dueAt'] != null) ('도착 예정', dateText(o['dueAt'])),
                   ('주문번호', '${o['id']}'.substring(0, 8)),
+                  ...lengthRows(o),
                 ]),
                 const Divider(height: 28),
                 Row(children: [
@@ -129,7 +130,7 @@ class PayDoneScreen extends StatelessWidget {
             const SizedBox(height: 18),
             Center(child: Text(crit ? '결제가 끝났어요' : s['kind'] == 'lesson' ? '레슨 결제가 끝났어요' : '노트를 구매했어요',
                 style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700))),
-            if (crit) const Center(child: Note('이제 연주 영상과 악보를 올려 주세요.')),
+            if (crit) Center(child: Note(o['status'] == 'waiting_submission' ? '이제 연주 영상과 악보를 올려 주세요.' : '선생님에게 전달했어요. 수락하면 알림이 가요.')),
             const SizedBox(height: 22),
             KeyValues([
               ('주문번호', '${o['id']}'.substring(0, 8)),

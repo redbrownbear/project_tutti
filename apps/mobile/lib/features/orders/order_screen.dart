@@ -32,7 +32,8 @@ class _OrderScreenState extends State<OrderScreen> {
   Future<(Json, List<Json>)> _load() async {
     final o = ((await Api.order(widget.orderId))['order'] as Map).cast<String, dynamic>();
     final kind = (o['service'] as Map?)?['kind'];
-    final noSubs = ['pending_payment', 'paid', 'waiting_submission', 'cancelled'].contains(o['status']) || kind == 'lesson' || kind == 'note';
+    // 코멘트는 결제 전에 영상을 먼저 올린다(그래서 결제 대기에서도 올린 자료를 읽는다)
+    final noSubs = ['paid', 'waiting_submission'].contains(o['status']) || kind == 'lesson' || kind == 'note';
     final subs = noSubs
         ? <Json>[]
         : [for (final s in ((await Api.submissions(widget.orderId))['submissions'] as List? ?? const [])) (s as Map).cast<String, dynamic>()];
@@ -82,7 +83,7 @@ class _OrderScreenState extends State<OrderScreen> {
         if (kind != 'lesson' && kind != 'note') ...[
           SectionHeader('올린 자료 · ${mediaType[s['mediaType']] ?? ''}'),
           if (subs.isEmpty)
-            Note(o['status'] == 'waiting_submission' ? '아직 올린 자료가 없어요.' : o['status'] == 'pending_payment' ? '결제한 뒤에 자료를 올릴 수 있어요.' : '올린 자료가 없어요.', top: 0)
+            Note(o['status'] == 'waiting_submission' ? '아직 올린 자료가 없어요.' : o['status'] == 'pending_payment' ? '자료를 먼저 올리면 금액이 정해지고 결제할 수 있어요.' : '올린 자료가 없어요.', top: 0)
           else
             for (final x in subs)
               LineCard(
@@ -108,6 +109,7 @@ class _OrderScreenState extends State<OrderScreen> {
         const SectionHeader('결제 정보'),
         KeyValues([
           ('주문번호', '${o['id']}'.substring(0, 8)),
+          ...lengthRows(o),
           ('결제 금액', won(o['amountKrw'] as num?)),
           if (o['paidAt'] != null) ('결제', dateText(o['paidAt'], withTime: true)),
         ]),
@@ -393,6 +395,26 @@ class _OrderScreenState extends State<OrderScreen> {
           }))
         : null;
     return switch (st) {
+      // 코멘트는 영상을 먼저 올려야 금액이 정해진다
+      'pending_payment' when kind != 'lesson' && kind != 'note' && subs.isEmpty => [
+          gap(BusyButton('${mediaType[(o['service'] as Map?)?['mediaType']] ?? '자료'} 올리기', onPressed: () async {
+            await push(context, SubmitScreen(orderId: id));
+            _reload();
+          })),
+          const Note('올린 뒤 금액을 확인하고 결제해요. 선생님에게는 결제한 뒤에 전달돼요.'),
+          gap(BusyButton('신청 취소', kind: BtnKind.danger, onPressed: () => _cancel(id, '신청 취소', '결제 전이라 바로 취소돼요.'))),
+        ],
+      'pending_payment' when kind != 'lesson' && kind != 'note' => [
+          gap(BusyButton('${won(o['amountKrw'] as num?)} 결제하기', onPressed: () async {
+            await push(context, PayScreen(orderId: id));
+            _reload();
+          })),
+          gap(BusyButton('다른 자료로 바꾸기', kind: BtnKind.secondary, onPressed: () async {
+            await push(context, SubmitScreen(orderId: id));
+            _reload();
+          })),
+          gap(BusyButton('신청 취소', kind: BtnKind.danger, onPressed: () => _cancel(id, '신청 취소', '결제 전이라 바로 취소돼요.'))),
+        ],
       'pending_payment' => [
           gap(BusyButton('${won(o['amountKrw'] as num?)} 결제하기', onPressed: () async {
             await push(context, PayScreen(orderId: id));
@@ -615,4 +637,18 @@ class _OrderScreenState extends State<OrderScreen> {
     if (v == null) return;
     await _do(() => Api.lessonChange('${o['id']}', startsAt: at.toUtc().toIso8601String(), message: v['message']), '시간 변경을 보냈어요. 상대의 답을 기다려요');
   }
+}
+
+/// 영상 길이 가격 줄(기본 · 길이 추가 · 올린 길이) — 결제 화면에서도 쓴다
+List<(String, String)> lengthRows(Json o) {
+  final l = ((o['service'] as Map?)?['length'] as Map?)?.cast<String, dynamic>();
+  if (l == null) return const [];
+  final sec = (l['durationSec'] as num?)?.toInt() ?? 0;
+  return [
+    if ((l['extraKrw'] as num? ?? 0) > 0) ...[
+      ('기본 (${l['includedMin']}분까지)', won((o['service'] as Map?)?['priceKrw'] as num?)),
+      ('길이 추가 ${l['extraMin']}분', '+${won(l['extraKrw'] as num?)}'),
+    ],
+    ('올린 길이', '${sec ~/ 60}분 ${sec % 60}초'),
+  ];
 }

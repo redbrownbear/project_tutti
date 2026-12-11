@@ -137,16 +137,20 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
           FieldSpec('categoryId', '분야', type: FieldType.select, options: _cats),
           const FieldSpec('title', '상품 이름', required: true, hint: '예: 연주 코멘트'),
           FieldSpec('mediaType', '받는 자료', type: FieldType.select, options: [for (final e in mediaType.entries) (e.key, e.value)], value: 'video'),
-          const FieldSpec('priceKrw', '가격(원)', type: FieldType.number, required: true),
+          const FieldSpec('priceKrw', '기본 가격(원)', type: FieldType.number, required: true),
+          const FieldSpec('perMinuteKrw', '1분당 추가 금액(원, 영상 · 녹음만 · 선택)', type: FieldType.number, hint: '예: 10000'),
           const FieldSpec('description', '설명', type: FieldType.textarea),
         ],
+        body: '영상 · 녹음 코멘트는 정해진 기본 길이를 넘으면 1분마다 더 받을 수 있어요. 비우면 길이와 상관없이 같은 가격이에요.',
         ok: '추가');
     if (v == null || !mounted) return;
+    final perMin = ['video', 'audio'].contains(v['mediaType']) ? intOf(v['perMinuteKrw']) : null;
     if (await runAction(context, () => Api.createService({
           'categoryId': v['categoryId'],
           'title': v['title'],
           'mediaType': v['mediaType'],
           'priceKrw': intOf(v['priceKrw']),
+          'perMinuteKrw': ?perMin,
           if (v['description']!.isNotEmpty) 'description': v['description'],
         }))) {
       if (mounted) toast(context, '상품을 추가했어요');
@@ -198,12 +202,14 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
 
   Future<void> _edit(Json s) async {
     final lesson = s['kind'] == 'lesson';
+    final byLength = !lesson && ['video', 'audio'].contains(s['mediaType']);
     final v = await showFormSheet(context,
         title: '상품 수정',
         body: lesson ? '레슨 가격 · 방식을 바꾸려면 판매를 멈추고 새 레슨 상품을 만들어 주세요.' : null,
         fields: [
           FieldSpec('title', '상품 이름', required: true, value: '${s['title'] ?? ''}'),
-          if (!lesson) FieldSpec('priceKrw', '가격(원)', type: FieldType.number, required: true, value: '${s['priceKrw'] ?? ''}'),
+          if (!lesson) FieldSpec('priceKrw', '기본 가격(원)', type: FieldType.number, required: true, value: '${s['priceKrw'] ?? ''}'),
+          if (byLength) FieldSpec('perMinuteKrw', '1분당 추가 금액(원, 비우면 같은 가격)', type: FieldType.number, value: '${s['perMinuteKrw'] ?? ''}'),
           FieldSpec('description', '설명', type: FieldType.textarea, value: s['description'] as String?),
         ],
         ok: '저장');
@@ -211,6 +217,7 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
     if (await runAction(context, () => Api.updateService('${s['id']}', {
           'title': v['title'],
           if (!lesson) 'priceKrw': intOf(v['priceKrw']),
+          if (byLength) 'perMinuteKrw': intOf(v['perMinuteKrw']),
           'description': v['description'],
         }))) {
       if (mounted) toast(context, '저장했어요');
@@ -245,6 +252,7 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
                     const Spacer(),
                     Text(won(s['priceKrw'] as num?), style: const TextStyle(fontWeight: FontWeight.w700)),
                   ]),
+                  if (s['perMinuteKrw'] != null) Text('기본 길이를 넘으면 1분당 ${won(s['perMinuteKrw'] as num?)}', style: const TextStyle(fontSize: 12, color: Palette.mute)),
                   const SizedBox(height: 6),
                   Text('${s['title']}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   Text(
