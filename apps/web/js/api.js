@@ -27,6 +27,9 @@ export const api = {
   // 가입 정보: 태어난 해 · 법정대리인 동의
   confirmAge: (birthYear, guardianConsent) => client.put("/me/age", { birthYear, ...(guardianConsent ? { guardianConsent: true } : {}) }),
   withdraw: (reason) => client.delete("/me", { body: reason ? { reason } : {} }),
+  // 친구 초대 · 추천 보상: 내 코드 · 추천한 선생님 수 · 보상 합계 · 이벤트 기간 / 추천 코드 주인 확인
+  myReferral: () => client.get("/me/referral"),
+  referralCode: (code) => client.get(`/referral-codes/${encodeURIComponent(code)}`),
   notificationSettings: () => client.get("/me/notification-settings"),
   updateNotificationSettings: (body) => client.put("/me/notification-settings", body),
   registerPushToken: (token) => client.post("/me/push-tokens", { token, platform: "web" }),

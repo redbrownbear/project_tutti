@@ -4,6 +4,7 @@ import { markReprompt } from "../login-flow.js";
 import { isTeacher, logout, refreshMe, session, whenReady } from "../session.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { EXPERT_STATUS, MEDIA_TYPE, statusChip } from "../labels.js";
+import { inviteLink } from "../referral.js";
 
 const MENU = [
   ["home", "/my", "마이 홈"],
@@ -63,10 +64,43 @@ async function paged(el, load, key, render, empty) {
   return () => items;
 }
 
+/** 친구 초대 · 추천 보상: 내 링크(복사) · 추천한 선생님 수 · 보상 합계. 보상 받는 방법(계좌 등록)은 아직 정하지 않았다 */
+function inviteSection(el) {
+  const when = (ev) => {
+    if (ev.active) return `지금 추천 보상 이벤트 중이에요(${dateText(ev.startsAt)} ~ ${dateText(ev.endsAt)}).`;
+    if (ev.endsAt && Date.parse(ev.endsAt) <= Date.now()) return "추천 보상 이벤트가 끝났어요.";
+    if (ev.startsAt) return `추천 보상 이벤트는 ${dateText(ev.startsAt)}에 시작해요.`;
+    return "추천 보상 이벤트는 곧 시작해요. 링크로 가입한 선생님은 지금도 기록돼요.";
+  };
+  view(el, () => api.myReferral(), ({ referral: r }) => {
+    const t = r.totals;
+    return html`<p class="note">내 링크로 가입한 선생님이 레슨 · 코멘트를 팔면, 결제 금액의 ${r.event.rewardPct ?? "-"}%를 보상으로 드려요.
+        보상은 플랫폼 수수료에서 드려서 선생님이 받는 돈은 줄지 않아요. 내가 직접 추천한 선생님만 해당돼요.</p>
+      <p class="note" style="margin-top:6px">${when(r.event)} 이벤트는 모두에게 같은 기간에 진행하고, 사정에 따라 일찍 끝날 수 있어요.</p>
+      <label class="lab">내 초대 링크</label>
+      <div style="display:flex;gap:8px"><input class="inp" id="invLink" readonly value="${inviteLink(r.code)}"><button type="button" class="b sm" id="invCopy">복사</button></div>
+      <dl class="kv" style="margin-top:12px"><dt>추천한 선생님</dt><dd>${r.referredTeachers}명${r.referredTeachers ? ` (심사 승인 ${r.approvedTeachers}명)` : ""}</dd>
+        <dt>지급 예정 보상</dt><dd>${won(t.pendingKrw + t.payableKrw)}</dd><dt>지급 완료</dt><dd>${won(t.paidKrw)}</dd></dl>
+      <p class="note" style="margin-top:6px">결제가 환불되면 그 주문의 보상은 취소돼요. 보상 받는 방법은 곧 알려 드려요.</p>`;
+  });
+  el.onclick = async (e) => {
+    if (!e.target.closest("#invCopy")) return;
+    const input = el.querySelector("#invLink");
+    try {
+      await navigator.clipboard.writeText(input.value);
+      toast("링크를 복사했어요");
+    } catch {
+      input.select();
+      toast("링크를 길게 눌러 복사해 주세요");
+    }
+  };
+}
+
 const BODY = {
   async home(el) {
     el.innerHTML = String(html`<div class="pn"><h3>최근 신청</h3><div id="recent"></div><p style="margin-top:12px"><a class="lnk" href="/orders">전체 보기</a></p></div>
-      <div id="tban"></div>`);
+      <div id="tban"></div><div class="pn" style="margin-top:18px"><h3>친구 초대 · 추천 보상</h3><div id="invite"></div></div>`);
+    inviteSection(el.querySelector("#invite"));
     view(el.querySelector("#recent"), () => api.orders({ role: "buyer", limit: 3 }), ({ orders }) =>
       orders.length
         ? html`<div class="lst">${orders.map((o) => html`<a href="/orders/${o.id}">${raw(statusChip(o.status))}<div class="gr"><b>${o.service?.title ?? "코멘트"}</b><small>${o.service?.expertDisplayName ?? ""} 선생님 · ${dateText(o.createdAt)} 신청</small></div><span class="chev"></span></a>`)}</div>`

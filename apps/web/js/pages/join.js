@@ -2,6 +2,7 @@
 // 저장한 뒤에는 학교 · 인증 서류 · 소개 영상도 올릴 수 있다.
 import { api } from "../api.js";
 import { EXPERT_STATUS } from "../labels.js";
+import { clearRef, storedRef } from "../referral.js";
 import { refreshMe, session } from "../session.js";
 import { busy, html, state, toast, view } from "../shared/ui.js";
 import { renderCredentialEditor } from "./credentials.js";
@@ -23,6 +24,8 @@ export async function joinPage(el) {
     ({ categories, profile: p }) => {
       const st = p?.status;
       const editable = !p || st === "draft" || st === "rejected";
+      // 추천 코드는 심사를 한 번도 받지 않은 작성 중일 때만 넣을 수 있다(서버도 막는다)
+      const refEditable = !p?.referrer && (!p || (st === "draft" && !p.reviewNote));
       const picked = new Set((p?.categories ?? []).map((c) => c.id));
       const genres = categories.filter((c) => !c.parentId);
       return html`<div class="wrap"><div class="pgh"><a class="back" href="/my">마이</a><div class="eyebrow">Teacher Application</div>
@@ -52,6 +55,12 @@ export async function joinPage(el) {
           <div class="pn"><h3><i>3</i>수업 목표</h3><div class="chips">${GOALS.map(([k, n, sub]) => html`<button type="button" class="chip${(p?.lessonGoals ?? []).includes(k) ? " on" : ""}" data-goal="${k}" title="${sub}" ${editable ? "" : "disabled"}>${n}</button>`)}</div>
             <p class="note" style="margin-top:6px">전공 레슨(입시 · 콩쿠르 · 연주회 준비)과 취미 중 맞는 것을 모두 골라 주세요.</p></div>
           <div class="pn"><h3><i>4</i>경력 · 인증 서류</h3><div id="docs"></div></div>
+          ${p?.referrer
+            ? html`<div class="pn"><h3>추천한 분</h3><p class="note">${p.referrer.displayName || "이름 없는 회원"} 님의 추천으로 가입했어요.</p></div>`
+            : refEditable
+              ? html`<div class="pn"><h3>추천 코드 <small>선택</small></h3><input class="inp" id="ref" maxlength="16" placeholder="추천받은 코드가 있으면 적어 주세요" value="${storedRef()}" autocapitalize="characters">
+                  <p class="note" id="refInfo" style="margin-top:6px">추천한 분은 한 번 정하면 바꿀 수 없어요. 심사 신청 전까지만 넣을 수 있어요.</p></div>`
+              : ""}
         </div><aside class="stick"><div class="pn">
           ${editable ? html`<button type="button" class="b w" id="save">저장하기</button><button type="button" class="b dk w" style="margin-top:8px" id="submit">심사 신청하기</button>
             <p class="note" style="margin-top:12px">저장한 뒤 신청할 수 있어요. 직함과 분야가 있어야 신청돼요.</p>`
@@ -62,6 +71,25 @@ export async function joinPage(el) {
   if (!data) return;
   // 이 화면에서 받은 심사 상태가 머리줄 · 화면 이동 판단에 쓰는 값과 다르면(그사이 승인 · 반려됨) 맞춘다
   if ((data.profile?.status ?? null) !== (session.expert?.status ?? null)) refreshMe().catch(() => {});
+  // 추천 코드: 주인 이름을 보여 주고, 저장해 둔 코드가 없는 코드면 지운다
+  const refEl = el.querySelector("#ref");
+  const refInfo = el.querySelector("#refInfo");
+  const checkRef = async () => {
+    const code = refEl.value.trim();
+    if (!code) return;
+    try {
+      const { referrer } = await api.referralCode(code);
+      refInfo.textContent = `${referrer.displayName || "이름 없는 회원"} 님이 추천했어요. 저장하면 추천한 분으로 기록돼요.`;
+    } catch (err) {
+      if (err.status !== 404 && err.status !== 400) return;
+      refInfo.textContent = err.status === 400 ? "내 추천 코드는 넣을 수 없어요." : "추천 코드를 찾을 수 없어요. 다시 확인해 주세요.";
+      if (code.toUpperCase() === storedRef()) clearRef();
+    }
+  };
+  if (refEl) {
+    refEl.addEventListener("change", checkRef);
+    checkRef();
+  }
   if (data.profile) renderCredentialEditor(el.querySelector("#docs"), { editable: data.profile.status !== "pending" && data.profile.status !== "suspended" });
   else el.querySelector("#docs").innerHTML = String(html`<p class="sub">먼저 저장하면 학교 · 서류 · 영상을 올릴 수 있어요.</p>`);
   let profile = data.profile;
@@ -88,10 +116,13 @@ export async function joinPage(el) {
     if (v("#dn")) b.displayName = v("#dn");
     b.headline = v("#hl");
     b.bio = v("#bio");
+    if (refEl?.value.trim()) b.referralCode = refEl.value.trim();
     return b;
   };
   const save = async () => {
     profile = (profile ? await api.updateExpertProfile(body()) : await api.createExpertProfile(body())).profile;
+    // 추천한 분이 기록됐으면 이 기기에 저장해 둔 코드는 더 쓰지 않는다
+    if (profile.referrer) clearRef();
   };
   el.querySelector("#save")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {

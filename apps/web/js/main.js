@@ -1,10 +1,14 @@
 import { finishSocialLogin, showJoinNotice } from "./login-flow.js";
 import { api } from "./api.js";
 import { finishPayment } from "./pay-flow.js";
+import { captureRef } from "./referral.js";
 import { createRouter, currentPath } from "./router.js";
 import { routes } from "./routes.js";
 import { isTeacher, landingAfterLogin, logout, onSession, refreshMe, session, whenReady, whenUserLoaded } from "./session.js";
 import { html, toast } from "./shared/ui.js";
+
+// 친구 초대 링크로 들어왔으면 추천 코드를 저장해 둔다(선생님 가입 때 씀)
+captureRef();
 
 if (!window.APP_CONFIG?.firebase?.apiKey) {
   console.info("Firebase 웹 설정이 비어 있어 로그인 없이 시작합니다 (js/config.js).");
