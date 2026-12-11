@@ -164,7 +164,7 @@ class _OrderScreenState extends State<OrderScreen> {
       hl = st == 'revision_requested' || st == 'feedback_completed';
     } else {
       text = switch (st) {
-        'submitted' => '새 요청이에요. 자료를 보고 수락해 주세요. 수락 기한이 지나면 자동으로 취소 · 환불돼요.',
+        'submitted' => '새 요청이에요. 수락하면 자료를 볼 수 있어요. 수락 기한이 지나면 자동으로 취소 · 환불돼요.',
         'in_review' => '작성 중이에요. 코멘트를 하나 이상 남겨야 보낼 수 있어요.',
         'revision_requested' => '수강생이 자료를 다시 올리기를 기다리고 있어요(그동안 마감이 멈춰요).',
         'awaiting_confirmation' => '예약 요청이에요. 확정하거나 거절해 주세요.',
@@ -360,8 +360,7 @@ class _OrderScreenState extends State<OrderScreen> {
       return [
         if (st == 'submitted') ...[
           gap(BusyButton('수락하기', onPressed: () => _do(() => Api.startReview(id), '수락했어요. 완료 마감 안에 코멘트를 보내 주세요.'))),
-          ?viewBtn,
-          gap(BusyButton('자료 보완 요청', kind: BtnKind.secondary, onPressed: () => _revision(id))),
+          const Padding(padding: EdgeInsets.only(bottom: 8), child: Note('수락하면 수강생이 올린 영상 · 악보가 열려요.')),
         ],
         if (st == 'in_review') ...[
           ?viewBtn,
@@ -369,6 +368,7 @@ class _OrderScreenState extends State<OrderScreen> {
             if (!await confirmDialog(context, title: '작성 완료하고 보내기', body: '수강생에게 코멘트가 도착했다고 알려요. 보낸 뒤에는 고칠 수 없어요.', ok: '보내기')) return;
             await _do(() => Api.finishReview(id), '코멘트를 보냈어요');
           })),
+          gap(BusyButton('자료 보완 요청', kind: BtnKind.secondary, onPressed: () => _revision(id))),
         ],
         if (st == 'submitted' || st == 'in_review')
           gap(BusyButton('마감 하루 미루기', kind: BtnKind.secondary, onPressed: () async {

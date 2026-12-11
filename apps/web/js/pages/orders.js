@@ -111,7 +111,7 @@ export async function orderPage(el, { params }) {
                   (s) => html`<a class="up" href="/submissions/${s.id}" style="text-decoration:none"><div class="gr"><b>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</b>
                     <small>${s.youtube ? "유튜브 링크" : bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small></div><span class="chev"></span></a>`,
                 )}</div>`
-              : html`<p class="sub">${o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "자료를 먼저 올리면 금액이 정해지고 결제할 수 있어요." : "올린 자료가 없어요."}</p>`
+              : html`<p class="sub">${o.myRole === "expert" && !o.reviewStartedAt && ["submitted", "revision_requested"].includes(o.status) ? "수락하면 수강생이 올린 영상 · 악보를 볼 수 있어요." : o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "자료를 먼저 올리면 금액이 정해지고 결제할 수 있어요." : "올린 자료가 없어요."}</p>`
           }</div>`}
           ${fixPanel(o)}
           ${repeatPanel(o, repeat)}
@@ -370,7 +370,7 @@ function actions(o, subs) {
   if (o.service?.kind === "lesson") return lessonActions(o);
   if (o.myRole === "expert") {
     const ext = deadlineBox(o);
-    if (o.status === "submitted") return html`<button type="button" class="b dk w" data-act="start">수락하기</button><p class="note">수락 기한이 지나면 자동으로 취소 · 전액 환불돼요.</p>${view}<button type="button" class="b w" data-act="fix">자료 보완 요청</button>${ext}`;
+    if (o.status === "submitted") return html`<button type="button" class="b dk w" data-act="start">수락하기</button><p class="note">수락하면 올린 자료가 열려요. 수락 기한이 지나면 자동으로 취소 · 전액 환불돼요.</p>${ext}`;
     if (o.status === "in_review") return html`${view}<button type="button" class="b dk w" data-act="finish">작성 완료하고 보내기</button><p class="note">코멘트를 하나 이상 남겨야 보낼 수 있어요.</p><button type="button" class="b w" data-act="fix">자료 보완 요청</button>${ext}`;
     if (o.status === "revision_requested") return html`${view}<p class="note">수강생이 자료를 다시 올리면 마감 기한이 이어져요.</p>${ext}`;
     if (o.fixRequest?.status === "waiting") return html`${view}<p class="note">학생 보완 요청에 답해 주세요(왼쪽).</p>`;
