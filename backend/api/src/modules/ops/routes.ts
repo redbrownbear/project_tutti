@@ -141,7 +141,8 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     const today = `o.created_at >= (${KST_TODAY})::timestamp at time zone 'Asia/Seoul'`;
     const [ordersToday, paidToday, overdue, refunds, reports, inquiries, experts, docs, media, notes, payable, deleteFailed] = await Promise.all([
       one(`select count(*) as n from orders o where ${today}`),
-      one(`select coalesce(sum(p.amount_krw), 0) as n from payments p where p.status = 'done' and p.approved_at >= (${KST_TODAY})::timestamp at time zone 'Asia/Seoul'`),
+      // 통계와 같은 기준(오늘 승인된 결제, 뒤에 환불돼도 포함 · 테스트 결제 제외, QA L-1)
+      one(`select coalesce(sum(p.amount_krw), 0) as n from payments p where p.status in ('done', 'canceled', 'partial_canceled') and p.provider <> 'test' and p.approved_at >= (${KST_TODAY})::timestamp at time zone 'Asia/Seoul'`),
       one(`select count(*) as n from orders o where o.status in ('submitted', 'in_review') and o.due_at < now()`),
       one(`select count(*) as n from orders o where o.status = 'refund_requested'`),
       one(`select count(*) as n from reports where status in ('open', 'reviewing')`),
@@ -160,14 +161,16 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     const from = c.req.query('from');
     const to = c.req.query('to');
     if ((from && !DATE.test(from)) || (to && !DATE.test(to))) throw new BadRequest('날짜는 YYYY-MM-DD로 보내 주세요.');
+    if (from && to && from > to) throw new BadRequest('시작일이 끝나는 날보다 늦어요.'); // QA L-19
     const { rows } = await deps.db.query<{ day: string; orders: number; paid_krw: string; refunded_krw: string; signups: number; completed: number }>(
       `with days as (
          select d::date as day from generate_series(coalesce($1::date, ${KST_TODAY} - 29), coalesce($2::date, ${KST_TODAY}), interval '1 day') d
        )
        select days.day::text,
               (select count(*)::int from orders o where (o.created_at at time zone 'Asia/Seoul')::date = days.day) as orders,
-              (select coalesce(sum(p.amount_krw), 0)::text from payments p where p.status in ('done', 'canceled', 'partial_canceled') and (p.approved_at at time zone 'Asia/Seoul')::date = days.day) as paid_krw,
-              (select coalesce(sum(o.amount_krw), 0)::text from orders o where o.status = 'refunded' and (o.refunded_at at time zone 'Asia/Seoul')::date = days.day) as refunded_krw,
+              (select coalesce(sum(p.amount_krw), 0)::text from payments p where p.status in ('done', 'canceled', 'partial_canceled') and p.provider <> 'test' and (p.approved_at at time zone 'Asia/Seoul')::date = days.day) as paid_krw,
+              (select coalesce(sum(o.amount_krw), 0)::text from orders o where o.status = 'refunded' and (o.refunded_at at time zone 'Asia/Seoul')::date = days.day
+                and not exists (select 1 from payments tp where tp.order_id = o.id and tp.provider = 'test')) as refunded_krw,
               (select count(*)::int from users u where (u.created_at at time zone 'Asia/Seoul')::date = days.day) as signups,
               (select count(*)::int from orders o where o.status = 'completed' and (o.completed_at at time zone 'Asia/Seoul')::date = days.day) as completed
          from days order by days.day`,
