@@ -14,6 +14,9 @@ export type ReviewItem = {
   categories: { id: string; slug: string; name: string }[];
   createdAt: string;
   updatedAt: string;
+  /** 출시 전 사전 등록 선생님(혜택은 미정) */
+  preregistered: boolean;
+  preregisteredAt: string | null;
   /** 이 선생님을 추천한 사람(추천 보상 대상) */
   referrer: { id: string; displayName: string | null; email: string | null } | null;
   /** 프로필 항목(웹 v4): 심사 때 같이 본다 */
@@ -39,6 +42,8 @@ type ReviewRow = {
   categories: ReviewItem['categories'];
   created_at: string;
   updated_at: string;
+  preregistered: boolean;
+  preregistered_at: string | null;
   referrer_id: string | null;
   referrer_name: string | null;
   referrer_email: string | null;
@@ -64,11 +69,16 @@ export async function audit(
 }
 
 /** 상태별 전문가 프로필. 검토 대기는 먼저 요청한 순서(오래된 것부터). */
-export async function listExpertsForReview(db: SqlExecutor, status: ExpertStatus, limit: number) {
+export async function listExpertsForReview(
+  db: SqlExecutor,
+  status: ExpertStatus,
+  limit: number,
+  opts: { preregisteredOnly?: boolean } = {},
+) {
   const { rows } = await db.query<ReviewRow>(
     `select p.user_id, u.email, u.display_name, p.headline, p.bio, p.status, p.review_note,
             p.created_at::text as created_at, p.updated_at::text as updated_at,
-            p.referred_by as referrer_id, ru.display_name as referrer_name, ru.email as referrer_email,
+            p.preregistered, p.preregistered_at::text as preregistered_at, p.referred_by as referrer_id, ru.display_name as referrer_name, ru.email as referrer_email,
             coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name) order by c.slug)
                         from expert_categories ec join categories c on c.id = ec.category_id
                        where ec.expert_id = p.user_id), '[]') as categories,
@@ -78,7 +88,7 @@ export async function listExpertsForReview(db: SqlExecutor, status: ExpertStatus
                        where es.expert_id = p.user_id), '[]') as schools
        from expert_profiles p join users u on u.id = p.user_id
        left join users ru on ru.id = p.referred_by
-      where p.status = $1
+      where p.status = $1 ${opts.preregisteredOnly ? 'and p.preregistered' : ''}
       order by p.updated_at, p.user_id
       limit $2`,
     [status, limit],
@@ -95,6 +105,8 @@ export async function listExpertsForReview(db: SqlExecutor, status: ExpertStatus
       categories: r.categories,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
+      preregistered: r.preregistered,
+      preregisteredAt: r.preregistered_at,
       referrer: r.referrer_id ? { id: r.referrer_id, displayName: r.referrer_name, email: r.referrer_email } : null,
       profileFields: {
         lessonGoals: r.lesson_goals,

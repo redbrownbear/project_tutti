@@ -52,6 +52,8 @@ export const POLICY_KEYS = {
   referral_reward_pct: { label: '추천 보상(추천한 선생님 결제 금액의 %, 수수료 안에서)', schema: z.number().positive().max(15) },
   referral_event_starts_at: { label: '추천 이벤트 시작(이 시각 이후 결제부터)', schema: isoTime },
   referral_event_ends_at: { label: '추천 이벤트 끝(이 시각 전 결제까지, 모두에게 같이 끝남)', schema: isoTime },
+  // 선생님 사전 등록(2026-12-10 회의): 출시 전엔 켬, 출시할 때 끈다. 켜져 있을 때 낸 심사 신청은 '사전 등록'으로 표시
+  teacher_preregistration_open: { label: '선생님 사전 등록 받는 중(출시 전, 심사 신청 때 사전 등록 표시)', schema: z.boolean() },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   face_blur_auto_enabled: { label: '제출 영상 얼굴 자동 모자이크(끔: 학생이 편집 앱에서 직접 가려요)', schema: z.boolean() },
   media_download_limit: { label: '원본 영상 내려받기 횟수(파일 · 사람마다, 재생은 세지 않음)', schema: posInt },

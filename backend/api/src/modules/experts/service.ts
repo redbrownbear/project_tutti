@@ -1,6 +1,7 @@
 import { ApiError } from '../../lib/errors.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
+import { getSetting } from '../../lib/settings.js';
 import { attachReferrer } from '../referrals/service.js';
 import { hobbyPricePolicy } from './profileFields.js';
 import type { Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
@@ -46,8 +47,13 @@ export type ProfileInput = {
   referralCode?: string | undefined;
 };
 
-/** 본인에게만 보이는 것: 추천한 분 */
-export type MyExpertProfile = OwnExpertProfile & { referrer: { displayName: string | null } | null };
+/** 본인에게만 보이는 것: 추천한 분 · 사전 등록 선생님인지 */
+export type MyExpertProfile = OwnExpertProfile & { referrer: { displayName: string | null } | null; preregistered: boolean };
+
+/** 선생님 사전 등록을 받는 중인지(출시 전). 정책값이 없거나 꺼져 있으면 false */
+export async function preregistrationOpen(db: SqlExecutor): Promise<boolean> {
+  return (await getSetting<boolean>(db, 'teacher_preregistration_open')) === true;
+}
 
 
 export type ProfileRow = {
@@ -112,8 +118,8 @@ export function toPublic(r: ProfileRow): PublicExpert {
 
 export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<MyExpertProfile | null> {
   const row = (
-    await db.query<ProfileRow & { referrer_id: string | null; referrer_name: string | null }>(
-      `select ${PROFILE_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name
+    await db.query<ProfileRow & { referrer_id: string | null; referrer_name: string | null; preregistered: boolean }>(
+      `select ${PROFILE_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name, p.preregistered
          ${PROFILE_FROM}
          left join users ru on ru.id = p.referred_by
         where p.user_id = $1`,
@@ -121,7 +127,11 @@ export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<My
     )
   ).rows[0];
   if (!row) return null;
-  return { ...toOwn(row), referrer: row.referrer_id ? { displayName: row.referrer_name } : null };
+  return {
+    ...toOwn(row),
+    referrer: row.referrer_id ? { displayName: row.referrer_name } : null,
+    preregistered: row.preregistered,
+  };
 }
 
 /** 켜져 있는 카테고리만 받는다. 하나라도 없거나 꺼져 있으면 거부. */
@@ -219,7 +229,10 @@ export async function updateProfile(db: Db, userId: string, input: ProfileInput)
   return (await getOwnProfile(db, userId))!;
 }
 
-/** 작성 중이거나 반려된 프로필을 관리자 검토로 보낸다. 소개 한 줄과 분야 하나 이상이 있어야 한다. */
+/**
+ * 작성 중이거나 반려된 프로필을 관리자 검토로 보낸다. 소개 한 줄과 분야 하나 이상이 있어야 한다.
+ * 정책값 teacher_preregistration_open이 켜져 있으면 사전 등록 선생님으로 표시한다(혜택은 미정).
+ */
 export async function submitProfile(db: Db, userId: string): Promise<MyExpertProfile> {
   await db.transaction(async (tx) => {
     const cur = (
@@ -237,7 +250,16 @@ export async function submitProfile(db: Db, userId: string): Promise<MyExpertPro
     if (!cur.headline?.trim() || cur.n === 0) {
       throw new ApiError(400, 'expert.incomplete', '한 줄 소개와 전문 분야를 먼저 적어 주세요.');
     }
-    await tx.query(`update expert_profiles set status = 'pending' where user_id = $1`, [userId]);
+    // 출시 전(사전 등록 받는 중)에 낸 신청이면 사전 등록 선생님으로 표시한다. 한 번 표시되면 그대로
+    const open = await preregistrationOpen(tx);
+    await tx.query(
+      `update expert_profiles
+          set status = 'pending',
+              preregistered = preregistered or $2,
+              preregistered_at = case when preregistered then preregistered_at when $2 then now() else null end
+        where user_id = $1`,
+      [userId, open],
+    );
   });
   return (await getOwnProfile(db, userId))!;
 }

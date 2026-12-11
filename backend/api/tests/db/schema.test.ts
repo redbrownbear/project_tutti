@@ -125,6 +125,8 @@ describe('0001_init schema', () => {
       { key: 'repeat_discount_default_on', value: false },
       { key: 'repeat_request_discount_pct', value: 10 },
       { key: 'settlement_payout_day', value: 10 },
+      // 2026-12-10 회의 결정: 출시 전 선생님 사전 등록 받는 중(0047)
+      { key: 'teacher_preregistration_open', value: true },
       {
         key: 'upload_limits',
         value: { video: { maxBytes: 3221225472, mimeTypes: ['video/mp4', 'video/quicktime', 'video/webm'], extensions: ['mp4', 'mov', 'webm'] } },

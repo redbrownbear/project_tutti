@@ -7,7 +7,7 @@ import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
 import { hobbyPricePolicy, profileFieldsBody } from './profileFields.js';
 import { repeatDiscountEnabled, repeatDiscountPct } from '../orders/repeatDiscount.js';
-import { createProfile, getOwnProfile, getPublicExpert, submitProfile, updateProfile } from './service.js';
+import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
 
@@ -33,10 +33,10 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
 
   app.get('/experts/profile', async (c) => {
     const profile = await getOwnProfile(deps.db, c.get('user').id);
+    // 내 정보 화면의 취미 코멘트 가격 선택지 · 기본값 안내용, 선생님 가입 화면의 사전 등록 안내용(출시 전이면 true)
+    const extra = { hobbyPricePolicy: await hobbyPricePolicy(deps.db), preregistrationOpen: await preregistrationOpen(deps.db) };
     // 아직 선생님 가입 전이면 오류가 아니라 profile: null(모든 화면이 로그인할 때마다 부르므로)
-    if (!profile) return c.json({ profile: null, hobbyPricePolicy: await hobbyPricePolicy(deps.db) });
-    // 내 정보 화면의 취미 코멘트 가격 선택지 · 기본값 안내용
-    return c.json({ profile, hobbyPricePolicy: await hobbyPricePolicy(deps.db) });
+    return c.json({ profile: profile ?? null, ...extra });
   });
 
   app.post('/experts/profile', async (c) => {

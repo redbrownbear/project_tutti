@@ -35,7 +35,12 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
   app.get('/admin/experts', async (c) => {
     const status = c.req.query('status') ?? 'pending';
     if (!(EXPERT_STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
-    const experts = await listExpertsForReview(deps.db, status as (typeof EXPERT_STATUSES)[number], 100);
+    // preregistered=1: 사전 등록 선생님만
+    const pre = c.req.query('preregistered');
+    if (pre !== undefined && pre !== '1') throw new BadRequest('preregistered가 올바르지 않아요.');
+    const experts = await listExpertsForReview(deps.db, status as (typeof EXPERT_STATUSES)[number], 100, {
+      preregisteredOnly: pre === '1',
+    });
     // 기한 안에 응답하지 않은 횟수(내부 기록, 공개하지 않음)
     const noResp = await noResponseCounts(deps.db, experts.map((e) => e.id));
     return c.json({ experts: experts.map((e) => ({ ...e, noResponseCount: noResp.get(e.id) ?? 0 })) });
