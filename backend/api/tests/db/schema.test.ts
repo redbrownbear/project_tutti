@@ -138,6 +138,8 @@ describe('0001_init schema', () => {
         key: 'upload_limits',
         value: { video: { maxBytes: 3221225472, mimeTypes: ['video/mp4', 'video/quicktime', 'video/webm'], extensions: ['mp4', 'mov', 'webm'] } },
       },
+      // 2026-12-11 사용자 요청: 올린 제출 영상 720p로 자동 압축(0051)
+      { key: 'video_compress_max_short_px', value: 720 },
     ]);
     const fee = await db.query<any>('select product_type, rate_bp, fixed_krw::int as fixed from fee_policies order by product_type');
     expect(fee.rows).toEqual([

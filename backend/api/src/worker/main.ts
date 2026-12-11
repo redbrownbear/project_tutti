@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app';
 import { getStorage } from 'firebase-admin/storage';
 import { createPool } from '../lib/db/pool.js';
-import { blurFaces } from './faceBlur.js';
+import { blurFaces, compressVideo } from './faceBlur.js';
 import { drainJobs } from './jobs.js';
 import { YuNet } from './yunet.js';
 
@@ -37,8 +37,9 @@ const done = await drainJobs({
     await bucket.file(path).delete({ ignoreNotFound: true });
   },
   blur: (input, output, onProgress) => blurFaces(input, output, detector, { onProgress }),
+  compress: (input, output, maxShort, onProgress) => compressVideo(input, output, maxShort, { onProgress }),
   tmpFile: () => join(process.env.WORK_DIR ?? tmpdir(), `${randomUUID()}.mp4`),
   removeTmp: (f) => rm(f, { force: true }),
 });
-console.log(`face blur jobs processed: ${done}`);
+console.log(`media jobs processed: ${done}`);
 await db.end();

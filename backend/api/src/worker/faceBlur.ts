@@ -49,11 +49,12 @@ export async function probe(input: string): Promise<ProbeResult> {
   };
 }
 
-/** 4K 등은 1080p 안으로 줄인다(처리 시간 · 파일 크기). 인코더를 위해 짝수로. */
-export function outputSize(w: number, h: number): { width: number; height: number } {
+/** 4K 등은 1080p 안으로 줄인다(처리 시간 · 파일 크기). 인코더를 위해 짝수로. maxShort로 더 작게(압축용 720 등). */
+export function outputSize(w: number, h: number, maxShort = MAX_SHORT): { width: number; height: number } {
   const long = Math.max(w, h);
   const short = Math.min(w, h);
-  const k = Math.min(1, MAX_LONG / long, MAX_SHORT / short);
+  const maxLong = Math.round((MAX_LONG * maxShort) / MAX_SHORT);
+  const k = Math.min(1, maxLong / long, maxShort / short);
   const even = (n: number) => Math.max(2, Math.floor((n * k) / 2) * 2);
   return { width: even(w), height: even(h) };
 }
@@ -140,6 +141,44 @@ export async function blurFaces(
   if (encCode !== 0) throw new Error(`영상을 만들지 못했어요: ${errs.enc.trim()}`);
   if (frame === 0) throw new Error('영상 프레임이 없어요.');
   return { width, height, durationMs: info.durationMs, frames: frame, facesSeen };
+}
+
+/**
+ * 영상 압축(2026-12-11 사용자 요청): 짧은 변 maxShort(예: 720) 안으로 줄이고 H.264(crf 26) · AAC 128k mp4로 다시 만든다.
+ * 더 작아지지 않으면 호출하는 쪽이 원본을 그대로 둔다.
+ */
+export async function compressVideo(
+  input: string,
+  output: string,
+  maxShort: number,
+  opts: { onProgress?: (ratio: number) => void } = {},
+): Promise<{ width: number; height: number; durationMs: number | null }> {
+  const info = await probe(input);
+  const { width, height } = outputSize(info.width, info.height, maxShort);
+  const audioArgs = info.audioCodec === null ? ['-an'] : ['-c:a', 'aac', '-b:a', '128k'];
+  const p = spawn(
+    'ffmpeg',
+    [
+      '-v', 'error', '-y', '-progress', 'pipe:1', '-nostats',
+      ...httpOpts(input), '-i', input,
+      '-map', '0:v:0', '-map', '0:a:0?',
+      '-vf', `scale=${width}:${height}`,
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p',
+      ...audioArgs,
+      '-movflags', '+faststart',
+      output,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  let err = '';
+  p.stderr.on('data', (d) => (err = (err + d).slice(-2000)));
+  p.stdout.on('data', (d: Buffer) => {
+    const m = /out_time_us=(\d+)/.exec(String(d));
+    if (m && info.durationMs && opts.onProgress) opts.onProgress(Math.min(0.99, Number(m[1]) / 1000 / info.durationMs));
+  });
+  const [code] = await once(p, 'close');
+  if (code !== 0) throw new Error(`영상을 압축하지 못했어요: ${err.trim()}`);
+  return { width, height, durationMs: info.durationMs };
 }
 
 function rate(v: string | undefined): number | null {

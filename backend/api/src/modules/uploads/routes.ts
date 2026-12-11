@@ -38,8 +38,8 @@ export function registerUploadRoutes(app: App, deps: AppDeps) {
   app.post('/uploads/complete', async (c) => {
     const input = await readBody(c, completeBody);
     const media = await completeUpload(deps.db, deps.storage, c.get('user').id, input);
-    // 얼굴 모자이크는 처리기(Cloud Run Job)를 바로 깨운다. 실패해도 예약 실행이 다시 가져간다
-    if (media.status === 'processing') await deps.mediaWorker?.kick().catch((err) => console.error('media worker kick failed', err));
+    // 얼굴 모자이크 · 영상 압축은 처리기(Cloud Run Job)를 바로 깨운다. 실패해도 예약 실행이 다시 가져간다
+    if (media.status === 'processing' || media.fileType === 'video') await deps.mediaWorker?.kick().catch((err) => console.error('media worker kick failed', err));
     return c.json({ media });
   });
 
