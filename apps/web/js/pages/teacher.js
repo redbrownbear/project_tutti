@@ -54,6 +54,12 @@ export async function teacherPage(el, { params }) {
     },
   );
   if (!data) return;
+  // 내 프로필이면 신청 · 찜 · 신고 버튼을 숨긴다(QA L-14). 보이는 모습은 그대로 확인할 수 있다
+  await whenReady();
+  if (session.expert?.id && session.expert.id === params.id) {
+    el.classList.add("own-profile");
+    el.querySelector("aside")?.insertAdjacentHTML("afterbegin", String(html`<p class="note" style="margin-bottom:12px">내 프로필이에요. 수강생에게는 신청 · 찜 · 신고 버튼이 함께 보여요.</p>`));
+  }
   // 서버에 아직 없는 부분은 같은 '준비 중' 모양으로 보여 준다
   view(el.querySelector("#creds"), () => api.expertCredentials(params.id), (c) => {
     el.querySelector("#media").innerHTML = String(mediaView(c.media));
