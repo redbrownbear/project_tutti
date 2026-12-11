@@ -5,7 +5,11 @@
       "https://www.lesson-link.co",
       "https://project-masters-dev.web.app",
       "https://project-masters-dev.firebaseapp.com",
-      "http://localhost:5000"
+      "https://project-masters-dev-admin.web.app",
+      "https://project-masters-dev-admin.firebaseapp.com",
+      "http://localhost:5000",
+      "http://localhost:8080",
+      "http://127.0.0.1:5000"
     ],
     "method": ["PUT", "GET", "HEAD"],
     "responseHeader": ["Content-Type", "Content-Length", "Content-Range", "Range", "x-goog-content-length-range"],
