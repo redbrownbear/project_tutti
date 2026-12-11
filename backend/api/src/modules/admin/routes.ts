@@ -16,6 +16,7 @@ import { registerAdminLessonRoutes } from './lessons.js';
 import { listExpertsForReview, reviewExpert, revokeExpert } from './service.js';
 import { registerAdminSupportRoutes } from './support.js';
 import { registerAdminUserRoutes } from './users.js';
+import { registerAdminAccountRoutes } from './admins.js';
 
 const approveBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
 const rejectBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
@@ -66,6 +67,7 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
   });
 
   registerAdminUserRoutes(app, deps);
+  registerAdminAccountRoutes(app, deps);
   registerAdminCredentialRoutes(app, deps);
   registerAdminOpsRoutes(app, deps);
   registerAdminCompetitionRoutes(app, deps);

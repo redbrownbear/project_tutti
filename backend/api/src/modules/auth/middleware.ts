@@ -59,12 +59,31 @@ export function requireAdmin(deps: AppDeps): MiddlewareHandler<AppEnv> {
         await grantBootstrapAdmin(deps.db, user.id, email);
         user.roles = [...user.roles, 'admin'];
       }
+      // 관리자 웹에서 미리 등록한 이메일(admin_invites)이면 처음 들어올 때 역할을 주고 등록을 지운다
+      if (!user.roles.includes('admin') && (await acceptAdminInvite(deps.db, user.id, email))) {
+        user.roles = [...user.roles, 'admin'];
+      }
     }
     if (!user.roles.includes('admin')) {
       return fail(c, 403, 'auth.forbidden', '관리자만 쓸 수 있어요.');
     }
     await next();
   };
+}
+
+async function acceptAdminInvite(db: SqlExecutor, userId: string, email: string): Promise<boolean> {
+  const inv = await db.query<{ invited_by: string | null }>(`delete from admin_invites where email = $1 returning invited_by`, [email]);
+  const row = inv.rows[0];
+  if (!row) return false;
+  await db.query(
+    `insert into user_roles (user_id, role, granted_by) values ($1, 'admin', $2) on conflict do nothing`,
+    [userId, row.invited_by],
+  );
+  await db.query(
+    `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'admin.invite_accept', 'user', $2, $3)`,
+    [row.invited_by ?? userId, userId, JSON.stringify({ email })],
+  );
+  return true;
 }
 
 async function grantBootstrapAdmin(db: SqlExecutor, userId: string, email: string) {
