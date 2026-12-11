@@ -75,7 +75,7 @@ export async function orderPage(el, { params }) {
     el,
     async () => {
       const { order } = await api.order(params.id);
-      const subs = ["pending_payment", "paid", "waiting_submission", "cancelled"].includes(order.status) || ["lesson", "note"].includes(order.service?.kind)
+      const subs = ["paid", "waiting_submission"].includes(order.status) || ["lesson", "note"].includes(order.service?.kind)
         ? []
         : ((await api.submissions(order.id)).submissions ?? []);
       // 같은 곡 다시 신청(선생님이 할인을 켜 두었을 때만 서버가 금액을 준다)
@@ -111,7 +111,7 @@ export async function orderPage(el, { params }) {
                   (s) => html`<a class="up" href="/submissions/${s.id}" style="text-decoration:none"><div class="gr"><b>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</b>
                     <small>${s.youtube ? "유튜브 링크" : bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small></div><span class="chev"></span></a>`,
                 )}</div>`
-              : html`<p class="sub">${o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "결제한 뒤에 자료를 올릴 수 있어요." : "올린 자료가 없어요."}</p>`
+              : html`<p class="sub">${o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "자료를 먼저 올리면 금액이 정해지고 결제할 수 있어요." : "올린 자료가 없어요."}</p>`
           }</div>`}
           ${fixPanel(o)}
           ${repeatPanel(o, repeat)}
@@ -120,7 +120,7 @@ export async function orderPage(el, { params }) {
             (h) => html`<div><b>${ORDER_STATUS[h.to]?.[role === "expert" ? 1 : 0] ?? h.to}</b><small>${dateText(h.at, true)}${h.byMe ? " · 내가 함" : ""}${h.reason ? ` · ${h.reason}` : ""}</small></div>`,
           )}</div></div>
         </div><aside class="stick"><div class="pn">
-          <dl class="kv"><dt>주문번호</dt><dd style="font-size:12px">${o.id.slice(0, 8)}</dd>${o.discountKrw ? html`<dt>정가</dt><dd>${won(o.service?.priceKrw ?? o.amountKrw + o.discountKrw)}</dd><dt>같은 곡 할인</dt><dd>−${won(o.discountKrw)}</dd>` : ""}<dt>결제 금액</dt><dd>${won(o.amountKrw)}</dd>${o.dueAt ? html`<dt>${o.status === "submitted" ? "수락 기한" : "완료 마감"}</dt><dd>${dateText(o.dueAt, true)}</dd>` : ""}${o.paidAt ? html`<dt>결제</dt><dd>${dateText(o.paidAt, true)}</dd>` : ""}</dl>
+          <dl class="kv"><dt>주문번호</dt><dd style="font-size:12px">${o.id.slice(0, 8)}</dd>${o.discountKrw ? html`<dt>정가</dt><dd>${won(o.service?.priceKrw ?? o.amountKrw + o.discountKrw)}</dd><dt>같은 곡 할인</dt><dd>−${won(o.discountKrw)}</dd>` : ""}${o.service?.length?.extraKrw ? html`<dt>기본 (${o.service.length.includedMin}분까지)</dt><dd>${won(o.service.priceKrw)}</dd><dt>길이 추가 ${o.service.length.extraMin}분</dt><dd>+${won(o.service.length.extraKrw)}</dd>` : ""}${o.service?.length ? html`<dt>올린 길이</dt><dd>${Math.floor(o.service.length.durationSec / 60)}분 ${o.service.length.durationSec % 60}초</dd>` : ""}<dt>결제 금액</dt><dd>${won(o.amountKrw)}</dd>${o.dueAt ? html`<dt>${o.status === "submitted" ? "수락 기한" : "완료 마감"}</dt><dd>${dateText(o.dueAt, true)}</dd>` : ""}${o.paidAt ? html`<dt>결제</dt><dd>${dateText(o.paidAt, true)}</dd>` : ""}</dl>
           <div id="acts" style="margin-top:20px;display:grid;gap:8px">${actions(o, subs)}</div>
         </div></aside></div></div>`;
     },
@@ -380,6 +380,13 @@ function actions(o, subs) {
   const askBtn = o.question ? "" : html`<button type="button" class="b w" data-act="ask">추가 질문하기</button>`;
   switch (o.status) {
     case "pending_payment":
+      // 코멘트는 영상을 먼저 올려야 금액이 정해진다
+      if ((o.service?.kind ?? "crit") === "crit" && !subs.length) {
+        return html`<a class="b dk w" href="/orders/${o.id}/submit">${MEDIA_TYPE[o.service?.mediaType] ?? "자료"} 올리기</a><p class="note">올린 뒤 금액을 확인하고 결제해요. 선생님에게는 결제한 뒤에 전달돼요.</p><button type="button" class="b rd w" data-act="cancel">신청 취소</button>`;
+      }
+      if ((o.service?.kind ?? "crit") === "crit") {
+        return html`<button type="button" class="b dk w" data-act="pay">${won(o.amountKrw)} 결제하기</button><a class="b w" href="/orders/${o.id}/submit">올린 자료 바꾸기</a><p class="note">결제하면 바로 선생님에게 전달돼요.</p><button type="button" class="b rd w" data-act="cancel">신청 취소</button>`;
+      }
       return html`<button type="button" class="b dk w" data-act="pay">${won(o.amountKrw)} 결제하기</button><button type="button" class="b rd w" data-act="cancel">신청 취소</button>`;
     case "waiting_submission":
       return html`<a class="b dk w" href="/orders/${o.id}/submit">자료 올리기</a><p class="note">자료를 올리기 전이라 전액 환불로 취소할 수 있어요.</p><button type="button" class="b w" data-act="refund">취소하고 환불받기</button>`;

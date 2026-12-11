@@ -57,8 +57,8 @@ export async function proServicesPage(el) {
       const shown = services.filter((s) => s.status !== "deleted");
       return shown.length
         ? html`<div class="tblw"><table class="tbl stk"><thead><tr><th>상품</th><th>분야</th><th>종류</th><th>상태</th><th class="r">가격</th><th></th></tr></thead><tbody>${shown.map(
-            (s) => html`<tr><td class="ttl"><b>${s.title}</b></td><td data-l="분야">${s.category?.name ?? ""}</td><td data-l="종류">${s.kind === "lesson" ? lessonText(s.lessonOptions) : `코멘트 · ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}`}</td><td data-l="상태">${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r" data-l="가격">${won(s.priceKrw)}</td>
-              <td class="r acts" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
+            (s) => html`<tr><td class="ttl"><b>${s.title}</b></td><td data-l="분야">${s.category?.name ?? ""}</td><td data-l="종류">${s.kind === "lesson" ? lessonText(s.lessonOptions) : `코멘트 · ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}`}</td><td data-l="상태">${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r" data-l="가격">${won(s.priceKrw)}${s.perMinuteKrw ? html`<br><small class="note">넘으면 1분당 ${won(s.perMinuteKrw)}</small>` : ""}</td>
+              <td class="r acts" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-per-min="${s.perMinuteKrw ?? ""}" data-media="${s.mediaType}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">수정</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? "판매 멈춤" : "판매 시작"}</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("아직 만든 상품이 없어요", "상품을 추가하면 프로필에 보여요.");
     });
@@ -131,14 +131,17 @@ export async function proServicesPage(el) {
         { key: "categoryId", label: "분야", type: "select", options: categories.map((c) => [c.id, c.name]), value: categories[0].id },
         { key: "title", label: "상품 이름", required: true, placeholder: "예: 연주 코멘트" },
         { key: "mediaType", label: "받는 자료", type: "select", options: Object.entries(MEDIA_TYPE), value: "video" },
-        { key: "priceKrw", label: "가격(원)", type: "number", required: true },
+        { key: "priceKrw", label: "기본 가격(원)", type: "number", required: true },
+        { key: "perMinuteKrw", label: "1분당 추가 금액(원, 영상 · 녹음만 · 선택)", type: "number", placeholder: "예: 10000" },
         { key: "description", label: "설명", type: "textarea" },
       ],
+      body: "영상 · 녹음 코멘트는 정해진 기본 길이를 넘으면 1분마다 더 받는 금액이에요. 비우면 길이와 상관없이 같은 가격이에요.",
       ok: "추가",
     });
     if (!v) return;
     await busy(null, async () => {
       const body = { categoryId: v.categoryId, title: v.title, mediaType: v.mediaType, priceKrw: v.priceKrw };
+      if (v.perMinuteKrw && ["video", "audio"].includes(v.mediaType)) body.perMinuteKrw = v.perMinuteKrw;
       if (v.description) body.description = v.description;
       await api.createService(body);
       toast("상품을 추가했어요");
@@ -163,7 +166,12 @@ export async function proServicesPage(el) {
                 { key: "online", label: "온라인 가격(원)", type: "number", value: o?.online?.priceKrw ?? "" },
                 { key: "timeNote", label: "가능 시간 안내", value: o?.timeNote ?? "" },
               ]
-            : [{ key: "priceKrw", label: "가격(원)", type: "number", required: true, value: ed.dataset.price }]),
+            : [
+                { key: "priceKrw", label: "기본 가격(원)", type: "number", required: true, value: ed.dataset.price },
+                ...(["video", "audio"].includes(ed.dataset.media)
+                  ? [{ key: "perMinuteKrw", label: "1분당 추가 금액(원, 비우면 길이와 상관없이 같은 가격)", type: "number", value: ed.dataset.perMin }]
+                  : []),
+              ]),
           { key: "description", label: "설명", type: "textarea", value: ed.dataset.desc },
         ],
         ok: "저장",
@@ -182,7 +190,7 @@ export async function proServicesPage(el) {
         };
       }
       await busy(ed, async () => {
-        await api.updateService(ed.dataset.edit, { title: v.title, ...(lessonKind ? (lessonOptions ? { lessonOptions } : {}) : { priceKrw: v.priceKrw }), description: v.description });
+        await api.updateService(ed.dataset.edit, { title: v.title, ...(lessonKind ? (lessonOptions ? { lessonOptions } : {}) : { priceKrw: v.priceKrw, ...(["video", "audio"].includes(ed.dataset.media) ? { perMinuteKrw: v.perMinuteKrw || null } : {}) }), description: v.description });
         toast("저장했어요");
         draw();
       });

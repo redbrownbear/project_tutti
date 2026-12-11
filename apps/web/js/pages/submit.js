@@ -12,6 +12,17 @@ import { youtubeEmbed, youtubeIdOf } from "../youtube.js";
 
 // 처음 올릴 때 · 선생님이 보완을 요청했을 때 올릴 수 있다(서버 submissions 서비스와 같은 조건)
 const OPEN = ["waiting_submission", "revision_requested"];
+// 코멘트는 결제 전에 먼저 올린다(영상 길이로 금액이 정해짐, 2026-12-10 회의)
+const canUpload = (o) => OPEN.includes(o.status) || (o.status === "pending_payment" && (o.service?.kind ?? "crit") === "crit");
+/** "3:25" · "3분 25초" → 초(모르면 null) */
+export function parseLength(v) {
+  const t = String(v ?? "").trim();
+  let m = t.match(/^(\d{1,3}):([0-5]?\d)$/);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  m = t.match(/^(?:(\d{1,3})\s*분)?\s*(?:(\d{1,2})\s*초)?$/);
+  if (m && (m[1] || m[2])) return Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);
+  return null;
+}
 
 export async function submitPage(el, { params }) {
   const data = await view(
@@ -23,7 +34,7 @@ export async function submitPage(el, { params }) {
       return { order, pending };
     },
     ({ order: o }) => {
-      if (o.myRole !== "buyer" || !OPEN.includes(o.status)) {
+      if (o.myRole !== "buyer" || !canUpload(o)) {
         return html`<div class="wrap pgh">${state.empty("지금은 자료를 올릴 수 없어요", "결제가 끝나고 아직 자료를 올리지 않았거나, 선생님이 보완을 요청한 주문에서만 올릴 수 있어요.", html`<a class="b" href="/orders/${o.id}">주문으로</a>`)}</div>`;
       }
       const video = o.service?.mediaType === "video";
@@ -43,6 +54,7 @@ export async function submitPage(el, { params }) {
             </div>
             ${video ? html`<div id="srcYoutube" hidden>
               <input class="inp" id="yt" inputmode="url" placeholder="https://youtu.be/..." autocomplete="off">
+              ${o.status === "pending_payment" ? html`<input class="inp" id="ytLen" style="margin-top:8px" placeholder="영상 길이 (예: 4:30)" autocomplete="off"><p class="note" style="margin-top:6px">금액을 정하려고 영상 길이를 받아요. 유튜브에 보이는 길이를 그대로 적어 주세요.</p>` : ""}
               <p class="note" style="margin-top:8px">유튜브에 올린 영상 주소를 붙여 넣어 주세요. 선생님이 이 화면 안에서 재생하며 코멘트해요. ‘비공개’ 영상은 재생되지 않으니 ‘일부 공개’로 올려 주세요.</p>
               <div id="ytPreview" style="margin-top:12px"></div></div>` : ""}
           </div>
@@ -51,13 +63,14 @@ export async function submitPage(el, { params }) {
             <div id="pickedScore"></div></div>
           <div class="pn"><h3><i>3</i>선생님께 남길 말 <small>선택</small></h3><textarea class="inp" id="note" maxlength="1000" placeholder="특히 봐 주었으면 하는 마디나 고민을 적어 주세요"></textarea></div>
         </div><aside class="stick"><div class="pn">
-          <button type="button" class="b dk w" id="send" disabled>올리고 제출하기</button>
+          <button type="button" class="b dk w" id="send" disabled>${o.status === "pending_payment" ? "올리고 금액 확인하기" : "올리고 제출하기"}</button>
           <div class="prog" hidden id="prog"><i></i></div>
           <p class="note" style="margin-top:12px" id="msg">파일을 고르면 제출할 수 있어요.</p>
         </div></aside></div></div>`;
     },
   );
-  if (!data?.order || !OPEN.includes(data.order.status)) return;
+  if (!data?.order || !canUpload(data.order)) return;
+  const beforePay = data.order.status === "pending_payment";
 
   const fileEl = el.querySelector("#file");
   const sendBtn = el.querySelector("#send");
@@ -66,6 +79,7 @@ export async function submitPage(el, { params }) {
   const scoreEl = el.querySelector("#score");
   const blurEl = el.querySelector("#blur");
   const ytEl = el.querySelector("#yt");
+  const ytLenEl = el.querySelector("#ytLen");
   let source = "file";
   let file = null;
   let score = null;
@@ -81,14 +95,16 @@ export async function submitPage(el, { params }) {
       sendBtn.textContent = "이대로 제출하기";
       return;
     }
-    sendBtn.textContent = source === "youtube" ? "링크로 제출하기" : blurEl?.checked ? "올리고 얼굴 가리기" : "올리고 제출하기";
-    sendBtn.disabled = source === "youtube" ? !ytId : !file;
+    const ytLen = beforePay ? parseLength(ytLenEl?.value) : 1;
+    sendBtn.textContent = beforePay ? (source === "youtube" ? "링크 내고 금액 확인하기" : "올리고 금액 확인하기") : source === "youtube" ? "링크로 제출하기" : blurEl?.checked ? "올리고 얼굴 가리기" : "올리고 제출하기";
+    sendBtn.disabled = source === "youtube" ? !ytId || !ytLen : !file;
+    const done = beforePay ? "올리면 길이로 금액이 정해지고, 결제하면 선생님에게 전달돼요." : "제출하면 선생님에게 새 요청으로 전달돼요.";
     msg.textContent =
       source === "youtube"
-        ? ytId ? "제출하면 선생님에게 새 요청으로 전달돼요." : "유튜브 주소를 넣으면 제출할 수 있어요."
+        ? !ytId ? "유튜브 주소를 넣으면 제출할 수 있어요." : !ytLen ? "영상 길이를 적어 주세요(예: 4:30)." : done
         : !file ? "파일을 고르면 제출할 수 있어요."
         : blurEl?.checked ? "올린 뒤 얼굴을 가리고, 확인한 다음 제출해요."
-        : "제출하면 선생님에게 새 요청으로 전달돼요.";
+        : done;
   }
 
   el.querySelector("#src")?.addEventListener("click", (e) => {
@@ -108,6 +124,7 @@ export async function submitPage(el, { params }) {
     refreshButton();
   });
   blurEl?.addEventListener("change", refreshButton);
+  ytLenEl?.addEventListener("input", refreshButton);
   scoreEl.addEventListener("change", () => {
     score = scoreEl.files?.[0] ?? null;
     el.querySelector("#pickedScore").innerHTML = score ? String(html`<div class="up" style="margin-top:12px"><div class="gr"><b>${score.name}</b><small>${bytesText(score.size)} · ${score.type || "형식 모름"}</small></div></div>`) : "";
@@ -185,7 +202,7 @@ export async function submitPage(el, { params }) {
       if (readyMediaId) {
         body = { mediaId: readyMediaId };
       } else if (source === "youtube") {
-        body = { youtubeUrl: ytEl.value.trim() };
+        body = { youtubeUrl: ytEl.value.trim(), ...(beforePay ? { youtubeDurationSec: parseLength(ytLenEl?.value) } : {}) };
       } else {
         if (!file) return;
         msg.textContent = "올릴 준비를 하고 있어요…";
@@ -200,7 +217,7 @@ export async function submitPage(el, { params }) {
       }
       const scoreMediaId = score ? await uploadOne(score, () => {}, msg) : null;
       await api.submit(params.id, { ...body, ...(scoreMediaId ? { scoreMediaId } : {}), ...(note ? { note } : {}) });
-      toast("제출했어요. 선생님이 확인하면 알림이 가요.");
+      toast(beforePay ? "올렸어요. 금액을 확인하고 결제해 주세요." : "제출했어요. 선생님이 확인하면 알림이 가요.");
       go(`/orders/${params.id}`);
     } catch (err) {
       msg.textContent = err?.message ?? "올리지 못했어요. 다시 시도해 주세요.";

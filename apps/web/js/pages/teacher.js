@@ -41,6 +41,7 @@ export async function teacherPage(el, { params }) {
         ${services.length
           ? services.map(
               (s) => html`<div class="prod"><div class="pt"><span>${s.title}</span><b>${won(s.priceKrw)}</b></div>
+              ${s.perMinuteKrw && typeof t.policies?.crit_included_minutes === "number" ? html`<p class="note">${t.policies.crit_included_minutes}분까지 · 넘으면 1분당 ${won(s.perMinuteKrw)}</p>` : ""}
               <p>${s.description ?? ""}${s.description ? html`<br>` : ""}<small class="note">${s.category?.name ?? ""} · 올리는 자료: ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}</small></p>
               <a class="b dk w" data-crit href="/request/${s.id}?t=${t.id}">코멘트 받기</a>
               ${t.hobby?.priceByService?.[s.id] ? html`<a class="b w" data-crit style="margin-top:6px" href="/request/${s.id}?t=${t.id}&a=hobby">취미 코멘트 ${won(t.hobby.priceByService[s.id])}</a>` : ""}</div>`,
@@ -194,11 +195,11 @@ function renderGuide(box, t, services) {
       name: "연주 코멘트",
       price: minOf(crit.map((s) => s.priceKrw)),
       line: "연주 영상(또는 녹음)과 악보를 보내 두면 선생님이 보고 코멘트를 보내요. 시간을 맞출 필요가 없어요.",
-      steps: ["상품을 고르고 결제해요", "연주 영상 · 악보를 올려요", "코멘트가 도착하면 알려 드려요"],
+      steps: ["상품을 고르고 연주 영상 · 악보를 올려요", "금액을 확인하고 결제해요", "선생님이 수락하고, 코멘트가 도착하면 알려 드려요"],
       gets: ["영상 시간 · 악보 위치에 남긴 코멘트", "선생님이 필기한 악보", "총평"],
       rules: [
-        typeof p.order_feedback_deadline_hours === "number" ? ["도착", `자료를 올린 뒤 ${hoursText(p.order_feedback_deadline_hours)} 안 · 늦으면 전액 환불`] : null,
-        typeof p.crit_included_minutes === "number" ? ["기준", `${p.crit_included_minutes}분까지${typeof p.crit_per_minute_krw === "number" ? ` · 넘으면 1분당 ${won(p.crit_per_minute_krw)}` : ""}`] : null,
+        typeof p.order_feedback_deadline_hours === "number" ? ["도착", `선생님이 수락한 뒤 ${hoursText(p.order_feedback_deadline_hours)} 안 · 늦으면 전액 환불`] : null,
+        typeof p.crit_included_minutes === "number" && crit.some((s) => s.perMinuteKrw) ? ["길이", `${p.crit_included_minutes}분까지 기본 가격 · 넘으면 상품마다 정한 1분당 금액이 더해져요`] : null,
         typeof p.order_followup_days === "number" ? ["추가 질문", `코멘트 도착 후 ${p.order_followup_days}일 안에 한 번`] : null,
         typeof p.order_auto_confirm_days === "number" ? ["확정", `도착 후 ${p.order_auto_confirm_days}일이 지나면 자동 확정`] : null,
       ],

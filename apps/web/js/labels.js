@@ -24,10 +24,10 @@ export function statusChip(status, role = "buyer", kind = "crit") {
   return `<span class="st ${s[2]}">${role === "expert" ? s[1] : s[0]}</span>`;
 }
 
-/** 진행 막대 — 결제 · 자료 · 작성 · 도착 · 확정 */
+/** 진행 막대 — 자료 · 결제 · 수락/작성 · 도착 · 확정(코멘트는 자료를 먼저 올리고 결제) */
 export const ORDER_STEPS = [
-  ["결제", ["paid", "waiting_submission", "submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
   ["자료 올림", ["submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
+  ["결제", ["paid", "waiting_submission", "submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
   ["수락 · 작성", ["in_review", "feedback_completed", "completed"]],
   ["도착", ["feedback_completed", "completed"]],
   ["확정", ["completed"]],
