@@ -108,6 +108,8 @@ describe('0001_init schema', () => {
       { key: 'lesson_recording_enabled', value: true },
       { key: 'lesson_room_open_before_min', value: 5 },
       { key: 'lesson_room_test_mode', value: true },
+      // 2026-12-10 회의: 원본 내려받기 약 5번(0045)
+      { key: 'media_download_limit', value: 5 },
       // 2026-12-10 결정: 영상 · 녹음 90분, 영상 3GB(0021)
       { key: 'media_max_duration_sec', value: 5400 },
       // 2026-12-10 결정(웹 v4): 악보 가격 단위(0027)

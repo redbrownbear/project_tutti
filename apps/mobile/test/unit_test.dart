@@ -11,6 +11,7 @@ import 'package:lessonnote/core/util/format.dart';
 import 'package:lessonnote/core/util/labels.dart';
 import 'package:lessonnote/core/util/youtube.dart';
 import 'package:lessonnote/features/lesson/booking_screen.dart';
+import 'package:lessonnote/features/orders/result_screen.dart';
 
 import 'support/fake_api.dart';
 
@@ -152,5 +153,14 @@ void main() {
       expect(back.toQuery(), {'level': 'prep', 'piece': '쇼팽 발라드', 'modes': ['offline']});
       expect(const FitPrefs().isEmpty, isTrue);
     });
+  });
+
+  test('원본 내려받기 버튼: 남은 횟수를 보여 주고, 제한이 없으면 숫자 없이', () {
+    expect(downloadsLeft({'downloads': {'limit': 5, 'remaining': 4}}), 4);
+    expect(downloadsLeft({'downloads': {'limit': null, 'remaining': null}}), isNull);
+    expect(downloadsLeft({'url': 'x'}), isNull);
+    expect(downloadLabel(4), '원본 내려받기 · 4번 남음');
+    expect(downloadLabel(0), '원본 내려받기 · 다 썼어요');
+    expect(downloadLabel(null), '원본 내려받기');
   });
 }

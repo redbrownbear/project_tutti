@@ -25,6 +25,12 @@ Future<void> openMedia(BuildContext context, String mediaId, {bool download = fa
   });
 }
 
+/// 서버가 준 내려받기 남은 횟수(downloads.remaining). 제한이 없거나 모르면 null
+int? downloadsLeft(Json access) => ((access['downloads'] as Map?)?['remaining'] as num?)?.toInt();
+
+/// 내려받기 버튼 문구: '원본 내려받기 · 4번 남음'
+String downloadLabel(int? left) => left == null ? '원본 내려받기' : left > 0 ? '원본 내려받기 · $left번 남음' : '원본 내려받기 · 다 썼어요';
+
 class ImageViewer extends StatelessWidget {
   const ImageViewer({super.key, required this.url, this.title});
   final String url;
@@ -59,6 +65,8 @@ class _ResultScreenState extends State<ResultScreen> {
   VideoPlayerController? _player;
   WebViewController? _yt;
   String? _imageUrl;
+  /// 원본 내려받기 남은 횟수(2026-12-10 회의: 약 5번, 정책값). null이면 모르거나 제한 없음
+  int? _dlLeft;
   final _body = TextEditingController();
   final _ytTime = TextEditingController();
   int _page = 0;
@@ -108,6 +116,7 @@ class _ResultScreenState extends State<ResultScreen> {
     try {
       final a = await Api.mediaAccess('${media['id']}');
       final url = '${a['url']}';
+      if (mounted) setState(() => _dlLeft = downloadsLeft(a));
       if (media['fileType'] == 'video' || media['fileType'] == 'audio') {
         final p = VideoPlayerController.networkUrl(Uri.parse(url));
         await p.initialize();
@@ -119,6 +128,14 @@ class _ResultScreenState extends State<ResultScreen> {
     } catch (_) {
       // 재생 실패는 화면에 '열 수 없어요'로 남는다
     }
+  }
+
+  Future<void> _download(String mediaId) async {
+    await runAction(context, () async {
+      final a = await Api.mediaAccess(mediaId, download: true);
+      if (mounted) setState(() => _dlLeft = downloadsLeft(a));
+      await launchUrl(Uri.parse('${a['url']}'), mode: LaunchMode.externalApplication);
+    });
   }
 
   bool get _expert => _s?['order']?['myRole'] == 'expert' || _order?['myRole'] == 'expert';
@@ -250,13 +267,14 @@ class _ResultScreenState extends State<ResultScreen> {
       if ((s['note'] as String?)?.isNotEmpty ?? false) SoftBox(child: Text('수강생이 남긴 말\n${s['note']}')),
       const SizedBox(height: 14),
       _playerView(media),
-      if (_expert && s['youtube'] == null && media['expired'] != true && (media['fileType'] == 'video' || media['fileType'] == 'audio'))
+      // 원본 내려받기: 선생님 · 수강생 각자 정해진 횟수만큼(재생은 얼마든지)
+      if (s['youtube'] == null && media['expired'] != true && (media['fileType'] == 'video' || media['fileType'] == 'audio'))
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: () => openMedia(context, '${media['id']}', download: true),
+            onPressed: _dlLeft == 0 ? null : () => _download('${media['id']}'),
             icon: const Icon(Icons.download, size: 18),
-            label: const Text('원본 내려받기'),
+            label: Text(downloadLabel(_dlLeft)),
           ),
         ),
       if (s['youtube'] != null)

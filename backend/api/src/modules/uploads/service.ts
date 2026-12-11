@@ -325,12 +325,53 @@ export async function mediaAccess(
   }
   // 내려받기(2026-12-10 결정: 선생님은 긴 영상을 내려받아 본다)
   const ext = /\.([a-z0-9]+)$/i.exec(row.storage_path)?.[1] ?? 'bin';
+  const limit = await downloadLimit(db);
+  if (opts.download && limit !== null) {
+    const used = await downloadsUsed(db, row.id, userId);
+    if (used >= limit) throw downloadLimitError(limit);
+  }
   const url = await store.createDownloadUrl(row.storage_path, {
     expiresInSec: DOWNLOAD_URL_TTL_SEC,
     downloadName: opts.download ? `lessonlink-${row.id.slice(0, 8)}.${ext}` : undefined,
   });
-  return { media: toMedia(row), url, expiresInSec: DOWNLOAD_URL_TTL_SEC };
+  let downloads: DownloadCount;
+  if (!opts.download) {
+    downloads = { limit, remaining: limit === null ? null : Math.max(0, limit - (await downloadsUsed(db, row.id, userId))) };
+  } else {
+    // 주소를 만든 뒤에 센다. 동시에 여러 번 눌러도 상한을 넘지 않게 조건부로 한 번에 올린다
+    const counted = (
+      await db.query<{ count: number }>(
+        `insert into media_downloads (media_id, user_id, count) values ($1, $2, 1)
+         on conflict (media_id, user_id) do update set count = media_downloads.count + 1, last_at = now()
+           where $3::int is null or media_downloads.count < $3::int
+         returning count`,
+        [row.id, userId, limit],
+      )
+    ).rows[0];
+    if (!counted) throw downloadLimitError(limit ?? 0);
+    downloads = { limit, remaining: limit === null ? null : Math.max(0, limit - counted.count) };
+  }
+  return { media: toMedia(row), url, expiresInSec: DOWNLOAD_URL_TTL_SEC, downloads };
 }
+
+/**
+ * 원본 내려받기 횟수(2026-12-10 회의: 약 5번). 파일 · 사람마다 센다. 화면 안 재생은 세지 않는다.
+ * limit · remaining이 null이면 제한이 없다(정책값 media_download_limit가 없거나 0 이하).
+ */
+export type DownloadCount = { limit: number | null; remaining: number | null };
+
+async function downloadLimit(db: SqlExecutor): Promise<number | null> {
+  const v = await getSetting<number>(db, 'media_download_limit');
+  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null;
+}
+
+async function downloadsUsed(db: SqlExecutor, mediaId: string, userId: string): Promise<number> {
+  const r = await db.query<{ count: number }>(`select count from media_downloads where media_id = $1 and user_id = $2`, [mediaId, userId]);
+  return r.rows[0]?.count ?? 0;
+}
+
+const downloadLimitError = (limit: number) =>
+  new ApiError(409, 'media.download_limit', `원본은 ${limit}번까지 내려받을 수 있어요. 화면에서 재생해서 볼 수는 있어요.`);
 
 /** 올린 사람이 자기 파일 상태(처리 중 · 진행률)를 본다. 얼굴 모자이크가 끝났는지 확인할 때 쓴다. */
 export async function ownMediaStatus(db: SqlExecutor, ownerId: string, mediaId: string) {

@@ -1,4 +1,4 @@
-// 제출물 보기 · 코멘트 — 원본은 5분짜리 보기 주소로 재생하고, 선생님은 영상 · 녹음 원본을 내려받을 수 있다.
+// 제출물 보기 · 코멘트 — 원본은 5분짜리 보기 주소로 재생하고, 영상 · 녹음 원본은 정해진 횟수만큼 내려받을 수 있다.
 // 선생님은 작성 중(in_review)일 때 시간 · 위치 · 일반 코멘트와 쪽별 필기 이미지 · 평점 · 한줄평을 남긴다.
 // 수강생은 코멘트가 도착한 뒤에 필기 이미지 · 평점을 본다(서버가 그 전에는 주지 않는다).
 import { api } from "../api.js";
@@ -25,7 +25,7 @@ export async function viewerPage(el, { params }) {
         <div class="eyebrow">${expert ? "Write Comments" : "Comments"}</div><h1>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</h1>
         ${s.note ? html`<p>수강생이 남긴 말: “${s.note}”</p>` : ""}
         ${s.youtube ? html`<p class="note">유튜브 링크로 낸 영상이에요. <a href="${s.youtube.url}" target="_blank" rel="noopener">유튜브에서 열기</a></p>` : ""}
-        ${expert && !s.youtube && !s.media.expired && (s.media.fileType === "video" || s.media.fileType === "audio") ? html`<p><button type="button" class="b sm" id="dl">원본 내려받기</button> <small class="note">긴 영상은 내려받아 보는 편이 편해요. 보관 기간이 지나면 받을 수 없어요.</small></p>` : ""}</div>
+        ${!s.youtube && !s.media.expired && (s.media.fileType === "video" || s.media.fileType === "audio") ? html`<p><button type="button" class="b sm" id="dl">원본 내려받기</button> <small class="note">${expert ? "긴 영상은 내려받아 보는 편이 편해요. " : ""}내려받기는 횟수가 정해져 있어요(재생은 얼마든지). 보관 기간이 지나면 받을 수 없어요.</small></p>` : ""}</div>
         <div class="cols"><div>
           <div class="pn player" id="player">${s.media.expired ? state.empty("보관 기간이 지나 원본을 볼 수 없어요", "코멘트 기록은 그대로 남아 있어요.") : state.loading("원본을 여는 중이에요")}</div>
           ${s.score ? html`<div class="pn"><h3>올린 악보</h3><div id="score">${s.score.expired ? state.empty("보관 기간이 지나 악보를 볼 수 없어요") : state.loading("악보를 여는 중이에요")}</div></div>` : ""}
@@ -124,11 +124,21 @@ export async function viewerPage(el, { params }) {
     );
   }
 
-  el.querySelector("#dl")?.addEventListener("click", (e) =>
+  // 원본 내려받기 횟수(2026-12-10 회의: 약 5번, 정책값). 서버가 남은 횟수를 같이 준다(null이면 제한 없음)
+  const dlBtn = el.querySelector("#dl");
+  let dlLeft = null;
+  const showLeft = (d) => {
+    if (!dlBtn || !d) return;
+    dlLeft = d.remaining ?? null;
+    dlBtn.textContent = dlLeft === null ? "원본 내려받기" : dlLeft > 0 ? `원본 내려받기 · ${dlLeft}번 남음` : "원본 내려받기 · 다 썼어요";
+    dlBtn.disabled = dlLeft === 0;
+  };
+  dlBtn?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
-      const { url } = await api.mediaAccess(s.media.id, true);
-      location.href = url; // 저장소가 파일로 내려 준다(재생 대신 저장)
-    }),
+      const a = await api.mediaAccess(s.media.id, true);
+      showLeft(a.downloads);
+      location.href = a.url; // 저장소가 파일로 내려 준다(재생 대신 저장)
+    }).then(() => dlBtn && (dlBtn.disabled = dlLeft === 0)),
   );
 
   if (s.youtube) {
@@ -137,6 +147,7 @@ export async function viewerPage(el, { params }) {
       .catch(() => (playerEl.innerHTML = String(html`<p class="sub">유튜브 재생기를 열지 못했어요.</p><a class="b" href="${s.youtube.url}" target="_blank" rel="noopener">유튜브에서 열기</a>`)));
   } else if (!s.media.expired) {
     view(playerEl, () => api.mediaAccess(s.media.id), (a) => {
+      showLeft(a.downloads);
       const t = s.media.fileType;
       if (t === "video") return html`<video controls controlsList="nodownload" preload="metadata" src="${a.url}"></video>`;
       if (t === "audio") return html`<audio controls controlsList="nodownload" preload="metadata" src="${a.url}"></audio>`;

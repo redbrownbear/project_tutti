@@ -49,6 +49,7 @@ export const POLICY_KEYS = {
   settlement_payout_day: { label: '정산 지급일(다음 달 N일)', schema: z.number().int().min(1).max(28) },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   face_blur_auto_enabled: { label: '제출 영상 얼굴 자동 모자이크(끔: 학생이 편집 앱에서 직접 가려요)', schema: z.boolean() },
+  media_download_limit: { label: '원본 영상 내려받기 횟수(파일 · 사람마다, 재생은 세지 않음)', schema: posInt },
   media_max_duration_sec: { label: '영상 · 녹음 최대 길이(초)', schema: posInt },
   voice_feedback_retention_days: { label: '음성 피드백 보관(일)', schema: posInt },
   feedback_page_retention_days: { label: '필기 피드백 이미지 보관(일)', schema: posInt },
