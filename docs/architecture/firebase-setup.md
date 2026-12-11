@@ -42,7 +42,7 @@ Firebase 프로젝트는 곧 하나의 Google Cloud 프로젝트다. Cloud Run, 
 - [ ] API 사용 설정: Cloud Run, Cloud SQL Admin, Cloud Storage, Cloud Scheduler, Cloud Tasks(필요 시), Secret Manager, Artifact Registry, Cloud Build, IAM Service Account Credentials
 - [ ] 제출물용 GCS 버킷: asia-northeast3, 균일한 버킷 수준 액세스, 공개 액세스 방지
   - [ ] Soft Delete 보존 기간 확인 (기본 7일, 0으로 끌지 결정)
-  - [ ] 업로드용 CORS 설정
+  - [x] 업로드용 CORS 설정 (infra/gcs/cors.json, 2026-12-11)
 - [ ] Cloud SQL PostgreSQL (개발용 최소 사양)
 - [ ] Cloud Run 서비스 계정: Cloud SQL 클라이언트, 버킷 Storage 객체 관리자, 자기 자신 토큰 생성자(Signed URL), Secret Manager 접근자, FCM 발송 권한
 - 서비스 계정 키 파일은 만들지 않음 (로컬은 `gcloud auth application-default login`)
