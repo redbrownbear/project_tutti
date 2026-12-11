@@ -236,7 +236,7 @@ export async function proSettlePage(el) {
     ].map(([k, v]) => html`<div class="pn sum"><small class="note">${k}</small><b>${won(v)}</b></div>`)}</div>
     ${settlements.length
       ? html`<div class="tblw"><table class="tbl stk"><thead><tr><th>확정일</th><th>주문</th><th>종류</th><th class="r">금액</th><th class="r">수수료</th><th class="r">정산액</th><th>상태</th><th>지급일</th></tr></thead><tbody>${settlements.map(
-          (s) => html`<tr><td data-l="확정일">${dateText(s.confirmedAt)}</td><td class="ttl"><a href="/orders/${s.orderId}">${s.orderTitle ?? "주문"}</a></td><td data-l="종류">${PRODUCT[s.productType] ?? s.productType}</td><td class="r" data-l="금액">${won(s.grossKrw)}</td><td class="r" data-l="수수료">${won(s.feeKrw)}</td><td class="r" data-l="정산액"><b>${won(s.netKrw)}</b></td>
+          (s) => html`<tr><td data-l="확정일">${dateText(s.confirmedAt)}</td><td class="ttl"><a href="/orders/${s.orderId}">${s.orderTitle ?? "주문"}</a>${s.isTest ? html` <span class="pill">테스트</span>` : ""}</td><td data-l="종류">${PRODUCT[s.productType] ?? s.productType}</td><td class="r" data-l="금액">${won(s.grossKrw)}</td><td class="r" data-l="수수료">${won(s.feeKrw)}</td><td class="r" data-l="정산액"><b>${won(s.netKrw)}</b></td>
             <td data-l="상태">${raw(`<span class="st ${SETTLE[s.status]?.[1] ?? "m"}">${SETTLE[s.status]?.[0] ?? s.status}</span>`)}</td><td data-l="지급일">${s.paidAt ? dateText(s.paidAt) : s.payableAt ? `${dateText(s.payableAt)} 예정` : ""}</td></tr>`,
         )}</tbody></table></div>`
       : state.empty("아직 정산 내역이 없어요", "코멘트를 보내면 여기에 쌓여요.")}

@@ -377,6 +377,7 @@ class _ProSettleScreenState extends State<ProSettleScreen> {
                       Badge2(settleStatus[s['status']]?.$1 ?? '${s['status']}', tone: settleStatus[s['status']]?.$2 ?? Tone.mute),
                       const SizedBox(width: 6),
                       Badge2(productType[s['productType']] ?? '${s['productType'] ?? ''}'),
+                      if (s['isTest'] == true) ...[const SizedBox(width: 6), const Badge2('테스트')],
                       const Spacer(),
                       Text(won(s['netKrw'] as num?), style: const TextStyle(fontWeight: FontWeight.w700)),
                     ]),
