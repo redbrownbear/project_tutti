@@ -103,7 +103,7 @@ describe('화상 레슨 입장(LiveKit)', () => {
     const id = await booked();
     expect((await join(id, OTHER)).status).toBe(404);
     expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_not_open');
-    await startIn(id, -120);
+    await startIn(id, -91); // 레슨 60분 + 마감 정책값 30분이 지난 뒤
     expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_closed');
 
     const off = await booked('offline');
@@ -116,22 +116,31 @@ describe('화상 레슨 입장(LiveKit)', () => {
     expect((await w.json(await join(unpaid, B))).error.code).toBe('lesson.room_closed');
   });
 
-  it('시간제한: 레슨 끝 · 방 닫힘 시각을 주고(마감 정책값만큼 더), 닫힌 뒤엔 못 들어간다', async () => {
+  it('시간 안내: 시작 · 예정 끝 · 기술적 상한을 주고, 레슨 끝에 닫지 않는다(2026-12-10 회의)', async () => {
     const id = await booked();
     await startIn(id, 5);
     const j = await w.json(await join(id, B));
     const start = Date.parse((await w.json(await w.call('GET', `/orders/${id}`, B))).order.lesson.startsAt);
+    expect(Date.parse(j.limit.lessonStartsAt)).toBe(start);
     expect(Date.parse(j.limit.lessonEndsAt)).toBe(start + 60 * 60_000);
     expect(Date.parse(j.limit.closesAt)).toBe(start + 90 * 60_000);
     expect(decode(j.token).payload.exp * 1000).toBeGreaterThanOrEqual(start + 90 * 60_000 - 1000);
-    // 마감 정책값이 없으면 레슨이 끝나는 순간 닫힌다
+    // 예정 시간이 지나도(조금 넘기는 건 선생님 몫) 다시 들어갈 수 있다
+    await startIn(id, -75);
+    expect((await join(id, B)).status).toBe(200);
+    // 마감 정책값이 없어도 레슨 끝에 닫지 않는다 — 넉넉한 기본 상한(레슨 길이 + 120분)
     await w.db.query(`delete from app_settings where key = 'lesson_room_close_after_min'`);
-    expect(Date.parse((await w.json(await join(id, B))).limit.closesAt)).toBe(start + 60 * 60_000);
     await startIn(id, -61);
+    const k = await w.json(await join(id, B));
+    expect(Date.parse(k.limit.closesAt) - Date.parse(k.limit.lessonStartsAt)).toBe(180 * 60_000);
+    const o = (await w.json(await w.call('GET', `/orders/${id}`, B))).order;
+    expect(Date.parse(o.lesson.room.closesAt) - Date.parse(o.lesson.startsAt)).toBe(180 * 60_000);
+    // 상한이 지나면 새로 들어갈 수는 없다
+    await startIn(id, -181);
     expect((await w.json(await join(id, B))).error.code).toBe('lesson.room_closed');
   });
 
-  it('테스트 모드 시간제한: 처음 들어간 때부터 레슨 길이만큼, 지난 뒤 다시 들어가면 다시 센다', async () => {
+  it('테스트 모드 시간 안내: 처음 들어간 때부터 세고, 상한이 지난 뒤 다시 들어가면 다시 센다', async () => {
     await w.db.query(`insert into app_settings (key, value) values ('lesson_room_test_mode', 'true')`);
     await w.db.query(`delete from app_settings where key = 'lesson_room_close_after_min'`);
     const res = await w.call('POST', '/orders', B, { serviceId: svc, lesson: { mode: 'online', startsAt: inMin(60 * 24 * 3 + 7), lateAck: true } });
@@ -141,16 +150,21 @@ describe('화상 레슨 입장(LiveKit)', () => {
     const end = Date.parse(a.limit.lessonEndsAt);
     expect(end).toBeGreaterThanOrEqual(before + 60 * 60_000 - 1000);
     expect(end).toBeLessThanOrEqual(Date.now() + 60 * 60_000 + 1000);
-    expect(a.limit.closesAt).toBe(a.limit.lessonEndsAt);
-    // 선생님은 같은 끝 시각을 받는다
-    expect((await w.json(await join(id, E))).limit.lessonEndsAt).toBe(a.limit.lessonEndsAt);
-    // 레슨 시간이 지나고 다시 들어가면 새로 센다
-    await w.db.query(`update lesson_bookings set room_started_at = now() - interval '61 minutes' where order_id = $1`, [id]);
+    expect(Date.parse(a.limit.lessonStartsAt)).toBe(end - 60 * 60_000);
+    expect(Date.parse(a.limit.closesAt)).toBe(end + 120 * 60_000);
+    // 선생님은 같은 시각을 받는다
+    expect((await w.json(await join(id, E))).limit.lessonStartsAt).toBe(a.limit.lessonStartsAt);
+    // 예정 시간을 조금 넘겨 다시 들어가도 같은 시작 시각(경과 시간이 이어진다)
+    await w.db.query(`update lesson_bookings set room_started_at = now() - interval '70 minutes' where order_id = $1`, [id]);
+    const b = await w.json(await join(id, B));
+    expect(Date.parse(b.limit.lessonStartsAt)).toBeLessThan(Date.now() - 69 * 60_000);
+    // 상한(레슨 길이 + 120분)이 지나고 다시 들어가면 새로 센다
+    await w.db.query(`update lesson_bookings set room_started_at = now() - interval '181 minutes' where order_id = $1`, [id]);
     const c = await w.json(await join(id, B));
     expect(Date.parse(c.limit.lessonEndsAt)).toBeGreaterThan(Date.now() + 59 * 60_000);
   });
 
-  it('레슨을 완료하면 더 들어갈 수 없다 · 정책값을 지우면 레슨이 끝날 때까지 언제든', async () => {
+  it('레슨을 완료하면 더 들어갈 수 없다 · 정책값을 지우면 시작 전에도 언제든', async () => {
     const id = await booked();
     await w.db.query(`delete from app_settings where key in ('lesson_room_open_before_min', 'lesson_room_close_after_min')`);
     expect((await join(id, B)).status).toBe(200);

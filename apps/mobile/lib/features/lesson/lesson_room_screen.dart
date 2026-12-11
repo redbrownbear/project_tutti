@@ -70,9 +70,8 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
   String get _orderId => widget.orderId;
   Timer? _timer;
   String? _clock;
-  bool _warn = false;
-  bool _timeUp = false;
-  final _said = <String>{};
+  bool _over = false;
+  bool _toldOver = false;
 
   @override
   void dispose() {
@@ -115,34 +114,16 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
     }
   }
 
-  /// 시간제한(웹 room.js와 같음): 남은 시간을 보여 주고, 끝나기 5분 · 1분 전에 알리고, 방이 닫히는 시각에 나간다.
+  /// 시간 안내(웹 room.js와 같음): 경과 시간만 보여 주고, 예정 시간이 지나면 한 번 부드럽게 알린다. 방에서 내보내지 않는다.
   void _startTimer(Room room, Json? limit) {
-    final end = DateTime.tryParse('${limit?['lessonEndsAt'] ?? ''}');
-    final close = DateTime.tryParse('${limit?['closesAt'] ?? ''}');
-    if (close == null) return;
-    void once(String key, String text) {
-      if (_said.add(key) && mounted) toast(context, text);
-    }
-
+    if (DateTime.tryParse('${limit?['lessonStartsAt'] ?? ''}') == null) return;
     void tick() {
-      final now = DateTime.now();
-      if (end != null && now.isBefore(end)) {
-        final left = end.difference(now);
-        _warn = left <= const Duration(minutes: 5);
-        _clock = '남은 시간 ${lessonClock(left)}';
-        if (left <= const Duration(minutes: 1)) {
-          once('1m', '레슨이 1분 남았어요');
-        } else if (_warn) {
-          once('5m', '레슨이 5분 남았어요');
-        }
-      } else if (now.isBefore(close)) {
-        _warn = true;
-        _clock = '레슨 시간 끝 · ${lessonClock(close.difference(now))} 뒤 방이 닫혀요';
-        once('end', '레슨 시간이 끝났어요. 마무리해 주세요');
-      } else {
-        _timer?.cancel();
-        _timeUp = true;
-        room.disconnect();
+      final t = lessonElapsed(limit, DateTime.now());
+      _clock = t?.text;
+      _over = t?.over ?? false;
+      if (_over && !_toldOver && mounted) {
+        _toldOver = true;
+        toast(context, '예정 시간이 지났어요. 마무리는 선생님이 정해요');
       }
       if (mounted) setState(() {});
     }
@@ -208,9 +189,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
       const SizedBox(height: 12),
       _pureSwitch(onChanged: (v) => setState(() => _pure = v)),
       const SizedBox(height: 20),
-      if (_timeUp) const SoftBox(child: Text('레슨 시간이 끝나 방이 닫혔어요. 수고하셨어요.')),
-      const SizedBox(height: 12),
-      FilledButton(onPressed: st.ok && !_joining && !_timeUp ? () => _join(order) : null, child: Text(_joining ? '들어가는 중…' : '레슨 입장')),
+      FilledButton(onPressed: st.ok && !_joining ? () => _join(order) : null, child: Text(_joining ? '들어가는 중…' : '레슨 입장')),
       const Note('카메라 · 마이크를 점검하고, 가능하면 이어폰을 써 주세요. 레슨 녹화는 웹에서만 할 수 있어요.'),
       if (st.text != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(st.text!, style: const TextStyle(fontSize: 12, color: Palette.mute))),
     ]);
@@ -236,7 +215,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
                 top: 12,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: _warn ? Palette.orange : Colors.black54, borderRadius: BorderRadius.circular(6)),
+                  decoration: BoxDecoration(color: _over ? Palette.orange : Colors.black54, borderRadius: BorderRadius.circular(6)),
                   child: Text(_clock!, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
                 ),
               ),
@@ -293,11 +272,17 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
   }
 }
 
-/// 남은 시간 "4:05" · "1:02:03"
-String lessonClock(Duration d) {
-  final s = d.inSeconds < 0 ? 0 : d.inSeconds;
-  String p(int n) => n.toString().padLeft(2, '0');
-  final h = s ~/ 3600;
-  final m = (s % 3600) ~/ 60;
-  return h > 0 ? '$h:${p(m)}:${p(s % 60)}' : '$m:${p(s % 60)}';
+/// 방 안 시간 안내 문구(2026-12-10 회의: 칼같이 끊지 않는다). limit = 서버가 준 { lessonStartsAt, lessonEndsAt }.
+/// 시작 전 'N분 뒤 시작', 시작 뒤 '시작 후 N분 지났어요', 예정 시간이 지나면 부드러운 안내를 덧붙인다.
+({String text, bool over})? lessonElapsed(Json? limit, DateTime now) {
+  final start = DateTime.tryParse('${limit?['lessonStartsAt'] ?? ''}');
+  if (start == null) return null;
+  final end = DateTime.tryParse('${limit?['lessonEndsAt'] ?? ''}');
+  if (now.isBefore(start)) {
+    final left = start.difference(now).inSeconds;
+    return (text: '${(left + 59) ~/ 60}분 뒤 시작', over: false);
+  }
+  final over = end != null && !now.isBefore(end);
+  final min = now.difference(start).inMinutes;
+  return (text: '시작 후 $min분 지났어요${over ? ' · 예정 시간이 지났어요 · 마무리는 선생님이 정해요' : ''}', over: over);
 }

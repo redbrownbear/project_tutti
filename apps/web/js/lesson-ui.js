@@ -272,7 +272,7 @@ export function cancelReasonDialog(amountText) {
 
 /** 화상 레슨 입장 전 안내(시안 체크리스트). 들어가기를 누르면 true */
 export function entryDialog(openBeforeMin) {
-  const sh = sheet("레슨 입장 전에 확인해 주세요", html`<p class="sub">레슨 방은 시작 ${openBeforeMin ?? 5}분 전에 열리고, 끝나는 시간이 되면 자동으로 닫혀요. 늦게 들어오면 그만큼 레슨 시간이 줄어요.</p>
+  const sh = sheet("레슨 입장 전에 확인해 주세요", html`<p class="sub">레슨 방은 시작 ${openBeforeMin ?? 5}분 전에 열려요. 끝나는 시간에 자동으로 끊기지 않고, 화면에는 시작 후 지난 시간만 보여요. 조금 넘기는 건 선생님이 정해요.</p>
     <ul class="chk" style="margin:14px 0 0 18px;line-height:1.9;font-size:14px">
       <li>카메라 · 마이크가 켜지는지 확인해요</li>
       <li>악기와 손이 함께 보이게 휴대폰은 가로로 세워 두세요</li>

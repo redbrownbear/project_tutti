@@ -34,4 +34,15 @@ void main() {
     expect(lessonRoomState(t('pending_payment')).ok, isTrue);
     expect(lessonRoomState(t('cancelled')).ok, isFalse);
   });
+
+  test('방 안 시간 안내: 경과 시간만, 예정 시간이 지나도 안내만 한다', () {
+    final start = DateTime.utc(2026, 12, 11, 10);
+    final limit = {'lessonStartsAt': start.toIso8601String(), 'lessonEndsAt': start.add(const Duration(minutes: 60)).toIso8601String()};
+    expect(lessonElapsed(limit, start.subtract(const Duration(minutes: 4, seconds: 30)))?.text, '5분 뒤 시작');
+    expect(lessonElapsed(limit, start.add(const Duration(minutes: 12, seconds: 40))), (text: '시작 후 12분 지났어요', over: false));
+    final late = lessonElapsed(limit, start.add(const Duration(minutes: 65)))!;
+    expect(late.over, isTrue);
+    expect(late.text, '시작 후 65분 지났어요 · 예정 시간이 지났어요 · 마무리는 선생님이 정해요');
+    expect(lessonElapsed(null, start), isNull);
+  });
 }
