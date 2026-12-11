@@ -242,9 +242,16 @@ export async function schedulesPage(el) {
   const listEl = el.querySelector("#list");
   let rows = [];
   let cats = [];
-  const form = async (s = {}) => {
+  // 저장은 창 안에서 한다 — 틀리면 창이 남고 칸 아래에 이유가 보인다(QA M-10)
+  const form = async (s = {}, save) => {
     if (!cats.length) cats = (await api.categories().catch(() => ({ categories: [] }))).categories;
     return confirmDialog({
+      validate: async (v) => {
+        if (v.endsOn && v.endsOn < v.startsOn) return "끝나는 날이 시작일보다 빨라요.";
+        if (v.url && !/^https?:\/\//.test(v.url)) return "안내 주소는 https://로 시작해야 해요.";
+        await save(body(v));
+        return null;
+      },
       title: s.id ? "일정 바꾸기" : "일정 추가",
       fields: [
         { key: "kind", label: "종류", type: "select", options: Object.entries(SCHEDULE_KIND), value: s.kind ?? "competition" },
@@ -284,15 +291,15 @@ export async function schedulesPage(el) {
     });
   await draw();
   el.querySelector("#add").addEventListener("click", async () => {
-    const v = await form();
-    if (v) await busy(null, async () => (await api.createSchedule(body(v)), toast("추가했어요"), draw()));
+    const v = await form({}, (b) => api.createSchedule(b));
+    if (v) (toast("추가했어요"), draw());
   });
   listEl.onclick = async (e) => {
     const tr = e.target.closest("tr[data-id]");
     const s = tr && rows.find((x) => x.id === tr.dataset.id);
     if (!s) return;
-    const v = await form(s);
-    if (v) await busy(null, async () => (await api.updateSchedule(s.id, body(v)), toast("저장했어요"), draw()));
+    const v = await form(s, (b) => api.updateSchedule(s.id, b));
+    if (v) (toast("저장했어요"), draw());
   };
 }
 
