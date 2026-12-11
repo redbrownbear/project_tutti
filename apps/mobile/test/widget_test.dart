@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lessonnote/core/api/api.dart';
 import 'package:lessonnote/core/auth/auth_state.dart';
 import 'package:lessonnote/features/login/login_screen.dart';
+import 'package:lessonnote/features/request/submit_screen.dart';
 import 'package:lessonnote/main.dart';
 
 import 'support/fake_api.dart';
@@ -115,5 +116,26 @@ void main() {
     await tester.tap(find.text('시작하기'));
     await tester.pumpAndSettle();
     expect(find.text('김하늘'), findsWidgets);
+  });
+
+  testWidgets('자료 올리기: 얼굴 자동 모자이크 칸은 없고, 편집 앱으로 가리는 안내 · 유튜브 링크는 그대로', (tester) async {
+    Api.client = FakeApiClient({
+      ..._server(),
+      'GET /orders/o1': {
+        'order': {
+          'id': 'o1',
+          'myRole': 'buyer',
+          'status': 'waiting_submission',
+          'service': {'title': '피아노 코멘트', 'expertDisplayName': '김하늘', 'mediaType': 'video'},
+          'history': <Object>[],
+        },
+      },
+      'GET /uploads/pending': {'items': <Object>[]},
+    });
+    await tester.pumpWidget(const MaterialApp(home: SubmitScreen(orderId: 'o1')));
+    await tester.pumpAndSettle();
+    expect(find.text('얼굴 모자이크'), findsNothing);
+    expect(find.textContaining('편집 앱(예: 캡컷)에서 모자이크해 주세요'), findsOneWidget);
+    expect(find.text('유튜브 링크'), findsOneWidget);
   });
 }

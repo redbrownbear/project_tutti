@@ -1,7 +1,8 @@
 // 자료 올리기 — 서버가 내준 업로드 주소(Signed URL)로 바로 올리고, 끝나면 제출물로 등록한다.
 // 순서: POST /uploads/presign → PUT(저장소) → POST /uploads/complete → POST /orders/:id/submissions
-// 영상은 파일 대신 유튜브 링크로 낼 수 있고(선생님이 화면 안에서 재생), 파일은 얼굴 모자이크를 고를 수 있다.
-// 얼굴 모자이크를 고르면 서버가 처리한 뒤(미리보기로 확인) 제출한다. 처리 중에 화면을 닫아도 다시 열면 이어진다.
+// 영상은 파일 대신 유튜브 링크로 낼 수 있다(선생님이 화면 안에서 재생).
+// 2026-12-10 회의: 얼굴 모자이크는 자동으로 하지 않는다 — 학생이 올리기 전에 편집 앱(예: 캡컷)에서 직접 가린다(안내만).
+// 예전에 자동 모자이크로 올려 처리 중이거나 끝난 영상은 다시 열면 이어서 낼 수 있게 남겨 둔다(#blur 칸은 없다).
 import { api } from "../api.js";
 import { uploadMedia, uploadOne } from "../upload.js";
 import { MEDIA_TYPE } from "../labels.js";
@@ -37,7 +38,8 @@ export async function submitPage(el, { params }) {
             <div id="srcFile">
               <label class="drop" id="drop"><input type="file" id="file"><b>파일 고르기</b><br><small class="note">${video ? "영상은 90분 · 3GB까지 올릴 수 있어요." : "올릴 수 있는 형식과 크기는 서버 설정을 따라요. 맞지 않으면 바로 알려 드려요."}</small></label>
               <div id="picked"></div>
-              ${video ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="blur" style="margin-top:3px"><span><b>얼굴 모자이크</b><br><small class="note">영상 속 얼굴을 자동으로 가려요. 올린 뒤 처리에 영상 길이만큼 시간이 걸릴 수 있고, 끝나면 미리보기로 확인하고 제출해요. 옆얼굴이나 가려진 얼굴은 놓칠 수 있어요. 성악 · 관악처럼 입 모양을 봐야 하는 레슨은 끄는 것을 권해요.</small></span></label>` : ""}
+              ${video ? html`<div class="alert gd" style="margin-top:14px"><b>얼굴을 가리고 싶으면</b> 올리기 전에 편집 앱(예: 캡컷)에서 모자이크해 주세요.
+                <br><small>편집 앱에서 영상을 불러와 ‘효과’의 모자이크(흐림)를 얼굴 위에 놓고, 길이를 맞춘 뒤 저장한 파일을 올리면 돼요.</small></div>` : ""}
             </div>
             ${video ? html`<div id="srcYoutube" hidden>
               <input class="inp" id="yt" inputmode="url" placeholder="https://youtu.be/..." autocomplete="off">

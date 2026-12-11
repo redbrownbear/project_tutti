@@ -94,6 +94,8 @@ describe('0001_init schema', () => {
       // 2026-12-10 결정(웹 v4): 홈 큐레이션 기준(0025)
       { key: 'curation_loved_min_reviews', value: 100 },
       { key: 'curation_new_expert', value: { maxDays: 90, maxComments: 40 } },
+      // 2026-12-10 회의: 얼굴 자동 모자이크는 끔 — 학생이 편집 앱에서 직접 가린다(0045)
+      { key: 'face_blur_auto_enabled', value: false },
       { key: 'feedback_headline_max_chars', value: 40 },
       { key: 'feedback_rating', value: { max: 10, step: 0.5 } },
       { key: 'file_retention_days', value: 7 },

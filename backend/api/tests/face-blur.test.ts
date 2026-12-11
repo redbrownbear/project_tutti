@@ -74,6 +74,8 @@ describe('job runner', () => {
   let w: World;
   beforeAll(async () => {
     w = await makeWorld();
+    // 2026-12-10 회의로 기본은 끔(0045). 처리기 코드는 남겨 두었으니 정책값을 켜고 확인한다
+    await w.db.query(`update app_settings set value = 'true' where key = 'face_blur_auto_enabled'`);
   });
 
   async function queued(uid: string) {

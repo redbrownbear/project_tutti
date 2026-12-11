@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';
 
@@ -50,40 +50,63 @@ describe('length limit', () => {
 });
 
 describe('face blur', () => {
-  it('only for submission videos', async () => {
-    const res = await w.call('POST', '/uploads/presign', 'u-fb', {
-      purpose: 'submission', fileName: 'a.mp3', mimeType: 'audio/mpeg', sizeBytes: 10, faceBlur: true,
-    });
-    expect(res.status).toBe(400);
-    expect((await w.json(res)).error.code).toBe('upload.face_blur_unsupported');
+  const setAuto = (on: boolean) => w.db.query(`update app_settings set value = $1 where key = 'face_blur_auto_enabled'`, [JSON.stringify(on)]);
+
+  it('is off by default (2026-12-10): faceBlur requests are refused, plain uploads still work', async () => {
+    const seeded = await w.db.query<{ value: boolean }>(`select value from app_settings where key = 'face_blur_auto_enabled'`);
+    expect(seeded.rows[0]?.value).toBe(false);
+    const res = await w.call('POST', '/uploads/presign', 'u-fb-off', video({ faceBlur: true }));
+    expect(res.status).toBe(409);
+    const body = await w.json(res);
+    expect(body.error.code).toBe('upload.face_blur_off');
+    expect(body.error.message).toContain('캡컷');
+    expect((await w.call('POST', '/uploads/presign', 'u-fb-off', video({ faceBlur: false }))).status).toBe(201);
+    expect((await w.call('POST', '/uploads/presign', 'u-fb-off', video())).status).toBe(201);
+    // 정책값이 없어도 끔
+    await w.db.query(`delete from app_settings where key = 'face_blur_auto_enabled'`);
+    expect((await w.call('POST', '/uploads/presign', 'u-fb-off', video({ faceBlur: true }))).status).toBe(409);
+    await w.db.query(`insert into app_settings (key, value) values ('face_blur_auto_enabled', 'false')`);
   });
 
-  it('queues a job, hides the file until processed, and cannot be submitted yet', async () => {
-    const pre = await w.json(await w.call('POST', '/uploads/presign', 'u-buyer', video({ faceBlur: true })));
-    w.storage.put(await pathOf(pre.mediaId), 900, 'video/mp4');
-    const done = await w.json(await w.call('POST', '/uploads/complete', 'u-buyer', { mediaId: pre.mediaId, durationMs: 60_000 }));
-    expect(done.media).toMatchObject({ status: 'processing', faceBlur: true, expiresAt: null });
-    const job = (await w.db.query<any>(`select * from media_jobs where media_id = $1`, [pre.mediaId])).rows[0];
-    expect(job).toMatchObject({ kind: 'face_blur', status: 'queued' });
+  describe('when an admin turns it back on', () => {
+    beforeAll(() => setAuto(true));
+    afterAll(() => setAuto(false));
 
-    // 완료를 다시 불러도 작업은 하나
-    expect((await w.call('POST', '/uploads/complete', 'u-buyer', { mediaId: pre.mediaId })).status).toBe(200);
-    expect((await w.db.query(`select 1 from media_jobs where media_id = $1`, [pre.mediaId])).rows).toHaveLength(1);
+    it('only for submission videos', async () => {
+      const res = await w.call('POST', '/uploads/presign', 'u-fb', {
+        purpose: 'submission', fileName: 'a.mp3', mimeType: 'audio/mpeg', sizeBytes: 10, faceBlur: true,
+      });
+      expect(res.status).toBe(400);
+      expect((await w.json(res)).error.code).toBe('upload.face_blur_unsupported');
+    });
 
-    const access = await w.call('GET', `/media/${pre.mediaId}/access`, 'u-buyer');
-    expect(access.status).toBe(409);
-    expect((await w.json(access)).error.code).toBe('media.processing');
+    it('queues a job, hides the file until processed, and cannot be submitted yet', async () => {
+      const pre = await w.json(await w.call('POST', '/uploads/presign', 'u-buyer', video({ faceBlur: true })));
+      w.storage.put(await pathOf(pre.mediaId), 900, 'video/mp4');
+      const done = await w.json(await w.call('POST', '/uploads/complete', 'u-buyer', { mediaId: pre.mediaId, durationMs: 60_000 }));
+      expect(done.media).toMatchObject({ status: 'processing', faceBlur: true, expiresAt: null });
+      const job = (await w.db.query<any>(`select * from media_jobs where media_id = $1`, [pre.mediaId])).rows[0];
+      expect(job).toMatchObject({ kind: 'face_blur', status: 'queued' });
 
-    const status = await w.json(await w.call('GET', `/uploads/${pre.mediaId}`, 'u-buyer'));
-    expect(status).toMatchObject({ media: { status: 'processing' }, progress: 0 });
-    expect((await w.call('GET', `/uploads/${pre.mediaId}`, 'someone-else')).status).toBe(404);
+      // 완료를 다시 불러도 작업은 하나
+      expect((await w.call('POST', '/uploads/complete', 'u-buyer', { mediaId: pre.mediaId })).status).toBe(200);
+      expect((await w.db.query(`select 1 from media_jobs where media_id = $1`, [pre.mediaId])).rows).toHaveLength(1);
 
-    const pending = await w.json(await w.call('GET', '/uploads/pending', 'u-buyer'));
-    expect(pending.items.map((i: any) => i.media.id)).toContain(pre.mediaId);
+      const access = await w.call('GET', `/media/${pre.mediaId}/access`, 'u-buyer');
+      expect(access.status).toBe(409);
+      expect((await w.json(access)).error.code).toBe('media.processing');
 
-    const order = await w.orderReady('u-buyer', 'video');
-    const sub = await w.call('POST', `/orders/${order}/submissions`, 'u-buyer', { mediaId: pre.mediaId });
-    expect(sub.status).toBe(409);
-    expect((await w.json(sub)).error.code).toBe('submission.media_not_ready');
+      const status = await w.json(await w.call('GET', `/uploads/${pre.mediaId}`, 'u-buyer'));
+      expect(status).toMatchObject({ media: { status: 'processing' }, progress: 0 });
+      expect((await w.call('GET', `/uploads/${pre.mediaId}`, 'someone-else')).status).toBe(404);
+
+      const pending = await w.json(await w.call('GET', '/uploads/pending', 'u-buyer'));
+      expect(pending.items.map((i: any) => i.media.id)).toContain(pre.mediaId);
+
+      const order = await w.orderReady('u-buyer', 'video');
+      const sub = await w.call('POST', `/orders/${order}/submissions`, 'u-buyer', { mediaId: pre.mediaId });
+      expect(sub.status).toBe(409);
+      expect((await w.json(sub)).error.code).toBe('submission.media_not_ready');
+    });
   });
 });

@@ -146,7 +146,7 @@ export async function presignUpload(
     sizeBytes: number;
     /** 클라이언트가 읽은 길이. 있으면 올리기 전에 길이 상한을 먼저 확인한다 */
     durationMs?: number | undefined;
-    /** 얼굴 모자이크(제출용 영상만). 올리기가 끝나면 서버가 처리한 뒤에 쓸 수 있다 */
+    /** 얼굴 자동 모자이크(제출용 영상만, 정책값 face_blur_auto_enabled가 켜져 있을 때만). 올리기가 끝나면 서버가 처리한 뒤에 쓸 수 있다 */
     faceBlur?: boolean | undefined;
   },
 ) {
@@ -163,6 +163,14 @@ export async function presignUpload(
   const faceBlur = input.faceBlur === true;
   if (faceBlur && (fileType !== 'video' || input.purpose !== 'submission')) {
     throw new ApiError(400, 'upload.face_blur_unsupported', '얼굴 모자이크는 제출하는 영상에만 쓸 수 있어요.');
+  }
+  // 2026-12-10 회의: 자동 모자이크는 하지 않는다(정책값이 켜져 있을 때만). 모르고 얼굴이 그대로 올라가지 않게 조용히 무시하지 않고 막는다
+  if (faceBlur && (await getSetting<boolean>(db, 'face_blur_auto_enabled')) !== true) {
+    throw new ApiError(
+      409,
+      'upload.face_blur_off',
+      '얼굴 자동 모자이크는 지금 쓰지 않아요. 올리기 전에 편집 앱(예: 캡컷)에서 모자이크해 주세요.',
+    );
   }
   const pending = (
     await db.query<{ n: number }>(
