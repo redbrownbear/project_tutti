@@ -49,8 +49,8 @@ export async function usersPage(el, { query }) {
       <thead><tr><th>이름 · 이메일</th><th>역할</th><th>로그인</th><th>주문</th><th>상태</th><th>가입일</th></tr></thead>`,
     row: (u) => {
       const [sn, sc] = label(USER_STATUS, u.status);
-      return html`<tr data-id="${u.id}"><td><b>${u.displayName ?? "(이름 없음)"}</b><br><span class="cnt">${u.email ?? u.id}</span></td>
-        <td>${u.roles.map((r) => ROLE[r] ?? r).join(" · ")}</td><td>${PROVIDER[u.provider] ?? u.provider}</td><td>${u.buyerOrders}건</td>
+      return html`<tr data-id="${u.id}"><td><b>${u.displayName ?? "(이름 없음)"}</b><br><span class="cnt">${u.email ?? `이메일 없음(${PROVIDER[u.provider] ?? u.provider})`}</span></td>
+        <td>${u.roles.map((r) => ROLE[r] ?? r).join(" · ")}</td><td>${PROVIDER[u.provider] ?? u.provider}</td><td>${u.expertOrders ? `구매 ${u.buyerOrders} · 판매 ${u.expertOrders}` : `${u.buyerOrders}건`}</td>
         <td><span class="chip ${sc}">${sn}</span></td><td>${dateText(u.createdAt)}</td></tr>`;
     },
     onRow: (u) => openUser(u.id, draw),

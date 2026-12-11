@@ -237,6 +237,16 @@ export async function schoolsPage(el) {
   };
 }
 
+/** 분야 고르기: 숨긴 분야는 빼고(지금 고른 것은 남김) '큰 분류 › 분야'로 보여 같은 이름이 섞이지 않게(QA L-12) */
+function catOptions(cats, keep) {
+  const by = Object.fromEntries(cats.map((c) => [c.id, c]));
+  const path = (c) => (c.parentId && by[c.parentId] ? `${path(by[c.parentId])} › ${c.name}` : c.name);
+  return cats
+    .filter((c) => c.isActive || c.id === keep)
+    .map((c) => [c.id, path(c)])
+    .sort((a, b) => a[1].localeCompare(b[1], "ko"));
+}
+
 // ── 일정
 const SCHEDULE_KIND = { competition: "콩쿠르", admission: "입시", audition: "오디션", other: "기타" };
 export async function schedulesPage(el) {
@@ -261,7 +271,7 @@ export async function schedulesPage(el) {
       fields: [
         { key: "kind", label: "종류", type: "select", options: Object.entries(SCHEDULE_KIND), value: s.kind ?? "competition" },
         { key: "title", label: "이름", required: true, value: s.title ?? "" },
-        { key: "categoryId", label: "분야", type: "select", options: [["", "전체"], ...cats.map((c) => [c.id, c.name])], value: s.categoryId ?? "" },
+        { key: "categoryId", label: "분야", type: "select", options: [["", "전체"], ...catOptions(cats, s.categoryId)], value: s.categoryId ?? "" },
         { key: "startsOn", label: "시작일", type: "date", required: true, value: s.startsOn ?? "" },
         { key: "endsOn", label: "끝나는 날(선택)", type: "date", value: s.endsOn ?? "" },
         { key: "applyEndsOn", label: "접수 마감(선택)", type: "date", value: s.applyEndsOn ?? "" },
