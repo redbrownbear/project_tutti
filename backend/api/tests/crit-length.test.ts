@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeToss, makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';
+import { setYoutubeLengthFetcher } from '../src/lib/youtube.js';
+import { syncMeasuredDuration } from '../src/worker/jobs.js';
 
 /** 코멘트 영상 길이 가격(2026-12-10 회의): 결제 전에 영상을 올리고, 길이로 금액을 정한 뒤 결제 → 바로 접수 */
 describe('코멘트 영상 길이 가격', () => {
@@ -122,5 +124,32 @@ describe('코멘트 영상 길이 가격', () => {
     expect((await order(b)).amountKrw).toBe(30000);
     await pay(b);
     expect((await order(b)).status).toBe('submitted');
+  });
+
+  it('QA H-4 · H-5: 유튜브 길이 상한, 서버가 읽은 실제 길이 우선', async () => {
+    await pricingOn();
+    const yt = 'https://youtu.be/dQw4w9WgXcQ';
+    const v = (await w.json(await w.call('POST', '/orders', B, { serviceId: w.services.video }))).order.id;
+    const r = await w.call('POST', `/orders/${v}/submissions`, B, { youtubeUrl: yt, youtubeDurationSec: 5401 });
+    expect(r.status).toBe(400);
+    expect((await w.json(r)).error.code).toBe('upload.too_long');
+
+    setYoutubeLengthFetcher(async () => 1200);
+    try {
+      expect((await w.call('POST', `/orders/${v}/submissions`, B, { youtubeUrl: yt, youtubeDurationSec: 240 })).status).toBe(201);
+      expect((await order(v)).service.length).toMatchObject({ durationSec: 1200 });
+    } finally {
+      setYoutubeLengthFetcher(null);
+    }
+  });
+
+  it('QA H-5: 작업기가 잰 실제 길이로 결제 전 금액을 다시 정한다', async () => {
+    await pricingOn();
+    const id = await newOrder();
+    const media = await fileOf(200);
+    await w.call('POST', `/orders/${id}/submissions`, B, { mediaId: media });
+    expect((await order(id)).amountKrw).toBe(30000);
+    await syncMeasuredDuration(w.db as any, media, 361_000);
+    expect((await order(id)).amountKrw).toBe(60000);
   });
 });

@@ -6,7 +6,8 @@ import type { OrderStatus } from '../orders/orderStates.js';
 import type { FileType } from '../uploads/service.js';
 import { critPricing, lengthPrice, totalWithLength } from '../orders/critPricing.js';
 import type { ServiceSnapshot } from '../orders/service.js';
-import { youtubeIdOf } from '../../lib/youtube.js';
+import { youtubeIdOf, youtubeLengthSec } from '../../lib/youtube.js';
+import { getSetting } from '../../lib/settings.js';
 
 export type SubmissionMedia = {
   id: string;
@@ -172,6 +173,18 @@ export async function createSubmission(
     }
 
     let durationSec: number | null = input.youtubeDurationSec ?? null;
+    if (youtubeId) {
+      // 적은 길이를 믿지 않는다: 유튜브에서 실제 길이를 읽으면 그 값을 쓴다(QA H-5). 못 읽으면 적은 값
+      const real = await youtubeLengthSec(youtubeId);
+      if (real !== null) durationSec = real;
+    }
+    if (youtubeId && durationSec !== null) {
+      // 파일과 같은 길이 상한(QA H-4)
+      const maxSec = await getSetting<number>(tx, 'media_max_duration_sec');
+      if (typeof maxSec === 'number' && maxSec > 0 && durationSec > maxSec) {
+        throw new ApiError(400, 'upload.too_long', `${Math.floor(maxSec / 60)}분이 넘는 영상은 낼 수 없어요.`);
+      }
+    }
     if (input.mediaId !== undefined) {
       const media = await usableFile(tx, buyerId, input.mediaId);
       durationSec = media.duration_ms === null ? null : media.duration_ms / 1000;
@@ -222,10 +235,10 @@ export async function createSubmission(
  * 결제 전 코멘트: 영상 길이로 결제 금액을 다시 정한다(길이 가격 정책이 없으면 기본가 그대로).
  * 이미 열어 둔 결제창(ready)은 금액이 바뀔 수 있어 닫는다 — 다시 결제하기를 누르면 새 금액으로 열린다.
  */
-async function repriceForLength(tx: SqlExecutor, orderId: string, snap: ServiceSnapshot, durationSec: number | null) {
+export async function repriceForLength(tx: SqlExecutor, orderId: string, snap: ServiceSnapshot, durationSec: number | null) {
   const pricing = await critPricing(tx, snap.perMinuteKrw);
   if (pricing && (durationSec === null || !(durationSec > 0))) {
-    throw new ApiError(400, 'submission.duration_required', '영상 길이를 알 수 없어요. 다시 올려 주세요.');
+    throw new ApiError(400, 'submission.duration_required', '영상 길이를 읽지 못했어요. mp4로 바꿔 올리거나 유튜브 링크로 내 주세요.');
   }
   const length = pricing && durationSec !== null ? lengthPrice(pricing, durationSec) : null;
   const pct = snap.discount?.pct ?? null;

@@ -2,6 +2,8 @@ import type { Db } from '../lib/db/types.js';
 import { getSetting } from '../lib/settings.js';
 import { notify } from '../modules/me/notify.js';
 import { retentionDays } from '../modules/uploads/service.js';
+import { repriceForLength } from '../modules/submissions/service.js';
+import type { ServiceSnapshot } from '../modules/orders/service.js';
 
 /** 처리기가 바깥에서 받는 것. 실제로는 GCS + ffmpeg/YuNet, 테스트는 가짜. */
 export type WorkerDeps = {
@@ -136,6 +138,7 @@ async function compressJob(deps: WorkerDeps, job: JobRow) {
       last = ratio;
       void db.query(`update media_jobs set progress = $2 where id = $1`, [job.id, ratio]).catch(() => {});
     });
+    await syncMeasuredDuration(db, job.media_id, result.durationMs);
     const newPath = job.storage_path.replace(/\.[a-z0-9]+$/i, '') + '-c.mp4';
     const size = await deps.upload(out, newPath, 'video/mp4');
     if (size >= Number(job.file_size)) {
@@ -149,7 +152,7 @@ async function compressJob(deps: WorkerDeps, job: JobRow) {
       const r = await tx.query(
         `update media_files
             set storage_path = $2, mime_type = 'video/mp4', file_size = $3, width = $4, height = $5,
-                duration_ms = coalesce(duration_ms, $6), updated_at = now()
+                duration_ms = coalesce($6, duration_ms), updated_at = now()
           where id = $1 and status = 'uploaded' and storage_path = $7
          returning id`,
         [job.media_id, newPath, size, result.width, result.height, result.durationMs, job.storage_path],
@@ -197,4 +200,29 @@ export async function drainJobs(deps: WorkerDeps, maxJobs = 20): Promise<number>
   let n = 0;
   while (n < maxJobs && (await processNextJob(deps))) n++;
   return n;
+}
+
+/**
+ * 서버가 잰 실제 길이로 바꾼다(QA H-5: 결제 금액을 브라우저가 보낸 길이로 정하던 것).
+ * 아직 결제 전인 코멘트 주문에 낸 파일이면 금액도 실제 길이로 다시 정한다.
+ */
+export async function syncMeasuredDuration(db: Db, mediaId: string, measuredMs: number | null) {
+  if (measuredMs === null || !(measuredMs > 0)) return;
+  await db.transaction(async (tx) => {
+    const r = await tx.query(
+      `update media_files set duration_ms = $2 where id = $1 and (duration_ms is null or abs(duration_ms - $2) > 2000) returning id`,
+      [mediaId, measuredMs],
+    );
+    if (!r.rows.length) return;
+    const order = (
+      await tx.query<{ id: string; snapshot: ServiceSnapshot }>(
+        `select o.id, o.service_snapshot as snapshot from submissions s join orders o on o.id = s.order_id
+          where s.media_file_id = $1 and o.status = 'pending_payment'
+            and coalesce(o.service_snapshot->>'kind', 'crit') = 'crit'
+          for update of o`,
+        [mediaId],
+      )
+    ).rows[0];
+    if (order) await repriceForLength(tx, order.id, order.snapshot, measuredMs / 1000);
+  });
 }
