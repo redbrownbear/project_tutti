@@ -240,6 +240,8 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
   app.get('/admin/schedules', async (c) => c.json({ schedules: await listSchedules(deps.db, { all: true, from: c.req.query('from') && DATE.test(c.req.query('from')!) ? c.req.query('from') : '2000-01-01' }) }));
   app.post('/admin/schedules', async (c) => {
     const b = await readBody(c, scheduleBody);
+    // 끝나는 날이 시작일보다 빠르면 DB 제약에서 500이 나던 것(QA M-11)
+    if (b.endsOn && b.endsOn < b.startsOn) throw new BadRequest('끝나는 날이 시작일보다 빨라요.');
     const row = (
       await deps.db.query<{ id: string }>(
         `insert into schedules (category_id, kind, title, starts_on, ends_on, apply_ends_on, place, url, note, is_active, created_by)
@@ -267,7 +269,10 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     const params: unknown[] = [id];
     const sets = cols.filter(([k]) => b[k] !== undefined).map(([k, col]) => (params.push(b[k]), `${col} = $${params.length}`));
     if (!sets.length) throw new BadRequest('바꿀 값이 없어요.');
-    const r = await deps.db.query(`update schedules set ${sets.join(', ')} where id = $1 returning id`, params);
+    const r = await deps.db.query(`update schedules set ${sets.join(', ')} where id = $1 returning id`, params).catch((err: { code?: string }) => {
+      if (err?.code === '23514') throw new BadRequest('끝나는 날이 시작일보다 빨라요.');
+      throw err;
+    });
     if (!r.rows.length) return fail(c, 404, 'not_found', '일정이 없어요.');
     return c.json({ ok: true });
   });

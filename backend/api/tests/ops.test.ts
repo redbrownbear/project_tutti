@@ -37,6 +37,9 @@ describe('오픈 알림 · 일정 · 관리자 운영 메뉴', () => {
     expect((await w.json(await w.call('GET', '/schedules'))).schedules).toHaveLength(0);
     expect((await w.json(await w.call('GET', '/admin/schedules', 'w-admin'))).schedules).toHaveLength(2);
     expect((await w.call('PUT', `/me/schedules/${id}`, 'buyer1')).status).toBe(404);
+    // QA M-11: 끝이 시작보다 빠르면 500이 아니라 400
+    expect((await w.call('POST', '/admin/schedules', 'w-admin', { kind: 'competition', title: 'x', startsOn: `${y}-03-10`, endsOn: `${y}-03-01` })).status).toBe(400);
+    expect((await w.call('PATCH', `/admin/schedules/${id}`, 'w-admin', { endsOn: `${y}-02-01` })).status).toBe(400);
   });
 
   it('대시보드 · 통계 · 운영 기록 · 분야 관리 · 파일 삭제 실패', async () => {
