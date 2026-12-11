@@ -1,8 +1,16 @@
 // 약관 · 정책 문서. 내용이 있는 문서는 본문을, 아직 없는 문서는 준비 중 안내를 보여 준다.
 // 환불 정책은 앱의 실제 취소 · 환불 규칙(서버 orders · lessons · notes)과 맞춰 둔다. 규칙을 바꾸면 여기도 같이 고친다.
+import { api } from "../api.js";
 import { html, raw, state } from "../shared/ui.js";
 
-const UPDATED = { "환불 정책": "2026년 12월 8일" };
+const UPDATED = { "환불 정책": "2026년 12월 12일" };
+
+// 숫자는 서버 정책값에서 읽는다(QA H-7: 화면은 24시간, 실제 규칙은 72시간이던 것). 못 읽으면 마지막으로 알려진 값
+const hoursText = (h) => (h % 24 === 0 ? `${h / 24}일(${h}시간)` : `${h}시간`);
+async function fillPolicy(text) {
+  const p = await api.refundPolicy().catch(() => null);
+  return text.replaceAll("{{FREE_CANCEL}}", hoursText(p?.lessonFreeCancelHours ?? 72));
+}
 
 const BODY = {
   "환불 정책": `
@@ -13,7 +21,7 @@ const BODY = {
   <li>환불은 결제한 수단으로 돌려드리는 것을 원칙으로 합니다(카드 결제는 승인 취소).</li>
   <li>카드 승인 취소는 카드사에 따라 영업일 기준 3~7일이 걸릴 수 있습니다. 계좌이체 · 간편결제는 결제사 처리 일정에 따릅니다.</li>
   <li>환불이 확정되면 회사는 3영업일 안에 결제 취소를 요청합니다.</li>
-  <li>취소 · 환불 신청은 <b>마이 &gt; 내 코멘트(또는 레슨)</b>의 주문 화면, 또는 <b>고객센터 1:1 문의</b>로 할 수 있습니다.</li>
+  <li>취소 · 환불 신청은 위쪽 메뉴 <b>내 코멘트</b>(또는 <b>레슨</b>)의 주문 화면, 또는 <b>고객센터 1:1 문의</b>로 할 수 있습니다.</li>
 </ul>
 
 <h2>2. 코멘트 상품</h2>
@@ -36,8 +44,8 @@ const BODY = {
 <ul>
   <li>예약 요청 후 선생님이 확정하기 전에는 결제가 되지 않으며, 언제든 요청을 취소할 수 있습니다.</li>
   <li>선생님이 예약을 거절하거나 기한 안에 답하지 않으면 예약은 취소되고 비용이 청구되지 않습니다.</li>
-  <li>확정 후 결제한 레슨은 <b>레슨 시작 24시간 전까지</b> 취소하면 전액 환불됩니다.</li>
-  <li>레슨 시작 24시간 이내 취소, 또는 수강생 사정으로 레슨에 참여하지 않은 경우에는 환불되지 않습니다.</li>
+  <li>확정 후 결제한 레슨은 <b>레슨 시작 {{FREE_CANCEL}} 전까지</b> 취소하면 전액 환불됩니다.</li>
+  <li>레슨 시작 {{FREE_CANCEL}} 이내 취소, 또는 수강생 사정으로 레슨에 참여하지 않은 경우에는 환불되지 않습니다.</li>
   <li>선생님 사정으로 레슨이 취소되거나 진행되지 않은 경우에는 전액 환불됩니다.</li>
 </ul>
 
@@ -60,8 +68,8 @@ const BODY = {
 };
 
 export function docPage(title) {
-  return (el) => {
-    const body = BODY[title];
+  return async (el) => {
+    const body = BODY[title] ? await fillPolicy(BODY[title]) : null;
     el.innerHTML = String(html`<div class="wrap" style="max-width:860px"><div class="pgh"><div class="eyebrow">Policy</div><h1>${title}</h1>${
       UPDATED[title] ? html`<p>시행일 ${UPDATED[title]}</p>` : ""
     }</div>

@@ -275,3 +275,12 @@ describe('레슨 일정', () => {
     expect(d[0].slots.map((x: any) => x.time)).toEqual(['19:00']);
   });
 });
+
+describe('QA H-7', () => {
+  it('환불 정책 화면용 정책값을 로그인 없이 준다', async () => {
+    const w = await makeWorld();
+    const r = await w.call('GET', '/policies/refund');
+    expect(r.status).toBe(200);
+    expect(await w.json(r)).toMatchObject({ lessonFreeCancelHours: 72 });
+  });
+});

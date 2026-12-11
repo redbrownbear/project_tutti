@@ -124,6 +124,7 @@ export const api = {
   // 화상 레슨 입장 토큰(LiveKit) — 서버가 본인 · 결제 완료 · 입장 시간을 확인한다
   lessonRoom: (id) => client.post(`/orders/${id}/lesson/room`, {}),
   // 레슨 일정(KST): 빈 시간 · 시간 변경 부탁/제안/답 · 선생님 사정 취소 · 미리 볼 자료 · 지난 코멘트
+  refundPolicy: () => client.get("/policies/refund", pub),
   lessonSlots: (expertId, query) => client.get(`/experts/${expertId}/lesson-slots`, { ...pub, query }),
   lessonChangeRequest: (id, body) => client.post(`/orders/${id}/lesson/change-request`, body),
   respondLessonChange: (id, body) => client.post(`/orders/${id}/lesson/change-request/respond`, body),

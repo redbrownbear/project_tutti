@@ -135,6 +135,15 @@ export function registerLessonRoutes(app: App, deps: AppDeps) {
     });
   });
 
+  // 환불 정책 화면이 실제 규칙과 같은 숫자를 보여 주도록 공개하는 정책값(QA H-7). 없으면 null
+  app.get('/policies/refund', async (c) =>
+    c.json({
+      lessonFreeCancelHours: (await getSetting<number>(deps.db, 'lesson_free_cancel_hours')) ?? null,
+      orderAcceptHours: (await getSetting<number>(deps.db, 'order_accept_hours')) ?? null,
+      orderFeedbackDeadlineHours: (await getSetting<number>(deps.db, 'order_feedback_deadline_hours')) ?? null,
+    }),
+  );
+
   // ── 주문(레슨): 시간 변경 부탁 · 제안 · 답, 선생님 사정 취소
   app.post('/orders/:id/lesson/change-request', async (c) => {
     const id = idParam(c, '주문이 없어요.');
