@@ -171,3 +171,30 @@ describe('media access', () => {
     expect((await w.call('GET', `/media/${mediaId}/access`, 'u-c')).status).toBe(409);
   });
 });
+
+describe('QA C-1: image · PDF · audio uploads', () => {
+  it('migrations give image, document and audio limits next to video', async () => {
+    const db = await freshDb();
+    const v = (await db.query<{ value: any }>(`select value from app_settings where key = 'upload_limits'`)).rows[0]!.value;
+    expect(Object.keys(v).sort()).toEqual(['audio', 'document', 'image', 'video']);
+    expect(v.image.mimeTypes).toContain('image/png');
+    expect(v.document.mimeTypes).toEqual(['application/pdf']);
+    expect(v.audio.extensions).toContain('wav');
+  });
+
+  it('accepts png/pdf for verification, png for note pages, guesses type from extension', async () => {
+    expect((await presign('u-c1', { purpose: 'verification', fileName: 'a.png', mimeType: 'image/png' })).status).toBe(201);
+    expect((await presign('u-c1', { purpose: 'verification', fileName: 'a.pdf', mimeType: 'application/pdf' })).status).toBe(201);
+    expect((await presign('u-c1', { purpose: 'note_page', fileName: 'a.png', mimeType: 'image/png' })).status).toBe(201);
+    const res = await presign('u-c1', { purpose: 'verification', fileName: 'scan.PDF', mimeType: 'application/octet-stream' });
+    expect(res.status).toBe(201);
+    const row = (await w.db.query<any>('select mime_type from media_files where id = $1', [(await w.json(res)).mediaId])).rows[0];
+    expect(row.mime_type).toBe('application/pdf');
+  });
+
+  it('says which formats are allowed when it refuses', async () => {
+    const res = await presign('u-c1', { purpose: 'note_page', fileName: 'a.pdf', mimeType: 'application/pdf' });
+    expect(res.status).toBe(400);
+    expect((await w.json(res)).error.message).toContain('png');
+  });
+});

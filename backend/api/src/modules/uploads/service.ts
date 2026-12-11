@@ -94,19 +94,40 @@ function classify(
   purpose: UploadPurpose,
   mimeType: string,
   ext: string,
-): { fileType: FileType; limit: UploadLimit } {
+): { fileType: FileType; limit: UploadLimit; mime: string } {
   const mime = mimeType.toLowerCase();
+  // 브라우저가 형식을 모르면(heic 등) 빈 값이나 octet-stream을 보낸다 — 그때는 확장자로 판단한다
+  const unknownMime = mime === '' || mime === 'application/octet-stream';
+  const allowed = allowedTypesFor(purpose);
   for (const fileType of FILE_TYPES) {
     const limit = limits[fileType];
-    if (!limit) continue;
-    if (!limit.mimeTypes.map((m) => m.toLowerCase()).includes(mime)) continue;
+    if (!limit || !allowed.includes(fileType)) continue;
+    if (!unknownMime && !limit.mimeTypes.map((m) => m.toLowerCase()).includes(mime)) continue;
     if (!limit.extensions.map((e) => e.toLowerCase()).includes(ext)) continue;
-    if (purpose === 'voice_feedback' && fileType !== 'audio') break;
-    if ((purpose === 'feedback_page' || purpose === 'note_page') && fileType !== 'image') break;
-    if (purpose === 'verification' && fileType !== 'image' && fileType !== 'document') break;
-    return { fileType, limit };
+    return { fileType, limit, mime: unknownMime ? (EXT_MIME[ext] ?? mime) : mime };
   }
-  throw new ApiError(400, 'upload.unsupported_type', '올릴 수 없는 파일 형식이에요.');
+  const exts = allowed.flatMap((t) => limits[t]?.extensions ?? []);
+  throw new ApiError(
+    400,
+    'upload.unsupported_type',
+    exts.length
+      ? `올릴 수 없는 파일 형식이에요(.${ext}). 올릴 수 있는 형식: ${[...new Set(exts)].join(', ')}`
+      : '올릴 수 없는 파일 형식이에요.',
+  );
+}
+
+const EXT_MIME: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif',
+  pdf: 'application/pdf', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg',
+  mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+};
+
+/** 용도별로 받는 파일 유형 */
+function allowedTypesFor(purpose: UploadPurpose): FileType[] {
+  if (purpose === 'voice_feedback') return ['audio'];
+  if (purpose === 'feedback_page' || purpose === 'note_page') return ['image'];
+  if (purpose === 'verification') return ['image', 'document'];
+  return [...FILE_TYPES];
 }
 
 export async function retentionDays(db: SqlExecutor, purpose: string): Promise<number | null> {
@@ -155,7 +176,7 @@ export async function presignUpload(
   if (!limits) throw new ApiError(503, 'upload.limits_not_set', '업로드 설정이 아직 없어요. 관리자에게 문의해 주세요.');
   const ext = extensionOf(input.fileName);
   if (!ext) throw new ApiError(400, 'upload.unsupported_type', '파일 확장자가 필요해요.');
-  const { fileType, limit } = classify(limits, input.purpose, input.mimeType, ext);
+  const { fileType, limit, mime: resolvedMime } = classify(limits, input.purpose, input.mimeType, ext);
   if (input.sizeBytes > limit.maxBytes) {
     throw new ApiError(400, 'upload.too_large', `파일이 너무 커요(최대 ${Math.floor(limit.maxBytes / 1024 / 1024)}MB).`);
   }
@@ -185,7 +206,7 @@ export async function presignUpload(
 
   const id = randomUUID();
   const storagePath = `uploads/${ownerId}/${id}.${ext}`;
-  const mimeType = input.mimeType.toLowerCase();
+  const mimeType = resolvedMime;
   await db.query(
     `insert into media_files (id, owner_id, purpose, storage_path, file_type, mime_type, file_size, face_blur)
      values ($1, $2, $3, $4, $5, $6, $7, $8)`,
