@@ -99,8 +99,8 @@ describe('0001_init schema', () => {
       // 2026-12-11 사용자 결정: 무응답 3번 경고 · 5번 휴면(0048)
       { key: 'expert_no_response_pause_count', value: 5 },
       { key: 'expert_no_response_warn_count', value: 3 },
-      // 2026-12-10 회의: 얼굴 자동 모자이크는 끔 — 학생이 편집 앱에서 직접 가린다(0045)
-      { key: 'face_blur_auto_enabled', value: false },
+      // 2026-12-10 회의로 껐다가 2026-12-11 사용자 결정으로 다시 켬 — 올리기 화면의 버튼으로 고른다(0045 → 0050)
+      { key: 'face_blur_auto_enabled', value: true },
       { key: 'feedback_headline_max_chars', value: 40 },
       { key: 'feedback_rating', value: { max: 10, step: 0.5 } },
       { key: 'file_retention_days', value: 7 },

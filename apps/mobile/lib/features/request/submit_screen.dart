@@ -10,8 +10,8 @@ import '../../core/util/labels.dart';
 import '../../core/util/youtube.dart';
 
 /// 자료 올리기 — 서버가 내준 업로드 주소로 바로 올리고, 끝나면 제출물로 등록한다(웹 submit.js와 같은 흐름).
-/// 영상은 파일 대신 유튜브 링크로 낼 수 있다. 얼굴 모자이크는 자동으로 하지 않고(2026-12-10 회의) 편집 앱으로 직접 가리게 안내한다.
-/// 예전에 자동 모자이크로 올려 처리 중이거나 끝난 영상은 이어서 낼 수 있게 남겨 둔다.
+/// 영상은 파일 대신 유튜브 링크로 낼 수 있고, 파일은 얼굴 모자이크를 고를 수 있다(서버 처리 뒤 미리보기 확인 → 제출).
+/// 2026-12-11 사용자 결정으로 모자이크 버튼을 다시 켰다(관리자 정책 face_blur_auto_enabled로 끌 수 있다).
 class SubmitScreen extends StatefulWidget {
   const SubmitScreen({super.key, required this.orderId});
   final String orderId;
@@ -44,6 +44,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
   bool _youtube = false;
   PickedFile? _file;
   PickedFile? _score;
+  bool _blur = false;
   final _yt = TextEditingController();
   final _ytLen = TextEditingController();
   final _piece = TextEditingController();
@@ -158,7 +159,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
         body = {'youtubeUrl': _yt.text.trim(), if (_beforePay) 'youtubeDurationSec': parseLength(_ytLen.text)};
       } else {
         setState(() => _msg = '올리는 중이에요…');
-        final media = await uploadMedia(_file!, onProgress: (r) => mounted ? setState(() => _progress = r) : null);
+        final media = await uploadMedia(_file!, faceBlur: _blur, onProgress: (r) => mounted ? setState(() => _progress = r) : null);
         if (media['status'] == 'processing') {
           _waitBlur('${media['id']}');
           return;
@@ -206,7 +207,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
                       ? '이대로 제출하기'
                       : _beforePay
                           ? (_youtube ? '링크 내고 금액 확인하기' : '올리고 금액 확인하기')
-                          : _youtube ? '링크로 제출하기' : '올리고 제출하기'),
+                          : _youtube ? '링크로 제출하기' : _blur ? '올리고 얼굴 가리기' : '올리고 제출하기'),
                 ),
               ]),
             ),
@@ -263,14 +264,15 @@ class _SubmitScreenState extends State<SubmitScreen> {
           ]),
           if (_file != null) Note('${_file!.name} · ${bytesText(_file!.size)}', color: Palette.ink),
           if (_video) const Note('영상 길이 · 용량 상한은 서버 설정을 따르고, 넘으면 바로 알려 드려요.'),
-          // 2026-12-10 회의: 얼굴 자동 모자이크는 하지 않는다 — 올리기 전에 직접 가리도록 안내만
           if (_video)
-            const SoftBox(
-              child: Text(
-                '얼굴을 가리고 싶으면 올리기 전에 편집 앱(예: 캡컷)에서 모자이크해 주세요.\n'
-                '편집 앱에서 영상을 불러와 ‘효과’의 모자이크(흐림)를 얼굴 위에 놓고, 길이를 맞춘 뒤 저장한 파일을 올리면 돼요.',
-                style: TextStyle(fontSize: 13, height: 1.5),
-              ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _blur,
+              onChanged: _busy ? null : (v) => setState(() => _blur = v ?? false),
+              title: const Text('얼굴 모자이크', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              subtitle: const Text('영상 속 얼굴을 자동으로 가려요. 처리에 시간이 걸릴 수 있고, 끝나면 확인하고 제출해요. 성악 · 관악처럼 입 모양을 봐야 하면 끄는 것을 권해요.',
+                  style: TextStyle(fontSize: 12)),
             ),
         ],
       ],

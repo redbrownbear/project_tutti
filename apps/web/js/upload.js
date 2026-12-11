@@ -7,8 +7,7 @@ export async function uploadOne(f, onLoaded = () => {}, msg = { textContent: "" 
 }
 
 /**
- * uploadOne과 같지만 올린 파일 정보(media)를 돌려준다. faceBlur면 서버가 얼굴을 가린 뒤에 쓸 수 있다(status processing) —
- * 2026-12-10 회의로 화면에서는 고르지 않고, 서버도 정책값(face_blur_auto_enabled)이 켜져 있을 때만 받는다.
+ * uploadOne과 같지만 올린 파일 정보(media)를 돌려준다. faceBlur면 서버가 얼굴을 가린 뒤에 쓸 수 있다(status processing)(서버 정책값 face_blur_auto_enabled가 켜져 있을 때만 받는다).
  * 길이를 먼저 읽어 보내서, 상한(90분)을 넘으면 올리기 전에 알려 준다.
  */
 export async function uploadMedia(f, { onLoaded = () => {}, msg = { textContent: "" }, purpose = "submission", faceBlur = false } = {}) {

@@ -52,9 +52,10 @@ describe('length limit', () => {
 describe('face blur', () => {
   const setAuto = (on: boolean) => w.db.query(`update app_settings set value = $1 where key = 'face_blur_auto_enabled'`, [JSON.stringify(on)]);
 
-  it('is off by default (2026-12-10): faceBlur requests are refused, plain uploads still work', async () => {
+  it('is on by default (2026-12-11, 0050); when an admin turns it off, faceBlur requests are refused, plain uploads still work', async () => {
     const seeded = await w.db.query<{ value: boolean }>(`select value from app_settings where key = 'face_blur_auto_enabled'`);
-    expect(seeded.rows[0]?.value).toBe(false);
+    expect(seeded.rows[0]?.value).toBe(true);
+    await setAuto(false);
     const res = await w.call('POST', '/uploads/presign', 'u-fb-off', video({ faceBlur: true }));
     expect(res.status).toBe(409);
     const body = await w.json(res);

@@ -118,7 +118,7 @@ void main() {
     expect(find.text('김하늘'), findsWidgets);
   });
 
-  testWidgets('자료 올리기: 얼굴 자동 모자이크 칸은 없고, 편집 앱으로 가리는 안내 · 유튜브 링크는 그대로', (tester) async {
+  testWidgets('자료 올리기: 얼굴 모자이크 버튼 · 유튜브 링크', (tester) async {
     Api.client = FakeApiClient({
       ..._server(),
       'GET /orders/o1': {
@@ -134,8 +134,8 @@ void main() {
     });
     await tester.pumpWidget(const MaterialApp(home: SubmitScreen(orderId: 'o1')));
     await tester.pumpAndSettle();
-    expect(find.text('얼굴 모자이크'), findsNothing);
-    expect(find.textContaining('편집 앱(예: 캡컷)에서 모자이크해 주세요'), findsOneWidget);
+    expect(find.text('얼굴 모자이크'), findsOneWidget);
+    expect(find.textContaining('캡컷'), findsNothing);
     expect(find.text('유튜브 링크'), findsOneWidget);
   });
 }
