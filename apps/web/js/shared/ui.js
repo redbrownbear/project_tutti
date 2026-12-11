@@ -169,10 +169,16 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", ca
       <p class="err" data-err></p>
       <div class="acts"><button type="button" class="b" data-x>${cancel}</button><button type="button" class="b ${danger ? "rd" : "dk"}" data-ok>${ok}</button></div>
     </div>`);
+    const onKey = (e) => {
+      // Esc로 닫는다(QA M-8)
+      if (e.key === "Escape") close(null);
+    };
     const close = (v) => {
+      document.removeEventListener("keydown", onKey);
       ov.remove();
       resolve(v);
     };
+    document.addEventListener("keydown", onKey);
     ov.addEventListener("click", async (e) => {
       if (e.target === ov || e.target.closest("[data-x]")) close(null);
       const okBtn = e.target.closest("[data-ok]");

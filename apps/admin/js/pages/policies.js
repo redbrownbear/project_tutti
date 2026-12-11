@@ -7,6 +7,7 @@ const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노트"
 const OBJ = {
   feedback_rating: [["max", "최고 점수"], ["step", "단위"]],
   note_price_range: [["min", "최저(원)"], ["max", "최고(원)"]],
+  service_price_range: [["min", "최저(원)"], ["max", "최고(원)"]],
   curation_new_expert: [["maxDays", "승인 후 며칠 안(일)"], ["maxComments", "누적 코멘트 몇 건 미만"]],
   hobby_comment_price: [["ratio", "기본 코멘트 대비 비율(예: 0.4)"], ["minKrw", "최저(원)"], ["roundKrw", "반올림 단위(원)"], ["optionsKrw", "선생님 선택지(원, 쉼표로)"]],
   order_deadline_extension: [["maxCount", "주문당 횟수"], ["hours", "한 번에 몇 시간"]],
@@ -14,7 +15,7 @@ const OBJ = {
 // 숫자 목록 칸(쉼표로 입력)
 const LIST = new Set(["optionsKrw"]);
 // 켬 · 끔 값
-const BOOL = new Set(["lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "repeat_discount_default_on", "teacher_preregistration_open"]);
+const BOOL = new Set(["payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "repeat_discount_default_on", "teacher_preregistration_open"]);
 // 날짜 · 시각 값(한국 시간으로 넣고 보여 준다, 서버에는 +09:00이 붙은 ISO로)
 const TIME = new Set(["referral_event_starts_at", "referral_event_ends_at"]);
 const kstInput = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 16) : "");
@@ -22,7 +23,7 @@ const kstInput = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOS
 function valueText(key, v) {
   if (v == null) return html`<span class="cnt">${key === "lesson_recording_enabled" ? "정하지 않음(켬)" : "정하지 않음"}</span>`;
   if (key === "feedback_rating") return `${v.max}점 만점 · ${v.step}점 단위`;
-  if (key === "note_price_range") return `${won(v.min)} ~ ${won(v.max)}`;
+  if (key === "note_price_range" || key === "service_price_range") return `${won(v.min)} ~ ${won(v.max)}`;
   if (key === "curation_new_expert") return `승인 후 ${v.maxDays}일 안 또는 누적 코멘트 ${v.maxComments}건 미만`;
   if (key === "hobby_comment_price") return `기본의 ${Math.round(v.ratio * 100)}% · ${won(v.roundKrw)} 단위 반올림 · 최저 ${won(v.minKrw)} · 선택지 ${v.optionsKrw.map(won).join(", ")}`;
   if (key === "order_deadline_extension") return `${v.maxCount}번 · ${v.hours}시간씩`;
@@ -58,7 +59,8 @@ export async function policiesPage(el) {
     const s = b && settings.find((x) => x.key === b.dataset.key);
     if (!s) return;
     const parts = OBJ[s.key];
-    const bool = BOOL.has(s.key);
+    // 켬 · 끔 값은 목록에 없어도 지금 값이 true/false면 스위치로 연다(QA M-8: 빈 숫자 칸으로 열리던 것)
+    const bool = BOOL.has(s.key) || typeof s.value === "boolean";
     const time = TIME.has(s.key);
     const fields = time
       ? [{ key: "v", label: `${s.label} · 한국 시간`, type: "datetime-local", value: kstInput(s.value) }]
