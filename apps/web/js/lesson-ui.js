@@ -270,6 +270,9 @@ export function cancelReasonDialog(amountText) {
   return sh.done;
 }
 
+/** 녹화 안내(2026-12-10 회의): 서버에는 녹화를 저장하지 않고, 필요한 사람이 각자 기기로 녹화한다 */
+export const RECORDING_NOTE = "레슨 녹화는 서버에 저장되지 않아요. 필요하면 각자 기기로 녹화해 주세요(상대에게 미리 알려 주세요).";
+
 /** 화상 레슨 입장 전 안내(시안 체크리스트). 들어가기를 누르면 true */
 export function entryDialog(openBeforeMin) {
   const sh = sheet("레슨 입장 전에 확인해 주세요", html`<p class="sub">레슨 방은 시작 ${openBeforeMin ?? 5}분 전에 열려요. 끝나는 시간에 자동으로 끊기지 않고, 화면에는 시작 후 지난 시간만 보여요. 조금 넘기는 건 선생님이 정해요.</p>
@@ -279,6 +282,7 @@ export function entryDialog(openBeforeMin) {
       <li>이어폰을 쓰면 소리가 울리지 않아요</li>
       <li>받은 코멘트와 악보가 레슨 화면에 바로 열려요</li>
     </ul>
+    <p class="alert gd" style="margin-top:12px">${RECORDING_NOTE}</p>
     <p class="note" style="margin-top:12px">연결 문제로 10분 넘게 진행하지 못하면 다시 잡거나 전액 환불돼요.</p>
     <div class="acts"><button type="button" class="b" data-x>닫기</button><button type="button" class="b dk" data-ok>들어가기</button></div>`);
   sh.el.addEventListener("click", (e) => e.target.closest("[data-ok]") && sh.close(true));

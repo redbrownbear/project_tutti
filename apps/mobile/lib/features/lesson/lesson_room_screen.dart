@@ -190,7 +190,9 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
       _pureSwitch(onChanged: (v) => setState(() => _pure = v)),
       const SizedBox(height: 20),
       FilledButton(onPressed: st.ok && !_joining ? () => _join(order) : null, child: Text(_joining ? '들어가는 중…' : '레슨 입장')),
-      const Note('카메라 · 마이크를 점검하고, 가능하면 이어폰을 써 주세요. 레슨 녹화는 웹에서만 할 수 있어요.'),
+      const Note('카메라 · 마이크를 점검하고, 가능하면 이어폰을 써 주세요.'),
+      // 2026-12-10 회의: 녹화는 서버에 저장하지 않는다 — 입장 전에 안내만
+      const Note('레슨 녹화는 서버에 저장되지 않아요. 필요하면 각자 기기로 녹화해 주세요(상대에게 미리 알려 주세요). 웹은 녹화 버튼으로, 앱은 휴대폰 화면 녹화로 할 수 있어요.'),
       if (st.text != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(st.text!, style: const TextStyle(fontSize: 12, color: Palette.mute))),
     ]);
   }

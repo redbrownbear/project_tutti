@@ -6,7 +6,7 @@
 import { api } from "../api.js";
 import { busy, dateText, html, toast, view } from "../shared/ui.js";
 import { canRecord, createRecorder } from "./room-recorder.js";
-import { lessonRefsDialog } from "../lesson-ui.js";
+import { lessonRefsDialog, RECORDING_NOTE } from "../lesson-ui.js";
 
 const LIVEKIT_SDK = "https://cdn.jsdelivr.net/npm/livekit-client@2.26.2/+esm";
 const PURE_KEY = "lessonlink.pureAudio";
@@ -68,6 +68,7 @@ function drawLobby(box, o) {
       <p class="alert gd" id="pureNote" style="margin-top:10px;${pure ? "" : "display:none"}">원음 모드에서는 꼭 <b>이어폰</b>을 써 주세요. 스피커로 들으면 상대 소리가 다시 들어가 울려요.</p>
       <div style="margin-top:20px;display:grid;gap:8px"><button type="button" class="b dk w" id="enter" ${st.ok ? "" : "disabled"}>레슨 입장</button>
       ${st.text ? html`<p class="note">${st.text}</p>` : ""}</div>
+      <p class="note" style="margin-top:14px">${RECORDING_NOTE}</p>
       <button type="button" class="b w" id="refs" style="margin-top:14px">미리 볼 자료 · 지난 코멘트</button>
     </div></aside></div>`);
   box.querySelector("#refs").addEventListener("click", () => lessonRefsDialog(o));

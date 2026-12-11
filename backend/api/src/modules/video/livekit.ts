@@ -15,7 +15,8 @@ const b64url = (v: string | Buffer) => Buffer.from(v).toString('base64url');
 
 /**
  * LiveKit 접속 토큰(HS256 JWT). 공식 server SDK의 AccessToken과 같은 클레임을 쓴다.
- * 녹화(roomRecord) · 방 관리(roomAdmin) 권한은 주지 않는다 — 녹화는 지금 쓰지 않는다.
+ * 녹화(roomRecord) · 방 관리(roomAdmin) 권한은 주지 않는다 — 레슨 녹화는 서버에 저장하지 않는다(2026-12-10 회의).
+ * 필요한 사람은 각자 기기로 녹화한다(웹 room-recorder.js는 내 기기에만 저장).
  */
 export function createLiveKitToken(cfg: LiveKitConfig, g: RoomGrant, now = Date.now()): string {
   const iat = Math.floor(now / 1000);

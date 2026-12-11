@@ -190,6 +190,18 @@ describe('화상 레슨 입장(LiveKit)', () => {
     expect((await w.json(await w.call('GET', `/orders/${off}`, B))).order.lesson.room.testMode).toBe(true);
   });
 
+  it('녹화는 서버에 저장하지 않는다: 토큰에 녹화 · 방 관리 권한이 없고, 녹화 파일을 올릴 곳도 없다', async () => {
+    const id = await booked();
+    await startIn(id, 0);
+    for (const uid of [B, E]) {
+      const v = decode((await w.json(await join(id, uid))).token).payload.video;
+      expect(v.roomRecord).toBeUndefined();
+      expect(v.roomAdmin).toBeUndefined();
+    }
+    const res = await w.call('POST', '/uploads/presign', B, { purpose: 'lesson_recording', fileName: 'rec.mp4', mimeType: 'video/mp4', sizeBytes: 1000 });
+    expect(res.status).toBe(400);
+  });
+
   it('LiveKit 키가 없으면 503 준비 중', async () => {
     await setup(null);
     const id = await booked();
