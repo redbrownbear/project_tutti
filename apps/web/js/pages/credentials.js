@@ -34,7 +34,7 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
         <h4 style="margin:22px 0 8px">학교</h4>
         ${c.schools.length ? html`<div class="lst">${c.schools.map((s, i) => html`<div><span class="st m">${REL[s.relation]}</span><div class="gr"><b>${s.name}</b><small>${[s.status ? SCHOOL_ST[s.status] : "", s.detail ?? ""].filter(Boolean).join(" · ")}</small></div>${editable && s.relation === "alumni" ? html`<select class="inp" data-school-st="${i}" style="width:auto">${[["", "상태"], ...Object.entries(SCHOOL_ST)].map(([k, n]) => html`<option value="${k}"${(s.status ?? "") === k ? raw(" selected") : ""}>${n}</option>`)}</select>` : ""}${editable ? html`<button type="button" class="b sm" data-del-school="${i}">빼기</button>` : ""}</div>`)}</div>` : html`<p class="sub">등록한 학교가 없어요.</p>`}
         ${editable ? html`<p style="margin-top:8px"><button type="button" class="b sm" data-act="school">+ 학교 추가</button></p>` : ""}
-        <h4 style="margin:22px 0 8px">인증 서류 <small class="note">운영팀이 확인한 항목만 프로필에 "경력 확인됨"으로 보여요. 서류 원본은 공개되지 않아요.</small></h4>
+        <h4 style="margin:22px 0 8px">경력 서류 <small class="note">운영팀이 확인한 항목만 프로필에 "경력 확인됨"으로 보여요. 서류 원본은 공개되지 않아요.</small></h4>
         ${c.documents.length ? html`<div class="lst">${c.documents.map((x) => html`<div>${chip(DOC_ST, x.status)}<div class="gr"><b>${DOC_KIND[x.kind]} · ${x.title}</b><small>${dateText(x.createdAt)} 올림${x.reviewNote ? ` · ${x.reviewNote}` : ""}</small></div>${editable ? html`<button type="button" class="b sm" data-del-doc="${x.id}">지우기</button>` : ""}</div>`)}</div>` : html`<p class="sub">올린 서류가 없어요.</p>`}
         ${editable ? html`<p style="margin-top:8px"><button type="button" class="b sm" data-act="doc">+ 서류 올리기</button></p>` : ""}
         <h4 style="margin:22px 0 8px">소개 영상 <small class="note">유튜브 링크, 최대 6개. 운영팀 확인 뒤 공개돼요.</small></h4>
@@ -87,7 +87,7 @@ export function renderCredentialEditor(box, { editable = true } = {}) {
     }
     if (t.dataset.act === "doc") {
       const v = await confirmDialog({
-        title: "인증 서류 올리기",
+        title: "경력 서류 올리기",
         body: "졸업 · 재직 증명서, 입상 증빙 등을 이미지나 PDF로 올려 주세요.",
         fields: [
           { key: "kind", label: "종류", type: "select", options: Object.entries(DOC_KIND), value: "education" },

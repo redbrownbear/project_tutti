@@ -198,7 +198,7 @@ export async function categoriesPage(el) {
 
 // ── 학교
 export async function schoolsPage(el) {
-  el.innerHTML = String(html`<div class="bar"><span class="cnt">선생님이 출신 · 출강 학교로 고르는 목록이에요.</span><button type="button" class="btn p" id="add" style="margin-left:auto">+ 학교 추가</button></div><div id="list"></div>`);
+  el.innerHTML = String(html`<div class="bar"><span class="cnt">선생님이 출신 · 출강 학교로 고르는 목록이에요. 줄을 누르면 고치거나 숨길 수 있어요(선생님 프로필에 이어져 있어 지우지 않고 숨겨요).</span><button type="button" class="btn p" id="add" style="margin-left:auto">+ 학교 추가</button></div><div id="list"></div>`);
   const listEl = el.querySelector("#list");
   let rows = [];
   const form = (s = {}) =>
@@ -242,7 +242,7 @@ const SCHEDULE_KIND = { competition: "콩쿠르", admission: "입시", audition:
 export async function schedulesPage(el) {
   el.innerHTML = String(html`<div class="bar"><b>콩쿠르 자동 수집 후보</b><span class="cnt">공식 페이지를 하루 한 번 읽어 찾은 날짜예요. 확인하고 올려 주세요.</span><button type="button" class="btn" id="srcs" style="margin-left:auto">공식 페이지 목록</button></div>
     <div id="cands"></div><div id="srcBox" hidden></div>
-    <div class="bar" style="margin-top:24px"><span class="cnt">수강생 '일정' 탭에 보이는 콩쿠르 · 입시 · 오디션 일정</span><button type="button" class="btn p" id="add" style="margin-left:auto">+ 일정 추가</button></div><div id="list"></div>`);
+    <div class="bar" style="margin-top:24px"><span class="cnt">수강생 '일정' 탭에 보이는 콩쿠르 · 입시 · 오디션 일정. 줄을 누르면 고치거나 숨길 수 있어요.</span><button type="button" class="btn p" id="add" style="margin-left:auto">+ 일정 추가</button></div><div id="list"></div>`);
   renderCompetitionReview(el, () => draw());
   const listEl = el.querySelector("#list");
   let rows = [];
@@ -289,8 +289,8 @@ export async function schedulesPage(el) {
     view(listEl, () => api.schedules(), ({ schedules }) => {
       rows = schedules;
       return schedules.length
-        ? html`<div class="tw"><table class="t"><thead><tr><th>날짜</th><th>종류</th><th>이름</th><th>분야</th><th>장소</th><th>상태</th></tr></thead><tbody>${schedules.map(
-            (s) => html`<tr data-id="${s.id}"><td>${s.startsOn}${s.endsOn && s.endsOn !== s.startsOn ? ` ~ ${s.endsOn}` : ""}${s.applyEndsOn ? html`<br><small class="sub">접수 마감 ${s.applyEndsOn}</small>` : ""}</td><td>${SCHEDULE_KIND[s.kind]}</td><td><b>${s.title}</b></td><td>${s.categoryName ?? "전체"}</td><td>${s.place ?? ""}</td><td><span class="chip ${s.isActive ? "g" : ""}">${s.isActive ? "공개" : "숨김"}</span></td></tr>`,
+        ? html`<div class="tw"><table class="t"><thead><tr><th>날짜</th><th>종류</th><th>이름</th><th>분야</th><th>장소</th><th>상태</th><th></th></tr></thead><tbody>${schedules.map(
+            (s) => html`<tr data-id="${s.id}"><td>${s.startsOn}${s.endsOn && s.endsOn !== s.startsOn ? ` ~ ${s.endsOn}` : ""}${s.applyEndsOn ? html`<br><small class="sub">접수 마감 ${s.applyEndsOn}</small>` : ""}</td><td>${SCHEDULE_KIND[s.kind]}</td><td><b>${s.title}</b></td><td>${s.categoryName ?? "전체"}</td><td>${s.place ?? ""}</td><td><span class="chip ${s.isActive ? "g" : ""}">${s.isActive ? "공개" : "숨김"}</span></td><td><button type="button" class="btn d" data-sdel="${s.id}">지우기</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("등록한 일정이 없어요");
     });
@@ -300,6 +300,12 @@ export async function schedulesPage(el) {
     if (v) (toast("추가했어요"), draw());
   });
   listEl.onclick = async (e) => {
+    const del = e.target.closest("[data-sdel]");
+    if (del) {
+      // QA L-3: 일정 지우기
+      if (!(await confirmDialog({ title: "일정을 지울까요?", body: "수강생이 담아 둔 것도 함께 빠지고 되돌릴 수 없어요. 잠시 내리려면 줄을 눌러 '숨기기'로 바꿔 주세요.", ok: "지우기", danger: true }))) return;
+      return busy(del, async () => (await api.deleteSchedule(del.dataset.sdel), toast("지웠어요"), draw()));
+    }
     const tr = e.target.closest("tr[data-id]");
     const s = tr && rows.find((x) => x.id === tr.dataset.id);
     if (!s) return;

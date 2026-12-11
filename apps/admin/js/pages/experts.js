@@ -18,7 +18,7 @@ export async function expertsPage(el, { query }) {
   const pre = query.pre === "1";
   el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div>
     <label style="display:inline-flex;gap:6px;align-items:center;margin:10px 0;font-size:13px"><input type="checkbox" id="pre"${pre ? raw(" checked") : ""}> 사전 등록 선생님만</label>
-    <div id="list"></div><p style="margin-top:12px;font-size:12.5px;color:var(--dim)">인증 서류 확인 · 소개 영상 승인은 <a href="#/videos">경력 서류 · 영상</a> 메뉴에서 해요.</p>`);
+    <div id="list"></div><p style="margin-top:12px;font-size:12.5px;color:var(--dim)">경력 서류 확인 · 소개 영상 승인은 <a href="#/videos">경력 서류 · 소개 영상</a> 메뉴에서 해요.</p>`);
   el.querySelector(".tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
     if (b) location.hash = `#/experts?status=${b.dataset.tab}${pre ? "&pre=1" : ""}`;
@@ -70,7 +70,7 @@ function openPanel(x, redraw) {
       <div class="sec"><h4>소개</h4><dl class="kv"><dt>선생님 한마디</dt><dd>${x.bio || "-"}</dd></dl></div>
       ${profileFields(x.profileFields)}
       ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="note">${x.reviewNote}</div></div>` : ""}
-      <div class="sec"><h4>인증 서류 · 소개 영상</h4><div id="pdocs"></div></div>
+      <div class="sec"><h4>경력 서류 · 소개 영상</h4><div id="pdocs"></div></div>
     </div>
     ${pending ? html`<div class="pf"><span class="sp"></span><button type="button" class="btn d" id="rej">반려</button><button type="button" class="btn p" id="ok">승인</button></div>`
       : x.status === "approved" || x.status === "suspended" ? html`<div class="pf"><span class="sp"></span><button type="button" class="btn d" id="revoke">선생님 자격 해제</button></div>` : raw("")}`);
@@ -89,7 +89,7 @@ function openPanel(x, redraw) {
       return docs.length || vids.length
         ? html`${docs.map((d) => html`<div class="note" style="margin-bottom:4px">${chip(d.status)} ${d.title} <button type="button" class="btn" data-file="${d.id}">보기</button></div>`)}
             ${vids.map((v) => html`<div class="note" style="margin-bottom:4px">${chip(v.status)} 영상 · ${v.title || "제목 없음"} <a class="btn" href="${v.url}" target="_blank" rel="noopener">열기</a></div>`)}
-            ${vids.some((v) => v.status === "pending") ? html`<div class="note">영상 승인 · 반려는 '경력 서류 · 영상' 메뉴에서 해요.</div>` : ""}`
+            ${vids.some((v) => v.status === "pending") ? html`<div class="note">영상 승인 · 반려는 '경력 서류 · 소개 영상' 메뉴에서 해요.</div>` : ""}`
         : html`<div class="note">올린 서류 · 영상이 없어요.</div>`;
     },
   );

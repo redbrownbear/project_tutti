@@ -56,11 +56,17 @@ async function faqList(el) {
           ? html`<div class="tw"><table class="t"><colgroup><col style="width:8%"><col style="width:12%"><col><col style="width:10%"><col style="width:10%"></colgroup>
               <thead><tr><th>순서</th><th>분류</th><th>질문 · 답</th><th>노출</th><th></th></tr></thead>
               <tbody>${faqs.map((f) => html`<tr><td>${f.sortOrder}</td><td>${f.category}</td><td><b>${f.question}</b><br><span class="cnt">${f.answer.slice(0, 100)}</span></td>
-                <td>${f.isActive ? html`<span class="chip g">보임</span>` : html`<span class="chip">숨김</span>`}</td><td><button type="button" class="btn" data-edit="${f.id}">고치기</button></td></tr>`)}</tbody></table></div>`
+                <td>${f.isActive ? html`<span class="chip g">보임</span>` : html`<span class="chip">숨김</span>`}</td><td style="white-space:nowrap"><button type="button" class="btn" data-edit="${f.id}">고치기</button> <button type="button" class="btn d" data-del="${f.id}">지우기</button></td></tr>`)}</tbody></table></div>`
           : state.empty("등록한 질문이 없어요")}`;
     });
   await draw();
   el.onclick = async (e) => {
+    const del = e.target.closest("[data-del]");
+    if (del) {
+      // QA L-3: 지우기
+      if (!(await confirmDialog({ title: "질문을 지울까요?", body: "고객센터에서 바로 사라지고 되돌릴 수 없어요. 잠시 내리려면 '숨김'으로 바꿔 주세요.", ok: "지우기", danger: true }))) return;
+      return busy(del, async () => (await api.deleteFaq(del.dataset.del), toast("지웠어요"), draw()));
+    }
     const b = e.target.closest("[data-new],[data-edit]");
     if (!b) return;
     const f = rows.find((r) => r.id === b.dataset.edit);
@@ -86,7 +92,7 @@ async function faqList(el) {
   };
 }
 
-const REP_TABS = [["open", "새 신고"], ["reviewing", "확인 중"], ["resolved", "조치함"], ["dismissed", "기각"]];
+const REP_TABS = [["open", "새 신고"], ["reviewing", "확인 중"], ["resolved", "조치함"], ["dismissed", "기각"], ["reviews", "리뷰"], ["hidden", "숨긴 리뷰"]];
 const TARGET = { expert: "선생님", review: "리뷰", intro_video: "소개 영상", note: "코멘트 노트", order: "주문", comment: "코멘트", user: "회원", submission: "제출물" };
 
 export async function reportsPage(el, { query }) {
@@ -97,6 +103,7 @@ export async function reportsPage(el, { query }) {
     if (b) location.hash = `#/reports?status=${b.dataset.tab}`;
   });
   const listEl = el.querySelector("#list");
+  if (tab === "reviews" || tab === "hidden") return reviewList(listEl, tab === "hidden");
   const link = (r) =>
     r.targetType === "expert" || r.targetType === "user" ? `#/users?q=${r.targetId}` : r.targetType === "order" ? `#/orders?q=${r.targetId}` : null;
   const draw = () =>
@@ -124,5 +131,26 @@ export async function reportsPage(el, { query }) {
       toast("처리했어요");
       draw();
     });
+  };
+}
+
+/** 리뷰 관리(QA L-2): 숨기면 선생님 프로필 · 평균 별점에서 빠진다. 지우지 않고 숨김으로 둔다 */
+async function reviewList(el, hidden) {
+  const draw = () =>
+    view(el, () => api.reviews(hidden), ({ reviews }) =>
+      reviews.length
+        ? html`<div class="tw"><table class="t"><colgroup><col style="width:8%"><col><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:12%"></colgroup>
+            <thead><tr><th>별점</th><th>후기</th><th>선생님</th><th>쓴 사람</th><th>쓴 날</th><th></th></tr></thead>
+            <tbody>${reviews.map((r) => html`<tr><td>★ ${r.stars}</td><td>${r.tags?.length ? html`<span class="cnt">${r.tags.join(", ")}</span><br>` : ""}${r.body ?? ""}</td>
+              <td><a href="#/users?q=${r.expertId}">${r.expertName ?? "-"}</a></td><td>${r.buyerName ?? "-"}</td><td>${dateText(r.createdAt, true)}</td>
+              <td><button type="button" class="btn ${hidden ? "" : "d"}" data-rv="${r.id}">${hidden ? "다시 보이기" : "숨기기"}</button></td></tr>`)}</tbody></table></div>`
+        : state.empty(hidden ? "숨긴 리뷰가 없어요" : "리뷰가 없어요"),
+    );
+  await draw();
+  el.onclick = async (e) => {
+    const b = e.target.closest("[data-rv]");
+    if (!b) return;
+    if (!hidden && !(await confirmDialog({ title: "리뷰를 숨길까요?", body: "선생님 프로필과 평균 별점에서 빠져요. '숨긴 리뷰'에서 다시 보이게 할 수 있어요.", ok: "숨기기", danger: true }))) return;
+    await busy(b, async () => (await api.setReviewHidden(b.dataset.rv, !hidden), toast(hidden ? "다시 보이게 했어요" : "숨겼어요"), draw()));
   };
 }
