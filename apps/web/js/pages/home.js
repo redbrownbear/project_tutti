@@ -223,7 +223,7 @@ export async function homePage(el, ctx) {
     if (!b) return;
     const g = top();
     if (!session.user) return void go(`/login?next=${encodeURIComponent(`/?gen=${g.id}`)}`);
-    const v = await confirmDialog({ title: `${g.name} 오픈 알림`, body: "분야가 열리면 이 번호로 한 번 알려 드려요.", fields: [{ key: "phone", label: "휴대폰 번호", type: "tel", required: true, placeholder: "010-0000-0000" }], ok: "신청하기" });
+    const v = await confirmDialog({ title: `${g.name} 오픈 알림`, body: "분야가 열리면 이 번호로 한 번 알려 드려요.", fields: [{ key: "phone", label: "휴대폰 번호", type: "tel", required: true, placeholder: "010-0000-0000" }, { key: "agree", label: "개인정보 수집 · 이용 동의", type: "checkbox", required: true, text: "수집 항목: 휴대폰 번호 · 이용 목적: 이 분야가 열릴 때 알림 1회 · 보관: 오픈 알림을 보낼 때까지. 동의하지 않을 수 있고, 그때는 알림을 받을 수 없어요." }], ok: "신청하기" });
     if (!v) return;
     busy(b, async () => {
       await api.notifyOpen(g.id, v.phone);
