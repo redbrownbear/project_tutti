@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, html, raw, state, toast, view } from "../shared/ui.js";
 import { go } from "../router.js";
+import { maybeOnboard } from "../onboarding.js";
 
 const P2 = (n) => String(n).padStart(2, "0");
 const GENRES = [["classical", "클래식"], ["popular", "실용음악"], ["gugak", "국악"]];
@@ -248,6 +249,10 @@ export async function homePage(el, ctx) {
     drawList();
   });
   drawAll();
+  // 처음 온 학생: 가입 질문 4단계 → 이용 안내(앱 v14). 선생님은 선생님 가입 뒤에 따로 본다
+  if (session.user && !session.expert) {
+    maybeOnboard().then((changed) => changed && location.reload()).catch(() => {});
+  }
 }
 
 const TEACH_ROLE = { full: "정교수", assoc: "부교수 · 조교수", adjunct: "겸임교수", lecturer: "시간강사", arts_school: "예중 · 예고 출강" };

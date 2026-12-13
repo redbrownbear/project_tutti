@@ -5,6 +5,7 @@ import { isTeacher, logout, refreshMe, session, whenReady } from "../session.js"
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { EXPERT_STATUS, MEDIA_TYPE, statusChip, teacherName } from "../labels.js";
 import { inviteLink } from "../referral.js";
+import { onboardingDialog, tutorialDialog } from "../onboarding.js";
 
 const MENU = [
   ["home", "/my", "마이 홈"],
@@ -253,7 +254,14 @@ const BODY = {
     const logged = !!session.user;
     el.innerHTML = String(html`<div class="pn"><h3>자주 묻는 질문</h3><div id="faq"></div></div>
       <div class="pn"><h3>1:1 문의 ${logged ? html`<button type="button" class="b sm" id="ask" style="margin-left:auto">문의하기</button>` : ""}</h3><div id="inq"></div></div>
-      <div class="pn"><h3>신고</h3><p class="note">선생님 · 리뷰 · 소개 영상에 문제가 있으면 그 선생님 프로필의 ‘신고하기’를 눌러 주세요. 운영팀이 확인하고 처리해요.</p></div>`);
+      <div class="pn"><h3>신고</h3><p class="note">선생님 · 리뷰 · 소개 영상에 문제가 있으면 그 선생님 프로필의 ‘신고하기’를 눌러 주세요. 운영팀이 확인하고 처리해요.</p></div>
+      <div class="pn"><h3>이용 안내</h3><p class="note">처음 볼 때 나왔던 안내를 다시 볼 수 있어요.</p><div class="acts"><button type="button" class="b" id="tour">이용 안내 다시 보기</button>${logged && !isTeacher() ? html`<button type="button" class="b" id="reonb">관심 조건 다시 고르기</button>` : ""}</div></div>`);
+    el.querySelector("#tour").onclick = () => tutorialDialog(isTeacher() ? "teacher" : "student");
+    const reonb = el.querySelector("#reonb");
+    if (reonb) reonb.onclick = async () => {
+      const me = (await api.myProfile().catch(() => null))?.profile;
+      if (await onboardingDialog(me)) toast("관심 조건을 저장했어요");
+    };
     view(el.querySelector("#faq"), () => api.faqs(), ({ faqs }) =>
       faqs.length
         ? html`${faqs.map((f) => html`<details style="border-bottom:1px solid var(--line);padding:12px 0"><summary style="cursor:pointer;font-weight:600">${f.question}</summary><p style="margin-top:8px;white-space:pre-line;color:var(--sub)">${f.answer}</p></details>`)}`
