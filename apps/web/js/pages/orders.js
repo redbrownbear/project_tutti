@@ -156,7 +156,7 @@ export async function orderPage(el, { params }) {
             subs.length
               ? html`<div>${subs.map(
                   (s) => html`<a class="up" href="/submissions/${s.id}" style="text-decoration:none"><div class="gr"><b>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</b>
-                    <small>${s.youtube ? "유튜브 링크" : bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small>${s.note ? html`<small style="white-space:pre-line">남긴 말: ${s.note}</small>` : ""}</div><span class="chev"></span></a>`,
+                    <small>${s.youtube ? "유튜브 링크" : bytesText(s.media.fileSize)} · ${dateText(s.createdAt, true)}${s.media.expired ? " · 보관 기간이 지나 원본은 볼 수 없어요" : ""}</small>${s.piece?.title ? html`<small>${[s.piece.composer, s.piece.title, s.piece.movement].filter(Boolean).join(" · ")}${s.anonymous ? " · 익명" : ""}${s.wantScores ? " · 점수 요청" : ""}</small>` : ""}${s.note ? html`<small style="white-space:pre-line">질문: ${s.note}</small>` : ""}</div><span class="chev"></span></a>`,
                 )}</div>`
               : html`<p class="sub">${o.myRole === "expert" && !o.reviewStartedAt && ["submitted", "revision_requested"].includes(o.status) ? "수락하면 수강생이 올린 영상 · 악보를 볼 수 있어요." : o.status === "waiting_submission" ? "아직 올린 자료가 없어요." : o.status === "pending_payment" ? "자료를 먼저 올리면 금액이 정해지고 결제할 수 있어요." : "올린 자료가 없어요."}</p>`
           }</div>`}
@@ -501,9 +501,13 @@ async function renderSimilar(box, o) {
 }
 
 // 선생님 자료 보완 요청의 자주 쓰는 사유 [고르는 이름, 보낼 문구] (웹 v4 #15)
+// 앱 v14 사유 칩: 끊김 / 소리 안 남 / 파일 안 열림 / 악보 빠짐 / 다른 곡 섞임 (+ 악보 흐림은 웹에서 쓰던 것 유지)
 const REVISION_PRESETS = [
-  ["한 영상에 다른 곡이 섞여 있어요", "한 영상에 다른 곡이 함께 들어 있어요. 이번 곡만 담아 다시 올려 주세요."],
-  ["소리가 잘 안 들려요", "소리가 작거나 잡음이 많아 잘 들리지 않아요. 조금 더 가까이에서 다시 녹음해 주세요."],
+  ["소리가 많이 끊겨요", "영상 · 소리가 중간중간 끊겨서 연주를 이어서 듣기 어려워요. 다시 녹화해 올려 주세요."],
+  ["소리가 안 나요", "올린 파일에서 소리가 들리지 않아요. 소리가 녹음됐는지 확인하고 다시 올려 주세요."],
+  ["파일이 안 열려요", "올린 파일이 열리지 않아요. 다른 형식(mp4 · mp3 등)으로 다시 올려 주세요."],
+  ["악보가 빠졌어요", "악보가 없어 필기를 해 드리기 어려워요. 악보 PDF나 사진을 함께 올려 주세요."],
+  ["다른 곡이 섞였어요", "한 영상에 다른 곡이 함께 들어 있어요. 이번 곡만 담아 다시 올려 주세요."],
   ["악보가 잘 안 보여요", "악보가 흐리거나 일부가 잘려 있어요. 전체가 잘 보이게 다시 올려 주세요."],
 ];
 

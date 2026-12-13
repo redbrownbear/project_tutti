@@ -8,6 +8,14 @@ import { uploadOne } from "../upload.js";
 import { mountYoutube } from "../youtube.js";
 
 /** 선생님이 코멘트를 쓸 수 있는 때: 작성 중, 또는 보낸 뒤 학생 보완 요청에 답하는 동안 */
+const SCORE_KEYS = [["accuracy", "정확성 · 음정"], ["rhythm", "리듬 · 템포"], ["tone", "음색 · 터치"], ["pedal", "페달 · 소리 조절"], ["interpretation", "해석 · 프레이징"]];
+const PURPOSE = { univ_exam: "음대 입시", arts_school_exam: "예중 · 예고 입시", competition: "콩쿠르", recital: "연주회 · 오디션", hobby: "취미", other: "기타" };
+/** 앱 v14 신청 정보: 곡 · 목적 · 익명 · 점수 요청 */
+function requestInfo(s) {
+  const piece = [s.piece?.composer, s.piece?.title, s.piece?.movement].filter(Boolean).join(" · ");
+  const bits = [piece, s.piece?.purpose ? `목적: ${PURPOSE[s.piece.purpose] ?? s.piece.purpose}` : "", s.anonymous ? "익명 신청" : "", s.wantScores ? "항목별 점수 요청" : ""].filter(Boolean);
+  return bits.length ? html`<p class="chips" style="margin-top:6px">${bits.map((b) => html`<span class="chip">${b}</span>`)}</p>` : "";
+}
 const writable = (o) => o.myRole === "expert" && (o.status === "in_review" || (o.status === "feedback_completed" && o.fixRequestOpen));
 
 export async function viewerPage(el, { params }) {
@@ -23,7 +31,8 @@ export async function viewerPage(el, { params }) {
       const canWrite = writable(order);
       return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="/orders/${s.orderId}">주문 상세</a>
         <div class="eyebrow">${expert ? "Write Comments" : "Comments"}</div><h1>${s.seq}번째 제출 · ${MEDIA_TYPE[s.media.fileType] ?? s.media.fileType}</h1>
-        ${s.note ? html`<p>수강생이 남긴 말: “${s.note}”</p>` : ""}
+        ${requestInfo(s)}
+        ${s.note ? html`<p style="white-space:pre-line">수강생 질문: “${s.note}”</p>` : ""}
         ${s.youtube ? html`<p class="note">유튜브 링크로 낸 영상이에요. <a href="${s.youtube.url}" target="_blank" rel="noopener">유튜브에서 열기</a></p>` : ""}
         ${!s.youtube && !s.media.expired && (s.media.fileType === "video" || s.media.fileType === "audio") ? html`<p><button type="button" class="b sm" id="dl">원본 내려받기</button> <small class="note">내려받은 파일은 아래에서 열어 재생해요. 내려받기는 횟수가 정해져 있어요. 보관 기간이 지나면 받을 수 없어요.</small></p>` : ""}</div>
         <div class="cols"><div>
@@ -63,9 +72,11 @@ export async function viewerPage(el, { params }) {
       ${feedback?.rating != null || feedback?.headline
         ? html`<div class="kv" style="margin-bottom:14px">${feedback.rating != null ? html`<div style="font-family:var(--wm);font-size:34px">${feedback.rating}<small class="note" style="font-size:14px"> / ${rule.max}</small></div>` : ""}${feedback.headline ? html`<p class="quote">“${feedback.headline}”</p>` : ""}</div>`
         : canWrite || waiting ? "" : html`<p class="note" style="margin-bottom:10px">평점 · 한줄평은 남기지 않았어요.</p>`}
+      ${feedback?.scores && !canWrite ? html`<dl class="kv" style="margin-bottom:14px">${SCORE_KEYS.filter(([k]) => feedback.scores[k] != null).map(([k, n]) => html`<dt>${n}</dt><dd>${feedback.scores[k]} / 100</dd>`)}</dl>` : ""}
       ${canWrite
         ? html`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:14px"><select class="inp" id="rt" style="width:auto"><option value="">평점 없음</option>${RATINGS.map((r) => html`<option value="${r}" ${feedback?.rating === r ? raw("selected") : ""}>${r}</option>`)}</select>
             <input class="inp" id="hl" maxlength="40" placeholder="한줄평(40자)" value="${feedback?.headline ?? ""}" style="flex:1;min-width:200px"><button type="button" class="b sm dk" id="saveFb">평점 저장</button></div>
+          ${s.wantScores || feedback?.scores ? html`<div style="margin-bottom:14px"><p class="note" style="margin-bottom:6px">${s.wantScores ? "학생이 항목별 점수를 요청했어요(100점 만점, 비우면 빼요)." : "항목별 점수(100점 만점)"}</p><div class="crow2">${SCORE_KEYS.map(([k, n]) => html`<label class="lab" style="display:flex;gap:6px;align-items:center"><span style="flex:1">${n}</span><input class="inp" data-score="${k}" type="number" min="0" max="100" step="1" inputmode="numeric" value="${feedback?.scores?.[k] ?? ""}" style="width:80px"></label>`)}</div></div>` : ""}
           <div class="row" style="gap:8px;margin-bottom:14px"><label class="b sm" style="cursor:pointer">필기 이미지 올리기<input type="file" id="pg" accept="image/jpeg,image/png" multiple hidden></label><small class="note">고른 순서대로 다음 쪽 번호가 붙어요</small></div>`
         : ""}
       ${pages.length
@@ -74,8 +85,20 @@ export async function viewerPage(el, { params }) {
     pagesEl.querySelector("#saveFb")?.addEventListener("click", (e) =>
       busy(e.currentTarget, async () => {
         const rv = pagesEl.querySelector("#rt").value;
-        ({ feedback } = await api.saveFeedback(s.orderId, { rating: rv === "" ? null : Number(rv), headline: pagesEl.querySelector("#hl").value.trim() || null }));
-        toast("평점 · 한줄평을 저장했어요");
+        const scoreEls = [...pagesEl.querySelectorAll("[data-score]")];
+        const scores = {};
+        for (const x of scoreEls) {
+          if (x.value === "") continue;
+          const v = Number(x.value);
+          if (!Number.isInteger(v) || v < 0 || v > 100) throw new Error("점수는 0~100 사이 정수로 적어 주세요.");
+          scores[x.dataset.score] = v;
+        }
+        ({ feedback } = await api.saveFeedback(s.orderId, {
+          rating: rv === "" ? null : Number(rv),
+          headline: pagesEl.querySelector("#hl").value.trim() || null,
+          ...(scoreEls.length ? { scores: Object.keys(scores).length ? scores : null } : {}),
+        }));
+        toast("평점 · 한줄평 · 점수를 저장했어요");
         drawPages();
       }),
     );
