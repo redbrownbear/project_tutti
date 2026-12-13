@@ -90,9 +90,13 @@ class _ProfileState extends State<_Profile> {
             Text(cats.join(' · '), style: const TextStyle(fontSize: 12, color: Palette.orangeDark, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(name, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, height: 1.2)),
-            if ((t['headline'] as String?)?.isNotEmpty ?? false) ...[
+            if ([t['careerLine'], t['headline']].any((x) => x is String && x.isNotEmpty)) ...[
               const SizedBox(height: 4),
-              Text('${t['headline']}', style: const TextStyle(fontSize: 13.5, color: Palette.sub)),
+              Text([t['careerLine'], t['headline']].whereType<String>().where((x) => x.isNotEmpty).join(' · '), style: const TextStyle(fontSize: 13.5, color: Palette.sub)),
+            ],
+            if (_headChips().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 6, children: [for (final c in _headChips()) Badge2(c)]),
             ],
             if (t['verified'] == true) ...[const SizedBox(height: 8), const Badge2('◆ 경력 확인됨', tone: Tone.green)],
           ]),
@@ -101,8 +105,13 @@ class _ProfileState extends State<_Profile> {
       const SizedBox(height: 18),
       _kpi(),
       if ((t['bio'] as String?)?.isNotEmpty ?? false) ...[
-        const SectionHeader('선생님 한마디'),
+        const SectionHeader('자기소개'),
         Text('${t['bio']}', style: const TextStyle(fontSize: 14, height: 1.7)),
+      ],
+      ..._career(),
+      if ((t['teachingStyle'] as String?)?.isNotEmpty ?? false) ...[
+        const SectionHeader('가르치는 방식'),
+        Text('${t['teachingStyle']}', style: const TextStyle(fontSize: 14, height: 1.7)),
       ],
       ..._ages(),
       ..._curriculum(),
@@ -152,6 +161,36 @@ class _ProfileState extends State<_Profile> {
         child: TextButton(onPressed: _report, style: TextButton.styleFrom(foregroundColor: Palette.mute), child: const Text('신고하기')),
       ),
     ]);
+  }
+
+  /// 앱 v14 머리 칩: 현직 교수 · 현역 연주자 · 심사위원 경력 · #전문 분야
+  List<String> _headChips() {
+    final t = this.t;
+    final c = (t['career'] as Map?) ?? const {};
+    final teaching = (c['teaching'] as List?) ?? const [];
+    return [
+      if (teaching.any((x) => ['full', 'assoc', 'adjunct'].contains((x as Map)['role']))) '현직 교수',
+      if (((c['performing'] as List?) ?? const []).isNotEmpty) '현역 연주자',
+      if (((c['judging'] as List?) ?? const []).isNotEmpty) '심사위원 경력',
+      for (final s in ((t['specialties'] as List?) ?? const [])) '#$s',
+    ];
+  }
+
+  /// 경력 패널(앱 v14): 학력 · 출강 · 수상 · 심사 · 연주 활동 · 매니지먼트
+  List<Widget> _career() {
+    final c = (t['career'] as Map?) ?? const {};
+    const deg = {'hs': '고등학교', 'un': '학사', 'ms': '석사', 'dr': '박사'};
+    const role = {'full': '정교수', 'assoc': '부교수 · 조교수', 'adjunct': '겸임교수', 'lecturer': '시간강사', 'arts_school': '예중 · 예고 출강'};
+    final rows = <(String, String)>[
+      for (final e in ((c['education'] as List?) ?? const [])) (deg[(e as Map)['level']] ?? '학력', [e['school'], e['major']].whereType<String>().join(' · ')),
+      for (final e in ((c['teaching'] as List?) ?? const [])) ('출강', '${(e as Map)['school']} · ${role[e['role']] ?? ''}'),
+      for (final e in ((c['awards'] as List?) ?? const [])) ('수상', '${(e as Map)['title']}${e['year'] != null ? ' (${e['year']})' : ''}${e['intl'] == true ? ' · 국제' : ''}'),
+      for (final e in ((c['judging'] as List?) ?? const [])) ('심사', '$e'),
+      for (final e in ((c['performing'] as List?) ?? const [])) ('연주 활동', '$e'),
+      if (c['management'] != null) ('매니지먼트', '${c['management']}'),
+    ];
+    if (rows.isEmpty) return const [];
+    return [const SectionHeader('경력'), KeyValues(rows), const Note('서류로 확인한 정보는 ‘경력 확인됨’으로 표시돼요.')];
   }
 
   Widget _kpi() => FutureBuilder<Json>(
