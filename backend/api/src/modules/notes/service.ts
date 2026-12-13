@@ -5,6 +5,7 @@ import { getSetting } from '../../lib/settings.js';
 import type { FileStorage } from '../../lib/storage.js';
 import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
 import { getOrderRow } from '../orders/service.js';
+import { transitionOrder } from '../orders/orderStates.js';
 import type { Order, ServiceSnapshot } from '../orders/service.js';
 
 export type NoteStatus = 'draft' | 'pending' | 'on_sale' | 'paused' | 'rejected' | 'suspended';
@@ -358,14 +359,16 @@ export async function purchaseNote(db: Db, buyerId: string, id: string): Promise
     if (!n || n.status !== 'on_sale') throw new ApiError(404, 'not_found', '판매 중인 노트가 아니에요.');
     if (n.expert_id === buyerId) throw new ApiError(400, 'order.own_service', '내 노트는 살 수 없어요.');
     if (await purchased(tx, buyerId, id)) throw new ApiError(409, 'note.already_purchased', '이미 산 노트예요.');
+    const note = toNote(n);
     const pending = (
-      await tx.query<{ id: string }>(
-        `select id from orders where note_id = $1 and buyer_id = $2 and status = 'pending_payment' limit 1`,
+      await tx.query<{ id: string; amount_krw: string }>(
+        `select id, amount_krw::text from orders where note_id = $1 and buyer_id = $2 and status = 'pending_payment' limit 1`,
         [id, buyerId],
       )
     ).rows[0];
-    if (pending) return pending.id; // 결제창을 다시 열 때 주문이 늘지 않게
-    const note = toNote(n);
+    // 결제창을 다시 열 때 주문이 늘지 않게. 그 사이 값이 바뀌었으면 예전 주문은 닫고 지금 값으로 새로
+    if (pending && Number(pending.amount_krw) === note.priceKrw) return pending.id;
+    if (pending) await transitionOrder(tx, pending.id, 'cancelled', { actor: 'system', userId: null, reason: '노트 가격 변경' });
     const snapshot: ServiceSnapshot = {
       serviceId: null,
       noteId: id,

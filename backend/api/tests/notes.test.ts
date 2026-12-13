@@ -89,9 +89,15 @@ describe('코멘트 노트', () => {
     expect(order).toMatchObject({ status: 'pending_payment', amountKrw: 15000, noteId: id, serviceId: null });
     // 결제창을 다시 열어도 같은 주문
     expect((await w.json(await w.call('POST', `/notes/${id}/purchase`, B))).order.id).toBe(order.id);
-    const p = (await w.json(await w.call('POST', '/payments/prepare', B, { orderId: order.id }))).payment;
-    await w.call('POST', '/payments/confirm', B, { paymentKey: 'pk_n', orderId: p.providerOrderId, amount: 15000 });
-    expect((await w.json(await w.call('GET', `/orders/${order.id}`, B))).order.status).toBe('completed');
+    // 결제 전에 값이 바뀌면 예전 주문은 닫고 지금 값으로 새 주문
+    await w.db.query('update comment_notes set price_krw = 16000 where id = $1', [id]);
+    const again = (await w.json(await w.call('POST', `/notes/${id}/purchase`, B))).order;
+    expect(again).toMatchObject({ status: 'pending_payment', amountKrw: 16000 });
+    expect(again.id).not.toBe(order.id);
+    expect((await w.json(await w.call('GET', `/orders/${order.id}`, B))).order.status).toBe('cancelled');
+    const p = (await w.json(await w.call('POST', '/payments/prepare', B, { orderId: again.id }))).payment;
+    await w.call('POST', '/payments/confirm', B, { paymentKey: 'pk_n', orderId: p.providerOrderId, amount: 16000 });
+    expect((await w.json(await w.call('GET', `/orders/${again.id}`, B))).order.status).toBe('completed');
 
     r = await w.json(await w.call('GET', `/notes/${id}/pages`, B));
     expect(r.purchased).toBe(true);
@@ -103,7 +109,7 @@ describe('코멘트 노트', () => {
     expect((await w.call('GET', `/media/${files[2]}/access`, O)).status).toBe(404);
 
     const { settlements } = await w.json(await w.call('GET', '/settlements', E));
-    expect(settlements[0]).toMatchObject({ productType: 'note', grossKrw: 15000, feeKrw: 2250, netKrw: 12750 });
+    expect(settlements[0]).toMatchObject({ productType: 'note', grossKrw: 16000, feeKrw: 2400, netKrw: 13600 });
   });
 
   it('판매 중지(관리자) · 잠시 멈춤(선생님) 뒤에는 목록에서 빠지지만 산 사람은 계속 본다', async () => {
