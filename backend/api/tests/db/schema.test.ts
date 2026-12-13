@@ -118,6 +118,9 @@ describe('0001_init schema', () => {
       { key: 'lesson_recording_enabled', value: true },
       { key: 'lesson_room_open_before_min', value: 5 },
       { key: 'lesson_room_test_mode', value: true },
+      // 앱 v14 악보마켓 임시값(0064): HOT 상위 5 · NEW 14일
+      { key: 'market_hot_count', value: 5 },
+      { key: 'market_new_days', value: 14 },
       // 2026-12-10 회의: 원본 내려받기 약 5번(0045)
       { key: 'media_download_limit', value: 5 },
       // 2026-12-10 결정: 영상 · 녹음 90분, 영상 3GB(0021)

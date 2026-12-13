@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
+import { listMarket, marketDetail, MARKET_SORTS, setMarketCopy } from './market.js';
 import { requireUser } from '../auth/middleware.js';
 import {
   adminNotePages,
@@ -47,6 +48,21 @@ const patchBody = z
     kind: z.enum(NOTE_KINDS).optional(),
   })
   .strict();
+const marketQuery = z
+  .object({
+    q: z.string().trim().min(1).max(60).optional(),
+    kind: z.enum(NOTE_KINDS).optional(),
+    categoryId: z.string().regex(UUID).optional(),
+    expertId: z.string().regex(UUID).optional(),
+    sort: z.enum(MARKET_SORTS).optional(),
+  })
+  .strict();
+const marketCopyBody = z
+  .object({
+    tagline: z.string().trim().max(60).nullable().optional(),
+    includes: z.array(z.string().trim().min(1).max(20)).max(8).optional(),
+  })
+  .strict();
 const pageBody = z.object({ fileId: z.string().regex(UUID) }).strict();
 const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 const noteBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
@@ -75,6 +91,19 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
     return c.json({ notes: await listNotesOnSale(deps.db, { categoryId, expertId, kind: kind as NoteKind | undefined }) });
   });
 
+  // 악보마켓(앱 v14): 검색(곡명 · 작곡가 · 선생님) · 해석/편곡 · 악기 · 정렬, 상세(같은 곡 다른 해석 · 선생님 · 리뷰)
+  app.get('/market/notes', async (c) => {
+    const r = marketQuery.safeParse(Object.fromEntries(['q', 'kind', 'categoryId', 'expertId', 'sort'].map((k) => [k, c.req.query(k) || undefined])));
+    if (!r.success) throw new BadRequest('검색 조건이 올바르지 않아요.');
+    return c.json({ notes: await listMarket(deps.db, r.data) });
+  });
+  app.get('/market/notes/:id', async (c) => {
+    const nid = idParam(c, '노트가 없어요.');
+    const d = await marketDetail(deps.db, nid);
+    if (!d) return fail(c, 404, 'not_found', '노트가 없어요.');
+    return c.json(d);
+  });
+
   app.get('/notes/:id', async (c) => {
     const nid = idParam(c, '노트가 없어요.');
     const note = await getNoteOnSale(deps.db, nid);
@@ -90,6 +119,11 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
   app.patch('/notes/:id', requireUser(deps), async (c) => {
     const nid = idParam(c, '노트가 없어요.');
     return c.json({ note: await updateNote(deps.db, c.get('user').id, nid, await readBody(c, patchBody)) });
+  });
+
+  app.put('/notes/:id/market', async (c) => {
+    const nid = idParam(c, '노트가 없어요.');
+    return c.json({ market: await setMarketCopy(deps.db, c.get('user').id, nid, await readBody(c, marketCopyBody)) });
   });
 
   app.get('/notes/:id/pages', async (c) => {

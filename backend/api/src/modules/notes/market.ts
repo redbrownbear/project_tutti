@@ -1,0 +1,192 @@
+// 악보마켓(앱 v14 A안 목록 · B안 상세 탭): 검색 · 정렬 · HOT 순위와 지난주 대비 변동 · 평점 · 같은 곡 다른 해석 · 선생님 정보.
+// 순위는 지난 7일 결제 수, 변동은 그 전 7일 순위와 비교한다.
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import { ApiError } from '../../lib/errors.js';
+import { getSettings } from '../../lib/settings.js';
+import type { NoteKind } from './service.js';
+
+export const MARKET_SORTS = ['popular', 'rating', 'reviews', 'recent', 'price', 'price_desc'] as const;
+export type MarketSort = (typeof MARKET_SORTS)[number];
+
+export type MarketNote = {
+  id: string;
+  title: string;
+  composer: string | null;
+  kind: NoteKind;
+  priceKrw: number;
+  pageCount: number;
+  previewPages: number[];
+  tagline: string | null;
+  includes: string[];
+  category: { id: string; name: string };
+  expert: { id: string; displayName: string | null; careerLine: string | null; anonymous: boolean };
+  purchaseCount: number;
+  rating: number | null;
+  reviewCount: number;
+  /** 지난 7일 순위(구매가 없으면 null) · HOT 배지 · 지난주 대비 변동(양수 = 올라감, null = 지난주 순위 없음) */
+  rank: number | null;
+  hot: boolean;
+  rankChange: number | null;
+  isNew: boolean;
+  createdAt: string;
+};
+
+type Row = {
+  id: string;
+  title: string;
+  composer: string | null;
+  kind: NoteKind;
+  price_krw: string;
+  page_count: number;
+  preview_pages: number[];
+  tagline: string | null;
+  includes: string[];
+  category_id: string;
+  category_name: string;
+  expert_id: string;
+  expert_name: string | null;
+  career_line: string | null;
+  anonymous: boolean;
+  purchases: number;
+  rating: string | null;
+  review_count: number;
+  rank: number | null;
+  prev_rank: number | null;
+  created_at: string;
+  is_new: boolean;
+};
+
+const PAID = `o.status in ('paid', 'completed')`;
+const BASE = `
+  with sale as (
+    select n.*, (select count(*) from orders o where o.note_id = n.id and ${PAID})::int as purchases,
+           (select count(*) from orders o where o.note_id = n.id and ${PAID} and o.created_at > now() - interval '7 days')::int as wk,
+           (select count(*) from orders o where o.note_id = n.id and ${PAID}
+              and o.created_at > now() - interval '14 days' and o.created_at <= now() - interval '7 days')::int as prev_wk
+      from comment_notes n join users u on u.id = n.expert_id
+     where n.status = 'on_sale' and u.status = 'active'
+  ), ranked as (
+    select s.*,
+           case when s.wk > 0 then rank() over (order by s.wk desc) end as wk_rank,
+           case when s.prev_wk > 0 then rank() over (order by s.prev_wk desc) end as prev_rank_raw
+      from sale s
+  )
+  select r.id, r.title, r.composer, r.kind, r.price_krw::text, r.preview_pages, r.tagline, r.includes, r.created_at::text,
+         (select count(*) from comment_note_pages p where p.note_id = r.id)::int as page_count,
+         c.id as category_id, c.name as category_name, r.expert_id,
+         (case when ep.anon_status = 'approved' then left(btrim(u.display_name), 1) || 'OO' else u.display_name end) as expert_name,
+         ep.career_line, coalesce(ep.anon_status = 'approved', false) as anonymous,
+         r.purchases,
+         (select round(avg(v.stars)::numeric, 1)::text from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden) as rating,
+         (select count(*) from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden)::int as review_count,
+         r.wk_rank::int as rank, r.prev_rank_raw::int as prev_rank,
+         r.created_at > now() - make_interval(days => $1::int) as is_new
+    from ranked r
+    join users u on u.id = r.expert_id
+    left join expert_profiles ep on ep.user_id = r.expert_id
+    join categories c on c.id = r.category_id`;
+
+async function policy(db: SqlExecutor) {
+  const s = await getSettings(db, ['market_hot_count', 'market_new_days']);
+  return {
+    hot: typeof s.market_hot_count === 'number' ? s.market_hot_count : 0,
+    newDays: typeof s.market_new_days === 'number' ? s.market_new_days : 0,
+  };
+}
+
+function toMarket(r: Row, hotCount: number): MarketNote {
+  return {
+    id: r.id,
+    title: r.title,
+    composer: r.composer,
+    kind: r.kind,
+    priceKrw: Number(r.price_krw),
+    pageCount: r.page_count,
+    previewPages: r.preview_pages,
+    tagline: r.tagline,
+    includes: r.includes ?? [],
+    category: { id: r.category_id, name: r.category_name },
+    expert: { id: r.expert_id, displayName: r.expert_name, careerLine: r.career_line, anonymous: r.anonymous },
+    purchaseCount: r.purchases,
+    rating: r.rating === null ? null : Number(r.rating),
+    reviewCount: r.review_count,
+    rank: r.rank,
+    hot: r.rank !== null && r.rank <= hotCount,
+    rankChange: r.rank === null || r.prev_rank === null ? null : r.prev_rank - r.rank,
+    isNew: r.is_new,
+    createdAt: r.created_at,
+  };
+}
+
+const ORDER: Record<MarketSort, string> = {
+  popular: 'rank asc nulls last, purchases desc, created_at desc',
+  rating: 'rating::numeric desc nulls last, review_count desc, created_at desc',
+  reviews: 'review_count desc, created_at desc',
+  recent: 'created_at desc',
+  price: 'price_krw::numeric asc, created_at desc',
+  price_desc: 'price_krw::numeric desc, created_at desc',
+};
+
+export async function listMarket(
+  db: SqlExecutor,
+  f: { q?: string | undefined; kind?: NoteKind | undefined; categoryId?: string | undefined; expertId?: string | undefined; sort?: MarketSort | undefined },
+): Promise<MarketNote[]> {
+  const p = await policy(db);
+  const params: unknown[] = [p.newDays];
+  const add = (v: unknown) => (params.push(v), `$${params.length}`);
+  const where: string[] = ['true'];
+  if (f.kind) where.push(`kind = ${add(f.kind)}`);
+  if (f.categoryId) {
+    const ph = add(f.categoryId);
+    where.push(`(category_id = ${ph} or exists (select 1 from categories pc where pc.id = category_id and pc.parent_id = ${ph}))`);
+  }
+  if (f.expertId) where.push(`expert_id = ${add(f.expertId)}`);
+  // 곡명 · 작곡가 · 선생님 이름(이름 가리기면 가린 이름), 띄어 쓴 말은 모두
+  for (const t of (f.q ?? '').split(/\s+/).filter(Boolean).slice(0, 5)) {
+    const ph = add(`%${t.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
+    where.push(`concat_ws(' ', title, composer, expert_name) ilike ${ph}`);
+  }
+  const sql = `select * from (${BASE}) m where ${where.join(' and ')} order by ${ORDER[f.sort ?? 'popular']} limit 200`;
+  return (await db.query<Row>(sql, params)).rows.map((r) => toMarket(r, p.hot));
+}
+
+export type MarketReview = { id: string; stars: number; body: string | null; tags: string[]; createdAt: string };
+
+/** 상세 탭에 더 붙는 것: 같은 곡 다른 해석 · 이 선생님 다른 악보 · 선생님 숫자 · 리뷰 */
+export async function marketDetail(db: SqlExecutor, id: string) {
+  const p = await policy(db);
+  const all = (await db.query<Row>(`select * from (${BASE}) m`, [p.newDays])).rows.map((r) => toMarket(r, p.hot));
+  const note = all.find((n) => n.id === id);
+  if (!note) return null;
+  const norm = (s: string | null) => (s ?? '').replace(/\s+/g, '').toLowerCase();
+  const samePiece = all.filter((n) => n.id !== id && norm(n.title) === norm(note.title) && norm(n.composer) === norm(note.composer));
+  const byTeacher = all.filter((n) => n.expert.id === note.expert.id);
+  const reviews = (
+    await db.query<{ id: string; stars: number; body: string | null; tags: string[]; created_at: string }>(
+      `select v.id, v.stars, v.body, v.tags, v.created_at::text from reviews v join orders o on o.id = v.order_id
+        where o.note_id = $1 and not v.is_hidden order by v.created_at desc limit 50`,
+      [id],
+    )
+  ).rows.map((r): MarketReview => ({ id: r.id, stars: r.stars, body: r.body, tags: r.tags, createdAt: r.created_at }));
+  return {
+    note,
+    samePiece,
+    teacher: {
+      noteCount: byTeacher.length,
+      totalPurchases: byTeacher.reduce((a, n) => a + n.purchaseCount, 0),
+      otherNotes: byTeacher.filter((n) => n.id !== id).slice(0, 6),
+    },
+    reviews,
+  };
+}
+
+/** 선생님이 마켓 문구(한 줄 소개 · 담긴 것)를 고친다. 판매 중에도 바로 바뀐다(심사 대상 아님) */
+export async function setMarketCopy(db: SqlExecutor, expertId: string, id: string, input: { tagline?: string | null | undefined; includes?: string[] | undefined }) {
+  const r = await db.query<{ id: string }>(
+    `update comment_notes set tagline = case when $3 then $4 else tagline end, includes = coalesce($5, includes)
+      where id = $1 and expert_id = $2 returning id`,
+    [id, expertId, input.tagline !== undefined, input.tagline || null, input.includes ? [...new Set(input.includes)] : null],
+  );
+  if (!r.rows.length) throw new ApiError(404, 'not_found', '노트가 없어요.');
+  return (await db.query<{ tagline: string | null; includes: string[] }>('select tagline, includes from comment_notes where id = $1', [id])).rows[0]!;
+}
