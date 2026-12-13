@@ -3,10 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lessonnote/features/lesson/lesson_room_screen.dart';
 
 void main() {
-  Map<String, dynamic> order({String status = 'scheduled', String mode = 'online', DateTime? opens, DateTime? closes}) => {
+  Map<String, dynamic> order({String status = 'scheduled', String mode = 'online', DateTime? opens, DateTime? closes, bool confirmed = true}) => {
         'status': status,
         'lesson': {
           'mode': mode,
+          'confirmedAt': confirmed ? '2026-12-01T00:00:00Z' : null,
           'room': {'opensAt': opens?.toUtc().toIso8601String(), 'closesAt': closes?.toUtc().toIso8601String()},
         },
       };
@@ -23,6 +24,8 @@ void main() {
     expect(lessonRoomState(order(status: 'pending_payment')), (ok: false, text: null));
     // 정책값이 없으면 결제 완료 동안 언제든
     expect(lessonRoomState(order()).ok, isTrue);
+    // 먼저 결제했지만 선생님이 아직 확정하지 않았으면 닫혀 있다
+    expect(lessonRoomState(order(confirmed: false)), (ok: false, text: '선생님이 확정하면 입장할 수 있어요.'));
   });
 
   test('테스트 모드: 확정 · 결제 전에도 입장, 취소는 막는다', () {
