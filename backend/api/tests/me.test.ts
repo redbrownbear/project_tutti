@@ -37,7 +37,7 @@ describe('마이 페이지', () => {
     expect(r1.status).toBe(200);
     expect((await w.json(r1)).profile).toMatchObject({ displayName: '홍길동', student: { categoryIds: [piano], goals: ['입시', '콩쿠르'], level: '전공' } });
     const r2 = await w.json(await w.call('PATCH', '/me', 'buyer1', { goals: ['취미'] }));
-    expect(r2.profile.student).toEqual({ categoryIds: [piano], goals: ['취미'], level: '전공' });
+    expect(r2.profile.student).toMatchObject({ categoryIds: [piano], goals: ['취미'], level: '전공' });
     const r3 = await w.json(await w.call('PATCH', '/me', 'buyer1', { level: null }));
     expect(r3.profile.student.level).toBeNull();
     expect((await w.call('PATCH', '/me', 'buyer1', { categoryIds: ['00000000-0000-0000-0000-000000000000'] })).status).toBe(400);

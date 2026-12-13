@@ -16,13 +16,45 @@ const OPEN_ORDER = `status not in ('completed', 'cancelled', 'refunded')`;
 
 // ── 내 정보 ──────────────────────────────────────────────
 
-export type StudentProfile = { categoryIds: string[]; goals: string[]; level: string | null };
-export type MyProfile = { id: string; email: string | null; displayName: string | null; student: StudentProfile };
+export type StudentProfile = {
+  categoryIds: string[];
+  goals: string[];
+  level: string | null;
+  /** 앱 v14 가입 질문 */
+  genre: 'classical' | 'popular' | 'gugak' | null;
+  levels: Record<string, string> | null;
+  methods: ('comment' | 'online' | 'offline')[];
+  region: string | null;
+  onboardedAt: string | null;
+};
+export type MyProfile = {
+  id: string;
+  email: string | null;
+  displayName: string | null;
+  student: StudentProfile;
+  /** 이용 안내(튜토리얼)를 본 시각, 역할마다 */
+  tutorial: { student: string | null; teacher: string | null };
+};
 
 export async function getMyProfile(db: SqlExecutor, userId: string): Promise<MyProfile> {
   const r = (
-    await db.query<{ id: string; email: string | null; display_name: string | null; category_ids: string[] | null; goals: string[] | null; level: string | null }>(
-      `select u.id, u.email, u.display_name, s.category_ids, s.goals, s.level
+    await db.query<{
+      id: string;
+      email: string | null;
+      display_name: string | null;
+      category_ids: string[] | null;
+      goals: string[] | null;
+      level: string | null;
+      genre: StudentProfile['genre'];
+      levels: Record<string, string> | null;
+      methods: StudentProfile['methods'] | null;
+      region: string | null;
+      onboarded_at: string | null;
+      tutorial_student_at: string | null;
+      tutorial_teacher_at: string | null;
+    }>(
+      `select u.id, u.email, u.display_name, s.category_ids, s.goals, s.level, s.genre, s.levels, s.methods, s.region,
+              s.onboarded_at::text, u.tutorial_student_at::text, u.tutorial_teacher_at::text
          from users u left join student_profiles s on s.user_id = u.id where u.id = $1`,
       [userId],
     )
@@ -31,7 +63,17 @@ export async function getMyProfile(db: SqlExecutor, userId: string): Promise<MyP
     id: r.id,
     email: r.email,
     displayName: r.display_name,
-    student: { categoryIds: r.category_ids ?? [], goals: r.goals ?? [], level: r.level },
+    student: {
+      categoryIds: r.category_ids ?? [],
+      goals: r.goals ?? [],
+      level: r.level,
+      genre: r.genre,
+      levels: r.levels,
+      methods: r.methods ?? [],
+      region: r.region,
+      onboardedAt: r.onboarded_at,
+    },
+    tutorial: { student: r.tutorial_student_at, teacher: r.tutorial_teacher_at },
   };
 }
 
@@ -41,6 +83,12 @@ export type ProfilePatch = {
   categoryIds?: string[] | undefined;
   goals?: string[] | undefined;
   level?: string | null | undefined;
+  genre?: StudentProfile['genre'] | undefined;
+  levels?: Record<string, string> | null | undefined;
+  methods?: StudentProfile['methods'] | undefined;
+  region?: string | null | undefined;
+  /** 가입 질문을 끝냈다고 표시 */
+  onboarded?: true | undefined;
 };
 
 export async function updateMyProfile(db: Db, userId: string, p: ProfilePatch): Promise<MyProfile> {
@@ -60,6 +108,17 @@ export async function updateMyProfile(db: Db, userId: string, p: ProfilePatch): 
            level = case when $5 then $4 else student_profiles.level end`,
         [userId, p.categoryIds ? [...new Set(p.categoryIds)] : null, p.goals ? [...new Set(p.goals)] : null, p.level ?? null, p.level !== undefined],
       );
+    }
+    if (p.genre !== undefined || p.levels !== undefined || p.methods !== undefined || p.region !== undefined || p.onboarded) {
+      await tx.query(`insert into student_profiles (user_id) values ($1) on conflict (user_id) do nothing`, [userId]);
+      const cols: [string, unknown][] = [];
+      if (p.genre !== undefined) cols.push(['genre', p.genre]);
+      if (p.levels !== undefined) cols.push(['levels', p.levels === null ? null : JSON.stringify(p.levels)]);
+      if (p.methods !== undefined) cols.push(['methods', [...new Set(p.methods)]]);
+      if (p.region !== undefined) cols.push(['region', p.region]);
+      const sets = cols.map(([c], i) => `${c} = $${i + 2}`);
+      if (p.onboarded) sets.push('onboarded_at = coalesce(onboarded_at, now())');
+      await tx.query(`update student_profiles set ${sets.join(', ')} where user_id = $1`, [userId, ...cols.map(([, v]) => v)]);
     }
   });
   return getMyProfile(db, userId);
@@ -464,4 +523,11 @@ export async function listFaqs(db: SqlExecutor) {
     'select id, category, question, answer from faqs where is_active order by sort_order, created_at',
   );
   return rows;
+}
+
+/** 이용 안내를 봤다고 표시(역할마다 한 번 자동으로 보여 준다. 다시 보기는 언제든) */
+export async function markTutorialSeen(db: SqlExecutor, userId: string, role: 'student' | 'teacher'): Promise<MyProfile> {
+  const col = role === 'student' ? 'tutorial_student_at' : 'tutorial_teacher_at';
+  await db.query(`update users set ${col} = coalesce(${col}, now()) where id = $1`, [userId]);
+  return getMyProfile(db, userId);
 }

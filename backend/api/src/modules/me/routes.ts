@@ -21,6 +21,7 @@ import {
   markNotificationsRead,
   REPORT_TARGETS,
   setFavorite,
+  markTutorialSeen,
   updateMyProfile,
   updateNotificationSettings,
   withdraw,
@@ -35,8 +36,14 @@ const profileBody = z
     categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
     goals: z.array(tag).max(10).optional(),
     level: tag.nullable().optional(),
+    genre: z.enum(['classical', 'popular', 'gugak']).nullable().optional(),
+    levels: z.partialRecord(z.enum(['major', 'hobby', 'hadv']), tag).nullable().optional(),
+    methods: z.array(z.enum(['comment', 'online', 'offline'])).max(3).optional(),
+    region: z.string().trim().min(1).max(20).nullable().optional(),
+    onboarded: z.literal(true).optional(),
   })
   .strict();
+const tutorialBody = z.object({ role: z.enum(['student', 'teacher']) }).strict();
 const ageBody = z.object({ birthYear: z.number().int(), guardianConsent: z.boolean().optional() }).strict();
 const withdrawBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
 const readBodySchema = z.object({ ids: z.array(z.string().regex(UUID)).min(1).max(100).optional() }).strict();
@@ -73,6 +80,7 @@ export function registerMeRoutes(app: App, deps: AppDeps) {
   app.get('/me', async (c) => c.json({ profile: await getMyProfile(deps.db, me(c)) }));
   app.patch('/me', async (c) => c.json({ profile: await updateMyProfile(deps.db, me(c), await readBody(c, profileBody)) }));
   // 가입 정보: 태어난 해 · 법정대리인 동의(만 14세 미만일 수 있으면 필수)
+  app.post('/me/tutorial', async (c) => c.json({ profile: await markTutorialSeen(deps.db, me(c), (await readBody(c, tutorialBody)).role) }));
   app.put('/me/age', async (c) => c.json({ age: await confirmAge(deps.db, me(c), await readBody(c, ageBody)) }));
   app.delete('/me', async (c) => {
     const { reason } = await readBody(c, withdrawBody);
