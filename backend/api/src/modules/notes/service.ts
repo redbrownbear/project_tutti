@@ -7,6 +7,7 @@ import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
 import { getOrderRow } from '../orders/service.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { Order, ServiceSnapshot } from '../orders/service.js';
+import { publicNameSql } from '../experts/publicName.js';
 
 export type NoteStatus = 'draft' | 'pending' | 'on_sale' | 'paused' | 'rejected' | 'suspended';
 /** 악보 종류: 코멘트를 적은 악보 · 편곡 악보 · 작곡 악보(웹 v4 #13) */
@@ -71,7 +72,7 @@ type Row = {
 };
 
 const SELECT = `
-  select n.id, n.expert_id, (case when ep.anon_status = 'approved' then left(btrim(u.display_name), 1) || 'OO' else u.display_name end) as display_name, n.category_id, c.slug as category_slug, c.name as category_name,
+  select n.id, n.expert_id, ${publicNameSql('ep')} as display_name, n.category_id, c.slug as category_slug, c.name as category_name,
          n.title, n.composer, n.description, n.price_krw, n.preview_pages,
          (select count(*)::int from comment_note_pages p where p.note_id = n.id) as page_count,
          n.kind, n.copyright_confirmed, n.copyright_basis, n.status, n.review_note, n.tagline, n.includes, n.created_at::text

@@ -5,6 +5,7 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { notify } from '../me/notify.js';
 import { audit } from '../admin/service.js';
+import { maskName } from './publicName.js';
 
 export const ANON_REASONS = { dual_job: '겸직 규정', org_rule: '소속 단체 규정', safety: '신변 보호', other: '기타' } as const;
 export type AnonReason = keyof typeof ANON_REASONS;
@@ -22,15 +23,7 @@ export type Anonymity = {
   maskedName: string | null;
 };
 
-/** "윤서연" → "윤OO". 이름이 없으면 null */
-export function maskName(name: string | null): string | null {
-  if (!name) return null;
-  const first = [...name.trim()][0];
-  return first ? `${first}OO` : null;
-}
 
-/** SQL에서 공개 이름(이름 가리기 승인이면 첫 글자 + OO). p = expert_profiles, u = users */
-export const PUBLIC_NAME_SQL = `(case when p.anon_status = 'approved' then left(btrim(u.display_name), 1) || 'OO' else u.display_name end)`;
 
 type Row = {
   anon_status: AnonStatus;

@@ -4,7 +4,7 @@ import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
 import { attachReferrer } from '../referrals/service.js';
 import { hobbyPricePolicy } from './profileFields.js';
-import { maskName } from './anonymity.js';
+import { maskName } from './publicName.js';
 import type { Career, Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
 
 export type ExpertStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';

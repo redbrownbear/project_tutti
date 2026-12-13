@@ -10,6 +10,7 @@ import { getSetting } from '../../lib/settings.js';
 import { notify } from '../me/notify.js';
 import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
+import { publicNameSql } from '../experts/publicName.js';
 import { assertAccepting } from '../experts/intake.js';
 import { hobbyPriceFor, hobbyPricePolicy } from '../experts/profileFields.js';
 import { LESSON_CANCEL_REASONS, readLessonBooking, requireLessonFreeCancel } from './lessons.js';
@@ -222,7 +223,7 @@ export async function insertOrder(
       `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options, s.per_minute_krw,
               p.lesson_goals, p.hobby_price_krw,
               c.id as category_id, c.slug as category_slug, c.name as category_name,
-              (case when p.anon_status = 'approved' then left(btrim(u.display_name), 1) || 'OO' else u.display_name end) as display_name
+              ${publicNameSql()} as display_name
          from expert_services s
          join expert_profiles p on p.user_id = s.expert_id
          join users u on u.id = s.expert_id

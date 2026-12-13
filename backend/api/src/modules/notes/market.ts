@@ -4,6 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSettings } from '../../lib/settings.js';
 import type { NoteKind } from './service.js';
+import { publicNameSql } from '../experts/publicName.js';
 
 export const MARKET_SORTS = ['popular', 'rating', 'reviews', 'recent', 'price', 'price_desc'] as const;
 export type MarketSort = (typeof MARKET_SORTS)[number];
@@ -74,7 +75,7 @@ const BASE = `
   select r.id, r.title, r.composer, r.kind, r.price_krw::text, r.preview_pages, r.tagline, r.includes, r.created_at::text,
          (select count(*) from comment_note_pages p where p.note_id = r.id)::int as page_count,
          c.id as category_id, c.name as category_name, r.expert_id,
-         (case when ep.anon_status = 'approved' then left(btrim(u.display_name), 1) || 'OO' else u.display_name end) as expert_name,
+         ${publicNameSql('ep')} as expert_name,
          ep.career_line, coalesce(ep.anon_status = 'approved', false) as anonymous,
          r.purchases,
          (select round(avg(v.stars)::numeric, 1)::text from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden) as rating,
