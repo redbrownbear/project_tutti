@@ -150,7 +150,8 @@ export function renderAnonymity(el) {
         return html`<p><span class="st y">심사 중</span></p><p class="note" style="margin-top:8px">${dateNote(a.requestedAt)} 신청했어요. 승인되면 수강생에게 ‘${a.maskedName ?? "성OO"}’으로 보이고 사진이 가려져요.</p>
           <p style="margin-top:10px"><button type="button" class="b sm" data-anon-cancel>신청 취소</button></p>`;
       if (a.status === "approved")
-        return html`<p><span class="st g">이름 가리기 사용 중</span></p><p class="note" style="margin-top:8px">수강생에게 ‘${a.maskedName ?? ""}’으로 보이고 사진이 가려져요. 그만두려면 고객센터로 문의해 주세요.</p>`;
+        return html`<p><span class="st g">이름 가리기 사용 중</span></p><p class="note" style="margin-top:8px">수강생에게 ‘${a.maskedName ?? ""}’으로 보이고 사진이 가려져요. </p>
+          <p style="margin-top:10px"><button type="button" class="b sm" data-anon-cancel>이름 다시 보이기</button></p>`;
       return html`${a.status === "rejected" ? html`<div class="alert" style="margin-bottom:10px"><b>반려됐어요</b>${a.reviewNote ? html`<p style="margin-top:4px">${a.reviewNote}</p>` : ""}<p style="margin-top:4px">내용을 고쳐 다시 신청할 수 있어요.</p></div>` : ""}
         <p class="note">겸직 규정 등으로 실명을 밝히기 어려우면 신청해 주세요. 승인되면 이름이 ‘김OO’처럼 보이고 사진이 가려져요. 경력 · 학력은 그대로 보여요.</p>
         <h4 style="margin:12px 0 6px">사유</h4><div class="chips">${ANON_REASONS.map(([k, n], i) => html`<label class="chip"><input type="radio" name="anonReason" value="${k}"${chk(i === 0)}> ${n}</label>`)}</div>
