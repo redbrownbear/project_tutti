@@ -1,8 +1,6 @@
 // 관리자 웹이 부르는 API. 관리자 권한은 서버가 user_roles로 확인한다(admin 역할이 없으면 403).
-// notReady(...)는 아직 서버에 없는 API — 화면은 '준비 중'으로 보여 주고, 서버가 생기면 실제 호출로 바꾼다
-// (docs/planning/backend-gap.md).
 import { getIdToken } from "./shared/api/auth.js";
-import { createApiClient, notReady } from "./shared/api/client.js";
+import { createApiClient } from "./shared/api/client.js";
 
 export { ApiError } from "./shared/api/client.js";
 

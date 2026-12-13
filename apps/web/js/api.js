@@ -1,7 +1,6 @@
 // 사용자 웹이 부르는 API. 화면은 fetch를 직접 쓰지 않고 여기 함수만 쓴다.
-// notReady(...)는 아직 서버에 없는 API — 백엔드가 생기면 실제 호출로 바꾼다(docs/planning/backend-gap.md).
 import { getIdToken } from "./shared/api/auth.js";
-import { createApiClient, notReady } from "./shared/api/client.js";
+import { createApiClient } from "./shared/api/client.js";
 import { go } from "./router.js";
 
 export { ApiError } from "./shared/api/client.js";
@@ -181,7 +180,6 @@ export const api = {
   schedules: (categoryId) => client.get("/schedules", { ...pub, query: categoryId ? { categoryId } : undefined }),
   mySchedules: () => client.get("/me/schedules"),
   followSchedule: (id, on) => (on ? client.put(`/me/schedules/${id}`) : client.delete(`/me/schedules/${id}`)),
-  coupons: notReady("쿠폰함"), // TODO
   faqs: () => client.get("/faqs", pub),
   inquiries: () => client.get("/me/inquiries"),
   createInquiry: (body) => client.post("/me/inquiries", body),
