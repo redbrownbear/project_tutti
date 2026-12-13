@@ -189,122 +189,132 @@ export async function createOrder(
   audience?: 'hobby' | undefined,
   repeatOfOrderId?: string | undefined,
 ): Promise<Order> {
-  const id = await db.transaction(async (tx) => {
-    const svc = (
-      await tx.query<{
-        expert_id: string;
-        kind: 'crit' | 'lesson' | 'note';
-        title: string;
-        description: string | null;
-        media_type: string;
-        price_krw: string | number;
-        category_id: string;
-        category_slug: string;
-        category_name: string;
-        display_name: string | null;
-        lesson_options: LessonOptions | null;
-        lesson_goals: string[];
-        hobby_price_krw: number | null;
-        per_minute_krw: number | null;
-      }>(
-        `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options, s.per_minute_krw,
-                p.lesson_goals, p.hobby_price_krw,
-                c.id as category_id, c.slug as category_slug, c.name as category_name,
-                (case when p.anon_status = 'approved' then left(btrim(u.display_name), 1) || 'OO' else u.display_name end) as display_name
-           from expert_services s
-           join expert_profiles p on p.user_id = s.expert_id
-           join users u on u.id = s.expert_id
-           join categories c on c.id = s.category_id
-          where s.id = $1 and s.status = 'active' and p.status = 'approved' and u.status = 'active'`,
-        [serviceId],
-      )
-    ).rows[0];
-    if (!svc) throw new ApiError(404, 'not_found', '주문할 수 있는 서비스가 아니에요.');
-    if (svc.expert_id === buyerId) throw new ApiError(400, 'order.own_service', '내 서비스는 주문할 수 없어요.');
-    if (svc.kind === 'note') throw new ApiError(409, 'order.kind_not_ready', '코멘트 노트 구매는 준비 중이에요.');
-    if ((svc.kind === 'lesson') !== (lesson !== undefined)) {
-      throw new ApiError(400, 'validation', svc.kind === 'lesson' ? '레슨 예약 정보가 필요해요.' : '레슨 상품이 아니에요.');
-    }
-    if (svc.kind === 'crit') await assertAccepting(tx, svc.expert_id);
-    if (repeatOfOrderId && svc.kind !== 'crit') throw new ApiError(400, 'validation', '같은 곡 다시 신청은 코멘트 상품만 돼요.');
-
-    // 레슨은 고른 방식(대면 · 온라인)의 가격, 취미 코멘트는 취미 가격, 그 밖에는 서비스 가격
-    let priceKrw = Number(svc.price_krw);
-    if (audience === 'hobby') {
-      if (svc.kind !== 'crit' || !svc.lesson_goals.includes('hobby')) {
-        throw new ApiError(400, 'order.hobby_unavailable', '이 상품은 취미 코멘트로 신청할 수 없어요.');
-      }
-      const hobby = hobbyPriceFor(priceKrw, svc.hobby_price_krw, await hobbyPricePolicy(tx));
-      if (hobby === null) throw new ApiError(409, 'order.hobby_unavailable', '취미 코멘트 가격이 아직 정해지지 않았어요.');
-      priceKrw = hobby;
-    }
-    let booking: { mode: 'offline' | 'online'; location: string | null; durationMin: number; lateAck: boolean } | null = null;
-    if (lesson) {
-      const opt = svc.lesson_options!;
-      const mode = lesson.mode === 'offline' ? opt.offline : opt.online;
-      if (!mode) throw new ApiError(400, 'validation', '이 선생님은 그 방식의 레슨을 열지 않았어요.');
-      if (!(Date.parse(lesson.startsAt) > Date.now())) throw new ApiError(400, 'validation', '레슨 시간은 지금 이후여야 해요.');
-      priceKrw = mode.priceKrw;
-      // 빈 시간 · 겹침 검사(선생님이 가능 시간을 정해 뒀으면 그 빈 칸만)
-      await assertBookable(tx, svc.expert_id, lesson.startsAt, opt.durationMin, { requireAvailability: true });
-      // 무료 취소 기한 안 예약은 "환불 불가 확인"이 있어야 받는다(동의 시각을 남긴다)
-      const cancelHours = await getSetting<number>(tx, 'lesson_free_cancel_hours');
-      const late = typeof cancelHours === 'number' && Date.parse(lesson.startsAt) - Date.now() < cancelHours * 3600_000;
-      if (late && !lesson.lateAck) {
-        throw new ApiError(400, 'lesson.late_ack_required', '레슨까지 시간이 얼마 안 남았어요. 취소 · 환불이 안 되는 것을 확인해 주세요.');
-      }
-      booking = {
-        mode: lesson.mode,
-        location: lesson.mode === 'offline' ? (opt.offline?.location ?? null) : null,
-        durationMin: opt.durationMin,
-        lateAck: late,
-      };
-    }
-    const snapshot: ServiceSnapshot = {
-      serviceId,
-      kind: svc.kind,
-      title: svc.title,
-      description: svc.description,
-      mediaType: svc.media_type,
-      priceKrw,
-      category: { id: svc.category_id, slug: svc.category_slug, name: svc.category_name },
-      expertDisplayName: svc.display_name,
-      ...(audience === 'hobby' ? { audience, basePriceKrw: Number(svc.price_krw) } : {}),
-      ...(svc.kind === 'crit' && svc.per_minute_krw ? { perMinuteKrw: svc.per_minute_krw } : {}),
-    };
-    // 같은 곡 다시 신청: 서버가 조건을 확인하고 할인한 금액으로 주문한다(정산도 이 금액 기준)
-    let discountKrw = 0;
-    if (repeatOfOrderId) {
-      const pct = await checkRepeatOrder(tx, buyerId, svc.expert_id, repeatOfOrderId, true);
-      discountKrw = repeatDiscountKrw(priceKrw, pct);
-      snapshot.discount = { kind: 'repeat', pct, krw: discountKrw, repeatOfOrderId };
-    }
-    // 레슨: 먼저 결제 → 선생님 수락(lesson_pay_first, 2026-12-12 회의). 끄면 예전처럼 선생님 확정을 기다린 뒤 결제
-    const payFirst = lesson ? (await getSetting<boolean>(tx, 'lesson_pay_first')) === true : false;
-    const firstStatus: OrderStatus = lesson && !payFirst ? 'awaiting_confirmation' : 'pending_payment';
-    const row = (
-      await tx.query<{ id: string }>(
-        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, discount_krw, repeat_of_order_id)
-         values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
-        [buyerId, svc.expert_id, serviceId, JSON.stringify(snapshot), priceKrw - discountKrw, firstStatus, discountKrw, repeatOfOrderId ?? null],
-      )
-    ).rows[0]!;
-    await tx.query(
-      `insert into order_status_history (order_id, from_status, to_status, actor_id) values ($1, null, $3, $2)`,
-      [row.id, buyerId, firstStatus],
-    );
-    if (booking && lesson) {
-      // 먼저 결제하는 흐름은 결제 뒤에 수락 기한(lesson_accept_hours)을 잡는다
-      const hours = payFirst ? null : await getSetting<number>(tx, 'lesson_response_hours');
-      await tx.query(
-        `insert into lesson_bookings (order_id, mode, starts_at, duration_min, location, buyer_note, late_ack_at, respond_by)
-         values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, ${typeof hours === 'number' && hours > 0 ? `now() + make_interval(secs => ${Math.round(hours * 3600)})` : 'null'})`,
-        [row.id, booking.mode, lesson.startsAt, booking.durationMin, booking.location, lesson.note ?? null, booking.lateAck],
-      );
-    }
-    return row.id;
-  });
+  const id = await db.transaction((tx) => insertOrder(tx, buyerId, serviceId, lesson, audience, repeatOfOrderId));
   return (await getOrderRow(db, id))!;
+}
+
+/** createOrder의 본체(트랜잭션 안에서 부른다). 만든 주문 id를 돌려준다. */
+export async function insertOrder(
+  tx: SqlExecutor,
+  buyerId: string,
+  serviceId: string,
+  lesson?: LessonRequest | undefined,
+  audience?: 'hobby' | undefined,
+  repeatOfOrderId?: string | undefined,
+): Promise<string> {
+  const svc = (
+    await tx.query<{
+      expert_id: string;
+      kind: 'crit' | 'lesson' | 'note';
+      title: string;
+      description: string | null;
+      media_type: string;
+      price_krw: string | number;
+      category_id: string;
+      category_slug: string;
+      category_name: string;
+      display_name: string | null;
+      lesson_options: LessonOptions | null;
+      lesson_goals: string[];
+      hobby_price_krw: number | null;
+      per_minute_krw: number | null;
+    }>(
+      `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options, s.per_minute_krw,
+              p.lesson_goals, p.hobby_price_krw,
+              c.id as category_id, c.slug as category_slug, c.name as category_name,
+              (case when p.anon_status = 'approved' then left(btrim(u.display_name), 1) || 'OO' else u.display_name end) as display_name
+         from expert_services s
+         join expert_profiles p on p.user_id = s.expert_id
+         join users u on u.id = s.expert_id
+         join categories c on c.id = s.category_id
+        where s.id = $1 and s.status = 'active' and p.status = 'approved' and u.status = 'active'`,
+      [serviceId],
+    )
+  ).rows[0];
+  if (!svc) throw new ApiError(404, 'not_found', '주문할 수 있는 서비스가 아니에요.');
+  if (svc.expert_id === buyerId) throw new ApiError(400, 'order.own_service', '내 서비스는 주문할 수 없어요.');
+  if (svc.kind === 'note') throw new ApiError(409, 'order.kind_not_ready', '코멘트 노트 구매는 준비 중이에요.');
+  if ((svc.kind === 'lesson') !== (lesson !== undefined)) {
+    throw new ApiError(400, 'validation', svc.kind === 'lesson' ? '레슨 예약 정보가 필요해요.' : '레슨 상품이 아니에요.');
+  }
+  if (svc.kind === 'crit') await assertAccepting(tx, svc.expert_id);
+  if (repeatOfOrderId && svc.kind !== 'crit') throw new ApiError(400, 'validation', '같은 곡 다시 신청은 코멘트 상품만 돼요.');
+
+  // 레슨은 고른 방식(대면 · 온라인)의 가격, 취미 코멘트는 취미 가격, 그 밖에는 서비스 가격
+  let priceKrw = Number(svc.price_krw);
+  if (audience === 'hobby') {
+    if (svc.kind !== 'crit' || !svc.lesson_goals.includes('hobby')) {
+      throw new ApiError(400, 'order.hobby_unavailable', '이 상품은 취미 코멘트로 신청할 수 없어요.');
+    }
+    const hobby = hobbyPriceFor(priceKrw, svc.hobby_price_krw, await hobbyPricePolicy(tx));
+    if (hobby === null) throw new ApiError(409, 'order.hobby_unavailable', '취미 코멘트 가격이 아직 정해지지 않았어요.');
+    priceKrw = hobby;
+  }
+  let booking: { mode: 'offline' | 'online'; location: string | null; durationMin: number; lateAck: boolean } | null = null;
+  if (lesson) {
+    const opt = svc.lesson_options!;
+    const mode = lesson.mode === 'offline' ? opt.offline : opt.online;
+    if (!mode) throw new ApiError(400, 'validation', '이 선생님은 그 방식의 레슨을 열지 않았어요.');
+    if (!(Date.parse(lesson.startsAt) > Date.now())) throw new ApiError(400, 'validation', '레슨 시간은 지금 이후여야 해요.');
+    priceKrw = mode.priceKrw;
+    // 빈 시간 · 겹침 검사(선생님이 가능 시간을 정해 뒀으면 그 빈 칸만)
+    await assertBookable(tx, svc.expert_id, lesson.startsAt, opt.durationMin, { requireAvailability: true });
+    // 무료 취소 기한 안 예약은 "환불 불가 확인"이 있어야 받는다(동의 시각을 남긴다)
+    const cancelHours = await getSetting<number>(tx, 'lesson_free_cancel_hours');
+    const late = typeof cancelHours === 'number' && Date.parse(lesson.startsAt) - Date.now() < cancelHours * 3600_000;
+    if (late && !lesson.lateAck) {
+      throw new ApiError(400, 'lesson.late_ack_required', '레슨까지 시간이 얼마 안 남았어요. 취소 · 환불이 안 되는 것을 확인해 주세요.');
+    }
+    booking = {
+      mode: lesson.mode,
+      location: lesson.mode === 'offline' ? (opt.offline?.location ?? null) : null,
+      durationMin: opt.durationMin,
+      lateAck: late,
+    };
+  }
+  const snapshot: ServiceSnapshot = {
+    serviceId,
+    kind: svc.kind,
+    title: svc.title,
+    description: svc.description,
+    mediaType: svc.media_type,
+    priceKrw,
+    category: { id: svc.category_id, slug: svc.category_slug, name: svc.category_name },
+    expertDisplayName: svc.display_name,
+    ...(audience === 'hobby' ? { audience, basePriceKrw: Number(svc.price_krw) } : {}),
+    ...(svc.kind === 'crit' && svc.per_minute_krw ? { perMinuteKrw: svc.per_minute_krw } : {}),
+  };
+  // 같은 곡 다시 신청: 서버가 조건을 확인하고 할인한 금액으로 주문한다(정산도 이 금액 기준)
+  let discountKrw = 0;
+  if (repeatOfOrderId) {
+    const pct = await checkRepeatOrder(tx, buyerId, svc.expert_id, repeatOfOrderId, true);
+    discountKrw = repeatDiscountKrw(priceKrw, pct);
+    snapshot.discount = { kind: 'repeat', pct, krw: discountKrw, repeatOfOrderId };
+  }
+  // 레슨: 먼저 결제 → 선생님 수락(lesson_pay_first, 2026-12-12 회의). 끄면 예전처럼 선생님 확정을 기다린 뒤 결제
+  const payFirst = lesson ? (await getSetting<boolean>(tx, 'lesson_pay_first')) === true : false;
+  const firstStatus: OrderStatus = lesson && !payFirst ? 'awaiting_confirmation' : 'pending_payment';
+  const row = (
+    await tx.query<{ id: string }>(
+      `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, discount_krw, repeat_of_order_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+      [buyerId, svc.expert_id, serviceId, JSON.stringify(snapshot), priceKrw - discountKrw, firstStatus, discountKrw, repeatOfOrderId ?? null],
+    )
+  ).rows[0]!;
+  await tx.query(
+    `insert into order_status_history (order_id, from_status, to_status, actor_id) values ($1, null, $3, $2)`,
+    [row.id, buyerId, firstStatus],
+  );
+  if (booking && lesson) {
+    // 먼저 결제하는 흐름은 결제 뒤에 수락 기한(lesson_accept_hours)을 잡는다
+    const hours = payFirst ? null : await getSetting<number>(tx, 'lesson_response_hours');
+    await tx.query(
+      `insert into lesson_bookings (order_id, mode, starts_at, duration_min, location, buyer_note, late_ack_at, respond_by)
+       values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, ${typeof hours === 'number' && hours > 0 ? `now() + make_interval(secs => ${Math.round(hours * 3600)})` : 'null'})`,
+      [row.id, booking.mode, lesson.startsAt, booking.durationMin, booking.location, lesson.note ?? null, booking.lateAck],
+    );
+  }
+  return row.id;
 }
 
 export async function getOrderRow(db: SqlExecutor, id: string): Promise<Order | null> {
