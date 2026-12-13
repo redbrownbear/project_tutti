@@ -4,6 +4,7 @@ import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
 import { attachReferrer } from '../referrals/service.js';
 import { hobbyPricePolicy } from './profileFields.js';
+import { maskName } from './anonymity.js';
 import type { Career, Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
 
 export type ExpertStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
@@ -37,6 +38,8 @@ export type OwnExpertProfile = {
   teachingStyle: string | null;
   gender: 'female' | 'male' | null;
   birthYear: number | null;
+  /** 이름 가리기 승인(공개 화면: 이름 "윤OO", 사진 숨김) */
+  anonymous: boolean;
 };
 
 /** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다 */
@@ -101,12 +104,13 @@ export type ProfileRow = {
   teaching_style: string | null;
   gender: 'female' | 'male' | null;
   birth_year: number | null;
+  anon_status: string;
 };
 
 export const PROFILE_COLS = `
          p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
          p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card, p.hobby_price_krw,
-         p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.specialties, p.teaching_style, p.gender, p.birth_year,
+         p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status,
          coalesce((
            select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                            order by pc.sort_order, c.sort_order, c.name)
@@ -146,12 +150,17 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
     teachingStyle: r.teaching_style,
     gender: r.gender,
     birthYear: r.birth_year,
+    anonymous: r.anon_status === 'approved',
   };
 }
 
 export function toPublic(r: ProfileRow): PublicExpert {
   // 태어난 해는 공개하지 않는다(나이대만 경력 정보에서)
   const { status: _s, reviewNote: _n, hobbyPriceKrw: _h, birthYear: _b, ...rest } = toOwn(r);
+  if (rest.anonymous) {
+    rest.displayName = maskName(rest.displayName);
+    rest.englishName = null;
+  }
   return rest;
 }
 

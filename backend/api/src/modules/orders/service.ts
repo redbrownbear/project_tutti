@@ -209,7 +209,8 @@ export async function createOrder(
       }>(
         `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options, s.per_minute_krw,
                 p.lesson_goals, p.hobby_price_krw,
-                c.id as category_id, c.slug as category_slug, c.name as category_name, u.display_name
+                c.id as category_id, c.slug as category_slug, c.name as category_name,
+                (case when p.anon_status = 'approved' then left(btrim(u.display_name), 1) || 'OO' else u.display_name end) as display_name
            from expert_services s
            join expert_profiles p on p.user_id = s.expert_id
            join users u on u.id = s.expert_id

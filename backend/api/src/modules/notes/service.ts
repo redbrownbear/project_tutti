@@ -65,12 +65,13 @@ type Row = {
 };
 
 const SELECT = `
-  select n.id, n.expert_id, u.display_name, n.category_id, c.slug as category_slug, c.name as category_name,
+  select n.id, n.expert_id, (case when ep.anon_status = 'approved' then left(btrim(u.display_name), 1) || 'OO' else u.display_name end) as display_name, n.category_id, c.slug as category_slug, c.name as category_name,
          n.title, n.composer, n.description, n.price_krw, n.preview_pages,
          (select count(*)::int from comment_note_pages p where p.note_id = n.id) as page_count,
          n.kind, n.copyright_confirmed, n.copyright_basis, n.status, n.review_note, n.created_at::text
     from comment_notes n
     join users u on u.id = n.expert_id
+    left join expert_profiles ep on ep.user_id = n.expert_id
     join categories c on c.id = n.category_id`;
 
 function toNote(r: Row): CommentNote {

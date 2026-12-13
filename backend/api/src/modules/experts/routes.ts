@@ -7,6 +7,8 @@ import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
 import { hobbyPricePolicy, profileFieldsBody } from './profileFields.js';
 import { repeatDiscountEnabled, repeatDiscountPct } from '../orders/repeatDiscount.js';
+import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity } from './anonymity.js';
+import type { AnonReason, AnonStatus } from './anonymity.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
@@ -23,6 +25,30 @@ const profileBody = z
     ...profileFieldsBody,
   })
   .strict();
+
+const anonBody = z
+  .object({
+    reason: z.enum(Object.keys(ANON_REASONS) as [AnonReason, ...AnonReason[]]),
+    detail: z.string().trim().min(10, '사유를 10자 이상 적어 주세요.').max(300),
+    fileId: z.string().regex(UUID).optional(),
+    agree: z.literal(true),
+  })
+  .strict();
+const anonReviewBody = z.object({ approve: z.boolean(), note: z.string().trim().max(300).optional() }).strict();
+
+/** 관리자: 이름 가리기 신청 목록 · 승인 · 반려. /admin/* 미들웨어 뒤에서 등록 */
+export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
+  app.get('/admin/anonymity-requests', async (c) => {
+    const status = c.req.query('status') ?? 'pending';
+    if (!['pending', 'approved', 'rejected'].includes(status)) throw new BadRequest('status가 올바르지 않아요.');
+    return c.json({ requests: await listAnonymityRequests(deps.db, status as AnonStatus) });
+  });
+  app.post('/admin/experts/:id/anonymity', async (c) => {
+    const id = idParam(c, '전문가가 없어요.');
+    const body = await readBody(c, anonReviewBody);
+    return c.json({ anonymity: await reviewAnonymity(deps.db, c.get('user').id, id, body) });
+  });
+}
 
 const intakeBody = z
   .object({ weeklyLimit: z.number().int().min(1).max(1000).nullable().optional(), paused: z.boolean().optional() })
@@ -50,6 +76,14 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
     const input = await readBody(c, profileBody);
     return c.json({ profile: await updateProfile(deps.db, c.get('user').id, input) });
   });
+
+  // 공개 설정 · 이름 가리기(앱 v14): 신청 · 철회/끄기
+  app.get('/experts/profile/anonymity', async (c) => c.json({ anonymity: await getAnonymity(deps.db, c.get('user').id) }));
+  app.post('/experts/profile/anonymity', async (c) => {
+    const body = await readBody(c, anonBody);
+    return c.json({ anonymity: await requestAnonymity(deps.db, c.get('user').id, body) }, 201);
+  });
+  app.delete('/experts/profile/anonymity', async (c) => c.json({ anonymity: await cancelAnonymity(deps.db, c.get('user').id) }));
 
   // 접수 설정: 주간 한도(null = 없음) · 잠시 멈춤
   app.get('/experts/profile/intake', async (c) => {
