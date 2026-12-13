@@ -134,7 +134,8 @@ export async function postOrderSystemMessage(tx: SqlExecutor, orderId: string, b
   if (t) await insertMessage(tx, t.id, { senderId: null, kind: 'system', body, orderId });
 }
 
-export async function listThreads(db: SqlExecutor, userId: string): Promise<ChatThread[]> {
+/** 내 대화방 목록(threadId를 주면 그 방 하나만) */
+export async function listThreads(db: SqlExecutor, userId: string, threadId?: string): Promise<ChatThread[]> {
   const rows = (
     await db.query<{
       id: string;
@@ -165,9 +166,9 @@ export async function listThreads(db: SqlExecutor, userId: string): Promise<Chat
          from chat_threads t
          join users u on u.id = case when t.buyer_id = $1 then t.expert_id else t.buyer_id end
          left join lateral (select kind, body, created_at from chat_messages m where m.thread_id = t.id order by created_at desc limit 1) lm on true
-        where t.buyer_id = $1 or t.expert_id = $1
+        where (t.buyer_id = $1 or t.expert_id = $1) and ($2::uuid is null or t.id = $2)
         order by t.last_message_at desc limit 200`,
-      [userId],
+      [userId, threadId ?? null],
     )
   ).rows;
   return rows.map((r) => ({
@@ -218,7 +219,7 @@ export async function listMessages(db: Db, userId: string, threadId: string, aft
   const billIds = [...new Set(rows.map((r) => r.bill_id).filter((x): x is string => !!x))];
   const orders = await orderCards(db, orderIds);
   const bills = await billsById(db, billIds);
-  const thread = (await listThreads(db, userId)).find((t) => t.id === threadId)!;
+  const thread = (await listThreads(db, userId, threadId))[0]!;
   return {
     thread,
     messages: rows.map((r) => ({
