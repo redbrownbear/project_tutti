@@ -1,14 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/auth_state.dart';
-import '../features/board/schedules_screen.dart';
+import '../features/chat/chat_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/market/market_screen.dart';
 import '../features/my/my_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../features/pro/pro_profile_screen.dart';
 import '../features/pro/pro_screens.dart';
 
-/// 하단 메뉴. 수강생: 홈 · 내 코멘트 · 일정 · 마이 / 선생님 모드: 홈 · 요청 · 레슨 · 정산 · 내 정보.
+/// 하단 메뉴(앱 v14). 수강생: 홈 · 내 수업 · 악보마켓 · 채팅 · 마이 / 선생님 모드: 홈 · 요청 · 레슨 · 채팅 · 내 정보(정산은 홈 카드).
+/// 대회 일정 탭은 크롤링을 멈춰서(2026-12-12 회의) 뺐다.
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
@@ -22,15 +24,16 @@ class _ShellState extends State<Shell> {
 
   static const studentTabs = [
     NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: '홈'),
-    NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: '내 코멘트'),
-    NavigationDestination(icon: Icon(Icons.event_outlined), selectedIcon: Icon(Icons.event), label: '일정'),
+    NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: '내 수업'),
+    NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: '악보마켓'),
+    NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: '채팅'),
     NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: '마이'),
   ];
   static const teacherTabs = [
     NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: '홈'),
     NavigationDestination(icon: Icon(Icons.inbox_outlined), selectedIcon: Icon(Icons.inbox), label: '요청'),
     NavigationDestination(icon: Icon(Icons.event_outlined), selectedIcon: Icon(Icons.event), label: '레슨'),
-    NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments), label: '정산'),
+    NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: '채팅'),
     NavigationDestination(icon: Icon(Icons.badge_outlined), selectedIcon: Icon(Icons.badge), label: '내 정보'),
   ];
 
@@ -47,12 +50,12 @@ class _ShellState extends State<Shell> {
               ? IndexedStack(
                   key: ValueKey('t-${auth.user?.id}'),
                   index: i,
-                  children: const [ProHomeScreen(), ProRequestsScreen(), ProLessonsScreen(), ProSettleScreen(), ProProfileScreen()],
+                  children: const [ProHomeScreen(), ProRequestsScreen(), ProLessonsScreen(), ChatListScreen(), ProProfileScreen()],
                 )
               : IndexedStack(
                   key: ValueKey('s-${auth.user?.id}'),
                   index: i,
-                  children: const [HomeScreen(), MyOrdersScreen(), SchedulesScreen(), MyScreen()],
+                  children: const [HomeScreen(), MyOrdersScreen(), MarketScreen(), ChatListScreen(), MyScreen()],
                 ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: i,

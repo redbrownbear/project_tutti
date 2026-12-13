@@ -96,7 +96,8 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                     ]),
                   ),
               if (totals != null) ...[
-                const SectionHeader('정산'),
+                SectionHeader('정산',
+                    trailing: TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProSettleScreen())), child: const Text('정산 내역 · 계좌'))),
                 KeyValues([
                   ('지급 예정', won(totals['pendingKrw'] as num?)),
                   ('지급 대상', won(((totals['payableKrw'] as num?) ?? 0) + ((totals['processingKrw'] as num?) ?? 0))),

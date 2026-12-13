@@ -201,6 +201,25 @@ abstract final class Api {
   /// submit(검수 신청) · pause(판매 멈춤) · resume(다시 판매)
   static Future<Json> noteStep(String id, String step) => _c.post('/notes/$id/$step');
 
+  // ── 앱 v14: 이용 안내 · 이름 가리기 · 채팅 · 악보마켓
+  static Future<Json> markTutorial(String role) => _c.post('/me/tutorial', {'role': role});
+  static Future<Json> anonymity() => _c.get('/experts/profile/anonymity');
+  static Future<Json> requestAnonymity(Json body) => _c.post('/experts/profile/anonymity', body);
+  static Future<Json> cancelAnonymity() => _c.delete('/experts/profile/anonymity');
+  static Future<Json> chatThreads() => _c.get('/chat/threads');
+  /// 결제한 주문이 있는 상대와의 대화방을 연다(없으면 만든다) — {thread}
+  /// {threadId}
+  static Future<Json> openChat(String withUserId) => _c.post('/chat/threads', {'userId': withUserId});
+  static Future<Json> chatMessages(String threadId, {String? after}) => _c.get('/chat/threads/$threadId/messages', query: {'after': after});
+  static Future<Json> sendChat(String threadId, String body) => _c.post('/chat/threads/$threadId/messages', {'body': body});
+  static Future<Json> readChat(String threadId) => _c.post('/chat/threads/$threadId/read');
+  static Future<Json> sendBill(String threadId, Json body) => _c.post('/chat/threads/$threadId/bills', body);
+  static Future<Json> cancelBill(String billId) => _c.post('/chat/bills/$billId/cancel');
+  /// 결제 요청 → 주문(결제 대기). 그 주문으로 결제창을 연다
+  static Future<Json> orderFromBill(String billId) => _c.post('/chat/bills/$billId/order');
+  static Future<Json> market(Map<String, Object?> query) => _c.get('/market/notes', query: query, auth: false);
+  static Future<Json> marketNote(String id) => _c.get('/market/notes/$id', auth: false);
+
   // ── 알림 · 일정 · 고객센터
   static Future<Json> notifications({String? cursor}) => _c.get('/me/notifications', query: {'cursor': cursor});
   static Future<Json> readNotifications([List<String>? ids]) =>
