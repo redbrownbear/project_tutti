@@ -6,8 +6,8 @@ import { SIDOS } from "./pages/home.js";
 import { busy, html, raw } from "./shared/ui.js";
 
 const GENRES = [["classical", "클래식"], ["popular", "실용음악"], ["gugak", "국악"]];
-const TYPES = [["major", "전공", "입시 · 콩쿠르 · 연주"], ["hobby", "취미 초보", "처음이거나 다시 시작해요"], ["hadv", "취미 심화", "꽤 오래 쳤고 더 깊이"]];
-const LEVELS = {
+export const TYPES = [["major", "전공", "입시 · 콩쿠르 · 연주"], ["hobby", "취미 초보", "처음이거나 다시 시작해요"], ["hadv", "취미 심화", "꽤 오래 쳤고 더 깊이"]];
+export const LEVELS = {
   major: ["예중 입시", "예고 입시", "음대 입시", "음대 재학", "대학원 · 유학 준비", "현역"],
   hobby: ["처음이에요", "1년 미만", "1~3년"],
   hadv: ["3~5년", "5년 이상", "연주회 · 대회 준비"],

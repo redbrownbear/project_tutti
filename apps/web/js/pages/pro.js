@@ -8,6 +8,8 @@ import { renderCredentialEditor } from "./credentials.js";
 import { renderMyNotes } from "./notes.js";
 import { renderOrderList } from "./orders.js";
 import { renderProfileFields } from "./profile-fields.js";
+import { renderAnonymity, renderV14Editor } from "./profile-v14.js";
+import { tutorialDialog } from "../onboarding.js";
 
 export async function proHomePage(el) {
   const name = session.expert?.displayName || session.me?.displayName || "";
@@ -15,6 +17,8 @@ export async function proHomePage(el) {
     <div class="kpi" id="kpi"></div></div></section>
     <div class="wrap"><div class="cols" style="padding-top:34px"><div class="pn"><h3>지금 할 일</h3><div id="todo"></div><p style="margin-top:14px"><a class="lnk" href="/pro/requests">받은 요청 전체 보기</a></p></div>
     <div><div class="pn"><h3>레슨 예약 요청</h3><div id="lq"></div><p style="margin-top:14px"><a class="lnk" href="/pro/lessons">레슨 달력 · 가능 시간</a></p></div><div class="pn"><h3>정산</h3><div id="st"></div></div></div></div></div>`);
+  // 승인 뒤 처음 온 선생님: 이용 안내(앱 v14 선생님 5장)를 한 번 보여 준다
+  api.myProfile().then(({ profile }) => profile && !profile.tutorial?.teacher && tutorialDialog("teacher")).catch(() => {});
   const kpi = el.querySelector("#kpi");
   await view(el.querySelector("#todo"), () => api.orders({ role: "expert", kind: "crit", limit: 50 }), ({ orders }) => {
     const n = (s) => orders.filter((o) => o.status === s).length;
@@ -382,10 +386,12 @@ export async function proProfilePage(el) {
     <div class="cols"><div>
       <div class="pn"><h3>프로필</h3>
         <label class="lab">활동 이름</label><input class="inp" id="dn" maxlength="30" value="${p.displayName ?? ""}">
-        <label class="lab">직함</label><input class="inp" id="hl" maxlength="100" value="${p.headline ?? ""}">
-        <label class="lab">선생님 한마디</label><textarea class="inp" id="bio" maxlength="2000">${p.bio ?? ""}</textarea>
+        <label class="lab">한 줄 소개 <small class="note">40자</small></label><input class="inp" id="hl" maxlength="40" value="${p.headline ?? ""}">
+        <label class="lab">자기소개 <small class="note">800자</small></label><textarea class="inp" id="bio" maxlength="800">${p.bio ?? ""}</textarea>
         <p class="row" style="margin-top:16px;justify-content:flex-end"><a class="b" href="/teachers/${p.id}">수강생에게 보이는 프로필</a><button type="button" class="b dk" id="save">저장</button></p></div>
-      <div class="pn"><h3>수업 · 커리큘럼 · 취미 카드</h3><div id="fields"></div></div>
+      <div class="pn"><h3>선생님 정보 <small>레슨 대상 · 학력 · 경력 · 소개</small></h3><div id="v14"></div></div>
+      <div class="pn"><h3>대면 지역 · 커리큘럼 · 취미 카드</h3><div id="fields"></div></div>
+      <div class="pn"><h3>이름 가리기</h3><div id="anon"></div></div>
       <div class="pn"><h3>경력 · 인증 서류 · 소개 영상</h3><div id="docs"></div></div>
     </div><aside><div class="pn"><h3>접수 설정</h3><div id="quota"></div></div>
       <div class="pn"><h3>같은 곡 재신청 할인</h3><div id="repeat"></div></div>
@@ -393,6 +399,8 @@ export async function proProfilePage(el) {
   el.querySelector("#logout").addEventListener("click", (e) => busy(e.currentTarget, logout));
   renderCredentialEditor(el.querySelector("#docs"));
   renderProfileFields(el.querySelector("#fields"));
+  renderV14Editor(el.querySelector("#v14"));
+  renderAnonymity(el.querySelector("#anon"));
   renderIntake(el.querySelector("#quota"));
   renderRepeatDiscount(el.querySelector("#repeat"));
   el.querySelector("#save").addEventListener("click", (e) =>

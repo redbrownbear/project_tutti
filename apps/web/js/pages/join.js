@@ -1,4 +1,4 @@
-// 선생님으로 시작하기 — 프로필(활동 이름 · 직함 · 소개 · 분야)을 쓰고 심사를 신청한다.
+// 선생님으로 시작하기 — 앱 v14 7단계(기본 정보 / 분야 / 레슨 대상 / 학력 / 경력 · 수상 / 소개 / 확인 · 제출)를 한 화면에 순서대로 두고 심사를 신청한다.
 // 저장한 뒤에는 학교 · 인증 서류 · 소개 영상도 올릴 수 있다.
 import { api } from "../api.js";
 import { EXPERT_STATUS } from "../labels.js";
@@ -6,7 +6,9 @@ import { clearRef, storedRef } from "../referral.js";
 import { refreshMe, session } from "../session.js";
 import { busy, html, state, toast, view } from "../shared/ui.js";
 import { renderCredentialEditor } from "./credentials.js";
-import { GOALS } from "./profile-fields.js";
+import { bindV14, collectV14, v14Sections } from "./profile-v14.js";
+
+const STEPS = ["기본 정보", "분야", "레슨 대상", "학력", "경력 · 수상", "소개", "확인 · 제출"];
 
 export async function joinPage(el) {
   const data = await view(
@@ -28,19 +30,22 @@ export async function joinPage(el) {
       const refEditable = !p?.referrer && (!p || (st === "draft" && !p.reviewNote));
       const picked = new Set((p?.categories ?? []).map((c) => c.id));
       const genres = categories.filter((c) => !c.parentId);
+      const v14 = v14Sections(p, editable);
       return html`<div class="wrap"><div class="pgh"><a class="back" href="/my">마이</a><div class="eyebrow">Teacher Application</div>
         <h1>${st === "approved" ? "선생님 심사가 승인됐어요" : st === "pending" ? "심사 신청이 완료됐어요" : "선생님으로 시작하기"}</h1>
         <p>${st === "pending" ? "운영팀이 확인하고 있어요. 결과는 알림으로 알려 드려요." : st === "approved" ? "선생님 모드에서 상품을 만들고 받은 요청을 관리하세요." : "어떤 분야를 가르치는지와 소개를 적고 심사를 신청해 주세요."}</p>
         ${st ? html`<p style="margin-top:12px"><span class="st ${EXPERT_STATUS[st]?.[1] ?? "m"}">${EXPERT_STATUS[st]?.[0] ?? st}</span>${p.preregistered ? html` <span class="st g">사전 등록</span>` : ""}</p>` : ""}</div>
         ${preregistrationOpen && st !== "approved" ? html`<div class="alert gd" style="margin-bottom:16px"><b>출시 전 사전 등록 중이에요</b><p style="margin-top:6px">지금 신청하면 출시 전에 미리 심사해 드려요.</p></div>` : ""}
+        ${st === "pending" || st === "approved" ? html`<div class="pn" style="margin-bottom:16px"><h3>다음에 할 일</h3><ol style="margin:0 0 0 18px;line-height:1.9"><li>상품 구성 — 코멘트 · 레슨 가격 정하기${st === "approved" ? html` <a class="lnk" href="/pro/services">바로 가기</a>` : " (승인 뒤)"}</li><li>레슨 가능 시간 · 장소${st === "approved" ? html` <a class="lnk" href="/pro/lessons">바로 가기</a>` : " (승인 뒤)"}</li><li>정산 계좌 등록${st === "approved" ? html` <a class="lnk" href="/pro/settle">바로 가기</a>` : " (승인 뒤)"}</li></ol></div>` : ""}
+        ${editable ? html`<nav class="steps" style="margin-bottom:16px">${STEPS.map((n, i) => html`<a href="#js${i + 1}" style="text-decoration:none">${i + 1}. ${n}</a>`)}</nav>` : ""}
         ${st === "draft" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>선생님 자격이 해제됐어요</b><p style="margin-top:6px">${p.reviewNote}</p><p style="margin-top:6px">내용을 고쳐 다시 심사를 신청할 수 있어요.</p></div>` : ""}
         ${st === "rejected" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>반려 사유</b><p style="margin-top:6px">${p.reviewNote}</p></div>` : ""}
         <div class="cols"><div>
-          <div class="pn"><h3><i>1</i>기본 정보</h3>
-            <label class="lab">활동 이름</label><input class="inp" id="dn" maxlength="30" value="${p?.displayName ?? ""}" ${editable ? "" : "disabled"}>
-            <label class="lab">직함 <small class="note">예: 피아니스트 · 음대 출강</small></label><input class="inp" id="hl" maxlength="100" value="${p?.headline ?? ""}" ${editable ? "" : "disabled"}>
-            <label class="lab">선생님 한마디</label><textarea class="inp" id="bio" maxlength="2000" ${editable ? "" : "disabled"} placeholder="수강생에게 어떤 점을 봐 드리는지 적어 주세요">${p?.bio ?? ""}</textarea></div>
-          <div class="pn"><h3><i>2</i>가르치는 분야 <small>10개까지</small></h3>${
+          <div class="pn" id="js1"><h3><i>1</i>기본 정보</h3>
+            <label class="lab">이름 *</label><input class="inp" id="dn" maxlength="30" value="${p?.displayName ?? ""}" ${editable ? "" : "disabled"}>
+            ${v14.basic}
+            <label class="lab">한 줄 소개 <small class="note">40자 · 예: 피아니스트 · 음대 출강</small></label><input class="inp" id="hl" maxlength="40" value="${p?.headline ?? ""}" ${editable ? "" : "disabled"}></div>
+          <div class="pn" id="js2"><h3><i>2</i>가르치는 분야 * <small>10개까지</small></h3>${
             genres.length
               ? genres.map((g) => {
                   const kids = categories.filter((c) => c.parentId === g.id);
@@ -53,9 +58,13 @@ export async function joinPage(el) {
                 })
               : state.empty("아직 열린 분야가 없어요")
           }</div>
-          <div class="pn"><h3><i>3</i>수업 목표</h3><div class="chips">${GOALS.map(([k, n, sub]) => html`<button type="button" class="chip${(p?.lessonGoals ?? []).includes(k) ? " on" : ""}" data-goal="${k}" title="${sub}" ${editable ? "" : "disabled"}>${n}</button>`)}</div>
-            <p class="note" style="margin-top:6px">전공 레슨(입시 · 콩쿠르 · 연주회 준비)과 취미 중 맞는 것을 모두 골라 주세요.</p></div>
-          <div class="pn"><h3><i>4</i>경력 · 인증 서류</h3><div id="docs"></div></div>
+          <div class="pn" id="js3"><h3><i>3</i>레슨 대상 *</h3>${v14.target}</div>
+          <div class="pn" id="js4"><h3><i>4</i>학력</h3>${v14.edu}</div>
+          <div class="pn" id="js5"><h3><i>5</i>경력 · 수상</h3>${v14.career}</div>
+          <div class="pn" id="js6"><h3><i>6</i>소개</h3>${v14.intro}
+            <label class="lab">자기소개 <small class="note">800자</small></label><textarea class="inp" id="bio" maxlength="800" ${editable ? "" : "disabled"} placeholder="수강생에게 어떤 점을 봐 드리는지 적어 주세요">${p?.bio ?? ""}</textarea></div>
+          <div class="pn" id="js7"><h3><i>7</i>확인 · 제출</h3><h4 style="margin:0 0 8px">증빙 서류 · 소개 영상 <small class="note">학력 · 경력 · 수상</small></h4><div id="docs"></div>
+            ${editable ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="agree" style="margin-top:3px"><span><b>선생님 이용약관과 개인정보 처리에 동의해요 *</b><br><small class="note">상품(코멘트 · 레슨)은 승인 뒤에 만들 수 있어요.</small></span></label>` : ""}</div>
           ${p?.referrer
             ? html`<div class="pn"><h3>추천한 분</h3><p class="note">${p.referrer.displayName || "이름 없는 회원"} 님의 추천으로 가입했어요.</p></div>`
             : refEditable
@@ -64,7 +73,7 @@ export async function joinPage(el) {
               : ""}
         </div><aside class="stick"><div class="pn">
           ${editable ? html`<button type="button" class="b w" id="save">저장하기</button><button type="button" class="b dk w" style="margin-top:8px" id="submit">심사 신청하기</button>
-            <p class="note" style="margin-top:12px">저장한 뒤 신청할 수 있어요. 직함과 분야가 있어야 신청돼요.</p>`
+            <p class="note" style="margin-top:12px">약 10분 걸려요. 중간에 저장해 두고 나중에 이어서 써도 돼요. 한 줄 소개 · 분야 · 레슨 대상이 있어야 신청돼요.</p>`
             : st === "approved" ? html`<a class="b dk w" href="/pro">선생님 모드로</a>` : html`<p class="note">심사 중에는 고칠 수 없어요.</p>`}
         </div></aside></div></div>`;
     },
@@ -95,15 +104,8 @@ export async function joinPage(el) {
   else el.querySelector("#docs").innerHTML = String(html`<p class="sub">먼저 저장하면 학교 · 서류 · 영상을 올릴 수 있어요.</p>`);
   let profile = data.profile;
   const picked = new Set((profile?.categories ?? []).map((c) => c.id));
-  const goals = new Set(profile?.lessonGoals ?? []);
+  bindV14(el);
   el.onclick = (e) => {
-    const g = e.target.closest("[data-goal]");
-    if (g && !g.disabled) {
-      if (goals.has(g.dataset.goal)) goals.delete(g.dataset.goal);
-      else goals.add(g.dataset.goal);
-      g.classList.toggle("on");
-      return;
-    }
     const c = e.target.closest("[data-cat]");
     if (!c || c.disabled) return;
     if (picked.has(c.dataset.cat)) picked.delete(c.dataset.cat);
@@ -113,7 +115,7 @@ export async function joinPage(el) {
   };
   const body = () => {
     const v = (id) => el.querySelector(id).value.trim();
-    const b = { categoryIds: [...picked], lessonGoals: [...goals] };
+    const b = { categoryIds: [...picked], ...collectV14(el) };
     if (v("#dn")) b.displayName = v("#dn");
     b.headline = v("#hl");
     b.bio = v("#bio");
@@ -135,6 +137,7 @@ export async function joinPage(el) {
   );
   el.querySelector("#submit")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
+      if (!el.querySelector("#agree")?.checked) throw new Error("약관 동의에 체크해 주세요.");
       const first = !profile;
       await save();
       try {
