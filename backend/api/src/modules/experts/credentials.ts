@@ -110,13 +110,14 @@ const ageBand = (birthYear: number | null) => {
 };
 
 /** 공개 경력: 확인된 서류 제목 · 승인된 영상 · 학교 · 나이대 */
-export async function getPublicCredentials(db: SqlExecutor, expertId: string) {
+/** 공개 경력 정보. 이름 가리기 승인 선생님은 얼굴이 나올 수 있는 소개 영상을 빼고 이력만(앱 v14: 사진 숨김 · 이력 표시) */
+export async function getPublicCredentials(db: SqlExecutor, expertId: string, opts: { anonymous?: boolean } = {}) {
   const own = await getOwnCredentials(db, expertId);
   const verified = own.documents.filter((d) => d.status === 'verified');
   return {
     verified: verified.length > 0,
     credentials: verified.map((d) => ({ kind: d.kind, title: d.title })),
-    media: own.media.filter((m) => m.status === 'approved').map((m) => ({ id: m.id, url: m.url, title: m.title })),
+    media: opts.anonymous ? [] : own.media.filter((m) => m.status === 'approved').map((m) => ({ id: m.id, url: m.url, title: m.title })),
     schools: own.schools,
     ageBand: ageBand(own.details.birthYear),
     gender: own.details.gender,

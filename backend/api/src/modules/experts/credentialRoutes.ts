@@ -93,8 +93,9 @@ export function registerPublicCredentialRoutes(app: App, deps: AppDeps) {
   });
   app.get('/experts/:id/credentials', async (c) => {
     const id = idParam(c, '찾을 수 없어요.');
-    if (!(await getPublicExpert(deps.db, id))) return fail(c, 404, 'not_found', '찾을 수 없어요.');
-    return c.json(await getPublicCredentials(deps.db, id));
+    const expert = await getPublicExpert(deps.db, id);
+    if (!expert) return fail(c, 404, 'not_found', '찾을 수 없어요.');
+    return c.json(await getPublicCredentials(deps.db, id, { anonymous: expert.anonymous }));
   });
 }
 
