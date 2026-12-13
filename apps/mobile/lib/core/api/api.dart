@@ -5,8 +5,6 @@ import 'api_client.dart';
 export 'api_client.dart' show ApiException, Json;
 
 /// 앱이 부르는 서버 API 전부. 화면은 HTTP를 직접 쓰지 않고 여기 함수만 쓴다(웹 apps/web/js/api.js와 같은 목록).
-/// v12 새 기능(큐레이션 · 맞춤 추천 · 커리큘럼 · 레슨 시간 · 코멘트 보완 · 마감 미루기 · 같은 곡 재신청)은
-/// 서버 작업이 진행 중이라 [whenReady]로 감싸 서버에 없으면 '준비 중'으로 보여 준다.
 abstract final class Api {
   static ApiClient client = ApiClient(
     baseUrl: AppConfig.apiBaseUrl,
@@ -36,13 +34,6 @@ abstract final class Api {
   static Future<Json> categories() => _c.get('/categories', auth: false);
   static Future<Json> experts(Map<String, Object?> query) => _c.get('/experts', query: query, auth: false);
 
-  /// 홈 큐레이션 줄(v12): segment = major | new | offline | loved | beginner
-  static Future<Json> expertSegment(String segment, Map<String, Object?> query) =>
-      whenReady(_c.get('/experts', query: {...query, 'segment': segment}, auth: false), '추천 줄');
-
-  /// 맞춤 추천(v12): fit.level · fit.piece · fit.modes로 서버가 순서를 정한다
-  static Future<Json> expertsFit(Map<String, Object?> query, Map<String, Object?> fit) => whenReady(
-      _c.get('/experts', query: {...query, ...fit}, auth: false), '맞춤 추천');
   static Future<Json> expert(String id) => _c.get('/experts/$id', auth: false);
   static Future<Json> expertServices(String id) => _c.get('/experts/$id/services', auth: false);
   static Future<Json> expertCredentials(String id) => _c.get('/experts/$id/credentials', auth: false);
@@ -50,9 +41,7 @@ abstract final class Api {
   static Future<Json> expertIntake(String id) => _c.get('/experts/$id/intake', auth: false);
 
   /// 레슨 빈 시간(v12): `{timezone, slotMin, policy, configured, days:[{date, slots:[{startsAt, time}]}]}` — 한 번에 62일까지
-  static Future<Json> lessonSlots(String expertId, {required String from, required String to, String? mode, String? serviceId}) => whenReady(
-      _c.get('/experts/$expertId/lesson-slots', query: {'from': from, 'to': to, 'mode': mode, 'serviceId': serviceId}, auth: false),
-      '레슨 가능 시간');
+  static Future<Json> lessonSlots(String expertId, {required String from, required String to, String? mode, String? serviceId}) => _c.get('/experts/$expertId/lesson-slots', query: {'from': from, 'to': to, 'mode': mode, 'serviceId': serviceId}, auth: false);
   static Future<Json> schools([String? q]) => _c.get('/schools', query: {'q': q}, auth: false);
   static Future<Json> favorites() => _c.get('/me/favorites');
   static Future<Json> favoriteIds() => _c.get('/me/favorites/ids');
@@ -64,7 +53,7 @@ abstract final class Api {
   // ── 주문
   static Future<Json> createOrder(String serviceId, {String? repeatOfOrderId}) => repeatOfOrderId == null
       ? _c.post('/orders', {'serviceId': serviceId})
-      : whenReady(_c.post('/orders', {'serviceId': serviceId, 'repeatOfOrderId': repeatOfOrderId}), '같은 곡 다시 신청');
+      : _c.post('/orders', {'serviceId': serviceId, 'repeatOfOrderId': repeatOfOrderId});
   static Future<Json> createLessonOrder(String serviceId, {required String mode, required String startsAt, String? note}) =>
       _c.post('/orders', {
         'serviceId': serviceId,
@@ -87,16 +76,14 @@ abstract final class Api {
   static Future<Json> reportIssue(String id, String reason) => _c.post('/orders/$id/report-issue', {'reason': reason});
 
   /// 코멘트 보완 요청(v12, 수강생): 도착 뒤 선생님에게 고칠 기회를 준다
-  static Future<Json> fixRequest(String id, {required String reasonCode, String? body}) => whenReady(
-      _c.post('/orders/$id/fix-request', {'reasonCode': reasonCode, if (body != null && body.isNotEmpty) 'body': body}), '코멘트 보완 요청');
+  static Future<Json> fixRequest(String id, {required String reasonCode, String? body}) => _c.post('/orders/$id/fix-request', {'reasonCode': reasonCode, if (body != null && body.isNotEmpty) 'body': body});
   static Future<Json> fixRequestReply(String id, String body) =>
-      whenReady(_c.post('/orders/$id/fix-request/reply', {'body': body}), '보완 요청 답장');
-  static Future<Json> fixRequestResend(String id) => whenReady(_c.post('/orders/$id/fix-request/resend'), '보완 요청 다시 보내기');
-  static Future<Json> fixRequestEscalate(String id, String? note) => whenReady(
-      _c.post('/orders/$id/fix-request/escalate', {if (note != null && note.isNotEmpty) 'note': note}), '운영팀 확인 요청');
+      _c.post('/orders/$id/fix-request/reply', {'body': body});
+  static Future<Json> fixRequestResend(String id) => _c.post('/orders/$id/fix-request/resend');
+  static Future<Json> fixRequestEscalate(String id, String? note) => _c.post('/orders/$id/fix-request/escalate', {if (note != null && note.isNotEmpty) 'note': note});
 
   /// 마감 하루 미루기(v12, 선생님): 주문당 한 번 — 길이 · 횟수는 서버 설정값
-  static Future<Json> extendDeadline(String id) => whenReady(_c.post('/orders/$id/extend-deadline'), '마감 미루기');
+  static Future<Json> extendDeadline(String id) => _c.post('/orders/$id/extend-deadline');
 
   // ── 레슨
   static Future<Json> confirmLesson(String id) => _c.post('/orders/$id/lesson/confirm');
@@ -104,17 +91,15 @@ abstract final class Api {
   static Future<Json> completeLesson(String id) => _c.post('/orders/$id/lesson/complete');
 
   /// 시간 변경 부탁(수강생) · 제안(선생님) — {startsAt?, message?} (v12)
-  static Future<Json> lessonChange(String id, {String? startsAt, String? message}) => whenReady(
-      _c.post('/orders/$id/lesson/change-request', {'startsAt': ?startsAt, if (message != null && message.isNotEmpty) 'message': message}),
-      '레슨 시간 변경');
+  static Future<Json> lessonChange(String id, {String? startsAt, String? message}) => _c.post('/orders/$id/lesson/change-request', {'startsAt': ?startsAt, if (message != null && message.isNotEmpty) 'message': message});
 
   /// 열린 시간 변경 요청에 답하기 — 받아들이기 · 거절(v12)
   static Future<Json> respondLessonChange(String id, {required bool accept, String? startsAt}) =>
-      whenReady(_c.post('/orders/$id/lesson/change-request/respond', {'accept': accept, 'startsAt': ?startsAt}), '레슨 시간 변경');
+      _c.post('/orders/$id/lesson/change-request/respond', {'accept': accept, 'startsAt': ?startsAt});
 
   /// 선생님 사정으로 레슨 취소(전액 환불, v12)
   static Future<Json> expertCancelLesson(String id, String reason) =>
-      whenReady(_c.post('/orders/$id/lesson/expert-cancel', {'reason': reason}), '선생님 사정 취소');
+      _c.post('/orders/$id/lesson/expert-cancel', {'reason': reason});
 
   /// 화상 레슨 입장 토큰(LiveKit) — 서버가 본인 · 결제 완료 · 입장 시간을 확인한다
   static Future<Json> lessonRoom(String id) => _c.post('/orders/$id/lesson/room');
@@ -127,12 +112,6 @@ abstract final class Api {
   static Future<Json> mediaAccess(String id, {bool download = false}) =>
       _c.get('/media/$id/access', query: {'download': download ? '1' : null});
   static Future<Json> submit(String orderId, Json body) => _c.post('/orders/$orderId/submissions', body);
-  /// 파일 대신 유튜브 링크로 낸다(영상 서비스만). 선생님은 앱 · 웹 안에서 재생하며 시간 코멘트를 남긴다.
-  static Future<Json> submitYoutube(String orderId, {required String youtubeUrl, String? note}) =>
-      _c.post('/orders/$orderId/submissions', {
-        'youtubeUrl': youtubeUrl,
-        if (note != null && note.isNotEmpty) 'note': note,
-      });
   static Future<Json> submissions(String orderId) => _c.get('/orders/$orderId/submissions');
   static Future<Json> submission(String id) => _c.get('/submissions/$id');
   static Future<Json> comments(String submissionId) => _c.get('/submissions/$submissionId/comments');
@@ -155,8 +134,6 @@ abstract final class Api {
   static Future<Json> createExpertProfile(Json body) => _c.post('/experts/profile', body);
   static Future<Json> updateExpertProfile(Json body) => _c.patch('/experts/profile', body);
 
-  /// v12 프로필 필드(커리큘럼 · 수업 나이 · 취미 카드 · 재신청 할인) — 서버가 아직 모르면 '준비 중'
-  static Future<Json> updateExpertExtras(Json body, String what) => whenReady(_c.patch('/experts/profile', body), what);
   static Future<Json> submitExpertProfile() => _c.post('/experts/profile/submit');
   static Future<Json> myServices() => _c.get('/experts/profile/services');
   static Future<Json> createService(Json body) => _c.post('/expert-services', body);
@@ -172,16 +149,15 @@ abstract final class Api {
   static Future<Json> setIntake(Json body) => _c.put('/experts/profile/intake', body);
 
   /// 레슨 가능 시간(v12): {availability:{slots:[{weekday, hour, cycle}], offDays, lessonFrom, lessonUntil, biweeklyAnchor}}
-  static Future<Json> availability() => whenReady(_c.get('/experts/profile/availability'), '레슨 가능 시간 설정');
+  static Future<Json> availability() => _c.get('/experts/profile/availability');
   static Future<Json> setAvailability(Json body) =>
-      whenReady(_c.put('/experts/profile/availability', body), '레슨 가능 시간 설정');
+      _c.put('/experts/profile/availability', body);
   /// 같은 곡 다시 신청 할인 켬 · 끔(v12) — {repeatDiscount:{enabled, pct}}, 비율은 정책값
-  static Future<Json> repeatDiscount() => whenReady(_c.get('/experts/profile/repeat-discount'), '같은 곡 할인 설정');
+  static Future<Json> repeatDiscount() => _c.get('/experts/profile/repeat-discount');
   static Future<Json> setRepeatDiscount(bool enabled) =>
-      whenReady(_c.put('/experts/profile/repeat-discount', {'enabled': enabled}), '같은 곡 할인 설정');
+      _c.put('/experts/profile/repeat-discount', {'enabled': enabled});
 
   /// 대면 지역 목록(v12)
-  static Future<Json> offlineRegions() => whenReady(_c.get('/experts/regions', auth: false), '지역 필터');
   static Future<Json> settlements() => _c.get('/settlements');
   static Future<Json> payoutAccount() => _c.get('/payout-account');
   static Future<Json> savePayoutAccount(Json body) => _c.put('/payout-account', body);
@@ -220,14 +196,10 @@ abstract final class Api {
   static Future<Json> market(Map<String, Object?> query) => _c.get('/market/notes', query: query, auth: false);
   static Future<Json> marketNote(String id) => _c.get('/market/notes/$id', auth: false);
 
-  // ── 알림 · 일정 · 고객센터
+  // ── 알림 · 고객센터
   static Future<Json> notifications({String? cursor}) => _c.get('/me/notifications', query: {'cursor': cursor});
   static Future<Json> readNotifications([List<String>? ids]) =>
       _c.post('/me/notifications/read', ids == null ? const {} : {'ids': ids});
-  static Future<Json> schedules({String? categoryId}) =>
-      _c.get('/schedules', query: {'categoryId': categoryId}, auth: false);
-  static Future<Json> mySchedules() => _c.get('/me/schedules');
-  static Future<Json> followSchedule(String id, bool on) => on ? _c.put('/me/schedules/$id') : _c.delete('/me/schedules/$id');
   static Future<Json> faqs() => _c.get('/faqs', auth: false);
   static Future<Json> inquiries() => _c.get('/me/inquiries');
   static Future<Json> createInquiry(Json body) => _c.post('/me/inquiries', body);

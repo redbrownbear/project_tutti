@@ -96,14 +96,3 @@ class ApiClient {
   }
 }
 
-/// 새 기능(v12) API: 서버에 아직 없으면(404 · 405 · 모르는 검색 조건 400) '준비 중'으로 바꾼다.
-Future<Json> whenReady(Future<Json> call, String what) async {
-  try {
-    return await call;
-  } on ApiException catch (e) {
-    final missing = e.status == 404 && e.code == 'not_found' || e.status == 405 || e.status == 501 ||
-        (e.status == 400 && (e.code == 'validation' || e.code == 'bad_request'));
-    if (missing) throw ApiException(e.status, 'not_ready', '$what 기능은 준비 중이에요.');
-    rethrow;
-  }
-}

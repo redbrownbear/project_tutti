@@ -6,7 +6,6 @@ import 'package:lessonnote/core/auth/auth_state.dart';
 import 'package:lessonnote/core/auth/oauth.dart';
 import 'package:lessonnote/core/config/app_config.dart';
 import 'package:lessonnote/core/pay/toss_pay.dart';
-import 'package:lessonnote/core/state/prefs.dart';
 import 'package:lessonnote/core/util/format.dart';
 import 'package:lessonnote/core/util/labels.dart';
 import 'package:lessonnote/core/util/youtube.dart';
@@ -32,27 +31,13 @@ void main() {
       expect(AppConfig.defaultApiBaseUrl, startsWith('https://'));
     });
 
-    test('새 기능 API가 서버에 없으면(404 · 검색 조건 400) 준비 중으로 바뀐다', () async {
-      Future<Json> fail(int s, String code) => Future.error(ApiException(s, code, 'x'));
-      await expectLater(whenReady(fail(404, 'not_found'), '추천 줄'),
-          throwsA(isA<ApiException>().having((e) => e.notReady, 'notReady', true).having((e) => e.message, 'message', '추천 줄 기능은 준비 중이에요.')));
-      await expectLater(whenReady(fail(400, 'validation'), 'x'), throwsA(isA<ApiException>().having((e) => e.notReady, 'notReady', true)));
-      // 진짜 업무 오류(409 등)는 그대로
-      await expectLater(whenReady(fail(409, 'order.invalid_transition'), 'x'),
-          throwsA(isA<ApiException>().having((e) => e.code, 'code', 'order.invalid_transition')));
-      expect(await whenReady(Future.value({'ok': true}), 'x'), {'ok': true});
-    });
-
-    test('맞춤 추천은 level · piece · modes 쿼리로, 레슨 빈 시간은 serviceId와 함께 보낸다', () async {
+    test('레슨 빈 시간은 serviceId와 함께 보낸다', () async {
       final fake = FakeApiClient({
-        'GET /experts': {'experts': []},
         'GET /experts/e1/lesson-slots': {'days': []},
       });
       Api.client = fake;
-      await Api.expertsFit({'categoryId': 'c1'}, const FitPrefs(level: 'hobby', modes: {'online', 'comment'}).toQuery());
       await Api.lessonSlots('e1', from: '2026-12-10', to: '2027-02-09', mode: 'online', serviceId: 's1');
-      expect(fake.calls[0], 'GET /experts categoryId=c1&level=hobby&modes=comment%2Conline');
-      expect(fake.calls[1], 'GET /experts/e1/lesson-slots from=2026-12-10&to=2027-02-09&mode=online&serviceId=s1');
+      expect(fake.calls[0], 'GET /experts/e1/lesson-slots from=2026-12-10&to=2027-02-09&mode=online&serviceId=s1');
     });
 
     test('푸시 토큰은 웹과 같은 엔드포인트 · 모양으로 등록한다', () async {
@@ -148,14 +133,6 @@ void main() {
       expect(fixReasons.map((r) => r.$1), ['position', 'answer', 'marking', 'other']);
     });
 
-    test('맞춤 추천 설정: 저장 모양 그대로 되읽기', () {
-      const f = FitPrefs(level: 'prep', piece: '쇼팽 발라드', modes: {'offline'});
-      final back = FitPrefs.fromJson(f.toJson());
-      expect(back.level, 'prep');
-      expect(back.piece, '쇼팽 발라드');
-      expect(back.toQuery(), {'level': 'prep', 'piece': '쇼팽 발라드', 'modes': ['offline']});
-      expect(const FitPrefs().isEmpty, isTrue);
-    });
   });
 
   test('원본 내려받기 버튼: 남은 횟수를 보여 주고, 제한이 없으면 숫자 없이', () {

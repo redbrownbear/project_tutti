@@ -377,8 +377,8 @@ class _ProIntakeScreenState extends State<ProIntakeScreen> {
 }
 
 /// 프로필 확장 항목 저장 후 내 정보 다시 읽기
-Future<bool> _saveExtras(BuildContext context, Json body, String what) => runAction(context, () async {
-      await Api.updateExpertExtras(body, what);
+Future<bool> _saveExtras(BuildContext context, Json body) => runAction(context, () async {
+      await Api.updateExpertProfile(body);
       await auth.refresh();
     });
 
@@ -423,7 +423,7 @@ class _CurriculumScreenState extends State<CurriculumScreen> {
         : {
             'curriculum': {'title': _title.text.trim(), if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(), 'steps': steps}
           };
-    if (await _saveExtras(context, body, '커리큘럼') && mounted) {
+    if (await _saveExtras(context, body) && mounted) {
       toast(context, '저장했어요');
       Navigator.pop(context);
     }
@@ -513,7 +513,7 @@ class _HobbyCardScreenState extends State<HobbyCardScreen> {
           : {'message': ?t(_msg), 'show': _show, 'years': ?t(_years), 'songs': ?t(_songs), 'time': ?t(_time)},
       if (_options.isNotEmpty) 'hobbyPriceKrw': _price,
     };
-    if (await _saveExtras(context, body, '취미 카드') && mounted) {
+    if (await _saveExtras(context, body) && mounted) {
       toast(context, '저장했어요');
       Navigator.pop(context);
     }
