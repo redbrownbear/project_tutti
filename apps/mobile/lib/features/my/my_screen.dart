@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/api.dart';
+import '../onboarding/onboarding.dart';
+
 import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../core/auth/auth_state.dart';
@@ -62,6 +65,23 @@ class MyScreen extends StatelessWidget {
               const SectionHeader('설정'),
               _item(context, Icons.settings_outlined, '설정 · 알림 받기', const SettingsScreen()),
               _item(context, Icons.help_outline, '고객센터', const HelpScreen()),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.lightbulb_outline),
+                title: const Text('이용 안내 다시 보기'),
+                onTap: () => showTutorial(context, 'student'),
+              ),
+              if (auth.loggedIn)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.tune),
+                  title: const Text('관심 조건 다시 고르기'),
+                  onTap: () async {
+                    final me = ((await Api.myProfile().catchError((_) => <String, dynamic>{}))['profile'] as Map?)?.cast<String, dynamic>();
+                    if (!context.mounted) return;
+                    if (await showOnboarding(context, me) != null && context.mounted) toast(context, '관심 조건을 저장했어요');
+                  },
+                ),
             ]),
           );
         },

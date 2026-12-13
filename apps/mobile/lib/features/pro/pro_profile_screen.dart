@@ -11,6 +11,7 @@ import '../my/my_sub_screens.dart';
 import '../notes/note_screen.dart';
 import '../teacher/teacher_screen.dart';
 import 'credentials_editor.dart';
+import 'profile_v14_screen.dart';
 
 /// 선생님 '내 정보' — 프로필 · 상품 · 접수 설정 · 커리큘럼 · 수업 나이 · 취미 카드 · 같은 곡 할인 · 경력 · 노트.
 class ProProfileScreen extends StatelessWidget {
@@ -54,7 +55,8 @@ class ProProfileScreen extends StatelessWidget {
               _item(context, Icons.sell_outlined, '상품 · 가격', const ProServicesScreen()),
               _item(context, Icons.inbox_outlined, '접수 설정 · 같은 곡 할인', const ProIntakeScreen()),
               _item(context, Icons.route_outlined, '커리큘럼', const CurriculumScreen()),
-              _item(context, Icons.groups_outlined, '수업 목표 · 수업하는 나이', const TeachTargetScreen()),
+              _item(context, Icons.groups_outlined, '선생님 정보 · 레슨 대상 · 경력', const ProfileV14Screen()),
+              _item(context, Icons.visibility_off_outlined, '이름 가리기', const AnonymityScreen()),
               _item(context, Icons.style_outlined, '취미 카드', const HobbyCardScreen()),
               _item(context, Icons.menu_book_outlined, '코멘트 노트', const ProNotesScreen()),
               _item(
@@ -465,47 +467,6 @@ class _CurriculumScreenState extends State<CurriculumScreen> {
 }
 
 /// 수업 목표(입시 · 취미) · 수업하는 나이
-class TeachTargetScreen extends StatefulWidget {
-  const TeachTargetScreen({super.key});
-
-  @override
-  State<TeachTargetScreen> createState() => _TeachTargetScreenState();
-}
-
-class _TeachTargetScreenState extends State<TeachTargetScreen> {
-  late final Set<String> _ages = {for (final a in (auth.expert?['teachAges'] as List? ?? const [])) '$a'};
-  late final Set<String> _goals = {for (final a in (auth.expert?['lessonGoals'] as List? ?? const [])) '$a'};
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('수업 목표 · 나이')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
-        const SectionHeader('수업 목표', top: 4),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final g in const [('major', '입시 · 전공'), ('hobby', '취미')])
-            PickChip(g.$2, selected: _goals.contains(g.$1), onTap: () => setState(() => _goals.contains(g.$1) ? _goals.remove(g.$1) : _goals.add(g.$1))),
-        ]),
-        const SectionHeader('수업하는 나이'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final a in teachAges)
-            PickChip(a.$2, selected: _ages.contains(a.$1), onTap: () => setState(() => _ages.contains(a.$1) ? _ages.remove(a.$1) : _ages.add(a.$1))),
-        ]),
-        const Note('한 가지 이상 골라 주세요.'),
-      ]),
-      bottomNavigationBar: BottomCta(
-        child: BusyButton('저장', onPressed: () async {
-          if (_ages.isEmpty) return toast(context, '수업하는 나이를 한 가지는 골라 주세요.');
-          if (await _saveExtras(context, {'teachAges': _ages.toList(), 'lessonGoals': _goals.toList()}, '수업 목표 · 나이') && context.mounted) {
-            toast(context, '저장했어요');
-            Navigator.pop(context);
-          }
-        }),
-      ),
-    );
-  }
-}
-
 /// 취미 카드 — 한마디 · 보일 두 항목 · 경력 · 곡 · 시간, 취미 코멘트 가격(정책 선택지 중에서)
 class HobbyCardScreen extends StatefulWidget {
   const HobbyCardScreen({super.key});

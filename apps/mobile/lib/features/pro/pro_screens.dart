@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../onboarding/onboarding.dart';
+
 import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../core/api/api.dart';
@@ -20,6 +22,16 @@ class ProHomeScreen extends StatefulWidget {
 
 class _ProHomeScreenState extends State<ProHomeScreen> {
   Key _key = UniqueKey();
+
+  @override
+  void initState() {
+    super.initState();
+    // 승인 뒤 처음 온 선생님: 이용 안내(앱 v14 선생님 5장)를 한 번 보여 준다
+    Api.myProfile().then((r) {
+      final p = r['profile'] as Map?;
+      if (p != null && (p['tutorial'] as Map?)?['teacher'] == null && mounted) showTutorial(context, 'teacher');
+    }).catchError((_) {});
+  }
 
   Future<Json> _load() async {
     final r = await Future.wait([

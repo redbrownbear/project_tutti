@@ -138,7 +138,7 @@ const reviewState = {
 };
 
 /// 수업하는 나이(v12) — 서버 teach_ages 값
-const teachAges = [('kid', '유치원 · 미취학'), ('ele', '초등학생'), ('teen', '중 · 고등학생'), ('adult', '성인')];
+const teachAges = [('kid', '유아'), ('ele', '초등'), ('teen', '중 · 고등'), ('univ', '대학생'), ('adult', '성인'), ('senior', '시니어')];
 
 /// 코멘트 보완 요청 사유(v12) — 서버 reasonCode
 const fixReasons = [
