@@ -14,18 +14,20 @@ if (!window.APP_CONFIG?.firebase?.apiKey) {
   console.info("Firebase 웹 설정이 비어 있어 로그인 없이 시작합니다 (js/config.js).");
 }
 
+// 앱 v14 하단 탭: 홈 · 내 수업 · 악보마켓 · 채팅 · 마이 (일정 탭은 빠짐 — 대회 일정 수집 중단)
 const STUDENT_MENU = [
-  ["/", "선생님 찾기", ["/", "/teachers", "/request", "/notes"]],
-  ["/orders", "내 코멘트", ["/orders", "/submissions"]],
-  ["/lessons", "레슨", ["/lessons"]],
-  ["/schedules", "일정", ["/schedules"]],
+  ["/", "선생님 찾기", ["/", "/teachers", "/request"]],
+  ["/orders", "내 수업", ["/orders", "/submissions", "/lessons"]],
+  ["/market", "악보마켓", ["/market", "/notes"]],
+  ["/chat", "채팅", ["/chat"]],
   ["/my", "마이", ["/my", "/help", "/join"]],
 ];
+// 정산은 메뉴에서 빠지고 선생님 홈의 "정산" 카드로 들어간다(앱 v14)
 const TEACHER_MENU = [
-  ["/pro", "주문 관리", ["=/pro", "/pro/requests", "/orders", "/submissions"]],
+  ["/pro", "주문 관리", ["=/pro", "/pro/requests", "/orders", "/submissions", "/pro/settle"]],
   ["/pro/lessons", "레슨 일정", ["/pro/lessons", "/lessons"]],
   ["/pro/services", "상품 관리", ["/pro/services", "/pro/notes"]],
-  ["/pro/settle", "정산", ["/pro/settle"]],
+  ["/chat?as=expert", "채팅", ["/chat"]],
   ["/pro/profile", "마이페이지", ["/pro/profile"]],
 ];
 
@@ -33,7 +35,7 @@ let current = "/";
 // 주문 상세 · 코멘트 보기는 수강생 · 선생님이 같이 쓰는 화면이라, 선생님 모드에서 들어왔으면 선생님 메뉴를 그대로 둔다
 let teacherCtx = false;
 let lessonPath = null;
-const SHARED = /^\/(orders|submissions)\/[^/]+$/;
+const SHARED = /^\/(orders|submissions)\/[^/]+$|^\/chat(\/[^/]+)?$/;
 // 로그인 확인이 늦어도(네트워크 · Firebase 불러오기 실패) 3초 뒤에는 오른쪽 버튼을 보여 준다
 let headerTimedOut = false;
 setTimeout(() => {
@@ -75,7 +77,7 @@ const router = createRouter(routes, document.getElementById("app"), {
   },
   after: (_route, ctx) => {
     current = ctx.path;
-    if (current.startsWith("/pro") || (current === "/lessons" && new URLSearchParams(location.search).get("as") === "expert")) teacherCtx = true;
+    if (current.startsWith("/pro") || ((current === "/lessons" || current === "/chat") && new URLSearchParams(location.search).get("as") === "expert")) teacherCtx = true;
     else if (!SHARED.test(current)) teacherCtx = false;
     drawHeader();
   },

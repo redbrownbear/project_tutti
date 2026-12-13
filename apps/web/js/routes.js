@@ -1,5 +1,7 @@
 // 사용자 웹 화면 목록 — 시안 web_v2 기준. auth: 로그인 필요, teacher: 승인된 선생님만.
+import { chatListPage, chatPage } from "./pages/chat.js";
 import { docPage } from "./pages/docs.js";
+import { marketDetailPage, marketPage } from "./pages/market.js";
 import { homePage } from "./pages/home.js";
 import { joinPage } from "./pages/join.js";
 import { lessonsPage } from "./pages/lessons.js";
@@ -29,6 +31,10 @@ export const routes = [
   { path: "/submissions/:id", page: viewerPage, auth: true },
   { path: "/lessons", page: lessonsPage, auth: true },
   { path: "/notes/:id", page: notePage },
+  { path: "/market", page: marketPage },
+  { path: "/market/:id", page: marketDetailPage },
+  { path: "/chat", page: chatListPage, auth: true },
+  { path: "/chat/:id", page: chatPage, auth: true },
   { path: "/schedules", page: schedulesPage },
   { path: "/my", page: myPage("home"), auth: true },
   { path: "/my/profile", page: myPage("profile"), auth: true },
