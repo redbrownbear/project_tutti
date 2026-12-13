@@ -3,7 +3,7 @@ import { getSetting } from '../../lib/settings.js';
 import { notify } from '../me/notify.js';
 import { recordNoResponse } from '../orders/noResponse.js';
 import { escalateOverdueFixRequests } from '../orders/fixRequests.js';
-import { expireLessonRequests } from '../orders/lessons.js';
+import { expireLessonRequests, refundUnacceptedLessons } from '../orders/lessons.js';
 import { expireLessonChanges } from '../lessons/changes.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import { processRefund, refundOrder } from '../payments/service.js';
@@ -21,6 +21,7 @@ export type OrderJobResult = {
   /** 정산이 지급 대상이 되어 함께 지급 대상으로 옮긴 추천 보상 */
   referralRewardsPayable: number;
   lessonRequestsExpired: number;
+  lessonsAutoRefunded: number;
   fixRequestsEscalated: number;
   /** 답 기한이 지난 레슨 시간 변경 요청 · 그중 취소 · 전액 환불된 것(하루 옮기기) */
   lessonChangesExpired: number;
@@ -56,6 +57,7 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
     settlementsPayable: 0,
     referralRewardsPayable: 0,
     lessonRequestsExpired: 0,
+    lessonsAutoRefunded: 0,
     fixRequestsEscalated: 0,
     lessonChangesExpired: 0,
     lessonChangesRefunded: 0,
@@ -148,6 +150,7 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
   result.settlementsPayable = st.madePayable;
   result.referralRewardsPayable = st.referralRewardsPayable;
   result.lessonRequestsExpired = await expireLessonRequests(db);
+  result.lessonsAutoRefunded = await refundUnacceptedLessons(db, toss);
   try {
     result.fixRequestsEscalated = await escalateOverdueFixRequests(db);
   } catch (err) {

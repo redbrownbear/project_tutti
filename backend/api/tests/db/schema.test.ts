@@ -108,8 +108,11 @@ describe('0001_init schema', () => {
       { key: 'file_retention_days', value: 7 },
       // 2026-12-10 결정(웹 v4): 취미 코멘트 가격(0026) · 레슨 가격 단위(0028/0040)
       { key: 'hobby_comment_price', value: { ratio: 0.4, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000, 30000, 40000, 50000] } },
+      // 2026-12-12 회의(0058): 레슨 먼저 결제 → 선생님 수락, 3일 안에 답이 없으면 환불
+      { key: 'lesson_accept_hours', value: 72 },
       // web v4 · 앱 v12(0040): 무료 취소 3일, 화상 레슨 5분 전 열림
       { key: 'lesson_free_cancel_hours', value: 72 },
+      { key: 'lesson_pay_first', value: true },
       { key: 'lesson_price_unit_krw', value: 1000 },
       // 2026-12-10 사용자 결정: 녹화 유지 · 관리자가 끌 수 있음(0042)
       { key: 'lesson_recording_enabled', value: true },

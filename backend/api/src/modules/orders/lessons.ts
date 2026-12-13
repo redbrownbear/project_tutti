@@ -5,7 +5,9 @@ import { getSetting, getSettings } from '../../lib/settings.js';
 import { transitionOrder } from './orderStates.js';
 import { ROOM_WINDOW_KEYS, roomWindowFrom } from '../video/service.js';
 import type { RoomWindow } from '../video/service.js';
-import { listChangeRequests } from '../lessons/changes.js';
+import { expertCancelLesson, listChangeRequests } from '../lessons/changes.js';
+import { notify } from '../me/notify.js';
+import type { TossClient } from '../payments/toss.js';
 import type { ChangeRequest } from '../lessons/changes.js';
 
 /** 수강생 취소 사유 코드(시안: 일정이 바뀌었어요 · 다른 선생님과 하기로 했어요 · 기타(글 필수)) */
@@ -100,10 +102,37 @@ async function lockExpertLesson(tx: SqlExecutor, expertId: string, orderId: stri
   return r;
 }
 
-/** 선생님이 예약을 확정한다 → 수강생 결제 대기. */
+/** 먼저 결제한 레슨인데 선생님이 아직 수락하지 않았는지(결제 완료 + confirmed_at 없음) */
+async function awaitingAccept(tx: SqlExecutor, orderId: string): Promise<boolean> {
+  return (
+    (
+      await tx.query<{ ok: boolean }>(
+        `select o.status = 'scheduled' and b.confirmed_at is null as ok from orders o join lesson_bookings b on b.order_id = o.id where o.id = $1`,
+        [orderId],
+      )
+    ).rows[0]?.ok === true
+  );
+}
+
+/**
+ * 선생님이 예약을 확정한다(시안 "확정하기"). 먼저 결제한 레슨이면 그대로 확정, 예전 흐름이면 수강생 결제 대기로.
+ */
 export async function confirmLesson(db: Db, expertId: string, orderId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const r = await lockExpertLesson(tx, expertId, orderId);
+    if (await awaitingAccept(tx, orderId)) {
+      if (Date.parse(r.starts_at) <= Date.now()) {
+        throw new ApiError(409, 'lesson.already_started', '레슨 시작 시각이 지나 확정할 수 없어요. 거절하면 전액 환불돼요.');
+      }
+      const open = (
+        await tx.query(`select 1 from lesson_change_requests where order_id = $1 and status = 'open' and requested_by = 'expert'`, [orderId])
+      ).rows.length;
+      if (open) throw new ApiError(409, 'lesson.change_pending', '시간 변경 제안에 수강생이 답한 뒤에 확정할 수 있어요.');
+      await tx.query('update lesson_bookings set confirmed_at = now(), respond_by = null where order_id = $1', [orderId]);
+      const o = (await tx.query<{ buyer_id: string; title: string | null }>(`select buyer_id, service_snapshot->>'title' as title from orders where id = $1`, [orderId])).rows[0]!;
+      await notify(tx, o.buyer_id, { kind: 'order', title: '선생님이 레슨을 확정했어요', body: o.title ?? '', link: `#/orders/${orderId}` });
+      return;
+    }
     if (Date.parse(r.starts_at) <= Date.now()) {
       throw new ApiError(409, 'lesson.already_started', '레슨 시작 시각이 지나 확정할 수 없어요. 거절하고 새 시간으로 다시 받아 주세요.');
     }
@@ -117,8 +146,17 @@ export async function confirmLesson(db: Db, expertId: string, orderId: string): 
   });
 }
 
-/** 선생님이 예약을 거절한다(사유). 결제 전이라 환불할 것은 없다. */
-export async function rejectLesson(db: Db, expertId: string, orderId: string, reason: string): Promise<void> {
+/** 선생님이 예약을 거절한다(사유). 먼저 결제한 레슨이면 전액 환불, 결제 전이면 그냥 취소. */
+export async function rejectLesson(db: Db, expertId: string, orderId: string, reason: string, toss?: TossClient): Promise<void> {
+  const unaccepted = await db.transaction(async (tx) => {
+    await lockExpertLesson(tx, expertId, orderId);
+    return awaitingAccept(tx, orderId);
+  });
+  if (unaccepted) {
+    await expertCancelLesson(db, toss, expertId, orderId, reason);
+    await db.query('update lesson_bookings set reject_reason = $2 where order_id = $1', [orderId, reason]);
+    return;
+  }
   await db.transaction(async (tx) => {
     await lockExpertLesson(tx, expertId, orderId);
     const st = (await tx.query<{ status: string }>('select status from orders where id = $1', [orderId])).rows[0]!;
@@ -147,6 +185,8 @@ export async function completeLesson(db: Db, expertId: string, orderId: string):
  * 정책값이 없으면 수강생 취소를 받지 않는다(관리자 환불만).
  */
 export async function requireLessonFreeCancel(tx: SqlExecutor, orderId: string): Promise<void> {
+  // 선생님이 수락하기 전에는 언제든 무료 취소(시안 v14 취소 · 환불 안내)
+  if (await awaitingAccept(tx, orderId)) return;
   const hours = await getSetting<number>(tx, 'lesson_free_cancel_hours');
   if (typeof hours !== 'number') {
     throw new ApiError(409, 'lesson.cancel_closed', '확정된 레슨은 고객센터로 취소를 문의해 주세요.');
@@ -196,6 +236,24 @@ export async function expireLessonRequests(db: Db): Promise<number> {
       return true;
     });
     if (done) n++;
+  }
+  return n;
+}
+
+/** 예약 작업: 먼저 결제했는데 수락 기한(lesson_accept_hours)이 지나도록 선생님이 답하지 않은 레슨 → 전액 환불 */
+export async function refundUnacceptedLessons(db: Db, toss: TossClient | undefined): Promise<number> {
+  const due = await db.query<{ order_id: string; expert_id: string }>(
+    `select b.order_id, o.expert_id from lesson_bookings b join orders o on o.id = b.order_id
+      where o.status = 'scheduled' and b.confirmed_at is null and b.respond_by <= now() limit 100`,
+  );
+  let n = 0;
+  for (const r of due.rows) {
+    try {
+      await expertCancelLesson(db, toss, r.expert_id, r.order_id, '수락 기한 안에 선생님 답이 없어 자동 환불', 'system');
+      n++;
+    } catch (err) {
+      if (!(err instanceof ApiError)) console.error('unaccepted lesson refund failed', r.order_id, err);
+    }
   }
   return n;
 }

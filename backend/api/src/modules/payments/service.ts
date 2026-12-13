@@ -270,6 +270,16 @@ async function markOrderPaid(tx: SqlExecutor, orderId: string): Promise<boolean>
   // 레슨은 예약 확정, 코멘트 노트는 바로 제공(완료 — 이 순간 정산 확정), 크리틱은 제출 대기
   const next = order.kind === 'lesson' ? 'scheduled' : order.kind === 'note' ? 'completed' : 'waiting_submission';
   await transitionOrder(tx, orderId, next, { actor: 'system', userId: null });
+  // 먼저 결제한 레슨(선생님 수락 전): 수락 기한을 잡는다. 기한 안에 답이 없으면 예약 작업이 전액 환불
+  if (next === 'scheduled') {
+    const hours = await getSetting<number>(tx, 'lesson_accept_hours');
+    if (typeof hours === 'number' && hours > 0) {
+      await tx.query(
+        `update lesson_bookings set respond_by = now() + make_interval(secs => $2) where order_id = $1 and confirmed_at is null`,
+        [orderId, Math.round(hours * 3600)],
+      );
+    }
+  }
   // 결제 전에 영상을 낸 코멘트는 바로 접수(이때부터 선생님이 보고 수락 기한이 잡힌다)
   if (next === 'waiting_submission') {
     const has = (await tx.query('select 1 from submissions where order_id = $1 limit 1', [orderId])).rows.length > 0;

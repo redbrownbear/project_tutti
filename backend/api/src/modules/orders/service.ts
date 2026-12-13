@@ -276,8 +276,9 @@ export async function createOrder(
       discountKrw = repeatDiscountKrw(priceKrw, pct);
       snapshot.discount = { kind: 'repeat', pct, krw: discountKrw, repeatOfOrderId };
     }
-    // 레슨은 선생님 확정을 기다린 뒤 결제, 그 밖에는 바로 결제 대기
-    const firstStatus: OrderStatus = lesson ? 'awaiting_confirmation' : 'pending_payment';
+    // 레슨: 먼저 결제 → 선생님 수락(lesson_pay_first, 2026-12-12 회의). 끄면 예전처럼 선생님 확정을 기다린 뒤 결제
+    const payFirst = lesson ? (await getSetting<boolean>(tx, 'lesson_pay_first')) === true : false;
+    const firstStatus: OrderStatus = lesson && !payFirst ? 'awaiting_confirmation' : 'pending_payment';
     const row = (
       await tx.query<{ id: string }>(
         `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, discount_krw, repeat_of_order_id)
@@ -290,7 +291,8 @@ export async function createOrder(
       [row.id, buyerId, firstStatus],
     );
     if (booking && lesson) {
-      const hours = await getSetting<number>(tx, 'lesson_response_hours');
+      // 먼저 결제하는 흐름은 결제 뒤에 수락 기한(lesson_accept_hours)을 잡는다
+      const hours = payFirst ? null : await getSetting<number>(tx, 'lesson_response_hours');
       await tx.query(
         `insert into lesson_bookings (order_id, mode, starts_at, duration_min, location, buyer_note, late_ack_at, respond_by)
          values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, ${typeof hours === 'number' && hours > 0 ? `now() + make_interval(secs => ${Math.round(hours * 3600)})` : 'null'})`,

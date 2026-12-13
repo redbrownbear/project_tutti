@@ -14,6 +14,8 @@ describe('1:1 레슨', () => {
   beforeEach(async () => {
     t = fakeToss();
     w = await makeWorld({ payments: { toss: t.toss, clientKey: 'ck' }, jobsToken: JOBS });
+    // 예전 흐름(선생님 확정 → 결제)을 보는 테스트. 먼저 결제 흐름은 lesson-pay-first.test.ts
+    await w.db.query(`update app_settings set value = 'false' where key = 'lesson_pay_first'`);
     const vocal = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
     const res = await w.call('POST', '/expert-services', E, {
       categoryId: vocal,

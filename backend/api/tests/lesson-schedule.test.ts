@@ -21,6 +21,8 @@ describe('레슨 일정', () => {
   beforeEach(async () => {
     t = fakeToss();
     w = await makeWorld({ payments: { toss: t.toss, clientKey: 'ck' }, jobsToken: JOBS });
+    // 예전 흐름(선생님 확정 → 결제)을 보는 테스트. 먼저 결제 흐름은 lesson-pay-first.test.ts
+    await w.db.query(`update app_settings set value = 'false' where key = 'lesson_pay_first'`);
     expertId = w.expertId;
     const vocal = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
     const res = await w.call('POST', '/expert-services', E, {
@@ -279,6 +281,8 @@ describe('레슨 일정', () => {
 describe('QA M-5', () => {
   it('레슨 시각이 지나도록 결제 안 된 예약은 주문 작업이 취소한다', async () => {
     const w = await makeWorld({ jobsToken: 'j' });
+    // 예전 흐름(선생님 확정 → 결제)을 보는 테스트. 먼저 결제 흐름은 lesson-pay-first.test.ts
+    await w.db.query(`update app_settings set value = 'false' where key = 'lesson_pay_first'`);
     const vocal = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
     const svc = (await w.json(await w.call('POST', '/expert-services', 'w-expert', {
       categoryId: vocal, kind: 'lesson', title: 'L', mediaType: 'other', priceKrw: 60000,
@@ -296,6 +300,8 @@ describe('QA M-5', () => {
 describe('QA H-7', () => {
   it('환불 정책 화면용 정책값을 로그인 없이 준다', async () => {
     const w = await makeWorld();
+    // 예전 흐름(선생님 확정 → 결제)을 보는 테스트. 먼저 결제 흐름은 lesson-pay-first.test.ts
+    await w.db.query(`update app_settings set value = 'false' where key = 'lesson_pay_first'`);
     const r = await w.call('GET', '/policies/refund');
     expect(r.status).toBe(200);
     expect(await w.json(r)).toMatchObject({ lessonFreeCancelHours: 72 });

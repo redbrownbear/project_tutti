@@ -6,7 +6,7 @@ import type { OrderStatus } from '../orders/orderStates.js';
 type Msg = { to: 'buyer' | 'expert'; title: string };
 
 /** 상태 → 누구에게 무슨 알림. from이 필요한 경우만 함수로. */
-function messagesFor(from: OrderStatus, to: OrderStatus, kind: string): Msg[] {
+function messagesFor(from: OrderStatus, to: OrderStatus, kind: string, pendingAccept = false): Msg[] {
   const lesson = kind === 'lesson';
   switch (to) {
     case 'paid':
@@ -14,10 +14,16 @@ function messagesFor(from: OrderStatus, to: OrderStatus, kind: string): Msg[] {
     case 'pending_payment':
       return from === 'awaiting_confirmation' ? [{ to: 'buyer', title: '선생님이 레슨 예약을 수락했어요. 결제해 주세요' }] : [];
     case 'scheduled':
-      return [
-        { to: 'buyer', title: '레슨이 확정됐어요' },
-        { to: 'expert', title: '레슨 결제가 완료돼 예약이 확정됐어요' },
-      ];
+      // 먼저 결제한 레슨(예약 요청에서 바로 결제)은 선생님 수락을 기다린다
+      return from === 'paid' && kind === 'lesson' && pendingAccept
+        ? [
+            { to: 'buyer', title: '결제가 완료됐어요. 선생님의 수락을 기다리고 있어요' },
+            { to: 'expert', title: '새 레슨 요청이 왔어요. 확정하거나 다른 시간을 제안해 주세요' },
+          ]
+        : [
+            { to: 'buyer', title: '레슨이 확정됐어요' },
+            { to: 'expert', title: '레슨 결제가 완료돼 예약이 확정됐어요' },
+          ];
     case 'submitted':
       return [{ to: 'expert', title: from === 'revision_requested' ? '수강생이 보완한 자료를 다시 보냈어요' : '새 코멘트 요청이 접수됐어요' }];
     case 'revision_requested':
@@ -44,13 +50,15 @@ function messagesFor(from: OrderStatus, to: OrderStatus, kind: string): Msg[] {
 
 export async function notifyOrderTransition(tx: SqlExecutor, orderId: string, from: OrderStatus, to: OrderStatus) {
   const o = (
-    await tx.query<{ buyer_id: string; expert_id: string; title: string | null; kind: string | null }>(
-      `select buyer_id, expert_id, service_snapshot->>'title' as title, service_snapshot->>'kind' as kind from orders where id = $1`,
+    await tx.query<{ buyer_id: string; expert_id: string; title: string | null; kind: string | null; pending_accept: boolean }>(
+      `select buyer_id, expert_id, service_snapshot->>'title' as title, service_snapshot->>'kind' as kind,
+              exists (select 1 from lesson_bookings b where b.order_id = orders.id and b.confirmed_at is null) as pending_accept
+         from orders where id = $1`,
       [orderId],
     )
   ).rows[0];
   if (!o) return;
-  for (const m of messagesFor(from, to, o.kind ?? 'crit')) {
+  for (const m of messagesFor(from, to, o.kind ?? 'crit', o.pending_accept)) {
     await tx.query(`insert into notifications (user_id, kind, title, body, link) values ($1, 'order', $2, $3, $4)`, [
       m.to === 'buyer' ? o.buyer_id : o.expert_id,
       m.title,

@@ -190,7 +190,7 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   app.post('/orders/:id/lesson/reject', async (c) => {
     const id = idParam(c, '주문이 없어요.');
     const { reason } = await readBody(c, reasonBody);
-    await rejectLesson(deps.db, c.get('user').id, id, reason);
+    await rejectLesson(deps.db, c.get('user').id, id, reason, deps.payments?.toss);
     return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
   });
 

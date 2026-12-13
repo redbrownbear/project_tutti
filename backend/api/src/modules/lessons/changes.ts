@@ -62,6 +62,8 @@ export async function listChangeRequests(db: SqlExecutor, orderId: string): Prom
 }
 
 type LessonCtx = {
+  order_id: string;
+  confirmed_at: string | null;
   buyer_id: string;
   expert_id: string;
   status: OrderStatus;
@@ -74,7 +76,8 @@ async function lockLesson(tx: SqlExecutor, orderId: string): Promise<LessonCtx |
   return (
     (
       await tx.query<LessonCtx>(
-        `select o.buyer_id, o.expert_id, o.status, b.starts_at::text, b.duration_min, o.service_snapshot->>'title' as title
+        `select o.id as order_id, b.confirmed_at::text, o.buyer_id, o.expert_id, o.status, b.starts_at::text, b.duration_min,
+                o.service_snapshot->>'title' as title
            from orders o join lesson_bookings b on b.order_id = o.id where o.id = $1 for update of o`,
         [orderId],
       )
@@ -93,6 +96,8 @@ function whenText(iso: string): string {
 /** 선생님이 확정된 레슨의 시간 변경을 제안할 수 있는 기한(정책값 lesson_change_min_days_before, 없으면 제한 없음) */
 async function assertExpertChangeWindow(tx: SqlExecutor, l: LessonCtx) {
   if (l.status !== 'scheduled') return;
+  // 먼저 결제하고 수락을 기다리는 예약은 기한 없이 다른 시간을 제안할 수 있다
+  if (!l.confirmed_at) return;
   const days = await getSetting<number>(tx, 'lesson_change_min_days_before');
   if (typeof days !== 'number' || days <= 0) return;
   if (Date.parse(l.starts_at) - Date.now() < days * 86_400_000) {
@@ -230,6 +235,10 @@ export async function respondLessonChange(
       `update lesson_change_requests set status = 'accepted', responded_at = now(), proposed_starts_at = $2 where id = $1`,
       [req.id, newStart],
     );
+    // 먼저 결제한 레슨: 시간이 합의되면 그 시간으로 확정(시안 "이 시간으로 확정")
+    if (l.status === 'scheduled') {
+      await tx.query('update lesson_bookings set confirmed_at = coalesce(confirmed_at, now()), respond_by = null where order_id = $1', [orderId]);
+    }
     if (l.status === 'awaiting_confirmation' && role === 'buyer') {
       await transitionOrder(tx, orderId, 'pending_payment', { actor: 'expert', userId: l.expert_id, reason: '시간 변경 합의' });
       await tx.query('update lesson_bookings set confirmed_at = now() where order_id = $1', [orderId]);
