@@ -36,19 +36,16 @@ type PaymentRow = {
   amount_krw: string | number;
   canceled_krw: string | number;
   status: PaymentStatus;
+  provider: string;
 };
 
-const PAYMENT_COLS = 'id, order_id, provider_order_id, payment_key, amount_krw, canceled_krw, status';
+const PAYMENT_COLS = 'id, order_id, provider, provider_order_id, payment_key, amount_krw, canceled_krw, status';
 
 /** 토스 주문번호: 영문 · 숫자 · -_ 6~64자 */
 function newProviderOrderId(): string {
   return `ln_${randomBytes(15).toString('base64url')}`;
 }
 
-/**
- * 결제를 준비한다. 금액은 주문에 서버가 정해 둔 값만 쓴다. 결제 전 주문에 이미 준비된 결제가 있으면 그대로 돌려준다
- * (결제창을 다시 열어도 주문번호가 늘지 않게).
- */
 /** 레슨 주문이면 시작 시각 전에만 결제를 받는다 */
 async function assertLessonNotStarted(db: SqlExecutor, orderId: string): Promise<void> {
   const started = (
@@ -57,6 +54,36 @@ async function assertLessonNotStarted(db: SqlExecutor, orderId: string): Promise
   if (started) throw new ApiError(409, 'lesson.already_started', '레슨 시작 시각이 지나 결제할 수 없어요. 주문을 취소하고 새 시간으로 다시 예약해 주세요.');
 }
 
+/**
+ * 결제(실제 · 테스트) 전에 주문을 잠그고 결제할 수 있는지 본다:
+ * 본인 주문 · 결제 전 · 레슨이면 시작 전 · 길이 가격 코멘트면 영상 먼저 · 금액 있음.
+ */
+async function lockPayableOrder(tx: SqlExecutor, buyerId: string, orderId: string): Promise<{ amount: number; title: string | null }> {
+  const order = (
+    await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; title: string | null; kind: string; has_sub: boolean; per_min: number | null }>(
+      `select buyer_id, status, amount_krw, service_snapshot->>'title' as title, coalesce(service_snapshot->>'kind', 'crit') as kind,
+              (service_snapshot->>'perMinuteKrw')::int as per_min,
+              exists (select 1 from submissions s where s.order_id = orders.id) as has_sub
+         from orders where id = $1 for update`,
+      [orderId],
+    )
+  ).rows[0];
+  if (!order || order.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+  if (order.status !== 'pending_payment') throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
+  await assertLessonNotStarted(tx, orderId);
+  // 길이 가격이 켜져 있으면 코멘트는 영상을 먼저 내야 금액이 정해진다
+  if (order.kind === 'crit' && !order.has_sub && (await critPricing(tx, order.per_min))) {
+    throw new ApiError(409, 'payment.submission_required', '영상을 먼저 올려 주세요. 영상 길이로 금액이 정해져요.');
+  }
+  const amount = Number(order.amount_krw);
+  if (amount <= 0) throw new ApiError(409, 'payment.zero_amount', '결제 금액이 없는 주문이에요.');
+  return { amount, title: order.title };
+}
+
+/**
+ * 결제를 준비한다. 금액은 주문에 서버가 정해 둔 값만 쓴다. 결제 전 주문에 이미 준비된 결제가 있으면 그대로 돌려준다
+ * (결제창을 다시 열어도 주문번호가 늘지 않게).
+ */
 export async function preparePayment(
   db: Db,
   deps: PaymentDeps,
@@ -64,27 +91,7 @@ export async function preparePayment(
   orderId: string,
 ): Promise<PreparedPayment> {
   return db.transaction(async (tx) => {
-    const order = (
-      await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; title: string; kind: string; has_sub: boolean; per_min: number | null }>(
-        `select buyer_id, status, amount_krw, service_snapshot->>'title' as title, coalesce(service_snapshot->>'kind', 'crit') as kind,
-                (service_snapshot->>'perMinuteKrw')::int as per_min,
-                exists (select 1 from submissions s where s.order_id = orders.id) as has_sub
-           from orders where id = $1 for update`,
-        [orderId],
-      )
-    ).rows[0];
-    if (!order || order.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
-    if (order.status !== 'pending_payment') {
-      throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
-    }
-    await assertLessonNotStarted(tx, orderId);
-    // 길이 가격이 켜져 있으면 코멘트는 영상을 먼저 내야 금액이 정해진다
-    if (order.kind === 'crit' && !order.has_sub && (await critPricing(tx, order.per_min))) {
-      throw new ApiError(409, 'payment.submission_required', '영상을 먼저 올려 주세요. 영상 길이로 금액이 정해져요.');
-    }
-    const amount = Number(order.amount_krw);
-    if (amount <= 0) throw new ApiError(409, 'payment.zero_amount', '결제 금액이 없는 주문이에요.');
-
+    const { amount, title } = await lockPayableOrder(tx, buyerId, orderId);
     let pay = (
       await tx.query<PaymentRow>(
         `select ${PAYMENT_COLS} from payments where order_id = $1 and status = 'ready' order by created_at desc limit 1`,
@@ -104,7 +111,7 @@ export async function preparePayment(
       paymentId: pay.id,
       providerOrderId: pay.provider_order_id,
       amountKrw: amount,
-      orderName: (order.title ?? '레슨링크 주문').slice(0, 100),
+      orderName: (title ?? '레슨링크 주문').slice(0, 100),
       customerKey: buyerId,
       clientKey: deps.clientKey,
     };
@@ -118,33 +125,19 @@ export async function paymentTestMode(db: SqlExecutor): Promise<boolean> {
 
 /**
  * 테스트 결제: 토스 결제창 없이 주문을 결제 완료로 옮긴다(정책 payment_test_mode가 켜져 있을 때만).
- * 확인은 실제 결제 준비와 같다(본인 주문 · 결제 전 · 레슨 시작 전 · 길이 가격이면 영상 먼저).
- * provider 'test'로 남기며, 이 주문은 정산(선생님 지급)을 만들지 않는다.
+ * 확인은 실제 결제 준비와 같다(lockPayableOrder). provider 'test'로 남기며, 정산은 만들되
+ * settlements.is_test로 표시해 토스 지급 · 추천 보상 · 지급 합계에서 뺀다.
  */
 export async function testPay(db: Db, buyerId: string, orderId: string): Promise<{ orderId: string; status: PaymentStatus }> {
   return db.transaction(async (tx) => {
     if (!(await paymentTestMode(tx))) throw new ApiError(403, 'payment.test_mode_off', '테스트 결제가 꺼져 있어요.');
-    const order = (
-      await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; kind: string; has_sub: boolean; per_min: number | null }>(
-        `select buyer_id, status, amount_krw, coalesce(service_snapshot->>'kind', 'crit') as kind,
-                (service_snapshot->>'perMinuteKrw')::int as per_min,
-                exists (select 1 from submissions s where s.order_id = orders.id) as has_sub
-           from orders where id = $1 for update`,
-        [orderId],
-      )
-    ).rows[0];
-    if (!order || order.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
-    if (order.status !== 'pending_payment') throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
-    await assertLessonNotStarted(tx, orderId);
-    if (order.kind === 'crit' && !order.has_sub && (await critPricing(tx, order.per_min))) {
-      throw new ApiError(409, 'payment.submission_required', '영상을 먼저 올려 주세요. 영상 길이로 금액이 정해져요.');
-    }
+    const { amount } = await lockPayableOrder(tx, buyerId, orderId);
     // 열어 둔 토스 결제는 쓰지 않는다
     await tx.query(`update payments set status = 'failed' where order_id = $1 and status = 'ready'`, [orderId]);
     await tx.query(
       `insert into payments (order_id, provider, provider_order_id, payment_key, amount_krw, status, approved_at, raw)
        values ($1, 'test', $2, $3, $4, 'done', now(), '{"test":true}')`,
-      [orderId, newProviderOrderId(), `test_${randomBytes(12).toString('base64url')}`, Number(order.amount_krw)],
+      [orderId, newProviderOrderId(), `test_${randomBytes(12).toString('base64url')}`, amount],
     );
     if (!(await markOrderPaid(tx, orderId))) throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
     return { orderId, status: 'done' as const };
@@ -386,8 +379,7 @@ export async function processRefund(
       [orderId],
     )
   ).rows[0];
-  const isTest = pay ? (await db.query<{ provider: string }>('select provider from payments where id = $1', [pay.id])).rows[0]?.provider === 'test' : false;
-  if (pay && isTest) {
+  if (pay?.provider === 'test') {
     // 테스트 결제는 결제사가 없으니 바로 취소로 둔다
     await db.query(`update payments set status = 'canceled', canceled_krw = amount_krw where id = $1`, [pay.id]);
   } else if (pay && Number(pay.canceled_krw) < Number(pay.amount_krw)) {
