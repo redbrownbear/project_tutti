@@ -519,3 +519,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .pill { display: inline-block; border: 1px solid var(--line2); border-radius: 999px; padding: 1px 8px; font-size: 11.5px; color: var(--mute, #777); vertical-align: middle; }
 /* 내 공개 프로필: 신청 · 찜 · 신고 버튼 숨김(QA L-14) */
 .own-profile [data-crit], .own-profile [data-book], .own-profile [data-guide-book], .own-profile #fav, .own-profile #rep { display: none !important; }
+
+/* 앱 v14: 홈 필터 시트 · 목록 카드 학교/출강/수상 줄 */
+.fsheet { border: 1px solid var(--line2); background: #fff; padding: 16px; margin-top: 4px; }
+.fsheet h4 { margin: 12px 0 6px; font-size: 14px; }
+.fgrp { border: 0; padding: 0; margin: 0 0 10px; }
+.fgrp legend { font-size: 13px; color: var(--mute, #666); margin-bottom: 6px; }
+label.chip { cursor: pointer; }
+.crow2 { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; font-size: 12.5px; }
+.crow2 .k { color: var(--mute, #777); min-width: 30px; }
