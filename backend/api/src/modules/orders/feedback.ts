@@ -3,8 +3,13 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
 
-/** 주문 한 건에 대한 선생님의 평점 · 한줄평(선택). 쪽별 필기 이미지는 공통 코멘트에 있다. */
-export type OrderFeedback = { rating: number | null; headline: string | null; updatedAt: string };
+/** 항목별 점수(앱 v14 점수 받기): 정확성 · 음정 / 리듬 · 템포 / 음색 · 터치 / 페달 · 소리 조절 / 해석 · 프레이징, 각 0~100 */
+export const SCORE_ITEMS = ['accuracy', 'rhythm', 'tone', 'pedal', 'interpretation'] as const;
+export type ScoreItem = (typeof SCORE_ITEMS)[number];
+export type Scores = Partial<Record<ScoreItem, number>>;
+
+/** 주문 한 건에 대한 선생님의 평점 · 한줄평 · 항목 점수(선택). 쪽별 필기 이미지는 공통 코멘트에 있다. */
+export type OrderFeedback = { rating: number | null; headline: string | null; scores: Scores | null; updatedAt: string };
 
 type RatingRule = { max: number; step: number };
 
@@ -13,7 +18,7 @@ export async function saveOrderFeedback(
   db: Db,
   expertId: string,
   orderId: string,
-  input: { rating?: number | null | undefined; headline?: string | null | undefined },
+  input: { rating?: number | null | undefined; headline?: string | null | undefined; scores?: Scores | null | undefined },
 ): Promise<OrderFeedback> {
   await db.transaction(async (tx) => {
     const o = (
@@ -30,13 +35,14 @@ export async function saveOrderFeedback(
       throw new ApiError(409, 'comment.not_in_review', '작성 중일 때만 평점 · 한줄평을 쓸 수 있어요.');
     }
     const cur = (
-      await tx.query<{ rating: string | null; headline: string | null }>(
-        'select rating::text, headline from order_feedbacks where order_id = $1',
+      await tx.query<{ rating: string | null; headline: string | null; scores: Scores | null }>(
+        'select rating::text, headline, scores from order_feedbacks where order_id = $1',
         [orderId],
       )
     ).rows[0];
     const rating = input.rating === undefined ? (cur?.rating == null ? null : Number(cur.rating)) : input.rating;
     const headline = input.headline === undefined ? (cur?.headline ?? null) : input.headline?.trim() || null;
+    const scores = input.scores === undefined ? (cur?.scores ?? null) : input.scores && Object.keys(input.scores).length ? input.scores : null;
 
     if (rating !== null) {
       const rule = await getSetting<RatingRule>(tx, 'feedback_rating');
@@ -52,9 +58,9 @@ export async function saveOrderFeedback(
       if ([...headline].length > max) throw new ApiError(400, 'validation', `한줄평은 ${max}자까지예요.`);
     }
     await tx.query(
-      `insert into order_feedbacks (order_id, author_id, rating, headline) values ($1, $2, $3, $4)
-       on conflict (order_id) do update set rating = excluded.rating, headline = excluded.headline`,
-      [orderId, expertId, rating, headline],
+      `insert into order_feedbacks (order_id, author_id, rating, headline, scores) values ($1, $2, $3, $4, $5)
+       on conflict (order_id) do update set rating = excluded.rating, headline = excluded.headline, scores = excluded.scores`,
+      [orderId, expertId, rating, headline, scores === null ? null : JSON.stringify(scores)],
     );
   });
   return (await readFeedback(db, orderId))!;
@@ -62,10 +68,12 @@ export async function saveOrderFeedback(
 
 export async function readFeedback(db: SqlExecutor, orderId: string): Promise<OrderFeedback | null> {
   const row = (
-    await db.query<{ rating: string | null; headline: string | null; updated_at: string }>(
-      'select rating::text, headline, updated_at::text from order_feedbacks where order_id = $1',
+    await db.query<{ rating: string | null; headline: string | null; scores: Scores | null; updated_at: string }>(
+      'select rating::text, headline, scores, updated_at::text from order_feedbacks where order_id = $1',
       [orderId],
     )
   ).rows[0];
-  return row ? { rating: row.rating === null ? null : Number(row.rating), headline: row.headline, updatedAt: row.updated_at } : null;
+  return row
+    ? { rating: row.rating === null ? null : Number(row.rating), headline: row.headline, scores: row.scores, updatedAt: row.updated_at }
+    : null;
 }

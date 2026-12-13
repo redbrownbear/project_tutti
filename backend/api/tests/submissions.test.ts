@@ -175,3 +175,23 @@ describe('score attachment (악보)', () => {
     expect(await orderStatus(other)).toBe('waiting_submission');
   });
 });
+
+describe('앱 v14 신청 5단계 항목', () => {
+  it('익명은 얼굴 가림 확인이 있어야 하고, 곡 정보 · 목적 · 점수 받기를 함께 저장한다', async () => {
+    const orderId = await w.orderReady('v14-buyer');
+    const mediaId = await w.upload('v14-buyer');
+    const base = { mediaId, composer: '쇼팽', pieceTitle: '발라드 1번', movement: '코다', purpose: 'competition' };
+    const no = await w.call('POST', `/orders/${orderId}/submissions`, 'v14-buyer', { ...base, anonymous: true });
+    expect((await w.json(no)).error.code).toBe('submission.face_confirm_required');
+    expect((await w.call('POST', `/orders/${orderId}/submissions`, 'v14-buyer', { ...base, purpose: 'fun' })).status).toBe(400);
+    const res = await w.call('POST', `/orders/${orderId}/submissions`, 'v14-buyer', { ...base, anonymous: true, faceConfirmed: true, wantScores: false });
+    expect(res.status).toBe(201);
+    const { submission } = await w.json(res);
+    expect(submission).toMatchObject({
+      anonymous: true,
+      wantScores: false,
+      piece: { composer: '쇼팽', title: '발라드 1번', movement: '코다', purpose: 'competition' },
+    });
+    expect(submission.faceConfirmedAt).not.toBeNull();
+  });
+});

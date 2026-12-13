@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
-import { createSubmission, getSubmissionFor, listSubmissionsFor } from './service.js';
+import { createSubmission, getSubmissionFor, listSubmissionsFor, SUBMISSION_PURPOSES } from './service.js';
 
 const createBody = z
   .object({
@@ -13,6 +13,14 @@ const createBody = z
     youtubeDurationSec: z.number().int().min(1).max(24 * 3600).optional(),
     scoreMediaId: z.string().regex(UUID).optional(),
     note: z.string().trim().max(1000).optional(),
+    // 앱 v14 신청 5단계
+    anonymous: z.boolean().optional(),
+    faceConfirmed: z.boolean().optional(),
+    composer: z.string().trim().max(60).optional(),
+    pieceTitle: z.string().trim().min(1).max(100).optional(),
+    movement: z.string().trim().max(60).optional(),
+    purpose: z.enum(SUBMISSION_PURPOSES).optional(),
+    wantScores: z.boolean().optional(),
   })
   .strict();
 

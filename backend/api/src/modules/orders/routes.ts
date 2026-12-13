@@ -4,7 +4,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import { requireUser } from '../auth/middleware.js';
-import { saveOrderFeedback } from './feedback.js';
+import { saveOrderFeedback, SCORE_ITEMS } from './feedback.js';
 import { createFixRequest, escalateFixRequest, FIX_REASONS, replyFixRequest, resendFixRequest } from './fixRequests.js';
 import { completeLesson, confirmLesson, rejectLesson } from './lessons.js';
 import { joinLessonRoom } from '../video/service.js';
@@ -55,6 +55,7 @@ const feedbackBody = z
   .object({
     rating: z.number().min(0).max(100).nullable().optional(),
     headline: z.string().max(500).nullable().optional(),
+    scores: z.partialRecord(z.enum(SCORE_ITEMS), z.number().int().min(0).max(100)).nullable().optional(),
   })
   .strict();
 const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();

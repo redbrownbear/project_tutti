@@ -91,6 +91,14 @@ describe('필기 피드백', () => {
     // 한쪽만 고치면 나머지는 그대로
     expect((await w.json(await put({ rating: 9 }))).feedback).toMatchObject({ rating: 9, headline: '프레이징이 좋아졌어요' });
     expect((await w.json(await put({ headline: null }))).feedback).toMatchObject({ rating: 9, headline: null });
+    // 항목 점수(앱 v14): 0~100 정수, 모르는 항목은 거부, 다른 값은 그대로
+    expect((await put({ scores: { accuracy: 101 } })).status).toBe(400);
+    expect((await put({ scores: { luck: 50 } })).status).toBe(400);
+    expect((await w.json(await put({ scores: { accuracy: 88, interpretation: 92 } }))).feedback).toMatchObject({
+      rating: 9,
+      scores: { accuracy: 88, interpretation: 92 },
+    });
+    expect((await w.json(await put({ rating: 9 }))).feedback.scores).toEqual({ accuracy: 88, interpretation: 92 });
 
     expect((await w.json(await w.call('GET', `/orders/${orderId}`, B))).order.feedback).toBeNull();
     expect((await w.json(await w.call('GET', `/orders/${orderId}`, E))).order.feedback).toMatchObject({ rating: 9 });

@@ -23,12 +23,21 @@ export type SubmissionMedia = {
   expired: boolean;
 };
 
+/** 신청 목적: 음대 입시 · 예중/예고 입시 · 콩쿠르 · 연주회/오디션 · 취미 · 기타 */
+export const SUBMISSION_PURPOSES = ['univ_exam', 'arts_school_exam', 'competition', 'recital', 'hobby', 'other'] as const;
+export type SubmissionPurpose = (typeof SUBMISSION_PURPOSES)[number];
+
 export type Submission = {
   id: string;
   orderId: string;
   seq: number;
   note: string | null;
   createdAt: string;
+  /** 익명 신청: 선생님 화면에 이름 · 사진을 보이지 않는다 */
+  anonymous: boolean;
+  faceConfirmedAt: string | null;
+  piece: { composer: string | null; title: string | null; movement: string | null; purpose: SubmissionPurpose | null };
+  wantScores: boolean;
   /**
    * 연주(영상 · 녹음) — 주문한 서비스의 형식. 유튜브 링크로 낸 것이면 id가 null이고 youtube가 채워진다
    * (화면이 형식 · 길이를 그대로 쓰도록 fileType 'video'로 둔다).
@@ -47,6 +56,13 @@ type SubmissionRow = {
   seq: number;
   note: string | null;
   created_at: string;
+  anonymous: boolean;
+  face_confirmed_at: string | null;
+  composer: string | null;
+  piece_title: string | null;
+  movement: string | null;
+  purpose: SubmissionPurpose | null;
+  want_scores: boolean;
   media_id: string | null;
   youtube_id: string | null;
   file_type: FileType | null;
@@ -66,6 +82,7 @@ type SubmissionRow = {
 
 const SELECT = `
   select s.id, s.order_id, s.seq, s.note, s.created_at::text, s.youtube_id,
+         s.anonymous, s.face_confirmed_at::text, s.composer, s.piece_title, s.movement, s.purpose, s.want_scores,
          m.id as media_id, m.file_type, m.mime_type, m.file_size::text, m.duration_ms, m.width, m.height,
          m.status as media_status, m.expires_at::text,
          (m.id is not null and (m.status <> 'uploaded' or (m.expires_at is not null and m.expires_at <= now()))) as expired,
@@ -87,6 +104,10 @@ function toSubmission(r: SubmissionRow, userId: string): Submission {
     orderId: r.order_id,
     seq: r.seq,
     note: r.note,
+    anonymous: r.anonymous,
+    faceConfirmedAt: r.face_confirmed_at,
+    piece: { composer: r.composer, title: r.piece_title, movement: r.movement, purpose: r.purpose },
+    wantScores: r.want_scores,
     createdAt: r.created_at,
     media: {
       id: r.media_id,
@@ -145,8 +166,19 @@ export async function createSubmission(
     youtubeDurationSec?: number | undefined;
     scoreMediaId?: string | undefined;
     note?: string | undefined;
+    anonymous?: boolean | undefined;
+    faceConfirmed?: boolean | undefined;
+    composer?: string | undefined;
+    pieceTitle?: string | undefined;
+    movement?: string | undefined;
+    purpose?: SubmissionPurpose | undefined;
+    wantScores?: boolean | undefined;
   },
 ): Promise<Submission> {
+  // 익명이면 얼굴이 가려졌는지(유튜브는 얼굴이 나오지 않는지) 확인을 받아야 한다(앱 v14)
+  if (input.anonymous && input.faceConfirmed !== true) {
+    throw new ApiError(400, 'submission.face_confirm_required', '익명으로 보내려면 얼굴이 가려졌는지 확인해 주세요.');
+  }
   if ((input.mediaId === undefined) === (input.youtubeUrl === undefined)) {
     throw new ApiError(400, 'submission.source_required', '파일이나 유튜브 링크 중 하나를 내 주세요.');
   }
@@ -217,9 +249,25 @@ export async function createSubmission(
     ).rows[0]!.next;
     const inserted = (
       await tx.query<{ id: string }>(
-        `insert into submissions (order_id, submitter_id, media_file_id, youtube_id, score_file_id, seq, note)
-         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-        [orderId, buyerId, input.mediaId ?? null, youtubeId, input.scoreMediaId ?? null, seq, input.note ?? null],
+        `insert into submissions (order_id, submitter_id, media_file_id, youtube_id, score_file_id, seq, note,
+                                  anonymous, face_confirmed_at, composer, piece_title, movement, purpose, want_scores)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, case when $9 then now() end, $10, $11, $12, $13, $14) returning id`,
+        [
+          orderId,
+          buyerId,
+          input.mediaId ?? null,
+          youtubeId,
+          input.scoreMediaId ?? null,
+          seq,
+          input.note ?? null,
+          input.anonymous === true,
+          input.faceConfirmed === true,
+          input.composer || null,
+          input.pieceTitle ?? null,
+          input.movement || null,
+          input.purpose ?? null,
+          input.wantScores ?? true,
+        ],
       )
     ).rows[0]!;
     if (beforePay) return inserted.id;
