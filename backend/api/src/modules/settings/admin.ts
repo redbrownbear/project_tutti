@@ -34,6 +34,7 @@ export const POLICY_KEYS = {
   lesson_response_hours: { label: '레슨 답변 기한(시간)', schema: pos },
   lesson_pay_first: { label: '레슨 먼저 결제 → 선생님 확정(끄면 선생님 확정 뒤 결제)', schema: z.boolean() },
   lesson_accept_hours: { label: '먼저 결제한 레슨 선생님 수락 기한(시간, 지나면 자동 환불)', schema: pos },
+  lesson_unpaid_hold_minutes: { label: '레슨 결제 대기 칸 잡아 두기(분, 지나도록 결제 안 하면 예약 취소)', schema: posInt },
   market_hot_count: { label: '악보마켓 HOT 배지 순위(상위 몇 개)', schema: posInt },
   market_new_days: { label: '악보마켓 NEW 표시(판매 시작 며칠 안)', schema: posInt },
   lesson_free_cancel_hours: { label: '레슨 무료 취소(시작 몇 시간 전까지)', schema: pos },

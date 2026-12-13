@@ -114,4 +114,17 @@ describe('1:1 레슨 — 먼저 결제 → 선생님 수락(0058)', () => {
     expect(nr.rows).toEqual([{ stage: 'accept' }]);
     expect((await w.db.query(`select 1 from settlements where order_id = $1`, [id])).rows).toHaveLength(0);
   });
+  it('결제창을 닫고 떠난 예약은 잡아 두는 시간(lesson_unpaid_hold_minutes)이 지나면 취소돼 칸이 풀린다', async () => {
+    const startsAt = inHours(96);
+    const res = await w.call('POST', '/orders', B, { serviceId: lessonService, lesson: { mode: 'online', startsAt, lateAck: true } });
+    const id = (await w.json(res)).order.id as string;
+    const job = async () => w.json(await w.call('POST', '/jobs/orders', undefined, undefined, { 'x-jobs-token': JOBS }));
+    expect(await job()).toMatchObject({ lessonRequestsExpired: 0 });
+    await w.db.query(`update orders set created_at = now() - interval '31 minutes' where id = $1`, [id]);
+    expect(await job()).toMatchObject({ lessonRequestsExpired: 1 });
+    expect((await order(id)).status).toBe('cancelled');
+    // 같은 시간에 다시 예약할 수 있다
+    const again = await w.call('POST', '/orders', 'ls-buyer2', { serviceId: lessonService, lesson: { mode: 'online', startsAt, lateAck: true } });
+    expect(again.status).toBe(201);
+  });
 });
