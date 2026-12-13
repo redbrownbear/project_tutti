@@ -122,14 +122,14 @@ class OrderListState extends State<OrderList> {
   }
 }
 
-/// 수강생 탭 '내 코멘트' — 코멘트와 레슨을 함께.
+/// 수강생 탭 '내 수업'(앱 v14) — 전체 · 코멘트 · 온라인 · 대면(노트 구매는 마이 › 결제 내역)
 class MyOrdersScreen extends StatelessWidget {
   const MyOrdersScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('내 코멘트와 레슨'), centerTitle: false),
+      appBar: AppBar(title: const Text('내 수업'), centerTitle: false),
       body: ListenableBuilder(
         listenable: auth,
         builder: (context, _) => !auth.loggedIn
@@ -142,12 +142,15 @@ class MyOrdersScreen extends StatelessWidget {
                 role: 'buyer',
                 empty: '여기에는 아직 신청이 없어요',
                 tabs: [
-                  ('전체', (_) => true),
-                  ('진행 중', (o) => activeStatuses.contains(o['status'])),
-                  ('도착 · 완료', (o) => doneStatuses.contains(o['status'])),
+                  ('전체', (o) => _kindOf(o) != 'note'),
+                  ('코멘트', (o) => _kindOf(o) == 'crit'),
+                  ('온라인', (o) => _kindOf(o) == 'lesson' && (o['lesson'] as Map?)?['mode'] == 'online'),
+                  ('대면', (o) => _kindOf(o) == 'lesson' && (o['lesson'] as Map?)?['mode'] == 'offline'),
                 ],
               ),
       ),
     );
   }
 }
+
+String _kindOf(Map o) => '${(o['service'] as Map?)?['kind'] ?? 'crit'}';

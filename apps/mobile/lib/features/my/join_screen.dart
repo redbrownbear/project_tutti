@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../pro/profile_v14_screen.dart';
+
 import '../../app/theme.dart';
 import '../../core/api/api.dart';
 import '../../core/auth/auth_state.dart';
@@ -103,15 +105,15 @@ class _JoinScreenState extends State<JoinScreen> {
               const SectionHeader('1. 기본 정보'),
               TextField(controller: _name, enabled: editable, maxLength: 30, decoration: const InputDecoration(labelText: '활동 이름')),
               const SizedBox(height: 6),
-              TextField(controller: _headline, enabled: editable, maxLength: 100, decoration: const InputDecoration(labelText: '직함', hintText: '예: 피아니스트 · 음대 출강')),
+              TextField(controller: _headline, enabled: editable, maxLength: 40, decoration: const InputDecoration(labelText: '한 줄 소개', hintText: '예: 피아니스트 · 음대 출강')),
               const SizedBox(height: 6),
               TextField(
                 controller: _bio,
                 enabled: editable,
-                maxLength: 2000,
+                maxLength: 800,
                 minLines: 3,
                 maxLines: 6,
-                decoration: const InputDecoration(labelText: '선생님 한마디', hintText: '수강생에게 어떤 점을 봐 드리는지 적어 주세요', alignLabelWithHint: true),
+                decoration: const InputDecoration(labelText: '자기소개', hintText: '수강생에게 어떤 점을 봐 드리는지 적어 주세요', alignLabelWithHint: true),
               ),
               const SectionHeader('2. 가르치는 분야 (10개까지)'),
               if (genres.isEmpty) const Note('아직 열린 분야가 없어요.', top: 0),
@@ -133,7 +135,16 @@ class _JoinScreenState extends State<JoinScreen> {
                     }),
                 ]),
               ],
-              const SectionHeader('3. 경력 · 인증 서류 · 소개 영상'),
+              // 앱 v14 선생님 가입: 레슨 대상 · 학력 · 경력 · 수상 · 소개는 '선생님 정보' 화면에서 쓴다(웹 가입 7단계와 같은 값)
+              const SectionHeader('3. 레슨 대상 · 학력 · 경력 · 소개'),
+              if (p == null)
+                const Note('먼저 저장하면 레슨 대상 · 학력 · 경력 · 수상 · 소개를 쓸 수 있어요.', top: 0)
+              else
+                OutlinedButton(
+                  onPressed: editable ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileV14Screen())) : null,
+                  child: const Text('선생님 정보 쓰기'),
+                ),
+              const SectionHeader('4. 증빙 서류 · 소개 영상'),
               if (p == null)
                 const Note('먼저 저장하면 학교 · 서류 · 영상을 올릴 수 있어요.', top: 0)
               else
@@ -169,7 +180,7 @@ class _JoinScreenState extends State<JoinScreen> {
                   toast(context, '심사를 신청했어요');
                   setState(() => _key++);
                 }),
-                const Note('직함과 분야가 있어야 신청돼요. 가격은 승인 뒤 선생님 모드 → 내 정보에서 정해요.'),
+                const Note('한 줄 소개 · 분야 · 레슨 대상이 있어야 신청돼요. 가격은 승인 뒤 선생님 모드 → 내 정보에서 정해요.'),
               ] else if (st == 'approved')
                 FilledButton(
                   onPressed: () {
