@@ -34,7 +34,10 @@ export async function maybeOnboard() {
 }
 
 export async function onboardingDialog(me) {
-  const cats = ((await api.categories().catch(() => ({ categories: [] }))).categories ?? []).filter((c) => c.parentId);
+  const all = (await api.categories().catch(() => ({ categories: [] }))).categories ?? [];
+  // 악기는 음악 분야의 하위 분야만(체육 · 아나운서 등은 빼고)
+  const music = all.find((c) => !c.parentId && c.slug === "music");
+  const cats = all.filter((c) => c.parentId && (!music || c.parentId === music.id));
   const st = {
     genre: me?.student?.genre ?? "classical",
     inst: new Set(me?.student?.categoryIds ?? []),
