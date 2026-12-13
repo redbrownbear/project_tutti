@@ -13,6 +13,8 @@ export const EXPERT_SORTS = ['recent', 'rating', 'reviews', 'comments', 'price',
 export const SEGMENTS = ['major', 'new', 'offline', 'loved', 'beginner'] as const;
 export const FIT_LEVELS = ['major', 'prep', 'hobby'] as const;
 export const FIT_MODES = ['comment', 'online', 'offline'] as const;
+/** 경력 필터: 교수(정교수 · 부교수/조교수) · 음대/예고 출강 · 입시/콩쿠르 심사 · 현역 연주자 */
+export const CAREER_FLAGS = ['professor', 'teaching', 'judge', 'performer'] as const;
 
 export type Fit = {
   /** 단계: 전공생 · 현역 / 전공 준비 중 / 취미 */
@@ -35,7 +37,15 @@ export type ExpertFilters = {
   /** 음악 장르(클래식 · 실용 · 국악): 그 장르 악기를 하나라도 가르치는 선생님 */
   genre?: 'classical' | 'popular' | 'gugak' | undefined;
   /** 수업 목표 태그 */
-  goal?: 'major' | 'hobby' | undefined;
+  goal?: 'major' | 'hobby' | 'hadv' | undefined;
+  /** 최종 학위 이상(학사 · 석사 · 박사) */
+  degree?: 'un' | 'ms' | 'dr' | undefined;
+  career?: (typeof CAREER_FLAGS)[number][] | undefined;
+  /** 이 방식 상품이 모두 있는 선생님 */
+  methods?: (typeof FIT_MODES)[number][] | undefined;
+  /** 코멘트 최저가 범위 */
+  priceMin?: number | undefined;
+  priceMax?: number | undefined;
   /** 홈 큐레이션 줄 */
   segment?: (typeof SEGMENTS)[number] | undefined;
   /** 대면 지역(선생님이 고른 시/도 · 구) */
@@ -198,7 +208,30 @@ export async function listPublicExperts(
   const params: unknown[] = [opts.limit + 1];
   const where = [PUBLIC_WHERE];
   const add = (v: unknown) => (params.push(v), `$${params.length}`);
-  if (opts.q) where.push(`u.display_name ilike ${add(`%${opts.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`)}`);
+  if (opts.q) {
+    // 이름 · 학교 · 수상 · 경력 글자 검색, 띄어 쓴 말은 모두 들어 있어야(AND).
+    for (const term of opts.q.split(/\s+/).filter(Boolean).slice(0, 5)) {
+      const ph = add(`%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
+      where.push(`(u.display_name ilike ${ph} or concat_ws(' ', p.headline, p.career_line, p.career::text,
+        (select string_agg(sc.name, ' ') from expert_schools es join schools sc on sc.id = es.school_id where es.expert_id = p.user_id)) ilike ${ph})`);
+    }
+  }
+  if (opts.degree) {
+    const ok = { un: ['un', 'ms', 'dr'], ms: ['ms', 'dr'], dr: ['dr'] }[opts.degree];
+    where.push(`p.career->>'degree' = any(${add(ok)}::text[])`);
+  }
+  for (const f of opts.career ?? []) {
+    if (f === 'professor') {
+      where.push(`(p.professor_type = 'professor' or exists (select 1 from jsonb_array_elements(coalesce(p.career->'teaching', '[]')) t where t->>'role' in ('full', 'assoc')))`);
+    } else if (f === 'teaching') {
+      where.push(`(jsonb_array_length(coalesce(p.career->'teaching', '[]')) > 0 or exists (select 1 from expert_schools es where es.expert_id = p.user_id and es.relation = 'teaching'))`);
+    } else if (f === 'judge') where.push(`jsonb_array_length(coalesce(p.career->'judging', '[]')) > 0`);
+    else where.push(`jsonb_array_length(coalesce(p.career->'performing', '[]')) > 0`);
+  }
+  const hasMode = { comment: HAS_CRIT, online: HAS_ONLINE, offline: HAS_OFFLINE };
+  for (const m of opts.methods ?? []) where.push(hasMode[m]);
+  if (opts.priceMin !== undefined) where.push(`${MIN_CRIT} >= ${add(opts.priceMin)}`);
+  if (opts.priceMax !== undefined) where.push(`${MIN_CRIT} <= ${add(opts.priceMax)}`);
   if (opts.schoolId) {
     where.push(`exists (select 1 from expert_schools es where es.expert_id = p.user_id and es.school_id = ${add(opts.schoolId)}${
       opts.relation ? ` and es.relation = ${add(opts.relation)}` : ''

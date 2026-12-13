@@ -8,7 +8,7 @@ import { getIntake, setIntake } from './intake.js';
 import { hobbyPricePolicy, profileFieldsBody } from './profileFields.js';
 import { repeatDiscountEnabled, repeatDiscountPct } from '../orders/repeatDiscount.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
-import { EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
+import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
 
 const profileBody = z
@@ -18,6 +18,8 @@ const profileBody = z
     bio: z.string().trim().max(2000).optional(),
     categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
     referralCode: z.string().trim().min(1).max(32).optional(),
+    gender: z.enum(['female', 'male']).nullable().optional(),
+    birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
     ...profileFieldsBody,
   })
   .strict();
@@ -86,7 +88,7 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
 
 const filtersQuery = z
   .object({
-    q: z.string().trim().min(1).max(30).optional(),
+    q: z.string().trim().min(1).max(60).optional(),
     schoolId: z.string().regex(UUID).optional(),
     relation: z.enum(['alumni', 'teaching']).optional(),
     gender: z.enum(['female', 'male']).optional(),
@@ -95,7 +97,21 @@ const filtersQuery = z
     verified: z.enum(['1']).optional(),
     sort: z.enum(EXPERT_SORTS).optional(),
     genre: z.enum(['classical', 'popular', 'gugak']).optional(),
-    goal: z.enum(['major', 'hobby']).optional(),
+    goal: z.enum(['major', 'hobby', 'hadv']).optional(),
+    // 앱 v14 필터 시트(모두 기본 무관): 최종 학위(이상) · 경력(쉼표, 모두 만족) · 레슨 방식(쉼표, 모두 가능) · 코멘트 가격대
+    degree: z.enum(['un', 'ms', 'dr']).optional(),
+    career: z
+      .string()
+      .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))])
+      .pipe(z.array(z.enum(CAREER_FLAGS)).min(1))
+      .optional(),
+    method: z
+      .string()
+      .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))])
+      .pipe(z.array(z.enum(FIT_MODES)).min(1))
+      .optional(),
+    priceMin: z.coerce.number().int().min(0).max(10_000_000).optional(),
+    priceMax: z.coerce.number().int().min(0).max(10_000_000).optional(),
     segment: z.enum(SEGMENTS).optional(),
     sido: z.string().trim().min(1).max(20).optional(),
     sigungu: z.string().trim().min(1).max(20).optional(),
@@ -113,6 +129,7 @@ const filtersQuery = z
 const FILTER_KEYS = [
   'q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort', 'genre',
   'goal', 'segment', 'sido', 'sigungu', 'favorites', 'level', 'piece', 'modes',
+  'degree', 'career', 'method', 'priceMin', 'priceMax',
 ] as const;
 function filtersFrom(get: (k: string) => string | undefined, userId: string | undefined): ExpertFilters {
   const raw = Object.fromEntries(FILTER_KEYS.map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined));
@@ -134,6 +151,11 @@ function filtersFrom(get: (k: string) => string | undefined, userId: string | un
     sido: f.sido,
     sigungu: f.sido ? f.sigungu : undefined,
     favoritesOf: f.favorites === '1' ? userId : undefined,
+    degree: f.degree,
+    career: f.career,
+    methods: f.method,
+    priceMin: f.priceMin,
+    priceMax: f.priceMax,
     fit: f.level || f.piece || f.modes ? { level: f.level, piece: f.piece, modes: f.modes } : undefined,
   };
 }
