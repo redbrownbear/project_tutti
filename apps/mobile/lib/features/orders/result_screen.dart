@@ -221,6 +221,11 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Future<void> _editFeedback() async {
     double? rating = (_feedback?['rating'] as num?)?.toDouble();
+    // 항목별 점수(앱 v14): 학생이 요청했거나 이미 매긴 점수가 있으면 함께 쓴다. 비우면 빠진다
+    final showScores = _s?['wantScores'] == true || _feedback?['scores'] != null;
+    final scoreCtl = {
+      for (final (k, _) in scoreItems) k: TextEditingController(text: '${((_feedback?['scores'] as Map?)?[k]) ?? ''}'),
+    };
     final head = TextEditingController(text: '${_feedback?['headline'] ?? ''}');
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -242,6 +247,15 @@ class _ResultScreenState extends State<ResultScreen> {
             ),
             TextButton(onPressed: () => set(() => rating = null), child: const Text('평점 없이')),
             TextField(controller: head, maxLength: 40, decoration: const InputDecoration(labelText: '한줄평(40자)')),
+            if (showScores) ...[
+              Text(_s?['wantScores'] == true ? '학생이 항목별 점수를 요청했어요(100점 만점, 비우면 빼요)' : '항목별 점수(100점 만점)', style: const TextStyle(fontSize: 12.5, color: Palette.sub)),
+              for (final (k, n) in scoreItems)
+                Row(children: [
+                  Expanded(child: Text(n)),
+                  SizedBox(width: 80, child: TextField(controller: scoreCtl[k], keyboardType: TextInputType.number, textAlign: TextAlign.end)),
+                ]),
+              const SizedBox(height: 8),
+            ],
             const SizedBox(height: 8),
             FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('저장')),
           ]),
@@ -250,11 +264,37 @@ class _ResultScreenState extends State<ResultScreen> {
     );
     if (ok != true || !mounted) return;
     await runAction(context, () async {
-      final r = await Api.saveFeedback('${_s!['orderId']}', {'rating': rating, 'headline': head.text.trim().isEmpty ? null : head.text.trim()});
+      final scores = <String, int>{};
+      for (final e in scoreCtl.entries) {
+        final t = e.value.text.trim();
+        if (t.isEmpty) continue;
+        final v = int.tryParse(t);
+        if (v == null || v < 0 || v > 100) throw ApiException(400, 'validation', '점수는 0~100 사이 정수로 적어 주세요.');
+        scores[e.key] = v;
+      }
+      final r = await Api.saveFeedback('${_s!['orderId']}', {
+        'rating': rating,
+        'headline': head.text.trim().isEmpty ? null : head.text.trim(),
+        if (showScores) 'scores': scores.isEmpty ? null : scores,
+      });
       setState(() => _feedback = (r['feedback'] as Map?)?.cast<String, dynamic>());
       if (mounted) toast(context, '평점 · 한줄평을 저장했어요');
     });
     head.dispose();
+    for (final c in scoreCtl.values) {
+      c.dispose();
+    }
+  }
+
+  /// 앱 v14 신청 정보: 곡 · 목적 · 익명 · 점수 요청
+  String _requestInfo(Map s) {
+    final piece = (s['piece'] as Map?) ?? const {};
+    return [
+      [piece['composer'], piece['title'], piece['movement']].whereType<String>().join(' · '),
+      if (piece['purpose'] != null) '목적: ${purposeLabel[piece['purpose']] ?? piece['purpose']}',
+      if (s['anonymous'] == true) '익명 신청',
+      if (s['wantScores'] == true) '항목별 점수 요청',
+    ].where((x) => x.isNotEmpty).join(' · ');
   }
 
   @override
@@ -277,7 +317,8 @@ class _ResultScreenState extends State<ResultScreen> {
       if (o['status'] == 'feedback_completed' && !_expert)
         const SoftBox(color: Palette.orangeTint, margin: EdgeInsets.only(bottom: 12), child: Text('코멘트가 도착했어요. 확인한 뒤 신청 상세에서 확정해 주세요.')),
       Headline('${s['seq']}번째 제출 · ${mediaType[media['fileType']] ?? ''}', size: 19, lead: '${(o['service'] as Map?)?['title'] ?? ''}'),
-      if ((s['note'] as String?)?.isNotEmpty ?? false) SoftBox(child: Text('수강생이 남긴 말\n${s['note']}')),
+      if (_requestInfo(s).isNotEmpty) Note(_requestInfo(s), color: Palette.sub),
+      if ((s['note'] as String?)?.isNotEmpty ?? false) SoftBox(child: Text('수강생 질문\n${s['note']}')),
       const SizedBox(height: 14),
       _playerView(media),
       // 원본 내려받기: 선생님 · 수강생 각자 정해진 횟수만큼(받은 파일을 열어 재생)
@@ -400,6 +441,8 @@ class _ResultScreenState extends State<ResultScreen> {
         ])
       else if (!_canWrite && !_waiting)
         const Note('평점 · 한줄평은 남기지 않았어요.', top: 0),
+      if (f?['scores'] is Map && (f!['scores'] as Map).isNotEmpty)
+        KeyValues([for (final (k, n) in scoreItems) if ((f['scores'] as Map)[k] != null) (n, '${(f['scores'] as Map)[k]} / 100')]),
       if (_canWrite)
         Padding(
           padding: const EdgeInsets.only(top: 8),
