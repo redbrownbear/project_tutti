@@ -6,6 +6,7 @@ import { ApiError } from '../../lib/errors.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import { getSetting } from '../../lib/settings.js';
+import { postOrderToChat } from '../chat/service.js';
 import { TossError } from './toss.js';
 import type { TossClient, TossPayment } from './toss.js';
 
@@ -280,6 +281,8 @@ async function markOrderPaid(tx: SqlExecutor, orderId: string): Promise<boolean>
       );
     }
   }
+  // 채팅: 대화방을 열고 주문 카드(결제 요청이면 결제됨 안내)를 넣는다
+  await postOrderToChat(tx, orderId);
   // 결제 전에 영상을 낸 코멘트는 바로 접수(이때부터 선생님이 보고 수락 기한이 잡힌다)
   if (next === 'waiting_submission') {
     const has = (await tx.query('select 1 from submissions where order_id = $1 limit 1', [orderId])).rows.length > 0;

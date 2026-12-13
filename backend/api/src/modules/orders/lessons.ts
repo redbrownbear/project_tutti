@@ -7,6 +7,7 @@ import { ROOM_WINDOW_KEYS, roomWindowFrom } from '../video/service.js';
 import type { RoomWindow } from '../video/service.js';
 import { expertCancelLesson, listChangeRequests } from '../lessons/changes.js';
 import { notify } from '../me/notify.js';
+import { postOrderSystemMessage } from '../chat/service.js';
 import type { TossClient } from '../payments/toss.js';
 import type { ChangeRequest } from '../lessons/changes.js';
 
@@ -131,6 +132,7 @@ export async function confirmLesson(db: Db, expertId: string, orderId: string): 
       await tx.query('update lesson_bookings set confirmed_at = now(), respond_by = null where order_id = $1', [orderId]);
       const o = (await tx.query<{ buyer_id: string; title: string | null }>(`select buyer_id, service_snapshot->>'title' as title from orders where id = $1`, [orderId])).rows[0]!;
       await notify(tx, o.buyer_id, { kind: 'order', title: '선생님이 레슨을 확정했어요', body: o.title ?? '', link: `#/orders/${orderId}` });
+      await postOrderSystemMessage(tx, orderId, '선생님이 레슨을 확정했어요.');
       return;
     }
     if (Date.parse(r.starts_at) <= Date.now()) {
@@ -155,6 +157,7 @@ export async function rejectLesson(db: Db, expertId: string, orderId: string, re
   if (unaccepted) {
     await expertCancelLesson(db, toss, expertId, orderId, reason);
     await db.query('update lesson_bookings set reject_reason = $2 where order_id = $1', [orderId, reason]);
+    await postOrderSystemMessage(db, orderId, `선생님이 레슨 요청을 거절했어요. 전액 환불돼요. (${reason})`);
     return;
   }
   await db.transaction(async (tx) => {
@@ -250,6 +253,7 @@ export async function refundUnacceptedLessons(db: Db, toss: TossClient | undefin
   for (const r of due.rows) {
     try {
       await expertCancelLesson(db, toss, r.expert_id, r.order_id, '수락 기한 안에 선생님 답이 없어 자동 환불', 'system');
+      await postOrderSystemMessage(db, r.order_id, '수락 기한 안에 선생님 답이 없어 전액 환불됐어요.');
       n++;
     } catch (err) {
       if (!(err instanceof ApiError)) console.error('unaccepted lesson refund failed', r.order_id, err);

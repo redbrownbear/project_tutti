@@ -6,6 +6,7 @@ import { BadRequest, fail } from './lib/http.js';
 import { isoTimes } from './lib/isoTimes.js';
 import { registerAdminRoutes } from './modules/admin/routes.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
+import { registerChatRoutes } from './modules/chat/routes.js';
 import { registerCategoryRoutes } from './modules/categories/routes.js';
 import { registerCommentRoutes } from './modules/comments/routes.js';
 import { registerCredentialRoutes, registerPublicCredentialRoutes } from './modules/experts/credentialRoutes.js';
@@ -84,6 +85,7 @@ export function createApp(deps: AppDeps) {
   registerNoteRoutes(app, deps);
   registerMeRoutes(app, deps);
   registerReferralRoutes(app, deps);
+  registerChatRoutes(app, deps);
   registerOpsRoutes(app, deps);
   registerPushRoutes(app, deps);
   registerAdminRoutes(app, deps);

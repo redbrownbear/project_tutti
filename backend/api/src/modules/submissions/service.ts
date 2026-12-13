@@ -236,6 +236,8 @@ export async function createSubmission(
  * 이미 열어 둔 결제창(ready)은 금액이 바뀔 수 있어 닫는다 — 다시 결제하기를 누르면 새 금액으로 열린다.
  */
 export async function repriceForLength(tx: SqlExecutor, orderId: string, snap: ServiceSnapshot, durationSec: number | null) {
+  // 채팅 결제 요청 금액은 선생님이 길이로 정했다 — 다시 매기지 않는다
+  if (snap.chatBill) return;
   const pricing = await critPricing(tx, snap.perMinuteKrw);
   if (pricing && (durationSec === null || !(durationSec > 0))) {
     throw new ApiError(400, 'submission.duration_required', '영상 길이를 읽지 못했어요. mp4로 바꿔 올리거나 유튜브 링크로 내 주세요.');

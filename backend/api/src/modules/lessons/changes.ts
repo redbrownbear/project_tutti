@@ -8,6 +8,7 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
 import { notify } from '../me/notify.js';
+import { postOrderSystemMessage } from '../chat/service.js';
 import { refundOrder } from '../payments/service.js';
 import type { TossClient } from '../payments/toss.js';
 import { transitionOrder } from '../orders/orderStates.js';
@@ -138,6 +139,11 @@ async function insertRequest(
     ],
   );
   const toBuyer = by.role === 'expert';
+  await postOrderSystemMessage(
+    tx,
+    orderId,
+    toBuyer ? `선생님이 ${whenText(input.startsAt!)}로 시간 변경을 제안했어요.` : `수강생이 시간 변경을 부탁했어요${input.startsAt ? ` (${whenText(input.startsAt)})` : ''}.`,
+  );
   await notify(tx, toBuyer ? l.buyer_id : l.expert_id, {
     kind: 'order',
     title: toBuyer
@@ -243,6 +249,7 @@ export async function respondLessonChange(
       await transitionOrder(tx, orderId, 'pending_payment', { actor: 'expert', userId: l.expert_id, reason: '시간 변경 합의' });
       await tx.query('update lesson_bookings set confirmed_at = now() where order_id = $1', [orderId]);
     }
+    await postOrderSystemMessage(tx, orderId, `레슨 시간이 ${whenText(newStart)}로 정해졌어요.`);
     await notify(tx, requester, {
       kind: 'order',
       title: `레슨 시간이 ${whenText(newStart)}로 바뀌었어요`,

@@ -44,6 +44,8 @@ export type ServiceSnapshot = {
   perMinuteKrw?: number;
   /** 영상 길이 가격(결제 전에 낸 영상 기준). priceKrw는 기본가, 결제 금액은 주문 amountKrw */
   length?: LengthPrice;
+  /** 채팅 결제 요청으로 만든 코멘트: 선생님이 정한 길이(분) · 곡. 금액은 주문 amountKrw로 고정 */
+  chatBill?: { minutes: number | null; piece: string | null };
 };
 
 export type Order = {
