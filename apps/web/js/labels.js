@@ -17,8 +17,12 @@ export const ORDER_STATUS = {
   refunded: ["환불 완료", "환불 완료", "m"],
 };
 
-export function statusChip(status, role = "buyer", kind = "crit") {
+/** 먼저 결제한 레슨이 선생님 수락을 기다리는지(결제 완료 + 확정 전) */
+export const awaitingAccept = (o) => o?.status === "scheduled" && (o.lesson ? !o.lesson.confirmedAt : o.lessonSummary ? !o.lessonSummary.confirmedAt : false);
+
+export function statusChip(status, role = "buyer", kind = "crit", pendingAccept = false) {
   const s = ORDER_STATUS[status] ?? [status, status, "m"];
+  if (kind === "lesson" && pendingAccept) return `<span class="st y">${role === "expert" ? "확정 대기 · 결제 완료" : "선생님 수락 대기"}</span>`;
   // 레슨은 '확정'이 아니라 '레슨 완료'로 끝난다
   if (kind === "lesson" && status === "completed") return `<span class="st ${s[2]}">레슨 완료</span>`;
   return `<span class="st ${s[2]}">${role === "expert" ? s[1] : s[0]}</span>`;
@@ -36,8 +40,8 @@ export const ORDER_STEPS = [
 /** 레슨 · 노트 진행 막대 */
 export const LESSON_STEPS = [
   ["예약 요청", ["awaiting_confirmation", "pending_payment", "paid", "scheduled", "completed"]],
-  ["확정", ["pending_payment", "paid", "scheduled", "completed"]],
   ["결제", ["paid", "scheduled", "completed"]],
+  ["선생님 확정", ["completed"]],
   ["레슨 완료", ["completed"]],
 ];
 export const NOTE_STEPS = [

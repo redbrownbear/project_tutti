@@ -366,7 +366,7 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
 
 /** 내 주문(구매자로 또는 전문가로). 최신 먼저, 커서로 넘긴다. */
 /** 목록 한 줄: 레슨이면 레슨 시각 · 방식 · 수강생 이름을 덧붙인다 */
-export type OrderListItem = Order & { lessonSummary?: { startsAt: string; mode: 'offline' | 'online'; buyerName: string | null } };
+export type OrderListItem = Order & { lessonSummary?: { startsAt: string; mode: 'offline' | 'online'; buyerName: string | null; confirmedAt: string | null } };
 
 export async function listOrdersFor(
   db: SqlExecutor,
@@ -406,8 +406,8 @@ export async function listOrdersFor(
   // 목록에서 레슨은 신청일보다 레슨 시각 · 방식 · 상대 이름이 중요하다
   const lessonIds = page.filter((o) => o.service.kind === 'lesson').map((o) => o.id);
   if (lessonIds.length) {
-    const info = await db.query<{ order_id: string; starts_at: string; mode: 'offline' | 'online'; buyer_name: string | null }>(
-      `select b.order_id, b.starts_at::text, b.mode, u.display_name as buyer_name
+    const info = await db.query<{ order_id: string; starts_at: string; mode: 'offline' | 'online'; buyer_name: string | null; confirmed_at: string | null }>(
+      `select b.order_id, b.starts_at::text, b.mode, u.display_name as buyer_name, b.confirmed_at::text
          from lesson_bookings b join orders o on o.id = b.order_id join users u on u.id = o.buyer_id
         where b.order_id = any($1::uuid[])`,
       [lessonIds],
@@ -415,7 +415,7 @@ export async function listOrdersFor(
     const by = new Map(info.rows.map((r) => [r.order_id, r]));
     for (const o of page) {
       const r = by.get(o.id);
-      if (r) o.lessonSummary = { startsAt: r.starts_at, mode: r.mode, buyerName: r.buyer_name };
+      if (r) o.lessonSummary = { startsAt: r.starts_at, mode: r.mode, buyerName: r.buyer_name, confirmedAt: r.confirmed_at };
     }
   }
   const last = page[page.length - 1];

@@ -158,6 +158,23 @@ export const api = {
   testPay: (orderId) => client.post("/payments/test/pay", { orderId }),
   payments: (query) => client.get("/me/payments", { query }),
 
+  // 앱 v14: 가입 질문 · 이용 안내 · 이름 가리기 · 채팅 · 악보마켓
+  markTutorial: (role) => client.post("/me/tutorial", { role }),
+  anonymity: () => client.get("/experts/profile/anonymity"),
+  requestAnonymity: (body) => client.post("/experts/profile/anonymity", body),
+  cancelAnonymity: () => client.delete("/experts/profile/anonymity"),
+  chatThreads: () => client.get("/chat/threads"),
+  openChat: (userId) => client.post("/chat/threads", { userId }),
+  chatMessages: (id, after) => client.get(`/chat/threads/${id}/messages`, after ? { query: { after } } : undefined),
+  sendChat: (id, body) => client.post(`/chat/threads/${id}/messages`, { body }),
+  readChat: (id) => client.post(`/chat/threads/${id}/read`, {}),
+  sendBill: (id, body) => client.post(`/chat/threads/${id}/bills`, body),
+  cancelBill: (billId) => client.post(`/chat/bills/${billId}/cancel`, {}),
+  orderFromBill: (billId) => client.post(`/chat/bills/${billId}/order`, {}),
+  market: (query) => client.get("/market/notes", { ...pub, query }),
+  marketNote: (id) => client.get(`/market/notes/${id}`, pub),
+  setMarketCopy: (id, body) => client.put(`/notes/${id}/market`, body),
+
   // 기타
   notifications: (query) => client.get("/me/notifications", { query }),
   readNotifications: (ids) => client.post("/me/notifications/read", ids ? { ids } : {}),

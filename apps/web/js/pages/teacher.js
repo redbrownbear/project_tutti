@@ -9,6 +9,7 @@ import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 import { go } from "../router.js";
 import { bookingDialog } from "../lesson-ui.js";
+import { startPayment } from "../pay-flow.js";
 import { ensureAge } from "../login-flow.js";
 
 export async function teacherPage(el, { params }) {
@@ -25,12 +26,16 @@ export async function teacherPage(el, { params }) {
       return html`<section class="tph"><span class="gl" aria-hidden="true">${name[0]}</span><div class="wrap">
       <a class="back" href="/">선생님 찾기</a>
       <div class="tp">${(t.categories ?? []).map((c) => c.name).join(" · ")}</div>
-      <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">경력 확인됨</span>` : ""}</h1><p class="ttl">${[t.teachingSchool, t.headline].filter(Boolean).join(" · ")}</p>
+      <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">학력 · 경력 인증</span>` : ""}</h1><p class="ttl">${[t.careerLine, t.headline].filter(Boolean).join(" · ")}</p>
+      ${headChips(t)}<p class="note" style="margin-top:6px">서류로 확인한 정보만 보여 드려요.${t.anonymous ? " 이 선생님은 소속 사정으로 이름 · 사진을 가렸어요." : ""}</p>
       <div class="kpi" style="margin-top:18px"><div>누적 코멘트<b>${st.commentCount ?? 0}</b></div><div>평점<b>${st.reviewCount ? `★ ${st.averageStars}` : "—"}</b></div><div>평균 회신<b>${replyText(st.replyAvgHours)}</b></div></div></div></section>
       <div class="wrap"><div class="cols af" style="padding-top:34px"><div>
-        <div class="pn"><h3>서비스 안내</h3><div id="guide"></div></div>
+        <div class="pn"><h3>서비스 안내</h3><div id="guide"></div>
+          <div class="alert" style="margin-top:12px"><b>취소 · 환불</b><p style="margin-top:4px">레슨은 선생님 확정 전에는 언제든, 확정 뒤에는 레슨 ${typeof t.policies?.lesson_free_cancel_hours === "number" ? `${t.policies.lesson_free_cancel_hours / 24}일` : "3일"} 전까지 전액 환불돼요. 코멘트는 선생님이 작성을 시작하기 전까지 전액 환불돼요.</p></div></div>
         ${hobbyCard(t)}
         <div class="pn"><h3>선생님 한마디</h3>${t.bio ? html`<p class="quote" style="white-space:pre-line">${t.bio}</p>` : html`<p class="sub">아직 소개 글이 없어요.</p>`}</div>
+        ${careerPanel(t)}
+        ${t.teachingStyle ? html`<div class="pn"><h3>가르치는 방식</h3><p style="white-space:pre-line">${t.teachingStyle}</p></div>` : ""}
         ${t.teachAges?.length ? html`<div class="pn"><h3>수업하는 나이</h3>${agesView(t.teachAges)}</div>` : ""}
         ${t.curriculum ? curriculumView(t.curriculum) : ""}
         <div class="pn"><h3>연주 · 수업 영상</h3><div id="media"></div></div>
@@ -82,7 +87,7 @@ export async function teacherPage(el, { params }) {
       ? html`${lessonSvcs.map(
           (s) => html`<p><b>${s.title}</b><br><small class="note">${s.lessonOptions.durationMin}분${s.lessonOptions.offline ? ` · 대면 ${won(s.lessonOptions.offline.priceKrw)}(${s.lessonOptions.offline.location})` : ""}${s.lessonOptions.online ? ` · 온라인 ${won(s.lessonOptions.online.priceKrw)}` : ""}${s.lessonOptions.weekdays?.length ? ` · ${s.lessonOptions.weekdays.map((d) => "일월화수목금토"[d]).join("")}` : ""}${s.lessonOptions.timeNote ? ` · ${s.lessonOptions.timeNote}` : ""}</small></p>
             <button type="button" class="b w" data-book="${s.id}" style="margin-bottom:10px">날짜 · 시간 고르기</button>`,
-        )}<p class="note">선생님이 확정하면 결제할 수 있어요. 모든 시간은 한국 시간(KST) 기준이에요.</p>`
+        )}<p class="note">고른 시간은 희망 시간이에요. 먼저 결제하면 선생님께 요청이 가고, 선생님이 확정하거나 채팅으로 다른 시간을 제안해요. 답이 없으면 전액 환불돼요. 모든 시간은 한국 시간(KST) 기준이에요.</p>`
       : html`<p class="sub">지금 여는 레슨이 없어요.</p>`,
   );
   lessonEl.addEventListener("click", async (e) => {
@@ -95,6 +100,12 @@ export async function teacherPage(el, { params }) {
     if (!v) return;
     busy(b, async () => {
       const { order } = await api.createLessonOrder(s.id, v);
+      // 먼저 결제 → 선생님 수락(2026-12-12 회의). 예전 흐름(확정 대기)이면 주문 화면으로
+      if (order.status === "pending_payment") {
+        toast("결제하면 선생님께 요청이 가요. 선생님의 수락을 기다려 주세요");
+        await startPayment(order.id);
+        return;
+      }
       toast("예약을 요청했어요. 선생님이 확정하면 알려 드려요");
       go(`/orders/${order.id}`);
     });
@@ -265,4 +276,35 @@ function renderGuide(box, t, services) {
     btn.click();
     delete btn.dataset.mode;
   });
+}
+
+const TEACH_ROLE = { full: "정교수", assoc: "부교수 · 조교수", adjunct: "겸임교수", lecturer: "시간강사", arts_school: "예중 · 예고 출강" };
+const DEGREE = { hs: "고등학교", un: "학사", ms: "석사", dr: "박사" };
+
+/** 프로필 v13 머리 칩: 현직 교수 · 현역 연주자 · 심사위원 경력 */
+function headChips(t) {
+  const c = t.career ?? {};
+  const chips = [];
+  if (t.professorType === "professor" || (c.teaching ?? []).some((x) => x.role === "full" || x.role === "assoc")) chips.push("현직 교수");
+  if ((c.performing ?? []).length) chips.push("현역 연주자");
+  if ((c.judging ?? []).length) chips.push("심사위원 경력");
+  for (const sp of t.specialties ?? []) chips.push(`#${sp}`);
+  return chips.length ? html`<p class="chips" style="margin-top:10px">${chips.map((x) => html`<span class="chip">${x}</span>`)}</p>` : "";
+}
+
+/** 학력(고등학교 → 대학 → 대학원) · 출강 · 수상 · 심사 · 연주 활동 · 매니지먼트 */
+function careerPanel(t) {
+  const c = t.career;
+  if (!c) return "";
+  const order = { hs: 0, un: 1, ms: 2, dr: 3 };
+  const edu = [...(c.education ?? [])].sort((a, b) => order[a.level] - order[b.level]);
+  const rows = [];
+  if (edu.length) rows.push(html`<dt>학력</dt><dd>${edu.map((e) => html`<div>${e.school}${e.major ? ` · ${e.major}` : ""} <small class="note">${DEGREE[e.level]}${e.status === "enrolled" ? " 재학" : e.status === "completed" ? " 수료" : ""}</small></div>`)}</dd>`);
+  if ((c.teaching ?? []).length) rows.push(html`<dt>출강</dt><dd>${c.teaching.map((x) => html`<div>${x.school} <small class="note">${TEACH_ROLE[x.role] ?? ""}</small></div>`)}</dd>`);
+  if ((c.awards ?? []).length) rows.push(html`<dt>수상</dt><dd>${c.awards.map((x) => html`<div>${x.title}${x.intl ? html` <span class="st k">국제</span>` : ""}</div>`)}</dd>`);
+  if ((c.judging ?? []).length) rows.push(html`<dt>심사</dt><dd>${c.judging.map((x) => html`<div>${x}</div>`)}</dd>`);
+  if ((c.performing ?? []).length) rows.push(html`<dt>연주 활동</dt><dd>${c.performing.map((x) => html`<div>${x}</div>`)}</dd>`);
+  if (c.management) rows.push(html`<dt>매니지먼트</dt><dd>${c.management}</dd>`);
+  if (!rows.length) return "";
+  return html`<div class="pn"><h3>프로필 ${c.degree ? html`<small>최종 학위 ${DEGREE[c.degree]}</small>` : ""}</h3><dl class="kv">${rows}</dl></div>`;
 }
