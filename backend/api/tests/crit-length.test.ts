@@ -15,11 +15,6 @@ describe('코멘트 영상 길이 가격', () => {
     t = fakeToss();
     w = await makeWorld({ payments: { toss: t.toss, clientKey: 'ck' } });
   });
-  const setSetting = (key: string, value: unknown) =>
-    w.db.query(
-      `insert into app_settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`,
-      [key, JSON.stringify(value)],
-    );
   // 선생님이 상품마다 1분당 금액을 정한다(기준 4분은 정책 시드)
   const pricingOn = async () => {
     for (const k of ['audio', 'video'] as const) {

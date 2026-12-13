@@ -124,17 +124,6 @@ export async function attachReferrer(tx: SqlExecutor, expertId: string, rawCode:
   await tx.query('update expert_profiles set referred_by = $2, referred_at = now() where user_id = $1', [expertId, referrer.id]);
 }
 
-/** 선생님을 추천한 사람(없으면 null). */
-export async function getReferrerOf(db: SqlExecutor, expertId: string): Promise<{ id: string; displayName: string | null } | null> {
-  const row = (
-    await db.query<{ id: string; display_name: string | null }>(
-      `select u.id, u.display_name from expert_profiles p join users u on u.id = p.referred_by where p.user_id = $1`,
-      [expertId],
-    )
-  ).rows[0];
-  return row ? { id: row.id, displayName: row.display_name } : null;
-}
-
 /**
  * 정산이 새로 만들어질 때 부른다(같은 트랜잭션). 추천받은 선생님의 주문이고 이벤트 기간 안에 결제됐으면 보상을 쌓는다.
  * 주문마다 한 건(이미 있으면 그대로).
