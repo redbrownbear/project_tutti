@@ -12,11 +12,12 @@ const MENU = [
   ["profile", "/my/profile", "내 정보"],
   ["payments", "/my/payments", "결제 내역"],
   ["favorites", "/my/favorites", "찜한 선생님"],
+  ["notes", "/my/notes", "산 악보"],
   ["files", "/my/files", "내 파일 관리"],
   ["settings", "/my/settings", "설정"],
   ["help", "/help", "고객센터"],
 ];
-const TITLE = { home: ["마이", "My Page"], profile: ["내 정보", "Profile"], payments: ["결제 내역", "Payments"], favorites: ["찜한 선생님", "Favorites"], files: ["내 파일 관리", "Files"], settings: ["설정", "Settings"], help: ["고객센터", "Help"] };
+const TITLE = { home: ["마이", "My Page"], profile: ["내 정보", "Profile"], payments: ["결제 내역", "Payments"], favorites: ["찜한 선생님", "Favorites"], notes: ["산 악보", "My Scores"], files: ["내 파일 관리", "Files"], settings: ["설정", "Settings"], help: ["고객센터", "Help"] };
 
 // 화면에서 고르는 보기(서버는 글자로 저장한다). 목록은 정해지면 바꾼다
 const GOALS = ["입시", "콩쿠르", "오디션", "전공 실기", "연주회 준비", "취미"];
@@ -190,6 +191,16 @@ const BODY = {
       const b = e.target.closest("[data-unfav]");
       if (b) busy(b, async () => (await api.setFavorite(b.dataset.unfav, false), toast("찜을 해제했어요"), draw()));
     });
+  },
+
+  // 산 코멘트 노트(주문 목록에서는 빠져 있어 여기서 모아 본다)
+  async notes(el) {
+    el.innerHTML = '<div class="pn"><div id="nl"></div></div>';
+    await view(el.querySelector("#nl"), () => api.purchasedNotes(), ({ notes }) =>
+      notes.length
+        ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${[n.composer, n.category?.name, teacherName(n.expertDisplayName), `${n.pageCount}쪽`].filter(Boolean).join(" · ")}</small></div><span class="chev"></span></a>`)}</div>`
+        : state.empty("산 악보가 없어요", "선생님이 필기한 악보를 악보마켓에서 살 수 있어요.", html`<a class="b" href="/market">악보마켓</a>`),
+    );
   },
 
   async files(el) {
