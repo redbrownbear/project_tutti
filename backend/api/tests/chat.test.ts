@@ -97,4 +97,21 @@ describe('채팅 · 결제 요청', () => {
     const kinds = (await w.json(await w.call('GET', `/chat/threads/${tid}/messages`, B))).messages.map((m: { kind: string }) => m.kind);
     expect(kinds).toEqual(['order', 'bill', 'system', 'bill', 'system']);
   });
+  it('결제 요청을 동시에 두 번 눌러도 주문은 하나, 그 사이 상품 가격이 바뀌어도 요청 금액 그대로', async () => {
+    const first = (await w.json(await w.call('POST', '/orders', B, { serviceId: lessonService, lesson: { mode: 'online', startsAt: hourFromNow(5), lateAck: true } }))).order.id;
+    await pay(first);
+    const tid = (await w.json(await w.call('GET', '/chat/threads', E))).threads[0].id;
+    const lb = await w.json(await w.call('POST', `/chat/threads/${tid}/bills`, E, { kind: 'lesson', serviceId: lessonService, mode: 'online', startsAt: hourFromNow(12) }));
+    await w.db.query(`update expert_services set lesson_options = jsonb_set(lesson_options, '{online,priceKrw}', '99000') where id = $1`, [lessonService]);
+    const [a, b] = await Promise.all([
+      w.call('POST', `/chat/bills/${lb.bill.id}/order`, B),
+      w.call('POST', `/chat/bills/${lb.bill.id}/order`, B),
+    ]);
+    const oa = (await w.json(a)).order;
+    const ob = (await w.json(b)).order;
+    expect(oa.id).toBe(ob.id);
+    expect(oa.amountKrw).toBe(60000);
+    const n = (await w.db.query<{ n: number }>(`select count(*)::int as n from orders where chat_bill_id = $1`, [lb.bill.id])).rows[0]!.n;
+    expect(n).toBe(1);
+  });
 });
