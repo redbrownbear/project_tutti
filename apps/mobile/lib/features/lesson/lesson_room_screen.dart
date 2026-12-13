@@ -17,6 +17,8 @@ import '../../core/ui/widgets.dart';
     return (ok: true, text: '테스트 모드라 결제 없이 들어갈 수 있어요.');
   }
   if (lesson['mode'] != 'online' || order['status'] != 'scheduled') return (ok: false, text: null);
+  // 먼저 결제한 레슨은 선생님이 확정해야 방이 열린다(서버도 막는다)
+  if (lesson['confirmedAt'] == null) return (ok: false, text: '선생님이 확정하면 입장할 수 있어요.');
   final now = DateTime.now();
   final opens = DateTime.tryParse('${room['opensAt'] ?? ''}');
   final closes = DateTime.tryParse('${room['closesAt'] ?? ''}');
