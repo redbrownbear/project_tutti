@@ -20,6 +20,8 @@ const orderStatus = <String, StatusLabel>{
   'revision_requested': StatusLabel('자료 보완 요청', '보완 기다리는 중', Tone.red),
   'awaiting_confirmation': StatusLabel('레슨 확정 대기', '예약 요청', Tone.orange),
   'scheduled': StatusLabel('레슨 예정', '레슨 예정', Tone.ink),
+  // 선결제 레슨(앱 v14): 결제는 끝났고 선생님 확정 전(status scheduled + confirmedAt 없음)
+  'lesson_accept': StatusLabel('선생님 수락 대기', '확정 대기 · 결제 완료', Tone.mute),
   'feedback_completed': StatusLabel('코멘트 도착', '전달 완료', Tone.green),
   'completed': StatusLabel('확정 완료', '확정 완료', Tone.green),
   'cancelled': StatusLabel('취소', '취소', Tone.mute),
@@ -37,12 +39,22 @@ const critSteps = <(String, List<String>)>[
   ('도착', ['feedback_completed', 'completed']),
   ('확정', ['completed']),
 ];
+// 앱 v14 선결제: 예약 요청 → 결제 → 선생님 확정 → 레슨 완료. 확정 전은 [displayStatus]가 lesson_accept로 바꾼다
 const lessonSteps = <(String, List<String>)>[
-  ('예약 요청', ['awaiting_confirmation', 'pending_payment', 'paid', 'scheduled', 'completed']),
-  ('확정', ['pending_payment', 'paid', 'scheduled', 'completed']),
-  ('결제', ['paid', 'scheduled', 'completed']),
+  ('예약 요청', ['awaiting_confirmation', 'pending_payment', 'lesson_accept', 'paid', 'scheduled', 'completed']),
+  ('결제', ['lesson_accept', 'paid', 'scheduled', 'completed']),
+  ('선생님 확정', ['scheduled', 'completed']),
   ('레슨 완료', ['completed']),
 ];
+
+/// 결제한 레슨인데 선생님이 아직 확정하지 않았는지
+bool awaitingAccept(Map o) {
+  final l = o['lesson'] as Map?;
+  return o['status'] == 'scheduled' && l != null && l['confirmedAt'] == null;
+}
+
+/// 화면에 보일 상태(선결제 레슨의 확정 대기를 따로 보여 준다)
+String? displayStatus(Map o) => awaitingAccept(o) ? 'lesson_accept' : o['status'] as String?;
 const noteSteps = <(String, List<String>)>[
   ('결제', ['paid', 'completed']),
   ('노트 열림', ['paid', 'completed']),

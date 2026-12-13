@@ -33,7 +33,7 @@ class OrderCard extends StatelessWidget {
       },
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          OrderStatusBadge(status, role: role),
+          OrderStatusBadge(displayStatus(o), role: role),
           if (lesson) ...[const SizedBox(width: 6), const Badge2('레슨')],
           const Spacer(),
           if (due != null) Text(due, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: urgent ? Palette.danger : Palette.sub)),

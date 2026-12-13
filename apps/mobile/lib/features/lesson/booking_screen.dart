@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../core/api/api.dart';
+import '../../core/pay/toss_pay.dart';
 import '../../core/ui/widgets.dart';
 import '../orders/order_screen.dart';
 
@@ -107,8 +108,16 @@ class _BookingScreenState extends State<BookingScreen> {
     if (!at.isAfter(DateTime.now())) throw ApiException(0, 'past', '지금 이후 시간을 골라 주세요.');
     final r = await Api.createLessonOrder('${widget.service['id']}', mode: widget.mode, startsAt: at.toUtc().toIso8601String(), note: _note.text.trim());
     if (!mounted) return;
-    toast(context, '예약을 요청했어요. 선생님이 확정하면 알려 드려요');
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => OrderScreen(orderId: '${(r['order'] as Map)['id']}')));
+    final order = (r['order'] as Map).cast<String, dynamic>();
+    // 앱 v14 선결제: 결제 대기로 만들어지면 바로 결제창을 연다. 결제 뒤 선생님이 확정한다
+    if (order['status'] == 'pending_payment') {
+      final pay = await startPayment(context, '${order['id']}');
+      if (!mounted) return;
+      toast(context, pay?.ok == true ? '결제했어요. 선생님이 확정하면 알려 드려요' : '결제가 끝나지 않았어요. 주문에서 다시 결제할 수 있어요');
+    } else {
+      toast(context, '예약을 요청했어요. 선생님이 확정하면 알려 드려요');
+    }
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => OrderScreen(orderId: '${order['id']}')));
   }
 
   @override

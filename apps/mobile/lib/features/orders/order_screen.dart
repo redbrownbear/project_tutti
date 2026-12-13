@@ -8,6 +8,7 @@ import '../../core/ui/form_sheet.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/upload/uploader.dart';
 import '../../core/util/labels.dart';
+import '../chat/chat_screen.dart';
 import '../lesson/lesson_room_screen.dart';
 import '../my/my_sub_screens.dart';
 import '../notes/note_screen.dart';
@@ -55,13 +56,13 @@ class _OrderScreenState extends State<OrderScreen> {
     final role = '${o['myRole'] ?? 'buyer'}';
     final kind = s['kind'];
     final steps = kind == 'lesson' ? lessonSteps : kind == 'note' ? noteSteps : critSteps;
-    final idx = stepIndex(steps, o['status'] as String?);
+    final idx = stepIndex(steps, displayStatus(o));
     final lesson = (o['lesson'] as Map?)?.cast<String, dynamic>();
     return RefreshIndicator(
       onRefresh: () async => _reload(),
       child: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 48), children: [
         Row(children: [
-          OrderStatusBadge(o['status'] as String?, role: role),
+          OrderStatusBadge(displayStatus(o), role: role),
           const Spacer(),
           if (role == 'expert' && ['submitted', 'in_review'].contains(o['status']) && dDay(o['dueAt']) != null)
             Text('${o['status'] == 'submitted' ? '수락 기한' : '완료 마감'} ${dDay(o['dueAt'])} · ${dateText(o['dueAt'], withTime: true)}', style: const TextStyle(fontSize: 12, color: Palette.danger)),
@@ -148,6 +149,14 @@ class _OrderScreenState extends State<OrderScreen> {
     final st = o['status'];
     String? text;
     var hl = false;
+    final accept = awaitingAccept(o);
+    final by = dateText((o['lesson'] as Map?)?['respondBy'], withTime: true);
+    if (accept) {
+      text = role == 'buyer'
+          ? '결제가 끝났어요. 선생님 확정을 기다리고 있어요. $by까지 확정하지 않으면 자동으로 전액 환불돼요. 확정 전에는 언제든 무료로 취소할 수 있어요.'
+          : '결제가 끝난 레슨 요청이에요. $by까지 확정하거나, 채팅으로 시간을 맞추거나, 거절(전액 환불)해 주세요.';
+      return [LineCard(highlight: role == 'expert', child: Text(text, style: const TextStyle(fontSize: 13.5, height: 1.55)))];
+    }
     if (role == 'buyer') {
       text = switch (st) {
         'pending_payment' => '결제하면 신청이 접수돼요.',
@@ -184,7 +193,7 @@ class _OrderScreenState extends State<OrderScreen> {
           ('방식', l['mode'] == 'offline' ? '대면' : '온라인(앱 안 화상)'),
           ('시간', '${dateText(l['startsAt'], withTime: true)} · ${l['durationMin'] ?? ''}분'),
           if (l['location'] != null) ('장소', '${l['location']}'),
-          if (l['respondBy'] != null && o['status'] == 'awaiting_confirmation') ('답변 기한', dateText(l['respondBy'], withTime: true)),
+          if (l['respondBy'] != null && (o['status'] == 'awaiting_confirmation' || awaitingAccept(o))) (awaitingAccept(o) ? '수락 기한' : '답변 기한', dateText(l['respondBy'], withTime: true)),
           if (l['rejectReason'] != null) ('거절 사유', '${l['rejectReason']}'),
         ]),
         if (l['buyerNote'] != null) SoftBox(child: Text('${l['buyerNote']}')),
@@ -479,6 +488,34 @@ class _OrderScreenState extends State<OrderScreen> {
             if (room.text != null) Note(room.text!, top: 0),
           ]
         : <Widget>[];
+    final accept = awaitingAccept(o);
+    final otherId = '${role == 'expert' ? o['buyerId'] : o['expertId']}';
+    if (accept && role == 'expert') {
+      return [
+        BusyButton('확정하기', onPressed: () async {
+          if (!await confirmDialog(context, title: '레슨 확정', body: '확정하면 수강생에게 알림이 가요.', ok: '확정')) return;
+          await _do(() => Api.confirmLesson(id), '레슨을 확정했어요');
+        }),
+        BusyButton('시간 변경 제안', kind: BtnKind.secondary, onPressed: () => _propose(o)),
+        BusyButton('채팅으로 시간 맞추기', kind: BtnKind.secondary, onPressed: () => openChatWith(context, otherId)),
+        BusyButton('거절(전액 환불)', kind: BtnKind.danger, onPressed: () async {
+          final v = await showFormSheet(context,
+              title: '레슨 거절',
+              body: '수강생에게 전액 환불돼요.',
+              fields: const [FieldSpec('reason', '사유', type: FieldType.textarea, required: true)],
+              ok: '거절하기',
+              danger: true);
+          if (v == null) return;
+          await _do(() => Api.rejectLesson(id, v['reason']!), '거절하고 환불했어요');
+        }),
+      ];
+    }
+    if (accept) {
+      return [
+        BusyButton('채팅 열기', kind: BtnKind.secondary, onPressed: () => openChatWith(context, otherId)),
+        BusyButton('요청 취소', kind: BtnKind.danger, onPressed: () => _cancel(id, '요청 취소', '선생님 확정 전이라 전액 환불돼요.')),
+      ];
+    }
     if (role == 'expert') {
       return [
         ...roomBtn,
