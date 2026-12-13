@@ -20,6 +20,9 @@ describe('이름 가리기', () => {
     expect((await w.json(req)).anonymity).toMatchObject({ status: 'pending', reason: 'dual_job', maskedName: '김OO' });
     expect((await w.call('POST', '/experts/profile/anonymity', E, { reason: 'other', detail: '한 번 더 신청해 볼게요 열 자', agree: true })).status).toBe(409);
 
+    // 증빙 파일은 관리자만 본다
+    expect((await w.call('GET', `/admin/experts/${w.expertId}/anonymity/file`, A)).status).toBe(200);
+    expect((await w.call('GET', `/admin/experts/${w.expertId}/anonymity/file`, E)).status).toBe(403);
     const list = (await w.json(await w.call('GET', '/admin/anonymity-requests', A))).requests;
     expect(list).toHaveLength(1);
     expect((await w.call('POST', `/admin/experts/${w.expertId}/anonymity`, A, { approve: false })).status).toBe(400);

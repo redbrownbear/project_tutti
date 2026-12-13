@@ -43,6 +43,19 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
     if (!['pending', 'approved', 'rejected'].includes(status)) throw new BadRequest('status가 올바르지 않아요.');
     return c.json({ requests: await listAnonymityRequests(deps.db, status as AnonStatus) });
   });
+  // 증빙 파일은 운영팀만 5분짜리 주소로 본다
+  app.get('/admin/experts/:id/anonymity/file', async (c) => {
+    const id = idParam(c, '전문가가 없어요.');
+    if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    const m = (
+      await deps.db.query<{ storage_path: string; status: string }>(
+        'select m.storage_path, m.status from expert_profiles p join media_files m on m.id = p.anon_file_id where p.user_id = $1',
+        [id],
+      )
+    ).rows[0];
+    if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '증빙 파일이 없어요.');
+    return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
+  });
   app.post('/admin/experts/:id/anonymity', async (c) => {
     const id = idParam(c, '전문가가 없어요.');
     const body = await readBody(c, anonReviewBody);

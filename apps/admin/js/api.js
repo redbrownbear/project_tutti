@@ -51,6 +51,9 @@ export const api = {
   order: (id) => client.get(`/admin/orders/${id}`),
   refundOrder: (id, reason) => client.post(`/admin/orders/${id}/refund`, { reason }),
   // 학생 → 선생님 코멘트 보완 요청(웹 v4 #20)
+  anonymityRequests: (status = "pending") => client.get("/admin/anonymity-requests", { query: { status } }),
+  anonymityFile: (expertId) => client.get(`/admin/experts/${expertId}/anonymity/file`),
+  reviewAnonymity: (expertId, approve, note) => client.post(`/admin/experts/${expertId}/anonymity`, { approve, ...(note ? { note } : {}) }),
   fixRequests: (status) => client.get("/admin/fix-requests", status ? { query: { status } } : {}),
   closeFixRequest: (id, note) => client.post(`/admin/fix-requests/${id}/close`, { note }),
   retryRefund: (id) => client.post(`/admin/orders/${id}/retry-refund`, {}),

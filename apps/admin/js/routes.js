@@ -1,6 +1,7 @@
 // 관리자 웹 화면 목록. 메뉴 구성은 시안 admin_v5를 따른다. ready가 없는 메뉴는 서버 API가 아직 없다.
 import { expertsPage } from "./pages/experts.js";
 import { fixRequestsPage } from "./pages/fixRequests.js";
+import { anonymityPage } from "./pages/anonymity.js";
 import { loginPage } from "./pages/login.js";
 import { notesPage } from "./pages/notes.js";
 import { auditPage, categoriesPage, credentialsPage, dashboardPage, filesPage, schedulesPage, schoolsPage, statsPage } from "./pages/ops.js";
@@ -22,6 +23,7 @@ export const MENU = [
     items: [
       { path: "/users", label: "회원", title: "회원", ready: true, desc: "수강생 · 선생님 검색, 이용 정지, 관리자 지정", page: usersPage },
       { path: "/experts", label: "선생님 심사", ready: true, title: "선생님 심사", desc: "프로필을 보고 승인하거나 반려해요", page: expertsPage },
+      { path: "/anonymity", label: "이름 가리기", title: "이름 가리기 신청", ready: true, desc: "겸직 규정 등으로 실명을 가리려는 선생님의 신청 — 승인하면 공개 화면에 ‘김OO’로 보여요", page: anonymityPage },
       { path: "/videos", label: "경력 서류 · 소개 영상", title: "경력 서류 · 소개 영상", ready: true, desc: "서류를 확인하면 '경력 확인됨', 영상은 승인해야 프로필에 보여요", page: credentialsPage },
     ],
   },
