@@ -2,18 +2,11 @@
 // 시간은 모두 한국 시간(KST) 기준.
 import { api } from "../api.js";
 import { busy, confirmDialog, dateText, esc, html, state, toast, view } from "../shared/ui.js";
-import { KST_NOTE, kst, kstIso, kstText, monthCalendar, pickTimeDialog, todayKst } from "../lesson-ui.js";
+import { KST_NOTE, kst, kstIso, kstText, monthCalendar, monthEnd, pickTimeDialog, shiftMonth, todayKst } from "../lesson-ui.js";
 
 const WD = "일월화수목금토";
 const HOURS = Array.from({ length: 16 }, (_, i) => i + 7); // 7시 ~ 22시 칸
 const STATUS = { awaiting_confirmation: "예약 요청", pending_payment: "결제 대기", scheduled: "확정", completed: "완료" };
-const p2 = (n) => String(n).padStart(2, "0");
-const shiftMonth = (ym, n) => {
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + n, 1));
-  return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}`;
-};
-const monthEnd = (ym) => new Date(Date.parse(`${shiftMonth(ym, 1)}-01T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 export async function proLessonsPage(el) {
   el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Lessons</div><h1>레슨 일정</h1>

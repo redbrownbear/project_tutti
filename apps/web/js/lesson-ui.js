@@ -25,12 +25,14 @@ export const kstIso = (date, hm) => new Date(`${date}T${hm}:00+09:00`).toISOStri
 export const todayKst = () => kst(new Date().toISOString()).date;
 const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const monthOf = (date) => date.slice(0, 7);
-const shiftMonth = (ym, n) => {
+/** "2026-12" → n달 뒤 "YYYY-MM" */
+export const shiftMonth = (ym, n) => {
   const [y, m] = ym.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1 + n, 1));
   return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}`;
 };
-const monthEnd = (ym) => addDays(`${shiftMonth(ym, 1)}-01`, -1);
+/** 그 달 마지막 날 "YYYY-MM-DD" */
+export const monthEnd = (ym) => addDays(`${shiftMonth(ym, 1)}-01`, -1);
 
 /** 창 하나(닫기 · 바깥 누르면 닫힘). 돌려준 close()로 닫는다 */
 export function sheet(title, bodyHtml, { wide = false } = {}) {
