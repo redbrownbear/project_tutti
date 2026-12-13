@@ -139,6 +139,8 @@ export async function proNotePage(el, { params }) {
           <div id="pages"></div></div></div>
         <aside class="stick"><div class="pn">
           <label class="lab">맛보기 쪽(쉼표로 구분)</label><input class="inp" id="pv" value="${n.previewPages.join(", ")}" ${editable ? "" : "disabled"}>
+          <label class="lab">악보마켓 한 줄 소개 <small class="note">60자</small></label><input class="inp" id="tg" maxlength="60" value="${n.tagline ?? ""}" placeholder="예: 페달 · 호흡 표시까지 꼼꼼히 적었어요" ${editable ? "" : "disabled"}>
+          <label class="lab">포함 내용(쉼표로 구분, 8개까지)</label><input class="inp" id="inc" value="${(n.includes ?? []).join(", ")}" placeholder="예: 운지, 페달, 호흡, 해석 메모" ${editable ? "" : "disabled"}>
           <label class="lab" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cr" ${n.copyrightConfirmed ? "checked" : ""} ${editable ? "" : "disabled"}> ${COPYRIGHT_TEXT[n.kind] ?? COPYRIGHT_TEXT.annotated}</label>
           ${editable ? html`<button type="button" class="b w" id="save" style="margin-top:12px">저장</button>` : ""}
           <div style="display:grid;gap:8px;margin-top:8px">
@@ -175,6 +177,10 @@ export async function proNotePage(el, { params }) {
     previewPages: [...new Set(el.querySelector("#pv").value.split(",").map((x) => Number(x.trim())).filter((x) => Number.isInteger(x) && x > 0))],
     copyrightConfirmed: el.querySelector("#cr").checked,
   });
+  const marketForm = () => ({
+    tagline: el.querySelector("#tg").value.trim() || null,
+    includes: [...new Set(el.querySelector("#inc").value.split(",").map((x) => x.trim().slice(0, 20)).filter(Boolean))].slice(0, 8),
+  });
   el.firstElementChild.addEventListener("click", (e) => {
     const del = e.target.closest("[data-del]");
     if (del)
@@ -194,6 +200,7 @@ export async function proNotePage(el, { params }) {
     if (e.target.closest("#save"))
       busy(e.target.closest("#save"), async () => {
         await api.updateNote(n.id, noteForm());
+        await api.setMarketCopy(n.id, marketForm());
         toast("저장했어요");
         reload();
       });
