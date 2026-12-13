@@ -8,6 +8,7 @@ import type { RoomWindow } from '../video/service.js';
 import { expertCancelLesson, listChangeRequests } from '../lessons/changes.js';
 import { notify } from '../me/notify.js';
 import { postOrderSystemMessage } from '../chat/service.js';
+import { recordNoResponse } from './noResponse.js';
 import type { TossClient } from '../payments/toss.js';
 import type { ChangeRequest } from '../lessons/changes.js';
 
@@ -93,8 +94,8 @@ export async function readLessonBooking(db: SqlExecutor, orderId: string): Promi
 
 async function lockExpertLesson(tx: SqlExecutor, expertId: string, orderId: string) {
   const r = (
-    await tx.query<{ expert_id: string; starts_at: string }>(
-      `select o.expert_id, b.starts_at::text from orders o join lesson_bookings b on b.order_id = o.id
+    await tx.query<{ expert_id: string; starts_at: string; confirmed: boolean }>(
+      `select o.expert_id, b.starts_at::text, b.confirmed_at is not null as confirmed from orders o join lesson_bookings b on b.order_id = o.id
         where o.id = $1 for update of o`,
       [orderId],
     )
@@ -178,6 +179,8 @@ export async function completeLesson(db: Db, expertId: string, orderId: string):
     if (Date.parse(r.starts_at) > Date.now()) {
       throw new ApiError(409, 'lesson.not_started', '레슨 시작 시각이 지난 뒤에 완료할 수 있어요.');
     }
+    // 수락하지 않은 레슨은 끝낼 수 없다(정산이 잡히면 안 된다). 시작이 지나면 예약 작업이 환불한다
+    if (!r.confirmed) throw new ApiError(409, 'lesson.not_confirmed', '확정하지 않은 레슨은 완료할 수 없어요.');
     await transitionOrder(tx, orderId, 'completed', { actor: 'expert', userId: expertId, reason: '레슨 완료' });
     await tx.query('update lesson_bookings set completed_at = now() where order_id = $1', [orderId]);
   });
@@ -243,16 +246,22 @@ export async function expireLessonRequests(db: Db): Promise<number> {
   return n;
 }
 
-/** 예약 작업: 먼저 결제했는데 수락 기한(lesson_accept_hours)이 지나도록 선생님이 답하지 않은 레슨 → 전액 환불 */
+/**
+ * 예약 작업: 먼저 결제했는데 수락 기한(lesson_accept_hours)이나 레슨 시작 시각이 지나도록
+ * 선생님이 답하지 않은 레슨 → 전액 환불 + 무응답 기록(코멘트 수락 기한과 같은 기준)
+ */
 export async function refundUnacceptedLessons(db: Db, toss: TossClient | undefined): Promise<number> {
   const due = await db.query<{ order_id: string; expert_id: string }>(
     `select b.order_id, o.expert_id from lesson_bookings b join orders o on o.id = b.order_id
-      where o.status = 'scheduled' and b.confirmed_at is null and b.respond_by <= now() limit 100`,
+      where o.status = 'scheduled' and b.confirmed_at is null and (b.respond_by <= now() or b.starts_at <= now()) limit 100`,
   );
   let n = 0;
   for (const r of due.rows) {
     try {
-      await expertCancelLesson(db, toss, r.expert_id, r.order_id, '수락 기한 안에 선생님 답이 없어 자동 환불', 'system');
+      await expertCancelLesson(db, toss, r.expert_id, r.order_id, '수락 기한 안에 선생님 답이 없어 자동 환불', 'system', {
+        onlyUnaccepted: true,
+      });
+      await recordNoResponse(db, r.order_id, 'accept');
       await postOrderSystemMessage(db, r.order_id, '수락 기한 안에 선생님 답이 없어 전액 환불됐어요.');
       n++;
     } catch (err) {

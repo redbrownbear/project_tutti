@@ -272,11 +272,12 @@ async function markOrderPaid(tx: SqlExecutor, orderId: string): Promise<boolean>
   const next = order.kind === 'lesson' ? 'scheduled' : order.kind === 'note' ? 'completed' : 'waiting_submission';
   await transitionOrder(tx, orderId, next, { actor: 'system', userId: null });
   // 먼저 결제한 레슨(선생님 수락 전): 수락 기한을 잡는다. 기한 안에 답이 없으면 예약 작업이 전액 환불
+  // 레슨 시작이 기한보다 빠르면 시작 시각이 곧 기한(시작 뒤에는 수락할 수 없다)
   if (next === 'scheduled') {
     const hours = await getSetting<number>(tx, 'lesson_accept_hours');
     if (typeof hours === 'number' && hours > 0) {
       await tx.query(
-        `update lesson_bookings set respond_by = now() + make_interval(secs => $2) where order_id = $1 and confirmed_at is null`,
+        `update lesson_bookings set respond_by = least(now() + make_interval(secs => $2), starts_at) where order_id = $1 and confirmed_at is null`,
         [orderId, Math.round(hours * 3600)],
       );
     }

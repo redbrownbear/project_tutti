@@ -68,6 +68,7 @@ export async function joinLessonRoom(db: SqlExecutor, cfg: LiveKitConfig | undef
       buyer_id: string;
       expert_id: string;
       status: string;
+      confirmed: boolean;
       mode: string;
       starts_at: string;
       duration_min: number;
@@ -75,7 +76,7 @@ export async function joinLessonRoom(db: SqlExecutor, cfg: LiveKitConfig | undef
       buyer_name: string | null;
       expert_name: string | null;
     }>(
-      `select o.buyer_id, o.expert_id, o.status, b.mode, b.starts_at::text, b.duration_min, b.room_started_at::text,
+      `select o.buyer_id, o.expert_id, o.status, b.confirmed_at is not null as confirmed, b.mode, b.starts_at::text, b.duration_min, b.room_started_at::text,
               bu.display_name as buyer_name, eu.display_name as expert_name
          from orders o
          join lesson_bookings b on b.order_id = o.id
@@ -91,6 +92,10 @@ export async function joinLessonRoom(db: SqlExecutor, cfg: LiveKitConfig | undef
   const now = Date.now();
   if (!(window.testMode ? TEST_ROOM_STATUSES : ROOM_STATUSES).includes(r.status)) {
     throw new ApiError(409, 'lesson.room_closed', '결제가 끝난 예약 레슨만 입장할 수 있어요.');
+  }
+  // 먼저 결제한 레슨은 선생님이 확정한 뒤에만 방이 열린다
+  if (!window.testMode && !r.confirmed) {
+    throw new ApiError(409, 'lesson.not_confirmed', '선생님이 레슨을 확정한 뒤에 입장할 수 있어요.');
   }
   if (!window.testMode && window.opensAt && now < Date.parse(window.opensAt)) {
     throw new ApiError(409, 'lesson.room_not_open', '아직 입장 시간이 아니에요.');

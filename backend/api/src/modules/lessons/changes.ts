@@ -270,6 +270,7 @@ export async function expertCancelLesson(
   orderId: string,
   reason: string,
   actor: 'expert' | 'system' = 'expert',
+  opts: { onlyUnaccepted?: boolean } = {},
 ): Promise<OrderStatus> {
   const cur = (
     await db.query<{ expert_id: string; status: OrderStatus }>(
@@ -296,6 +297,11 @@ export async function expertCancelLesson(
     status = await refundOrder(db, toss, orderId, by, async (tx) => {
       const s = (await tx.query<{ status: OrderStatus }>('select status from orders where id = $1', [orderId])).rows[0]!;
       if (s.status !== 'scheduled') throw new ApiError(409, 'order.invalid_transition', '지금은 취소할 수 없는 예약이에요.');
+      // 자동 환불: 조회한 뒤 선생님이 막 확정했으면 환불하지 않는다(주문 잠금 아래에서 다시 본다)
+      if (opts.onlyUnaccepted) {
+        const b = (await tx.query<{ ok: boolean }>('select confirmed_at is null as ok from lesson_bookings where order_id = $1', [orderId])).rows[0];
+        if (!b?.ok) throw new ApiError(409, 'lesson.already_confirmed', '이미 확정된 레슨이에요.');
+      }
       await mark(tx);
     });
   } else if (cur.status === 'awaiting_confirmation' || cur.status === 'pending_payment') {

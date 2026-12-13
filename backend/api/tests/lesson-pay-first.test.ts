@@ -90,4 +90,28 @@ describe('1:1 레슨 — 먼저 결제 → 선생님 수락(0058)', () => {
     expect(o.lesson.confirmedAt).not.toBeNull();
     expect(Date.parse(o.lesson.startsAt)).toBe(Date.parse(startsAt));
   });
+  it('수락 기한은 레슨 시작을 넘지 않고, 시작이 지나도록 답이 없으면 환불 · 무응답 기록', async () => {
+    const start = inHours(10);
+    const id = await requestAndPay('online', start);
+    const o = await order(id);
+    expect(Date.parse(o.lesson.respondBy)).toBe(Date.parse(start));
+
+    // 확정 전에는 화상 방도 열리지 않는다
+    await w.db.query(`update app_settings set value = 'false' where key = 'lesson_room_test_mode'`);
+    const room = await w.call('POST', `/orders/${id}/lesson/room`, B);
+    expect(room.status).toBe(409);
+    expect((await w.json(room)).error.code).toBe('lesson.not_confirmed');
+
+    // 시작이 지났는데 수락하지 않은 레슨: 완료 처리(정산) 불가, 예약 작업이 환불
+    await w.db.query(`update lesson_bookings set starts_at = now() - interval '5 minutes', respond_by = now() + interval '1 hour' where order_id = $1`, [id]);
+    const done = await w.call('POST', `/orders/${id}/lesson/complete`, E);
+    expect(done.status).toBe(409);
+    expect((await w.json(done)).error.code).toBe('lesson.not_confirmed');
+    const r = await w.call('POST', '/jobs/orders', undefined, undefined, { 'x-jobs-token': JOBS });
+    expect(await w.json(r)).toMatchObject({ lessonsAutoRefunded: 1 });
+    expect((await order(id)).status).toBe('refunded');
+    const nr = await w.db.query(`select stage from expert_no_responses where order_id = $1`, [id]);
+    expect(nr.rows).toEqual([{ stage: 'accept' }]);
+    expect((await w.db.query(`select 1 from settlements where order_id = $1`, [id])).rows).toHaveLength(0);
+  });
 });
