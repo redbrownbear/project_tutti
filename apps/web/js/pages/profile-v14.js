@@ -1,4 +1,4 @@
-// 앱 v14 선생님 프로필 항목: 영문 이름 · 성별 · 출생연도 / 레슨 대상 · 레벨 · 나이 · 방식 / 학력 / 재직 · 출강 · 수상 · 심사 · 연주 · 매니지먼트 /
+// 앱 v14 선생님 프로필 항목: 영문 이름(성별 · 출생연도는 경력 · 인증 서류 칸에 이미 있다) / 레슨 대상 · 레벨 · 나이 · 방식 / 학력 / 재직 · 출강 · 수상 · 심사 · 연주 · 매니지먼트 /
 // 대표 경력 한 줄 · 전문 분야 태그 · 가르치는 방식. 선생님 가입(join)과 선생님 프로필(pro)이 같이 쓴다.
 // 값 검사(글자 수 · 개수 · 보기)는 서버가 다시 한다(experts/profileFields.ts).
 import { api } from "../api.js";
@@ -31,8 +31,6 @@ export function v14Sections(p, editable = true) {
   const edu = Object.fromEntries((c.education ?? []).map((x) => [x.level, x]));
   return {
     basic: html`<label class="lab">영문 이름 <small class="note">선택</small></label><input class="inp" id="v14en" maxlength="50" placeholder="예: Seoyeon Yoon" value="${p?.englishName ?? ""}"${dis(editable)}>
-      <div class="crow2"><div><label class="lab">성별</label><select class="inp" id="v14gender"${dis(editable)}><option value="">밝히지 않음</option><option value="female"${sel(p?.gender === "female")}>여성</option><option value="male"${sel(p?.gender === "male")}>남성</option></select></div>
-      <div><label class="lab">출생연도 <small class="note">나이대 찾기에만 쓰고 보이지 않아요</small></label><input class="inp" id="v14birth" inputmode="numeric" maxlength="4" placeholder="예: 1988" value="${p?.birthYear ?? ""}"${dis(editable)}></div></div>
       <p class="note" style="margin-top:6px">이름을 가리고 활동하려면 승인 뒤 프로필에서 ‘이름 가리기’를 신청해 주세요.</p>`,
     target: html`<h4 style="margin:0 0 8px">레슨 대상 <small class="note">여러 개</small></h4><div class="chips" id="v14goals">${TYPES.map(([k, n, sub]) => html`<label class="chip" title="${sub}"><input type="checkbox" name="v14goal" value="${k}"${chk(goals.has(k))}${dis(editable)}> ${n}</label>`)}</div>
       <div id="v14levels">${TYPES.map(([k, n]) => html`<div data-lv="${k}" ${goals.has(k) ? "" : raw("hidden")}><h4 style="margin:12px 0 6px">${n} 레벨</h4><div class="chips">${LEVELS[k].map((l) => box(`v14lv-${k}`, l, l, (p?.lessonLevels?.[k] ?? []).includes(l), editable))}</div></div>`)}</div>
@@ -80,8 +78,6 @@ export function collectV14(root) {
   const goals = checked("v14goal");
   const ages = checked("v14age");
   if (!ages.length) throw new Error("가르치는 나이를 한 가지는 골라 주세요.");
-  const birth = v("#v14birth");
-  if (birth && !/^(19|20)\d{2}$/.test(birth)) throw new Error("출생연도는 네 자리로 적어 주세요(예: 1988).");
   const education = [...root.querySelectorAll("[data-edu]")]
     .map((r) => ({ level: r.dataset.edu, school: r.querySelector('[data-f="school"]').value.trim(), major: r.querySelector('[data-f="major"]').value.trim(), status: r.querySelector('[data-f="status"]').value }))
     .filter((x) => x.school)
@@ -104,8 +100,6 @@ export function collectV14(root) {
   }
   return {
     englishName: v("#v14en") || null,
-    gender: v("#v14gender") || null,
-    birthYear: birth ? Number(birth) : null,
     lessonGoals: goals,
     lessonLevels: Object.keys(levels).length ? levels : null,
     teachAges: ages,
