@@ -31,6 +31,16 @@ if (lesson.status !== 201) console.warn('lesson service', lesson.status, await l
 await w.call('PATCH', '/experts/profile', E, { bio: '보컬 12년 차, 호흡과 발성을 기초부터 봐 드려요.' });
 for (const uid of ['w-buyer', 'w-buyer2']) await w.call('GET', '/auth/me', uid);
 await w.orderReady('w-buyer2', 'audio');
+// 악보마켓: 판매 중 악보 하나(맛보기 1쪽) + 확인된 대표 경력 한 줄
+{
+  const note = (await w.json(await w.call('POST', '/notes', E, { categoryId: vocal, title: '헨델 울게 하소서', composer: 'G. F. Handel', priceKrw: 12000, previewPages: [1], copyrightConfirmed: true }))).note.id;
+  for (const pg of [1, 2]) await w.call('PUT', `/notes/${note}/pages/${pg}`, E, { fileId: await w.upload(E, { purpose: 'note_page', fileName: 'p.jpg', mimeType: 'image/jpeg' }) });
+  await w.call('POST', `/notes/${note}/submit`, E);
+  await w.call('POST', `/admin/notes/${note}/approve`, 'w-admin', {});
+  await w.call('PUT', `/notes/${note}/market`, E, { tagline: '숨 쉬는 자리까지 표시했어요', includes: ['호흡', '프레이징'] });
+  await w.call('PATCH', '/experts/profile', E, { careerLine: '서울시향 객원 수석' });
+  await w.call('POST', `/admin/experts/${w.expertId}/career-line`, 'w-admin', { action: 'verify', careerLine: '서울시향 객원 수석' });
+}
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
