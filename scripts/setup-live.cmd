@@ -94,7 +94,16 @@ call gcloud.cmd projects add-iam-policy-binding %PROJECT% --member=serviceAccoun
 echo [9/10] Cloud Run 서비스 자리 만들기(설정만, 코드는 live 브랜치 병합 때 올라감)
 call gcloud.cmd run services describe lessonnote-api --region %REGION% --project %PROJECT% >nul 2>&1
 if errorlevel 1 (
-  call gcloud.cmd run deploy lessonnote-api --image us-docker.pkg.dev/cloudrun/container/hello --region %REGION% --project %PROJECT% --quiet --allow-unauthenticated --service-account %SA% --add-cloudsql-instances %CONN% --set-secrets DATABASE_URL=database-url:latest,JOBS_TOKEN=jobs-token:latest --update-env-vars "^|^FIREBASE_PROJECT_ID=%PROJECT%|GCS_BUCKET=%BUCKET%|MIGRATE_ON_START=1|CORS_ORIGINS=https://lesson-link.co,https://www.lesson-link.co|WEB_BASE_URL=https://lesson-link.co/" || goto :fail
+  rem call은 ^를 두 번 붙여 "^|^" 구분자가 깨진다 → 환경변수는 파일로 넘긴다
+  > "%TEMP%\live-env.yaml" (
+    echo FIREBASE_PROJECT_ID: "%PROJECT%"
+    echo GCS_BUCKET: "%BUCKET%"
+    echo MIGRATE_ON_START: "1"
+    echo CORS_ORIGINS: "https://lesson-link.co,https://www.lesson-link.co"
+    echo WEB_BASE_URL: "https://lesson-link.co/"
+  )
+  rem marketmile 조직 정책이 allUsers 공개를 막는다 → 호출자 IAM 검사만 끈다(인증은 서버가 Firebase 토큰으로 한다)
+  call gcloud.cmd run deploy lessonnote-api --image us-docker.pkg.dev/cloudrun/container/hello --region %REGION% --project %PROJECT% --quiet --no-invoker-iam-check --service-account %SA% --add-cloudsql-instances %CONN% --set-secrets DATABASE_URL=database-url:latest,JOBS_TOKEN=jobs-token:latest --env-vars-file "%TEMP%\live-env.yaml" || goto :fail
 )
 for /f %%u in ('gcloud.cmd run services describe lessonnote-api --region %REGION% --project %PROJECT% --format^=value^(status.url^)') do set APIURL=%%u
 
