@@ -2,6 +2,7 @@
 // 흐름: 버튼 → 회사 로그인 화면(authorize) → /oauth/<회사>?code&state 로 돌아옴 → 서버 POST /auth/<회사>
 //      → Firebase 커스텀 토큰 → signInWithCustomToken. 회사 키 · 시크릿은 서버에만 있다.
 
+import { t } from "../i18n.js";
 const AUTHORIZE = {
   kakao: "https://kauth.kakao.com/oauth/authorize",
   naver: "https://nid.naver.com/oauth2.0/authorize",
@@ -66,12 +67,12 @@ export function readCallback({ origin, pathname, search, storage }) {
 
   if (params.get("error")) {
     // 사용자가 동의 화면에서 취소한 경우 등
-    return { provider, next, error: "로그인을 취소했어요." };
+    return { provider, next, error: t("login.oauth_cancelled") };
   }
   const code = params.get("code");
   const state = params.get("state");
   if (!code || !saved || saved.provider !== provider || !state || saved.state !== state) {
-    return { provider, next, error: "로그인 요청을 확인하지 못했어요. 다시 시도해 주세요." };
+    return { provider, next, error: t("login.oauth_invalid") };
   }
   const body = provider === "kakao" ? { code, redirectUri: redirectUriFor(provider, origin) } : { code, state };
   return { provider, next, body };

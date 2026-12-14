@@ -325,7 +325,7 @@ export async function renderMaterials(box, o, { editable = true } = {}) {
     const fileKind = kind === "score" || kind === "video";
     const sh = sheet(t("lesson.upload_kind", { kind: MAT_KIND[kind] }), html`
       ${fileKind ? html`<label class="lab">${t("lesson.file")}<input class="inp" type="file" data-f accept="${kind === "score" ? "image/*,application/pdf" : "video/*,audio/*"}"></label>` : ""}
-      ${kind === "youtube" ? html`<label class="lab">유튜브 주소<input class="inp" data-yt placeholder="https://youtu.be/..."></label>` : ""}
+      ${kind === "youtube" ? html`<label class="lab">${t("credentials.070")}<input class="inp" data-yt placeholder="https://youtu.be/..."></label>` : ""}
       ${kind === "memo" ? html`<label class="lab">${t("lesson.memo")}<textarea class="inp" data-memo placeholder="${t("lesson.memo_placeholder")}"></textarea></label>` : html`<label class="lab">${t("lesson.name_optional")}<input class="inp" data-title placeholder="${t("lesson.name_example")}"></label>`}
       <p class="err" data-err></p><div class="acts"><button type="button" class="b" data-x>${t("common.close")}</button><button type="button" class="b dk" data-ok>${t("lesson.upload")}</button></div>`);
     sh.el.addEventListener("click", async (ev) => {
