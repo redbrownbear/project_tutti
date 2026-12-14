@@ -12,12 +12,14 @@
 flutter pub get
 flutter analyze
 flutter test
-flutter run                                         # 운영 API(기본값)
+flutter run                                         # DEV(기본값, project-masters-dev)
+flutter run --dart-define=APP_ENV=live              # LIVE(project-masters-live) — 출시용 빌드는 이것으로
 flutter run --dart-define=API_BASE_URL=https://<다른 API 주소>
 flutter run --dart-define=WEB_ORIGIN=https://<웹 주소>   # 로그인 · 결제창이 돌아오는 주소(기본 https://project-masters-dev.web.app)
 ```
 
-서버 주소 · 웹 주소 기본값은 `lib/core/config/app_config.dart` 한 곳에만 있다.
+서버 주소 · 웹 주소 기본값(DEV · LIVE)은 `lib/core/config/app_config.dart` 한 곳에만 있다.
+Firebase 앱 설정도 DEV와 LIVE를 따로 등록한다(LIVE 프로젝트를 만든 뒤).
 
 Firebase 설정 파일이 없어도 앱은 켜진다. 그때는 둘러보기(홈 · 선생님 · 일정)만 되고, 로그인 · 알림은
 "로그인 설정이 아직 끝나지 않았어요" 안내가 나온다.
