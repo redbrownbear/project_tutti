@@ -8,6 +8,7 @@ import { api } from "../api.js";
 import { uploadMedia, uploadOne } from "../upload.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
 import { bytesText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { t as tr } from "../shared/i18n.js";
 import { go } from "../router.js";
 import { youtubeEmbed, youtubeIdOf } from "../youtube.js";
 
@@ -25,9 +26,9 @@ export function parseLength(v) {
   return null;
 }
 
-const PURPOSES = [["univ_exam", "음대 입시"], ["arts_school_exam", "예중 · 예고 입시"], ["competition", "콩쿠르"], ["recital", "연주회 · 오디션"], ["hobby", "취미"], ["other", "기타"]];
-const QUICK = ["전체적으로 어떤지 궁금해요", "테크닉이 부족한 부분을 알려 주세요", "해석 · 표현을 봐 주세요", "템포가 맞는지 봐 주세요", "입시 · 대회에서 통할지 알고 싶어요"];
-const SCORE_ITEMS = ["정확성 · 음정", "리듬 · 템포", "음색 · 터치", "페달 · 소리 조절", "해석 · 프레이징"];
+const PURPOSES = [["univ_exam", tr("purpose.univ_exam")], ["arts_school_exam", tr("purpose.arts_school_exam")], ["competition", tr("schedule.competition")], ["recital", tr("purpose.recital")], ["hobby", tr("purpose.hobby")], ["other", tr("media.other")]];
+const QUICK = [tr("submit.q1"), tr("submit.q2"), tr("submit.q3"), tr("submit.q4"), tr("submit.q5")];
+const SCORE_ITEMS = [tr("score.accuracy"), tr("score.rhythm"), tr("score.tone"), tr("score.pedal"), tr("score.interpretation")];
 
 export async function submitPage(el, { params }) {
   const data = await view(
@@ -40,47 +41,47 @@ export async function submitPage(el, { params }) {
     },
     ({ order: o }) => {
       if (o.myRole !== "buyer" || !canUpload(o)) {
-        return html`<div class="wrap pgh">${state.empty("지금은 자료를 올릴 수 없어요", "결제가 끝나고 아직 자료를 올리지 않았거나, 선생님이 보완을 요청한 주문에서만 올릴 수 있어요.", html`<a class="b" href="/orders/${o.id}">주문으로</a>`)}</div>`;
+        return html`<div class="wrap pgh">${state.empty(tr("submit.cannot_upload"), tr("submit.cannot_upload_sub"), html`<a class="b" href="/orders/${o.id}">${tr("submit.to_order")}</a>`)}</div>`;
       }
       const video = o.service?.mediaType === "video";
-      return html`<div class="wrap"><div class="pgh"><a class="back" href="/orders/${o.id}">주문 상세</a><div class="eyebrow">Upload</div>
-        <h1>${MEDIA_TYPE[o.service?.mediaType] ?? "자료"}을(를) 올려 주세요</h1>
-        <p>${o.service?.title ?? ""} · ${teacherName(o.service?.expertDisplayName)}. 올린 파일은 신청한 선생님만 볼 수 있어요.</p>
-        ${video || o.service?.mediaType === "audio" ? html`<p class="note" style="margin-top:8px"><b>${video ? "한 영상" : "한 녹음"}에는 한 곡만</b> 담아 주세요. 다른 곡이 섞여 있으면 선생님이 보완을 요청할 수 있어요.</p>` : ""}</div>
+      return html`<div class="wrap"><div class="pgh"><a class="back" href="/orders/${o.id}">${tr("submit.order_detail")}</a><div class="eyebrow">Upload</div>
+        <h1>${tr("submit.title", { kind: MEDIA_TYPE[o.service?.mediaType] ?? tr("request.material") })}</h1>
+        <p>${o.service?.title ?? ""} · ${teacherName(o.service?.expertDisplayName)}. ${tr("submit.only_teacher")}</p>
+        ${video || o.service?.mediaType === "audio" ? html`<p class="note" style="margin-top:8px"><b>${video ? tr("request.one_piece_video") : tr("request.one_piece_audio")}</b> ${tr("submit.one_piece_body")}</p>` : ""}</div>
         <div class="cols"><div>
-          <div class="pn"><label class="lab" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="anon" checked style="margin-top:3px"><span><b>익명으로 보내기</b><br><small class="note">선생님께 이름과 사진이 보이지 않아요.${video ? " 영상 속 얼굴은 자동으로 가리고, 올린 뒤 직접 확인해요." : ""}</small></span></label></div>
+          <div class="pn"><label class="lab" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="anon" checked style="margin-top:3px"><span><b>${tr("submit.send_anon")}</b><br><small class="note">${tr("submit.anon_note")}${video ? ` ${tr("submit.anon_video")}` : ""}</small></span></label></div>
           <div id="pendingBox"></div>
-          <div class="pn" id="srcPanel"><h3><i>1</i>${video ? "영상" : "파일"} 올리기</h3>
-            <ul class="note" style="margin:0 0 12px 18px;line-height:1.7"><li>소리가 잘 들리게 찍어 주세요.</li>${video ? html`<li>팔 · 어깨 · 다리가 함께 보이면 자세까지 봐 드릴 수 있어요.</li>` : html`<li>녹음만 보내면 자세 · 손 모양 코멘트는 어려워요.</li>`}<li>한 ${video ? "영상" : "녹음"}에는 한 곡만 담아 주세요.</li></ul>
-            ${video ? html`<div class="tabs" id="src"><button type="button" class="on" data-src="file">파일 올리기</button><button type="button" data-src="youtube">유튜브 링크</button></div>` : ""}
+          <div class="pn" id="srcPanel"><h3><i>1</i>${video ? tr("submit.upload_video") : tr("submit.upload_file")}</h3>
+            <ul class="note" style="margin:0 0 12px 18px;line-height:1.7"><li>${tr("submit.tip_sound")}</li>${video ? html`<li>${tr("submit.tip_posture")}</li>` : html`<li>${tr("submit.tip_audio")}</li>`}<li>${video ? tr("submit.one_per_video") : tr("submit.one_per_audio")}</li></ul>
+            ${video ? html`<div class="tabs" id="src"><button type="button" class="on" data-src="file">${tr("submit.upload_file")}</button><button type="button" data-src="youtube">${tr("submit.youtube_link")}</button></div>` : ""}
             <div id="srcFile">
-              <label class="drop" id="drop"><input type="file" id="file" accept="${video ? "video/*" : "audio/*,.m4a,.mp3,.wav"}"><b>파일 고르기</b><br><small class="note">${video ? "영상은 90분 · 3GB까지 올릴 수 있어요." : "mp3 · m4a · wav 녹음 파일을 90분까지 올릴 수 있어요."}</small></label>
+              <label class="drop" id="drop"><input type="file" id="file" accept="${video ? "video/*" : "audio/*,.m4a,.mp3,.wav"}"><b>${tr("submit.pick_file")}</b><br><small class="note">${video ? tr("submit.video_limit") : tr("submit.audio_limit")}</small></label>
               <div id="picked"></div>
-              ${video ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="blur" style="margin-top:3px"><span><b>얼굴 모자이크</b><br><small class="note">영상 속 얼굴을 자동으로 가려요. 올린 뒤 처리에 영상 길이만큼 시간이 걸릴 수 있고, 끝나면 미리보기로 확인하고 제출해요. 옆얼굴이나 가려진 얼굴은 놓칠 수 있어요. 성악 · 관악처럼 입 모양을 봐야 하는 레슨은 끄는 것을 권해요.</small></span></label>` : ""}
+              ${video ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="blur" style="margin-top:3px"><span><b>${tr("submit.blur")}</b><br><small class="note">${tr("submit.blur_note")}</small></span></label>` : ""}
             </div>
             ${video ? html`<div id="srcYoutube" hidden>
               <input class="inp" id="yt" inputmode="url" placeholder="https://youtu.be/..." autocomplete="off">
-              ${o.status === "pending_payment" ? html`<input class="inp" id="ytLen" style="margin-top:8px" placeholder="영상 길이 (예: 4:30)" autocomplete="off"><p class="note" style="margin-top:6px">금액을 정하려고 영상 길이를 받아요. 유튜브에 보이는 길이를 그대로 적어 주세요.</p>` : ""}
-              <p class="note" style="margin-top:8px">유튜브에 올린 영상 주소를 붙여 넣어 주세요. 선생님이 이 화면 안에서 재생하며 코멘트해요. ‘비공개’ 영상은 재생되지 않으니 ‘일부 공개’로 올려 주세요.</p>
+              ${o.status === "pending_payment" ? html`<input class="inp" id="ytLen" style="margin-top:8px" placeholder="${tr("submit.yt_len")}" autocomplete="off"><p class="note" style="margin-top:6px">${tr("submit.yt_len_note")}</p>` : ""}
+              <p class="note" style="margin-top:8px">${tr("submit.yt_note")}</p>
               <div id="ytPreview" style="margin-top:12px"></div>
-              <label class="lab" id="ytFaceRow" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="ytFace" style="margin-top:3px"><span><b>얼굴이 나오지 않는 영상이에요</b><br><small class="note">유튜브 영상은 자동으로 가릴 수 없어서, 익명으로 보낼 때는 확인을 받아요.</small></span></label></div>` : ""}
+              <label class="lab" id="ytFaceRow" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="ytFace" style="margin-top:3px"><span><b>${tr("submit.no_face")}</b><br><small class="note">${tr("submit.no_face_note")}</small></span></label></div>` : ""}
           </div>
-          <div class="pn"><h3><i>2</i>곡 정보</h3>
-            <div class="crow2"><input class="inp" id="composer" maxlength="60" placeholder="작곡가 (예: 쇼팽)" autocomplete="off"><input class="inp" id="piece" maxlength="100" placeholder="곡명${o.status === "revision_requested" ? "" : " (필수)"}" autocomplete="off"></div>
-            <input class="inp" id="movement" maxlength="60" style="margin-top:8px" placeholder="악장 · 부분 (선택, 예: 1악장 처음~32마디)" autocomplete="off">
-            ${o.service?.perMinuteKrw ? html`<p class="note" style="margin-top:8px">${o.service?.length ? html`올린 길이 ${Math.floor(o.service.length.durationSec / 60)}분 ${o.service.length.durationSec % 60}초. ` : ""}기본 ${o.service?.length?.includedMin ?? 4}분까지이고, 넘으면 1분당 ${won(o.service.perMinuteKrw)}이 더해져요. 길이는 올리면 자동으로 재요.</p>` : ""}
-            <h4 style="margin-top:12px">목적</h4><p class="chips" id="purpose">${PURPOSES.map(([k, n]) => html`<button type="button" class="chip" data-p="${k}">${n}</button>`)}</p></div>
-          <div class="pn"><h3><i>3</i>선생님께 질문 <small>선택 · 500자</small></h3>
+          <div class="pn"><h3><i>2</i>${tr("submit.piece_info")}</h3>
+            <div class="crow2"><input class="inp" id="composer" maxlength="60" placeholder="${tr("submit.composer")}" autocomplete="off"><input class="inp" id="piece" maxlength="100" placeholder="${o.status === "revision_requested" ? tr("submit.piece") : tr("submit.piece_required")}" autocomplete="off"></div>
+            <input class="inp" id="movement" maxlength="60" style="margin-top:8px" placeholder="${tr("submit.movement")}" autocomplete="off">
+            ${o.service?.perMinuteKrw ? html`<p class="note" style="margin-top:8px">${o.service?.length ? `${tr("submit.uploaded_len", { m: Math.floor(o.service.length.durationSec / 60), s: o.service.length.durationSec % 60 })} ` : ""}${tr("submit.len_rule", { min: o.service?.length?.includedMin ?? 4, price: won(o.service.perMinuteKrw) })}</p>` : ""}
+            <h4 style="margin-top:12px">${tr("submit.purpose")}</h4><p class="chips" id="purpose">${PURPOSES.map(([k, n]) => html`<button type="button" class="chip" data-p="${k}">${n}</button>`)}</p></div>
+          <div class="pn"><h3><i>3</i>${tr("submit.questions")} <small>${tr("submit.optional_500")}</small></h3>
             <p class="chips" id="quick">${QUICK.map((q) => html`<button type="button" class="chip" data-q="${q}">${q}</button>`)}</p>
-            <textarea class="inp" id="note" maxlength="500" style="margin-top:8px" placeholder="특히 봐 주었으면 하는 마디나 고민을 적어 주세요"></textarea><small class="note" id="noteCount">0 / 500</small></div>
-          <div class="pn"><h3><i>4</i>항목별 점수</h3><label class="lab" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="wantScores" checked style="margin-top:3px"><span><b>점수도 받기</b> <small class="note">추가 비용 없음</small><br><small class="note">${SCORE_ITEMS.join(" · ")}를 100점 만점으로 받아요.</small></span></label></div>
-          <div class="pn"><h3><i>5</i>악보 <small>선택 · PDF나 사진</small></h3>
-            <label class="drop"><input type="file" id="score" accept="application/pdf,image/*"><b>악보 고르기</b><br><small class="note">선생님이 이 악보 위에 직접 필기해 드려요.</small></label>
+            <textarea class="inp" id="note" maxlength="500" style="margin-top:8px" placeholder="${tr("submit.note_placeholder")}"></textarea><small class="note" id="noteCount">0 / 500</small></div>
+          <div class="pn"><h3><i>4</i>${tr("submit.item_scores")}</h3><label class="lab" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="wantScores" checked style="margin-top:3px"><span><b>${tr("submit.get_scores")}</b> <small class="note">${tr("submit.no_extra")}</small><br><small class="note">${tr("submit.scores_note", { items: SCORE_ITEMS.join(" · ") })}</small></span></label></div>
+          <div class="pn"><h3><i>5</i>${tr("submit.score_title")} <small>${tr("submit.score_optional")}</small></h3>
+            <label class="drop"><input type="file" id="score" accept="application/pdf,image/*"><b>${tr("submit.pick_score")}</b><br><small class="note">${tr("submit.score_note")}</small></label>
             <div id="pickedScore"></div></div>
-        </div><aside class="stick"><div class="pn"><h3>신청 확인</h3><dl class="kv" id="summary"></dl>
-          <button type="button" class="b dk w" id="send" disabled>${o.status === "pending_payment" ? "올리고 금액 확인하기" : "올리고 제출하기"}</button>
+        </div><aside class="stick"><div class="pn"><h3>${tr("submit.confirm")}</h3><dl class="kv" id="summary"></dl>
+          <button type="button" class="b dk w" id="send" disabled>${o.status === "pending_payment" ? tr("submit.upload_check_price") : tr("submit.upload_submit")}</button>
           <div class="prog" hidden id="prog"><i></i></div>
-          <p class="note" style="margin-top:12px" id="msg">파일을 고르면 제출할 수 있어요.</p>
+          <p class="note" style="margin-top:12px" id="msg">${tr("submit.pick_to_submit")}</p>
         </div></aside></div></div>`;
     },
   );
@@ -119,11 +120,11 @@ export async function submitPage(el, { params }) {
     const o = data.order;
     const p = PURPOSES.find(([k]) => k === purpose)?.[1];
     const piece = [el.querySelector("#composer").value.trim(), pieceEl.value.trim(), el.querySelector("#movement").value.trim()].filter(Boolean).join(" · ");
-    el.querySelector("#summary").innerHTML = String(html`<dt>선생님</dt><dd>${teacherName(o.service?.expertDisplayName)}</dd>
-      <dt>보내는 이름</dt><dd>${anonEl.checked ? "익명" : "내 이름"}</dd><dt>곡</dt><dd>${piece || "-"}</dd>${p ? html`<dt>목적</dt><dd>${p}</dd>` : ""}
-      <dt>점수</dt><dd>${el.querySelector("#wantScores").checked ? "받기" : "안 받기"}</dd>
-      <dt>${beforePay ? "기본 금액" : "결제 금액"}</dt><dd>${won(beforePay ? o.service?.priceKrw ?? o.amountKrw : o.amountKrw)}</dd>
-      ${beforePay && o.service?.perMinuteKrw ? html`<dt>추가 금액</dt><dd>${o.service?.length?.includedMin ?? 4}분 넘으면 1분당 ${won(o.service.perMinuteKrw)}</dd>` : ""}`);
+    el.querySelector("#summary").innerHTML = String(html`<dt>${tr("common.teacher")}</dt><dd>${teacherName(o.service?.expertDisplayName)}</dd>
+      <dt>${tr("submit.sender")}</dt><dd>${anonEl.checked ? tr("submit.anonymous") : tr("submit.my_name")}</dd><dt>${tr("submit.piece_k")}</dt><dd>${piece || "-"}</dd>${p ? html`<dt>${tr("submit.purpose")}</dt><dd>${p}</dd>` : ""}
+      <dt>${tr("submit.scores_k")}</dt><dd>${el.querySelector("#wantScores").checked ? tr("submit.yes_scores") : tr("submit.no_scores")}</dd>
+      <dt>${beforePay ? tr("request.base_amount") : tr("request.pay_amount")}</dt><dd>${won(beforePay ? o.service?.priceKrw ?? o.amountKrw : o.amountKrw)}</dd>
+      ${beforePay && o.service?.perMinuteKrw ? html`<dt>${tr("submit.extra")}</dt><dd>${tr("submit.extra_rule", { min: o.service?.length?.includedMin ?? 4, price: won(o.service.perMinuteKrw) })}</dd>` : ""}`);
   }
   function refreshButton() {
     drawSummary();
@@ -136,20 +137,20 @@ export async function submitPage(el, { params }) {
     const pieceMissing = needPiece && !pieceEl.value.trim();
     if (readyMediaId) {
       sendBtn.disabled = pieceMissing || !faceOk();
-      sendBtn.textContent = "이대로 제출하기";
-      msg.textContent = pieceMissing ? "곡명을 적어 주세요." : !faceOk() ? "얼굴이 모두 가려졌는지 확인해 주세요." : "확인했으면 제출해 주세요.";
+      sendBtn.textContent = tr("submit.submit_as_is");
+      msg.textContent = pieceMissing ? tr("submit.need_piece") : !faceOk() ? tr("submit.check_faces") : tr("submit.confirm_submit");
       return;
     }
     const ytLen = beforePay ? parseLength(ytLenEl?.value) : 1;
-    sendBtn.textContent = beforePay ? (source === "youtube" ? "링크 내고 금액 확인하기" : "올리고 금액 확인하기") : source === "youtube" ? "링크로 제출하기" : blurEl?.checked ? "올리고 얼굴 가리기" : "올리고 제출하기";
+    sendBtn.textContent = beforePay ? (source === "youtube" ? tr("submit.link_check_price") : tr("submit.upload_check_price")) : source === "youtube" ? tr("submit.link_submit") : blurEl?.checked ? tr("submit.upload_blur") : tr("submit.upload_submit");
     sendBtn.disabled = (source === "youtube" ? !ytId || !ytLen || !faceOk() : !file) || pieceMissing;
-    const done = beforePay ? "올리면 길이로 금액이 정해지고, 결제하면 선생님에게 전달돼요." : "제출하면 선생님에게 새 요청으로 전달돼요.";
+    const done = beforePay ? tr("submit.done_before_pay") : tr("submit.done_after_pay");
     msg.textContent =
-      pieceMissing ? "곡명을 적어 주세요."
+      pieceMissing ? tr("submit.need_piece")
         : source === "youtube"
-        ? !ytId ? "유튜브 주소를 넣으면 제출할 수 있어요." : !ytLen ? "영상 길이를 적어 주세요(예: 4:30)." : !faceOk() ? "익명으로 보내려면 얼굴이 나오지 않는 영상인지 확인해 주세요." : done
-        : !file ? "파일을 고르면 제출할 수 있어요."
-        : blurEl?.checked ? "올린 뒤 얼굴을 가리고, 확인한 다음 제출해요."
+        ? !ytId ? tr("submit.need_yt") : !ytLen ? tr("submit.need_yt_len") : !faceOk() ? tr("submit.need_no_face") : done
+        : !file ? tr("submit.pick_to_submit")
+        : blurEl?.checked ? tr("submit.blur_then")
         : done;
   }
 
@@ -166,7 +167,7 @@ export async function submitPage(el, { params }) {
     const id = youtubeIdOf(ytEl.value);
     if (id === ytId) return;
     ytId = id;
-    el.querySelector("#ytPreview").innerHTML = id ? youtubeEmbed(id, "제출할 영상") : ytEl.value.trim() ? `<p class="note">유튜브 영상 주소가 아니에요.</p>` : "";
+    el.querySelector("#ytPreview").innerHTML = id ? youtubeEmbed(id, tr("submit.video_to_send")) : ytEl.value.trim() ? String(html`<p class="note">${tr("submit.not_youtube")}</p>`) : "";
     refreshButton();
   });
   blurEl?.addEventListener("change", refreshButton);
@@ -195,11 +196,11 @@ export async function submitPage(el, { params }) {
   ytLenEl?.addEventListener("input", refreshButton);
   scoreEl.addEventListener("change", () => {
     score = scoreEl.files?.[0] ?? null;
-    el.querySelector("#pickedScore").innerHTML = score ? String(html`<div class="up" style="margin-top:12px"><div class="gr"><b>${score.name}</b><small>${bytesText(score.size)} · ${score.type || "형식 모름"}</small></div></div>`) : "";
+    el.querySelector("#pickedScore").innerHTML = score ? String(html`<div class="up" style="margin-top:12px"><div class="gr"><b>${score.name}</b><small>${bytesText(score.size)} · ${score.type || tr("submit.unknown_type")}</small></div></div>`) : "";
   });
   fileEl.addEventListener("change", () => {
     file = fileEl.files?.[0] ?? null;
-    el.querySelector("#picked").innerHTML = file ? String(html`<div class="up" style="margin-top:12px"><div class="gr"><b>${file.name}</b><small>${bytesText(file.size)} · ${file.type || "형식 모름"}</small></div></div>`) : "";
+    el.querySelector("#picked").innerHTML = file ? String(html`<div class="up" style="margin-top:12px"><div class="gr"><b>${file.name}</b><small>${bytesText(file.size)} · ${file.type || tr("submit.unknown_type")}</small></div></div>`) : "";
     refreshButton();
   });
   refreshButton();
@@ -226,18 +227,18 @@ export async function submitPage(el, { params }) {
       const m = st.media;
       if (m.status === "processing") {
         setProgress(st.progress ?? 0);
-        msg.textContent = `얼굴을 가리는 중이에요(${Math.round((st.progress ?? 0) * 100)}%). 이 화면을 닫아도 계속되고, 끝나면 알림을 드려요.`;
+        msg.textContent = tr("submit.blurring", { pct: Math.round((st.progress ?? 0) * 100) });
         return;
       }
       clearInterval(polling);
       if (m.status === "uploaded") {
         readyMediaId = mediaId;
         setProgress(1);
-        msg.textContent = "얼굴을 가렸어요. 미리보기로 확인하고 제출해 주세요.";
+        msg.textContent = tr("submit.blurred");
         const { url } = await api.mediaAccess(mediaId);
-        box.innerHTML = String(html`<div class="pn"><h3>얼굴을 가린 영상 미리보기</h3><video controls preload="metadata" src="${url}" style="width:100%"></video>
-          <p class="note" style="margin-top:8px">가려지지 않은 얼굴이 있으면 제출하지 말고 다시 올려 주세요(익명을 끄면 얼굴 모자이크 없이 올릴 수도 있어요).</p>
-          ${anonEl.checked ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="blurOk" style="margin-top:3px"><span><b>얼굴이 모두 가려진 것을 확인했어요</b></span></label>` : ""}</div>`);
+        box.innerHTML = String(html`<div class="pn"><h3>${tr("submit.blur_preview")}</h3><video controls preload="metadata" src="${url}" style="width:100%"></video>
+          <p class="note" style="margin-top:8px">${tr("submit.blur_missed")}</p>
+          ${anonEl.checked ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="blurOk" style="margin-top:3px"><span><b>${tr("submit.blur_ok")}</b></span></label>` : ""}</div>`);
         el.querySelector("#blurOk")?.addEventListener("change", (e) => {
           blurChecked = e.target.checked;
           refreshButton();
@@ -247,7 +248,7 @@ export async function submitPage(el, { params }) {
         scoreEl.disabled = false;
         refreshButton();
       } else {
-        msg.textContent = "얼굴 가리기를 하지 못했어요. 다시 올리거나 얼굴 모자이크 없이 올려 주세요.";
+        msg.textContent = tr("submit.blur_failed");
         box.innerHTML = "";
         prog.hidden = true;
         lock(false);
@@ -261,7 +262,7 @@ export async function submitPage(el, { params }) {
   // 다시 열었을 때: 처리 중이거나 끝난 영상이 있으면 이어 간다(가장 최근 것)
   const resume = data.pending?.find((p) => p.media.status === "processing" || p.media.status === "uploaded");
   if (resume) {
-    el.querySelector("#pendingBox").innerHTML = String(html`<div class="pn"><p class="note">${raw("얼굴 모자이크로 올린 영상이 있어요. 이어서 진행해요.")}</p></div>`);
+    el.querySelector("#pendingBox").innerHTML = String(html`<div class="pn"><p class="note">${tr("submit.pending_blur")}</p></div>`);
     waitForBlur(resume.media.id);
   }
 
@@ -287,7 +288,7 @@ export async function submitPage(el, { params }) {
         body = { youtubeUrl: ytEl.value.trim(), ...(beforePay ? { youtubeDurationSec: parseLength(ytLenEl?.value) } : {}) };
       } else {
         if (!file) return;
-        msg.textContent = "올릴 준비를 하고 있어요…";
+        msg.textContent = tr("submit.preparing");
         const total = file.size || 1;
         const media = await uploadMedia(file, { onLoaded: (loaded) => setProgress(loaded / total), msg, faceBlur: !!blurEl?.checked || (isVideo && anonEl.checked) });
         if (media.status === "processing") {
@@ -300,14 +301,14 @@ export async function submitPage(el, { params }) {
       // 악보에서 실패하면 어느 파일이 문제인지 알려 준다(QA L-17)
       const scoreMediaId = score
         ? await uploadOne(score, () => {}, msg).catch((e) => {
-            throw new Error(`악보 파일(${score.name}): ${e?.message ?? "올리지 못했어요."}`);
+            throw new Error(tr("submit.score_failed", { name: score.name, reason: e?.message ?? tr("lesson.upload_failed") }));
           })
         : null;
       await api.submit(params.id, { ...body, ...extra, ...(scoreMediaId ? { scoreMediaId } : {}), ...(note ? { note } : {}) });
-      toast(beforePay ? "올렸어요. 금액을 확인하고 결제해 주세요." : "제출했어요. 선생님이 확인하면 알림이 가요.");
+      toast(beforePay ? tr("submit.uploaded_pay") : tr("submit.submitted"));
       go(`/orders/${params.id}`);
     } catch (err) {
-      msg.textContent = err?.message ?? "올리지 못했어요. 다시 시도해 주세요.";
+      msg.textContent = err?.message ?? tr("submit.retry");
       lock(!!readyMediaId);
       if (readyMediaId) scoreEl.disabled = false;
       sendBtn.disabled = false;
