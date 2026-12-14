@@ -30,7 +30,10 @@ jobs:
       project: project-masters-dev
       wif_provider: ${{ vars.GCP_WIF_PROVIDER || 'projects/280254626815/locations/global/workloadIdentityPools/github/providers/github' }}
       deploy_sa: ${{ vars.GCP_DEPLOY_SA || 'github-deploy@project-masters-dev.iam.gserviceaccount.com' }}
-      # 도메인 전환 전까지는 lesson-link.co도 DEV가 보여 준다. 전환 때 lesson-link.co · www · admin을 빼고 WEB_BASE_URL을 dev로 바꾼다
+      # lesson-link.co는 DEV에서 '준비 중'으로 닫았다(scripts/hosting-env.mjs closedHosts). LIVE로 옮길 때 여기서도 뺀다
       cors_origins: https://lesson-link.co,https://www.lesson-link.co,https://admin.lesson-link.co,https://dev.lesson-link.co
-      web_base_url: https://lesson-link.co/
+      web_base_url: https://dev.lesson-link.co/
+      # DEV 접속 제한(2026-12-14 사용자: 허가난 사람만). 회사 Google(@marketmile.net)은 기본 허용.
+      # 그 밖의 허가 계정: 이메일 또는 Firebase uid(카카오 kakao:<번호>, 네이버 naver:<id>)를 쉼표로 더한다
+      dev_access_accounts: pg-review@lesson-link.co,pg-teacher@lesson-link.co
       target: ${{ inputs.target }}
