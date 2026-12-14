@@ -75,7 +75,7 @@ export async function homePage(el, ctx) {
     genEl.innerHTML = String(html`<div class="gseg" role="tablist" aria-label="큰 분류">${tops.map(
       (g) => html`<button type="button" role="tab" data-gen="${g.id}" class="${g.id === sel.gen ? "on" : ""}" aria-selected="${g.id === sel.gen}">${g.name}${g.isOpen === false ? html` <small class="note">오픈예정</small>` : ""}</button>`,
     )}</div>
-    ${isMusic() ? html`<div class="gtabs" role="tablist" aria-label="장르"><button type="button" data-genre="" class="${sel.genre ? "" : "on"}">전체</button>${GENRES.map(
+    <div class="gline">${isMusic() ? html`<div class="gtabs" role="tablist" aria-label="장르"><button type="button" data-genre="" class="${sel.genre ? "" : "on"}">전체</button>${GENRES.map(
       ([key, name]) => html`<button type="button" data-genre="${key}" class="${sel.genre === key ? "on" : ""}">${name}</button>`,
     )}</div>` : ""}
     ${k.length ? html`<label class="isel"><select id="instSel" aria-label="${isMusic() ? "악기" : "분야"}">
@@ -86,7 +86,7 @@ export async function homePage(el, ctx) {
               return list.length ? html`<optgroup label="${name}">${list.map((c) => html`<option value="${c.id}"${sel.inst === c.id ? raw(" selected") : ""}>${c.name}</option>`)}</optgroup>` : "";
             })
           : k.map((c) => html`<option value="${c.id}"${sel.inst === c.id ? raw(" selected") : ""}>${c.name}</option>`)
-      }</select></label>` : ""}`);
+      }</select></label>` : ""}</div>`);
   }
 
   const activeChips = () => {

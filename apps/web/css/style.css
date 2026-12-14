@@ -284,7 +284,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 
 /* 푸터 */
 .ft0 { background: var(--dark); color: #a99f8b; font-size: 13px; }
-.ft0 .wrap { padding-top: 40px; padding-bottom: 40px; display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 30px; }
+.ft0 .wrap { padding-top: 40px; padding-bottom: 40px; display: grid; grid-template-columns: 3fr 1fr; gap: 30px; }
 .ft0 h5 { color: #f3ead6; font-size: 13px; margin-bottom: 10px; }
 .ft0 a { display: block; color: #a99f8b; text-decoration: none; margin-bottom: 6px; }
 .ft0 .logo { color: #f3ead6; }
@@ -617,3 +617,31 @@ i.rq, i.op { border-radius: 5px; }
 .mk-by .av { border-radius: 50%; }
 .lg-gg { background: #fff; }
 .tban { border-radius: var(--r-lg); }
+
+/* ───── 정렬 · 크기 맞춤(2026-12-14) ─────
+   작은 조작(장르 칩 · 악기 고르기 · 찜 · 필터 · 정렬)은 모두 높이 38px · 알약 모양으로 맞추고, 한 줄에 세로 가운데 정렬한다. */
+:root { --ctl: 38px; }
+.gseg { margin-bottom: 14px; }
+.gline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.gline .gtabs { margin: 0; }
+.gtabs button { height: var(--ctl); padding: 0 16px; display: inline-flex; align-items: center; }
+.gline .isel { margin: 0; }
+.gline .gtabs + .isel { margin-left: 4px; padding-left: 12px; border-left: 1px solid var(--line); }
+.isel select { height: var(--ctl); font-family: var(--sans); font-size: 13.5px; font-weight: 600; min-width: 150px; padding: 0 36px 0 16px; background-position: calc(100% - 20px) 15px, calc(100% - 14px) 15px; }
+.b.sm { height: var(--ctl); padding: 0 16px; border-radius: 999px; font-size: 13.5px; }
+.w4bar .row { align-items: center; flex-wrap: nowrap; }
+.w4bar .row > b { white-space: nowrap; }
+.w4bar select.inp { height: var(--ctl); width: auto; min-width: 120px; border-radius: 999px; padding: 0 34px 0 16px; font-size: 13.5px; font-weight: 600; appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--au2) 50%), linear-gradient(135deg, var(--au2) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 15px, calc(100% - 12px) 15px; background-size: 6px 6px; background-repeat: no-repeat; }
+.w4bar input.inp { height: 46px; }
+.w4bar .chips .chip { height: 32px; display: inline-flex; align-items: center; }
+@media (max-width: 640px) {
+  /* 큰 분류: 좁은 화면에서는 한 줄 가로 스크롤(둥근 통이 두 줄로 깨지지 않게) */
+  .gseg { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .gseg::-webkit-scrollbar { display: none; }
+  .gseg button { flex: none; white-space: nowrap; text-align: center; padding: 8px 16px; }
+  .w4bar select.inp { min-width: 0; padding: 0 30px 0 12px; }
+  .w4bar .b.sm { padding: 0 12px; }
+  .gline .gtabs + .isel { margin-left: 0; padding-left: 0; border-left: 0; flex-basis: 100%; }
+}
