@@ -612,7 +612,8 @@ textarea.inp { border-radius: var(--r); }
 .gseg button:hover { color: var(--ink); }
 .gseg button.on { background: var(--ink); color: #f8f3e6; box-shadow: var(--shadow); }
 .gtabs button { background: var(--soft); border-color: var(--line); }
-.mswitch, .tjoin, .hlogin { border-radius: 999px; background: var(--paper); }
+.mswitch, .tjoin, .hlogin { border-radius: 999px; }
+.mswitch, .tjoin { background: var(--paper); }
 /* 카드 · 패널 */
 .pn, .prod, .ord, .side, .state, .cc, .fsheet, .mk-by, .fitb, .alert, .tbl { border-radius: var(--r-lg); }
 .pn, .prod, .ord, .side, .cc, .fsheet, .mk-by { background: var(--paper); border-color: var(--line); }
