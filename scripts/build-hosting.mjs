@@ -77,9 +77,11 @@ if (env.closedHosts?.length) {
   const open = JSON.stringify(env.closedOpenPaths ?? []);
   for (const [file, openPaths] of [[indexHtml, open], [path.join(out, "admin/index.html"), "[]"]]) {
     // 열어 둔 화면(약관 등)은 그대로 두되, 다른 화면으로 옮겨 가면(주소 바뀜) 다시 닫는다
-    const guard = `<script>(function(){var h=${hosts},o=${openPaths};function c(){if(h.indexOf(location.hostname)>=0&&o.indexOf(location.pathname.replace(/\\/+$/,""))<0)location.replace("/closed.html")}c();addEventListener("popstate",c);addEventListener("app:navigate",c)})();</script>`;
+    const guard = `<script>(function(){var h=${hosts},o=${openPaths};function c(){if(h.indexOf(location.hostname)>=0&&o.indexOf(location.pathname.replace(/\\/+$/,""))<0)location.replace("/closed.html")}if(h.indexOf(location.hostname)>=0)document.documentElement.classList.add("closed-site");c();addEventListener("popstate",c);addEventListener("app:navigate",c)})();</script>`;
     const html = await readFile(file, "utf8");
-    const guarded = html.replace(/<head>/, `<head>\n    ${guard}`);
+    // 열어 둔 화면에서는 메뉴 · 로그인 · 고객센터 링크를 숨긴다(다른 화면으로 넘어갈 길을 안 보이게)
+    const hide = `<style>html.closed-site #hd .mn,html.closed-site #hd .hr,html.closed-site .flinks a[href="/help"]{display:none!important}html.closed-site #hd .logo{pointer-events:none}</style>`;
+    const guarded = html.replace(/<head>/, `<head>\n    ${guard}\n    ${hide}`);
     if (guarded === html) throw new Error(`${path.relative(root, file)}에서 <head>를 찾지 못했어요.`);
     await writeFile(file, guarded);
   }
