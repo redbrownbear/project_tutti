@@ -6,11 +6,18 @@ export const hostingEnvs = {
     project: "project-masters-dev",
     // 검색엔진에 노출하지 않는다(robots.txt Disallow + noindex)
     index: false,
+    // 들어오자마자 로그인(로그인 화면 · 약관만 예외). 허가 여부는 서버 DEV_ACCESS가 정한다
+    requireLogin: true,
+    // 이 주소로 들어오면 '준비 중' 화면만 보여 준다(2026-12-14 사용자: lesson-link.co는 닫고 개발용만 열기).
+    // lesson-link.co를 LIVE로 옮기면 여기서 뺀다
+    closedHosts: ["lesson-link.co", "www.lesson-link.co"],
     overrides: null, // config.js 값 그대로
   },
   live: {
     project: "project-masters-live",
     index: true,
+    requireLogin: false,
+    closedHosts: [],
     // LIVE 프로젝트를 만든 뒤 Firebase 콘솔(프로젝트 설정 → 웹 앱)과 Cloud Run 주소로 채운다. 비어 있으면 LIVE 빌드를 멈춘다
     overrides: {
       apiBaseUrl: "",
