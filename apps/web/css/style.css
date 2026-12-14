@@ -551,3 +551,22 @@ label.chip { cursor: pointer; }
 i.rq, i.op, .pn h3 i.rq, .pn h3 i.op { display: inline-block; font-style: normal; font-family: var(--sans); font-size: 10.5px; font-weight: 700; line-height: 1; padding: 3px 6px; margin-left: 4px; vertical-align: 2px; }
 i.rq, .pn h3 i.rq { color: var(--au2); background: #fff1eb; }
 i.op, .pn h3 i.op { color: var(--mute); background: var(--soft); }
+
+/* 악보 상세(웹 v6): 선생님 줄 · 첫 쪽 맛보기 창 */
+.mk-by { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 16px; border: 1px solid var(--line); background: #fff; text-decoration: none; max-width: 520px; }
+.mk-by:hover { border-color: var(--ink); }
+.mk-by .av { width: 40px; height: 40px; flex: none; display: grid; place-items: center; background: var(--ink); color: var(--aul); font-family: var(--serif); }
+.mk-by > span:nth-child(2) { flex: 1; }
+.mk-by em { font-style: normal; color: var(--mute); }
+.mk-by > i { font-style: normal; color: var(--mute); font-size: 18px; }
+.mk-pvw { position: fixed; inset: 0; z-index: 90; background: #191917e6; display: flex; align-items: center; justify-content: center; padding: 28px; }
+.mk-pvw .pn { width: 620px; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; background: none; border: 0; padding: 0; color: #fff; }
+.mk-pvw .mk-pvh { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.mk-pvw .mk-pvh small { flex: 1; color: #a3a29b; font-size: 12.5px; }
+.mk-pvw .mk-pvh button { border: 0; background: #ffffff26; color: #fff; width: 36px; height: 36px; border-radius: 50%; }
+.mk-pvw .pg { position: relative; background: #fff; overflow: auto; min-height: 0; color: var(--ink); }
+.mk-pvw .pg img { display: block; width: 100%; height: auto; }
+.mk-pvw .wm { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-size: 34px; font-weight: 800; color: #19191720; white-space: nowrap; pointer-events: none; }
+.mk-pvw .nt { margin-top: 12px; font-size: 13px; color: #cfccc4; text-align: center; }
+.mk-row small b.mk-tn { display: inline; font-size: inherit; color: var(--ink); font-weight: 600; }
+.mk-row .mk-ap { color: var(--mute); }
