@@ -119,6 +119,7 @@ export async function homePage(el, ctx) {
   function drawBar() {
     if (top()?.isOpen === false) return void (barEl.innerHTML = "");
     const chips = activeChips();
+    const keepScroll = barEl.querySelector(".fs-body")?.scrollTop ?? 0;
     barEl.innerHTML = String(html`<form class="w4bar v14" id="w4">
       <input class="inp" name="q" type="search" placeholder="${t("home.search_placeholder")}" value="${f.q}" style="flex-basis:100%">
       <div class="row" style="gap:8px;align-items:center;flex-basis:100%">
@@ -128,20 +129,45 @@ export async function homePage(el, ctx) {
         <select class="inp" name="sort" style="width:auto">${SORTS.map(([k, n]) => html`<option value="${k}"${f.sort === k ? raw(" selected") : ""}>${n}</option>`)}</select>
       </div>
       ${chips.length ? html`<div class="chips" style="flex-basis:100%">${chips.map(([k, v, n]) => html`<button type="button" class="chip on" data-unset="${k}" data-val="${v}">${n} ✕</button>`)}<button type="button" class="lnk" data-clear style="background:none;border:0">${t("filter.reset")}</button></div>` : ""}
-      <div class="fsheet" ${sheetOpen ? "" : raw("hidden")} style="flex-basis:100%">
-        <h4>${t("filter.my_conditions")}</h4>
+      <div class="fsheet" ${sheetOpen ? "" : raw("hidden")}>
+        <div class="fs-bd" data-close></div>
+        <div class="fs-pn" role="dialog" aria-label="${t("filter.title")}">
+        <div class="fs-hd"><b>${t("filter.title")}${chips.length ? html` <i>${chips.length}</i>` : ""}</b><button type="button" class="fs-x" data-close aria-label="${t("common.close")}">✕</button></div>
+        <div class="fs-body">
+        <section class="fs-sec"><h4>${t("filter.my_conditions")}</h4>
         ${radio("goal", GOALS, t("filter.goal"))}
         <fieldset class="fgrp"><legend>${t("filter.region")}</legend><select class="inp" name="sido" style="width:auto"><option value="">${t("filter.any")}</option>${SIDOS.map((x) => html`<option value="${x}"${f.sido === x ? raw(" selected") : ""}>${sidoName(x)}</option>`)}</select></fieldset>
-        <h4>${t("filter.teacher_conditions")}</h4>
+        </section><section class="fs-sec"><h4>${t("filter.teacher_conditions")}</h4>
         ${multi("method", METHODS, t("filter.method"))}
         ${radio("degree", DEGREES, t("filter.degree"))}
         ${multi("career", CAREERS, t("filter.career"))}
         ${radio("ageBand", [["30", t("filter.age_n", { n: 30 })], ["40", t("filter.age_n", { n: 40 })], ["50", t("filter.age_n", { n: 50 })], ["60", t("filter.age_60_plus")]], t("filter.age"))}
         ${radio("gender", [["female", t("filter.female")], ["male", t("filter.male")]], t("filter.gender"))}
         ${radio("price", PRICES, t("filter.price"))}
-        <div class="row" style="gap:8px;margin-top:12px"><button type="button" class="b" data-clear>${t("filter.reset")}</button><button type="button" class="b dk" data-close id="showN">${t("filter.show_teachers")}</button></div>
-      </div></form>`);
+        </section></div>
+        <div class="fs-ft"><button type="button" class="b" data-clear>${t("filter.reset")}</button><button type="button" class="b dk" data-close id="showN">${t("filter.show_teachers")}</button></div>
+      </div></div></form>`);
+    if (keepScroll) barEl.querySelector(".fs-body").scrollTop = keepScroll;
+    lockScroll();
   }
+  // 좁은 화면에서는 필터가 아래에서 올라오는 시트라 뒤 페이지가 같이 스크롤되지 않게 막는다
+  const lockScroll = () => document.documentElement.classList.toggle("fs-lock", sheetOpen && matchMedia("(max-width: 640px)").matches);
+  const setSheet = (open) => {
+    sheetOpen = open;
+    barEl.querySelector(".fsheet")?.toggleAttribute("hidden", !open);
+    lockScroll();
+    if (open) barEl.querySelector(".fs-x")?.focus({ preventScroll: true });
+  };
+  const onKey = (e) => { if (e.key === "Escape" && sheetOpen) setSheet(false); };
+  document.addEventListener("keydown", onKey);
+  const leave = () => {
+    document.removeEventListener("keydown", onKey);
+    document.documentElement.classList.remove("fs-lock");
+    removeEventListener("popstate", leave);
+    removeEventListener("app:navigate", leave);
+  };
+  addEventListener("popstate", leave);
+  addEventListener("app:navigate", leave);
 
   async function drawList() {
     const g = top();
@@ -250,11 +276,9 @@ export async function homePage(el, ctx) {
     if (e.target.closest("[data-fav]")) {
       f.favorites = f.favorites ? "" : "1";
     } else if (e.target.closest("[data-sheet]")) {
-      sheetOpen = !sheetOpen;
-      return void barEl.querySelector(".fsheet")?.toggleAttribute("hidden", !sheetOpen);
+      return void setSheet(!sheetOpen);
     } else if (e.target.closest("[data-close]")) {
-      sheetOpen = false;
-      return void barEl.querySelector(".fsheet")?.setAttribute("hidden", "");
+      return void setSheet(false);
     } else if (un) {
       const k = un.dataset.unset;
       f[k] = un.dataset.val ? f[k].split(",").filter((x) => x !== un.dataset.val).join(",") : "";
