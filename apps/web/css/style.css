@@ -808,3 +808,14 @@ input.inp, select.inp { height: 44px; }
   .flinks { display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 28px; }
   .ft0 .flinks a + a::before { content: none; }
 }
+/* 푸터 상하 간격 줄이기(2026-12-14 요청) */
+.ft0 .wrap:first-child { padding-top: 28px; padding-bottom: 18px; }
+.fbiz { padding-top: 16px; gap: 8px 24px; margin-bottom: 14px; }
+.fbiz dt { margin-bottom: 1px; }
+.fbiz dd { line-height: 1.5; }
+.ft0 .ftbiz { padding-bottom: 20px; }
+.fbot { padding-top: 12px; }
+@media (max-width: 640px) {
+  .ft0 .wrap:first-child { padding-top: 24px; padding-bottom: 14px; gap: 14px; }
+  .fbiz { gap: 8px 16px; }
+}
