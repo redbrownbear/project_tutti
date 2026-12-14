@@ -6,6 +6,9 @@ import { LEVELS, TYPES } from "../onboarding.js";
 import { busy, html, raw, toast, view } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
 
+// 대표 경력 한 줄 확인 상태(admin v7)
+const LINE_STATUS = { pending: "운영팀 확인 중 · 확인되면 학생 화면에 보여요", verified: "✓ 확인됨 · 학생 화면에 보여요", fix_requested: "수정 요청이 왔어요" };
+
 const AGES = [["kid", "유아"], ["ele", "초등"], ["teen", "중 · 고등"], ["univ", "대학생"], ["adult", "성인"], ["senior", "시니어"]];
 const MODES = [["comment", "악보 코멘트"], ["online", "온라인 레슨"], ["offline", "대면 레슨"]];
 const DEGREES = [["hs", "고등학교"], ["un", "학사"], ["ms", "석사"], ["dr", "박사 · 최고연주자"]];
@@ -46,6 +49,7 @@ export function v14Sections(p, editable = true) {
       <label class="lab">매니지먼트 <small class="note">선택</small></label><input class="inp" id="v14mgmt" maxlength="80" value="${c.management ?? ""}"${dis(editable)}>
       <p class="note" style="margin-top:8px">수강생에게는 서류로 확인한 경력만 ‘확인됨’으로 보여요. 증빙은 아래 ‘경력 · 인증 서류’에 올려 주세요.</p>`,
     intro: html`<label class="lab">대표 경력 한 줄 <small class="note">16자 · 카드에 보여요</small></label><input class="inp" id="v14line" maxlength="16" placeholder="예: 서울대 음대 교수" value="${p?.careerLine ?? ""}"${dis(editable)}>
+      ${p?.careerLine ? html`<p class="note" style="margin-top:4px">${LINE_STATUS[p.careerLineStatus] ?? ""}${p.careerLineStatus === "fix_requested" && p.careerLineNote ? ` · ${p.careerLineNote}` : ""}</p>` : html`<p class="note" style="margin-top:4px">운영팀이 서류로 확인한 뒤에 학생 화면에 보여요.</p>`}
       <h4 style="margin:16px 0 8px">전문 분야 <small class="note">5개까지</small></h4><div class="chips" id="v14spec">${SPECIALTIES.map((s) => box("v14spec", s, `#${s}`, (p?.specialties ?? []).includes(s), editable))}</div>
       <label class="lab">가르치는 방식 <small class="note">400자</small></label><textarea class="inp" id="v14style" maxlength="400" placeholder="예: 첫 수업에서 녹음을 함께 듣고, 매주 한 가지 목표를 정해요"${dis(editable)}>${p?.teachingStyle ?? ""}</textarea>`,
   };

@@ -45,6 +45,17 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
   final Map<String, (TextEditingController, TextEditingController, String)> _edu = {};
   final List<_Row> _teach = [], _awards = [];
 
+  /// 대표 경력 한 줄 확인 상태(admin v7): 운영팀이 서류로 확인한 것만 학생 화면에 보인다
+  String _lineStatus() {
+    final p = _p;
+    if (p == null || p['careerLine'] == null) return '운영팀이 서류로 확인한 뒤에 학생 화면에 보여요.';
+    return switch (p['careerLineStatus']) {
+      'verified' => '✓ 확인됨 · 학생 화면에 보여요',
+      'fix_requested' => '수정 요청이 왔어요${p['careerLineNote'] != null ? ' · ${p['careerLineNote']}' : ''}',
+      _ => '운영팀 확인 중 · 확인되면 학생 화면에 보여요',
+    };
+  }
+
   @override
   void initState() {
     super.initState();
@@ -295,6 +306,7 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
                   maxLength: 16,
                   decoration: const InputDecoration(labelText: '대표 경력 한 줄 (16자 · 카드에 보여요)', hintText: '예) 서울대 음대 교수'),
                 ),
+                Note(_lineStatus()),
                 const Padding(
                   padding: EdgeInsets.only(top: 10, bottom: 6),
                   child: Text('전문 분야 (5개까지)', style: TextStyle(fontWeight: FontWeight.w700)),
