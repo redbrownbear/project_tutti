@@ -1,13 +1,21 @@
 {
   "projects": {
     "default": "project-masters-dev",
-    "dev": "project-masters-dev"
+    "dev": "project-masters-dev",
+    "live": "project-masters-live"
   },
   "targets": {
     "project-masters-dev": {
       "hosting": {
         "web": [
           "project-masters-dev"
+        ]
+      }
+    },
+    "project-masters-live": {
+      "hosting": {
+        "web": [
+          "project-masters-live"
         ]
       }
     }

@@ -1,0 +1,49 @@
+// 환경(DEV / LIVE)별 웹 · 관리자 설정. build-hosting.mjs가 고른 환경의 값을 config.js 끝에 덧붙인다.
+// apps/web/js/config.js · apps/admin/js/config.js에는 DEV 값이 들어 있다(로컬 실행도 DEV).
+// 여기 값은 모두 공개 값이다(Firebase 웹 설정 · API 주소). 비밀값은 절대 넣지 않는다.
+export const hostingEnvs = {
+  dev: {
+    project: "project-masters-dev",
+    // 검색엔진에 노출하지 않는다(robots.txt Disallow + noindex)
+    index: false,
+    overrides: null, // config.js 값 그대로
+  },
+  live: {
+    project: "project-masters-live",
+    index: true,
+    // LIVE 프로젝트를 만든 뒤 Firebase 콘솔(프로젝트 설정 → 웹 앱)과 Cloud Run 주소로 채운다. 비어 있으면 LIVE 빌드를 멈춘다
+    overrides: {
+      apiBaseUrl: "",
+      firebase: {
+        apiKey: "",
+        authDomain: "",
+        projectId: "project-masters-live",
+        appId: "",
+        messagingSenderId: "",
+      },
+      // 웹 푸시 키(웹만 씀)
+      webVapidKey: "",
+    },
+  },
+};
+
+/** 환경 이름 고르기: APP_ENV가 있으면 그것, 없으면 firebase deploy가 넘기는 GCLOUD_PROJECT로. 둘이 어긋나면 멈춘다 */
+export function pickHostingEnv(env = process.env) {
+  const byProject = Object.entries(hostingEnvs).find(([, v]) => v.project === env.GCLOUD_PROJECT)?.[0];
+  const name = env.APP_ENV || byProject || "dev";
+  if (!hostingEnvs[name]) throw new Error(`APP_ENV=${name}: dev 또는 live만 쓸 수 있어요.`);
+  if (env.GCLOUD_PROJECT && byProject && byProject !== name) {
+    throw new Error(`APP_ENV=${name}인데 배포 대상 프로젝트는 ${env.GCLOUD_PROJECT}예요. 둘을 맞춰 주세요.`);
+  }
+  if (env.GCLOUD_PROJECT && !byProject) {
+    throw new Error(`알 수 없는 배포 대상 프로젝트: ${env.GCLOUD_PROJECT}`);
+  }
+  return name;
+}
+
+/** 비어 있는 값의 경로 목록(LIVE 설정을 다 채웠는지 확인용) */
+export function emptyPaths(obj, prefix = "") {
+  return Object.entries(obj ?? {}).flatMap(([k, v]) =>
+    v && typeof v === "object" ? emptyPaths(v, `${prefix}${k}.`) : v === "" || v == null ? [`${prefix}${k}`] : [],
+  );
+}
