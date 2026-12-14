@@ -25,6 +25,8 @@ void main() {
     expect(wonShort(50000), '₩50,000');
     expect(dateText('2026-12-10T05:30:00Z'), startsWith('Dec '));
     expect(statusOf('paid').buyer, 'Paid');
+    expect(tr('home.teacher_count', {'n': 1}), '1 teacher');
+    expect(tr('home.teacher_count', {'n': 2}), '2 teachers');
     i18n.lang = 'ko';
     expect(wonShort(50000), '5만 원');
     expect(statusOf('paid').buyer, '결제 완료');

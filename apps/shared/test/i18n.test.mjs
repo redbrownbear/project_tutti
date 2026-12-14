@@ -63,6 +63,8 @@ describe("i18n", () => {
     const { t, lang } = await import(pathToFileURL(path.join(root, "apps/shared/js/i18n.js")).href + "?en");
     assert.equal(lang, "en");
     assert.equal(t("common.won", { n: "50,000" }), "₩50,000");
+    assert.equal(t("home.teacher_count", { n: 1 }), "1 teacher");
+    assert.equal(t("home.teacher_count", { n: 3 }), "3 teachers");
     const warn = console.warn;
     console.warn = () => {};
     assert.equal(t("no.such_key"), "no.such_key");

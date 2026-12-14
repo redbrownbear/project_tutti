@@ -47,8 +47,12 @@ class I18n extends ChangeNotifier {
 final i18n = I18n();
 
 /// 키 → 지금 언어의 문구. vars로 {이름} 자리를 채운다. 테이블에 없는 키는 키를 그대로 보여 준다(빠짐을 눈에 띄게).
+/// 단수 · 복수: vars['n']이 1이고 테이블에 '키_one'이 있으면 그 문구를 쓴다(영어 "1 teacher" / "2 teachers").
 String tr(String key, [Map<String, Object?>? vars]) {
-  final s = kStrings[i18n.lang]?[key] ?? kStrings['ko']?[key];
+  final table = kStrings[i18n.lang] ?? const <String, String>{};
+  String? one;
+  if (vars != null && '${vars['n']}' == '1') one = table['${key}_one'];
+  final s = one ?? table[key] ?? kStrings['ko']?[key];
   if (s == null) {
     debugPrint('[i18n] 테이블에 없는 키: $key');
     return key;

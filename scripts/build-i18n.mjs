@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const TABLE = path.join(root, "i18n/strings.csv");
 export const BASE = "ko";
+const EMPTY = "<empty>";
 
 /** RFC 4180 CSV(따옴표 · 줄바꿈 · 엑셀 BOM 허용) → 문자열 배열의 배열 */
 export function parseCsv(text) {
@@ -75,7 +76,8 @@ export function compile(text) {
       const v = r[head.indexOf(l)] ?? "";
       if (!v) missing[l]++;
       else if (unknownHoles(v, allowed).length) problems.push(`${line}줄: ${l}에 ${BASE}에 없는 {${unknownHoles(v, allowed).join("}, {")}}가 있어요(${key})`);
-      dict[l][key] = v || base;
+      // 그 언어에서 일부러 아무 글자도 안 보이게 할 때는 <empty>라고 쓴다(빈 칸은 '번역 안 됨'이라 한국어로 채워진다)
+      dict[l][key] = v === EMPTY ? "" : v || base;
     }
   });
   return { langs, dict, problems, missing };

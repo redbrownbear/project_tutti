@@ -21,6 +21,7 @@ node --test "apps/shared/test/*.test.mjs"
 
 - 엑셀 · 구글 시트로 열어 고치고 CSV(UTF-8)로 저장한다. 언어를 늘리려면 열을 추가하고 `js/i18n.js`의 `LANGS`, 앱 `core/i18n/i18n.dart`에 이름을 넣는다.
 - 키는 `영역.이름`(소문자 · 숫자 · `_`). 자리표시는 `{name}` — 번역에는 한국어 문구(또는 note 열)에 있는 자리만 쓸 수 있다.
-- 번역 칸이 비면 한국어 문구가 보인다.
+- 단수 · 복수가 다른 언어는 `키_one` 줄을 더 둔다(`{n}`이 1이면 그 문구). 예: `home.teacher_count_one` = `1 teacher`
+- 번역 칸이 비면 한국어 문구가 보인다. 그 언어에서 일부러 아무것도 안 보이게 하려면 `<empty>`라고 쓴다.
 - 고친 뒤: `node scripts/build-i18n.mjs` → `node scripts/sync-shared.mjs` (웹 `js/shared/i18n/*.js`, 앱 `lib/core/i18n/strings.g.dart`가 새로 만들어진다).
 - 화면 코드: 웹 `t("home.title")`, 앱 `tr('home.title')`. 테스트가 코드에서 쓰는 키가 테이블에 다 있는지 확인한다.

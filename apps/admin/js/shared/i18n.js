@@ -41,9 +41,12 @@ export const lang = pick();
 const dict = (await import(`./i18n/${lang}.js`)).default;
 if (globalThis.document?.documentElement) globalThis.document.documentElement.lang = lang;
 
-/** 키 → 지금 언어의 문구. vars의 값으로 {이름} 자리를 채운다. 없는 키는 키를 그대로 보여 준다(테이블 빠짐을 눈에 띄게). */
+/**
+ * 키 → 지금 언어의 문구. vars의 값으로 {이름} 자리를 채운다. 없는 키는 키를 그대로 보여 준다(테이블 빠짐을 눈에 띄게).
+ * 단수 · 복수: vars.n이 1이고 테이블에 "키_one"이 있으면 그 문구를 쓴다(영어 "1 teacher" / "2 teachers").
+ */
 export function t(key, vars) {
-  const s = dict[key];
+  const s = (vars && String(vars.n) === "1" && dict[`${key}_one`]) || dict[key];
   if (s == null) {
     console.warn(`[i18n] 테이블에 없는 키: ${key}`);
     return key;
