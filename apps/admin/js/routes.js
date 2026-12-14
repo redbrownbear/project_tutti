@@ -2,6 +2,7 @@
 import { expertsPage } from "./pages/experts.js";
 import { fixRequestsPage } from "./pages/fixRequests.js";
 import { anonymityPage } from "./pages/anonymity.js";
+import { careerLinesPage } from "./pages/careerLines.js";
 import { loginPage } from "./pages/login.js";
 import { notesPage } from "./pages/notes.js";
 import { auditPage, categoriesPage, credentialsPage, dashboardPage, filesPage, schedulesPage, schoolsPage, statsPage } from "./pages/ops.js";
@@ -30,6 +31,7 @@ export const MENU = [
   {
     group: "거래",
     items: [
+      { path: "/career-lines", label: "악보마켓 표시", title: "악보마켓 표시 · 대표 경력 한 줄", ready: true, desc: "선생님 이름 옆 괄호에 보일 대표 경력 한 줄 — 서류로 확인한 것만 공개돼요", page: careerLinesPage },
       { path: "/notes", label: "코멘트 노트", title: "코멘트 노트", ready: true, desc: "선생님이 올린 필기 악보 검수 · 판매 중지", page: notesPage },
       { path: "/orders", label: "주문", title: "주문", ready: true, desc: "주문 검색 · 상태 이력 · 관리자 환불", page: ordersPage },
       { path: "/fix-requests", label: "코멘트 보완 요청", title: "코멘트 보완 요청", ready: true, desc: "학생이 요청한 코멘트 보완 — 선생님 답이 없거나 학생이 이견을 내면 운영팀이 확인해요", page: fixRequestsPage },

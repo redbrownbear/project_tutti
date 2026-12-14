@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { busy, confirmDialog, dateText, esc, html, state, toast, view } from "../shared/ui.js";
 
-const TABS = [["pending", "심사 대기"], ["approved", "승인"], ["rejected", "반려"]];
+const TABS = [["pending", "심사 대기"], ["approved", "승인"], ["rejected", "반려"], ["revoked", "되돌림"]];
 const REASON = { dual_job: "겸직 규정", org_rule: "소속 단체 규정", safety: "신변 보호", other: "기타" };
 
 export async function anonymityPage(el, { query }) {
@@ -24,13 +24,31 @@ export async function anonymityPage(el, { query }) {
             <tbody>${rows.map((r) => html`<tr><td><b>${r.displayName ?? "-"}</b><br><span class="cnt">${r.email ?? ""}</span><br><span class="cnt">보일 이름: ${r.maskedName ?? "-"}</span></td>
               <td><span class="chip">${REASON[r.reason] ?? r.reason ?? "-"}</span><br>${r.detail ?? ""}${r.reviewNote ? html`<br><span class="cnt">처리: ${r.reviewNote}</span>` : ""}</td>
               <td>${dateText(r.requestedAt, true)}</td>
-              <td>${r.fileId ? html`<button type="button" class="btn" data-file="${r.expertId}">증빙 보기</button> ` : ""}${tab === "pending" ? html`<button type="button" class="btn p" data-ok="${r.expertId}">승인</button> <button type="button" class="btn" data-no="${r.expertId}">반려</button>` : ""}</td></tr>`)}</tbody></table></div>`
+              <td>${r.fileId ? html`<button type="button" class="btn" data-file="${r.expertId}">증빙 보기</button> ` : ""}${tab === "pending" ? html`<button type="button" class="btn p" data-ok="${r.expertId}">승인</button> <button type="button" class="btn" data-no="${r.expertId}">반려</button>` : ""}${tab === "approved" ? html`<button type="button" class="btn" data-back="${r.expertId}">실명으로 되돌리기</button>` : ""}</td></tr>`)}</tbody></table></div>`
         : state.empty("이 상태의 신청이 없어요");
     });
   await draw();
   listEl.onclick = async (e) => {
     const f = e.target.closest("[data-file]");
     if (f) return busy(f, async () => window.open((await api.anonymityFile(f.dataset.file)).url, "_blank", "noopener"));
+    const back = e.target.closest("[data-back]");
+    if (back) {
+      const r = rows.find((x) => x.expertId === back.dataset.back);
+      if (!r) return;
+      const v = await confirmDialog({
+        title: "실명으로 되돌리기",
+        body: `${esc(r.displayName ?? "")} 선생님의 이름 가리기를 끄고 공개 화면에 실명 · 사진을 다시 보여요. 이유는 선생님에게 알림으로 가요.`,
+        fields: [{ key: "note", label: "이유", type: "textarea", required: true, value: "제출한 사유가 확인되지 않아 실명으로 되돌렸어요." }],
+        ok: "되돌리기",
+        danger: true,
+      });
+      if (!v) return;
+      return busy(back, async () => {
+        await api.revokeAnonymity(r.expertId, v.note.trim());
+        toast("실명으로 되돌렸어요");
+        draw();
+      });
+    }
     const b = e.target.closest("[data-ok],[data-no]");
     if (!b) return;
     const approve = !!b.dataset.ok;
