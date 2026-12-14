@@ -143,7 +143,7 @@ describe('지급대행 — 정산 계좌 · 지급', () => {
 
   beforeEach(async () => {
     f = fakePayouts();
-    w = await makeWorld({ payments: { toss: fakeToss().toss, clientKey: 'ck' }, payouts: { client: f.client, securityKey: KEY } });
+    w = await makeWorld({ payments: { toss: fakeToss().toss, clientKey: 'ck' }, payouts: { client: f.client, securityKey: KEY }, jobsToken: 'j' });
   });
 
   async function payableSettlement(): Promise<string> {
@@ -354,5 +354,21 @@ describe('지급대행 — 정산 계좌 · 지급', () => {
     await verifiedAccount();
     await w.call('POST', '/admin/payouts', 'w-admin', { scheduleType: 'EXPRESS' });
     expect((await w.call('PUT', '/payout-account', E, ACCOUNT)).status).toBe(409);
+  });
+
+  it('예약 작업: 웹훅이 없는 승인 반려도 토스에 물어 반영한다', async () => {
+    const o1 = await payableSettlement();
+    await verifiedAccount();
+    await w.call('POST', '/admin/payouts', 'w-admin', { scheduleType: 'SCHEDULED', payoutDate: '2099-01-10' });
+    const tossId = [...f.payouts.keys()][0]!;
+    f.payouts.get(tossId)!.status = 'APPROVAL_REJECTED';
+    const run = () => w.call('POST', '/jobs/payouts', undefined, undefined, { 'x-jobs-token': 'j' });
+    expect(await w.json(await run())).toEqual({ checked: 0, errors: 0 }); // 30분 전에는 건너뜀
+    await w.db.query(`alter table payouts disable trigger payouts_updated_at`);
+    await w.db.query(`update payouts set updated_at = now() - interval '1 hour'`);
+    expect(await w.json(await run())).toEqual({ checked: 1, errors: 0 });
+    expect((await settlementStatus(o1)).status).toBe('payable');
+    const list = await w.json(await w.call('GET', '/admin/payouts', 'w-admin'));
+    expect(list.payouts[0]).toMatchObject({ status: 'canceled', tossStatus: 'APPROVAL_REJECTED' });
   });
 });

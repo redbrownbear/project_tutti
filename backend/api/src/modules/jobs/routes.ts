@@ -5,6 +5,7 @@ import { dispatchPush } from '../push/service.js';
 import { collectCompetitions } from '../competitions/collect.js';
 import { runFileJobs } from './files.js';
 import { runOrderJobs } from './service.js';
+import { syncOpenPayouts } from '../payouts/service.js';
 
 /**
  * 예약 작업 — Cloud Scheduler가 X-Jobs-Token 헤더(비밀 값)를 붙여 부른다. 토큰이 설정되지 않았으면 503.
@@ -12,6 +13,7 @@ import { runOrderJobs } from './service.js';
  *  - /jobs/orders: 몇 분마다(마감 환불 · 자동 확정 · 환불 재시도 · 정산 · 레슨 요청 만료)
  *  - /jobs/push:   1분마다(알림 푸시 발송)
  *  - /jobs/files:  하루 몇 번(파일 만료 · 원본 삭제)
+ *  - /jobs/payouts: 30분~1시간마다(토스 지급대행 상태 확인 — 승인 반려 · 만료는 웹훅이 없다)
  *  - /jobs/competitions: 하루 한 번(콩쿠르 공식 페이지 → 일정 후보)
  */
 export function registerJobRoutes(app: App, deps: AppDeps) {
@@ -30,6 +32,11 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
   app.post('/jobs/push', async (c) => {
     if (!deps.push) return fail(c, 503, 'push.unavailable', '푸시 발송이 설정되지 않았어요.');
     return c.json(await dispatchPush(deps.db, deps.push));
+  });
+
+  app.post('/jobs/payouts', async (c) => {
+    if (!deps.payouts) return fail(c, 503, 'payout.unavailable', '지급대행이 설정되지 않았어요.');
+    return c.json(await syncOpenPayouts(deps.db, deps.payouts));
   });
 
   app.post('/jobs/files', async (c) => {

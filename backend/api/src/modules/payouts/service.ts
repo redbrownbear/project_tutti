@@ -469,6 +469,27 @@ export async function syncPayout(db: Db, deps: PayoutDeps, id: string): Promise<
   return { payout: toPayout((await getPayoutRow(db, id))!), error };
 }
 
+/**
+ * 예약 작업: 끝나지 않은 지급을 토스에 다시 물어 반영한다. 승인 반려 · 만료처럼 웹훅이 오지 않는 상태가 있어서 필요하다.
+ * 요청을 못 보낸(creating) 지급은 10분 뒤부터 같은 멱등키로 다시 보낸다.
+ */
+export async function syncOpenPayouts(db: Db, deps: PayoutDeps): Promise<{ checked: number; errors: number }> {
+  const { rows } = await db.query<{ id: string }>(
+    `select id from payouts
+      where (status in ('approval_pending', 'requested', 'in_progress')
+             and coalesce(checked_at, updated_at) < now() - interval '30 minutes')
+         or (status = 'creating' and coalesce(checked_at, updated_at) < now() - interval '10 minutes')
+      order by coalesce(checked_at, updated_at) limit 50`,
+  );
+  let errors = 0;
+  for (const { id } of rows) {
+    await db.query(`update payouts set checked_at = now() where id = $1`, [id]);
+    const { error } = await syncPayout(db, deps, id);
+    if (error) errors++;
+  }
+  return { checked: rows.length, errors };
+}
+
 // --- 웹훅 -----------------------------------------------------------------------------------------
 
 /**
