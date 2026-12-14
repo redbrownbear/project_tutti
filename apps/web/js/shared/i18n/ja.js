@@ -1143,6 +1143,8 @@ export default {
  "login.cancel_join_q": "登録を取り消しますか？",
  "login.check_year": "生まれた年を確認してください。",
  "login.continue_this": "このアカウントで続ける",
+ "login.dev_notice": "開発環境です。許可されたアカウントでログインしてください。",
+ "login.dev_only": "許可されていないアカウントです。開発環境は許可されたアカウントのみ利用できます。",
  "login.google": "Googleアカウントでログイン",
  "login.google_failed": "Googleでログインできませんでした。しばらくしてからもう一度お試しください。",
  "login.guardian": "法定代理人の同意",

@@ -1143,6 +1143,8 @@ export default {
  "login.cancel_join_q": "Cancel your sign-up?",
  "login.check_year": "Please check your birth year.",
  "login.continue_this": "Continue with this account",
+ "login.dev_notice": "This is the development site. Please sign in with an approved account.",
+ "login.dev_only": "This account isn't approved. Only approved accounts can use the development site.",
  "login.google": "Continue with Google",
  "login.google_failed": "Couldn't sign in with Google. Please try again in a moment.",
  "login.guardian": "Guardian consent",

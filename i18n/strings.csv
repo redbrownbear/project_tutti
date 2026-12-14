@@ -247,6 +247,8 @@ login.test_title,테스트 계정 로그인,Test account sign-in,テストアカ
 common.failed_short,처리하지 못했어요,Something went wrong,処理できませんでした,
 login.continue_this,이 계정으로 계속,Continue with this account,このアカウントで続ける,
 login.browse_first,먼저 둘러볼게요,Just browse for now,まずは見てみる,
+login.dev_notice,개발 환경이에요. 허가된 계정으로 로그인해 주세요.,This is the development site. Please sign in with an approved account.,開発環境です。許可されたアカウントでログインしてください。,DEV 사이트 로그인 화면 안내
+login.dev_only,허가된 계정이 아니에요. 개발 환경은 허가된 계정만 들어올 수 있어요.,This account isn't approved. Only approved accounts can use the development site.,許可されていないアカウントです。開発環境は許可されたアカウントのみ利用できます。,DEV 서버가 403 auth.dev_only를 돌려줬을 때
 login.test_id,아이디(이메일),ID (email),ID（メールアドレス）,
 login.kakao,카카오 로그인,Continue with Kakao,カカオでログイン,
 login.naver,네이버 로그인,Continue with Naver,NAVERでログイン,

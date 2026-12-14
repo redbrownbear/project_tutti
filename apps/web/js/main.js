@@ -33,6 +33,8 @@ const TEACHER_MENU = [
 ];
 
 let current = "/";
+// 개발 사이트에서 로그인 없이 열리는 화면
+const OPEN_WITHOUT_LOGIN = new Set(["/login", "/login/test", "/terms", "/privacy", "/refund"]);
 
 // 지구본 언어 선택(머리줄, '선생님으로 시작하기' 왼쪽). 펼친 채로 다른 곳을 누르면 닫는다
 const GLOBE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>';
@@ -80,6 +82,16 @@ const router = createRouter(routes, document.getElementById("app"), {
     el.innerHTML = String(html`<div class="wrap pgh"><h1>${t("common.page_not_found")}</h1><p><a class="lnk" href="/">${t("common.go_home")}</a></p></div>`);
   },
   before: async (route, ctx) => {
+    // 개발 사이트(dev 빌드)는 로그인부터: 로그인 화면 · 약관 말고는 로그인해야 들어간다. 허가 여부는 서버가 정한다(DEV_ACCESS)
+    if (window.APP_CONFIG?.requireLogin && !OPEN_WITHOUT_LOGIN.has(ctx.path)) {
+      await whenReady();
+      if (!session.user) return `/login?next=${encodeURIComponent(currentPath())}`;
+      if (session.meError === "auth.dev_only") {
+        // 로그아웃하면서 로그인 화면으로 보낸다(이 이동이 지금 화면 그리기를 대신한다)
+        await logout("/login?devonly=1");
+        return null;
+      }
+    }
     if (!route.auth && !route.teacher) return null;
     await whenReady();
     if (!session.user) return `/login?next=${encodeURIComponent(currentPath())}`;

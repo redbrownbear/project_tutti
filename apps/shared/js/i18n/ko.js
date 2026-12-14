@@ -1143,6 +1143,8 @@ export default {
  "login.cancel_join_q": "가입을 취소할까요?",
  "login.check_year": "태어난 해를 확인해 주세요.",
  "login.continue_this": "이 계정으로 계속",
+ "login.dev_notice": "개발 환경이에요. 허가된 계정으로 로그인해 주세요.",
+ "login.dev_only": "허가된 계정이 아니에요. 개발 환경은 허가된 계정만 들어올 수 있어요.",
  "login.google": "Google 계정으로 로그인",
  "login.google_failed": "구글로 로그인하지 못했어요. 잠시 후 다시 해 주세요.",
  "login.guardian": "법정대리인 동의",

@@ -10,6 +10,7 @@ export const session = {
   user: null, // Firebase 사용자(로그인 안 했으면 null)
   me: null, // GET /auth/me
   expert: null, // GET /experts/profile — 없으면 null
+  meError: null, // GET /auth/me 실패 코드(개발 환경에서 허가 안 된 계정이면 'auth.dev_only')
 };
 
 let readyResolve;
@@ -35,8 +36,12 @@ export async function refreshMe() {
     session.expert = null;
   } else {
     // 둘은 서로 기다릴 필요가 없어 한 번에 보낸다(첫 화면이 왕복 한 번만큼 빨라진다)
+    session.meError = null;
     [session.me, session.expert] = await Promise.all([
-      api.me().catch(() => null),
+      api.me().catch((err) => {
+        session.meError = err?.code ?? "unknown";
+        return null;
+      }),
       api
         .myExpertProfile()
         .then((r) => r.profile)
@@ -90,12 +95,12 @@ export function whenUserLoaded() {
   });
 }
 
-export async function logout() {
+export async function logout(to = "/") {
   await disablePush();
   await signOut();
   session.user = null;
   await refreshMe();
-  go("/");
+  go(typeof to === "string" ? to : "/");
 }
 
 onAuthChange(async (user) => {
