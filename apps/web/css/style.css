@@ -576,3 +576,44 @@ i.op, .pn h3 i.op { color: var(--mute); background: var(--soft); }
 .mk-pvw .nt { margin-top: 12px; font-size: 13px; color: #cfccc4; text-align: center; }
 .mk-row small b.mk-tn { display: inline; font-size: inherit; color: var(--ink); font-weight: 600; }
 .mk-row .mk-ap { color: var(--mute); }
+
+/* ───── 부드러운 모서리 · 따뜻한 색감(2026-12-14) ─────
+   각진 흰 상자가 아이보리 페이지에서 동떨어져 보여서, 모서리를 둥글게 하고 흰색을 따뜻한 미색으로 맞춘다.
+   버튼 · 입력 10px, 칩 · 토글 · 세그먼트는 알약 모양, 카드 · 패널 14px. 레이아웃은 그대로 둔다. */
+:root { --r-sm: 8px; --r: 10px; --r-lg: 14px; --paper: #fffdf8; --shadow: 0 1px 2px #1a181408, 0 4px 14px #1a18140a; }
+.b { border-radius: var(--r); background: var(--paper); transition: background .15s, border-color .15s, box-shadow .15s; }
+.b:hover { border-color: var(--au2); }
+.b.dk { background: var(--ink); }
+.b.dk:hover { background: #2a2620; border-color: #2a2620; box-shadow: var(--shadow); }
+.b.sm { border-radius: var(--r-sm); }
+.inp { border-radius: var(--r); background: var(--paper); border-color: var(--line); transition: border-color .15s, box-shadow .15s; }
+.inp:focus { border-color: var(--au2); box-shadow: 0 0 0 3px #b8923f22; }
+textarea.inp { border-radius: var(--r); }
+.chip { border-radius: 999px; background: var(--soft); border-color: var(--line); transition: background .15s, border-color .15s; }
+.chip:hover { border-color: var(--au2); }
+.chip:has(input:checked), .chip.on { background: var(--ink); border-color: var(--ink); color: #f8f3e6; }
+.chip input[type="checkbox"], .chip input[type="radio"] { accent-color: var(--au); }
+.st { border-radius: 999px; padding: 2px 9px; }
+.pill { border-radius: 999px; }
+/* 큰 분류 세그먼트: 둥근 통 안의 알약 */
+.gseg { border: 1px solid var(--line); border-radius: 999px; background: var(--soft); padding: 4px; gap: 2px; }
+.gseg button { border-radius: 999px; background: transparent; padding: 9px 20px; color: var(--sub); transition: background .15s, color .15s; }
+.gseg button:hover { color: var(--ink); }
+.gseg button.on { background: var(--ink); color: #f8f3e6; box-shadow: var(--shadow); }
+.gtabs button { background: var(--soft); border-color: var(--line); }
+.mswitch, .tjoin, .hlogin { border-radius: 999px; background: var(--paper); }
+/* 카드 · 패널 */
+.pn, .prod, .ord, .side, .state, .cc, .fsheet, .mk-by, .fitb, .alert, .tbl { border-radius: var(--r-lg); }
+.pn, .prod, .ord, .side, .cc, .fsheet, .mk-by { background: var(--paper); border-color: var(--line); }
+.side { overflow: hidden; }
+.tbl { border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--paper); }
+.state { background: var(--paper); }
+.ord:hover, .cc:hover, .mk-by:hover { box-shadow: var(--shadow); }
+.tc { border-radius: var(--r-lg); overflow: hidden; }
+.dialog { border-radius: 16px; border-top: 0; box-shadow: 0 20px 60px #14120f40; background: var(--paper); }
+.cal-d, .av-g button { border-radius: var(--r-sm); background: var(--paper); }
+.jbar .seg i { border-radius: 3px; }
+i.rq, i.op { border-radius: 5px; }
+.mk-by .av { border-radius: 50%; }
+.lg-gg { background: #fff; }
+.tban { border-radius: var(--r-lg); }
