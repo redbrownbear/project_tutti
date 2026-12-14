@@ -147,7 +147,7 @@ describe('my expert profile', () => {
       await call('PATCH', '/experts/profile', 'e-empty', { displayName: '빈칸', categoryIds: [cat['acting-camera']], lessonGoals: ['hobby'] });
       const r2 = await call('POST', '/experts/profile/submit', 'e-empty');
       expect(r2.status).toBe(400);
-      expect((await json(r2)).error.message).toBe('레슨 방식 항목을 먼저 채워 주세요.');
+      expect((await json<{ error: { message: string } }>(r2)).error.message).toBe('레슨 방식 항목을 먼저 채워 주세요.');
       await call('PATCH', '/experts/profile', 'e-empty', { lessonModes: ['online'] });
       expect((await call('POST', '/experts/profile/submit', 'e-empty')).status).toBe(200);
     });
