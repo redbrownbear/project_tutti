@@ -258,7 +258,7 @@ const BANKS = [
 const BANK_NAME = Object.fromEntries(BANKS);
 const BIZ = [["INDIVIDUAL", "개인(사업자 없음)"], ["INDIVIDUAL_BUSINESS", "개인사업자"], ["CORPORATE", "법인사업자"]];
 const SELLER = {
-  APPROVAL_REQUIRED: ["본인인증 필요", "r", "등록한 휴대폰으로 토스페이먼츠 본인인증 문자가 갔어요. 인증을 마쳐야 지급받을 수 있어요."],
+  APPROVAL_REQUIRED: ["본인인증 필요", "r", "등록한 휴대폰으로 토스페이먼츠 본인인증 알림톡(또는 이메일)이 갔어요. 인증을 마쳐야 지급받을 수 있어요. 인증번호 문자는 02-1544-7772에서 와요."],
   PARTIALLY_APPROVED: ["지급 가능", "g", "일주일에 1천만 원까지 지급받을 수 있어요."],
   KYC_REQUIRED: ["추가 심사 필요", "y", "지급액이 커서 토스페이먼츠 추가 심사가 필요해요. 등록한 이메일의 안내를 확인해 주세요."],
   APPROVED: ["지급 가능", "g", ""],
@@ -283,13 +283,13 @@ function renderPayoutAccount(box) {
     if (!b) return;
     const v = await confirmDialog({
       title: "정산 계좌",
-      body: "토스페이먼츠 지급대행으로 보내 드려요. 개인 · 개인사업자는 입력한 휴대폰으로 본인인증 문자가 가요.",
+      body: "토스페이먼츠 지급대행으로 보내 드려요. 개인 · 개인사업자는 입력한 휴대폰으로 본인인증 알림톡이 가요. 휴대폰은 개인이면 예금주, 개인사업자면 대표자 본인 명의여야 해요(투넘버 · 가상번호는 인증이 안 돼요).",
       fields: [
         { key: "businessType", label: "구분", type: "select", options: BIZ, value: "INDIVIDUAL" },
         { key: "bankCode", label: "은행", type: "select", options: BANKS, value: "004" },
         { key: "accountNumber", label: "계좌번호(숫자만)", required: true },
         { key: "holderName", label: "예금주", required: true },
-        { key: "phone", label: "휴대폰(숫자만)", required: true, placeholder: "01012345678" },
+        { key: "phone", label: "휴대폰(예금주 · 대표자 본인 명의, 숫자만)", required: true, placeholder: "01012345678" },
         { key: "email", label: "이메일", type: "email", required: true },
         { key: "companyName", label: "상호(사업자만)" },
         { key: "representativeName", label: "대표자(사업자만)" },
