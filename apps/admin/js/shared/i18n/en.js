@@ -238,6 +238,7 @@ export default {
  "lesson.book_title": "Book: {title}",
  "lesson.cancel_btn": "Cancel lesson",
  "lesson.cancel_placeholder": "Please tell us why you're cancelling",
+ "lesson.cancel_reason_needed": "Please tell us why you're cancelling.",
  "lesson.cancel_refund": "{amount} will be fully refunded. It may take 3–5 days depending on your card issuer.",
  "lesson.cancel_title": "Cancel lesson",
  "lesson.check_cam": "Make sure your camera and microphone work",

@@ -267,7 +267,7 @@ export function cancelReasonDialog(amountText) {
     if (!e.target.closest("[data-ok]")) return;
     const reasonCode = $("input[name=cr]:checked").value;
     const reason = $("[data-other]").value.trim();
-    if (reasonCode === "other" && !reason) return void ($("[data-err]").textContent = "${t("lesson.cancel_placeholder")}.");
+    if (reasonCode === "other" && !reason) return void ($("[data-err]").textContent = t("lesson.cancel_reason_needed"));
     sh.close({ reasonCode, ...(reasonCode === "other" ? { reason } : {}) });
   });
   return sh.done;

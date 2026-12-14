@@ -238,6 +238,7 @@ export default {
  "lesson.book_title": "{title} 예약",
  "lesson.cancel_btn": "취소하기",
  "lesson.cancel_placeholder": "취소 이유를 적어 주세요",
+ "lesson.cancel_reason_needed": "취소 이유를 적어 주세요.",
  "lesson.cancel_refund": "{amount} 전액 환불돼요. 카드사에 따라 3~5일 걸릴 수 있어요.",
  "lesson.cancel_title": "레슨 취소",
  "lesson.check_cam": "카메라 · 마이크가 켜지는지 확인해요",
