@@ -11,6 +11,8 @@ export const hostingEnvs = {
     // 이 주소로 들어오면 '준비 중' 화면만 보여 준다(2026-12-14 사용자: lesson-link.co는 닫고 개발용만 열기).
     // lesson-link.co를 LIVE로 옮기면 여기서 뺀다
     closedHosts: ["lesson-link.co", "www.lesson-link.co"],
+    // 닫은 주소에서도 열어 두는 화면(PG사 심사가 보는 약관 · 개인정보 처리방침 · 환불 정책, 2026-12-14 사용자)
+    closedOpenPaths: ["/terms", "/privacy", "/refund"],
     overrides: null, // config.js 값 그대로
   },
   live: {
@@ -18,6 +20,7 @@ export const hostingEnvs = {
     index: true,
     requireLogin: false,
     closedHosts: [],
+    closedOpenPaths: [],
     // LIVE 프로젝트를 만든 뒤 Firebase 콘솔(프로젝트 설정 → 웹 앱)과 Cloud Run 주소로 채운다. 비어 있으면 LIVE 빌드를 멈춘다
     overrides: {
       apiBaseUrl: "",

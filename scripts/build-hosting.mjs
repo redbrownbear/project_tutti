@@ -16,7 +16,8 @@ const CLOSED_PAGE = `<!doctype html>
 <meta name="robots" content="noindex,nofollow" /><title>Lesson Link</title><link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1a1814;color:#f4efe6;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-align:center}
 b{display:block;font:500 34px/1.2 Georgia,serif;letter-spacing:.02em;margin-bottom:18px}p{margin:6px 0;color:#cfc6b6;font-size:15px}</style></head>
-<body><main><b>Lesson Link</b><p>서비스를 준비하고 있어요. 곧 찾아올게요.</p><p>We're getting ready. See you soon.</p><p>準備中です。もうしばらくお待ちください。</p></main></body></html>
+<body><main><b>Lesson Link</b><p>서비스를 준비하고 있어요. 곧 찾아올게요.</p><p>We're getting ready. See you soon.</p><p>準備中です。もうしばらくお待ちください。</p>
+<nav style="margin-top:28px;font-size:13px"><a href="/terms" style="color:#cfc6b6">서비스 이용약관</a> · <a href="/privacy" style="color:#f4efe6;font-weight:600">개인정보 처리방침</a> · <a href="/refund" style="color:#cfc6b6">환불 정책</a></nav></main></body></html>
 `;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -59,11 +60,24 @@ if (!env.index) {
   await writeFile(path.join(out, "robots.txt"), "User-agent: *\nDisallow: /\n");
 }
 
+// 개발 사이트 표시: 화면 구석에 'DEV · TEST PAY' 띠(운영과 헷갈리지 않게, 결제는 토스 테스트 키)
+if (envName === "dev") {
+  const badge = `<div style="position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;background:#c0392b;color:#fff;font:600 11px/1 system-ui,sans-serif;letter-spacing:.06em;padding:6px 8px;border-radius:4px;opacity:.9">DEV · TEST PAY</div>`;
+  for (const file of [indexHtml, path.join(out, "admin/index.html")]) {
+    const html = await readFile(file, "utf8");
+    const marked = html.replace(/<\/body>/, `  ${badge}\n  </body>`);
+    if (marked === html) throw new Error(`${path.relative(root, file)}에서 </body>를 찾지 못했어요.`);
+    await writeFile(file, marked);
+  }
+}
+
 // 닫은 주소: 웹 · 관리자 첫 화면 맨 앞에서 /closed.html로 보낸다(다른 스크립트가 돌기 전에)
 if (env.closedHosts?.length) {
   const hosts = JSON.stringify(env.closedHosts);
-  const guard = `<script>if(${hosts}.includes(location.hostname))location.replace("/closed.html");</script>`;
-  for (const file of [indexHtml, path.join(out, "admin/index.html")]) {
+  const open = JSON.stringify(env.closedOpenPaths ?? []);
+  for (const [file, openPaths] of [[indexHtml, open], [path.join(out, "admin/index.html"), "[]"]]) {
+    // 열어 둔 화면(약관 등)은 그대로 두되, 다른 화면으로 옮겨 가면(주소 바뀜) 다시 닫는다
+    const guard = `<script>(function(){var h=${hosts},o=${openPaths};function c(){if(h.indexOf(location.hostname)>=0&&o.indexOf(location.pathname.replace(/\\/+$/,""))<0)location.replace("/closed.html")}c();addEventListener("popstate",c);addEventListener("app:navigate",c)})();</script>`;
     const html = await readFile(file, "utf8");
     const guarded = html.replace(/<head>/, `<head>\n    ${guard}`);
     if (guarded === html) throw new Error(`${path.relative(root, file)}에서 <head>를 찾지 못했어요.`);
