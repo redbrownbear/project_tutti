@@ -2,7 +2,8 @@
 chcp 65001 >nul
 rem LIVE(운영) 환경을 새 GCP 프로젝트 project-masters-live에 만든다. 2026-12-14 사용자 승인(월 약 $40~50).
 rem DEV(project-masters-dev)는 읽기만 하고 바꾸지 않는다. 코드는 올리지 않는다(LIVE 코드는 live 브랜치 병합으로만).
-rem 사용법(레포 루트에서):  scripts\setup-live.cmd
+rem 사용법(레포 루트에서):  scripts\setup-live.cmd        (시작 전에 확인을 묻는다)
+rem                          scripts\setup-live.cmd /y     (묻지 않고 바로 — 사용자가 이미 승인했을 때)
 rem 여러 번 실행해도 된다(이미 있는 것은 "already exists"가 나오고 넘어간다).
 rem 끝나면 live-setup-result.txt가 생긴다(비밀값 없음). 그 내용을 Claude에게 보내 주세요.
 setlocal
@@ -18,11 +19,15 @@ set OUT=%~dp0..\live-setup-result.txt
 cd /d "%~dp0.."
 echo.
 echo LIVE 프로젝트(%PROJECT%)를 만들고 요금이 나가기 시작합니다(Cloud SQL db-g1-small 등, 월 약 $40~50).
-echo 멈추려면 Ctrl+C, 계속하려면 아무 키나 누르세요.
-pause >nul
+if /i not "%~1"=="/y" (
+  echo 멈추려면 Ctrl+C, 계속하려면 아무 키나 누르세요.
+  pause >nul
+)
 
 call gcloud.cmd auth print-access-token >nul 2>&1
-if errorlevel 1 call gcloud.cmd auth login
+if errorlevel 1 ( echo gcloud 로그인이 만료됐어요. gcloud auth login 후 다시 실행해 주세요. & goto :fail )
+call npx.cmd --yes firebase-tools projects:list >nul 2>&1
+if errorlevel 1 ( echo firebase 로그인이 만료됐어요. npx firebase-tools login --reauth 후 다시 실행해 주세요. & goto :fail )
 
 echo [1/10] 프로젝트 만들기
 call gcloud.cmd projects describe %PROJECT% >nul 2>&1
