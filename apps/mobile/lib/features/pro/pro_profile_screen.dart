@@ -4,6 +4,7 @@ import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../core/api/api.dart';
 import '../../core/auth/auth_state.dart';
+import '../../core/i18n/language_tile.dart';
 import '../../core/ui/form_sheet.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/util/labels.dart';
@@ -70,6 +71,7 @@ class ProProfileScreen extends StatelessWidget {
               const SectionHeader('계정'),
               _item(context, Icons.notifications_none, '알림', const NotificationsScreen()),
               _item(context, Icons.settings_outlined, '설정 · 알림 받기', const SettingsScreen()),
+              const LanguageTile(),
               _item(context, Icons.help_outline, '고객센터', const HelpScreen()),
               const SizedBox(height: 16),
               FilledButton(onPressed: () => auth.setTeacherMode(false), child: const Text('수강생으로 전환')),

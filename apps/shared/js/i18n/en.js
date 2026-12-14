@@ -1,5 +1,6 @@
 // 자동 생성 — 고치지 마세요. 원본: i18n/strings.csv → node scripts/build-i18n.mjs
 export default {
+ "app.name": "LessonLink",
  "common.cancel": "Cancel",
  "common.close": "Close",
  "common.failed": "Something went wrong.",
@@ -26,7 +27,13 @@ export default {
  "common.teacher_name": "{name}",
  "common.timeout": "The server is slow to respond. Please try again in a moment.",
  "common.try_later": "Please try again in a moment.",
+ "common.view": "View",
  "common.won": "₩{n}",
+ "common.won_10k": "₩{full}",
+ "date.closed": "Closed",
+ "date.month_day": "{mon} {d}",
+ "date.months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
+ "date.weekdays": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
  "expert_status.approved": "Approved",
  "expert_status.draft": "Draft",
  "expert_status.pending": "Under review",

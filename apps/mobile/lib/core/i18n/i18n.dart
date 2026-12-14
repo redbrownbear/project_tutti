@@ -1,0 +1,58 @@
+/// 화면 문구 다국어. 문구 원본은 저장소의 i18n/strings.csv(웹과 같은 테이블) —
+/// `node scripts/build-i18n.mjs`가 strings.g.dart를 만든다. 화면은 문구를 직접 쓰지 않고 tr('키', {자리표시})로 꺼낸다.
+/// 언어: 이 기기에서 고른 언어 → 기기 언어(지원하지 않으면 영어) 순서.
+library;
+
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'strings.g.dart';
+
+/// 언어 이름은 그 언어로 보여 준다(언어 선택 목록)
+const langNames = {'ko': '한국어', 'en': 'English'};
+const _store = 'll.lang';
+
+class I18n extends ChangeNotifier {
+  String lang = 'ko';
+
+  Future<void> load() async {
+    String? saved;
+    try {
+      saved = (await SharedPreferences.getInstance()).getString(_store);
+    } catch (_) {
+      // 저장소를 못 읽으면 기기 언어로
+    }
+    if (saved != null && kLangs.contains(saved)) {
+      lang = saved;
+      return;
+    }
+    final device = PlatformDispatcher.instance.locale.languageCode;
+    lang = kLangs.contains(device) ? device : 'en';
+  }
+
+  Future<void> set(String next) async {
+    if (!kLangs.contains(next) || next == lang) return;
+    lang = next;
+    try {
+      await (await SharedPreferences.getInstance()).setString(_store, next);
+    } catch (_) {
+      // 저장 못 해도 이번 실행에서는 바뀐다
+    }
+    notifyListeners();
+  }
+}
+
+final i18n = I18n();
+
+/// 키 → 지금 언어의 문구. vars로 {이름} 자리를 채운다. 테이블에 없는 키는 키를 그대로 보여 준다(빠짐을 눈에 띄게).
+String tr(String key, [Map<String, Object?>? vars]) {
+  final s = kStrings[i18n.lang]?[key] ?? kStrings['ko']?[key];
+  if (s == null) {
+    debugPrint('[i18n] 테이블에 없는 키: $key');
+    return key;
+  }
+  if (vars == null) return s;
+  return s.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => vars[m[1]]?.toString() ?? m[0]!);
+}

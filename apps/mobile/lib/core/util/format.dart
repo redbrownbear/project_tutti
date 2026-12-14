@@ -1,6 +1,8 @@
 /// 화면 글자 만들기(금액 · 날짜 · 시간). 웹 shared/ui.js의 won · dateText · msText와 같은 규칙.
 library;
 
+import '../i18n/i18n.dart';
+
 String won(num? n) {
   if (n == null) return '-';
   final neg = n < 0;
@@ -10,27 +12,25 @@ String won(num? n) {
     if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
     b.write(s[i]);
   }
-  return '${neg ? '-' : ''}$b원';
+  return tr('common.won', {'n': '${neg ? '-' : ''}$b'});
 }
 
 /// 1만 원 단위면 "5만 원", 아니면 "52,000원"
 String wonShort(num? n) {
   if (n == null) return '-';
-  if (n >= 10000 && n % 10000 == 0) return '${n ~/ 10000}만 원';
+  if (n >= 10000 && n % 10000 == 0) return tr('common.won_10k', {'n': n ~/ 10000, 'full': won(n).replaceAll(RegExp(r'[^\d,]'), '')});
   return won(n);
 }
 
 DateTime? parseTime(Object? iso) => iso is String ? DateTime.tryParse(iso)?.toLocal() : null;
 
 String _p(int n) => n.toString().padLeft(2, '0');
-const _week = ['월', '화', '수', '목', '금', '토', '일'];
-
-/// "12월 10일" / withTime: "12월 10일 (수) 14:30"
+/// "12월 10일" / withTime: "12월 10일 (수) 14:30" — 모양은 문구 테이블(date.*)이 언어마다 정한다
 String dateText(Object? iso, {bool withTime = false}) {
   final d = parseTime(iso);
   if (d == null) return '';
-  final day = '${d.month}월 ${d.day}일';
-  return withTime ? '$day (${_week[d.weekday - 1]}) ${_p(d.hour)}:${_p(d.minute)}' : day;
+  final day = tr('date.month_day', {'m': d.month, 'd': d.day, 'mon': tr('date.months').split(',')[d.month - 1]});
+  return withTime ? '$day (${tr('date.weekdays').split(',')[d.weekday - 1]}) ${_p(d.hour)}:${_p(d.minute)}' : day;
 }
 
 String hm(DateTime d) => '${_p(d.hour)}:${_p(d.minute)}';
@@ -61,6 +61,6 @@ String? dDay(Object? iso, {DateTime? now}) {
   if (d == null) return null;
   final n = now ?? DateTime.now();
   final days = DateTime(d.year, d.month, d.day).difference(DateTime(n.year, n.month, n.day)).inDays;
-  if (d.isBefore(n)) return '마감 지남';
+  if (d.isBefore(n)) return tr('date.closed');
   return days == 0 ? 'D-day' : 'D-$days';
 }

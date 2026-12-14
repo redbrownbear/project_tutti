@@ -6,6 +6,7 @@ import '../onboarding/onboarding.dart';
 import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../core/auth/auth_state.dart';
+import '../../core/i18n/language_tile.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/util/labels.dart';
 import '../login/login_screen.dart';
@@ -64,6 +65,7 @@ class MyScreen extends StatelessWidget {
               _item(context, Icons.card_giftcard_outlined, '친구 초대 · 추천 보상', const InviteScreen(), login: true),
               const SectionHeader('설정'),
               _item(context, Icons.settings_outlined, '설정 · 알림 받기', const SettingsScreen()),
+              const LanguageTile(),
               _item(context, Icons.help_outline, '고객센터', const HelpScreen()),
               ListTile(
                 contentPadding: EdgeInsets.zero,

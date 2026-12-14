@@ -112,3 +112,10 @@ footer.biz_email,이메일,Email,
 footer.biz_privacy,개인정보 보호책임자,Privacy officer,
 footer.biz_hosting,호스팅 서비스 제공,Hosting provider,
 footer.biz_check,사업자정보 확인,Verify business info,
+app.name,레슨링크,LessonLink,
+common.view,보기,View,
+common.won_10k,{n}만 원,₩{full},"{full}은 1,000 단위 쉼표가 붙은 전체 금액(영어 등 만 단위를 안 쓰는 언어용)"
+date.month_day,{m}월 {d}일,{mon} {d},{mon}은 date.months의 달 이름
+date.months,"1월,2월,3월,4월,5월,6월,7월,8월,9월,10월,11월,12월","Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",쉼표로 12개
+date.weekdays,"월,화,수,목,금,토,일","Mon,Tue,Wed,Thu,Fri,Sat,Sun","쉼표로 7개, 월요일부터"
+date.closed,마감 지남,Closed,

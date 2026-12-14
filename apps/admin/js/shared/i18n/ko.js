@@ -1,5 +1,6 @@
 // 자동 생성 — 고치지 마세요. 원본: i18n/strings.csv → node scripts/build-i18n.mjs
 export default {
+ "app.name": "레슨링크",
  "common.cancel": "취소",
  "common.close": "닫기",
  "common.failed": "처리하지 못했어요.",
@@ -26,7 +27,13 @@ export default {
  "common.teacher_name": "{name} 선생님",
  "common.timeout": "응답이 늦어요. 잠시 후 다시 시도해 주세요.",
  "common.try_later": "잠시 후 다시 시도해 주세요.",
+ "common.view": "보기",
  "common.won": "{n}원",
+ "common.won_10k": "{n}만 원",
+ "date.closed": "마감 지남",
+ "date.month_day": "{m}월 {d}일",
+ "date.months": "1월,2월,3월,4월,5월,6월,7월,8월,9월,10월,11월,12월",
+ "date.weekdays": "월,화,수,목,금,토,일",
  "expert_status.approved": "승인",
  "expert_status.draft": "작성 중",
  "expert_status.pending": "심사 중",

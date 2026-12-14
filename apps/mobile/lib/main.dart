@@ -5,12 +5,15 @@ import 'app/shell.dart';
 import 'app/theme.dart';
 import 'core/auth/auth_state.dart';
 import 'core/auth/firebase_boot.dart';
+import 'core/i18n/i18n.dart';
 import 'core/push/push.dart';
 import 'core/state/prefs.dart';
 import 'features/intro/intro_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 화면 문구 언어(i18n/strings.csv) — 첫 화면을 그리기 전에 정한다
+  await i18n.load();
   // Firebase 설정 파일이 없어도 앱은 켜진다(로그인 · 알림만 꺼짐)
   await FirebaseBoot.init();
   auth.beforeLogout = Push.disable;
@@ -19,7 +22,7 @@ Future<void> main() async {
   Push.onForeground = (title, body, link) {
     messengerKey.currentState?.showSnackBar(SnackBar(
       content: Text(body == null ? title : '$title\n$body'),
-      action: link == null ? null : SnackBarAction(label: '보기', onPressed: () => openLink(link)),
+      action: link == null ? null : SnackBarAction(label: tr('common.view'), onPressed: () => openLink(link)),
     ));
   };
   final introSeen = await LocalFlags.introSeen();
@@ -45,13 +48,18 @@ class _LessonLinkAppState extends State<LessonLinkApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: '레슨링크',
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      navigatorKey: navKey,
-      scaffoldMessengerKey: messengerKey,
-      home: _intro ? IntroScreen(onDone: () => setState(() => _intro = false)) : const Shell(),
+    // 언어를 바꾸면 앱 전체를 새 언어로 처음부터 다시 그린다(const 위젯까지 확실히 바뀌게)
+    return ListenableBuilder(
+      listenable: i18n,
+      builder: (context, _) => MaterialApp(
+        key: ValueKey('lang-${i18n.lang}'),
+        title: tr('app.name'),
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        navigatorKey: navKey,
+        scaffoldMessengerKey: messengerKey,
+        home: _intro ? IntroScreen(onDone: () => setState(() => _intro = false)) : const Shell(),
+      ),
     );
   }
 }

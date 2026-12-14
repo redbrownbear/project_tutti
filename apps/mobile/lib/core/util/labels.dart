@@ -1,6 +1,8 @@
 /// 서버 상태 값 → 화면 글자. 상태 이름은 backend orders/orderStates.ts · 웹 labels.js와 맞춘다.
 library;
 
+import '../i18n/i18n.dart';
+
 enum Tone { mute, ink, orange, red, green }
 
 class StatusLabel {
@@ -11,40 +13,41 @@ class StatusLabel {
   String of(String role) => role == 'expert' ? expert : buyer;
 }
 
-const orderStatus = <String, StatusLabel>{
-  'pending_payment': StatusLabel('결제 대기', '결제 대기', Tone.mute),
-  'paid': StatusLabel('결제 완료', '결제 완료', Tone.ink),
-  'waiting_submission': StatusLabel('자료 올리기 전', '자료 기다리는 중', Tone.orange),
-  'submitted': StatusLabel('선생님 수락 기다리는 중', '수락 대기', Tone.ink),
-  'in_review': StatusLabel('선생님 수락 · 작성 중', '작성 중', Tone.orange),
-  'revision_requested': StatusLabel('자료 보완 요청', '보완 기다리는 중', Tone.red),
-  'awaiting_confirmation': StatusLabel('레슨 확정 대기', '예약 요청', Tone.orange),
-  'scheduled': StatusLabel('레슨 예정', '레슨 예정', Tone.ink),
+/// 문구는 i18n/strings.csv(status.*). 언어가 바뀌면 새로 만들어지게 getter로 둔다
+Map<String, StatusLabel> get orderStatus => {
+  'pending_payment': StatusLabel(tr('status.pending_payment.buyer'), tr('status.pending_payment.expert'), Tone.mute),
+  'paid': StatusLabel(tr('status.paid.buyer'), tr('status.paid.expert'), Tone.ink),
+  'waiting_submission': StatusLabel(tr('status.waiting_submission.buyer'), tr('status.waiting_submission.expert'), Tone.orange),
+  'submitted': StatusLabel(tr('status.submitted.buyer'), tr('status.submitted.expert'), Tone.ink),
+  'in_review': StatusLabel(tr('status.in_review.buyer'), tr('status.in_review.expert'), Tone.orange),
+  'revision_requested': StatusLabel(tr('status.revision_requested.buyer'), tr('status.revision_requested.expert'), Tone.red),
+  'awaiting_confirmation': StatusLabel(tr('status.awaiting_confirmation.buyer'), tr('status.awaiting_confirmation.expert'), Tone.orange),
+  'scheduled': StatusLabel(tr('status.scheduled.buyer'), tr('status.scheduled.expert'), Tone.ink),
   // 선결제 레슨(앱 v14): 결제는 끝났고 선생님 확정 전(status scheduled + confirmedAt 없음)
-  'lesson_accept': StatusLabel('선생님 수락 대기', '확정 대기 · 결제 완료', Tone.mute),
-  'feedback_completed': StatusLabel('코멘트 도착', '전달 완료', Tone.green),
-  'completed': StatusLabel('확정 완료', '확정 완료', Tone.green),
-  'cancelled': StatusLabel('취소', '취소', Tone.mute),
-  'refund_requested': StatusLabel('환불 요청', '환불 요청', Tone.red),
-  'refunded': StatusLabel('환불 완료', '환불 완료', Tone.mute),
+  'lesson_accept': StatusLabel(tr('status.lesson_accept.buyer'), tr('status.lesson_accept.expert'), Tone.mute),
+  'feedback_completed': StatusLabel(tr('status.feedback_completed.buyer'), tr('status.feedback_completed.expert'), Tone.green),
+  'completed': StatusLabel(tr('status.completed.buyer'), tr('status.completed.expert'), Tone.green),
+  'cancelled': StatusLabel(tr('status.cancelled.buyer'), tr('status.cancelled.expert'), Tone.mute),
+  'refund_requested': StatusLabel(tr('status.refund_requested.buyer'), tr('status.refund_requested.expert'), Tone.red),
+  'refunded': StatusLabel(tr('status.refunded.buyer'), tr('status.refunded.expert'), Tone.mute),
 };
 
 StatusLabel statusOf(String? s) => orderStatus[s] ?? StatusLabel(s ?? '-', s ?? '-', Tone.mute);
 
 /// 진행 막대 — [이름, 이 단계에 와 있는 상태들]
-const critSteps = <(String, List<String>)>[
-  ('결제', ['paid', 'waiting_submission', 'submitted', 'in_review', 'revision_requested', 'feedback_completed', 'completed']),
-  ('자료 올림', ['submitted', 'in_review', 'revision_requested', 'feedback_completed', 'completed']),
-  ('작성 중', ['in_review', 'feedback_completed', 'completed']),
-  ('도착', ['feedback_completed', 'completed']),
-  ('확정', ['completed']),
+List<(String, List<String>)> get critSteps => [
+  (tr('step.paid'), ['paid', 'waiting_submission', 'submitted', 'in_review', 'revision_requested', 'feedback_completed', 'completed']),
+  (tr('step.uploaded'), ['submitted', 'in_review', 'revision_requested', 'feedback_completed', 'completed']),
+  (tr('step.writing'), ['in_review', 'feedback_completed', 'completed']),
+  (tr('step.arrived'), ['feedback_completed', 'completed']),
+  (tr('step.confirmed'), ['completed']),
 ];
 // 앱 v14 선결제: 예약 요청 → 결제 → 선생님 확정 → 레슨 완료. 확정 전은 [displayStatus]가 lesson_accept로 바꾼다
-const lessonSteps = <(String, List<String>)>[
-  ('예약 요청', ['awaiting_confirmation', 'pending_payment', 'lesson_accept', 'paid', 'scheduled', 'completed']),
-  ('결제', ['lesson_accept', 'paid', 'scheduled', 'completed']),
-  ('선생님 확정', ['scheduled', 'completed']),
-  ('레슨 완료', ['completed']),
+List<(String, List<String>)> get lessonSteps => [
+  (tr('step.requested'), ['awaiting_confirmation', 'pending_payment', 'lesson_accept', 'paid', 'scheduled', 'completed']),
+  (tr('step.paid'), ['lesson_accept', 'paid', 'scheduled', 'completed']),
+  (tr('step.teacher_confirmed'), ['scheduled', 'completed']),
+  (tr('status.lesson_done'), ['completed']),
 ];
 
 /// 결제한 레슨인데 선생님이 아직 확정하지 않았는지
@@ -55,9 +58,9 @@ bool awaitingAccept(Map o) {
 
 /// 화면에 보일 상태(선결제 레슨의 확정 대기를 따로 보여 준다)
 String? displayStatus(Map o) => awaitingAccept(o) ? 'lesson_accept' : o['status'] as String?;
-const noteSteps = <(String, List<String>)>[
-  ('결제', ['paid', 'completed']),
-  ('노트 열림', ['paid', 'completed']),
+List<(String, List<String>)> get noteSteps => [
+  (tr('step.paid'), ['paid', 'completed']),
+  (tr('step.note_open'), ['paid', 'completed']),
 ];
 
 /// 진행 막대에서 지금 단계(없으면 -1)
@@ -75,14 +78,14 @@ const activeStatuses = [
 ];
 const doneStatuses = ['feedback_completed', 'completed'];
 
-const mediaType = {'audio': '녹음', 'video': '영상', 'image': '이미지', 'document': '문서 · 악보', 'other': '기타'};
+Map<String, String> get mediaType => {'audio': tr('media.audio'), 'video': tr('media.video'), 'image': tr('media.image'), 'document': tr('media.document'), 'other': tr('media.other')};
 
-const expertStatus = {
-  'draft': ('작성 중', Tone.mute),
-  'pending': ('심사 중', Tone.orange),
-  'approved': ('승인', Tone.green),
-  'rejected': ('반려', Tone.red),
-  'suspended': ('자격 정지', Tone.red),
+Map<String, (String, Tone)> get expertStatus => {
+  'draft': (tr('expert_status.draft'), Tone.mute),
+  'pending': (tr('expert_status.pending'), Tone.orange),
+  'approved': (tr('expert_status.approved'), Tone.green),
+  'rejected': (tr('expert_status.rejected'), Tone.red),
+  'suspended': (tr('expert_status.suspended'), Tone.red),
 };
 
 const settleStatus = {
