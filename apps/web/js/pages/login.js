@@ -10,6 +10,12 @@ import { go } from "../router.js";
 export async function loginPage(el, ctx) {
   const next = safeNext(ctx.query.next || "/");
   const devSite = window.APP_CONFIG?.requireLogin === true;
+  // 개발 사이트는 테스트 로그인(이메일 · 비밀번호)만(2026-12-14 사용자)
+  if (devSite) {
+    await testLoginPage(el, ctx);
+    if (ctx.query.devonly) toast(t("login.dev_only"));
+    return;
+  }
   el.innerHTML = String(html`<div class="login"><div class="art" aria-hidden="true"><b>Lesson Link</b></div>
     <div class="fm"><div><div class="eyebrow">Sign in</div><h1>${t("login.welcome_1")}<br>${t("login.welcome_2")}</h1>
       <button type="button" class="lg-kk" data-p="kakao" aria-label="${t("login.kakao")}">${t("login.kakao")}</button>
@@ -17,8 +23,7 @@ export async function loginPage(el, ctx) {
       <button type="button" class="lg-gg" data-g aria-label="${t("login.google")}"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>${t("login.google")}</span></button>
       <p class="note" style="margin-top:20px">${t("login.same_door")}</p>
       <p class="note" style="margin-top:6px">${t("login.under14")}</p>
-      ${devSite ? html`<p class="note" style="margin-top:22px"><b>${t("login.dev_notice")}</b></p>` : html`<p style="margin-top:22px"><a class="lnk" href="/">${t("login.browse_first")}</a></p>`}</div></div></div>`);
-  if (ctx.query.devonly) toast(t("login.dev_only"));
+      <p style="margin-top:22px"><a class="lnk" href="/">${t("login.browse_first")}</a></p></div></div></div>`);
   await whenReady();
   if (session.user) {
     go(landingAfterLogin(next));
@@ -60,6 +65,7 @@ export async function loginPage(el, ctx) {
  */
 export async function testLoginPage(el, ctx) {
   const next = safeNext(ctx.query.next || "/");
+  const devSite = window.APP_CONFIG?.requireLogin === true;
   el.innerHTML = String(html`<div class="login"><div class="art" aria-hidden="true"><b>Lesson Link</b></div>
     <div class="fm"><div><div class="eyebrow">Test sign in</div><h1>${t("login.test_title")}</h1>
       <form class="test-login" autocomplete="on">
@@ -67,8 +73,10 @@ export async function testLoginPage(el, ctx) {
         <label class="lab" style="margin-top:12px">${t("login.test_pw")}</label><input class="inp" name="password" type="password" required autocomplete="current-password">
         <button type="submit" class="b dk w" style="margin-top:18px">${t("header.login")}</button>
       </form>
-      <p class="note" style="margin-top:20px">${t("login.test_only")}</p>
-      <p style="margin-top:22px"><a class="lnk" href="/login">${t("login.back_social")}</a></p></div></div></div>`);
+      ${devSite
+        ? html`<p class="note" style="margin-top:20px"><b>${t("login.dev_notice")}</b></p>`
+        : html`<p class="note" style="margin-top:20px">${t("login.test_only")}</p>
+      <p style="margin-top:22px"><a class="lnk" href="/login">${t("login.back_social")}</a></p>`}</div></div></div>`);
   await whenReady();
   if (session.user) {
     // 이미 로그인돼 있으면 바로 넘기지 않고, 로그아웃하고 테스트 계정으로 다시 들어갈 수 있게 한다
