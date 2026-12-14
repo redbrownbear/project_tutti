@@ -1,5 +1,7 @@
 // 웹 · 관리자 공통 화면 도우미. 원본은 apps/shared/js — 앱 폴더의 js/shared는 복사본이다.
 // 화면에 보이는 값은 모두 서버에서 받은 것만 쓴다. 받기 전 · 빈 목록 · 실패 · 준비 중 상태를 같은 모양으로 그린다.
+// 화면 문구는 i18n/strings.csv 테이블에서 t("키")로 꺼낸다(js/shared/i18n.js).
+import { t } from "./i18n.js";
 
 /** HTML에 넣을 글자를 안전하게 바꾼다. */
 export function esc(v) {
@@ -35,7 +37,7 @@ export function raw(s) {
 
 export function won(n) {
   if (n == null || Number.isNaN(Number(n))) return "—";
-  return `${Number(n).toLocaleString("ko-KR")}원`;
+  return t("common.won", { n: Number(n).toLocaleString("ko-KR") });
 }
 
 /** 날짜 · 시각은 보는 사람의 기기 시간대와 상관없이 한국 시간(KST, UTC+9)으로 보여 준다 */
@@ -64,20 +66,20 @@ export function bytesText(n) {
 
 /** 받기 전 · 빈 목록 · 실패 · 준비 중 화면 조각. */
 export const state = {
-  loading: (text = "불러오는 중이에요") => html`<div class="state loading" role="status"><span class="spin" aria-hidden="true"></span>${text}</div>`,
+  loading: (text = t("common.loading")) => html`<div class="state loading" role="status"><span class="spin" aria-hidden="true"></span>${text}</div>`,
   empty: (title, sub = "", action = "") => html`<div class="state empty"><b>${title}</b>${sub ? html`<p>${sub}</p>` : ""}${action}</div>`,
   error: (err) => {
     if (err?.code === "api.not_ready") {
-      return html`<div class="state ready"><b>준비 중인 기능이에요</b><p>${err.message}</p></div>`;
+      return html`<div class="state ready"><b>${t("common.not_ready")}</b><p>${err.message}</p></div>`;
     }
     if (err?.code === "config.missing_base_url") {
-      return html`<div class="state error"><b>서버 주소가 설정되지 않았어요</b><p>js/config.js의 apiBaseUrl을 채워 주세요.</p></div>`;
+      return html`<div class="state error"><b>${t("common.no_server")}</b><p>${t("common.no_server_sub")}</p></div>`;
     }
     // 없는 것(지워졌거나 주소가 틀림) · 볼 권한 없음은 다시 시도해도 같으니 돌아갈 곳을 준다
     if (err?.status === 404 || err?.status === 403) {
-      return html`<div class="state empty"><b>${err.status === 404 ? "찾을 수 없어요" : "볼 수 없는 화면이에요"}</b><p>${err.status === 404 ? "지워졌거나 주소가 잘못됐을 수 있어요." : err.message ?? ""}</p><a class="b sm" href="${globalThis.location?.pathname?.startsWith("/admin") ? "/admin/" : "/"}" data-home>처음으로</a></div>`;
+      return html`<div class="state empty"><b>${err.status === 404 ? t("common.not_found") : t("common.forbidden")}</b><p>${err.status === 404 ? t("common.not_found_sub") : err.message ?? ""}</p><a class="b sm" href="${globalThis.location?.pathname?.startsWith("/admin") ? "/admin/" : "/"}" data-home>${t("common.go_home")}</a></div>`;
     }
-    return html`<div class="state error"><b>불러오지 못했어요</b><p>${err?.message ?? "잠시 후 다시 시도해 주세요."}</p><button type="button" class="b sm" data-retry>다시 시도</button></div>`;
+    return html`<div class="state error"><b>${t("common.load_failed")}</b><p>${err?.message ?? t("common.try_later")}</p><button type="button" class="b sm" data-retry>${t("common.retry")}</button></div>`;
   },
 };
 
@@ -112,7 +114,7 @@ export async function busy(btn, fn) {
   try {
     return await fn();
   } catch (err) {
-    toast(err?.message ?? "처리하지 못했어요.");
+    toast(err?.message ?? t("common.failed"));
     return undefined;
   } finally {
     if (btn) btn.disabled = false;
@@ -147,7 +149,7 @@ export function eulReul(word) {
  * 확인 창. fields가 있으면 입력값 객체를, 없으면 true를, 닫으면 null을 돌려준다.
  * validate(values)가 글자를 돌려주면(비동기도 됨) 창을 닫지 않고 그 안내를 보여 준다 — 입력한 값이 그대로 남는다.
  */
-export function confirmDialog({ title, body = "", fields = [], ok = "확인", cancel = "닫기", danger = false, validate = null }) {
+export function confirmDialog({ title, body = "", fields = [], ok = t("common.ok"), cancel = t("common.close"), danger = false, validate = null }) {
   return new Promise((resolve) => {
     const ov = document.createElement("div");
     ov.className = "dialog-ov";
@@ -194,7 +196,7 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", ca
           }
           if (f.type === "checkbox") {
             if (f.required && !input.checked) {
-              errEl.textContent = `${f.label}에 체크해 주세요.`;
+              errEl.textContent = t("common.need_check", { label: f.label });
               return;
             }
             values[f.key] = input.checked;
@@ -202,7 +204,7 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", ca
           }
           const v = input.value.trim();
           if (f.required && !v) {
-            errEl.textContent = `${eulReul(f.label)} ${f.type === "select" ? "골라" : "입력해"} 주세요.`;
+            errEl.textContent = t(f.type === "select" ? "common.need_pick" : "common.need_input", { label: f.label, label_obj: eulReul(f.label) });
             return;
           }
           values[f.key] = f.type === "number" ? (v === "" ? null : Number(v)) : v;
@@ -213,7 +215,7 @@ export function confirmDialog({ title, body = "", fields = [], ok = "확인", ca
           try {
             msg = await validate(values);
           } catch (err) {
-            msg = err?.message ?? "저장하지 못했어요.";
+            msg = err?.message ?? t("common.save_failed");
           }
           okBtn.disabled = false;
           if (msg) {

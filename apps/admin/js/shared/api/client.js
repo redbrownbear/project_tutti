@@ -1,4 +1,5 @@
 // 웹 · 관리자 공통 API 클라이언트. 원본은 apps/shared/js — 앱 폴더의 js/shared는 scripts/sync-shared.mjs가 복사한 것이니 직접 고치지 않는다.
+import { t } from "../i18n.js";
 // 서버는 Authorization의 Firebase ID 토큰만 믿는다. 클라이언트가 보내는 사용자 id로는 아무것도 정하지 않는다.
 
 /** 서버 오류 `{ error: { code, message } }`, 또는 네트워크 · 시간 초과 · 설정 문제. status 0은 서버에 닿지 못한 것. */
@@ -44,7 +45,7 @@ export function createApiClient({
     if (body !== undefined) headers["content-type"] = "application/json";
     if (token) headers.authorization = `Bearer ${token}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new ApiError(0, "timeout", "응답이 늦어요. 잠시 후 다시 시도해 주세요.")), timeoutMs);
+    const timer = setTimeout(() => controller.abort(new ApiError(0, "timeout", t("common.timeout"))), timeoutMs);
     const onAbort = () => controller.abort(signal.reason);
     signal?.addEventListener("abort", onAbort, { once: true });
     try {
@@ -57,7 +58,7 @@ export function createApiClient({
     } catch (err) {
       if (controller.signal.reason instanceof ApiError) throw controller.signal.reason;
       if (signal?.aborted) throw err;
-      throw new ApiError(0, "network", "네트워크 연결을 확인해 주세요.");
+      throw new ApiError(0, "network", t("common.network"));
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
@@ -77,7 +78,7 @@ export function createApiClient({
     }
     if (res.ok) return data;
     const code = data?.error?.code ?? `http_${res.status}`;
-    const message = data?.error?.message ?? `요청에 실패했어요 (${res.status}).`;
+    const message = data?.error?.message ?? t("common.request_failed", { status: res.status });
     throw new ApiError(res.status, code, message);
   }
 

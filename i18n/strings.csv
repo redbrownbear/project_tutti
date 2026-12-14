@@ -1,0 +1,30 @@
+key,ko,en,note
+lang.label,언어,Language,지구본 버튼 설명
+lang.ko,한국어,한국어,언어 이름은 그 언어로
+lang.en,English,English,
+common.won,{n}원,₩{n},"금액. n은 1,000 단위 쉼표가 붙은 숫자"
+common.loading,불러오는 중이에요,Loading…,
+common.not_ready,준비 중인 기능이에요,This feature is coming soon,
+common.no_server,서버 주소가 설정되지 않았어요,Server address is not configured,
+common.no_server_sub,js/config.js의 apiBaseUrl을 채워 주세요.,Fill in apiBaseUrl in js/config.js.,
+common.not_found,찾을 수 없어요,Not found,
+common.not_found_sub,지워졌거나 주소가 잘못됐을 수 있어요.,"It may have been deleted, or the address may be wrong.",
+common.forbidden,볼 수 없는 화면이에요,You don't have access to this page,
+common.go_home,처음으로,Go to home,
+common.load_failed,불러오지 못했어요,Couldn't load,
+common.try_later,잠시 후 다시 시도해 주세요.,Please try again in a moment.,
+common.retry,다시 시도,Try again,
+common.failed,처리하지 못했어요.,Something went wrong.,
+common.save_failed,저장하지 못했어요.,Couldn't save.,
+common.ok,확인,OK,
+common.close,닫기,Close,
+common.cancel,취소,Cancel,
+common.save,저장,Save,
+common.need_check,{label}에 체크해 주세요.,"Please check ""{label}"".",
+common.need_pick,{label_obj} 골라 주세요.,Please choose {label}.,"{label_obj}는 '을/를'이 붙은 항목 이름, {label}은 조사 없는 이름"
+common.need_input,{label_obj} 입력해 주세요.,Please enter {label}.,"{label_obj}는 '을/를'이 붙은 항목 이름, {label}은 조사 없는 이름"
+common.timeout,응답이 늦어요. 잠시 후 다시 시도해 주세요.,The server is slow to respond. Please try again in a moment.,
+common.network,네트워크 연결을 확인해 주세요.,Please check your network connection.,
+common.request_failed,요청에 실패했어요 ({status}).,Request failed ({status}).,
+common.teacher,선생님,Teacher,
+common.teacher_name,{name} 선생님,{name},선생님 이름 뒤에 붙는 호칭
