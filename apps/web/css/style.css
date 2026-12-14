@@ -731,3 +731,48 @@ input.inp, select.inp { height: 44px; }
   #gen .gseg { gap: 20px; }
   #gen .gseg button { height: 42px; padding: 0; font-size: 15px; }
 }
+
+/* ───── 홈 필터(2026-12-14): PC는 목록 위에 펼치는 카드(항목명 왼쪽 · 선택지 오른쪽, 아래 고정 버튼),
+   모바일은 아래에서 올라오는 시트(뒤 페이지 스크롤 잠금, 위 제목 · 아래 버튼 고정) ───── */
+.w4bar .fsheet { flex-basis: 100%; padding: 0; margin-top: 6px; overflow: hidden; }
+.fsheet[hidden] { display: none; }
+.fs-bd { display: none; }
+.fs-pn { display: flex; flex-direction: column; }
+.fs-hd { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.fs-hd b { font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.fs-hd b i { font-style: normal; font-size: 11px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--ink); color: #f8f3e6; display: inline-grid; place-items: center; }
+.fs-x { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--sub); font-size: 15px; cursor: pointer; }
+.fs-x:hover { background: var(--soft); color: var(--ink); }
+.fs-body { padding: 6px 20px 4px; }
+.fs-sec { padding: 12px 0 4px; }
+.fs-sec + .fs-sec { border-top: 1px dashed var(--line); }
+.fs-sec h4 { margin: 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--au2); }
+.fs-body .fgrp { display: flow-root; margin: 0 0 12px; }
+.fs-body .fgrp legend { float: left; width: 136px; padding: 8px 12px 0 0; margin: 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.fs-body .fgrp legend small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; }
+.fs-body .fgrp .chips { gap: 6px; }
+.fs-body .fgrp .chip { height: 34px; display: inline-flex; align-items: center; padding: 0 14px; cursor: pointer; }
+.fs-body .fgrp select.inp { height: 34px; min-width: 160px; border-radius: 999px; padding: 0 14px; font-size: 13.5px; }
+.fs-ft { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--soft); }
+.fs-ft .b { height: 42px; min-width: 96px; }
+.fs-ft .b.dk { min-width: 180px; }
+
+@media (max-width: 640px) {
+  html.fs-lock, html.fs-lock body { overflow: hidden; }
+  .w4bar .fsheet { position: fixed; inset: 0; z-index: 300; margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+  .fs-bd { display: block; position: absolute; inset: 0; background: #1a181466; animation: fsFade .18s ease-out; }
+  .fs-pn { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88vh; max-height: 88dvh; background: var(--paper); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px #1a18141f; animation: fsUp .22s ease-out; }
+  .fs-pn::before { content: ""; align-self: center; width: 40px; height: 4px; margin-top: 8px; border-radius: 4px; background: var(--line2); }
+  .fs-hd { padding: 8px 16px 12px; }
+  .fs-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 8px; }
+  .fs-body .fgrp legend { float: none; width: auto; padding: 0; margin-bottom: 8px; }
+  .fs-body .fgrp legend small { display: inline; margin-left: 4px; }
+  .fs-body .fgrp .chip { height: 36px; }
+  .fs-body .fgrp select.inp { width: 100% !important; height: 40px; }
+  .fs-ft { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .fs-ft .b { height: 48px; min-width: 0; flex: 1; }
+  .fs-ft .b.dk { flex: 2; min-width: 0; }
+}
+@keyframes fsUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes fsFade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fs-pn, .fs-bd { animation: none; } }
