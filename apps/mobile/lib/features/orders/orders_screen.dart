@@ -42,7 +42,7 @@ class OrderCard extends StatelessWidget {
         const SizedBox(height: 8),
         Text('${s['title'] ?? tr('method.comment')}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         const SizedBox(height: 3),
-        Text(tr('app.orders.003', {'who': who, 'Map': (s['category'] as Map?)?['name'] ?? '', 'o': dateText(o['createdAt'])}),
+        Text(tr('app.orders.003', {'who': who, 'Map': trData((s['category'] as Map?)?['name']), 'o': dateText(o['createdAt'])}),
             style: const TextStyle(fontSize: 12, color: Palette.mute)),
       ]),
     );

@@ -60,3 +60,10 @@ String tr(String key, [Map<String, Object?>? vars]) {
   if (vars == null) return s;
   return s.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => vars[m[1]]?.toString() ?? m[0]!);
 }
+
+/// 서버에 한국어로 저장된 값(분야 · 악기 이름, 시 · 도, 전문 분야 태그)을 지금 언어로 보여 준다.
+/// 저장 · 전송하는 값은 그대로 한국어. 테이블(data.* · region.* 줄)에 없는 값은 받은 그대로(선생님 이름 · 직접 쓴 글 등).
+String trData(Object? value) {
+  final s = value?.toString() ?? '';
+  return kData[i18n.lang]?[s] ?? s;
+}

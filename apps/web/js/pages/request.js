@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
 import { busy, html, state, view, won } from "../shared/ui.js";
-import { t as tr } from "../shared/i18n.js";
+import { t as tr, td } from "../shared/i18n.js";
 import { go } from "../router.js";
 import { ensureAge } from "../login-flow.js";
 
@@ -39,7 +39,7 @@ export async function requestPage(el, { params, query }) {
         <p>${tr("request.intro", { kind: MEDIA_TYPE[s.mediaType] ?? tr("request.material") })}</p></div>
         <div class="cols"><div>
           ${repeat ? html`<div class="alert gd" style="margin-bottom:16px"><b>${tr("request.repeat")}</b><p style="margin-top:6px">${tr("request.repeat_body", { pct: repeat.pct })}</p></div>` : query.repeat ? html`<div class="alert" style="margin-bottom:16px">${tr("request.no_repeat")}</div>` : ""}
-          <div class="pn"><h3>${tr("request.product")}</h3><dl class="kv"><dt>${tr("common.teacher")}</dt><dd>${name}</dd><dt>${tr("request.product")}</dt><dd>${title}</dd><dt>${tr("request.field")}</dt><dd>${s.category?.name ?? "—"}</dd><dt>${tr("request.upload_kind")}</dt><dd>${MEDIA_TYPE[s.mediaType] ?? s.mediaType}</dd></dl>
+          <div class="pn"><h3>${tr("request.product")}</h3><dl class="kv"><dt>${tr("common.teacher")}</dt><dd>${name}</dd><dt>${tr("request.product")}</dt><dd>${title}</dd><dt>${tr("request.field")}</dt><dd>${td(s.category?.name) ?? "—"}</dd><dt>${tr("request.upload_kind")}</dt><dd>${MEDIA_TYPE[s.mediaType] ?? s.mediaType}</dd></dl>
           ${s.description ? html`<p class="sub" style="margin-top:16px;white-space:pre-line">${s.description}</p>` : ""}
           ${s.mediaType === "video" || s.mediaType === "audio" ? html`<p class="note" style="margin-top:16px"><b>${s.mediaType === "audio" ? tr("request.one_piece_audio") : tr("request.one_piece_video")}</b> ${tr("request.one_piece_body")}</p>` : ""}</div>
           <div class="pn"><h3>${tr("request.order")}</h3><ol style="padding-left:18px;color:var(--sub);line-height:2">

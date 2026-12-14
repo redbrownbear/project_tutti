@@ -19,7 +19,7 @@ class ExpertCard {
   String get id => '${j['id']}';
   String get name => (j['displayName'] as String?)?.isNotEmpty == true ? j['displayName'] as String : tr('home.no_name');
   String get headline => (j['oneLiner'] ?? j['headline'] ?? '') as String;
-  List<String> get categories => [for (final c in (j['categories'] as List? ?? const [])) '${(c as Map)['name']}'];
+  List<String> get categories => [for (final c in (j['categories'] as List? ?? const [])) trData((c as Map)['name'])];
   String? get photoUrl => (j['photoUrl'] ?? j['avatarUrl'] ?? j['photo']) as String?;
   num? get rating => (j['ratingAvg'] ?? j['averageStars'] ?? j['rating']) as num?;
   int? get reviewCount => (j['reviewCount'] as num?)?.toInt();

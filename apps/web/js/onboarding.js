@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import { sheet } from "./lesson-ui.js";
 import { SIDOS } from "./pages/home.js";
 import { busy, html, raw } from "./shared/ui.js";
-import { t } from "./shared/i18n.js";
+import { t, td } from "./shared/i18n.js";
 import { sidoName } from "./pages/home.js";
 
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
@@ -63,7 +63,7 @@ export async function onboardingDialog(me) {
     if (step === 0) {
       const genreCats = cats.filter((c) => !c.genre || c.genre === st.genre);
       inner = html`<h4>${t("onboard.q_genre")}</h4><p class="chips">${GENRES.map(([k, n]) => chip(st.genre === k, `data-genre="${k}"`, n))}</p>
-        <h4 style="margin-top:14px">${t("home.instrument")} <small class="note">${t("onboard.multi_ok")}</small></h4><p class="chips">${genreCats.map((c) => chip(st.inst.has(c.id), `data-inst="${c.id}"`, c.name))}</p>`;
+        <h4 style="margin-top:14px">${t("home.instrument")} <small class="note">${t("onboard.multi_ok")}</small></h4><p class="chips">${genreCats.map((c) => chip(st.inst.has(c.id), `data-inst="${c.id}"`, td(c.name)))}</p>`;
     } else if (step === 1) {
       inner = html`<h4>${t("onboard.q_type")} <small class="note">${t("onboard.multi_ok")}</small></h4><p class="chips">${TYPES.map(([k, n, sub]) => chip(st.types.has(k), `data-type="${k}"`, n, sub))}</p>`;
     } else if (step === 2) {

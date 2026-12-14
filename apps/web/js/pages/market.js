@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { teacherName } from "../labels.js";
 import { busy, dateText, html, raw, state, view, won } from "../shared/ui.js";
-import { t as tr } from "../shared/i18n.js";
+import { t as tr, td } from "../shared/i18n.js";
 import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
 import { go } from "../router.js";
@@ -36,7 +36,7 @@ export async function marketPage(el, ctx) {
       <input class="inp" type="search" name="q" placeholder="${tr("market.search")}" value="${f.q}" style="flex-basis:100%">
       <div class="gseg" role="tablist">${SEG.map(([k, n]) => html`<button type="button" data-seg="${k}" class="${f.kind === k ? "on" : ""}">${n}</button>`)}</div>
       <div class="row" style="gap:8px;align-items:center;flex-basis:100%"><b id="cnt">${tr("market.score")}</b><span style="flex:1"></span>
-        <select class="inp" name="categoryId" style="width:auto"><option value="">${tr("market.all_instruments")}</option>${cats.map((c) => html`<option value="${c.id}"${f.categoryId === c.id ? raw(" selected") : ""}>${c.name}</option>`)}</select>
+        <select class="inp" name="categoryId" style="width:auto"><option value="">${tr("market.all_instruments")}</option>${cats.map((c) => html`<option value="${c.id}"${f.categoryId === c.id ? raw(" selected") : ""}>${td(c.name)}</option>`)}</select>
         <select class="inp" name="sort" style="width:auto">${SORTS.map(([k, n]) => html`<option value="${k}"${f.sort === k ? raw(" selected") : ""}>${n}</option>`)}</select></div>
     </form><div id="ml" style="margin-top:12px"></div>
     <p class="note" style="margin:20px 0 60px">${tr("market.personal_use")}</p></div>`);
@@ -96,7 +96,7 @@ export async function marketDetailPage(el, { params, query }) {
   }
   function teacherTab(n, t) {
     return html`<div class="pn"><h3>${n.expert.displayName ?? tr("common.teacher")} <small>${n.expert.careerLine ?? ""}</small></h3>
-      <p class="sub">${n.category.name} · ${tr("market.count", { n: t.noteCount })} · ${tr("market.total_purchases", { n: t.totalPurchases })}</p>
+      <p class="sub">${td(n.category.name)} · ${tr("market.count", { n: t.noteCount })} · ${tr("market.total_purchases", { n: t.totalPurchases })}</p>
       <p style="margin-top:10px"><a class="b" href="/teachers/${n.expert.id}">${tr("market.view_profile")}</a></p></div>
       <div class="pn"><h3>${tr("market.other_scores")}</h3>${t.otherNotes.length ? html`<div class="mk-list">${t.otherNotes.map(row)}</div>` : html`<p class="sub">${tr("market.lessons_too")}</p>`}</div>`;
   }

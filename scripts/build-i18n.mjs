@@ -12,6 +12,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const TABLE = path.join(root, "i18n/strings.csv");
 export const BASE = "ko";
 const EMPTY = "<empty>";
+// 서버에 한국어로 저장된 값(분야 · 악기 이름, 시 · 도, 전문 분야 태그 등)을 화면에서만 바꿔 보여 줄 때 쓰는 줄.
+// 이 접두사로 시작하는 키는 한국어 문구 → 그 언어 문구 표(data)로도 나간다(웹 td() · 앱 trData()).
+// 같은 한국어가 여러 줄이면 번역도 같아야 한다(다르면 --check 실패).
+export const DATA_PREFIXES = ["data.", "region."];
 
 /** RFC 4180 CSV(따옴표 · 줄바꿈 · 엑셀 BOM 허용) → 문자열 배열의 배열 */
 export function parseCsv(text) {
@@ -80,17 +84,29 @@ export function compile(text) {
       dict[l][key] = v === EMPTY ? "" : v || base;
     }
   });
-  return { langs, dict, problems, missing };
+  // 서버 값 표: 한국어 → 언어별 문구
+  const data = Object.fromEntries(langs.map((l) => [l, {}]));
+  for (const [key, base] of Object.entries(dict[BASE] ?? {})) {
+    if (!DATA_PREFIXES.some((p) => key.startsWith(p))) continue;
+    for (const l of langs) {
+      if (l === BASE) continue;
+      const prev = data[l][base];
+      if (prev != null && prev !== dict[l][key]) problems.push(`서버 값 번역이 달라요: ${base} → ${prev} / ${dict[l][key]} (${l}, ${key})`);
+      data[l][base] = dict[l][key];
+    }
+  }
+  return { langs, dict, data, problems, missing };
 }
 
 const sortKeys = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
 const dartStr = (s) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\$/g, "\\$").replace(/\n/g, "\\n")}'`;
 
-export function outputs({ langs, dict }) {
+export function outputs({ langs, dict, data }) {
   const files = {};
   for (const l of langs) {
     files[`apps/shared/js/i18n/${l}.js`] =
-      `// 자동 생성 — 고치지 마세요. 원본: i18n/strings.csv → node scripts/build-i18n.mjs\nexport default ${JSON.stringify(sortKeys(dict[l]), null, 1)};\n`;
+      `// 자동 생성 — 고치지 마세요. 원본: i18n/strings.csv → node scripts/build-i18n.mjs\nexport default ${JSON.stringify(sortKeys(dict[l]), null, 1)};\n` +
+      `// 서버에 한국어로 저장된 값 → 이 언어 문구(td())\nexport const data = ${JSON.stringify(sortKeys(data[l]), null, 1)};\n`;
   }
   const dart = [
     "// 자동 생성 — 고치지 마세요. 원본: i18n/strings.csv → node scripts/build-i18n.mjs",
@@ -100,6 +116,11 @@ export function outputs({ langs, dict }) {
     "",
     "const kStrings = <String, Map<String, String>>{",
     ...langs.flatMap((l) => [`  ${dartStr(l)}: {`, ...Object.entries(sortKeys(dict[l])).map(([k, v]) => `    ${dartStr(k)}: ${dartStr(v)},`), "  },"]),
+    "};",
+    "",
+    "/// 서버에 한국어로 저장된 값 → 언어별 문구(trData())",
+    "const kData = <String, Map<String, String>>{",
+    ...langs.filter((l) => l !== BASE).flatMap((l) => [`  ${dartStr(l)}: {`, ...Object.entries(sortKeys(data[l])).map(([k, v]) => `    ${dartStr(k)}: ${dartStr(v)},`), "  },"]),
     "};",
     "",
   ].join("\n");

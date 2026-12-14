@@ -98,7 +98,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(22, 4, 22, 0),
                     child: Segmented(
-                      labels: [for (final g in genres) '${g['name']}'],
+                      labels: [for (final g in genres) trData(g['name'])],
                       index: genres.indexOf(gen),
                       onChanged: (i) => setState(() {
                         _gen = '${genres[i]['id']}';
@@ -111,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.fromLTRB(22, 6, 0, 0),
                     child: UnderlineTabs(
                       scroll: true,
-                      labels: [tr('home.all'), for (final k in kids) '${k['name']}'],
+                      labels: [tr('home.all'), for (final k in kids) trData(k['name'])],
                       index: _inst.isEmpty ? 0 : kids.indexWhere((k) => k['id'] == _inst) + 1,
                       onChanged: (i) => setState(() => _inst = i == 0 ? '' : '${kids[i - 1]['id']}'),
                     ),
@@ -172,13 +172,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _closedGenre(Json g) => EmptyState(
         title: tr('home.field_soon'),
         body: tr('app.home.003'),
-        action: BusyButton(tr('app.home.004', {'g': g['name']}), onPressed: () async {
+        action: BusyButton(tr('app.home.004', {'g': trData(g['name'])}), onPressed: () async {
           if (!auth.loggedIn) {
             await push(context, const LoginScreen());
             return;
           }
           final v = await showFormSheet(context,
-              title: tr('app.home.005', {'g': g['name']}),
+              title: tr('app.home.005', {'g': trData(g['name'])}),
               body: tr('home.notify_body'),
               fields: [FieldSpec('phone', tr('home.phone'), type: FieldType.phone, required: true, hint: '010-0000-0000')],
               ok: tr('home.notify_submit'));

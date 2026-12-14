@@ -126,7 +126,7 @@ class _OnboardSheetState extends State<_OnboardSheet> {
           const SizedBox(height: 8),
           _chips([
             for (final c in widget.instruments.where((c) => c['genre'] == null || c['genre'] == _genre))
-              PickChip('${c['name']}', selected: _inst.contains(c['id']), onTap: () => setState(() => _inst.contains(c['id']) ? _inst.remove(c['id']) : _inst.add('${c['id']}'))),
+              PickChip(trData(c['name']), selected: _inst.contains(c['id']), onTap: () => setState(() => _inst.contains(c['id']) ? _inst.remove(c['id']) : _inst.add('${c['id']}'))),
           ]),
         ],
       1 => [

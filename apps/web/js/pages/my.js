@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { markReprompt } from "../login-flow.js";
 import { isTeacher, logout, refreshMe, session, whenReady } from "../session.js";
-import { t as tr } from "../shared/i18n.js";
+import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { EXPERT_STATUS, MEDIA_TYPE, statusChip, teacherName } from "../labels.js";
 import { inviteLink } from "../referral.js";
@@ -134,7 +134,7 @@ const BODY = {
           <div class="pn"><h3>${tr("my.genres")} <small>${tr("my.up_to_10")}</small></h3>${genres.map((g) => {
             const kids = categories.filter((c) => c.parentId === g.id);
             const list = kids.length ? kids : [g];
-            return html`<span class="lab">${g.name}</span><div class="chips" data-group="cat">${list.map((c) => html`<button type="button" class="chip${cats.has(c.id) ? " on" : ""}" data-v="${c.id}">${c.name}</button>`)}</div>`;
+            return html`<span class="lab">${td(g.name)}</span><div class="chips" data-group="cat">${list.map((c) => html`<button type="button" class="chip${cats.has(c.id) ? " on" : ""}" data-v="${c.id}">${td(c.name)}</button>`)}</div>`;
           })}</div>
           <div class="pn"><h3>${tr("my.goal")}</h3><div class="chips" data-group="goal">${[...new Set([...GOALS, ...goals])].map((g) => html`<button type="button" class="chip${goals.has(g) ? " on" : ""}" data-v="${g}">${optName(GOALS, "goal", g)}</button>`)}</div>
             <h3 style="margin-top:22px">${tr("my.level")}</h3><div class="chips" data-group="level" data-one>${[...new Set([...LEVELS, ...(p.student.level ? [p.student.level] : [])])].map((l) => html`<button type="button" class="chip${l === p.student.level ? " on" : ""}" data-v="${l}">${optName(LEVELS, "level", l)}</button>`)}</div>
@@ -185,7 +185,7 @@ const BODY = {
     const draw = () =>
       view(listEl, () => api.favorites(), ({ experts }) =>
         experts.length
-          ? html`<div class="lst">${experts.map((t) => html`<div><a class="gr" href="/teachers/${t.id}" style="text-decoration:none"><b>${t.displayName ?? tr("common.teacher")}</b><small>${(t.categories ?? []).map((c) => c.name).join(" · ")}${t.headline ? ` · ${t.headline}` : ""}</small></a><button type="button" class="b sm" data-unfav="${t.id}">${tr("my.unfav")}</button></div>`)}</div>`
+          ? html`<div class="lst">${experts.map((t) => html`<div><a class="gr" href="/teachers/${t.id}" style="text-decoration:none"><b>${t.displayName ?? tr("common.teacher")}</b><small>${(t.categories ?? []).map((c) => td(c.name)).join(" · ")}${t.headline ? ` · ${t.headline}` : ""}</small></a><button type="button" class="b sm" data-unfav="${t.id}">${tr("my.unfav")}</button></div>`)}</div>`
           : state.empty(tr("my.no_favs"), tr("my.no_favs_sub"), html`<a class="b" href="/">${tr("nav.find_teacher")}</a>`),
       );
     await draw();
@@ -200,7 +200,7 @@ const BODY = {
     el.innerHTML = '<div class="pn"><div id="nl"></div></div>';
     await view(el.querySelector("#nl"), () => api.purchasedNotes(), ({ notes }) =>
       notes.length
-        ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${[n.composer, n.category?.name, teacherName(n.expertDisplayName), tr("viewer.page_n", { n: n.pageCount })].filter(Boolean).join(" · ")}</small></div><span class="chev"></span></a>`)}</div>`
+        ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${[n.composer, td(n.category?.name), teacherName(n.expertDisplayName), tr("viewer.page_n", { n: n.pageCount })].filter(Boolean).join(" · ")}</small></div><span class="chev"></span></a>`)}</div>`
         : state.empty(tr("my.no_notes"), tr("my.no_notes_sub"), html`<a class="b" href="/market">${tr("my.market")}</a>`),
     );
   },

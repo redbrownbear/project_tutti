@@ -70,7 +70,7 @@ class _OrderScreenState extends State<OrderScreen> {
         ]),
         const SizedBox(height: 10),
         Headline('${s['title'] ?? tr('method.comment')}',
-            lead: tr('app.order.003', {'s': role == 'expert' ? tr('orders.008') : tr('app.order.002', {'s': s['expertDisplayName'] ?? ''}), 'Map': (s['category'] as Map?)?['name'] ?? '', 'o': dateText(o['createdAt'])})),
+            lead: tr('app.order.003', {'s': role == 'expert' ? tr('orders.008') : tr('app.order.002', {'s': s['expertDisplayName'] ?? ''}), 'Map': trData((s['category'] as Map?)?['name']), 'o': dateText(o['createdAt'])})),
         if (o['status'] == 'cancelled') SoftBox(child: Text(tr('orders.033'))),
         SectionHeader(tr('orders.069')),
         StepsBar(labels: [for (final x in steps) x.$1], current: idx),

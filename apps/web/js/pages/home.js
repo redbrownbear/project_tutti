@@ -7,7 +7,7 @@ import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, html, raw, state, toast, view } from "../shared/ui.js";
 import { go } from "../router.js";
 import { maybeOnboard } from "../onboarding.js";
-import { t } from "../shared/i18n.js";
+import { t, td } from "../shared/i18n.js";
 
 const P2 = (n) => String(n).padStart(2, "0");
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
@@ -77,7 +77,7 @@ export async function homePage(el, ctx) {
   function drawGen() {
     const k = kids();
     genEl.innerHTML = String(html`<div class="gseg" role="tablist" aria-label="${t("home.top_category")}">${tops.map(
-      (g) => html`<button type="button" role="tab" data-gen="${g.id}" class="${g.id === sel.gen ? "on" : ""}" aria-selected="${g.id === sel.gen}">${g.name}${g.isOpen === false ? html` <small class="note">${t("home.coming_soon")}</small>` : ""}</button>`,
+      (g) => html`<button type="button" role="tab" data-gen="${g.id}" class="${g.id === sel.gen ? "on" : ""}" aria-selected="${g.id === sel.gen}">${td(g.name)}${g.isOpen === false ? html` <small class="note">${t("home.coming_soon")}</small>` : ""}</button>`,
     )}</div>
     <div class="gline">${isMusic() ? html`<div class="gtabs" role="tablist" aria-label="${t("home.genre")}"><button type="button" data-genre="" class="${sel.genre ? "" : "on"}">${t("home.all")}</button>${GENRES.map(
       ([key, name]) => html`<button type="button" data-genre="${key}" class="${sel.genre === key ? "on" : ""}">${name}</button>`,
@@ -87,9 +87,9 @@ export async function homePage(el, ctx) {
         isMusic() && !sel.genre
           ? GENRES.map(([key, name]) => {
               const list = k.filter((c) => c.genre === key);
-              return list.length ? html`<optgroup label="${name}">${list.map((c) => html`<option value="${c.id}"${sel.inst === c.id ? raw(" selected") : ""}>${c.name}</option>`)}</optgroup>` : "";
+              return list.length ? html`<optgroup label="${name}">${list.map((c) => html`<option value="${c.id}"${sel.inst === c.id ? raw(" selected") : ""}>${td(c.name)}</option>`)}</optgroup>` : "";
             })
-          : k.map((c) => html`<option value="${c.id}"${sel.inst === c.id ? raw(" selected") : ""}>${c.name}</option>`)
+          : k.map((c) => html`<option value="${c.id}"${sel.inst === c.id ? raw(" selected") : ""}>${td(c.name)}</option>`)
       }</select></label>` : ""}</div>`);
   }
 
@@ -147,7 +147,7 @@ export async function homePage(el, ctx) {
     const g = top();
     if (g?.isOpen === false) {
       const soon = g.slug === "consult" ? t("home.consult_soon") : t("home.notify_soon");
-      listEl.innerHTML = String(state.empty(t("home.field_soon"), soon, html`<button type="button" class="b dk" data-notify="${g.id}">${t("home.notify_button", { name: g.name })}</button>`));
+      listEl.innerHTML = String(state.empty(t("home.field_soon"), soon, html`<button type="button" class="b dk" data-notify="${g.id}">${t("home.notify_button", { name: td(g.name) })}</button>`));
       return;
     }
     let experts = [];
@@ -200,7 +200,7 @@ export async function homePage(el, ctx) {
     if (!b) return;
     const g = top();
     if (!session.user) return void go(`/login?next=${encodeURIComponent(`/?gen=${g.id}`)}`);
-    const v = await confirmDialog({ title: t("home.notify_title", { name: g.name }), body: t("home.notify_body"), fields: [{ key: "phone", label: t("home.phone"), type: "tel", required: true, placeholder: "010-0000-0000" }, { key: "agree", label: t("home.privacy_agree"), type: "checkbox", required: true, text: t("home.notify_privacy") }], ok: t("home.notify_submit") });
+    const v = await confirmDialog({ title: t("home.notify_title", { name: td(g.name) }), body: t("home.notify_body"), fields: [{ key: "phone", label: t("home.phone"), type: "tel", required: true, placeholder: "010-0000-0000" }, { key: "agree", label: t("home.privacy_agree"), type: "checkbox", required: true, text: t("home.notify_privacy") }], ok: t("home.notify_submit") });
     if (!v) return;
     busy(b, async () => {
       await api.notifyOpen(g.id, v.phone);
@@ -286,7 +286,7 @@ function card(tc, k, n) {
   const intl = (c.awards ?? []).some((x) => x.intl);
   return html`<a class="tc v14" href="/teachers/${tc.id}" aria-label="${t("home.card_label", { name: teacherName(name) })}">
     <span class="gl" aria-hidden="true">${tc.anonymous ? "?" : name[0]}</span>
-    <div class="tp"><span>${(tc.categories ?? [])[0]?.name ?? ""}</span><span>${s.reviewCount ? `★ ${s.averageStars ?? "-"} (${s.reviewCount})` : t("home.no_reviews")}</span></div>
+    <div class="tp"><span>${td((tc.categories ?? [])[0]?.name) ?? ""}</span><span>${s.reviewCount ? `★ ${s.averageStars ?? "-"} (${s.reviewCount})` : t("home.no_reviews")}</span></div>
     <div><div class="nm">${name}${professor ? html`<i class="tag">${t("home.tag_professor")}</i>` : ""}${intl ? html`<i class="tag">${t("home.tag_intl")}</i>` : ""}${tc.isNew ? html`<i class="tag">NEW</i>` : ""}</div><i class="ln"></i>
     ${tc.headline ? html`<div class="cr">${tc.headline}</div>` : ""}
     ${chipRow(t("home.row_school"), schools)}${chipRow(t("home.row_teaching"), teaching.length ? teaching : tc.teachingSchool ? [tc.teachingSchool] : [])}${chipRow(t("home.row_awards"), awards)}

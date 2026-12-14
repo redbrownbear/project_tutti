@@ -5,7 +5,7 @@ import { uploadOne } from "../upload.js";
 import { cancelReasonDialog, entryDialog, KST_NOTE, kstText, pickTimeDialog, renderMaterials } from "../lesson-ui.js";
 import { go } from "../router.js";
 import { ACTIVE, DONE, LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STATUS, awaitingAccept, statusChip, teacherName } from "../labels.js";
-import { t as tr } from "../shared/i18n.js";
+import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 
 const TABS = [
@@ -40,7 +40,7 @@ export async function renderOrderList(el, { role, tab = "all", base, kind }) {
             const when = ls ? tr("orders.011", { starts: kstText(ls.startsAt), mode: ls.mode === "offline" ? tr("orders.009") : tr("orders.010") }) : tr("orders.012", { created: dateText(o.createdAt) });
             const flag = role === "expert" ? (o.fixRequestOpen ? html` <span class="chip">${tr("orders.013")}</span>` : o.resubmittedAfterRevision ? html` <span class="chip">${tr("orders.014")}</span>` : "") : "";
             return html`<a class="ord" href="/orders/${o.id}"><span>${raw(statusChip(o.status, role, o.service?.kind, awaitingAccept(o)))}</span>
-              <span><b>${o.service?.title ?? tr("orders.015")}</b>${flag}<small>${who} · ${ls ? "" : `${o.service?.category?.name ?? ""} · `}${when}</small></span>
+              <span><b>${o.service?.title ?? tr("orders.015")}</b>${flag}<small>${who} · ${ls ? "" : `${td(o.service?.category?.name) ?? ""} · `}${when}</small></span>
               <span class="due">${won(o.amountKrw)}</span><span class="chev"></span></a>`;
           })
         : state.empty(
@@ -143,11 +143,11 @@ export async function orderPage(el, { params }) {
         : role === "expert" ? html`<a class="back" href="/pro/requests">${tr("orders.031")}</a>` : html`<a class="back" href="/orders">${tr("orders.032")}</a>`;
       return html`<div class="wrap"><div class="pgh">${back}<div>${raw(statusChip(o.status, role, o.service?.kind, awaitingAccept(o)))}</div>
         <h1>${o.service?.title ?? tr("orders.015")}</h1>
-        <p>${role === "expert" ? tr("orders.008") : `${teacherName(o.service?.expertDisplayName)}`} ${tr("orders.068", { name: o.service?.category?.name ?? "", created: dateText(o.createdAt) })}</p></div>
+        <p>${role === "expert" ? tr("orders.008") : `${teacherName(o.service?.expertDisplayName)}`} ${tr("orders.068", { name: td(o.service?.category?.name) ?? "", created: dateText(o.createdAt) })}</p></div>
         <div class="cols af"><div>
           ${o.status === "cancelled" ? html`<div class="alert gd" style="margin-bottom:16px"><b>${tr("orders.033")}</b></div>` : ""}
           ${o.status === "refunded" ? html`<div class="alert gd" style="margin-bottom:16px"><b>${tr("orders.034")}</b><p style="margin-top:4px">${won(o.amountKrw)}${o.refundedAt ? ` · ${dateText(o.refundedAt, true)}` : ""}${tr("orders.035")}</p></div>` : ""}
-          ${o.noResponse && role !== "expert" ? html`<div class="pn" id="similar"><h3>${tr("orders.038")} <small>${o.service?.category?.name ?? ""}</small></h3><p class="sub">${tr("orders.039", { noResponse: o.noResponse === "accept" ? tr("orders.036") : tr("orders.037") })}</p><div class="sim-list"></div></div>` : ""}
+          ${o.noResponse && role !== "expert" ? html`<div class="pn" id="similar"><h3>${tr("orders.038")} <small>${td(o.service?.category?.name) ?? ""}</small></h3><p class="sub">${tr("orders.039", { noResponse: o.noResponse === "accept" ? tr("orders.036") : tr("orders.037") })}</p><div class="sim-list"></div></div>` : ""}
           ${o.status === "refund_requested" ? html`<div class="alert" style="margin-bottom:16px"><b>${tr("orders.040")}</b><p style="margin-top:4px">${tr("orders.041")}</p></div>` : ""}
           <div class="pn"><h3>${tr("orders.069")}</h3><div class="steps">${STEPS.map((s, i) => html`<div class="${i <= idx ? "on" : ""}${i === idx ? " cur" : ""}">${s[0]}</div>`)}</div></div>
           ${o.lesson ? lessonPanel(o) : ""}
@@ -496,7 +496,7 @@ async function renderSimilar(box, o) {
   const list = (r?.experts ?? []).filter((t) => t.id !== o.expertId).slice(0, 6);
   box.innerHTML = list.length
     ? html`<div>${list.map(
-        (t) => html`<a class="up" href="/teachers/${t.id}" style="text-decoration:none"><div class="gr"><b>${teacherName(t.displayName, tr("orders.220"))}</b><small>${[t.teachingSchool, t.headline].filter(Boolean).join(" · ") || (t.categories ?? []).map((c) => c.name).join(" · ")}</small></div><span class="chev"></span></a>`,
+        (t) => html`<a class="up" href="/teachers/${t.id}" style="text-decoration:none"><div class="gr"><b>${teacherName(t.displayName, tr("orders.220"))}</b><small>${[t.teachingSchool, t.headline].filter(Boolean).join(" · ") || (t.categories ?? []).map((c) => td(c.name)).join(" · ")}</small></div><span class="chev"></span></a>`,
       )}</div>`.toString()
     : html`<a class="b w" href="/">${tr("orders.221")}</a>`.toString();
 }

@@ -39,7 +39,9 @@ function pick() {
 }
 
 export const lang = pick();
-const dict = (await import(`./i18n/${lang}.js`)).default;
+const mod = await import(`./i18n/${lang}.js`);
+const dict = mod.default;
+const dataDict = mod.data ?? {};
 if (globalThis.document?.documentElement) globalThis.document.documentElement.lang = lang;
 
 /**
@@ -53,6 +55,15 @@ export function t(key, vars) {
     return key;
   }
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] == null ? m : String(vars[k]))) : s;
+}
+
+/**
+ * 서버에 한국어로 저장된 값(분야 · 악기 이름, 시 · 도, 전문 분야 태그)을 지금 언어로 보여 준다.
+ * 저장 · 전송하는 값은 그대로 한국어. 테이블(data.* · region.* 줄)에 없는 값은 받은 그대로(선생님 이름 · 직접 쓴 글 등).
+ */
+export function td(value) {
+  if (value == null) return value;
+  return dataDict[value] ?? value;
 }
 
 /** 언어를 바꾸고 다시 그린다(화면 전체를 새 언어로 처음부터 그리는 게 가장 확실해서 새로 고친다) */

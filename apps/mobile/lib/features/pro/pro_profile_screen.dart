@@ -27,7 +27,7 @@ class ProProfileScreen extends StatelessWidget {
         listenable: auth,
         builder: (context, _) {
           final p = auth.expert ?? const <String, dynamic>{};
-          final cats = [for (final c in (p['categories'] as List? ?? const [])) '${(c as Map)['name']}'];
+          final cats = [for (final c in (p['categories'] as List? ?? const [])) trData((c as Map)['name'])];
           return RefreshIndicator(
             onRefresh: auth.refresh,
             child: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
@@ -123,7 +123,7 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
   void _reload() => setState(() => _key = UniqueKey());
 
   List<(String, String)> get _cats =>
-      [for (final c in (auth.expert?['categories'] as List? ?? const [])) ('${(c as Map)['id']}', '${c['name']}')];
+      [for (final c in (auth.expert?['categories'] as List? ?? const [])) ('${(c as Map)['id']}', trData(c['name']))];
 
   static String lessonText(Map? o) {
     if (o == null) return tr('home.hero_title_em');
@@ -261,7 +261,7 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
                   const SizedBox(height: 6),
                   Text('${s['title']}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   Text(
-                      '${(s['category'] as Map?)?['name'] ?? ''} · ${s['kind'] == 'lesson' ? lessonText(s['lessonOptions'] as Map?) : tr('app.pro_profile.022', {'s': mediaType[s['mediaType']] ?? s['mediaType']})}',
+                      '${trData((s['category'] as Map?)?['name'])} · ${s['kind'] == 'lesson' ? lessonText(s['lessonOptions'] as Map?) : tr('app.pro_profile.022', {'s': mediaType[s['mediaType']] ?? s['mediaType']})}',
                       style: const TextStyle(fontSize: 12, color: Palette.mute)),
                   const SizedBox(height: 8),
                   Row(mainAxisAlignment: MainAxisAlignment.end, children: [

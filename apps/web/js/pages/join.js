@@ -5,7 +5,7 @@ import { EXPERT_STATUS } from "../labels.js";
 import { clearRef, storedRef } from "../referral.js";
 import { refreshMe, session } from "../session.js";
 import { busy, html, state, toast, view } from "../shared/ui.js";
-import { t } from "../shared/i18n.js";
+import { t, td } from "../shared/i18n.js";
 import { renderCredentialEditor } from "./credentials.js";
 import { bindV14, collectV14, v14Sections } from "./profile-v14.js";
 
@@ -54,11 +54,11 @@ export async function joinPage(el, opts = {}) {
               ? genres.map((g) => {
                   const kids = categories.filter((c) => c.parentId === g.id);
                   const list = kids.length ? kids : [g];
-                  const chipsOf = (xs) => html`<div class="chips">${xs.map((c) => html`<button type="button" class="chip${picked.has(c.id) ? " on" : ""}" data-cat="${c.id}" ${editable ? "" : "disabled"}>${c.name}</button>`)}</div>`;
+                  const chipsOf = (xs) => html`<div class="chips">${xs.map((c) => html`<button type="button" class="chip${picked.has(c.id) ? " on" : ""}" data-cat="${c.id}" ${editable ? "" : "disabled"}>${td(c.name)}</button>`)}</div>`;
                   // 음악은 장르(클래식 · 실용음악 · 국악)별로 묶어 보여 준다
                   const byGenre = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]].map(([k, n]) => [n, list.filter((c) => c.genre === k)]).filter(([, xs]) => xs.length);
                   const rest = list.filter((c) => !c.genre);
-                  return html`<span class="lab">${g.name}${g.isOpen === false ? ` · ${t("home.coming_soon")}` : ""}</span>${byGenre.map(([n, xs]) => html`<small class="note">${n}</small>${chipsOf(xs)}`)}${rest.length ? chipsOf(rest) : ""}`;
+                  return html`<span class="lab">${td(g.name)}${g.isOpen === false ? ` · ${t("home.coming_soon")}` : ""}</span>${byGenre.map(([n, xs]) => html`<small class="note">${n}</small>${chipsOf(xs)}`)}${rest.length ? chipsOf(rest) : ""}`;
                 })
               : state.empty(t("home.no_fields"))
           }</div>

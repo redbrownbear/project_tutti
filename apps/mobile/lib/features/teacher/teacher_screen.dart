@@ -79,7 +79,7 @@ class _ProfileState extends State<_Profile> {
   @override
   Widget build(BuildContext context) {
     final name = (t['displayName'] as String?) ?? tr('home.no_name');
-    final cats = [for (final c in (t['categories'] as List? ?? const [])) '${(c as Map)['name']}'];
+    final cats = [for (final c in (t['categories'] as List? ?? const [])) trData((c as Map)['name'])];
     final tabs = _tabs;
     final tab = tabs.isEmpty ? null : tabs[_tab.clamp(0, tabs.length - 1)];
     return ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 48), children: [
@@ -173,7 +173,7 @@ class _ProfileState extends State<_Profile> {
       if (teaching.any((x) => ['full', 'assoc', 'adjunct'].contains((x as Map)['role']))) tr('teacher.chip_professor'),
       if (((c['performing'] as List?) ?? const []).isNotEmpty) tr('filter.career_performer'),
       if (((c['judging'] as List?) ?? const []).isNotEmpty) tr('teacher.chip_judge'),
-      for (final s in ((t['specialties'] as List?) ?? const [])) '#$s',
+      for (final s in ((t['specialties'] as List?) ?? const [])) '#${trData(s)}',
     ];
   }
 

@@ -119,10 +119,10 @@ class _JoinScreenState extends State<JoinScreen> {
               SectionHeader(tr('app.join.006')),
               if (genres.isEmpty) Note(tr('app.join.007'), top: 0),
               for (final g in genres) ...[
-                Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('${g['name']}', style: const TextStyle(fontSize: 12.5, color: Palette.mute))),
+                Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(trData(g['name']), style: const TextStyle(fontSize: 12.5, color: Palette.mute))),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final c in d.$1.where((c) => c['parentId'] == g['id']).isEmpty ? [g] : d.$1.where((c) => c['parentId'] == g['id']))
-                    PickChip('${c['name']}', selected: _picked.contains(c['id']), onTap: () {
+                    PickChip(trData(c['name']), selected: _picked.contains(c['id']), onTap: () {
                       if (!editable) return;
                       set(() {
                         if (_picked.contains(c['id'])) {

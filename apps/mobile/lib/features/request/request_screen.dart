@@ -33,7 +33,7 @@ class RequestScreen extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr('common.teacher_name', {'name': name}), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              Text('${s['title']} · ${(s['category'] as Map?)?['name'] ?? ''}', style: const TextStyle(fontSize: 12.5, color: Palette.mute)),
+              Text('${s['title']} · ${trData((s['category'] as Map?)?['name'])}', style: const TextStyle(fontSize: 12.5, color: Palette.mute)),
             ]),
           ),
         ]),

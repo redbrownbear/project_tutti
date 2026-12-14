@@ -12,7 +12,7 @@ import { bookingDialog } from "../lesson-ui.js";
 import { startPayment } from "../pay-flow.js";
 import { ensureAge } from "../login-flow.js";
 // 이 파일은 선생님 정보를 t라는 이름으로 쓰고 있어 문구 함수는 tr로 들여온다
-import { t as tr } from "../shared/i18n.js";
+import { t as tr, td } from "../shared/i18n.js";
 
 export async function teacherPage(el, { params }) {
   const data = await view(
@@ -27,7 +27,7 @@ export async function teacherPage(el, { params }) {
       const st = t.stats ?? {};
       return html`<section class="tph"><span class="gl" aria-hidden="true">${name[0]}</span><div class="wrap">
       <a class="back" href="/">${tr("nav.find_teacher")}</a>
-      <div class="tp">${(t.categories ?? []).map((c) => c.name).join(" · ")}</div>
+      <div class="tp">${(t.categories ?? []).map((c) => td(c.name)).join(" · ")}</div>
       <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">${tr("teacher.verified")}</span>` : ""}</h1><p class="ttl">${[t.careerLine, t.headline].filter(Boolean).join(" · ")}</p>
       ${headChips(t)}<p class="note" style="margin-top:6px">${tr("teacher.verified_only")}${t.anonymous ? ` ${tr("teacher.anonymous_note")}` : ""}</p>
       <div class="kpi" style="margin-top:18px"><div>${tr("teacher.total_comments")}<b>${st.commentCount ?? 0}</b></div><div>${tr("teacher.rating")}<b>${st.reviewCount ? `★ ${st.averageStars}` : "—"}</b></div><div>${tr("teacher.avg_reply")}<b>${replyText(st.replyAvgHours)}</b></div></div></div></section>
@@ -49,7 +49,7 @@ export async function teacherPage(el, { params }) {
           ? services.map(
               (s) => html`<div class="prod"><div class="pt"><span>${s.title}</span><b>${won(s.priceKrw)}</b></div>
               ${s.perMinuteKrw && typeof t.policies?.crit_included_minutes === "number" ? html`<p class="note">${tr("teacher.per_minute", { min: t.policies.crit_included_minutes, price: won(s.perMinuteKrw) })}</p>` : ""}
-              <p>${s.description ?? ""}${s.description ? html`<br>` : ""}<small class="note">${s.category?.name ?? ""} · ${tr("teacher.upload_kind", { kind: MEDIA_TYPE[s.mediaType] ?? s.mediaType })}</small></p>
+              <p>${s.description ?? ""}${s.description ? html`<br>` : ""}<small class="note">${td(s.category?.name) ?? ""} · ${tr("teacher.upload_kind", { kind: MEDIA_TYPE[s.mediaType] ?? s.mediaType })}</small></p>
               <a class="b dk w" data-crit href="/request/${s.id}?t=${t.id}">${tr("teacher.get_feedback")}</a>
               ${t.hobby?.priceByService?.[s.id] ? html`<a class="b w" data-crit style="margin-top:6px" href="/request/${s.id}?t=${t.id}&a=hobby">${tr("teacher.hobby_crit", { price: won(t.hobby.priceByService[s.id]) })}</a>` : ""}</div>`,
             )
@@ -242,7 +242,7 @@ function renderGuide(box, t, services) {
       steps: [tr("teacher.book_step1"), tr("teacher.book_step2"), tr("teacher.offline_step3")],
       gets: [tr("teacher.offline_get1")],
       rules: [
-        [tr("teacher.rule_place_k"), [t.offlineRegion ? `${t.offlineRegion.sido}${t.offlineRegion.sigungu ? ` ${t.offlineRegion.sigungu}` : ""}` : "", offline[0].lessonOptions.offline.location].filter(Boolean).join(" · ")],
+        [tr("teacher.rule_place_k"), [t.offlineRegion ? `${td(t.offlineRegion.sido)}${t.offlineRegion.sigungu ? ` ${t.offlineRegion.sigungu}` : ""}` : "", offline[0].lessonOptions.offline.location].filter(Boolean).join(" · ")],
         [tr("teacher.rule_time_k"), tr("teacher.rule_time_kst")],
         cancel ? [tr("teacher.rule_cancel_k"), cancel] : null,
       ],
@@ -290,7 +290,7 @@ function headChips(t) {
   if (t.professorType === "professor" || (c.teaching ?? []).some((x) => x.role === "full" || x.role === "assoc")) chips.push(tr("teacher.chip_professor"));
   if ((c.performing ?? []).length) chips.push(tr("filter.career_performer"));
   if ((c.judging ?? []).length) chips.push(tr("teacher.chip_judge"));
-  for (const sp of t.specialties ?? []) chips.push(`#${sp}`);
+  for (const sp of t.specialties ?? []) chips.push(`#${td(sp)}`);
   return chips.length ? html`<p class="chips" style="margin-top:10px">${chips.map((x) => html`<span class="chip">${x}</span>`)}</p>` : "";
 }
 

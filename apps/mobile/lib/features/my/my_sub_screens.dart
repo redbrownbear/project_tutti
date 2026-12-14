@@ -73,10 +73,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('footer.biz_email'), helperText: tr('app.my_sub.001'))),
               SectionHeader(tr('app.my_sub.002')),
               for (final g in genres) ...[
-                Padding(padding: const EdgeInsets.only(top: 6, bottom: 6), child: Text('${g['name']}', style: const TextStyle(fontSize: 12.5, color: Palette.mute))),
+                Padding(padding: const EdgeInsets.only(top: 6, bottom: 6), child: Text(trData(g['name']), style: const TextStyle(fontSize: 12.5, color: Palette.mute))),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final c in cats.where((c) => c['parentId'] == g['id']).isEmpty ? [g] : cats.where((c) => c['parentId'] == g['id']))
-                    PickChip('${c['name']}', selected: _cats.contains(c['id']), onTap: () => set(() => _cats.contains(c['id']) ? _cats.remove(c['id']) : _cats.add('${c['id']}'))),
+                    PickChip(trData(c['name']), selected: _cats.contains(c['id']), onTap: () => set(() => _cats.contains(c['id']) ? _cats.remove(c['id']) : _cats.add('${c['id']}'))),
                 ]),
               ],
               SectionHeader(tr('schedule.goal')),

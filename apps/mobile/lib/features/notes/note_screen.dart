@@ -87,7 +87,7 @@ class _NoteScreenState extends State<NoteScreen> {
         load: () async => ((await Api.note(widget.noteId))['note'] as Map).cast<String, dynamic>(),
         builder: (context, n, _) => ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
           Headline('${n['title']}',
-              lead: tr('app.note.004', {'n': n['expertDisplayName'] ?? '', 'composer': n['composer'] != null ? '${n['composer']} · ' : '', 'Map': (n['category'] as Map?)?['name'] ?? '', 'n2': n['pageCount']})),
+              lead: tr('app.note.004', {'n': n['expertDisplayName'] ?? '', 'composer': n['composer'] != null ? '${n['composer']} · ' : '', 'Map': trData((n['category'] as Map?)?['name']), 'n2': n['pageCount']})),
           if (n['description'] != null) SoftBox(child: Text('${n['description']}')),
           SectionHeader(tr('notes.annotated_score')),
           if (!auth.loggedIn)
@@ -164,7 +164,7 @@ class _ProNotesScreenState extends State<ProNotesScreen> {
     final cats = [for (final c in (auth.expert?['categories'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
     if (cats.isEmpty) throw ApiException(0, 'v', tr('app.note.011'));
     final v = await showFormSheet(context, title: tr('app.note.012'), fields: [
-      FieldSpec('categoryId', tr('home.field'), type: FieldType.select, options: [for (final c in cats) ('${c['id']}', '${c['name']}')]),
+      FieldSpec('categoryId', tr('home.field'), type: FieldType.select, options: [for (final c in cats) ('${c['id']}', trData(c['name']))]),
       FieldSpec('title', tr('submit.piece'), required: true, maxLength: 200),
       FieldSpec('composer', tr('notes.composer'), maxLength: 200),
       FieldSpec('priceKrw', tr('app.note.013'), type: FieldType.number, required: true, help: tr('app.note.014')),

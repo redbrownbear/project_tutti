@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
-import { t } from "../shared/i18n.js";
+import { t, td } from "../shared/i18n.js";
 import { uploadOne } from "../upload.js";
 import { go } from "../router.js";
 
@@ -40,7 +40,7 @@ export async function notePage(el, { params }) {
     el,
     () => api.note(params.id),
     ({ note: n }) => html`<div class="wrap"><div class="pgh"><a class="back" href="/teachers/${n.expertId}">${teacherName(n.expertDisplayName)}</a><div class="eyebrow">Comment Note</div>
-      <h1>${n.title}</h1><p>${n.composer ? `${n.composer} · ` : ""}${n.category.name} · ${t("teacher.note_pages", { n: n.pageCount, preview: n.previewPages.length })}</p></div>
+      <h1>${n.title}</h1><p>${n.composer ? `${n.composer} · ` : ""}${td(n.category.name)} · ${t("teacher.note_pages", { n: n.pageCount, preview: n.previewPages.length })}</p></div>
       <div class="cols"><div><div class="pn"><h3>${t("notes.about")}</h3>${n.description ? html`<p style="white-space:pre-line">${n.description}</p>` : html`<p class="sub">${t("notes.no_about")}</p>`}</div>
         <div class="pn"><h3>${t("notes.annotated_score")}</h3><div id="pages"></div></div></div>
       <aside class="stick"><div class="pn"><dl class="kv"><dt>${t("notes.price")}</dt><dd>${won(n.priceKrw)}</dd></dl><div id="buy" style="margin-top:16px"></div></div></aside></div></div>`,
@@ -90,7 +90,7 @@ export function renderMyNotes(box) {
       html`<p style="text-align:right;margin-bottom:12px"><button type="button" class="b sm dk" data-new>${t("notes.new_note")}</button></p>${
         notes.length
           ? html`<div class="lst">${notes.map(
-              (n) => html`<a href="/pro/notes/${n.id}">${noteChip(n.status)}<div class="gr"><b>${n.title}</b><small>${NOTE_KIND[n.kind] ?? t("notes.kind_annotated")} · ${n.category.name} · ${t("notes.pages", { n: n.pageCount })} · ${won(n.priceKrw)}</small></div><span class="chev"></span></a>`,
+              (n) => html`<a href="/pro/notes/${n.id}">${noteChip(n.status)}<div class="gr"><b>${n.title}</b><small>${NOTE_KIND[n.kind] ?? t("notes.kind_annotated")} · ${td(n.category.name)} · ${t("notes.pages", { n: n.pageCount })} · ${won(n.priceKrw)}</small></div><span class="chev"></span></a>`,
             )}</div>`
           : state.empty(t("notes.no_notes"), t("notes.no_notes_sub"))
       }`,
@@ -105,7 +105,7 @@ export function renderMyNotes(box) {
       body: t("notes.register_body"),
       fields: [
         { key: "kind", label: t("notes.kind"), type: "select", options: Object.entries(NOTE_KIND), value: "annotated" },
-        { key: "categoryId", label: t("request.field"), type: "select", options: cats.map((c) => [c.id, c.name]), value: cats[0].id },
+        { key: "categoryId", label: t("request.field"), type: "select", options: cats.map((c) => [c.id, td(c.name)]), value: cats[0].id },
         { key: "title", label: t("notes.piece"), required: true },
         { key: "composer", label: t("notes.composer") },
         { key: "priceKrw", label: t("notes.price_label"), type: "number", required: true },
@@ -133,7 +133,7 @@ export async function proNotePage(el, { params }) {
     ({ note: n }) => {
       const editable = ["draft", "rejected", "paused", "on_sale"].includes(n.status);
       return html`<div class="wrap"><div class="pgh"><a class="back" href="/pro/services">${t("nav.pro_services")}</a><div>${noteChip(n.status)}</div><h1>${n.title}</h1>
-        <p>${n.composer ? `${n.composer} · ` : ""}${n.category.name} · ${won(n.priceKrw)} · ${t("notes.registered_on", { date: dateText(n.createdAt) })}</p></div>
+        <p>${n.composer ? `${n.composer} · ` : ""}${td(n.category.name)} · ${won(n.priceKrw)} · ${t("notes.registered_on", { date: dateText(n.createdAt) })}</p></div>
         ${n.status === "rejected" && n.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>${t("notes.reject_reason")}</b><p style="margin-top:6px">${n.reviewNote}</p></div>` : ""}
         <div class="cols"><div><div class="pn"><h3>${t("notes.page_images")} <small>${t("notes.pages", { n: n.pageCount })}</small></h3>
           ${editable ? html`<p style="margin-bottom:12px"><label class="b sm" style="cursor:pointer">${t("notes.upload_pages")}<input type="file" id="up" accept="image/jpeg,image/png" multiple hidden></label> <small class="note">${t("notes.order_hint")}</small></p>` : ""}

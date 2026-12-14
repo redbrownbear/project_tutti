@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
 import { kstText } from "../lesson-ui.js";
 import { logout, refreshMe, session } from "../session.js";
-import { t as tr } from "../shared/i18n.js";
+import { t as tr, td } from "../shared/i18n.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { renderCredentialEditor } from "./credentials.js";
 import { renderMyNotes } from "./notes.js";
@@ -28,7 +28,7 @@ export async function proHomePage(el) {
     const todo = orders.filter((o) => o.status === "submitted" || o.status === "in_review" || o.fixRequestOpen);
     const tag = (o) => (o.fixRequestOpen ? ["r", tr("pro.010")] : o.status === "submitted" ? ["k", o.resubmittedAfterRevision ? tr("pro.011") : tr("pro.007")] : ["y", tr("pro.008")]);
     return todo.length
-      ? html`<div class="lst">${todo.map((o) => html`<a href="/orders/${o.id}"><span class="st ${tag(o)[0]}">${tag(o)[1]}</span><div class="gr"><b>${o.service?.title ?? tr("pro.012")}</b><small>${o.service?.category?.name ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
+      ? html`<div class="lst">${todo.map((o) => html`<a href="/orders/${o.id}"><span class="st ${tag(o)[0]}">${tag(o)[1]}</span><div class="gr"><b>${o.service?.title ?? tr("pro.012")}</b><small>${td(o.service?.category?.name) ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
       : state.empty(tr("pro.013"));
   });
   view(el.querySelector("#lq"), () => api.lessons("expert"), ({ orders }) => {
@@ -62,7 +62,7 @@ export async function proServicesPage(el) {
       const shown = services.filter((s) => s.status !== "deleted");
       return shown.length
         ? html`<div class="tblw"><table class="tbl stk"><thead><tr><th>${tr("pro.047")}</th><th>${tr("pro.041")}</th><th>${tr("pro.042")}</th><th>${tr("pro.043")}</th><th class="r">${tr("pro.044")}</th><th></th></tr></thead><tbody>${shown.map(
-            (s) => html`<tr><td class="ttl"><b>${s.title}</b></td><td data-l="${tr("pro.041")}">${s.category?.name ?? ""}</td><td data-l="${tr("pro.042")}">${s.kind === "lesson" ? lessonText(s.lessonOptions) : tr("pro.038", { mediaType: MEDIA_TYPE[s.mediaType] ?? s.mediaType })}</td><td data-l="${tr("pro.043")}">${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r" data-l="${tr("pro.044")}">${won(s.priceKrw)}${s.perMinuteKrw ? html`<br><small class="note">${tr("pro.039", { perMinute: won(s.perMinuteKrw) })}</small>` : ""}</td>
+            (s) => html`<tr><td class="ttl"><b>${s.title}</b></td><td data-l="${tr("pro.041")}">${td(s.category?.name) ?? ""}</td><td data-l="${tr("pro.042")}">${s.kind === "lesson" ? lessonText(s.lessonOptions) : tr("pro.038", { mediaType: MEDIA_TYPE[s.mediaType] ?? s.mediaType })}</td><td data-l="${tr("pro.043")}">${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r" data-l="${tr("pro.044")}">${won(s.priceKrw)}${s.perMinuteKrw ? html`<br><small class="note">${tr("pro.039", { perMinute: won(s.perMinuteKrw) })}</small>` : ""}</td>
               <td class="r acts" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-per-min="${s.perMinuteKrw ?? ""}" data-media="${s.mediaType}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">${tr("pro.045")}</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? tr("pro.030") : tr("pro.040")}</button> <button type="button" class="b sm rd" data-del="${s.id}" data-title="${s.title}">${tr("pro.046")}</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty(tr("pro.048"), tr("pro.049"));
@@ -79,7 +79,7 @@ export async function proServicesPage(el) {
       title: tr("pro.051"),
       body: tr("pro.052"),
       fields: [
-        { key: "categoryId", label: tr("pro.041"), type: "select", options: categories.map((c) => [c.id, c.name]), value: categories[0].id },
+        { key: "categoryId", label: tr("pro.041"), type: "select", options: categories.map((c) => [c.id, td(c.name)]), value: categories[0].id },
         { key: "title", label: tr("pro.053"), required: true, placeholder: tr("pro.054") },
         { key: "durationMin", label: tr("pro.055"), type: "number", required: true, value: 60 },
         { key: "offline", label: tr("pro.056"), type: "number" },
@@ -136,7 +136,7 @@ export async function proServicesPage(el) {
     const v = await confirmDialog({
       title: tr("pro.070"),
       fields: [
-        { key: "categoryId", label: tr("pro.041"), type: "select", options: categories.map((c) => [c.id, c.name]), value: categories[0].id },
+        { key: "categoryId", label: tr("pro.041"), type: "select", options: categories.map((c) => [c.id, td(c.name)]), value: categories[0].id },
         { key: "title", label: tr("pro.053"), required: true, placeholder: tr("pro.071") },
         { key: "mediaType", label: tr("pro.072"), type: "select", options: Object.entries(MEDIA_TYPE), value: "video" },
         { key: "priceKrw", label: tr("pro.073"), type: "number", required: true },
@@ -386,7 +386,7 @@ function renderIntake(box) {
 
 export async function proProfilePage(el) {
   const p = session.expert ?? {};
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Teacher Profile</div><h1>${p.displayName ?? tr("pro.183")}</h1><p>${(p.categories ?? []).map((c) => c.name).join(" · ")}</p></div>
+  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Teacher Profile</div><h1>${p.displayName ?? tr("pro.183")}</h1><p>${(p.categories ?? []).map((c) => td(c.name)).join(" · ")}</p></div>
     <div class="cols"><div>
       <div class="pn"><h3>${tr("pro.184")}</h3>
         <label class="lab">${tr("pro.185")}</label><input class="inp" id="dn" maxlength="30" value="${p.displayName ?? ""}">
