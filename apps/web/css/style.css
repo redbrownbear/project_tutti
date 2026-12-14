@@ -712,10 +712,22 @@ i.rq, i.op { border-radius: 5px; }
 
 /* ───── 입력 · 버튼 높이 맞춤(2026-12-14): 기본 44px, 작은 버튼 38px, 입력칸 옆 버튼은 입력칸 높이 ───── */
 input.inp, select.inp { height: 44px; }
-.inp + .b, .inp + .b.sm, .b.sm + .inp { height: 44px; flex: none; }
+.inp + .b, .inp + .b.sm { height: 44px; flex: none; }
 .tabs { margin-bottom: 18px; }
 @media (min-width: 1001px) {
   .cols.af:has(> div:first-child > .tabs:first-child) > aside { margin-top: 69px; }
 }
 .drange { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .drange span { font-size: 13px; color: var(--sub); }
+
+/* ───── 홈 맨 위 분야(음악 · 체육 · …): 알약 묶음 대신 밑줄 탭, 아래 칩 줄과 왼쪽 끝 맞춤(2026-12-14) ───── */
+#gen .gseg { display: flex; flex-wrap: nowrap; gap: 28px; padding: 0; margin: 0 0 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+#gen .gseg::-webkit-scrollbar { display: none; }
+#gen .gseg button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--mute); font-size: 16px; font-weight: 600; white-space: nowrap; }
+#gen .gseg button:hover { color: var(--ink); }
+#gen .gseg button.on { background: none; box-shadow: none; color: var(--ink); border-bottom-color: var(--ink); }
+#gen .gseg button small.note { font-size: 10.5px; font-weight: 600; line-height: 1; padding: 4px 7px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); color: var(--mute); }
+@media (max-width: 640px) {
+  #gen .gseg { gap: 20px; }
+  #gen .gseg button { height: 42px; padding: 0; font-size: 15px; }
+}
