@@ -67,3 +67,17 @@ for (let i = 1; i <= 10; i++) {
   const sub = await call(t, "POST", "/experts/profile/submit");
   console.log(`${id}: ${sub.status < 300 ? "신청 완료(" + cat.name + ")" : "신청 실패 " + sub.status + " " + JSON.stringify(sub.body?.error)}`);
 }
+
+// 관리자 테스트 계정(DEV 전용, DEV_ADMIN_ACCOUNTS)으로 테스트 선생님 신청을 승인한다
+const ADMIN = process.env.ADMIN_ID;
+if (ADMIN) {
+  const at = await idToken(ADMIN);
+  const list = await call(at, "GET", "/admin/experts?status=pending");
+  if (list.status !== 200) throw new Error(`관리자 접속 실패 ${list.status} ${JSON.stringify(list.body?.error)}`);
+  const mine = (list.body.experts ?? []).filter((e) => JSON.stringify(e).includes("테스트선생님"));
+  for (const e of mine) {
+    const r = await call(at, "POST", `/admin/experts/${e.id}/approve`, {});
+    console.log(`승인 ${e.displayName ?? e.id}: ${r.status < 300 ? "완료" : r.status + " " + JSON.stringify(r.body?.error)}`);
+  }
+  if (!mine.length) console.log("승인할 테스트 선생님 신청이 없어요.");
+}
