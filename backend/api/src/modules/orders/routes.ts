@@ -11,19 +11,17 @@ import { joinLessonRoom } from '../video/service.js';
 import { answerQuestion, askQuestion, writeReview } from '../reviews/service.js';
 import { ORDER_STATUSES } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
+import { createOrder, getOrderFor, listOrdersFor } from './service.js';
 import {
   cancelOrder,
   completeOrder,
-  createOrder,
   extendDeadline,
   finishReview,
-  getOrderFor,
   getRepeatOffer,
-  listOrdersFor,
   reportOrderIssue,
   requestRevision,
   startReview,
-} from './service.js';
+} from './actions.js';
 
 const createOrderBody = z
   .object({
