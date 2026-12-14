@@ -163,7 +163,7 @@ export function renderAnonymity(el) {
       if (a.status === "approved")
         return html`<p><span class="st g">이름 가리기 사용 중</span></p><p class="note" style="margin-top:8px">수강생에게 ‘${a.maskedName ?? ""}’으로 보이고 사진이 가려져요. </p>
           <p style="margin-top:10px"><button type="button" class="b sm" data-anon-cancel>이름 다시 보이기</button></p>`;
-      return html`${a.status === "rejected" ? html`<div class="alert" style="margin-bottom:10px"><b>반려됐어요</b>${a.reviewNote ? html`<p style="margin-top:4px">${a.reviewNote}</p>` : ""}<p style="margin-top:4px">내용을 고쳐 다시 신청할 수 있어요.</p></div>` : ""}
+      return html`${a.status === "rejected" || a.status === "revoked" ? html`<div class="alert" style="margin-bottom:10px"><b>${a.status === "revoked" ? "운영팀이 실명으로 되돌렸어요" : "반려됐어요"}</b>${a.reviewNote ? html`<p style="margin-top:4px">${a.reviewNote}</p>` : ""}<p style="margin-top:4px">사정이 있으면 다시 신청할 수 있어요.</p></div>` : ""}
         <p class="note">겸직 규정 등으로 실명을 밝히기 어려우면 신청해 주세요. 승인되면 이름이 ‘김OO’처럼 보이고 사진이 가려져요. 경력 · 학력은 그대로 보여요.</p>
         <h4 style="margin:12px 0 6px">사유</h4><div class="chips">${ANON_REASONS.map(([k, n], i) => html`<label class="chip"><input type="radio" name="anonReason" value="${k}"${chk(i === 0)}> ${n}</label>`)}</div>
         <label class="lab">자세한 설명 <small class="note">10~300자</small></label><textarea class="inp" id="anonDetail" maxlength="300"></textarea>

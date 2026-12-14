@@ -414,8 +414,11 @@ class _AnonymityScreenState extends State<AnonymityScreen> {
                   },
                 ),
               ] else ...[
-                if (st == 'rejected')
-                  SoftBox(color: Palette.orangeTint, child: Text('반려됐어요${a['reviewNote'] != null ? ': ${a['reviewNote']}' : ''}\n내용을 고쳐 다시 신청할 수 있어요.')),
+                if (st == 'rejected' || st == 'revoked')
+                  SoftBox(
+                    color: Palette.orangeTint,
+                    child: Text('${st == 'revoked' ? '운영팀이 실명으로 되돌렸어요' : '반려됐어요'}${a['reviewNote'] != null ? ': ${a['reviewNote']}' : ''}\n사정이 있으면 다시 신청할 수 있어요.'),
+                  ),
                 const Note('겸직 규정 등으로 실명을 밝히기 어려우면 신청해 주세요. 승인되면 이름이 ‘김OO’처럼 보이고 사진이 가려져요. 경력 · 학력은 그대로 보여요.'),
                 const SectionHeader('사유'),
                 Wrap(
