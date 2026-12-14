@@ -49,4 +49,23 @@ describe('이름 가리기', () => {
     const logs = (await w.db.query<{ action: string }>(`select action from audit_logs where action like 'anonymity.%' order by created_at`)).rows;
     expect(logs.map((l) => l.action)).toEqual(['anonymity.reject', 'anonymity.approve']);
   });
+
+  it('운영팀은 승인된 이름 가리기를 실명으로 되돌릴 수 있고(이유 필수 · 알림 · 기록) 선생님은 다시 신청할 수 있다', async () => {
+    const detail = '학교 겸직 규정으로 이름을 밝히기 어려워요';
+    // 승인 전에는 되돌릴 것이 없다
+    expect((await w.call('POST', `/admin/experts/${w.expertId}/anonymity/revoke`, A, { note: '확인 안 됨' })).status).toBe(409);
+    await w.call('POST', '/experts/profile/anonymity', E, { reason: 'dual_job', detail, agree: true });
+    await w.call('POST', `/admin/experts/${w.expertId}/anonymity`, A, { approve: true });
+    expect((await w.call('POST', `/admin/experts/${w.expertId}/anonymity/revoke`, A, {})).status).toBe(400);
+    expect((await w.call('POST', `/admin/experts/${w.expertId}/anonymity/revoke`, E, { note: '확인 안 됨' })).status).toBe(403);
+    const r = await w.call('POST', `/admin/experts/${w.expertId}/anonymity/revoke`, A, { note: '출강 계약이 끝났어요' });
+    expect((await w.json(r)).anonymity).toMatchObject({ status: 'revoked', reviewNote: '출강 계약이 끝났어요' });
+    expect((await w.json(await w.call('GET', `/experts/${w.expertId}`))).expert).toMatchObject({ displayName: '김코치', anonymous: false });
+    expect((await w.json(await w.call('GET', '/admin/anonymity-requests?status=revoked', A))).requests).toHaveLength(1);
+    const n = (await w.db.query<{ title: string }>(`select title from notifications where user_id = $1 order by created_at desc limit 1`, [w.expertId])).rows[0];
+    expect(n?.title).toContain('실명');
+    expect((await w.call('POST', '/experts/profile/anonymity', E, { reason: 'dual_job', detail, agree: true })).status).toBe(201);
+    const logs = (await w.db.query<{ action: string }>(`select action from audit_logs where action like 'anonymity.%' order by created_at`)).rows;
+    expect(logs.map((l) => l.action)).toEqual(['anonymity.approve', 'anonymity.revoke']);
+  });
 });

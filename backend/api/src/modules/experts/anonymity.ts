@@ -9,7 +9,7 @@ import { maskName } from './publicName.js';
 
 export const ANON_REASONS = { dual_job: '겸직 규정', org_rule: '소속 단체 규정', safety: '신변 보호', other: '기타' } as const;
 export type AnonReason = keyof typeof ANON_REASONS;
-export type AnonStatus = 'none' | 'pending' | 'approved' | 'rejected';
+export type AnonStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'revoked';
 
 export type Anonymity = {
   status: AnonStatus;
@@ -92,7 +92,7 @@ export async function requestAnonymity(
 export async function cancelAnonymity(db: Db, expertId: string): Promise<Anonymity> {
   await db.query(
     `update expert_profiles set anon_status = 'none', anon_reviewed_at = null, anon_reviewed_by = null, anon_review_note = null
-      where user_id = $1 and anon_status in ('pending', 'approved', 'rejected')`,
+      where user_id = $1 and anon_status in ('pending', 'approved', 'rejected', 'revoked')`,
     [expertId],
   );
   return getAnonymity(db, expertId);
@@ -128,6 +128,23 @@ export async function reviewAnonymity(db: Db, adminId: string, expertId: string,
       body: input.note ?? null,
       link: '#/pro/profile',
     });
+  });
+  return getAnonymity(db, expertId);
+}
+
+/** 운영팀이 승인된 이름 가리기를 실명으로 되돌린다(사유가 사실과 다를 때 등 · admin v7). 선생님은 다시 신청할 수 있다. */
+export async function revokeAnonymity(db: Db, adminId: string, expertId: string, note: string) {
+  if (!note.trim()) throw new ApiError(400, 'validation', '되돌리는 이유를 적어 주세요.');
+  await db.transaction(async (tx) => {
+    const cur = (await tx.query<{ anon_status: AnonStatus }>('select anon_status from expert_profiles where user_id = $1 for update', [expertId])).rows[0];
+    if (!cur) throw new ApiError(404, 'not_found', '전문가 프로필이 없어요.');
+    if (cur.anon_status !== 'approved') throw new ApiError(409, 'anonymity.not_approved', '이름을 가리고 있는 선생님이 아니에요.');
+    await tx.query(
+      `update expert_profiles set anon_status = 'revoked', anon_reviewed_at = now(), anon_reviewed_by = $2, anon_review_note = $3 where user_id = $1`,
+      [expertId, adminId, note.trim()],
+    );
+    await audit(tx, { actorId: adminId, action: 'anonymity.revoke', targetType: 'expert', targetId: expertId, detail: { note: note.trim() } });
+    await notify(tx, expertId, { kind: 'notice', title: '이름 가리기가 해제돼 실명으로 보여요', body: note.trim(), link: '#/pro/profile' });
   });
   return getAnonymity(db, expertId);
 }

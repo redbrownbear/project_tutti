@@ -7,7 +7,7 @@ import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
 import { hobbyPricePolicy, profileFieldsBody } from './profileFields.js';
 import { repeatDiscountEnabled, repeatDiscountPct } from '../orders/repeatDiscount.js';
-import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity } from './anonymity.js';
+import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
@@ -35,12 +35,14 @@ const anonBody = z
   })
   .strict();
 const anonReviewBody = z.object({ approve: z.boolean(), note: z.string().trim().max(300).optional() }).strict();
+const anonRevokeBody = z.object({ note: z.string().trim().min(1, '되돌리는 이유를 적어 주세요.').max(300) }).strict();
+
 
 /** 관리자: 이름 가리기 신청 목록 · 승인 · 반려. /admin/* 미들웨어 뒤에서 등록 */
 export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
   app.get('/admin/anonymity-requests', async (c) => {
     const status = c.req.query('status') ?? 'pending';
-    if (!['pending', 'approved', 'rejected'].includes(status)) throw new BadRequest('status가 올바르지 않아요.');
+    if (!['pending', 'approved', 'rejected', 'revoked'].includes(status)) throw new BadRequest('status가 올바르지 않아요.');
     return c.json({ requests: await listAnonymityRequests(deps.db, status as AnonStatus) });
   });
   // 증빙 파일은 운영팀만 5분짜리 주소로 본다
@@ -60,6 +62,11 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
     const id = idParam(c, '전문가가 없어요.');
     const body = await readBody(c, anonReviewBody);
     return c.json({ anonymity: await reviewAnonymity(deps.db, c.get('user').id, id, body) });
+  });
+  app.post('/admin/experts/:id/anonymity/revoke', async (c) => {
+    const id = idParam(c, '전문가가 없어요.');
+    const body = await readBody(c, anonRevokeBody);
+    return c.json({ anonymity: await revokeAnonymity(deps.db, c.get('user').id, id, body.note) });
   });
 }
 
