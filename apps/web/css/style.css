@@ -126,9 +126,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .gseg { display: inline-flex; border: 1px solid var(--ink); margin-bottom: 22px; flex-wrap: wrap; }
 .gseg button { background: #fff; border: 0; padding: 12px 22px; font-weight: 600; }
 .gseg button.on { background: var(--ink); color: #f8f3e6; }
-.itabs { display: flex; gap: 30px; border-bottom: 1px solid var(--line2); margin-bottom: 18px; overflow-x: auto; }
-.itabs button { background: none; border: 0; padding: 10px 0 12px; font-family: var(--serif); font-size: 19px; color: var(--mute); border-bottom: 2px solid transparent; white-space: nowrap; }
-.itabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
+/* 악기 고르기: 드롭다운 하나(악기가 많아 가로 줄이 길어지던 것) */
+.isel { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.isel span { font-family: var(--serif); font-size: 17px; color: var(--mute); }
+.isel select { height: 44px; min-width: 200px; border: 1px solid var(--ink); background: #fff; padding: 0 40px 0 14px; font-family: var(--serif); font-size: 18px; color: var(--ink); appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 19px, calc(100% - 14px) 19px; background-size: 6px 6px; background-repeat: no-repeat; }
+.isel select:focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 640px) { .isel { display: flex; } .isel select { flex: 1; min-width: 0; } }
 /* 홈 v4: 장르 · 큐레이션 줄 · 맞춤 추천 · 필터 막대 */
 .gtabs { display: flex; gap: 8px; margin: -8px 0 14px; flex-wrap: wrap; }
 .gtabs button { background: #fff; border: 1px solid var(--line2); padding: 7px 16px; border-radius: 999px; font-size: 13.5px; }

@@ -78,9 +78,15 @@ export async function homePage(el, ctx) {
     ${isMusic() ? html`<div class="gtabs" role="tablist" aria-label="장르"><button type="button" data-genre="" class="${sel.genre ? "" : "on"}">전체</button>${GENRES.map(
       ([key, name]) => html`<button type="button" data-genre="${key}" class="${sel.genre === key ? "on" : ""}">${name}</button>`,
     )}</div>` : ""}
-    ${k.length ? html`<div class="itabs" role="tablist" aria-label="악기"><button type="button" data-inst="" class="${sel.inst ? "" : "on"}">전체</button>${k.map(
-      (c) => html`<button type="button" data-inst="${c.id}" class="${sel.inst === c.id ? "on" : ""}">${c.name}</button>`,
-    )}</div>` : ""}`);
+    ${k.length ? html`<label class="isel"><span>${isMusic() ? "악기" : "분야"}</span><select id="instSel" aria-label="${isMusic() ? "악기" : "분야"}">
+      <option value="">전체</option>${
+        isMusic() && !sel.genre
+          ? GENRES.map(([key, name]) => {
+              const list = k.filter((c) => c.genre === key);
+              return list.length ? html`<optgroup label="${name}">${list.map((c) => html`<option value="${c.id}"${sel.inst === c.id ? raw(" selected") : ""}>${c.name}</option>`)}</optgroup>` : "";
+            })
+          : k.map((c) => html`<option value="${c.id}"${sel.inst === c.id ? raw(" selected") : ""}>${c.name}</option>`)
+      }</select></label>` : ""}`);
   }
 
   const activeChips = () => {
@@ -205,6 +211,12 @@ export async function homePage(el, ctx) {
     else if (gr) Object.assign(sel, { genre: gr.dataset.genre, inst: "" });
     else if (i) sel.inst = i.dataset.inst;
     else return;
+    syncUrl();
+    drawAll();
+  });
+  genEl.addEventListener("change", (e) => {
+    if (e.target.id !== "instSel") return;
+    sel.inst = e.target.value;
     syncUrl();
     drawAll();
   });
