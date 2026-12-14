@@ -27,7 +27,11 @@ const skip = (src) => !path.basename(src).startsWith(".");
 const envName = pickHostingEnv();
 const env = hostingEnvs[envName];
 if (env.overrides) {
-  const empty = emptyPaths(env.overrides);
+  const optional = new Set(env.optionalKeys ?? []);
+  const empty = emptyPaths(env.overrides).filter((k) => !optional.has(k));
+  for (const k of emptyPaths(env.overrides).filter((k) => optional.has(k))) {
+    console.warn(`[build-hosting] ${envName}: ${k} 비어 있음 — 이 기능은 꺼진 채로 빌드해요.`);
+  }
   if (empty.length) {
     throw new Error(`${envName} 설정이 비어 있어요(scripts/hosting-env.mjs): ${empty.join(", ")}`);
   }

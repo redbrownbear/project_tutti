@@ -10,8 +10,8 @@ abstract final class AppConfig {
   // DEV(project-masters-dev). 도메인 전환 뒤 웹 주소는 https://dev.lesson-link.co
   static const devApiBaseUrl = 'https://lessonnote-api-280254626815.asia-northeast3.run.app';
   static const devWebOrigin = 'https://project-masters-dev.web.app';
-  // LIVE(project-masters-live). API 주소는 LIVE Cloud Run을 만든 뒤 채운다 — 비어 있으면 LIVE 빌드는 켜지지 않는다
-  static const liveApiBaseUrl = '';
+  // LIVE(project-masters-live, 2026-12-15 생성) Cloud Run 주소
+  static const liveApiBaseUrl = 'https://lessonnote-api-855772049370.asia-northeast3.run.app';
   static const liveWebOrigin = 'https://lesson-link.co';
 
   static const defaultApiBaseUrl = appEnv == 'live' ? liveApiBaseUrl : devApiBaseUrl;

@@ -21,17 +21,20 @@ export const hostingEnvs = {
     requireLogin: false,
     closedHosts: [],
     closedOpenPaths: [],
-    // LIVE 프로젝트를 만든 뒤 Firebase 콘솔(프로젝트 설정 → 웹 앱)과 Cloud Run 주소로 채운다. 비어 있으면 LIVE 빌드를 멈춘다
+    // LIVE 프로젝트(2026-12-15 생성)의 Firebase 웹 앱 설정과 Cloud Run 주소. 비어 있으면 LIVE 빌드를 멈춘다
+    // 비어 있어도 빌드를 멈추지 않는 값
+    optionalKeys: ["webVapidKey"],
     overrides: {
-      apiBaseUrl: "",
+      apiBaseUrl: "https://lessonnote-api-855772049370.asia-northeast3.run.app",
       firebase: {
-        apiKey: "",
-        authDomain: "",
+        apiKey: "AIzaSyCnGIQHhATVDbrN_rtX5Y0sz9UczMeZajA",
+        authDomain: "project-masters-live.firebaseapp.com",
         projectId: "project-masters-live",
-        appId: "",
-        messagingSenderId: "",
+        appId: "1:855772049370:web:0897b7c2eb744c2e669ae3",
+        messagingSenderId: "855772049370",
       },
-      // 웹 푸시 키(웹만 씀)
+      // 웹 푸시 키(웹만 씀). Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서.
+      // 비어 있으면 빌드는 되고 웹 푸시만 꺼진다(optionalKeys)
       webVapidKey: "",
     },
   },
