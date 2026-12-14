@@ -80,7 +80,7 @@ function inviteSection(el) {
         보상은 플랫폼 수수료에서 드려서 선생님이 받는 돈은 줄지 않아요. 내가 직접 추천한 선생님만 해당돼요.</p>
       <p class="note" style="margin-top:6px">${when(r.event)} 이벤트는 모두에게 같은 기간에 진행하고, 사정에 따라 일찍 끝날 수 있어요.</p>
       <label class="lab">내 초대 링크</label>
-      <div style="display:flex;gap:8px"><input class="inp" id="invLink" readonly value="${inviteLink(r.code)}"><button type="button" class="b sm" id="invCopy">복사</button></div>
+      <div style="display:flex;gap:8px"><input class="inp" id="invLink" readonly value="${inviteLink(r.code)}"><button type="button" class="b" id="invCopy">복사</button></div>
       <dl class="kv" style="margin-top:12px"><dt>추천한 선생님</dt><dd>${r.referredTeachers}명${r.referredTeachers ? ` (심사 승인 ${r.approvedTeachers}명)` : ""}</dd>
         <dt>지급 예정 보상</dt><dd>${won(t.pendingKrw + t.payableKrw)}</dd><dt>지급 완료</dt><dd>${won(t.paidKrw)}</dd></dl>
       <p class="note" style="margin-top:6px">결제가 환불되면 그 주문의 보상은 취소돼요. 보상 받는 방법은 곧 알려 드려요.</p>`;

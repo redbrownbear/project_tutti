@@ -628,7 +628,8 @@ i.rq, i.op { border-radius: 5px; }
 .gline .isel { margin: 0; }
 .gline .gtabs + .isel { margin-left: 4px; padding-left: 12px; border-left: 1px solid var(--line); }
 .isel select { height: var(--ctl); font-family: var(--sans); font-size: 13.5px; font-weight: 600; min-width: 150px; padding: 0 36px 0 16px; background-position: calc(100% - 20px) 15px, calc(100% - 14px) 15px; }
-.b.sm { height: var(--ctl); padding: 0 16px; border-radius: 999px; font-size: 13.5px; }
+.b.sm { height: var(--ctl); padding: 0 16px; border-radius: var(--r); font-size: 13.5px; }
+.w4bar .b.sm, .gline .b.sm { border-radius: 999px; }
 .w4bar .row { align-items: center; flex-wrap: nowrap; }
 .w4bar .row > b { white-space: nowrap; }
 .w4bar select.inp { height: var(--ctl); width: auto; min-width: 120px; border-radius: 999px; padding: 0 34px 0 16px; font-size: 13.5px; font-weight: 600; appearance: none; cursor: pointer;
@@ -693,3 +694,12 @@ i.rq, i.op { border-radius: 5px; }
 .tgrid4 .pn { margin: 0; padding: 16px 18px; }
 @media (max-width: 640px) { .tgrid4 { grid-template-columns: 1fr; } }
 
+/* ───── 입력 · 버튼 높이 맞춤(2026-12-14): 기본 44px, 작은 버튼 38px, 입력칸 옆 버튼은 입력칸 높이 ───── */
+input.inp, select.inp { height: 44px; }
+.inp + .b, .inp + .b.sm, .b.sm + .inp { height: 44px; flex: none; }
+.tabs { margin-bottom: 18px; }
+@media (min-width: 1001px) {
+  .cols.af:has(> div:first-child > .tabs:first-child) > aside { margin-top: 69px; }
+}
+.drange { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.drange span { font-size: 13px; color: var(--sub); }

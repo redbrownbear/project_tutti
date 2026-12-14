@@ -148,7 +148,7 @@ async function renderAvailability(box) {
           const s = key(w, h);
           return html`<button type="button" data-w="${w}" data-h="${h}" class="${s ? (s.cycle === "weekly" ? "w" : "b2") : ""}" aria-label="${WD[w]} ${h}시">${s ? (s.cycle === "weekly" ? "매주" : "격주") : ""}</button>`;
         })}`)}</div>
-      <label class="lab">레슨 기간(선택)</label><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input class="inp" style="flex:1 1 140px;min-width:0" type="date" data-from value="${av.lessonFrom ?? ""}"> ~ <input class="inp" style="flex:1 1 140px;min-width:0" type="date" data-until value="${av.lessonUntil ?? ""}"></div>
+      <label class="lab">레슨 기간(선택)</label><div class="drange"><input class="inp" type="date" data-from value="${av.lessonFrom ?? ""}"><span>부터</span><input class="inp" type="date" data-until value="${av.lessonUntil ?? ""}"><span>까지</span></div>
       <label class="lab">쉬는 날</label><div style="display:flex;gap:8px"><input class="inp" style="flex:1;min-width:0" type="date" data-off><button type="button" class="b sm" data-addoff>더하기</button></div>
       <p class="chips" style="margin-top:8px">${av.offDays.map((d) => html`<button type="button" class="chip" data-deloff="${d}">${d} ✕</button>`)}</p>
       <p class="note">격주 칸은 ${dateText(av.biweeklyAnchor)}이 있는 주부터 2주마다 열려요.</p>
