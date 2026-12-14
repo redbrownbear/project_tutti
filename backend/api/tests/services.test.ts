@@ -28,7 +28,7 @@ async function json<T = Record<string, unknown>>(res: Response): Promise<T> {
 
 /** 관리자 API로 승인까지 마친 전문가. */
 async function approvedExpert(uid: string, slugs: string[]): Promise<string> {
-  const res = await call('POST', '/experts/profile', uid, { headline: '소개', categoryIds: slugs.map((s) => cat[s]) });
+  const res = await call('POST', '/experts/profile', uid, { displayName: uid, headline: '소개', categoryIds: slugs.map((s) => cat[s]), lessonGoals: ['hobby'], lessonModes: ['comment'] });
   const id = (await json<{ profile: { id: string } }>(res)).profile.id;
   await call('POST', '/experts/profile/submit', uid);
   expect((await call('POST', `/admin/experts/${id}/approve`, 'svc-admin', {})).status).toBe(200);

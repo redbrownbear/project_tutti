@@ -49,7 +49,7 @@ beforeAll(async () => {
   const adminId = (await json<{ id: string }>(await call('GET', '/auth/me', 'ord-admin'))).id;
   await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
   const profile = await json<{ profile: { id: string } }>(
-    await call('POST', '/experts/profile', 'ord-expert', { displayName: '김코치', headline: '소개', categoryIds: [vocal] }),
+    await call('POST', '/experts/profile', 'ord-expert', { displayName: '김코치', headline: '소개', categoryIds: [vocal], lessonGoals: ['hobby'], lessonModes: ['comment'] }),
   );
   expertId = profile.profile.id;
   await call('POST', '/experts/profile/submit', 'ord-expert');

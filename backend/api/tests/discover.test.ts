@@ -26,7 +26,7 @@ async function json<T = Record<string, any>>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 async function approvedExpert(uid: string, slugs: string[], extra: Record<string, unknown> = {}) {
-  const res = await call('POST', '/experts/profile', uid, { displayName: uid, headline: `${uid} 소개`, categoryIds: slugs.map((s) => cat[s]) });
+  const res = await call('POST', '/experts/profile', uid, { displayName: uid, headline: `${uid} 소개`, categoryIds: slugs.map((s) => cat[s]), lessonModes: ['comment'] });
   const { profile } = await json<{ profile: { id: string } }>(res);
   if (Object.keys(extra).length) {
     const r = await call('PATCH', '/experts/profile', uid, extra);
@@ -286,7 +286,7 @@ describe('관리자: 분야 장르 · 선생님 프로필 항목', () => {
     expect((await call('PATCH', `/admin/categories/${id}`, 'd-admin', { genre: 'rock' })).status).toBe(400);
     await call('PATCH', `/admin/categories/${id}`, 'd-admin', { genre: 'gugak' });
 
-    await call('POST', '/experts/profile', 'd-teacher', { headline: '해금', categoryIds: [id], lessonGoals: ['hobby'], teachAges: ['adult'] });
+    await call('POST', '/experts/profile', 'd-teacher', { displayName: 'd-teacher', headline: '해금', categoryIds: [id], lessonGoals: ['hobby'], teachAges: ['adult'], lessonModes: ['comment'] });
     await call('POST', '/experts/profile/submit', 'd-teacher');
     const { experts } = await json(await call('GET', '/admin/experts?status=pending', 'd-admin'));
     const me = experts.find((e: any) => e.headline === '해금');

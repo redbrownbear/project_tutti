@@ -66,7 +66,7 @@ export async function makeWorld(opts: { limits?: boolean; payments?: PaymentDeps
   const adminId = await userId('w-admin');
   await db.query(`insert into user_roles (user_id, role) values ($1, 'admin')`, [adminId]);
   const profile = await json<{ profile: { id: string } }>(
-    await call('POST', '/experts/profile', 'w-expert', { displayName: '김코치', headline: '보컬 · 웹툰 코치', categoryIds: [vocal, comic] }),
+    await call('POST', '/experts/profile', 'w-expert', { displayName: '김코치', headline: '보컬 · 웹툰 코치', categoryIds: [vocal, comic], lessonGoals: ['major', 'hobby'], lessonModes: ['comment'] }),
   );
   const expertId = profile.profile.id;
   await call('POST', '/experts/profile/submit', 'w-expert');

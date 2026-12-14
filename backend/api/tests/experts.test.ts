@@ -139,15 +139,21 @@ describe('my expert profile', () => {
   });
 
   describe('submit for review', () => {
-    it('needs a headline and at least one category', async () => {
+    it('needs name, category, lesson target and lesson mode (headline optional · app v14 7 steps)', async () => {
       await call('POST', '/experts/profile', 'e-empty', {});
       const res = await call('POST', '/experts/profile/submit', 'e-empty');
       expect(res.status).toBe(400);
-      expect(await json(res)).toMatchObject({ error: { code: 'expert.incomplete' } });
+      expect(await json(res)).toMatchObject({ error: { code: 'expert.incomplete', message: expect.stringContaining('레슨 방식') } });
+      await call('PATCH', '/experts/profile', 'e-empty', { displayName: '빈칸', categoryIds: [cat['acting-camera']], lessonGoals: ['hobby'] });
+      const r2 = await call('POST', '/experts/profile/submit', 'e-empty');
+      expect(r2.status).toBe(400);
+      expect((await json(r2)).error.message).toBe('레슨 방식 항목을 먼저 채워 주세요.');
+      await call('PATCH', '/experts/profile', 'e-empty', { lessonModes: ['online'] });
+      expect((await call('POST', '/experts/profile/submit', 'e-empty')).status).toBe(200);
     });
 
     it('moves draft to pending, then blocks edits and resubmits', async () => {
-      await call('POST', '/experts/profile', 'e-sub', { headline: '소개', categoryIds: [cat['acting-camera']] });
+      await call('POST', '/experts/profile', 'e-sub', { displayName: '제출', headline: '소개', categoryIds: [cat['acting-camera']], lessonGoals: ['hobby'], lessonModes: ['comment'] });
       const res = await call('POST', '/experts/profile/submit', 'e-sub');
       expect(res.status).toBe(200);
       expect((await json<{ profile: { status: string } }>(res)).profile.status).toBe('pending');
@@ -159,7 +165,7 @@ describe('my expert profile', () => {
     });
 
     it('a rejected profile can be fixed and resubmitted', async () => {
-      await call('POST', '/experts/profile', 'e-rej', { headline: '소개', categoryIds: [cat['acting-stage']] });
+      await call('POST', '/experts/profile', 'e-rej', { displayName: '반려', headline: '소개', categoryIds: [cat['acting-stage']], lessonGoals: ['hobby'], lessonModes: ['comment'] });
       await db.query(
         `update expert_profiles p set status = 'rejected', review_note = '경력 증빙 필요'
            from users u where u.id = p.user_id and u.firebase_uid = 'e-rej'`,
@@ -191,8 +197,11 @@ describe('public experts', () => {
     golfB = await approvedExpert('p-golf-b', ['sports-golf', 'broadcast-mc'], '골프B');
     yoga = await approvedExpert('p-yoga', ['sports-taekwondo'], '요가');
     const pending = await call('POST', '/experts/profile', 'p-pending', {
+      displayName: '대기',
       headline: '대기',
       categoryIds: [cat['sports-golf']],
+      lessonGoals: ['hobby'],
+      lessonModes: ['comment'],
     });
     pendingId = (await json<{ profile: { id: string } }>(pending)).profile.id;
     await call('POST', '/experts/profile/submit', 'p-pending');

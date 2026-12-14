@@ -92,7 +92,7 @@ describe('추천 보상', () => {
     await expect(w.db.query(`update expert_profiles set referred_by = null where user_id = (select id from users where firebase_uid = $1)`, [T])).rejects.toThrow();
     expect((await myReferral(FRIEND)).referredTeachers).toBe(1);
     // 관리자 심사 목록에 추천한 분
-    await w.call('PATCH', '/experts/profile', T, { headline: '소개', categoryIds: [(await w.db.query<any>(`select id from categories where slug = 'music-voice'`)).rows[0].id] });
+    await w.call('PATCH', '/experts/profile', T, { headline: '소개', lessonGoals: ['hobby'], lessonModes: ['comment'], categoryIds: [(await w.db.query<any>(`select id from categories where slug = 'music-voice'`)).rows[0].id] });
     await w.call('POST', '/experts/profile/submit', T);
     const { experts } = await w.json(await w.call('GET', '/admin/experts?status=pending', ADMIN));
     expect(experts.find((x: any) => x.displayName === '새 선생님').referrer).toMatchObject({ id: await w.userId(FRIEND) });
@@ -102,11 +102,11 @@ describe('추천 보상', () => {
     const code = (await myReferral(FRIEND)).code;
     const T = 'rf-later';
     const vocal = (await w.db.query<any>(`select id from categories where slug = 'music-voice'`)).rows[0].id;
-    await w.call('POST', '/experts/profile', T, { displayName: '나중', headline: '소개', categoryIds: [vocal] });
+    await w.call('POST', '/experts/profile', T, { displayName: '나중', headline: '소개', categoryIds: [vocal], lessonGoals: ['hobby'], lessonModes: ['comment'] });
     expect((await w.call('PATCH', '/experts/profile', T, { referralCode: code })).status).toBe(200);
 
     const R = 'rf-rejected';
-    const { profile } = await w.json(await w.call('POST', '/experts/profile', R, { displayName: '반려', headline: '소개', categoryIds: [vocal] }));
+    const { profile } = await w.json(await w.call('POST', '/experts/profile', R, { displayName: '반려', headline: '소개', categoryIds: [vocal], lessonGoals: ['hobby'], lessonModes: ['comment'] }));
     await w.call('POST', '/experts/profile/submit', R);
     await w.call('POST', `/admin/experts/${profile.id}/reject`, ADMIN, { reason: '서류 부족' });
     const late = await w.call('PATCH', '/experts/profile', R, { referralCode: code });
@@ -161,7 +161,7 @@ describe('추천 보상', () => {
     // FRIEND → 중간 선생님(MID) → w-expert
     const MID = 'rf-mid';
     const vocal = (await w.db.query<any>(`select id from categories where slug = 'music-voice'`)).rows[0].id;
-    await w.call('POST', '/experts/profile', MID, { displayName: '중간', headline: '소개', categoryIds: [vocal], referralCode: (await myReferral(FRIEND)).code });
+    await w.call('POST', '/experts/profile', MID, { displayName: '중간', headline: '소개', categoryIds: [vocal], lessonGoals: ['hobby'], lessonModes: ['comment'], referralCode: (await myReferral(FRIEND)).code });
     await referExpert(MID);
     await setEvent(-24, 24);
     await delivered();

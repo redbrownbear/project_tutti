@@ -28,7 +28,7 @@ async function json<T = Record<string, unknown>>(res: Response): Promise<T> {
 
 /** 검토 요청까지 마친 전문가 지원자의 id. */
 async function pendingExpert(uid: string): Promise<string> {
-  const res = await call('POST', '/experts/profile', uid, { headline: `${uid} 소개`, categoryIds: [vocalId] });
+  const res = await call('POST', '/experts/profile', uid, { displayName: uid, headline: `${uid} 소개`, categoryIds: [vocalId], lessonGoals: ['hobby'], lessonModes: ['comment'] });
   const id = (await json<{ profile: { id: string } }>(res)).profile.id;
   expect((await call('POST', '/experts/profile/submit', uid)).status).toBe(200);
   return id;

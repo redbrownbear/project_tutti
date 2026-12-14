@@ -12,7 +12,7 @@ describe('선생님 사전 등록', () => {
   });
 
   const apply = async (uid: string) => {
-    const { profile } = await w.json(await w.call('POST', '/experts/profile', uid, { displayName: uid, headline: '소개', categoryIds: [vocal] }));
+    const { profile } = await w.json(await w.call('POST', '/experts/profile', uid, { displayName: uid, headline: '소개', categoryIds: [vocal], lessonGoals: ['hobby'], lessonModes: ['comment'] }));
     expect((await w.call('POST', '/experts/profile/submit', uid)).status).toBe(200);
     return profile.id as string;
   };

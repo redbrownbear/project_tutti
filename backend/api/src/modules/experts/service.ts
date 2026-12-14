@@ -314,10 +314,11 @@ export async function updateProfile(db: Db, userId: string, input: ProfileInput)
 export async function submitProfile(db: Db, userId: string): Promise<MyExpertProfile> {
   await db.transaction(async (tx) => {
     const cur = (
-      await tx.query<{ status: ExpertStatus; headline: string | null; n: number }>(
-        `select p.status, p.headline,
+      await tx.query<{ status: ExpertStatus; name: string | null; goals: number; modes: number; n: number }>(
+        `select p.status, u.display_name as name,
+                cardinality(p.lesson_goals) as goals, cardinality(p.lesson_modes) as modes,
                 (select count(*)::int from expert_categories ec where ec.expert_id = p.user_id) as n
-           from expert_profiles p where p.user_id = $1 for update`,
+           from expert_profiles p join users u on u.id = p.user_id where p.user_id = $1 for update of p`,
         [userId],
       )
     ).rows[0];
@@ -325,9 +326,14 @@ export async function submitProfile(db: Db, userId: string): Promise<MyExpertPro
     if (cur.status !== 'draft' && cur.status !== 'rejected') {
       throw new ApiError(409, 'expert.not_submittable', '지금은 검토를 요청할 수 없어요.');
     }
-    if (!cur.headline?.trim() || cur.n === 0) {
-      throw new ApiError(400, 'expert.incomplete', '한 줄 소개와 전문 분야를 먼저 적어 주세요.');
-    }
+    // 앱 v14 가입 7단계 필수: 이름 · 가르치는 분야 · 레슨 대상 · 레슨 방식(한 줄 소개는 선택, 가격 · 시간은 승인 뒤)
+    const missing = [
+      !cur.name?.trim() && '이름',
+      cur.n === 0 && '가르치는 분야',
+      cur.goals === 0 && '레슨 대상',
+      cur.modes === 0 && '레슨 방식',
+    ].filter(Boolean);
+    if (missing.length) throw new ApiError(400, 'expert.incomplete', `${missing.join(' · ')} 항목을 먼저 채워 주세요.`);
     // 출시 전(사전 등록 받는 중)에 낸 신청이면 사전 등록 선생님으로 표시한다. 한 번 표시되면 그대로
     const open = await preregistrationOpen(tx);
     await tx.query(
