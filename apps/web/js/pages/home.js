@@ -78,8 +78,8 @@ export async function homePage(el, ctx) {
     ${isMusic() ? html`<div class="gtabs" role="tablist" aria-label="장르"><button type="button" data-genre="" class="${sel.genre ? "" : "on"}">전체</button>${GENRES.map(
       ([key, name]) => html`<button type="button" data-genre="${key}" class="${sel.genre === key ? "on" : ""}">${name}</button>`,
     )}</div>` : ""}
-    ${k.length ? html`<label class="isel"><span>${isMusic() ? "악기" : "분야"}</span><select id="instSel" aria-label="${isMusic() ? "악기" : "분야"}">
-      <option value="">전체</option>${
+    ${k.length ? html`<label class="isel"><select id="instSel" aria-label="${isMusic() ? "악기" : "분야"}">
+      <option value="">${isMusic() ? "악기" : "분야"}</option>${
         isMusic() && !sel.genre
           ? GENRES.map(([key, name]) => {
               const list = k.filter((c) => c.genre === key);
