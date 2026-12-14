@@ -91,6 +91,10 @@ rem 소스 배포 빌드 계정(새 프로젝트는 Compute 기본 계정으로 
 for /f %%n in ('gcloud.cmd projects describe %PROJECT% --format^=value^(projectNumber^)') do set PNUM=%%n
 call gcloud.cmd projects add-iam-policy-binding %PROJECT% --member=serviceAccount:%PNUM%-compute@developer.gserviceaccount.com --role=roles/run.builder --condition=None --quiet >nul || echo   권한 실패: run.builder
 
+rem 소스 배포 이미지 저장소(배포 계정 github-deploy는 저장소를 새로 만들 권한이 없어 여기서 미리 만든다)
+call gcloud.cmd artifacts repositories describe cloud-run-source-deploy --location %REGION% --project %PROJECT% >nul 2>&1
+if errorlevel 1 call gcloud.cmd artifacts repositories create cloud-run-source-deploy --repository-format=docker --location %REGION% --project %PROJECT% --quiet || goto :fail
+
 echo [9/10] Cloud Run 서비스 자리 만들기(설정만, 코드는 live 브랜치 병합 때 올라감)
 call gcloud.cmd run services describe lessonnote-api --region %REGION% --project %PROJECT% >nul 2>&1
 if errorlevel 1 (
