@@ -65,4 +65,25 @@ describe('개발 환경 접속 제한(devAccess)', () => {
     expect((await me(app, 'password|q2|pg-review@lesson-link.co|0')).status).toBe(403);
     expect((await me(app, 'password|q3|other@lesson-link.co|0')).status).toBe(403);
   });
+
+  it('개발 환경 관리자 테스트 계정은 비밀번호 로그인으로 관리자 API를 쓸 수 있고, 처음 들어올 때 역할을 받는다', async () => {
+    const app = createApp({
+      verifyIdToken: verify,
+      db,
+      adminAccess: { emailDomains: ['marketmile.net'] },
+      devAccess: { emailDomains: ['marketmile.net'], accounts: [], adminAccounts: ['admin001@lesson-link.co'] },
+    });
+    const admin = (t: string) => app.request('/admin/me', { headers: { Authorization: `Bearer ${t}` } });
+    expect((await admin('password|ad1|admin001@lesson-link.co|0')).status).toBe(200);
+    expect((await admin('password|ad1|admin001@lesson-link.co|0')).status).toBe(200);
+    // 목록 밖 비밀번호 계정 · 같은 이메일이라도 다른 로그인 방법은 안 된다
+    expect((await admin('password|ad2|admin002@lesson-link.co|0')).status).toBe(403);
+    expect((await admin('custom|ad3|admin001@lesson-link.co|0')).status).toBe(403);
+  });
+
+  it('devAccess가 없으면(LIVE) 같은 계정도 관리자가 될 수 없다', async () => {
+    const app = createApp({ verifyIdToken: verify, db, adminAccess: { emailDomains: ['marketmile.net'] }, testLoginEmails: ['admin001@lesson-link.co'] });
+    const res = await app.request('/admin/me', { headers: { Authorization: 'Bearer password|ad1|admin001@lesson-link.co|0' } });
+    expect(res.status).toBe(403);
+  });
 });

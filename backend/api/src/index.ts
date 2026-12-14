@@ -84,6 +84,7 @@ const app = createApp({
       ? {
           emailDomains: list(env('DEV_ACCESS_DOMAINS') ?? 'marketmile.net'),
           accounts: list(env('DEV_ACCESS_ACCOUNTS') ?? ''),
+          adminAccounts: list(env('DEV_ADMIN_ACCOUNTS') ?? ''),
         }
       : undefined,
   storage: bucket ? createGcsStorage(projectId, bucket) : undefined,

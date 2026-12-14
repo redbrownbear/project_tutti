@@ -47,7 +47,7 @@ export function requireUser(deps: AppDeps, opts: { adminRoute?: boolean } = {}):
 
 function devAccessAllowed(access: NonNullable<AppDeps['devAccess']>, t: VerifiedToken): boolean {
   const email = t.email?.toLowerCase() ?? '';
-  const accounts = access.accounts.map((a) => a.toLowerCase());
+  const accounts = [...access.accounts, ...(access.adminAccounts ?? [])].map((a) => a.toLowerCase());
   if (accounts.includes(t.uid.toLowerCase())) return true;
   if (email && accounts.includes(email)) return true;
   // 도메인으로 허용하는 건 이메일 소유가 확인된 Google 로그인만(아무 이메일로 가입해 들어오지 못하게)
@@ -67,7 +67,14 @@ export function requireAdmin(deps: AppDeps): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const user = c.get('user');
     const access = deps.adminAccess;
-    if (access) {
+    // 개발 환경 전용 관리자 테스트 계정(이메일 · 비밀번호). LIVE에는 devAccess가 없어 이 길이 없다
+    const devAdmin = devAdminEmail(deps, c.get('token'));
+    if (devAdmin) {
+      if (!user.roles.includes('admin')) {
+        await grantBootstrapAdmin(deps.db, user.id, devAdmin);
+        user.roles = [...user.roles, 'admin'];
+      }
+    } else if (access) {
       const token = c.get('token');
       const email = token.email?.toLowerCase() ?? '';
       const domainOk = access.emailDomains.some((d) => email.endsWith(`@${d.toLowerCase()}`));
@@ -88,6 +95,13 @@ export function requireAdmin(deps: AppDeps): MiddlewareHandler<AppEnv> {
     }
     await next();
   };
+}
+
+function devAdminEmail(deps: AppDeps, t: VerifiedToken): string | null {
+  const list = deps.devAccess?.adminAccounts ?? [];
+  const email = t.email?.toLowerCase() ?? '';
+  if (!list.length || t.signInProvider !== 'password' || !email) return null;
+  return list.some((a) => a.toLowerCase() === email) ? email : null;
 }
 
 async function acceptAdminInvite(db: SqlExecutor, userId: string, email: string): Promise<boolean> {

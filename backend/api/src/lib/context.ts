@@ -55,9 +55,10 @@ export type AppDeps = {
   /**
    * 개발 환경(DEV) 접속 제한. 있으면 로그인이 필요한 API는 허용한 사람만 쓸 수 있다(나머지는 403 auth.dev_only).
    * emailDomains: 이메일이 확인된 Google 계정 도메인(예: marketmile.net). accounts: 이메일 또는 Firebase uid(kakao:123 등).
+   * adminAccounts: 개발 환경에서만 이메일 · 비밀번호로 관리자에 들어올 수 있는 테스트 계정(처음 들어올 때 관리자 역할을 받는다).
    * LIVE에는 넣지 않는다.
    */
-  devAccess?: { emailDomains: string[]; accounts: string[] } | undefined;
+  devAccess?: { emailDomains: string[]; accounts: string[]; adminAccounts?: string[] | undefined } | undefined;
 };
 
 export type AppEnv = {
