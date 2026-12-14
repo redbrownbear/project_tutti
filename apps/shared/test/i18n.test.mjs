@@ -50,7 +50,7 @@ describe("i18n", () => {
       ...(await files(path.join(root, "apps/shared/js"), ".js")),
     ].filter((f) => !f.includes(`${path.sep}i18n${path.sep}`));
     for (const f of scan) {
-      for (const m of (await readFile(f, "utf8")).matchAll(/\bt\(\s*"([a-z0-9_]+(?:\.[a-z0-9_]+)+)"/g)) if (!known.has(m[1])) missing.push(`${path.relative(root, f)}: ${m[1]}`);
+      for (const m of (await readFile(f, "utf8")).matchAll(/\b(?:t|tr)\(\s*"([a-z0-9_]+(?:\.[a-z0-9_]+)+)"/g)) if (!known.has(m[1])) missing.push(`${path.relative(root, f)}: ${m[1]}`);
     }
     for (const f of await files(path.join(root, "apps/mobile/lib"), ".dart")) {
       for (const m of (await readFile(f, "utf8")).matchAll(/\btr\(\s*'([a-z0-9_]+(?:\.[a-z0-9_]+)+)'/g)) if (!known.has(m[1])) missing.push(`${path.relative(root, f)}: ${m[1]}`);

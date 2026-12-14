@@ -11,6 +11,8 @@ import { go } from "../router.js";
 import { bookingDialog } from "../lesson-ui.js";
 import { startPayment } from "../pay-flow.js";
 import { ensureAge } from "../login-flow.js";
+// 이 파일은 선생님 정보를 t라는 이름으로 쓰고 있어 문구 함수는 tr로 들여온다
+import { t as tr } from "../shared/i18n.js";
 
 export async function teacherPage(el, { params }) {
   const data = await view(
@@ -21,40 +23,40 @@ export async function teacherPage(el, { params }) {
     },
     ({ expert: t, services: all }) => {
       const services = all.filter((s) => s.kind !== "lesson");
-      const name = t.displayName || "이름 없음";
+      const name = t.displayName || tr("home.no_name");
       const st = t.stats ?? {};
       return html`<section class="tph"><span class="gl" aria-hidden="true">${name[0]}</span><div class="wrap">
-      <a class="back" href="/">선생님 찾기</a>
+      <a class="back" href="/">${tr("nav.find_teacher")}</a>
       <div class="tp">${(t.categories ?? []).map((c) => c.name).join(" · ")}</div>
-      <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">학력 · 경력 인증</span>` : ""}</h1><p class="ttl">${[t.careerLine, t.headline].filter(Boolean).join(" · ")}</p>
-      ${headChips(t)}<p class="note" style="margin-top:6px">서류로 확인한 정보만 보여 드려요.${t.anonymous ? " 이 선생님은 소속 사정으로 이름 · 사진을 가렸어요." : ""}</p>
-      <div class="kpi" style="margin-top:18px"><div>누적 코멘트<b>${st.commentCount ?? 0}</b></div><div>평점<b>${st.reviewCount ? `★ ${st.averageStars}` : "—"}</b></div><div>평균 회신<b>${replyText(st.replyAvgHours)}</b></div></div></div></section>
+      <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">${tr("teacher.verified")}</span>` : ""}</h1><p class="ttl">${[t.careerLine, t.headline].filter(Boolean).join(" · ")}</p>
+      ${headChips(t)}<p class="note" style="margin-top:6px">${tr("teacher.verified_only")}${t.anonymous ? ` ${tr("teacher.anonymous_note")}` : ""}</p>
+      <div class="kpi" style="margin-top:18px"><div>${tr("teacher.total_comments")}<b>${st.commentCount ?? 0}</b></div><div>${tr("teacher.rating")}<b>${st.reviewCount ? `★ ${st.averageStars}` : "—"}</b></div><div>${tr("teacher.avg_reply")}<b>${replyText(st.replyAvgHours)}</b></div></div></div></section>
       <div class="wrap"><div class="cols af" style="padding-top:34px"><div>
-        <div class="pn"><h3>서비스 안내</h3><div id="guide"></div>
-          <div class="alert" style="margin-top:12px"><b>취소 · 환불</b><p style="margin-top:4px">레슨은 선생님 확정 전에는 언제든, 확정 뒤에는 레슨 ${typeof t.policies?.lesson_free_cancel_hours === "number" ? `${t.policies.lesson_free_cancel_hours / 24}일` : "3일"} 전까지 전액 환불돼요. 코멘트는 선생님이 작성을 시작하기 전까지 전액 환불돼요.</p></div></div>
+        <div class="pn"><h3>${tr("teacher.service_guide")}</h3><div id="guide"></div>
+          <div class="alert" style="margin-top:12px"><b>${tr("teacher.cancel_refund")}</b><p style="margin-top:4px">${tr("teacher.refund_rule", { period: hoursText(typeof t.policies?.lesson_free_cancel_hours === "number" ? t.policies.lesson_free_cancel_hours : 72) })}</p></div></div>
         ${hobbyCard(t)}
-        <div class="pn"><h3>선생님 한마디</h3>${t.bio ? html`<p class="quote" style="white-space:pre-line">${t.bio}</p>` : html`<p class="sub">아직 소개 글이 없어요.</p>`}</div>
+        <div class="pn"><h3>${tr("teacher.message")}</h3>${t.bio ? html`<p class="quote" style="white-space:pre-line">${t.bio}</p>` : html`<p class="sub">${tr("teacher.no_bio")}</p>`}</div>
         ${careerPanel(t)}
-        ${t.teachingStyle ? html`<div class="pn"><h3>가르치는 방식</h3><p style="white-space:pre-line">${t.teachingStyle}</p></div>` : ""}
-        ${t.teachAges?.length ? html`<div class="pn"><h3>수업하는 나이</h3>${agesView(t.teachAges)}</div>` : ""}
+        ${t.teachingStyle ? html`<div class="pn"><h3>${tr("teacher.teaching_style")}</h3><p style="white-space:pre-line">${t.teachingStyle}</p></div>` : ""}
+        ${t.teachAges?.length ? html`<div class="pn"><h3>${tr("teacher.teach_ages")}</h3>${agesView(t.teachAges)}</div>` : ""}
         ${t.curriculum ? curriculumView(t.curriculum) : ""}
-        <div class="pn"><h3>연주 · 수업 영상</h3><div id="media"></div></div>
-        <div class="pn"><h3>경력 · 재직 학교</h3><div id="creds"></div></div>
-        <div class="pn"><h3>악보 판매 <small class="note">곡 단위로 골라서 사요 · 결제하면 바로 보기</small></h3><div id="notes"></div></div>
-        <div class="pn"><h3>리뷰</h3><div id="reviews"></div></div>
+        <div class="pn"><h3>${tr("teacher.media")}</h3><div id="media"></div></div>
+        <div class="pn"><h3>${tr("teacher.creds")}</h3><div id="creds"></div></div>
+        <div class="pn"><h3>${tr("teacher.sheet_sales")} <small class="note">${tr("teacher.sheet_sales_hint")}</small></h3><div id="notes"></div></div>
+        <div class="pn"><h3>${tr("teacher.reviews")}</h3><div id="reviews"></div></div>
       </div><aside class="stick">
         ${services.length
           ? services.map(
               (s) => html`<div class="prod"><div class="pt"><span>${s.title}</span><b>${won(s.priceKrw)}</b></div>
-              ${s.perMinuteKrw && typeof t.policies?.crit_included_minutes === "number" ? html`<p class="note">${t.policies.crit_included_minutes}분까지 · 넘으면 1분당 ${won(s.perMinuteKrw)}</p>` : ""}
-              <p>${s.description ?? ""}${s.description ? html`<br>` : ""}<small class="note">${s.category?.name ?? ""} · 올리는 자료: ${MEDIA_TYPE[s.mediaType] ?? s.mediaType}</small></p>
-              <a class="b dk w" data-crit href="/request/${s.id}?t=${t.id}">코멘트 받기</a>
-              ${t.hobby?.priceByService?.[s.id] ? html`<a class="b w" data-crit style="margin-top:6px" href="/request/${s.id}?t=${t.id}&a=hobby">취미 코멘트 ${won(t.hobby.priceByService[s.id])}</a>` : ""}</div>`,
+              ${s.perMinuteKrw && typeof t.policies?.crit_included_minutes === "number" ? html`<p class="note">${tr("teacher.per_minute", { min: t.policies.crit_included_minutes, price: won(s.perMinuteKrw) })}</p>` : ""}
+              <p>${s.description ?? ""}${s.description ? html`<br>` : ""}<small class="note">${s.category?.name ?? ""} · ${tr("teacher.upload_kind", { kind: MEDIA_TYPE[s.mediaType] ?? s.mediaType })}</small></p>
+              <a class="b dk w" data-crit href="/request/${s.id}?t=${t.id}">${tr("teacher.get_feedback")}</a>
+              ${t.hobby?.priceByService?.[s.id] ? html`<a class="b w" data-crit style="margin-top:6px" href="/request/${s.id}?t=${t.id}&a=hobby">${tr("teacher.hobby_crit", { price: won(t.hobby.priceByService[s.id]) })}</a>` : ""}</div>`,
             )
-          : state.empty("지금 판매 중인 상품이 없어요")}
-        <div class="prod"><div class="pt"><span>1:1 레슨</span></div><div id="lesson"></div></div>
-        <button type="button" class="b w" id="fav">찜하기</button>
-        <p style="text-align:right;margin-top:10px"><button type="button" class="lnk" id="rep" style="background:none;border:0;font-size:13px;color:var(--mute)">신고하기</button></p>
+          : state.empty(tr("teacher.no_products"))}
+        <div class="prod"><div class="pt"><span>${tr("teacher.lesson_1on1")}</span></div><div id="lesson"></div></div>
+        <button type="button" class="b w" id="fav">${tr("teacher.fav")}</button>
+        <p style="text-align:right;margin-top:10px"><button type="button" class="lnk" id="rep" style="background:none;border:0;font-size:13px;color:var(--mute)">${tr("teacher.report")}</button></p>
       </aside></div></div>`;
     },
   );
@@ -63,7 +65,7 @@ export async function teacherPage(el, { params }) {
   await whenReady();
   if (session.expert?.id && session.expert.id === params.id) {
     el.classList.add("own-profile");
-    el.querySelector("aside")?.insertAdjacentHTML("afterbegin", String(html`<p class="note" style="margin-bottom:12px">내 프로필이에요. 수강생에게는 신청 · 찜 · 신고 버튼이 함께 보여요.</p>`));
+    el.querySelector("aside")?.insertAdjacentHTML("afterbegin", String(html`<p class="note" style="margin-bottom:12px">${tr("teacher.own_profile")}</p>`));
   }
   // 서버에 아직 없는 부분은 같은 '준비 중' 모양으로 보여 준다
   view(el.querySelector("#creds"), () => api.expertCredentials(params.id), (c) => {
@@ -72,23 +74,23 @@ export async function teacherPage(el, { params }) {
   });
   view(el.querySelector("#reviews"), () => api.expertReviews(params.id), ({ reviews, summary }) =>
     reviews.length
-      ? html`<p style="margin-bottom:14px"><b style="font-size:22px">★ ${summary.averageStars ?? "-"}</b> <span class="sub">리뷰 ${summary.reviewCount}개 · 누적 코멘트 ${summary.completedCount}건</span></p>
+      ? html`<p style="margin-bottom:14px"><b style="font-size:22px">★ ${summary.averageStars ?? "-"}</b> <span class="sub">${tr("teacher.review_summary", { n: summary.reviewCount, done: summary.completedCount })}</span></p>
         <div class="tl">${reviews.map(
-          (r) => html`<div><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} <small style="display:inline">${r.author ?? "탈퇴한 회원"} · ${r.serviceTitle} · ${dateText(r.createdAt)}</small></b>
+          (r) => html`<div><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} <small style="display:inline">${r.author ?? tr("teacher.deleted_member")} · ${r.serviceTitle} · ${dateText(r.createdAt)}</small></b>
             ${r.tags.length ? html`<p class="chips" style="margin:6px 0">${r.tags.map((t) => html`<span class="chip">${t}</span>`)}</p>` : ""}
             ${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}</div>`,
         )}</div>`
-      : state.empty("아직 리뷰가 없어요", summary.completedCount ? `누적 코멘트 ${summary.completedCount}건` : ""),
+      : state.empty(tr("teacher.no_reviews"), summary.completedCount ? tr("teacher.done_count", { n: summary.completedCount }) : ""),
   );
   const lessonSvcs = data.services.filter((s) => s.kind === "lesson");
   const lessonEl = el.querySelector("#lesson");
   lessonEl.innerHTML = String(
     lessonSvcs.length
       ? html`${lessonSvcs.map(
-          (s) => html`<p><b>${s.title}</b><br><small class="note">${s.lessonOptions.durationMin}분${s.lessonOptions.offline ? ` · 대면 ${won(s.lessonOptions.offline.priceKrw)}(${s.lessonOptions.offline.location})` : ""}${s.lessonOptions.online ? ` · 온라인 ${won(s.lessonOptions.online.priceKrw)}` : ""}${s.lessonOptions.weekdays?.length ? ` · ${s.lessonOptions.weekdays.map((d) => "일월화수목금토"[d]).join("")}` : ""}${s.lessonOptions.timeNote ? ` · ${s.lessonOptions.timeNote}` : ""}</small></p>
-            <button type="button" class="b w" data-book="${s.id}" style="margin-bottom:10px">날짜 · 시간 고르기</button>`,
-        )}<p class="note">고른 시간은 희망 시간이에요. 먼저 결제하면 선생님께 요청이 가고, 선생님이 확정하거나 채팅으로 다른 시간을 제안해요. 답이 없으면 전액 환불돼요. 모든 시간은 한국 시간(KST) 기준이에요.</p>`
-      : html`<p class="sub">지금 여는 레슨이 없어요.</p>`,
+          (s) => html`<p><b>${s.title}</b><br><small class="note">${tr("unit.minutes", { n: s.lessonOptions.durationMin })}${s.lessonOptions.offline ? ` · ${tr("method.offline")} ${won(s.lessonOptions.offline.priceKrw)}(${s.lessonOptions.offline.location})` : ""}${s.lessonOptions.online ? ` · ${tr("method.online")} ${won(s.lessonOptions.online.priceKrw)}` : ""}${s.lessonOptions.weekdays?.length ? ` · ${s.lessonOptions.weekdays.map((d) => tr("date.weekdays_sun").split(",")[d]).join(tr("date.weekday_join"))}` : ""}${s.lessonOptions.timeNote ? ` · ${s.lessonOptions.timeNote}` : ""}</small></p>
+            <button type="button" class="b w" data-book="${s.id}" style="margin-bottom:10px">${tr("teacher.pick_time")}</button>`,
+        )}<p class="note">${tr("teacher.lesson_note")}</p>`
+      : html`<p class="sub">${tr("teacher.no_lessons")}</p>`,
   );
   lessonEl.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-book]");
@@ -102,19 +104,19 @@ export async function teacherPage(el, { params }) {
       const { order } = await api.createLessonOrder(s.id, v);
       // 먼저 결제 → 선생님 수락(2026-12-12 회의). 예전 흐름(확정 대기)이면 주문 화면으로
       if (order.status === "pending_payment") {
-        toast("결제하면 선생님께 요청이 가요. 선생님의 수락을 기다려 주세요");
+        toast(tr("teacher.pay_then_request"));
         await startPayment(order.id);
         return;
       }
-      toast("예약을 요청했어요. 선생님이 확정하면 알려 드려요");
+      toast(tr("teacher.requested"));
       go(`/orders/${order.id}`);
     });
   });
   view(el.querySelector("#notes"), () => api.notes({ expertId: params.id }), ({ notes }) =>
     notes.length
-      ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><span class="st m">${NOTE_KIND[n.kind] ?? "악보"}</span><div class="gr"><b>${n.title}</b><small>${n.composer ? `${n.composer} · ` : ""}${n.pageCount}쪽 · 맛보기 ${n.previewPages.length}쪽</small></div><b>${won(n.priceKrw)}</b><span class="chev"></span></a>`)}</div>
-        <p class="note" style="margin-top:8px">디지털 악보라 결제하면 바로 볼 수 있어서 구매 뒤 환불이 어려워요. 복제 · 공유 · 재판매는 할 수 없어요.</p>`
-      : html`<p class="sub">판매 중인 악보가 없어요.</p>`,
+      ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><span class="st m">${NOTE_KIND[n.kind] ?? tr("teacher.sheet")}</span><div class="gr"><b>${n.title}</b><small>${n.composer ? `${n.composer} · ` : ""}${tr("teacher.note_pages", { n: n.pageCount, preview: n.previewPages.length })}</small></div><b>${won(n.priceKrw)}</b><span class="chev"></span></a>`)}</div>
+        <p class="note" style="margin-top:8px">${tr("teacher.sheet_refund")}</p>`
+      : html`<p class="sub">${tr("teacher.no_sheets")}</p>`,
   );
   renderGuide(el.querySelector("#guide"), data.expert, data.services);
   // 접수 멈춤 · 이번 주 마감이면 '코멘트 받기'를 막는다
@@ -125,14 +127,14 @@ export async function teacherPage(el, { params }) {
       span.className = "b w";
       span.setAttribute("aria-disabled", "true");
       span.style.opacity = ".5";
-      span.textContent = i.paused ? "선생님이 접수를 잠시 멈췄어요" : "이번 주 접수 마감";
+      span.textContent = i.paused ? tr("teacher.paused") : tr("teacher.week_full");
       a.replaceWith(span);
     }
   }).catch(() => {});
   // 찜: 로그인했으면 지금 상태를 받아 버튼에 보여 주고, 누르면 바꾼다
   const favBtn = el.querySelector("#fav");
   let fav = false;
-  const drawFav = () => (favBtn.textContent = fav ? "♥ 찜한 선생님" : "찜하기");
+  const drawFav = () => (favBtn.textContent = fav ? `♥ ${tr("teacher.faved")}` : tr("teacher.fav"));
   await whenReady();
   if (session.user) api.favoriteIds().then(({ ids }) => ((fav = ids.includes(params.id)), drawFav())).catch(() => {});
   favBtn.addEventListener("click", (e) => {
@@ -141,58 +143,58 @@ export async function teacherPage(el, { params }) {
       await api.setFavorite(params.id, !fav);
       fav = !fav;
       drawFav();
-      toast(fav ? "찜했어요. 마이 → 찜한 선생님에서 볼 수 있어요" : "찜을 해제했어요");
+      toast(fav ? tr("teacher.fav_done") : tr("teacher.unfav_done"));
     });
   });
   el.querySelector("#rep").addEventListener("click", async (e) => {
     if (!session.user) return void go(`/login?next=${encodeURIComponent(`/teachers/${params.id}`)}`);
     const v = await confirmDialog({
-      title: "선생님 신고",
-      body: "운영팀이 확인하고 처리해요. 신고한 사람은 선생님에게 알려지지 않아요.",
+      title: tr("teacher.report_title"),
+      body: tr("teacher.report_body"),
       fields: [
-        { key: "reason", label: "이유", type: "select", options: [["허위 경력", "허위 경력"], ["부적절한 소개 · 영상", "부적절한 소개 · 영상"], ["외부 거래 유도", "외부 거래 유도"], ["기타", "기타"]], value: "허위 경력" },
-        { key: "detail", label: "자세히(선택)", type: "textarea" },
+        { key: "reason", label: tr("teacher.reason"), type: "select", options: [["허위 경력", tr("teacher.report_fake")], ["부적절한 소개 · 영상", tr("teacher.report_inappropriate")], ["외부 거래 유도", tr("teacher.report_offsite")], ["기타", tr("media.other")]], value: "허위 경력" },
+        { key: "detail", label: tr("teacher.detail_optional"), type: "textarea" },
       ],
-      ok: "신고하기",
+      ok: tr("teacher.report"),
       danger: true,
     });
     if (!v) return;
     busy(e.currentTarget, async () => {
       await api.report({ targetType: "expert", targetId: params.id, reason: v.reason, ...(v.detail?.trim() ? { detail: v.detail.trim() } : {}) });
-      toast("신고를 접수했어요");
+      toast(tr("teacher.report_done"));
     });
   });
 }
 
-const AGES = [["kid", "유치원 · 미취학"], ["ele", "초등학생"], ["teen", "중 · 고등학생"], ["adult", "성인"]];
+const AGES = [["kid", tr("teacher.age_kid")], ["ele", tr("teacher.age_ele")], ["teen", tr("teacher.age_teen")], ["adult", tr("teacher.age_adult")]];
 
 function replyText(h) {
   if (h == null) return "—";
-  return h < 24 ? `${Math.max(1, Math.round(h))}시간` : `${Math.round(h / 24)}일`;
+  return h < 24 ? tr("unit.hours", { n: Math.max(1, Math.round(h)) }) : tr("unit.days", { n: Math.round(h / 24) });
 }
 /** 시간(정책값) → "3일" / "36시간" */
 function hoursText(h) {
-  return h >= 24 && h % 24 === 0 ? `${h / 24}일` : `${h}시간`;
+  return h >= 24 && h % 24 === 0 ? tr("unit.days", { n: h / 24 }) : tr("unit.hours", { n: h });
 }
 
 function agesView(ages) {
   return html`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center">${AGES.map(
     ([k, label]) => html`<div style="border:1px solid var(--line2);padding:10px 4px;${ages.includes(k) ? "" : "color:var(--mute)"}">${ages.includes(k) ? "✓ " : ""}${label}</div>`,
-  )}</div>${ages.includes("kid") ? "" : html`<p class="note" style="margin-top:8px">유치원 · 미취학은 받지 않아요.</p>`}`;
+  )}</div>${ages.includes("kid") ? "" : html`<p class="note" style="margin-top:8px">${tr("teacher.no_kids")}</p>`}`;
 }
 
 function curriculumView(c) {
-  return html`<div class="pn"><h3>커리큘럼 · 진행 방식</h3><p><b>${c.title}</b></p>${c.description ? html`<p class="sub" style="margin-top:6px;white-space:pre-line">${c.description}</p>` : ""}
+  return html`<div class="pn"><h3>${tr("teacher.curriculum")}</h3><p><b>${c.title}</b></p>${c.description ? html`<p class="sub" style="margin-top:6px;white-space:pre-line">${c.description}</p>` : ""}
     ${c.steps?.length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:12px">${c.steps.map((x) => html`<dt>${x.period}</dt><dd style="text-align:left">${x.content}</dd>`)}</dl>` : ""}</div>`;
 }
 
-const HOBBY_ITEM = { years: "취미 레슨 경력", songs: "다뤄 주는 곡", time: "수업 시간", reviewWords: "후기에서 많이 나온 말" };
+const HOBBY_ITEM = { years: tr("teacher.hobby_years"), songs: tr("teacher.hobby_songs"), time: tr("teacher.hobby_time"), reviewWords: tr("teacher.hobby_words") };
 function hobbyCard(t) {
   if (!t.hobby) return "";
   const c = t.hobbyCard ?? {};
   const value = (k) => (k === "reviewWords" ? t.hobby.reviewWords.join(" · ") : c[k]);
   const items = (c.show ?? []).filter((k) => value(k));
-  return html`<div class="pn" style="border-color:var(--aul)"><h3>취미로 배우는 분께${t.hobby.fromPriceKrw ? html` <small class="note">취미 코멘트 ${won(t.hobby.fromPriceKrw)}부터</small>` : ""}</h3>
+  return html`<div class="pn" style="border-color:var(--aul)"><h3>${tr("teacher.for_hobby")}${t.hobby.fromPriceKrw ? html` <small class="note">${tr("teacher.hobby_from", { price: won(t.hobby.fromPriceKrw) })}</small>` : ""}</h3>
     ${c.message ? html`<p class="quote">“${c.message}”</p>` : ""}
     ${items.length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:10px">${items.map((k) => html`<dt>${HOBBY_ITEM[k]}</dt><dd style="text-align:left">${value(k)}</dd>`)}</dl>` : ""}</div>`;
 }
@@ -205,56 +207,56 @@ function renderGuide(box, t, services) {
   const minOf = (xs) => (xs.length ? Math.min(...xs) : null);
   const online = lessons.filter((s) => s.lessonOptions?.online);
   const offline = lessons.filter((s) => s.lessonOptions?.offline);
-  const cancel = typeof p.lesson_free_cancel_hours === "number" ? `레슨 ${hoursText(p.lesson_free_cancel_hours)} 전까지 무료 취소 · 그 뒤에는 취소 · 환불이 안 돼요` : null;
+  const cancel = typeof p.lesson_free_cancel_hours === "number" ? tr("teacher.cancel_rule", { period: hoursText(p.lesson_free_cancel_hours) }) : null;
   const tabs = [
     crit.length && {
       key: "comment",
-      name: "연주 코멘트",
+      name: tr("teacher.crit_name"),
       price: minOf(crit.map((s) => s.priceKrw)),
-      line: "연주 영상(또는 녹음)과 악보를 보내 두면 선생님이 보고 코멘트를 보내요. 시간을 맞출 필요가 없어요.",
-      steps: ["상품을 고르고 연주 영상 · 악보를 올려요", "금액을 확인하고 결제해요", "선생님이 수락하고, 코멘트가 도착하면 알려 드려요"],
-      gets: ["영상 시간 · 악보 위치에 남긴 코멘트", "선생님이 필기한 악보", "총평"],
+      line: tr("teacher.crit_line"),
+      steps: [tr("teacher.crit_step1"), tr("teacher.crit_step2"), tr("teacher.crit_step3")],
+      gets: [tr("teacher.crit_get1"), tr("teacher.crit_get2"), tr("teacher.crit_get3")],
       rules: [
-        typeof p.order_feedback_deadline_hours === "number" ? ["도착", `선생님이 수락한 뒤 ${hoursText(p.order_feedback_deadline_hours)} 안 · 늦으면 전액 환불`] : null,
-        typeof p.crit_included_minutes === "number" && crit.some((s) => s.perMinuteKrw) ? ["길이", `${p.crit_included_minutes}분까지 기본 가격 · 넘으면 상품마다 정한 1분당 금액이 더해져요`] : null,
-        typeof p.order_followup_days === "number" ? ["추가 질문", `코멘트 도착 후 ${p.order_followup_days}일 안에 한 번`] : null,
-        typeof p.order_auto_confirm_days === "number" ? ["확정", `도착 후 ${p.order_auto_confirm_days}일이 지나면 자동 확정`] : null,
+        typeof p.order_feedback_deadline_hours === "number" ? [tr("step.arrived"), tr("teacher.rule_arrive", { period: hoursText(p.order_feedback_deadline_hours) })] : null,
+        typeof p.crit_included_minutes === "number" && crit.some((s) => s.perMinuteKrw) ? [tr("teacher.rule_length_k"), tr("teacher.rule_length", { min: p.crit_included_minutes })] : null,
+        typeof p.order_followup_days === "number" ? [tr("teacher.rule_followup_k"), tr("teacher.rule_followup", { n: p.order_followup_days })] : null,
+        typeof p.order_auto_confirm_days === "number" ? [tr("step.confirmed"), tr("teacher.rule_confirm", { n: p.order_auto_confirm_days })] : null,
       ],
-      cta: html`<a class="b dk" data-crit href="/request/${crit[0]?.id}?t=${t.id}">코멘트 신청하기</a>`,
+      cta: html`<a class="b dk" data-crit href="/request/${crit[0]?.id}?t=${t.id}">${tr("teacher.crit_cta")}</a>`,
     },
     online.length && {
       key: "online",
-      name: "온라인 레슨",
+      name: tr("teacher.online_name"),
       price: minOf(online.map((s) => s.lessonOptions.online.priceKrw)),
-      line: "앱 · 웹 안에서 화상으로 만나요. 링크나 다른 앱은 필요 없어요.",
-      steps: ["원하는 날짜 · 시간으로 예약을 요청해요", "선생님이 확정하면 결제해요", typeof p.lesson_room_open_before_min === "number" ? `레슨 ${p.lesson_room_open_before_min}분 전부터 입장해요` : "레슨 시간에 입장해요"],
-      gets: ["1:1 화상 레슨", "받은 코멘트 · 악보를 보며 진행"],
-      rules: [["시간", "한국 시간(KST) 기준 · 끝나면 방이 닫혀요"], cancel ? ["취소", cancel] : null],
-      cta: html`<button type="button" class="b dk" data-guide-book="${online[0].id}" data-mode="online">온라인 레슨 예약 요청</button>`,
+      line: tr("teacher.online_line"),
+      steps: [tr("teacher.book_step1"), tr("teacher.book_step2"), typeof p.lesson_room_open_before_min === "number" ? tr("teacher.enter_before", { min: p.lesson_room_open_before_min }) : tr("teacher.enter_on_time")],
+      gets: [tr("teacher.online_get1"), tr("teacher.online_get2")],
+      rules: [[tr("teacher.rule_time_k"), tr("teacher.rule_time_online")], cancel ? [tr("teacher.rule_cancel_k"), cancel] : null],
+      cta: html`<button type="button" class="b dk" data-guide-book="${online[0].id}" data-mode="online">${tr("teacher.online_cta")}</button>`,
     },
     offline.length && {
       key: "offline",
-      name: "대면 레슨",
+      name: tr("teacher.offline_name"),
       price: minOf(offline.map((s) => s.lessonOptions.offline.priceKrw)),
-      line: "선생님과 직접 만나 배워요. 확정하면 정확한 주소를 알려 드려요.",
-      steps: ["원하는 날짜 · 시간으로 예약을 요청해요", "선생님이 확정하면 결제해요", "레슨 장소에서 만나요"],
-      gets: ["1:1 대면 레슨"],
+      line: tr("teacher.offline_line"),
+      steps: [tr("teacher.book_step1"), tr("teacher.book_step2"), tr("teacher.offline_step3")],
+      gets: [tr("teacher.offline_get1")],
       rules: [
-        ["장소", [t.offlineRegion ? `${t.offlineRegion.sido}${t.offlineRegion.sigungu ? ` ${t.offlineRegion.sigungu}` : ""}` : "", offline[0].lessonOptions.offline.location].filter(Boolean).join(" · ")],
-        ["시간", "한국 시간(KST) 기준"],
-        cancel ? ["취소", cancel] : null,
+        [tr("teacher.rule_place_k"), [t.offlineRegion ? `${t.offlineRegion.sido}${t.offlineRegion.sigungu ? ` ${t.offlineRegion.sigungu}` : ""}` : "", offline[0].lessonOptions.offline.location].filter(Boolean).join(" · ")],
+        [tr("teacher.rule_time_k"), tr("teacher.rule_time_kst")],
+        cancel ? [tr("teacher.rule_cancel_k"), cancel] : null,
       ],
-      cta: html`<button type="button" class="b dk" data-guide-book="${offline[0].id}" data-mode="offline">대면 레슨 예약 요청</button>`,
+      cta: html`<button type="button" class="b dk" data-guide-book="${offline[0].id}" data-mode="offline">${tr("teacher.offline_cta")}</button>`,
     },
   ].filter(Boolean);
-  if (!tabs.length) return void (box.innerHTML = String(html`<p class="sub">지금 여는 서비스가 없어요.</p>`));
+  if (!tabs.length) return void (box.innerHTML = String(html`<p class="sub">${tr("teacher.no_services")}</p>`));
   let cur = tabs[0].key;
   const draw = () => {
     const tb = tabs.find((x) => x.key === cur);
     box.innerHTML = String(html`<div class="gtabs" role="tablist">${tabs.map((x) => html`<button type="button" data-tab="${x.key}" class="${x.key === cur ? "on" : ""}">${x.name}${x.price != null ? ` · ${won(x.price)}` : ""}</button>`)}</div>
       <p>${tb.line}</p>
-      <h4 style="margin:14px 0 6px">이렇게 진행돼요</h4><ol style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.steps.map((x) => html`<li>${x}</li>`)}</ol>
-      <h4 style="margin:14px 0 6px">받는 것</h4><ul style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.gets.map((x) => html`<li>${x}</li>`)}</ul>
+      <h4 style="margin:14px 0 6px">${tr("teacher.how_it_goes")}</h4><ol style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.steps.map((x) => html`<li>${x}</li>`)}</ol>
+      <h4 style="margin:14px 0 6px">${tr("teacher.what_you_get")}</h4><ul style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.gets.map((x) => html`<li>${x}</li>`)}</ul>
       ${tb.rules.filter(Boolean).length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:12px">${tb.rules.filter(Boolean).map(([k, v]) => html`<dt>${k}</dt><dd style="text-align:left">${v}</dd>`)}</dl>` : ""}
       <p style="margin-top:14px">${tb.cta}</p>`);
   };
@@ -278,16 +280,16 @@ function renderGuide(box, t, services) {
   });
 }
 
-const TEACH_ROLE = { full: "정교수", assoc: "부교수 · 조교수", adjunct: "겸임교수", lecturer: "시간강사", arts_school: "예중 · 예고 출강" };
-const DEGREE = { hs: "고등학교", un: "학사", ms: "석사", dr: "박사" };
+const TEACH_ROLE = { full: tr("role.full"), assoc: tr("role.assoc"), adjunct: tr("role.adjunct"), lecturer: tr("role.lecturer"), arts_school: tr("role.arts_school") };
+const DEGREE = { hs: tr("degree.hs"), un: tr("degree.un"), ms: tr("degree.ms"), dr: tr("degree.dr") };
 
 /** 프로필 v13 머리 칩: 현직 교수 · 현역 연주자 · 심사위원 경력 */
 function headChips(t) {
   const c = t.career ?? {};
   const chips = [];
-  if (t.professorType === "professor" || (c.teaching ?? []).some((x) => x.role === "full" || x.role === "assoc")) chips.push("현직 교수");
-  if ((c.performing ?? []).length) chips.push("현역 연주자");
-  if ((c.judging ?? []).length) chips.push("심사위원 경력");
+  if (t.professorType === "professor" || (c.teaching ?? []).some((x) => x.role === "full" || x.role === "assoc")) chips.push(tr("teacher.chip_professor"));
+  if ((c.performing ?? []).length) chips.push(tr("filter.career_performer"));
+  if ((c.judging ?? []).length) chips.push(tr("teacher.chip_judge"));
   for (const sp of t.specialties ?? []) chips.push(`#${sp}`);
   return chips.length ? html`<p class="chips" style="margin-top:10px">${chips.map((x) => html`<span class="chip">${x}</span>`)}</p>` : "";
 }
@@ -299,12 +301,12 @@ function careerPanel(t) {
   const order = { hs: 0, un: 1, ms: 2, dr: 3 };
   const edu = [...(c.education ?? [])].sort((a, b) => order[a.level] - order[b.level]);
   const rows = [];
-  if (edu.length) rows.push(html`<dt>학력</dt><dd>${edu.map((e) => html`<div>${e.school}${e.major ? ` · ${e.major}` : ""} <small class="note">${DEGREE[e.level]}${e.status === "enrolled" ? " 재학" : e.status === "completed" ? " 수료" : ""}</small></div>`)}</dd>`);
-  if ((c.teaching ?? []).length) rows.push(html`<dt>출강</dt><dd>${c.teaching.map((x) => html`<div>${x.school} <small class="note">${TEACH_ROLE[x.role] ?? ""}</small></div>`)}</dd>`);
-  if ((c.awards ?? []).length) rows.push(html`<dt>수상</dt><dd>${c.awards.map((x) => html`<div>${x.title}${x.intl ? html` <span class="st k">국제</span>` : ""}</div>`)}</dd>`);
-  if ((c.judging ?? []).length) rows.push(html`<dt>심사</dt><dd>${c.judging.map((x) => html`<div>${x}</div>`)}</dd>`);
-  if ((c.performing ?? []).length) rows.push(html`<dt>연주 활동</dt><dd>${c.performing.map((x) => html`<div>${x}</div>`)}</dd>`);
-  if (c.management) rows.push(html`<dt>매니지먼트</dt><dd>${c.management}</dd>`);
+  if (edu.length) rows.push(html`<dt>${tr("teacher.education")}</dt><dd>${edu.map((e) => html`<div>${e.school}${e.major ? ` · ${e.major}` : ""} <small class="note">${DEGREE[e.level]}${e.status === "enrolled" ? ` ${tr("teacher.enrolled")}` : e.status === "completed" ? ` ${tr("teacher.completed_course")}` : ""}</small></div>`)}</dd>`);
+  if ((c.teaching ?? []).length) rows.push(html`<dt>${tr("home.row_teaching")}</dt><dd>${c.teaching.map((x) => html`<div>${x.school} <small class="note">${TEACH_ROLE[x.role] ?? ""}</small></div>`)}</dd>`);
+  if ((c.awards ?? []).length) rows.push(html`<dt>${tr("home.row_awards")}</dt><dd>${c.awards.map((x) => html`<div>${x.title}${x.intl ? html` <span class="st k">${tr("teacher.intl")}</span>` : ""}</div>`)}</dd>`);
+  if ((c.judging ?? []).length) rows.push(html`<dt>${tr("teacher.judging")}</dt><dd>${c.judging.map((x) => html`<div>${x}</div>`)}</dd>`);
+  if ((c.performing ?? []).length) rows.push(html`<dt>${tr("teacher.performing")}</dt><dd>${c.performing.map((x) => html`<div>${x}</div>`)}</dd>`);
+  if (c.management) rows.push(html`<dt>${tr("teacher.management")}</dt><dd>${c.management}</dd>`);
   if (!rows.length) return "";
-  return html`<div class="pn"><h3>프로필 ${c.degree ? html`<small>최종 학위 ${DEGREE[c.degree]}</small>` : ""}</h3><dl class="kv">${rows}</dl></div>`;
+  return html`<div class="pn"><h3>${tr("teacher.profile")} ${c.degree ? html`<small>${tr("teacher.final_degree", { degree: DEGREE[c.degree] })}</small>` : ""}</h3><dl class="kv">${rows}</dl></div>`;
 }
