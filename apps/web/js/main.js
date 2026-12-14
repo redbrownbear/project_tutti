@@ -5,7 +5,8 @@ import { captureRef } from "./referral.js";
 import { createRouter, currentPath } from "./router.js";
 import { routes } from "./routes.js";
 import { isTeacher, landingAfterLogin, logout, onSession, refreshMe, session, whenReady, whenUserLoaded } from "./session.js";
-import { html, toast } from "./shared/ui.js";
+import { html, raw, toast } from "./shared/ui.js";
+import { applyStatic, lang, LANGS, setLang, t } from "./shared/i18n.js";
 
 // 친구 초대 링크로 들어왔으면 추천 코드를 저장해 둔다(선생님 가입 때 씀)
 captureRef();
@@ -16,22 +17,34 @@ if (!window.APP_CONFIG?.firebase?.apiKey) {
 
 // 앱 v14 하단 탭: 홈 · 내 수업 · 악보마켓 · 채팅 · 마이 (일정 탭은 빠짐 — 대회 일정 수집 중단)
 const STUDENT_MENU = [
-  ["/", "선생님 찾기", ["/", "/teachers", "/request"]],
-  ["/orders", "내 수업", ["/orders", "/submissions", "/lessons"]],
-  ["/market", "악보마켓", ["/market", "/notes"]],
-  ["/chat", "채팅", ["/chat"]],
-  ["/my", "마이", ["/my", "/help", "/join"]],
+  ["/", t("nav.find_teacher"), ["/", "/teachers", "/request"]],
+  ["/orders", t("nav.my_lessons"), ["/orders", "/submissions", "/lessons"]],
+  ["/market", t("nav.market"), ["/market", "/notes"]],
+  ["/chat", t("nav.chat"), ["/chat"]],
+  ["/my", t("nav.my"), ["/my", "/help", "/join"]],
 ];
 // 정산은 메뉴에서 빠지고 선생님 홈의 "정산" 카드로 들어간다(앱 v14)
 const TEACHER_MENU = [
-  ["/pro", "주문 관리", ["=/pro", "/pro/requests", "/orders", "/submissions", "/pro/settle"]],
-  ["/pro/lessons", "레슨 일정", ["/pro/lessons", "/lessons"]],
-  ["/pro/services", "상품 관리", ["/pro/services", "/pro/notes"]],
-  ["/chat?as=expert", "채팅", ["/chat"]],
-  ["/pro/profile", "마이페이지", ["/pro/profile"]],
+  ["/pro", t("nav.pro_orders"), ["=/pro", "/pro/requests", "/orders", "/submissions", "/pro/settle"]],
+  ["/pro/lessons", t("nav.pro_lessons"), ["/pro/lessons", "/lessons"]],
+  ["/pro/services", t("nav.pro_services"), ["/pro/services", "/pro/notes"]],
+  ["/chat?as=expert", t("nav.chat"), ["/chat"]],
+  ["/pro/profile", t("nav.pro_profile"), ["/pro/profile"]],
 ];
 
 let current = "/";
+
+// 지구본 언어 선택(머리줄, '선생님으로 시작하기' 왼쪽). 펼친 채로 다른 곳을 누르면 닫는다
+const GLOBE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>';
+function langPicker() {
+  return html`<details class="lang"><summary aria-label="${t("lang.label")}" title="${t("lang.label")}">${raw(GLOBE)}<span>${lang.toUpperCase()}</span></summary>
+    <div class="lang-menu" role="menu">${LANGS.map(([k, name]) => html`<button type="button" role="menuitemradio" aria-checked="${k === lang}" data-lang="${k}" class="${k === lang ? "on" : ""}">${name}</button>`)}</div></details>`;
+}
+document.addEventListener("click", (e) => {
+  const pick = e.target.closest?.(".lang [data-lang]");
+  if (pick) setLang(pick.dataset.lang);
+  for (const d of document.querySelectorAll("details.lang[open]")) if (!d.contains(e.target)) d.open = false;
+});
 // 주문 상세 · 코멘트 보기는 수강생 · 선생님이 같이 쓰는 화면이라, 선생님 모드에서 들어왔으면 선생님 메뉴를 그대로 둔다
 let teacherCtx = false;
 let lessonPath = null;
@@ -48,23 +61,23 @@ function drawHeader() {
   const cur = lessonPath && lessonPath === current ? "/lessons" : current;
   const on = (prefixes) => prefixes.some((p) => (p === "/" ? cur === "/" : p.startsWith("=") ? cur === p.slice(1) : cur === p || cur.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
-  const right = [];
-  if (teacherMode) right.push(html`<a class="mswitch" href="/">수강생으로 전환</a>`);
-  else if (isTeacher()) right.push(html`<a class="mswitch" href="/pro">선생님 모드</a>`);
-  else if (session.expert) right.push(html`<a class="tjoin" href="/join">선생님 심사 현황</a>`);
-  else right.push(html`<a class="tjoin" href="/join">선생님으로 시작하기</a>`);
+  const right = [langPicker()];
+  if (teacherMode) right.push(html`<a class="mswitch" href="/">${t("header.to_student")}</a>`);
+  else if (isTeacher()) right.push(html`<a class="mswitch" href="/pro">${t("header.teacher_mode")}</a>`);
+  else if (session.expert) right.push(html`<a class="tjoin" href="/join">${t("header.review_status")}</a>`);
+  else right.push(html`<a class="tjoin" href="/join">${t("header.become_teacher")}</a>`);
   right.push(session.user
-    ? html`<a class="hme" href="${teacherMode ? "/pro/profile" : "/my"}"><i>${(name || "나")[0]}</i><span>${name ? `${name} 님` : "내 정보"}</span></a>`
-    : html`<a class="hlogin" href="/login">로그인</a>`);
+    ? html`<a class="hme" href="${teacherMode ? "/pro/profile" : "/my"}"><i>${(name || "나")[0]}</i><span>${name ? t("header.user_name", { name }) : t("header.my_info")}</span></a>`
+    : html`<a class="hlogin" href="/login">${t("header.login")}</a>`);
   document.getElementById("hd").innerHTML = String(html`<div class="hd-in">
-    <a class="logo" href="${teacherMode ? "/pro" : "/"}">Lesson Link${teacherMode ? html`<small>선생님</small>` : ""}</a>
-    <nav class="mn" aria-label="주 메뉴">${menu.map((m) => html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`)}</nav>
+    <a class="logo" href="${teacherMode ? "/pro" : "/"}">Lesson Link${teacherMode ? html`<small>${t("common.teacher")}</small>` : ""}</a>
+    <nav class="mn" aria-label="${t("header.main_menu")}">${menu.map((m) => html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`)}</nav>
     <div class="hr${session.ready || headerTimedOut ? "" : " wait"}">${right}</div></div>`);
 }
 
 const router = createRouter(routes, document.getElementById("app"), {
   notFound: (el) => {
-    el.innerHTML = '<div class="wrap pgh"><h1>찾을 수 없는 화면이에요</h1><p><a class="lnk" href="/">홈으로</a></p></div>';
+    el.innerHTML = String(html`<div class="wrap pgh"><h1>${t("common.page_not_found")}</h1><p><a class="lnk" href="/">${t("common.go_home")}</a></p></div>`);
   },
   before: async (route, ctx) => {
     if (!route.auth && !route.teacher) return null;
@@ -95,21 +108,22 @@ window.addEventListener("lessonlink:role", (e) => {
 function drawFooter() {
   const b = window.APP_CONFIG?.business ?? {};
   const items = [
-    ["상호", b.name],
-    ["대표", b.ceo],
-    ["사업자등록번호", b.bizNo],
-    ["통신판매업 신고번호", b.mailOrderNo],
-    ["주소", b.address],
-    ["고객센터", b.phone],
-    ["이메일", b.email],
-    ["개인정보 보호책임자", b.privacyOfficer],
-    ["호스팅 서비스 제공", b.hosting],
+    [t("footer.biz_name"), b.name],
+    [t("footer.biz_ceo"), b.ceo],
+    [t("footer.biz_no"), b.bizNo],
+    [t("footer.biz_mail_order"), b.mailOrderNo],
+    [t("footer.biz_address"), b.address],
+    [t("footer.support"), b.phone],
+    [t("footer.biz_email"), b.email],
+    [t("footer.biz_privacy"), b.privacyOfficer],
+    [t("footer.biz_hosting"), b.hosting],
   ].filter((x) => x[1]);
   const digits = String(b.bizNo ?? "").replace(/\D/g, "");
   document.getElementById("ftbiz").innerHTML = String(html`<p>${items.map((x) => html`<span><em>${x[0]}</em> ${x[1]}</span>`)}${
-    digits.length === 10 ? html`<a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${digits}" target="_blank" rel="noopener">사업자정보 확인</a>` : ""
+    digits.length === 10 ? html`<a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${digits}" target="_blank" rel="noopener">${t("footer.biz_check")}</a>` : ""
   }</p><p class="cp">© ${new Date().getFullYear()} ${b.name || "Lesson Link"}. All rights reserved.</p>`);
 }
+applyStatic();
 drawFooter();
 
 onSession(drawHeader);
@@ -128,5 +142,5 @@ if (location.pathname === "/" && !location.search) {
 const payMessage = location.search.includes("paid=") || location.search.includes("payfail=") ? (await whenReady(), await finishPayment()) : null;
 router.start();
 if (loginError) toast(loginError);
-if (joined) showJoinNotice(joined, { withdraw: () => api.withdraw("가입 직후 취소"), logout, toast }).catch((err) => toast(err?.message ?? "처리하지 못했어요"));
+if (joined) showJoinNotice(joined, { withdraw: () => api.withdraw("가입 직후 취소"), logout, toast }).catch((err) => toast(err?.message ?? t("common.failed")));
 if (payMessage) toast(payMessage);

@@ -45,6 +45,17 @@ a { color: inherit; }
 .hme { display: flex; align-items: center; gap: 8px; text-decoration: none; font-size: 14px; min-width: 0; }
 .hme span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
 .hme i { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: #f3ead6; font-style: normal; display: grid; place-items: center; font-family: var(--serif); }
+/* 지구본 언어 선택 — '선생님으로 시작하기' 왼쪽. 눌러서 펼치는 작은 목록 */
+.lang { position: relative; }
+.lang summary { list-style: none; display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 999px; color: var(--sub); font-size: 12.5px; font-weight: 600; letter-spacing: .04em; cursor: pointer; user-select: none; }
+.lang summary::-webkit-details-marker { display: none; }
+.lang summary:hover, .lang[open] summary { color: var(--ink); background: #f3ecdc; }
+.lang-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 140px; background: #fffdf8; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px #1a18141f; padding: 6px; z-index: 30; }
+.lang-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 12px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.lang-menu button:hover { background: #f3ecdc; }
+.lang-menu button.on { font-weight: 700; }
+.lang-menu button.on::after { content: "✓"; float: right; color: var(--au2); }
+@media (max-width: 640px) { .lang summary { padding: 0 6px; } .lang summary span { display: none; } }
 
 /* 공통 */
 .eyebrow { font-family: var(--wm); font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: var(--au2); }
