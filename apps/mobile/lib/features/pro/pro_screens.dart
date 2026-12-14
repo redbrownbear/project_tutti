@@ -11,6 +11,7 @@ import '../../core/ui/widgets.dart';
 import '../../core/util/labels.dart';
 import '../orders/order_screen.dart';
 import '../orders/orders_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 선생님 홈 — 지금 할 일 · 레슨 예약 요청 · 접수 상태 · 정산 요약(웹 pro.js proHomePage).
 class ProHomeScreen extends StatefulWidget {
@@ -62,33 +63,33 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
           return RefreshIndicator(
             onRefresh: () async => setState(() => _key = UniqueKey()),
             child: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
-              Headline(name.isEmpty ? '선생님,\n받은 요청을 확인해 보세요' : '$name 선생님,\n받은 요청을 확인해 보세요'),
+              Headline(name.isEmpty ? tr('app.pro.001') : tr('app.pro.002', {'name': name})),
               const SizedBox(height: 16),
               Row(children: [
-                _kpi('수락 대기', n('submitted')),
-                _kpi('작성 중', n('in_review')),
-                _kpi('전달 완료', n('feedback_completed') + n('completed')),
+                _kpi(tr('status.submitted.expert'), n('submitted')),
+                _kpi(tr('status.in_review.expert'), n('in_review')),
+                _kpi(tr('status.feedback_completed.expert'), n('feedback_completed') + n('completed')),
               ]),
               if (intake != null) ...[
                 const SizedBox(height: 12),
                 SoftBox(
                   color: intake['paused'] == true ? Palette.orangeTint : Palette.soft,
                   child: Row(children: [
-                    Badge2(intake['paused'] == true ? '접수 멈춤' : intake['accepting'] == true ? '받는 중' : '이번 주 마감',
+                    Badge2(intake['paused'] == true ? tr('app.pro.003') : intake['accepting'] == true ? tr('pro.172') : tr('pro.173'),
                         tone: intake['paused'] == true ? Tone.red : intake['accepting'] == true ? Tone.green : Tone.orange),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text('이번 주 ${intake['thisWeekCount'] ?? 0}건${intake['weeklyLimit'] != null ? ' / ${intake['weeklyLimit']}건' : ''}',
+                      child: Text(tr('app.pro.005', {'intake': intake['thisWeekCount'] ?? 0, 'intake2': intake['weeklyLimit'] != null ? tr('app.pro.004', {'intake': intake['weeklyLimit']}) : ''}),
                           style: const TextStyle(fontSize: 13, color: Palette.sub)),
                     ),
                   ]),
                 ),
               ],
-              const SectionHeader('지금 할 일'),
-              if (todo.isEmpty) const EmptyState(compact: true, title: '지금 처리할 요청이 없어요') else for (final o in todo) OrderCard(o, role: 'expert', onChanged: () => setState(() => _key = UniqueKey())),
-              const SectionHeader('레슨 예약'),
+              SectionHeader(tr('pro.002')),
+              if (todo.isEmpty) EmptyState(compact: true, title: tr('pro.013')) else for (final o in todo) OrderCard(o, role: 'expert', onChanged: () => setState(() => _key = UniqueKey())),
+              SectionHeader(tr('orders.304')),
               if (lq.isEmpty)
-                const EmptyState(compact: true, title: '새 레슨 요청이 없어요')
+                EmptyState(compact: true, title: tr('pro.022'))
               else
                 for (final o in lq)
                   LineCard(
@@ -97,23 +98,23 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                       if (mounted) setState(() => _key = UniqueKey());
                     },
                     child: Row(children: [
-                      Badge2(o['status'] == 'scheduled' ? '레슨 예정' : '예약 요청', tone: o['status'] == 'scheduled' ? Tone.ink : Tone.orange),
+                      Badge2(o['status'] == 'scheduled' ? tr('status.scheduled.buyer') : tr('status.awaiting_confirmation.expert'), tone: o['status'] == 'scheduled' ? Tone.ink : Tone.orange),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                            '${(o['service'] as Map?)?['title'] ?? '레슨'} · ${(o['lesson'] as Map?)?['startsAt'] != null ? dateText((o['lesson'] as Map)['startsAt'], withTime: true) : won(o['amountKrw'] as num?)}',
+                            '${(o['service'] as Map?)?['title'] ?? tr('nav.pro_lesson_tab')} · ${(o['lesson'] as Map?)?['startsAt'] != null ? dateText((o['lesson'] as Map)['startsAt'], withTime: true) : won(o['amountKrw'] as num?)}',
                             style: const TextStyle(fontSize: 13.5)),
                       ),
                       const Icon(Icons.chevron_right, color: Palette.mute),
                     ]),
                   ),
               if (totals != null) ...[
-                SectionHeader('정산',
-                    trailing: TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProSettleScreen())), child: const Text('정산 내역 · 계좌'))),
+                SectionHeader(tr('pro.006'),
+                    trailing: TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProSettleScreen())), child: Text(tr('app.pro.006')))),
                 KeyValues([
-                  ('지급 예정', won(totals['pendingKrw'] as num?)),
-                  ('지급 대상', won(((totals['payableKrw'] as num?) ?? 0) + ((totals['processingKrw'] as num?) ?? 0))),
-                  ('지급 완료', won(totals['paidKrw'] as num?)),
+                  (tr('pro.023'), won(totals['pendingKrw'] as num?)),
+                  (tr('pro.024'), won(((totals['payableKrw'] as num?) ?? 0) + ((totals['processingKrw'] as num?) ?? 0))),
+                  (tr('my.reward_paid'), won(totals['paidKrw'] as num?)),
                 ]),
               ],
             ]),
@@ -143,15 +144,15 @@ class ProRequestsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('받은 요청'), centerTitle: false),
+        appBar: AppBar(title: Text(tr('orders.031')), centerTitle: false),
         body: OrderList(
           role: 'expert',
           kind: 'crit',
-          empty: '여기에는 요청이 없어요',
+          empty: tr('app.pro.007'),
           tabs: [
-            ('할 일', (o) => ['submitted', 'in_review'].contains(o['status']) || ['waiting', 'resent'].contains((o['fixRequest'] as Map?)?['status'])),
-            ('대기', (o) => ['waiting_submission', 'revision_requested', 'paid', 'pending_payment'].contains(o['status'])),
-            ('완료', (o) => ['feedback_completed', 'completed', 'cancelled', 'refunded'].contains(o['status'])),
+            (tr('app.pro.008'), (o) => ['submitted', 'in_review'].contains(o['status']) || ['waiting', 'resent'].contains((o['fixRequest'] as Map?)?['status'])),
+            (tr('app.pro.009'), (o) => ['waiting_submission', 'revision_requested', 'paid', 'pending_payment'].contains(o['status'])),
+            (tr('orders.131'), (o) => ['feedback_completed', 'completed', 'cancelled', 'refunded'].contains(o['status'])),
           ],
         ),
       );
@@ -163,21 +164,21 @@ class ProLessonsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('레슨'), centerTitle: false, actions: [
+        appBar: AppBar(title: Text(tr('nav.pro_lesson_tab')), centerTitle: false, actions: [
           TextButton.icon(
             onPressed: () => push(context, const AvailabilityScreen()),
             icon: const Icon(Icons.schedule, size: 18),
-            label: const Text('가능 시간'),
+            label: Text(tr('app.pro.010')),
           ),
         ]),
         body: OrderList(
           role: 'expert',
           kind: 'lesson',
-          empty: '여기에는 레슨이 없어요',
+          empty: tr('app.pro.011'),
           tabs: [
-            ('예약 요청', (o) => ['awaiting_confirmation', 'pending_payment'].contains(o['status'])),
-            ('예정', (o) => o['status'] == 'scheduled'),
-            ('지난 레슨', (o) => ['completed', 'cancelled', 'refunded', 'rejected', 'expired'].contains(o['status'])),
+            (tr('status.awaiting_confirmation.expert'), (o) => ['awaiting_confirmation', 'pending_payment'].contains(o['status'])),
+            (tr('app.pro.012'), (o) => o['status'] == 'scheduled'),
+            (tr('orders.004'), (o) => ['completed', 'cancelled', 'refunded', 'rejected', 'expired'].contains(o['status'])),
           ],
         ),
       );
@@ -192,7 +193,7 @@ class AvailabilityScreen extends StatefulWidget {
 }
 
 class _AvailabilityScreenState extends State<AvailabilityScreen> {
-  static const _days = ['일', '월', '화', '수', '목', '금', '토'];
+  static List<String> get _days => [tr('app.pro.013'), tr('app.pro.014'), tr('app.pro.015'), tr('app.pro.016'), tr('app.pro.017'), tr('app.pro.018'), tr('app.pro.019')];
   static final _hours = [for (var h = 6; h <= 23; h++) h];
 
   /// (요일, 시) → 'weekly' | 'biweekly'
@@ -233,7 +234,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       'lessonFrom': _from,
       'lessonUntil': _until,
     });
-    if (mounted) toast(context, '레슨 가능 시간을 저장했어요');
+    if (mounted) toast(context, tr('app.pro.020'));
   }
 
   Future<String?> _pickDate(String? cur) async {
@@ -245,18 +246,18 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('레슨 가능 시간')),
+      appBar: AppBar(title: Text(tr('pro_lessons.014'))),
       body: _error != null
-          ? EmptyState(title: isNotReady(_error) ? '준비 중이에요' : '불러오지 못했어요', body: errorText(_error!))
+          ? EmptyState(title: isNotReady(_error) ? tr('app.pro.021') : tr('common.load_failed'), body: errorText(_error!))
           : !_loaded
               ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
               : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 30), children: [
-                  const Note('한국 시간(KST) 기준 60분 칸이에요. 칸을 누르면 열리고, 다시 누르면 닫혀요. 수강생은 열린 칸 중 빈 시간만 예약할 수 있어요.', top: 0),
+                  Note(tr('app.pro.022'), top: 0),
                   const SizedBox(height: 10),
                   Row(children: [
-                    const Text('새로 여는 칸', style: TextStyle(fontSize: 13)),
+                    Text(tr('app.pro.023'), style: TextStyle(fontSize: 13)),
                     const SizedBox(width: 10),
-                    Segmented(labels: const ['매주', '격주'], index: _biweekly ? 1 : 0, onChanged: (i) => setState(() => _biweekly = i == 1)),
+                    Segmented(labels: [tr('pro_lessons.053'), tr('pro_lessons.054')], index: _biweekly ? 1 : 0, onChanged: (i) => setState(() => _biweekly = i == 1)),
                   ]),
                   const SizedBox(height: 12),
                   Row(children: [
@@ -265,7 +266,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                   ]),
                   for (final h in _hours)
                     Row(children: [
-                      SizedBox(width: 34, child: Text('$h시', style: const TextStyle(fontSize: 11, color: Palette.mute))),
+                      SizedBox(width: 34, child: Text(tr('pro_lessons.056', {'h': h}), style: const TextStyle(fontSize: 11, color: Palette.mute))),
                       for (var w = 0; w < 7; w++)
                         Expanded(
                           child: GestureDetector(
@@ -282,12 +283,12 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                         ),
                     ]),
                   const SizedBox(height: 6),
-                  const Row(children: [
-                    _Legend(color: Palette.ink, text: '매주'),
+                  Row(children: [
+                    _Legend(color: Palette.ink, text: tr('pro_lessons.053')),
                     SizedBox(width: 14),
-                    _Legend(color: Palette.orange, text: '격주'),
+                    _Legend(color: Palette.orange, text: tr('pro_lessons.054')),
                   ]),
-                  const SectionHeader('레슨 기간 (선택)'),
+                  SectionHeader(tr('app.pro.024')),
                   Row(children: [
                     Expanded(
                       child: OutlinedButton(
@@ -295,7 +296,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                           final d = await _pickDate(_from);
                           if (d != null) setState(() => _from = d);
                         },
-                        child: Text(_from == null ? '시작일 없음' : '$_from부터'),
+                        child: Text(_from == null ? tr('app.pro.025') : tr('app.pro.026', {'_from': _from})),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -305,26 +306,26 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                           final d = await _pickDate(_until);
                           if (d != null) setState(() => _until = d);
                         },
-                        child: Text(_until == null ? '끝나는 날 없음' : '$_until까지'),
+                        child: Text(_until == null ? tr('app.pro.027') : tr('app.pro.028', {'_until': _until})),
                       ),
                     ),
                   ]),
                   if (_from != null || _until != null)
-                    TextButton(onPressed: () => setState(() => _from = _until = null), child: const Text('기간 지우기')),
-                  SectionHeader('쉬는 날',
+                    TextButton(onPressed: () => setState(() => _from = _until = null), child: Text(tr('app.pro.029'))),
+                  SectionHeader(tr('pro_lessons.061'),
                       trailing: TextButton(
                         onPressed: () async {
                           final d = await _pickDate(null);
                           if (d != null && !_offDays.contains(d)) setState(() => _offDays..add(d)..sort());
                         },
-                        child: const Text('+ 추가'),
+                        child: Text(tr('profile_v14.059')),
                       )),
-                  if (_offDays.isEmpty) const Note('쉬는 날이 없어요.', top: 0),
+                  if (_offDays.isEmpty) Note(tr('app.pro.030'), top: 0),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final d in _offDays) InputChip(label: Text(d), onDeleted: () => setState(() => _offDays.remove(d))),
                   ]),
                 ]),
-      bottomNavigationBar: _loaded ? BottomCta(child: BusyButton('저장', onPressed: _save)) : null,
+      bottomNavigationBar: _loaded ? BottomCta(child: BusyButton(tr('common.save'), onPressed: _save)) : null,
     );
   }
 }
@@ -361,7 +362,7 @@ class _ProSettleScreenState extends State<ProSettleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('정산'), centerTitle: false),
+      appBar: AppBar(title: Text(tr('pro.006')), centerTitle: false),
       body: AsyncView<(Json, Json?)>(
         key: _key,
         load: _load,
@@ -372,16 +373,16 @@ class _ProSettleScreenState extends State<ProSettleScreen> {
           return RefreshIndicator(
             onRefresh: () async => setState(() => _key = UniqueKey()),
             child: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
-              const Note('코멘트를 보내거나 레슨을 마치면 수수료를 뺀 금액이 정산돼요. 지급일이 지나면 등록한 계좌로 보내 드려요.', top: 0),
+              Note(tr('app.pro.031'), top: 0),
               const SizedBox(height: 12),
               Row(children: [
-                _sum('지급 예정', totals['pendingKrw'] as num?),
-                _sum('지급 대상', ((totals['payableKrw'] as num?) ?? 0) + ((totals['processingKrw'] as num?) ?? 0)),
-                _sum('지급 완료', totals['paidKrw'] as num?),
+                _sum(tr('pro.023'), totals['pendingKrw'] as num?),
+                _sum(tr('pro.024'), ((totals['payableKrw'] as num?) ?? 0) + ((totals['processingKrw'] as num?) ?? 0)),
+                _sum(tr('my.reward_paid'), totals['paidKrw'] as num?),
               ]),
               if (pa != null) _account(pa),
-              const SectionHeader('정산 내역'),
-              if (list.isEmpty) const EmptyState(compact: true, title: '아직 정산 내역이 없어요', body: '코멘트를 보내면 여기에 쌓여요.'),
+              SectionHeader(tr('app.pro.032')),
+              if (list.isEmpty) EmptyState(compact: true, title: tr('pro.103'), body: tr('pro.104')),
               for (final s in list)
                 LineCard(
                   onTap: s['orderId'] == null ? null : () => push(context, OrderScreen(orderId: '${s['orderId']}')),
@@ -390,14 +391,14 @@ class _ProSettleScreenState extends State<ProSettleScreen> {
                       Badge2(settleStatus[s['status']]?.$1 ?? '${s['status']}', tone: settleStatus[s['status']]?.$2 ?? Tone.mute),
                       const SizedBox(width: 6),
                       Badge2(productType[s['productType']] ?? '${s['productType'] ?? ''}'),
-                      if (s['isTest'] == true) ...[const SizedBox(width: 6), const Badge2('테스트')],
+                      if (s['isTest'] == true) ...[const SizedBox(width: 6), Badge2(tr('pro.096'))],
                       const Spacer(),
                       Text(won(s['netKrw'] as num?), style: const TextStyle(fontWeight: FontWeight.w700)),
                     ]),
                     const SizedBox(height: 6),
-                    Text('${s['orderTitle'] ?? '주문'}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text('${s['orderTitle'] ?? tr('pro.095')}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                     Text(
-                        '금액 ${won(s['grossKrw'] as num?)} · 수수료 ${won(s['feeKrw'] as num?)} · ${s['paidAt'] != null ? '${dateText(s['paidAt'])} 지급' : s['payableAt'] != null ? '${dateText(s['payableAt'])} 지급 예정' : '${dateText(s['confirmedAt'])} 확정'}',
+                        tr('app.pro.036', {'num': won(s['grossKrw'] as num?), 'num2': won(s['feeKrw'] as num?), 's': s['paidAt'] != null ? tr('app.pro.033', {'s': dateText(s['paidAt'])}) : s['payableAt'] != null ? tr('app.pro.034', {'s': dateText(s['payableAt'])}) : tr('app.pro.035', {'s': dateText(s['confirmedAt'])})}),
                         style: const TextStyle(fontSize: 12, color: Palette.mute)),
                   ]),
                 ),
@@ -427,35 +428,35 @@ class _ProSettleScreenState extends State<ProSettleScreen> {
     final st = a?['status'] == null ? null : sellerStatus[a!['status']];
     final bank = banks.where((b) => b.$1 == a?['bankCode']).firstOrNull?.$2 ?? '${a?['bankCode'] ?? ''}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SectionHeader('정산 계좌'),
+      SectionHeader(tr('pro.145')),
       if (a != null) ...[
-        KeyValues([('계좌', '$bank ${a['accountMasked'] ?? ''} · ${a['holderName'] ?? ''}'), ('상태', st?.$1 ?? '확인 중')]),
+        KeyValues([(tr('pro.140'), '$bank ${a['accountMasked'] ?? ''} · ${a['holderName'] ?? ''}'), (tr('pro.043'), st?.$1 ?? tr('pro.139'))]),
         if (st != null && st.$3.isNotEmpty) Note(st.$3),
       ] else
-        Note(available ? '정산금을 받을 계좌를 등록해 주세요. 본인 명의 계좌만 받을 수 있어요.' : '정산 계좌 등록은 곧 열려요.', top: 0),
+        Note(available ? tr('pro.141') : tr('pro.142'), top: 0),
       if (available) ...[
         const SizedBox(height: 10),
-        BusyButton(a == null ? '계좌 등록' : '계좌 바꾸기', kind: BtnKind.secondary, onPressed: _editAccount),
+        BusyButton(a == null ? tr('pro.144') : tr('pro.143'), kind: BtnKind.secondary, onPressed: _editAccount),
       ],
     ]);
   }
 
   Future<void> _editAccount() async {
     final v = await showFormSheet(context,
-        title: '정산 계좌',
-        body: '토스페이먼츠 지급대행으로 보내 드려요. 개인 · 개인사업자는 입력한 휴대폰으로 본인인증 문자가 가요.',
+        title: tr('pro.145'),
+        body: tr('app.pro.037'),
         fields: [
-          FieldSpec('businessType', '구분', type: FieldType.select, options: businessTypes, value: 'INDIVIDUAL'),
-          FieldSpec('bankCode', '은행', type: FieldType.select, options: banks, value: '004'),
-          const FieldSpec('accountNumber', '계좌번호(숫자만)', type: FieldType.number, required: true),
-          const FieldSpec('holderName', '예금주', required: true),
-          const FieldSpec('phone', '휴대폰(숫자만)', type: FieldType.phone, required: true, hint: '01012345678'),
-          const FieldSpec('email', '이메일', type: FieldType.email, required: true),
-          const FieldSpec('companyName', '상호(사업자만)'),
-          const FieldSpec('representativeName', '대표자(사업자만)'),
-          const FieldSpec('businessNumber', '사업자등록번호(사업자만, 숫자 10자리)'),
+          FieldSpec('businessType', tr('pro.147'), type: FieldType.select, options: businessTypes, value: 'INDIVIDUAL'),
+          FieldSpec('bankCode', tr('pro.148'), type: FieldType.select, options: banks, value: '004'),
+          FieldSpec('accountNumber', tr('pro.149'), type: FieldType.number, required: true),
+          FieldSpec('holderName', tr('pro.150'), required: true),
+          FieldSpec('phone', tr('app.pro.038'), type: FieldType.phone, required: true, hint: '01012345678'),
+          FieldSpec('email', tr('footer.biz_email'), type: FieldType.email, required: true),
+          FieldSpec('companyName', tr('pro.153')),
+          FieldSpec('representativeName', tr('pro.154')),
+          FieldSpec('businessNumber', tr('pro.155')),
         ],
-        ok: '등록');
+        ok: tr('pro.156'));
     if (v == null || !mounted) return;
     String digits(String? x) => (x ?? '').replaceAll(RegExp(r'\D'), '');
     final body = <String, dynamic>{
@@ -468,13 +469,13 @@ class _ProSettleScreenState extends State<ProSettleScreen> {
     };
     if (v['businessType'] != 'INDIVIDUAL') {
       if (v['companyName']!.isEmpty || v['representativeName']!.isEmpty || digits(v['businessNumber']).length != 10) {
-        toast(context, '사업자는 상호 · 대표자 · 사업자등록번호를 모두 입력해 주세요.');
+        toast(context, tr('pro.157'));
         return;
       }
       body['company'] = {'name': v['companyName'], 'representativeName': v['representativeName'], 'businessRegistrationNumber': digits(v['businessNumber'])};
     }
     if (await runAction(context, () => Api.savePayoutAccount(body)) && mounted) {
-      toast(context, '정산 계좌를 등록했어요');
+      toast(context, tr('pro.158'));
       setState(() => _key = UniqueKey());
     }
   }

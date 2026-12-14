@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../i18n/i18n.dart';
 
 /// 카카오 · 네이버 로그인(앱). 웹 apps/web/js/shared/api/oauth.js와 같은 서버 코드 흐름:
 /// 회사 로그인 화면(authorize) → `<웹 주소>/oauth/<회사>?code&state`로 돌아옴(앱 웹뷰가 가로챈다)
@@ -8,7 +9,7 @@ abstract final class OAuth {
     'kakao': 'https://kauth.kakao.com/oauth/authorize',
     'naver': 'https://nid.naver.com/oauth2.0/authorize',
   };
-  static const names = {'kakao': '카카오', 'naver': '네이버'};
+  static Map<String, String> get names => {'kakao': tr('login.provider_kakao'), 'naver': tr('login.provider_naver')};
 
   /// 카카오 · 네이버 개발자 콘솔에 등록된 돌아올 주소(웹과 같다).
   static String redirectUri(String provider, String webOrigin) => '$webOrigin/oauth/$provider';
@@ -21,7 +22,7 @@ abstract final class OAuth {
   /// reprompt: 탈퇴 직후처럼 회사 쪽 로그인이 남아 있어도 계정 선택(카카오) · 동의(네이버)를 다시 묻는다.
   static Uri authorizeUrl(String provider, {required String clientId, required String webOrigin, required String state, bool reprompt = false}) {
     final base = authorize[provider];
-    if (base == null) throw ArgumentError('알 수 없는 로그인: $provider');
+    if (base == null) throw ArgumentError(tr('app.oauth.001', {'provider': provider}));
     return Uri.parse(base).replace(queryParameters: {
       'response_type': 'code',
       'client_id': clientId,
@@ -39,10 +40,10 @@ abstract final class OAuth {
   /// 돌아온 주소 → 서버에 보낼 값. state가 다르면(다른 곳에서 만든 요청) 오류.
   static OAuthResult readCallback(Uri uri, {required String provider, required String state, required String webOrigin}) {
     final q = uri.queryParameters;
-    if (q['error'] != null) return const OAuthResult.error('로그인을 취소했어요.');
+    if (q['error'] != null) return OAuthResult.error(tr('login.oauth_cancelled'));
     final code = q['code'];
     if (code == null || code.isEmpty || q['state'] != state) {
-      return const OAuthResult.error('로그인 요청을 확인하지 못했어요. 다시 시도해 주세요.');
+      return OAuthResult.error(tr('login.oauth_invalid'));
     }
     final body = provider == 'kakao'
         ? {'code': code, 'redirectUri': redirectUri(provider, webOrigin)}

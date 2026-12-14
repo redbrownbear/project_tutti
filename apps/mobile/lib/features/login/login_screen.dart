@@ -12,6 +12,7 @@ import '../../core/pay/toss_pay.dart' show openExternalScheme;
 import '../../core/push/push.dart';
 import '../../core/state/prefs.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 로그인 — 카카오 · 네이버 간편로그인(웹과 같은 서버 코드 흐름). 처음이면 가입, 이미 회원이면 로그인.
 /// 로그인에 성공하면 이 화면을 닫는다(true). 승인된 선생님은 선생님 화면부터.
@@ -29,7 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!FirebaseBoot.ready) throw ApiException(0, 'no_firebase', FirebaseBoot.message);
     final providers = await Api.authProviders();
     final clientId = (providers[provider] as Map?)?['clientId'] as String?;
-    if (clientId == null) throw ApiException(0, 'not_ready', '${OAuth.names[provider]} 로그인은 아직 준비 중이에요.');
+    if (clientId == null) throw ApiException(0, 'not_ready', tr('app.login.001', {'provider': OAuth.names[provider]}));
     final reprompt = await LocalFlags.reprompt();
     if (!mounted) return;
     final body = await Navigator.of(context).push<Map<String, String>>(MaterialPageRoute(
@@ -75,11 +76,11 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 22),
           const Text('Sign in', style: TextStyle(fontSize: 12, letterSpacing: 1.4, color: Palette.orangeDark, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          const Text('Lesson Link에 오신 것을\n환영해요', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, height: 1.35)),
+          Text(tr('app.login.002'), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, height: 1.35)),
           const SizedBox(height: 36),
           if (!FirebaseBoot.ready) SoftBox(margin: const EdgeInsets.only(bottom: 14), child: Text(FirebaseBoot.message)),
           _SocialButton(
-            label: '카카오로 시작하기',
+            label: tr('app.login.003'),
             bg: Palette.kakao,
             fg: const Color(0xFF191919),
             asset: 'assets/login/kakao_login.png',
@@ -87,25 +88,25 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 10),
           _SocialButton(
-            label: '네이버로 시작하기',
+            label: tr('app.login.004'),
             bg: Palette.naver,
             fg: Colors.white,
             asset: 'assets/login/naver_login.png',
             onPressed: () => _social('naver'),
           ),
           const SizedBox(height: 18),
-          const Text('처음이면 가입, 이미 회원이면 로그인돼요. 따로 만들 아이디나 비밀번호는 없어요. 학생 · 선생님 같은 입구예요.',
+          Text(tr('app.login.005'),
               style: TextStyle(fontSize: 12.5, height: 1.6, color: Palette.mute)),
           const SizedBox(height: 10),
           Wrap(children: [
-            const Text('시작하면 ', style: TextStyle(fontSize: 12, color: Palette.mute)),
-            _link('이용약관', '/terms'),
+            Text(tr('app.login.006'), style: TextStyle(fontSize: 12, color: Palette.mute)),
+            _link(tr('app.login.007'), '/terms'),
             const Text(' · ', style: TextStyle(fontSize: 12, color: Palette.mute)),
-            _link('개인정보 처리방침', '/privacy'),
-            const Text('에 동의하게 돼요.', style: TextStyle(fontSize: 12, color: Palette.mute)),
+            _link(tr('footer.privacy'), '/privacy'),
+            Text(tr('app.login.008'), style: TextStyle(fontSize: 12, color: Palette.mute)),
           ]),
           const SizedBox(height: 28),
-          Center(child: TextButton(onPressed: () => Navigator.pop(context, false), style: TextButton.styleFrom(foregroundColor: Palette.sub), child: const Text('먼저 둘러볼게요'))),
+          Center(child: TextButton(onPressed: () => Navigator.pop(context, false), style: TextButton.styleFrom(foregroundColor: Palette.sub), child: Text(tr('login.browse_first')))),
         ]),
       ),
     );
@@ -229,7 +230,7 @@ class _OAuthWebViewScreenState extends State<OAuthWebViewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('${OAuth.names[widget.provider]} 로그인')),
+      appBar: AppBar(title: Text(tr('app.login.009', {'provider': OAuth.names[widget.provider]}))),
       body: Stack(children: [
         WebViewWidget(controller: _web),
         if (_loading) const LinearProgressIndicator(),
@@ -243,20 +244,20 @@ Future<bool> showJoinNotice(BuildContext context, {required String provider, req
   final name = OAuth.names[provider] ?? provider;
   final go = await confirmDialog(
     context,
-    title: rejoin ? '새 회원으로 가입했어요' : '가입을 마쳤어요',
+    title: rejoin ? tr('login.rejoined_title') : tr('login.joined_title'),
     body: rejoin
-        ? '$name 계정으로 새 회원 가입이 됐어요.\n\n탈퇴한 예전 계정과는 다른 계정이라 예전 주문 · 코멘트 · 리뷰 · 찜은 이어지지 않아요. 예전 주문 · 결제 기록은 법에 따라 따로 보관돼요.\n\n가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.'
-        : '$name 계정으로 가입했어요. 환영해요!\n\n가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.',
-    ok: '시작하기',
-    cancel: '가입 취소',
+        ? tr('app.login.010', {'name': name})
+        : tr('app.login.011', {'name': name}),
+    ok: tr('login.start'),
+    cancel: tr('login.cancel_join'),
   );
   if (go || !context.mounted) return true;
-  final sure = await confirmDialog(context, title: '가입을 취소할까요?', body: '방금 만든 계정을 바로 지우고 로그아웃해요.', ok: '가입 취소', cancel: '계속 이용하기', danger: true);
+  final sure = await confirmDialog(context, title: tr('login.cancel_join_q'), body: tr('login.cancel_join_body'), ok: tr('login.cancel_join'), cancel: tr('login.keep_using'), danger: true);
   if (!sure) return true;
   await Api.withdraw(null).catchError((_) => <String, dynamic>{});
   await LocalFlags.setReprompt(true);
   await auth.logout();
-  if (context.mounted) toast(context, '가입을 취소했어요');
+  if (context.mounted) toast(context, tr('login.join_cancelled'));
   return false;
 }
 
@@ -282,27 +283,27 @@ class _TestLoginScreenState extends State<TestLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('테스트 계정 로그인')),
+      appBar: AppBar(title: Text(tr('login.test_title'))),
       body: ListView(padding: const EdgeInsets.all(24), children: [
         if (auth.loggedIn) ...[
-          Text('지금 ${auth.user!.name}(으)로 로그인돼 있어요.'),
+          Text(tr('app.login.012', {'name': auth.user!.name})),
           const SizedBox(height: 12),
-          BusyButton('로그아웃하고 테스트 계정으로 로그인', kind: BtnKind.secondary, onPressed: () async {
+          BusyButton(tr('login.logout_test'), kind: BtnKind.secondary, onPressed: () async {
             await auth.logout();
             if (mounted) setState(() {});
           }),
         ] else ...[
-          TextField(controller: _email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.username], decoration: const InputDecoration(labelText: '아이디(이메일)')),
+          TextField(controller: _email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.username], decoration: InputDecoration(labelText: tr('login.test_id'))),
           const SizedBox(height: 12),
-          TextField(controller: _pw, obscureText: true, autofillHints: const [AutofillHints.password], decoration: const InputDecoration(labelText: '비밀번호')),
+          TextField(controller: _pw, obscureText: true, autofillHints: const [AutofillHints.password], decoration: InputDecoration(labelText: tr('login.test_pw'))),
           const SizedBox(height: 18),
-          BusyButton('로그인', onPressed: () async {
+          BusyButton(tr('header.login'), onPressed: () async {
             await auth.signInWithEmail(_email.text.trim(), _pw.text);
             Push.refreshSilently();
             auth.landAfterLogin();
             if (context.mounted) Navigator.pop(context, true);
           }),
-          const Note('심사 · 테스트용으로 발급된 계정만 들어갈 수 있어요.'),
+          Note(tr('login.test_only')),
         ],
       ]),
     );

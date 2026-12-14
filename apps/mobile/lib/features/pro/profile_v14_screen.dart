@@ -6,15 +6,18 @@ import '../../core/auth/auth_state.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/upload/uploader.dart';
 import '../../core/util/labels.dart';
-import '../onboarding/onboarding.dart' show lessonLevels, lessonTypes;
+import '../onboarding/onboarding.dart' show lessonLevels, lessonTypes, levelName;
+import '../../core/i18n/i18n.dart';
 
 /// 앱 v14 선생님 정보 — 영문 이름 / 레슨 대상 · 레벨 · 나이 · 방식 / 학력 / 재직 · 출강 · 수상 · 심사 · 연주 · 매니지먼트 /
 /// 대표 경력 한 줄 · 전문 분야 · 가르치는 방식. 웹 pages/profile-v14.js와 같은 서버 값(PATCH /experts/profile)을 쓴다.
-const _modes = [('comment', '악보 코멘트'), ('online', '온라인 레슨'), ('offline', '대면 레슨')];
-const _degrees = [('hs', '고등학교'), ('un', '학사'), ('ms', '석사'), ('dr', '박사 · 최고연주자')];
-const _eduStatus = [('graduated', '졸업'), ('completed', '수료'), ('enrolled', '재학')];
-const _roles = [('full', '정교수'), ('assoc', '부교수 · 조교수'), ('adjunct', '겸임교수'), ('lecturer', '시간강사'), ('arts_school', '예중 · 예고 출강')];
+List<(String, String)> get _modes => [('comment', tr('onboard.tut_s1')), ('online', tr('teacher.online_name')), ('offline', tr('teacher.offline_name'))];
+List<(String, String)> get _degrees => [('hs', tr('degree.hs')), ('un', tr('degree.un')), ('ms', tr('degree.ms')), ('dr', tr('profile_v14.016'))];
+List<(String, String)> get _eduStatus => [('graduated', tr('profile_v14.017')), ('completed', tr('teacher.completed_course')), ('enrolled', tr('teacher.enrolled'))];
+List<(String, String)> get _roles => [('full', tr('role.full')), ('assoc', tr('role.assoc')), ('adjunct', tr('role.adjunct')), ('lecturer', tr('role.lecturer')), ('arts_school', tr('role.arts_school'))];
+// 전문 분야 값은 서버에 한국어 그대로 저장한다. 화면 글자만 문구 키 profile_v14.025~036으로 바꾼다
 const _specialties = ['입시', '콩쿠르', '기초', '테크닉', '음악 해석', '초견', '이론 · 화성', '앙상블', '반주', '무대 · 오디션', '유학 준비', '취미 · 성인'];
+String _specName(String s) => _specialties.contains(s) ? tr('profile_v14.${(_specialties.indexOf(s) + 25).toString().padLeft(3, '0')}') : s;
 
 class ProfileV14Screen extends StatefulWidget {
   const ProfileV14Screen({super.key});
@@ -48,11 +51,11 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
   /// 대표 경력 한 줄 확인 상태(admin v7): 운영팀이 서류로 확인한 것만 학생 화면에 보인다
   String _lineStatus() {
     final p = _p;
-    if (p == null || p['careerLine'] == null) return '운영팀이 서류로 확인한 뒤에 학생 화면에 보여요.';
+    if (p == null || p['careerLine'] == null) return tr('profile_v14.069');
     return switch (p['careerLineStatus']) {
-      'verified' => '✓ 확인됨 · 학생 화면에 보여요',
-      'fix_requested' => '수정 요청이 왔어요${p['careerLineNote'] != null ? ' · ${p['careerLineNote']}' : ''}',
-      _ => '운영팀 확인 중 · 확인되면 학생 화면에 보여요',
+      'verified' => tr('profile_v14.002'),
+      'fix_requested' => tr('app.profile_v14.001', {'careerLineNote': p['careerLineNote'] != null ? ' · ${p['careerLineNote']}' : ''}),
+      _ => tr('profile_v14.001'),
     };
   }
 
@@ -105,7 +108,7 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
   }
 
   Json _body() {
-    if (_ages.isEmpty) throw ApiException(400, 'validation', '가르치는 나이를 한 가지는 골라 주세요.');
+    if (_ages.isEmpty) throw ApiException(400, 'validation', tr('join.need_age'));
     List<String> lines(TextEditingController c) => c.text.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
     final education = [
       for (final (k, _) in _degrees)
@@ -121,7 +124,7 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
     for (final a in _awards) {
       if (a.ctl.text.trim().isEmpty) continue;
       final y = a.year.text.trim();
-      if (y.isNotEmpty && int.tryParse(y) == null) throw ApiException(400, 'validation', '수상 연도는 네 자리로 적어 주세요.');
+      if (y.isNotEmpty && int.tryParse(y) == null) throw ApiException(400, 'validation', tr('profile_v14.080'));
       awards.add({'title': a.ctl.text.trim(), if (y.isNotEmpty) 'year': int.parse(y), if (a.flag) 'intl': true});
     }
     return {
@@ -157,43 +160,43 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('선생님 정보')),
+      appBar: AppBar(title: Text(tr('pro.191'))),
       body: _p == null
-          ? (_error != null ? EmptyState(title: '불러오지 못했어요', body: errorText(_error!)) : const Center(child: CircularProgressIndicator(strokeWidth: 2)))
+          ? (_error != null ? EmptyState(title: tr('common.load_failed'), body: errorText(_error!)) : const Center(child: CircularProgressIndicator(strokeWidth: 2)))
           : ListView(
               padding: const EdgeInsets.fromLTRB(22, 4, 22, 40),
               children: [
-                const SectionHeader('기본 정보', top: 4),
+                SectionHeader(tr('join.s_basic'), top: 4),
                 TextField(
                   controller: _en,
                   maxLength: 50,
-                  decoration: const InputDecoration(labelText: '영문 이름 (선택)', hintText: '예) Seoyeon Yoon'),
+                  decoration: InputDecoration(labelText: tr('app.profile_v14.002'), hintText: tr('app.profile_v14.003')),
                 ),
-                const SectionHeader('레슨 대상'),
+                SectionHeader(tr('filter.goal')),
                 _chips([for (final (k, n, _) in lessonTypes) PickChip(n, selected: _goals.contains(k), onTap: () => _toggle(_goals, k))]),
                 for (final (k, n, _) in lessonTypes)
                   if (_goals.contains(k)) ...[
                     Padding(
                       padding: const EdgeInsets.only(top: 12, bottom: 6),
-                      child: Text('$n 레벨', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      child: Text(tr('profile_v14.049', {'n': n}), style: const TextStyle(fontWeight: FontWeight.w700)),
                     ),
                     _chips([
                       for (final l in lessonLevels[k]!)
-                        PickChip(l, selected: _levels[k]?.contains(l) ?? false, onTap: () => _toggle(_levels.putIfAbsent(k, () => {}), l)),
+                        PickChip(levelName(k, l), selected: _levels[k]?.contains(l) ?? false, onTap: () => _toggle(_levels.putIfAbsent(k, () => {}), l)),
                     ]),
                   ],
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 14, bottom: 6),
-                  child: Text('가르치는 나이 (한 가지 이상)', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(tr('app.profile_v14.004'), style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 _chips([for (final (k, n) in teachAges) PickChip(n, selected: _ages.contains(k), onTap: () => _toggle(_ages, k))]),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 14, bottom: 6),
-                  child: Text('레슨 방식', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(tr('filter.method'), style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 _chips([for (final (k, n) in _modes) PickChip(n, selected: _modesSel.contains(k), onTap: () => _toggle(_modesSel, k))]),
-                const SectionHeader('학력'),
-                const Note('가장 높은 학위가 ‘최종 학위’로 보여요.', top: 0),
+                SectionHeader(tr('teacher.education')),
+                Note(tr('app.profile_v14.005'), top: 0),
                 for (final (k, n) in _degrees)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -204,7 +207,7 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
                           flex: 3,
                           child: TextField(
                             controller: _edu[k]!.$1,
-                            decoration: const InputDecoration(hintText: '학교'),
+                            decoration: InputDecoration(hintText: tr('home.row_school')),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -212,7 +215,7 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
                           flex: 2,
                           child: TextField(
                             controller: _edu[k]!.$2,
-                            decoration: const InputDecoration(hintText: '전공'),
+                            decoration: InputDecoration(hintText: tr('goal.major')),
                           ),
                         ),
                         DropdownButton<String>(
@@ -230,14 +233,14 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
                       ],
                     ),
                   ),
-                const SectionHeader('재직 · 출강'),
+                SectionHeader(tr('profile_v14.060')),
                 for (final t in _teach)
                   Row(
                     children: [
                       Expanded(
                         child: TextField(
                           controller: t.ctl,
-                          decoration: const InputDecoration(hintText: '학교'),
+                          decoration: InputDecoration(hintText: tr('home.row_school')),
                         ),
                       ),
                       DropdownButton<String>(
@@ -254,15 +257,15 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
                       ),
                     ],
                   ),
-                if (_teach.length < 8) TextButton(onPressed: () => setState(() => _teach.add(_Row('', 'full'))), child: const Text('+ 추가')),
-                const SectionHeader('수상'),
+                if (_teach.length < 8) TextButton(onPressed: () => setState(() => _teach.add(_Row('', 'full'))), child: Text(tr('profile_v14.059'))),
+                SectionHeader(tr('home.row_awards')),
                 for (final a in _awards)
                   Row(
                     children: [
                       Expanded(
                         child: TextField(
                           controller: a.ctl,
-                          decoration: const InputDecoration(hintText: '대회 · 순위'),
+                          decoration: InputDecoration(hintText: tr('app.profile_v14.006')),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -271,53 +274,53 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
                         child: TextField(
                           controller: a.year,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(hintText: '연도'),
+                          decoration: InputDecoration(hintText: tr('profile_v14.043')),
                         ),
                       ),
                       Checkbox(value: a.flag, onChanged: (v) => setState(() => a.flag = v ?? false)),
-                      const Text('국제', style: TextStyle(fontSize: 12)),
+                      Text(tr('teacher.intl'), style: TextStyle(fontSize: 12)),
                     ],
                   ),
-                if (_awards.length < 20) TextButton(onPressed: () => setState(() => _awards.add(_Row())), child: const Text('+ 추가')),
+                if (_awards.length < 20) TextButton(onPressed: () => setState(() => _awards.add(_Row())), child: Text(tr('profile_v14.059'))),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _judge,
                   minLines: 2,
                   maxLines: 5,
-                  decoration: const InputDecoration(labelText: '심사 경력 (한 줄에 하나)', alignLabelWithHint: true),
+                  decoration: InputDecoration(labelText: tr('app.profile_v14.007'), alignLabelWithHint: true),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _perf,
                   minLines: 2,
                   maxLines: 5,
-                  decoration: const InputDecoration(labelText: '연주 활동 · 소속 (한 줄에 하나)', alignLabelWithHint: true),
+                  decoration: InputDecoration(labelText: tr('app.profile_v14.008'), alignLabelWithHint: true),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _mgmt,
                   maxLength: 80,
-                  decoration: const InputDecoration(labelText: '매니지먼트 (선택)'),
+                  decoration: InputDecoration(labelText: tr('app.profile_v14.009')),
                 ),
-                const Note('수강생에게는 서류로 확인한 경력만 ‘확인됨’으로 보여요. 증빙은 ‘경력 · 인증 서류’에 올려 주세요.'),
-                const SectionHeader('소개'),
+                Note(tr('app.profile_v14.010')),
+                SectionHeader(tr('notes.about')),
                 TextField(
                   controller: _line,
                   maxLength: 16,
-                  decoration: const InputDecoration(labelText: '대표 경력 한 줄 (16자 · 카드에 보여요)', hintText: '예) 서울대 음대 교수'),
+                  decoration: InputDecoration(labelText: tr('app.profile_v14.011'), hintText: tr('app.profile_v14.012')),
                 ),
                 Note(_lineStatus()),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 10, bottom: 6),
-                  child: Text('전문 분야 (5개까지)', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(tr('app.profile_v14.013'), style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 _chips([
                   for (final s in _specialties)
                     PickChip(
-                      '#$s',
+                      '#${_specName(s)}',
                       selected: _spec.contains(s),
                       onTap: () {
-                        if (!_spec.contains(s) && _spec.length >= 5) return toast(context, '전문 분야는 5개까지 고를 수 있어요.');
+                        if (!_spec.contains(s) && _spec.length >= 5) return toast(context, tr('profile_v14.078'));
                         _toggle(_spec, s);
                       },
                     ),
@@ -328,7 +331,7 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
                   maxLength: 400,
                   minLines: 3,
                   maxLines: 6,
-                  decoration: const InputDecoration(labelText: '가르치는 방식 (400자)', alignLabelWithHint: true),
+                  decoration: InputDecoration(labelText: tr('app.profile_v14.014'), alignLabelWithHint: true),
                 ),
               ],
             ),
@@ -336,14 +339,14 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
           ? null
           : BottomCta(
               child: BusyButton(
-                '저장',
+                tr('common.save'),
                 onPressed: () async {
                   final ok = await runAction(context, () async {
                     await Api.updateExpertProfile(_body());
                     await auth.refresh();
                   });
                   if (ok && context.mounted) {
-                    toast(context, '저장했어요');
+                    toast(context, tr('notes.saved'));
                     Navigator.pop(context);
                   }
                 },
@@ -354,7 +357,7 @@ class _ProfileV14ScreenState extends State<ProfileV14Screen> {
 }
 
 /// 이름 가리기(앱 v14): 사유 · 설명(10~300자) · 증빙(선택) · 동의 → 운영팀 심사. 승인되면 "김OO"로 보이고 사진이 가려진다
-const _anonReasons = [('dual_job', '겸직 규정'), ('org_rule', '소속 단체 규정'), ('safety', '신변 보호'), ('other', '기타')];
+List<(String, String)> get _anonReasons => [('dual_job', tr('profile_v14.037')), ('org_rule', tr('profile_v14.038')), ('safety', tr('profile_v14.039')), ('other', tr('media.other'))];
 
 class AnonymityScreen extends StatefulWidget {
   const AnonymityScreen({super.key});
@@ -381,7 +384,7 @@ class _AnonymityScreenState extends State<AnonymityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('이름 가리기')),
+      appBar: AppBar(title: Text(tr('pro.194'))),
       body: AsyncView<Json>(
         key: _key,
         load: Api.anonymity,
@@ -392,22 +395,22 @@ class _AnonymityScreenState extends State<AnonymityScreen> {
             padding: const EdgeInsets.fromLTRB(22, 8, 22, 40),
             children: [
               if (st == 'pending') ...[
-                const Badge2('심사 중'),
-                Note('${dateText(a['requestedAt'])} 신청했어요. 승인되면 수강생에게 ‘${a['maskedName'] ?? ''}’으로 보이고 사진이 가려져요.'),
+                Badge2(tr('expert_status.pending')),
+                Note(tr('app.profile_v14.015', {'a': dateText(a['requestedAt']), 'a2': a['maskedName'] ?? ''})),
                 const SizedBox(height: 12),
                 BusyButton(
-                  '신청 취소',
+                  tr('orders.073'),
                   kind: BtnKind.secondary,
                   onPressed: () async {
                     if (await runAction(context, () => Api.cancelAnonymity()) && context.mounted) _reload();
                   },
                 ),
               ] else if (st == 'approved') ...[
-                const Badge2('이름 가리기 사용 중', tone: Tone.green),
-                Note('수강생에게 ‘${a['maskedName'] ?? ''}’으로 보이고 사진이 가려져요.'),
+                Badge2(tr('profile_v14.092'), tone: Tone.green),
+                Note(tr('app.profile_v14.016', {'a': a['maskedName'] ?? ''})),
                 const SizedBox(height: 12),
                 BusyButton(
-                  '이름 다시 보이기',
+                  tr('profile_v14.094'),
                   kind: BtnKind.secondary,
                   onPressed: () async {
                     if (await runAction(context, () => Api.cancelAnonymity()) && context.mounted) _reload();
@@ -417,10 +420,10 @@ class _AnonymityScreenState extends State<AnonymityScreen> {
                 if (st == 'rejected' || st == 'revoked')
                   SoftBox(
                     color: Palette.orangeTint,
-                    child: Text('${st == 'revoked' ? '운영팀이 실명으로 되돌렸어요' : '반려됐어요'}${a['reviewNote'] != null ? ': ${a['reviewNote']}' : ''}\n사정이 있으면 다시 신청할 수 있어요.'),
+                    child: Text(tr('app.profile_v14.017', {'st': st == 'revoked' ? tr('profile_v14.095') : tr('profile_v14.096'), 'reviewNote': a['reviewNote'] != null ? ': ${a['reviewNote']}' : ''})),
                   ),
-                const Note('겸직 규정 등으로 실명을 밝히기 어려우면 신청해 주세요. 승인되면 이름이 ‘김OO’처럼 보이고 사진이 가려져요. 경력 · 학력은 그대로 보여요.'),
-                const SectionHeader('사유'),
+                Note(tr('profile_v14.098')),
+                SectionHeader(tr('orders.126')),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -432,7 +435,7 @@ class _AnonymityScreenState extends State<AnonymityScreen> {
                   maxLength: 300,
                   minLines: 3,
                   maxLines: 6,
-                  decoration: const InputDecoration(labelText: '자세한 설명 (10~300자)', alignLabelWithHint: true),
+                  decoration: InputDecoration(labelText: tr('app.profile_v14.018'), alignLabelWithHint: true),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => runAction(context, () async {
@@ -440,26 +443,26 @@ class _AnonymityScreenState extends State<AnonymityScreen> {
                     if (f != null) setState(() => _file = f);
                   }),
                   icon: const Icon(Icons.attach_file, size: 18),
-                  label: Text(_file?.name ?? '증빙 파일 (선택 · 운영팀만 봐요)', overflow: TextOverflow.ellipsis),
+                  label: Text(_file?.name ?? tr('app.profile_v14.019'), overflow: TextOverflow.ellipsis),
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
                   value: _agree,
                   onChanged: (v) => setState(() => _agree = v ?? false),
-                  title: const Text('사실과 다르면 승인이 취소될 수 있다는 것에 동의해요.', style: TextStyle(fontSize: 13.5)),
+                  title: Text(tr('profile_v14.104'), style: TextStyle(fontSize: 13.5)),
                 ),
                 BusyButton(
-                  '이름 가리기 신청',
+                  tr('profile_v14.105'),
                   onPressed: () async {
-                    if (_detail.text.trim().length < 10) return toast(context, '설명을 10자 이상 적어 주세요.');
-                    if (!_agree) return toast(context, '동의에 체크해 주세요.');
+                    if (_detail.text.trim().length < 10) return toast(context, tr('profile_v14.107'));
+                    if (!_agree) return toast(context, tr('profile_v14.108'));
                     final ok = await runAction(context, () async {
                       final fileId = _file == null ? null : await uploadOne(_file!, purpose: 'verification');
                       await Api.requestAnonymity({'reason': _reason, 'detail': _detail.text.trim(), 'agree': true, 'fileId': ?fileId});
                     });
                     if (ok && context.mounted) {
-                      toast(context, '이름 가리기를 신청했어요');
+                      toast(context, tr('profile_v14.109'));
                       _reload();
                     }
                   },

@@ -13,10 +13,13 @@ import '../../core/ui/widgets.dart';
 import '../../core/util/labels.dart';
 import '../home/expert_widgets.dart';
 import '../orders/order_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 // 화면에서 고르는 보기(서버는 글자로 저장한다) — 웹 my.js와 같은 목록
+// 목표 · 수준 값은 서버에 한국어 그대로 저장한다. 화면 글자만 문구 키 my.goal_<순서> · my.level_<순서>로 바꾼다
 const _goals = ['입시', '콩쿠르', '오디션', '전공 실기', '연주회 준비', '취미'];
 const _levels = ['입문', '취미', '입시생', '전공생', '전문 연주자'];
+String _optName(List<String> list, String prefix, String v) => list.contains(v) ? tr('my.${prefix}_${list.indexOf(v) + 1}') : v;
 
 /// 내 정보 — 이름 · 이메일 · 악기 · 목표 · 수준(선생님이 코멘트할 때 참고)
 class ProfileScreen extends StatefulWidget {
@@ -55,7 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('내 정보')),
+      appBar: AppBar(title: Text(tr('nav.pro_me'))),
       body: AsyncView<(Json, List<Json>)>(
         load: _load,
         builder: (context, d, _) {
@@ -63,12 +66,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final genres = cats.where((c) => c['parentId'] == null).toList();
           return StatefulBuilder(
             builder: (context, set) => ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
-              const Note('선생님이 코멘트할 때 참고해요. 이름은 선생님에게만 보여요.', top: 0),
+              Note(tr('my.profile_note'), top: 0),
               const SizedBox(height: 14),
-              TextField(controller: _name, maxLength: 50, decoration: const InputDecoration(labelText: '이름')),
+              TextField(controller: _name, maxLength: 50, decoration: InputDecoration(labelText: tr('join.name'))),
               const SizedBox(height: 6),
-              TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: '이메일', helperText: '문의 답변 등을 받을 주소예요')),
-              const SectionHeader('악기 · 분야 (10개까지)'),
+              TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('footer.biz_email'), helperText: tr('app.my_sub.001'))),
+              SectionHeader(tr('app.my_sub.002')),
               for (final g in genres) ...[
                 Padding(padding: const EdgeInsets.only(top: 6, bottom: 6), child: Text('${g['name']}', style: const TextStyle(fontSize: 12.5, color: Palette.mute))),
                 Wrap(spacing: 8, runSpacing: 8, children: [
@@ -76,18 +79,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     PickChip('${c['name']}', selected: _cats.contains(c['id']), onTap: () => set(() => _cats.contains(c['id']) ? _cats.remove(c['id']) : _cats.add('${c['id']}'))),
                 ]),
               ],
-              const SectionHeader('목표'),
+              SectionHeader(tr('schedule.goal')),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final g in {..._goals, ..._goalSet})
-                  PickChip(g, selected: _goalSet.contains(g), onTap: () => set(() => _goalSet.contains(g) ? _goalSet.remove(g) : _goalSet.add(g))),
+                  PickChip(_optName(_goals, 'goal', g), selected: _goalSet.contains(g), onTap: () => set(() => _goalSet.contains(g) ? _goalSet.remove(g) : _goalSet.add(g))),
               ]),
-              const SectionHeader('수준'),
+              SectionHeader(tr('my.level')),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final l in {..._levels, ?_level}) PickChip(l, selected: _level == l, onTap: () => set(() => _level = _level == l ? null : l)),
+                for (final l in {..._levels, ?_level}) PickChip(_optName(_levels, 'level', l), selected: _level == l, onTap: () => set(() => _level = _level == l ? null : l)),
               ]),
               const SizedBox(height: 24),
-              BusyButton('저장하기', onPressed: () async {
-                if (_cats.length > 10) throw ApiException(0, 'v', '분야는 10개까지 고를 수 있어요.');
+              BusyButton(tr('my.save'), onPressed: () async {
+                if (_cats.length > 10) throw ApiException(0, 'v', tr('join.max_fields'));
                 await Api.updateMe({
                   if (_name.text.trim().isNotEmpty) 'displayName': _name.text.trim(),
                   'email': _email.text.trim().isEmpty ? null : _email.text.trim(),
@@ -96,7 +99,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'level': _level,
                 });
                 await auth.refresh();
-                if (context.mounted) toast(context, '저장했어요');
+                if (context.mounted) toast(context, tr('notes.saved'));
               }),
             ]),
           );
@@ -144,12 +147,12 @@ class _PagedListState extends State<PagedList> {
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null && _items.isEmpty) return EmptyState(title: isNotReady(_error) ? '준비 중이에요' : '불러오지 못했어요', body: errorText(_error!));
+    if (_error != null && _items.isEmpty) return EmptyState(title: isNotReady(_error) ? tr('app.my_sub.003') : tr('common.load_failed'), body: errorText(_error!));
     return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
       if (!_loading && _items.isEmpty) widget.empty,
       for (final x in _items) widget.item(context, x),
       if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
-      if (!_loading && _cursor != null) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: _more, child: const Text('더 보기'))),
+      if (!_loading && _cursor != null) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: _more, child: Text(tr('common.more')))),
     ]);
   }
 }
@@ -159,11 +162,11 @@ class PaymentsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('결제 내역')),
+        appBar: AppBar(title: Text(tr('my.menu.payments'))),
         body: PagedList(
           load: (c) => Api.payments(cursor: c),
           listKey: 'payments',
-          empty: const EmptyState(title: '결제 내역이 없어요'),
+          empty: EmptyState(title: tr('my.no_payments')),
           item: (context, p) {
             final st = payStatus[p['status']] ?? ('${p['status']}', Tone.mute);
             return LineCard(
@@ -173,14 +176,14 @@ class PaymentsScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Badge2(st.$1, tone: st.$2),
                     const SizedBox(height: 6),
-                    Text('${p['orderTitle'] ?? '코멘트'}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    Text('${p['expertDisplayName'] ?? ''} 선생님 · ${dateText(p['approvedAt'] ?? p['createdAt'], withTime: true)}',
+                    Text('${p['orderTitle'] ?? tr('method.comment')}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(tr('app.my_sub.004', {'p': p['expertDisplayName'] ?? '', 'withTime': dateText(p['approvedAt'] ?? p['createdAt'], withTime: true)}),
                         style: const TextStyle(fontSize: 12, color: Palette.mute)),
                   ]),
                 ),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(won(p['amountKrw'] as num?), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  if ((p['canceledKrw'] as num? ?? 0) > 0) Text('환불 ${won(p['canceledKrw'] as num)}', style: const TextStyle(fontSize: 12, color: Palette.mute)),
+                  if ((p['canceledKrw'] as num? ?? 0) > 0) Text(tr('app.my_sub.005', {'num': won(p['canceledKrw'] as num)}), style: const TextStyle(fontSize: 12, color: Palette.mute)),
                 ]),
               ]),
             );
@@ -194,13 +197,13 @@ class FavoritesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('찜한 선생님')),
+        appBar: AppBar(title: Text(tr('teacher.faved'))),
         body: AsyncView<Json>(
           load: Api.favorites,
           builder: (context, r, _) {
             favorites.ensure();
             final list = (r['experts'] as List? ?? const []).cast<Map>();
-            if (list.isEmpty) return const EmptyState(title: '찜한 선생님이 없어요', body: '선생님 프로필에서 찜하면 여기에 모여요.');
+            if (list.isEmpty) return EmptyState(title: tr('my.no_favs'), body: tr('my.no_favs_sub'));
             return ListView(padding: const EdgeInsets.symmetric(horizontal: 22), children: [
               for (final e in list) ExpertRow(ExpertCard(e.cast<String, dynamic>())),
             ]);
@@ -214,33 +217,33 @@ class FilesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('내 파일 관리')),
+        appBar: AppBar(title: Text(tr('my.menu.files'))),
         body: AsyncView<Json>(
           load: Api.myFiles,
           builder: (context, r, reload) {
             final files = (r['files'] as List? ?? const []).cast<Map>();
             return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
-              const Note('연주 · 악보 파일이에요. 진행 중인 주문에 낸 파일은 주문이 끝난 뒤에 지울 수 있어요.', top: 0),
-              if (files.isEmpty) const EmptyState(title: '올린 파일이 없어요'),
+              Note(tr('my.files_note'), top: 0),
+              if (files.isEmpty) EmptyState(title: tr('my.no_files')),
               for (final f in files)
                 LineCard(
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${mediaType[f['fileType']] ?? f['fileType']} · ${(f['order'] as Map?)?['title'] ?? '주문에 내지 않은 파일'}',
+                        Text('${mediaType[f['fileType']] ?? f['fileType']} · ${(f['order'] as Map?)?['title'] ?? tr('my.file_no_order')}',
                             style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text('${bytesText(f['fileSize'] as num?)} · ${dateText(f['uploadedAt'])} 올림${f['expiresAt'] != null ? ' · ${dateText(f['expiresAt'])} 만료' : ''}',
+                        Text(tr('app.my_sub.007', {'num': bytesText(f['fileSize'] as num?), 'f': dateText(f['uploadedAt']), 'f2': f['expiresAt'] != null ? tr('app.my_sub.006', {'f': dateText(f['expiresAt'])}) : ''}),
                             style: const TextStyle(fontSize: 12, color: Palette.mute)),
                       ]),
                     ),
                     f['deletable'] == true
-                        ? BusyButton('삭제', kind: BtnKind.small, onPressed: () async {
-                            if (!await confirmDialog(context, title: '파일 삭제', body: '지운 파일은 되살릴 수 없어요.', ok: '삭제', danger: true)) return;
+                        ? BusyButton(tr('my.delete'), kind: BtnKind.small, onPressed: () async {
+                            if (!await confirmDialog(context, title: tr('my.delete_file'), body: tr('my.delete_file_body'), ok: tr('my.delete'), danger: true)) return;
                             final res = await Api.deleteMyFile('${f['id']}');
-                            if (context.mounted) toast(context, res['status'] == 'deleted' ? '삭제했어요' : '삭제를 접수했어요. 곧 지워져요');
+                            if (context.mounted) toast(context, res['status'] == 'deleted' ? tr('my.deleted') : tr('my.delete_queued'));
                             reload();
                           })
-                        : const Text('진행 중', style: TextStyle(fontSize: 12, color: Palette.mute)),
+                        : Text(tr('my.in_progress'), style: TextStyle(fontSize: 12, color: Palette.mute)),
                   ]),
                 ),
             ]);
@@ -266,11 +269,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('알림')),
+        appBar: AppBar(title: Text(tr('app.my_sub.008'))),
         body: PagedList(
           load: (c) => Api.notifications(cursor: c),
           listKey: 'notifications',
-          empty: const EmptyState(title: '새 알림이 없어요'),
+          empty: EmptyState(title: tr('app.my_sub.009')),
           item: (context, n) => InkWell(
             onTap: () => openLink(n['link'] as String?, nav: Navigator.of(context)),
             child: Container(
@@ -314,13 +317,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _withdraw() async {
     final v = await showFormSheet(context,
-        title: '회원 탈퇴',
-        body: '탈퇴하면 되돌릴 수 없어요. 진행 중인 주문이 있으면 끝나거나 취소한 뒤에 탈퇴할 수 있어요.\n\n'
-            '바로 지워지는 것: 이름 · 이메일 · 찜한 선생님 · 알림 받을 기기. 선생님으로 활동 중이었다면 프로필과 상품도 더 이상 보이지 않아요.\n\n'
-            '법에 따라 보관되는 것: 주문 · 결제 · 환불 기록(전자상거래법). 남기신 리뷰 · 질문은 ‘탈퇴한 회원’으로 남아요.\n\n'
-            '같은 카카오 · 네이버로 다시 로그인하면 새 회원으로 시작해요.',
-        fields: const [FieldSpec('reason', '떠나시는 이유(선택)', type: FieldType.textarea, maxLength: 500)],
-        ok: '탈퇴',
+        title: tr('my.leave'),
+        body: tr('app.my_sub.010') +
+            tr('app.my_sub.011') +
+            tr('app.my_sub.012') +
+            tr('app.my_sub.013'),
+        fields: [FieldSpec('reason', tr('my.leave_reason'), type: FieldType.textarea, maxLength: 500)],
+        ok: tr('my.leave_ok'),
         danger: true);
     if (v == null || !mounted) return;
     await runAction(context, () async {
@@ -328,7 +331,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await LocalFlags.setReprompt(true);
       await auth.logout();
       if (!mounted) return;
-      toast(context, '탈퇴했어요. 그동안 이용해 주셔서 고마워요');
+      toast(context, tr('my.left'));
       Navigator.of(context).popUntil((r) => r.isFirst);
     });
   }
@@ -342,17 +345,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onTap: () => launchUrl(Uri.parse('${AppConfig.webOrigin}$path'), mode: LaunchMode.inAppBrowserView),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('설정')),
+      appBar: AppBar(title: Text(tr('my.menu.settings'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 40), children: [
-        const SectionHeader('알림', top: 8),
+        SectionHeader(tr('app.my_sub.008'), top: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('푸시 알림 받기', style: TextStyle(fontSize: 14.5)),
+          title: Text(tr('app.my_sub.014'), style: TextStyle(fontSize: 14.5)),
           subtitle: Text(
             switch (_push) {
-              'unsupported' => '이 기기에서는 아직 쓸 수 없어요(알림 설정 준비 중).',
-              'denied' => '휴대폰 설정에서 레슨링크 알림을 허용해 주세요.',
-              _ => '코멘트 도착 · 예약 확정 같은 소식을 알려 드려요.',
+              'unsupported' => tr('app.my_sub.015'),
+              'denied' => tr('app.my_sub.016'),
+              _ => tr('app.my_sub.017'),
             },
             style: const TextStyle(fontSize: 12),
           ),
@@ -365,29 +368,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       setState(() => _push = p);
                     } else {
                       await Push.disable();
-                      if (context.mounted) toast(context, '이 기기 알림을 껐어요');
+                      if (context.mounted) toast(context, tr('app.my_sub.018'));
                       setState(() => _push = 'default');
                     }
                   }),
         ),
-        const SectionHeader('약관 · 정보'),
-        link('서비스 이용약관', '/terms'),
-        link('개인정보 처리방침', '/privacy'),
-        link('환불 정책', '/refund'),
+        SectionHeader(tr('my.terms_info')),
+        link(tr('footer.terms'), '/terms'),
+        link(tr('footer.privacy'), '/privacy'),
+        link(tr('footer.refund'), '/refund'),
         if (auth.loggedIn) ...[
-          const SectionHeader('계정'),
+          SectionHeader(tr('my.inq_cat.account')),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('로그아웃', style: TextStyle(fontSize: 14.5)),
+            title: Text(tr('my.logout'), style: TextStyle(fontSize: 14.5)),
             onTap: () async {
-              if (!await confirmDialog(context, title: '로그아웃할까요?', body: '다시 들어올 때는 카카오 · 네이버로 로그인해요.', ok: '로그아웃')) return;
+              if (!await confirmDialog(context, title: tr('app.my_sub.019'), body: tr('app.my_sub.020'), ok: tr('my.logout'))) return;
               await auth.logout();
               if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
             },
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('회원 탈퇴', style: TextStyle(fontSize: 14.5, color: Palette.danger)),
+            title: Text(tr('my.leave'), style: TextStyle(fontSize: 14.5, color: Palette.danger)),
             onTap: _withdraw,
           ),
         ],
@@ -399,18 +402,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
 /// 1:1 문의 쓰기. orderId를 주면 그 주문에 대한 문의
 Future<void> askInquiry(BuildContext context, {String? orderId, String category = 'etc', String title = '', VoidCallback? after}) async {
   final v = await showFormSheet(context,
-      title: '1:1 문의',
-      body: '운영팀이 확인하고 답변하면 고객센터의 1:1 문의에서 볼 수 있어요.',
+      title: tr('my.inquiry'),
+      body: tr('my.inq_body'),
       fields: [
-        FieldSpec('category', '종류', type: FieldType.select, options: inquiryCategories, value: orderId != null ? 'order' : category),
-        FieldSpec('title', '제목', required: true, value: title, maxLength: 100),
-        const FieldSpec('body', '내용', type: FieldType.textarea, required: true, maxLength: 3000),
+        FieldSpec('category', tr('notes.kind'), type: FieldType.select, options: inquiryCategories, value: orderId != null ? 'order' : category),
+        FieldSpec('title', tr('my.inq_title'), required: true, value: title, maxLength: 100),
+        FieldSpec('body', tr('my.inq_content'), type: FieldType.textarea, required: true, maxLength: 3000),
       ],
-      ok: '보내기');
+      ok: tr('lesson.send'));
   if (v == null || !context.mounted) return;
   await runAction(context, () async {
     await Api.createInquiry({'category': v['category'], 'title': v['title'], 'body': v['body'], 'orderId': ?orderId});
-    if (context.mounted) toast(context, '문의를 남겼어요');
+    if (context.mounted) toast(context, tr('my.inq_sent'));
     after?.call();
   });
 }
@@ -429,15 +432,15 @@ class _HelpScreenState extends State<HelpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('고객센터')),
+      appBar: AppBar(title: Text(tr('footer.support'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 40), children: [
-        const SectionHeader('자주 묻는 질문', top: 8),
+        SectionHeader(tr('my.faq'), top: 8),
         AsyncView<Json>(
           load: Api.faqs,
           compact: true,
           builder: (context, r, _) {
             final faqs = (r['faqs'] as List? ?? const []).cast<Map>();
-            if (faqs.isEmpty) return const EmptyState(compact: true, title: '등록된 질문이 아직 없어요', body: '궁금한 점은 1:1 문의로 남겨 주세요.');
+            if (faqs.isEmpty) return EmptyState(compact: true, title: tr('my.no_faq'), body: tr('my.no_faq_sub'));
             return Column(children: [
               for (final f in faqs)
                 ExpansionTile(
@@ -451,12 +454,12 @@ class _HelpScreenState extends State<HelpScreen> {
             ]);
           },
         ),
-        SectionHeader('1:1 문의',
+        SectionHeader(tr('my.inquiry'),
             trailing: auth.loggedIn
-                ? TextButton(onPressed: () => askInquiry(context, after: () => setState(() => _inqKey++)), child: const Text('문의하기'))
+                ? TextButton(onPressed: () => askInquiry(context, after: () => setState(() => _inqKey++)), child: Text(tr('my.ask')))
                 : null),
         if (!auth.loggedIn)
-          const Note('로그인하면 1:1 문의를 남길 수 있어요.', top: 0)
+          Note(tr('app.my_sub.021'), top: 0)
         else
           AsyncView<Json>(
             key: ValueKey(_inqKey),
@@ -464,7 +467,7 @@ class _HelpScreenState extends State<HelpScreen> {
             compact: true,
             builder: (context, r, _) {
               final list = (r['inquiries'] as List? ?? const []).cast<Map>();
-              if (list.isEmpty) return const EmptyState(compact: true, title: '남긴 문의가 없어요');
+              if (list.isEmpty) return EmptyState(compact: true, title: tr('my.no_inq'));
               return Column(children: [
                 for (final q in list)
                   ExpansionTile(
@@ -479,14 +482,14 @@ class _HelpScreenState extends State<HelpScreen> {
                     childrenPadding: const EdgeInsets.only(bottom: 12),
                     children: [
                       Text('${q['body']}', style: const TextStyle(fontSize: 13.5, height: 1.6)),
-                      if (q['answer'] != null) SoftBox(child: Text('답변 · ${dateText(q['answeredAt'], withTime: true)}\n${q['answer']}')),
+                      if (q['answer'] != null) SoftBox(child: Text(tr('app.my_sub.022', {'withTime': dateText(q['answeredAt'], withTime: true), 'q': q['answer']}))),
                     ],
                   ),
               ]);
             },
           ),
-        const SectionHeader('신고'),
-        const Note('선생님 · 리뷰 · 소개 영상에 문제가 있으면 그 선생님 프로필의 ‘신고하기’를 눌러 주세요. 운영팀이 확인하고 처리해요.', top: 0),
+        SectionHeader(tr('my.report')),
+        Note(tr('my.report_note'), top: 0),
       ]),
     );
   }

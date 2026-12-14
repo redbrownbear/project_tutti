@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/api.dart';
 import 'firebase_boot.dart';
+import '../i18n/i18n.dart';
 
 /// 로그인한 사용자. 역할은 서버 `GET /auth/me`가 돌려준 값만 쓴다.
 class AuthUser {
@@ -138,7 +139,7 @@ class AuthState extends ChangeNotifier {
     try {
       await fb.FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: password);
     } on fb.FirebaseAuthException {
-      throw ApiException(401, 'auth', '아이디 또는 비밀번호가 맞지 않아요.');
+      throw ApiException(401, 'auth', tr('login.wrong_pw'));
     }
     await refresh();
     _markReady();

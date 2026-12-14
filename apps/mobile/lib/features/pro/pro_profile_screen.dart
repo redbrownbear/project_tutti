@@ -13,6 +13,7 @@ import '../notes/note_screen.dart';
 import '../teacher/teacher_screen.dart';
 import 'credentials_editor.dart';
 import 'profile_v14_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 선생님 '내 정보' — 프로필 · 상품 · 접수 설정 · 커리큘럼 · 수업 나이 · 취미 카드 · 같은 곡 할인 · 경력 · 노트.
 class ProProfileScreen extends StatelessWidget {
@@ -21,7 +22,7 @@ class ProProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('내 정보'), centerTitle: false),
+      appBar: AppBar(title: Text(tr('nav.pro_me')), centerTitle: false),
       body: ListenableBuilder(
         listenable: auth,
         builder: (context, _) {
@@ -35,7 +36,7 @@ class ProProfileScreen extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${p['displayName'] ?? '선생님'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text('${p['displayName'] ?? tr('common.teacher')}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     if (p['headline'] != null) Text('${p['headline']}', style: const TextStyle(fontSize: 13, color: Palette.sub)),
                     if (cats.isNotEmpty) Text(cats.join(' · '), style: const TextStyle(fontSize: 12, color: Palette.mute)),
                   ]),
@@ -43,38 +44,38 @@ class ProProfileScreen extends StatelessWidget {
               ]),
               const SizedBox(height: 12),
               Row(children: [
-                Expanded(child: OutlinedButton(onPressed: () => _editBasic(context, p), child: const Text('프로필 수정'))),
+                Expanded(child: OutlinedButton(onPressed: () => _editBasic(context, p), child: Text(tr('app.pro_profile.001')))),
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton(
                     onPressed: p['id'] == null ? null : () => push(context, TeacherScreen(expertId: '${p['id']}')),
-                    child: const Text('보이는 모습'),
+                    child: Text(tr('app.pro_profile.002')),
                   ),
                 ),
               ]),
-              const SectionHeader('수업'),
-              _item(context, Icons.sell_outlined, '상품 · 가격', const ProServicesScreen()),
-              _item(context, Icons.inbox_outlined, '접수 설정 · 같은 곡 할인', const ProIntakeScreen()),
-              _item(context, Icons.route_outlined, '커리큘럼', const CurriculumScreen()),
-              _item(context, Icons.groups_outlined, '선생님 정보 · 레슨 대상 · 경력', const ProfileV14Screen()),
-              _item(context, Icons.visibility_off_outlined, '이름 가리기', const AnonymityScreen()),
-              _item(context, Icons.style_outlined, '취미 카드', const HobbyCardScreen()),
-              _item(context, Icons.menu_book_outlined, '코멘트 노트', const ProNotesScreen()),
+              SectionHeader(tr('app.pro_profile.003')),
+              _item(context, Icons.sell_outlined, tr('app.pro_profile.004'), const ProServicesScreen()),
+              _item(context, Icons.inbox_outlined, tr('app.pro_profile.005'), const ProIntakeScreen()),
+              _item(context, Icons.route_outlined, tr('app.pro_profile.006'), const CurriculumScreen()),
+              _item(context, Icons.groups_outlined, tr('app.pro_profile.007'), const ProfileV14Screen()),
+              _item(context, Icons.visibility_off_outlined, tr('pro.194'), const AnonymityScreen()),
+              _item(context, Icons.style_outlined, tr('profile_fields.037'), const HobbyCardScreen()),
+              _item(context, Icons.menu_book_outlined, tr('orders.046'), const ProNotesScreen()),
               _item(
                   context,
                   Icons.workspace_premium_outlined,
-                  '경력 · 인증 서류 · 소개 영상',
+                  tr('pro.195'),
                   Scaffold(
-                    appBar: AppBar(title: const Text('경력 · 서류')),
+                    appBar: AppBar(title: Text(tr('app.pro_profile.008'))),
                     body: const SingleChildScrollView(padding: EdgeInsets.fromLTRB(22, 4, 22, 40), child: CredentialsEditor()),
                   )),
-              const SectionHeader('계정'),
-              _item(context, Icons.notifications_none, '알림', const NotificationsScreen()),
-              _item(context, Icons.settings_outlined, '설정 · 알림 받기', const SettingsScreen()),
+              SectionHeader(tr('my.inq_cat.account')),
+              _item(context, Icons.notifications_none, tr('app.pro_profile.009'), const NotificationsScreen()),
+              _item(context, Icons.settings_outlined, tr('app.pro_profile.010'), const SettingsScreen()),
               const LanguageTile(),
-              _item(context, Icons.help_outline, '고객센터', const HelpScreen()),
+              _item(context, Icons.help_outline, tr('footer.support'), const HelpScreen()),
               const SizedBox(height: 16),
-              FilledButton(onPressed: () => auth.setTeacherMode(false), child: const Text('수강생으로 전환')),
+              FilledButton(onPressed: () => auth.setTeacherMode(false), child: Text(tr('header.to_student'))),
             ]),
           );
         },
@@ -92,19 +93,19 @@ class ProProfileScreen extends StatelessWidget {
 
   Future<void> _editBasic(BuildContext context, Json p) async {
     final v = await showFormSheet(context,
-        title: '프로필 수정',
+        title: tr('app.pro_profile.001'),
         fields: [
-          FieldSpec('displayName', '활동 이름', required: true, value: p['displayName'] as String?, maxLength: 30),
-          FieldSpec('headline', '직함', value: p['headline'] as String?, maxLength: 100),
-          FieldSpec('bio', '선생님 한마디', type: FieldType.textarea, value: p['bio'] as String?, maxLength: 2000),
+          FieldSpec('displayName', tr('pro.185'), required: true, value: p['displayName'] as String?, maxLength: 30),
+          FieldSpec('headline', tr('app.pro_profile.011'), value: p['headline'] as String?, maxLength: 100),
+          FieldSpec('bio', tr('teacher.message'), type: FieldType.textarea, value: p['bio'] as String?, maxLength: 2000),
         ],
-        ok: '저장');
+        ok: tr('common.save'));
     if (v == null || !context.mounted) return;
     if (await runAction(context, () async {
       await Api.updateExpertProfile({'displayName': v['displayName'], 'headline': v['headline'], 'bio': v['bio']});
       await auth.refresh();
     })) {
-      if (context.mounted) toast(context, '저장했어요');
+      if (context.mounted) toast(context, tr('notes.saved'));
     }
   }
 }
@@ -125,28 +126,28 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
       [for (final c in (auth.expert?['categories'] as List? ?? const [])) ('${(c as Map)['id']}', '${c['name']}')];
 
   static String lessonText(Map? o) {
-    if (o == null) return '1:1 레슨';
+    if (o == null) return tr('home.hero_title_em');
     final m = [
-      if (o['offline'] != null) '대면 ${won((o['offline'] as Map)['priceKrw'] as num?)}',
-      if (o['online'] != null) '온라인 ${won((o['online'] as Map)['priceKrw'] as num?)}',
+      if (o['offline'] != null) tr('app.pro_profile.012', {'num': won((o['offline'] as Map)['priceKrw'] as num?)}),
+      if (o['online'] != null) tr('app.pro_profile.013', {'num': won((o['online'] as Map)['priceKrw'] as num?)}),
     ].join(' · ');
-    return '레슨 ${o['durationMin']}분 · $m';
+    return tr('app.pro_profile.014', {'o': o['durationMin'], 'm': m});
   }
 
   Future<void> _addCrit() async {
-    if (_cats.isEmpty) return toast(context, '프로필에 가르치는 분야가 없어요. 먼저 분야를 정해 주세요.');
+    if (_cats.isEmpty) return toast(context, tr('app.pro_profile.015'));
     final v = await showFormSheet(context,
-        title: '코멘트 상품 추가',
+        title: tr('app.pro_profile.016'),
         fields: [
-          FieldSpec('categoryId', '분야', type: FieldType.select, options: _cats),
-          const FieldSpec('title', '상품 이름', required: true, hint: '예: 연주 코멘트'),
-          FieldSpec('mediaType', '받는 자료', type: FieldType.select, options: [for (final e in mediaType.entries) (e.key, e.value)], value: 'video'),
-          const FieldSpec('priceKrw', '기본 가격(원)', type: FieldType.number, required: true),
-          const FieldSpec('perMinuteKrw', '1분당 추가 금액(원, 영상 · 녹음만 · 선택)', type: FieldType.number, hint: '예: 10000'),
-          const FieldSpec('description', '설명', type: FieldType.textarea),
+          FieldSpec('categoryId', tr('home.field'), type: FieldType.select, options: _cats),
+          FieldSpec('title', tr('pro.053'), required: true, hint: tr('pro.071')),
+          FieldSpec('mediaType', tr('pro.072'), type: FieldType.select, options: [for (final e in mediaType.entries) (e.key, e.value)], value: 'video'),
+          FieldSpec('priceKrw', tr('pro.073'), type: FieldType.number, required: true),
+          FieldSpec('perMinuteKrw', tr('pro.074'), type: FieldType.number, hint: tr('pro.075')),
+          FieldSpec('description', tr('pro.063'), type: FieldType.textarea),
         ],
-        body: '영상 · 녹음 코멘트는 정해진 기본 길이를 넘으면 1분마다 더 받을 수 있어요. 비우면 길이와 상관없이 같은 가격이에요.',
-        ok: '추가');
+        body: tr('app.pro_profile.017'),
+        ok: tr('pro.064'));
     if (v == null || !mounted) return;
     final perMin = ['video', 'audio'].contains(v['mediaType']) ? intOf(v['perMinuteKrw']) : null;
     if (await runAction(context, () => Api.createService({
@@ -157,32 +158,32 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
           'perMinuteKrw': ?perMin,
           if (v['description']!.isNotEmpty) 'description': v['description'],
         }))) {
-      if (mounted) toast(context, '상품을 추가했어요');
+      if (mounted) toast(context, tr('pro.077'));
       _reload();
     }
   }
 
   Future<void> _addLesson() async {
-    if (_cats.isEmpty) return toast(context, '프로필에 가르치는 분야가 없어요. 먼저 분야를 정해 주세요.');
+    if (_cats.isEmpty) return toast(context, tr('app.pro_profile.015'));
     final v = await showFormSheet(context,
-        title: '1:1 레슨 상품 추가',
-        body: '대면 · 온라인 중 여는 방식의 가격을 넣어 주세요(안 여는 방식은 비워 두세요).',
+        title: tr('pro.051'),
+        body: tr('pro.052'),
         fields: [
-          FieldSpec('categoryId', '분야', type: FieldType.select, options: _cats),
-          const FieldSpec('title', '상품 이름', required: true, hint: '예: 1:1 레슨 60분'),
-          const FieldSpec('durationMin', '레슨 길이(분)', type: FieldType.number, required: true, value: '60'),
-          const FieldSpec('offline', '대면 가격(원)', type: FieldType.number),
-          const FieldSpec('location', '대면 장소', hint: '예: 서초동 연습실'),
-          const FieldSpec('online', '온라인 가격(원)', type: FieldType.number),
-          const FieldSpec('timeNote', '가능 시간 안내', hint: '예: 평일 저녁 7시 이후'),
-          const FieldSpec('description', '설명', type: FieldType.textarea),
+          FieldSpec('categoryId', tr('home.field'), type: FieldType.select, options: _cats),
+          FieldSpec('title', tr('pro.053'), required: true, hint: tr('pro.054')),
+          FieldSpec('durationMin', tr('pro.055'), type: FieldType.number, required: true, value: '60'),
+          FieldSpec('offline', tr('pro.083'), type: FieldType.number),
+          FieldSpec('location', tr('pro.057'), hint: tr('pro.058')),
+          FieldSpec('online', tr('pro.084'), type: FieldType.number),
+          FieldSpec('timeNote', tr('pro.061'), hint: tr('pro.062')),
+          FieldSpec('description', tr('pro.063'), type: FieldType.textarea),
         ],
-        ok: '추가');
+        ok: tr('pro.064'));
     if (v == null || !mounted) return;
     final off = intOf(v['offline']);
     final on = intOf(v['online']);
-    if (off == null && on == null) return toast(context, '대면이나 온라인 중 하나는 가격을 넣어 주세요.');
-    if (off != null && v['location']!.isEmpty) return toast(context, '대면 레슨은 장소가 필요해요.');
+    if (off == null && on == null) return toast(context, tr('pro.065'));
+    if (off != null && v['location']!.isEmpty) return toast(context, tr('pro.067'));
     final prices = [?off, ?on];
     if (await runAction(context, () => Api.createService({
           'kind': 'lesson',
@@ -199,7 +200,7 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
           },
           if (v['description']!.isNotEmpty) 'description': v['description'],
         }))) {
-      if (mounted) toast(context, '레슨 상품을 추가했어요');
+      if (mounted) toast(context, tr('pro.069'));
       _reload();
     }
   }
@@ -208,15 +209,15 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
     final lesson = s['kind'] == 'lesson';
     final byLength = !lesson && ['video', 'audio'].contains(s['mediaType']);
     final v = await showFormSheet(context,
-        title: '상품 수정',
-        body: lesson ? '레슨 가격 · 방식을 바꾸려면 판매를 멈추고 새 레슨 상품을 만들어 주세요.' : null,
+        title: tr('pro.081'),
+        body: lesson ? tr('app.pro_profile.018') : null,
         fields: [
-          FieldSpec('title', '상품 이름', required: true, value: '${s['title'] ?? ''}'),
-          if (!lesson) FieldSpec('priceKrw', '기본 가격(원)', type: FieldType.number, required: true, value: '${s['priceKrw'] ?? ''}'),
-          if (byLength) FieldSpec('perMinuteKrw', '1분당 추가 금액(원, 비우면 같은 가격)', type: FieldType.number, value: '${s['perMinuteKrw'] ?? ''}'),
-          FieldSpec('description', '설명', type: FieldType.textarea, value: s['description'] as String?),
+          FieldSpec('title', tr('pro.053'), required: true, value: '${s['title'] ?? ''}'),
+          if (!lesson) FieldSpec('priceKrw', tr('pro.073'), type: FieldType.number, required: true, value: '${s['priceKrw'] ?? ''}'),
+          if (byLength) FieldSpec('perMinuteKrw', tr('app.pro_profile.019'), type: FieldType.number, value: '${s['perMinuteKrw'] ?? ''}'),
+          FieldSpec('description', tr('pro.063'), type: FieldType.textarea, value: s['description'] as String?),
         ],
-        ok: '저장');
+        ok: tr('common.save'));
     if (v == null || !mounted) return;
     if (await runAction(context, () => Api.updateService('${s['id']}', {
           'title': v['title'],
@@ -224,7 +225,7 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
           if (byLength) 'perMinuteKrw': intOf(v['perMinuteKrw']),
           'description': v['description'],
         }))) {
-      if (mounted) toast(context, '저장했어요');
+      if (mounted) toast(context, tr('notes.saved'));
       _reload();
     }
   }
@@ -232,7 +233,7 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('상품 · 가격')),
+      appBar: AppBar(title: Text(tr('app.pro_profile.004'))),
       body: AsyncView<Json>(
         key: _key,
         load: Api.myServices,
@@ -243,48 +244,48 @@ class _ProServicesScreenState extends State<ProServicesScreen> {
           ];
           return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
             Row(children: [
-              Expanded(child: OutlinedButton(onPressed: _addLesson, child: const Text('+ 레슨 상품'))),
+              Expanded(child: OutlinedButton(onPressed: _addLesson, child: Text(tr('app.pro_profile.020')))),
               const SizedBox(width: 8),
-              Expanded(child: FilledButton(onPressed: _addCrit, child: const Text('+ 코멘트 상품'))),
+              Expanded(child: FilledButton(onPressed: _addCrit, child: Text(tr('pro.035')))),
             ]),
-            if (list.isEmpty) const EmptyState(title: '아직 만든 상품이 없어요', body: '상품을 추가하면 프로필에 보여요.'),
+            if (list.isEmpty) EmptyState(title: tr('pro.048'), body: tr('pro.049')),
             for (final s in list)
               LineCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Badge2(s['status'] == 'active' ? '판매 중' : '판매 멈춤', tone: s['status'] == 'active' ? Tone.green : Tone.mute),
+                    Badge2(s['status'] == 'active' ? tr('note_status.on_sale') : tr('note_status.paused'), tone: s['status'] == 'active' ? Tone.green : Tone.mute),
                     const Spacer(),
                     Text(won(s['priceKrw'] as num?), style: const TextStyle(fontWeight: FontWeight.w700)),
                   ]),
-                  if (s['perMinuteKrw'] != null) Text('기본 길이를 넘으면 1분당 ${won(s['perMinuteKrw'] as num?)}', style: const TextStyle(fontSize: 12, color: Palette.mute)),
+                  if (s['perMinuteKrw'] != null) Text(tr('app.pro_profile.021', {'num': won(s['perMinuteKrw'] as num?)}), style: const TextStyle(fontSize: 12, color: Palette.mute)),
                   const SizedBox(height: 6),
                   Text('${s['title']}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   Text(
-                      '${(s['category'] as Map?)?['name'] ?? ''} · ${s['kind'] == 'lesson' ? lessonText(s['lessonOptions'] as Map?) : '코멘트 · ${mediaType[s['mediaType']] ?? s['mediaType']}'}',
+                      '${(s['category'] as Map?)?['name'] ?? ''} · ${s['kind'] == 'lesson' ? lessonText(s['lessonOptions'] as Map?) : tr('app.pro_profile.022', {'s': mediaType[s['mediaType']] ?? s['mediaType']})}',
                       style: const TextStyle(fontSize: 12, color: Palette.mute)),
                   const SizedBox(height: 8),
                   Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    TextButton(onPressed: () => _edit(s), child: const Text('수정')),
+                    TextButton(onPressed: () => _edit(s), child: Text(tr('pro.045'))),
                     TextButton(
                       onPressed: () async {
                         if (await runAction(context, () => Api.updateService('${s['id']}', {'status': s['status'] == 'active' ? 'paused' : 'active'}))) _reload();
                       },
-                      child: Text(s['status'] == 'active' ? '판매 멈춤' : '판매 시작'),
+                      child: Text(s['status'] == 'active' ? tr('note_status.paused') : tr('pro.040')),
                     ),
                     TextButton(
                       style: TextButton.styleFrom(foregroundColor: Palette.danger),
                       onPressed: () async {
                         if (!await confirmDialog(context,
-                            title: '상품 삭제',
-                            body: '‘${s['title']}’ 상품을 지워요. 프로필에서 바로 사라지고 되살릴 수 없어요. 이미 받은 주문 · 예약은 그대로 진행돼요.',
-                            ok: '삭제',
+                            title: tr('pro.078'),
+                            body: tr('app.pro_profile.023', {'s': s['title']}),
+                            ok: tr('my.delete'),
                             danger: true)) {
                           return;
                         }
                         if (!context.mounted) return;
                         if (await runAction(context, () => Api.updateService('${s['id']}', {'status': 'deleted'}))) _reload();
                       },
-                      child: const Text('삭제'),
+                      child: Text(tr('my.delete')),
                     ),
                   ]),
                 ]),
@@ -324,7 +325,7 @@ class _ProIntakeScreenState extends State<ProIntakeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('접수 설정')),
+      appBar: AppBar(title: Text(tr('pro.196'))),
       body: AsyncView<(Json, Json?)>(
         key: _key,
         load: _load,
@@ -334,38 +335,38 @@ class _ProIntakeScreenState extends State<ProIntakeScreen> {
           final paused = i['paused'] == true;
           return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
             Row(children: [
-              Badge2(paused ? '잠시 멈춤' : i['accepting'] == true ? '받는 중' : '이번 주 마감',
+              Badge2(paused ? tr('pro.171') : i['accepting'] == true ? tr('pro.172') : tr('pro.173'),
                   tone: paused ? Tone.red : i['accepting'] == true ? Tone.green : Tone.orange),
               const SizedBox(width: 8),
-              Text('이번 주 ${i['thisWeekCount'] ?? 0}건${i['weeklyLimit'] != null ? ' / ${i['weeklyLimit']}건' : ''}', style: const TextStyle(color: Palette.sub)),
+              Text(tr('app.pro_profile.025', {'i': i['thisWeekCount'] ?? 0, 'i2': i['weeklyLimit'] != null ? tr('app.pro_profile.024', {'i': i['weeklyLimit']}) : ''}), style: const TextStyle(color: Palette.sub)),
             ]),
-            const SectionHeader('주간 접수 한도'),
-            TextField(controller: _limit, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: '비우면 한도 없음')),
-            const Note('한도를 채우면 그 주(월요일 0시 기준)는 새 코멘트 신청을 자동으로 마감해요.'),
+            SectionHeader(tr('app.pro_profile.026')),
+            TextField(controller: _limit, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: tr('app.pro_profile.027'))),
+            Note(tr('pro.179')),
             const SizedBox(height: 10),
-            BusyButton('한도 저장', kind: BtnKind.secondary, onPressed: () async {
+            BusyButton(tr('pro.180'), kind: BtnKind.secondary, onPressed: () async {
               final raw = _limit.text.trim();
               await Api.setIntake({'weeklyLimit': raw.isEmpty ? null : intOf(raw)});
               if (!context.mounted) return;
-              toast(context, '저장했어요');
+              toast(context, tr('notes.saved'));
               setState(() => _key = UniqueKey());
             }),
             const SizedBox(height: 8),
-            BusyButton(paused ? '접수 다시 받기' : '접수 잠시 멈추기', kind: paused ? BtnKind.primary : BtnKind.secondary, onPressed: () async {
+            BusyButton(paused ? tr('pro.175') : tr('pro.176'), kind: paused ? BtnKind.primary : BtnKind.secondary, onPressed: () async {
               await Api.setIntake({'paused': !paused});
               if (!context.mounted) return;
-              toast(context, paused ? '다시 신청을 받아요' : '새 신청을 잠시 받지 않아요');
+              toast(context, paused ? tr('pro.182') : tr('pro.181'));
               setState(() => _key = UniqueKey());
             }),
-            const SectionHeader('같은 곡 다시 신청 할인'),
+            SectionHeader(tr('app.pro_profile.028')),
             if (rd == null)
-              const Note('준비 중이에요.', top: 0)
+              Note(tr('app.pro_profile.029'), top: 0)
             else ...[
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: rd['enabled'] == true,
-                title: Text(rd['pct'] == null ? '같은 곡 할인 받기' : '같은 곡 ${rd['pct']}% 할인 받기'),
-                subtitle: const Text('코멘트를 받은 수강생이 같은 곡을 다시 신청하면 할인해요. 비율은 운영 정책을 따라요.'),
+                title: Text(rd['pct'] == null ? tr('app.pro_profile.030') : tr('app.pro_profile.031', {'rd': rd['pct']})),
+                subtitle: Text(tr('app.pro_profile.032')),
                 onChanged: (on) async {
                   if (await runAction(context, () => Api.setRepeatDiscount(on))) setState(() => _key = UniqueKey());
                 },
@@ -419,14 +420,14 @@ class _CurriculumScreenState extends State<CurriculumScreen> {
         if (s.$1.text.trim().isNotEmpty && s.$2.text.trim().isNotEmpty) {'period': s.$1.text.trim(), 'content': s.$2.text.trim()}
     ];
     final empty = _title.text.trim().isEmpty && steps.isEmpty;
-    if (!empty && _title.text.trim().isEmpty) return toast(context, '커리큘럼 제목을 넣어 주세요.');
+    if (!empty && _title.text.trim().isEmpty) return toast(context, tr('app.pro_profile.033'));
     final body = empty
         ? {'curriculum': null}
         : {
             'curriculum': {'title': _title.text.trim(), if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(), 'steps': steps}
           };
     if (await _saveExtras(context, body) && mounted) {
-      toast(context, '저장했어요');
+      toast(context, tr('notes.saved'));
       Navigator.pop(context);
     }
   }
@@ -434,24 +435,24 @@ class _CurriculumScreenState extends State<CurriculumScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('커리큘럼')),
+      appBar: AppBar(title: Text(tr('app.pro_profile.006'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
-        const Note('수강생 프로필에 보이는 수업 흐름이에요. 모두 비우고 저장하면 커리큘럼을 숨겨요.', top: 0),
+        Note(tr('app.pro_profile.034'), top: 0),
         const SizedBox(height: 12),
-        TextField(controller: _title, maxLength: 100, decoration: const InputDecoration(labelText: '제목', hintText: '예: 입시 6개월 완성')),
+        TextField(controller: _title, maxLength: 100, decoration: InputDecoration(labelText: tr('my.inq_title'), hintText: tr('app.pro_profile.035'))),
         const SizedBox(height: 8),
-        TextField(controller: _desc, maxLength: 1000, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: '어떻게 가르치나요 (선택)')),
-        SectionHeader('단계 ${_steps.length}/$maxSteps',
+        TextField(controller: _desc, maxLength: 1000, minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: tr('app.pro_profile.036'))),
+        SectionHeader(tr('app.pro_profile.037', {'_steps': _steps.length, 'maxSteps': maxSteps}),
             trailing: _steps.length >= maxSteps
                 ? null
-                : TextButton(onPressed: () => setState(() => _steps.add((TextEditingController(), TextEditingController()))), child: const Text('+ 단계'))),
+                : TextButton(onPressed: () => setState(() => _steps.add((TextEditingController(), TextEditingController()))), child: Text(tr('app.pro_profile.038')))),
         for (final (i, s) in _steps.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: 92, child: TextField(controller: s.$1, maxLength: 20, decoration: const InputDecoration(hintText: '1~2주', counterText: ''))),
+              SizedBox(width: 92, child: TextField(controller: s.$1, maxLength: 20, decoration: InputDecoration(hintText: tr('app.pro_profile.039'), counterText: ''))),
               const SizedBox(width: 8),
-              Expanded(child: TextField(controller: s.$2, maxLength: 100, decoration: const InputDecoration(hintText: '무엇을 하나요', counterText: ''))),
+              Expanded(child: TextField(controller: s.$2, maxLength: 100, decoration: InputDecoration(hintText: tr('app.pro_profile.040'), counterText: ''))),
               IconButton(
                 onPressed: () => setState(() {
                   final r = _steps.removeAt(i);
@@ -463,7 +464,7 @@ class _CurriculumScreenState extends State<CurriculumScreen> {
             ]),
           ),
       ]),
-      bottomNavigationBar: BottomCta(child: BusyButton('저장', onPressed: _save)),
+      bottomNavigationBar: BottomCta(child: BusyButton(tr('common.save'), onPressed: _save)),
     );
   }
 }
@@ -478,7 +479,7 @@ class HobbyCardScreen extends StatefulWidget {
 }
 
 class _HobbyCardScreenState extends State<HobbyCardScreen> {
-  static const items = [('years', '취미 레슨 경력'), ('songs', '다뤄 주는 곡'), ('time', '수업 시간'), ('reviewWords', '후기에서 많이 나온 말(자동)')];
+  static List<(String, String)> get items => [('years', tr('teacher.hobby_years')), ('songs', tr('teacher.hobby_songs')), ('time', tr('teacher.hobby_time')), ('reviewWords', tr('app.pro_profile.041'))];
   late final Json _h = (auth.expert?['hobbyCard'] as Map?)?.cast<String, dynamic>() ?? const {};
   late final _msg = TextEditingController(text: '${_h['message'] ?? ''}');
   late final _years = TextEditingController(text: '${_h['years'] ?? ''}');
@@ -507,7 +508,7 @@ class _HobbyCardScreenState extends State<HobbyCardScreen> {
   }
 
   Future<void> _save() async {
-    if (_show.isNotEmpty && _show.length != 2) return toast(context, '카드에 보일 항목을 두 가지 골라 주세요.');
+    if (_show.isNotEmpty && _show.length != 2) return toast(context, tr('app.pro_profile.042'));
     String? t(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final body = {
       'hobbyCard': _show.isEmpty
@@ -516,7 +517,7 @@ class _HobbyCardScreenState extends State<HobbyCardScreen> {
       if (_options.isNotEmpty) 'hobbyPriceKrw': _price,
     };
     if (await _saveExtras(context, body) && mounted) {
-      toast(context, '저장했어요');
+      toast(context, tr('notes.saved'));
       Navigator.pop(context);
     }
   }
@@ -524,12 +525,12 @@ class _HobbyCardScreenState extends State<HobbyCardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('취미 카드')),
+      appBar: AppBar(title: Text(tr('profile_fields.037'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
-        const Note('취미로 배우는 수강생에게 보이는 카드예요. 보일 항목을 두 가지 골라 주세요(모두 끄면 카드를 숨겨요).', top: 0),
+        Note(tr('app.pro_profile.043'), top: 0),
         const SizedBox(height: 12),
-        TextField(controller: _msg, maxLength: 40, decoration: const InputDecoration(labelText: '한마디', hintText: '예: 처음이어도 괜찮아요')),
-        const SectionHeader('카드에 보일 두 항목', top: 12),
+        TextField(controller: _msg, maxLength: 40, decoration: InputDecoration(labelText: tr('app.pro_profile.044'), hintText: tr('app.pro_profile.045'))),
+        SectionHeader(tr('app.pro_profile.046'), top: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final it in items)
             PickChip(it.$2, selected: _show.contains(it.$1), onTap: () => setState(() {
@@ -542,19 +543,19 @@ class _HobbyCardScreenState extends State<HobbyCardScreen> {
                 })),
         ]),
         const SizedBox(height: 14),
-        TextField(controller: _years, maxLength: 40, decoration: const InputDecoration(labelText: '취미 레슨 경력', hintText: '예: 취미 레슨 8년')),
-        TextField(controller: _songs, maxLength: 100, decoration: const InputDecoration(labelText: '다뤄 주는 곡', hintText: '예: 드라마 OST, 쇼팽 녹턴')),
-        TextField(controller: _time, maxLength: 40, decoration: const InputDecoration(labelText: '수업 시간', hintText: '예: 평일 저녁 · 주말')),
+        TextField(controller: _years, maxLength: 40, decoration: InputDecoration(labelText: tr('teacher.hobby_years'), hintText: tr('app.pro_profile.047'))),
+        TextField(controller: _songs, maxLength: 100, decoration: InputDecoration(labelText: tr('teacher.hobby_songs'), hintText: tr('app.pro_profile.048'))),
+        TextField(controller: _time, maxLength: 40, decoration: InputDecoration(labelText: tr('teacher.hobby_time'), hintText: tr('profile_fields.043'))),
         if (_options.isNotEmpty) ...[
-          const SectionHeader('취미 코멘트 가격'),
+          SectionHeader(tr('profile_fields.022')),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            PickChip('기본값', selected: _price == null, onTap: () => setState(() => _price = null)),
+            PickChip(tr('app.pro_profile.049'), selected: _price == null, onTap: () => setState(() => _price = null)),
             for (final o in _options) PickChip(won(o), selected: _price == o, onTap: () => setState(() => _price = o)),
           ]),
-          const Note('기본값은 운영 정책에 따라 코멘트 가격에서 정해져요.'),
+          Note(tr('app.pro_profile.050')),
         ],
       ]),
-      bottomNavigationBar: BottomCta(child: BusyButton('저장', onPressed: _save)),
+      bottomNavigationBar: BottomCta(child: BusyButton(tr('common.save'), onPressed: _save)),
     );
   }
 }

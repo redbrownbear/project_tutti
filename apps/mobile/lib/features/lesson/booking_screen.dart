@@ -5,6 +5,7 @@ import '../../core/api/api.dart';
 import '../../core/pay/toss_pay.dart';
 import '../../core/ui/widgets.dart';
 import '../orders/order_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 레슨 시간 응답 → 날짜(yyyy-mm-dd, KST) → [(시작 시각, 예약 가능)]. 두 모양을 받는다:
 /// `{days:[{date, slots:[{startsAt|start, available}]}]}` 또는 `{slots:[{startsAt, available}]}`.
@@ -105,7 +106,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
   Future<void> _submit() async {
     final at = _at!;
-    if (!at.isAfter(DateTime.now())) throw ApiException(0, 'past', '지금 이후 시간을 골라 주세요.');
+    if (!at.isAfter(DateTime.now())) throw ApiException(0, 'past', tr('lesson.future_time'));
     final r = await Api.createLessonOrder('${widget.service['id']}', mode: widget.mode, startsAt: at.toUtc().toIso8601String(), note: _note.text.trim());
     if (!mounted) return;
     final order = (r['order'] as Map).cast<String, dynamic>();
@@ -113,38 +114,38 @@ class _BookingScreenState extends State<BookingScreen> {
     if (order['status'] == 'pending_payment') {
       final pay = await startPayment(context, '${order['id']}');
       if (!mounted) return;
-      toast(context, pay?.ok == true ? '결제했어요. 선생님이 확정하면 알려 드려요' : '결제가 끝나지 않았어요. 주문에서 다시 결제할 수 있어요');
+      toast(context, pay?.ok == true ? tr('app.booking.001') : tr('app.booking.002'));
     } else {
-      toast(context, '예약을 요청했어요. 선생님이 확정하면 알려 드려요');
+      toast(context, tr('teacher.requested'));
     }
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => OrderScreen(orderId: '${order['id']}')));
   }
 
   @override
   Widget build(BuildContext context) {
-    final name = '${widget.expert['displayName'] ?? '선생님'}';
+    final name = '${widget.expert['displayName'] ?? tr('common.teacher')}';
     return Scaffold(
-      appBar: AppBar(title: const Text('레슨 예약')),
+      appBar: AppBar(title: Text(tr('orders.304'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 30), children: [
         Row(children: [
           Avatar(name: name, url: widget.expert['photoUrl'] as String?, size: 44, radius: Radii.card),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$name 선생님 · ${widget.mode == 'online' ? '온라인' : '대면'} 레슨', style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text('${won(_opt['priceKrw'] as num?)} · $_duration분${_opt['location'] != null ? ' · ${_opt['location']}' : ''}',
+              Text(tr('app.booking.003', {'name': name, 'mode': widget.mode == 'online' ? tr('method.online') : tr('method.offline')}), style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(tr('app.booking.004', {'num': won(_opt['priceKrw'] as num?), '_duration': _duration, 'location': _opt['location'] != null ? ' · ${_opt['location']}' : ''}),
                   style: const TextStyle(fontSize: 12.5, color: Palette.mute)),
             ]),
           ),
         ]),
-        if (widget.mode == 'online') const SoftBox(child: Text('앱 · 웹 안에서 화상으로 만나요.')),
-        const SectionHeader('날짜 · 시간 (한국 시간 KST)'),
+        if (widget.mode == 'online') SoftBox(child: Text(tr('app.booking.005'))),
+        SectionHeader(tr('app.booking.006')),
         if (!_slotsReady) ...[
-          const Note('선생님이 아직 레슨 가능 시간을 열지 않았어요. 원하는 시간을 보내면 선생님이 확정하거나 다른 시간을 알려 줘요.', top: 0),
+          Note(tr('app.booking.007'), top: 0),
           const SizedBox(height: 10),
-          OutlinedButton.icon(onPressed: _pickManually, icon: const Icon(Icons.event, size: 18), label: Text(_at == null ? '희망 날짜 · 시간 고르기' : dateText(_at!.toIso8601String(), withTime: true))),
+          OutlinedButton.icon(onPressed: _pickManually, icon: const Icon(Icons.event, size: 18), label: Text(_at == null ? tr('app.booking.008') : dateText(_at!.toIso8601String(), withTime: true))),
         ] else if (_error != null)
-          EmptyState(compact: true, title: '시간을 불러오지 못했어요', body: errorText(_error!), action: OutlinedButton(onPressed: _load, child: const Text('다시 시도')))
+          EmptyState(compact: true, title: tr('app.booking.009'), body: errorText(_error!), action: OutlinedButton(onPressed: _load, child: Text(tr('common.retry'))))
         else if (_slots == null)
           const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
         else ...[
@@ -152,17 +153,17 @@ class _BookingScreenState extends State<BookingScreen> {
           const SizedBox(height: 14),
           if (_day != null) _times(_slots![_day] ?? const []),
         ],
-        const SectionHeader('선생님께 남길 말 (선택)'),
-        TextField(controller: _note, maxLength: 500, minLines: 2, maxLines: 4, decoration: const InputDecoration(hintText: '지금 치는 곡, 원하는 내용 등')),
+        SectionHeader(tr('app.booking.010')),
+        TextField(controller: _note, maxLength: 500, minLines: 2, maxLines: 4, decoration: InputDecoration(hintText: tr('app.booking.011'))),
         if (_policy['freeCancelHours'] is num)
-          Note('레슨 시작 ${_policy['freeCancelHours']}시간 전까지는 무료로 취소할 수 있어요.'),
+          Note(tr('app.booking.012', {'_policy': _policy['freeCancelHours']})),
         if (_policy['roomOpenBeforeMin'] is num && widget.mode == 'online')
-          Note('화상 레슨 입장은 시작 ${_policy['roomOpenBeforeMin']}분 전부터 열려요.'),
-        const Note('받은 코멘트 · 악보가 있으면 레슨 자료로 함께 전달돼요. 취소 · 환불 기준은 결제 화면에서 안내해요.'),
+          Note(tr('app.booking.013', {'_policy': _policy['roomOpenBeforeMin']})),
+        Note(tr('app.booking.014')),
       ]),
       bottomNavigationBar: BottomCta(
-        note: _at == null ? null : '${dateText(_at!.toIso8601String(), withTime: true)} · $_duration분',
-        child: BusyButton('예약 요청 보내기', onPressed: _at == null ? null : _submit),
+        note: _at == null ? null : tr('app.booking.015', {'withTime': dateText(_at!.toIso8601String(), withTime: true), '_duration': _duration}),
+        child: BusyButton(tr('lesson.send_request'), onPressed: _at == null ? null : _submit),
       ),
     );
   }
@@ -178,11 +179,11 @@ class _BookingScreenState extends State<BookingScreen> {
           onPressed: _month.isAfter(DateTime(today.year, today.month)) ? () => setState(() => _month = DateTime(_month.year, _month.month - 1)) : null,
           icon: const Icon(Icons.chevron_left),
         ),
-        Expanded(child: Text('${_month.year}년 ${_month.month}월', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700))),
+        Expanded(child: Text(tr('app.booking.016', {'year': _month.year, 'month': _month.month}), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700))),
         IconButton(onPressed: () => setState(() => _month = DateTime(_month.year, _month.month + 1)), icon: const Icon(Icons.chevron_right)),
       ]),
       Row(children: [
-        for (final w in ['일', '월', '화', '수', '목', '금', '토'])
+        for (final w in [tr('app.booking.017'), tr('app.booking.018'), tr('app.booking.019'), tr('app.booking.020'), tr('app.booking.021'), tr('app.booking.022'), tr('app.booking.023')])
           Expanded(child: Text(w, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: Palette.mute))),
       ]),
       const SizedBox(height: 6),
@@ -216,7 +217,7 @@ class _BookingScreenState extends State<BookingScreen> {
             }),
         ],
       ),
-      if (_slots!.isEmpty) const Note('지금 열려 있는 레슨 시간이 없어요.'),
+      if (_slots!.isEmpty) Note(tr('app.booking.024')),
     ]);
   }
 

@@ -3,32 +3,38 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/api.dart';
 import '../../core/ui/widgets.dart';
-import '../home/teacher_list.dart' show sidos;
+import '../home/teacher_list.dart' show sidos, sidoName;
+import '../../core/i18n/i18n.dart';
 
 /// 앱 v14 가입 질문(학생 4단계)과 이용 안내(5장) — 웹 js/onboarding.js와 같은 보기 · 같은 서버 값(PATCH /me, POST /me/tutorial).
 ///  1) 장르 · 악기  2) 레슨 유형(전공 · 취미 초보 · 취미 심화)  3) 유형별 레벨  4) 방식(코멘트 · 온라인 · 대면) + 대면 지역
-const _genres = [('classical', '클래식'), ('popular', '실용음악'), ('gugak', '국악')];
-const lessonTypes = [('major', '전공', '입시 · 콩쿠르 · 연주'), ('hobby', '취미 초보', '처음이거나 다시 시작해요'), ('hadv', '취미 심화', '꽤 오래 쳤고 더 깊이')];
+List<(String, String)> get _genres => [('classical', tr('genre.classical')), ('popular', tr('genre.popular')), ('gugak', tr('genre.gugak'))];
+List<(String, String, String)> get lessonTypes => [('major', tr('goal.major'), tr('onboard.major_sub')), ('hobby', tr('goal.hobby'), tr('onboard.hobby_sub')), ('hadv', tr('goal.hadv'), tr('onboard.hadv_sub'))];
+// 레벨 값은 서버에 한국어 그대로 저장한다. 화면 글자만 levelName()으로 바꾼다(문구 키 level.<유형>_<순서>)
 const lessonLevels = {
   'major': ['예중 입시', '예고 입시', '음대 입시', '음대 재학', '대학원 · 유학 준비', '현역'],
   'hobby': ['처음이에요', '1년 미만', '1~3년'],
   'hadv': ['3~5년', '5년 이상', '연주회 · 대회 준비'],
 };
-const _methods = [('comment', '코멘트', '영상을 보내고 코멘트 받기'), ('online', '온라인 레슨', '화상으로 1:1'), ('offline', '대면 레슨', '직접 만나서 1:1')];
+String levelName(String type, String value) {
+  final i = lessonLevels[type]?.indexOf(value) ?? -1;
+  return i < 0 ? value : tr('level.${type}_${i + 1}');
+}
+List<(String, String, String)> get _methods => [('comment', tr('method.comment'), tr('onboard.comment_sub')), ('online', tr('teacher.online_name'), tr('onboard.online_sub')), ('offline', tr('teacher.offline_name'), tr('onboard.offline_sub'))];
 const _laterKey = 'onboard.later';
 
-const _tutorial = {
+Map<String, List<(String, String)>> get _tutorial => {
   'student': [
-    ('악보 코멘트', '연주 영상과 악보를 보내면 선생님이 악보 위에 직접 코멘트를 남겨요.'),
-    ('악보 해석', '악보마켓에서 선생님이 필기한 해석 악보를 곡 단위로 사요.'),
-    ('온라인 레슨', '희망 시간을 고르고 먼저 결제하면, 선생님이 확정하거나 채팅으로 다른 시간을 제안해요.'),
-    ('대면 레슨', '선생님 연습실에서 1:1로 만나요. 시간은 채팅에서 맞춰요.'),
+    (tr('onboard.tut_s1'), tr('onboard.tut_s1_d')),
+    (tr('onboard.tut_s2'), tr('onboard.tut_s2_d')),
+    (tr('teacher.online_name'), tr('onboard.tut_s3_d')),
+    (tr('teacher.offline_name'), tr('onboard.tut_s4_d')),
   ],
   'teacher': [
-    ('코멘트 보내기', '학생 영상과 악보를 보고 악보 위에 코멘트 · 점수를 보내요.'),
-    ('악보 판매', '직접 필기한 해석 악보를 올려 악보마켓에서 팔아요.'),
-    ('온라인 레슨', '결제가 끝난 요청이 오면 확정하거나 채팅으로 시간을 제안해요.'),
-    ('대면 레슨', '레슨 가능 시간과 장소를 정해 두면 학생이 요청해요.'),
+    (tr('onboard.tut_t1'), tr('onboard.tut_t1_d')),
+    (tr('teacher.sheet_sales'), tr('onboard.tut_t2_d')),
+    (tr('teacher.online_name'), tr('onboard.tut_t3_d')),
+    (tr('teacher.offline_name'), tr('onboard.tut_t4_d')),
   ],
 };
 
@@ -112,11 +118,11 @@ class _OnboardSheetState extends State<_OnboardSheet> {
   Widget build(BuildContext context) {
     final body = switch (_step) {
       0 => [
-          const Text('어떤 음악을 배우고 싶나요?', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(tr('onboard.q_genre'), style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           _chips([for (final (k, n) in _genres) PickChip(n, selected: _genre == k, onTap: () => setState(() => _genre = k))]),
           const SizedBox(height: 16),
-          const Text('악기 (여러 개 골라도 돼요)', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(tr('app.onboarding.001'), style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           _chips([
             for (final c in widget.instruments.where((c) => c['genre'] == null || c['genre'] == _genre))
@@ -124,7 +130,7 @@ class _OnboardSheetState extends State<_OnboardSheet> {
           ]),
         ],
       1 => [
-          const Text('어떤 레슨을 원하세요? (여러 개)', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(tr('app.onboarding.002'), style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           for (final (k, n, sub) in lessonTypes)
             CheckboxListTile(
@@ -137,14 +143,14 @@ class _OnboardSheetState extends State<_OnboardSheet> {
         ],
       2 => [
           for (final t in _types) ...[
-            Text('${lessonTypes.firstWhere((x) => x.$1 == t).$2} 레벨', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('app.onboarding.003', {'t': lessonTypes.firstWhere((x) => x.$1 == t).$2}), style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            _chips([for (final l in lessonLevels[t]!) PickChip(l, selected: _levels[t] == l, onTap: () => setState(() => _levels[t] = l))]),
+            _chips([for (final l in lessonLevels[t]!) PickChip(levelName(t, l), selected: _levels[t] == l, onTap: () => setState(() => _levels[t] = l))]),
             const SizedBox(height: 14),
           ],
         ],
       _ => [
-          const Text('어떻게 배우고 싶나요? (여러 개)', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(tr('app.onboarding.004'), style: TextStyle(fontWeight: FontWeight.w700)),
           for (final (k, n, sub) in _methods)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -155,11 +161,11 @@ class _OnboardSheetState extends State<_OnboardSheet> {
             ),
           if (_methodsSel.contains('offline')) ...[
             const SizedBox(height: 8),
-            const Text('대면 레슨 지역', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('onboard.region_title'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             _chips([
-              PickChip('어디든', selected: _region.isEmpty, onTap: () => setState(() => _region = '')),
-              for (final s in sidos) PickChip(s, selected: _region == s, onTap: () => setState(() => _region = s)),
+              PickChip(tr('onboard.anywhere'), selected: _region.isEmpty, onTap: () => setState(() => _region = '')),
+              for (final s in sidos) PickChip(sidoName(s), selected: _region == s, onTap: () => setState(() => _region = s)),
             ]),
           ],
         ],
@@ -167,12 +173,12 @@ class _OnboardSheetState extends State<_OnboardSheet> {
     return Column(children: [
       Expanded(
         child: ListView(padding: const EdgeInsets.fromLTRB(22, 18, 22, 12), children: [
-          Text('나에게 맞는 선생님 찾기 · ${_step + 1}/4', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(tr('app.onboarding.005', {'_step': _step + 1}), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           LinearProgressIndicator(value: (_step + 1) / 4),
           const SizedBox(height: 16),
           ...body,
-          const Note('고른 조건은 홈 필터의 기본값이 돼요. 언제든 바꿀 수 있어요.'),
+          Note(tr('onboard.defaults_note')),
         ]),
       ),
       SafeArea(
@@ -188,13 +194,13 @@ class _OnboardSheetState extends State<_OnboardSheet> {
                       (await SharedPreferences.getInstance()).setBool(_laterKey, true);
                       if (context.mounted) Navigator.pop(context);
                     },
-              child: Text(_step > 0 ? '이전' : '나중에 하기'),
+              child: Text(_step > 0 ? tr('common.prev') : tr('onboard.later')),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: FilledButton(
                 onPressed: !_can || _busy ? null : () => _step < 3 ? setState(() => _step++) : _save(),
-                child: Text(_step < 3 ? '다음' : '시작하기'),
+                child: Text(_step < 3 ? tr('common.next') : tr('login.start')),
               ),
             ),
           ]),
@@ -217,7 +223,7 @@ Future<void> showTutorial(BuildContext context, String role) async {
         builder: (c, set) => Padding(
           padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(i == 0 ? 'LessonLink에서 할 수 있는 것' : items[i - 1].$1, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(i == 0 ? tr('onboard.can_do') : items[i - 1].$1, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
             LinearProgressIndicator(value: (i + 1) / 5),
             const SizedBox(height: 14),
@@ -227,9 +233,9 @@ Future<void> showTutorial(BuildContext context, String role) async {
               Text(items[i - 1].$2, style: const TextStyle(fontSize: 15, height: 1.6)),
             const SizedBox(height: 18),
             Row(children: [
-              TextButton(onPressed: () => i == 0 ? Navigator.pop(c) : set(() => i--), child: Text(i == 0 ? '건너뛰기' : '이전')),
+              TextButton(onPressed: () => i == 0 ? Navigator.pop(c) : set(() => i--), child: Text(i == 0 ? tr('onboard.skip') : tr('common.prev'))),
               const Spacer(),
-              FilledButton(onPressed: () => i == 4 ? Navigator.pop(c) : set(() => i++), child: Text(i == 4 ? '시작하기' : '다음')),
+              FilledButton(onPressed: () => i == 4 ? Navigator.pop(c) : set(() => i++), child: Text(i == 4 ? tr('login.start') : tr('common.next'))),
             ]),
           ]),
         ),

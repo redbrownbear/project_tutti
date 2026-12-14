@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../i18n/i18n.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -20,7 +21,7 @@ class ApiException implements Exception {
 }
 
 /// 아직 서버에 없는 API. 화면은 '준비 중'으로 보여 준다.
-Future<T> notReady<T>(String what) => Future.error(ApiException(0, 'not_ready', '$what 기능은 준비 중이에요.'));
+Future<T> notReady<T>(String what) => Future.error(ApiException(0, 'not_ready', tr('app.api_client.001', {'what': what})));
 
 /// 로그인 뒤 Firebase ID 토큰을 꺼내는 함수 — 서버는 이 토큰만 믿는다.
 typedef IdTokenProvider = Future<String?> Function({bool forceRefresh});
@@ -58,7 +59,7 @@ class ApiClient {
 
   Future<Json> send(String method, String path,
       {Map<String, Object?>? query, Object? body, bool auth = true, bool retried = false}) async {
-    if (baseUrl.isEmpty) throw ApiException(0, 'no_server', '서버 주소가 아직 설정되지 않았어요.');
+    if (baseUrl.isEmpty) throw ApiException(0, 'no_server', tr('app.api_client.002'));
     try {
       final req = await _http.openUrl(method, uri(path, query)).timeout(timeout);
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
@@ -81,17 +82,17 @@ class ApiClient {
       if (res.statusCode >= 400) {
         if (res.statusCode == 401) onUnauthorized?.call();
         final err = (json['error'] as Map?) ?? const {};
-        throw ApiException(res.statusCode, '${err['code'] ?? 'error'}', '${err['message'] ?? '요청을 처리하지 못했어요.'}');
+        throw ApiException(res.statusCode, '${err['code'] ?? 'error'}', '${err['message'] ?? tr('app.api_client.003')}');
       }
       return json;
     } on ApiException {
       rethrow;
     } on TimeoutException {
-      throw ApiException(0, 'timeout', '응답이 늦어요. 잠시 뒤 다시 시도해 주세요.');
+      throw ApiException(0, 'timeout', tr('app.api_client.004'));
     } on IOException {
-      throw ApiException(0, 'network', '네트워크 연결을 확인해 주세요.');
+      throw ApiException(0, 'network', tr('common.network'));
     } on FormatException {
-      throw ApiException(0, 'bad_response', '서버 응답을 읽지 못했어요.');
+      throw ApiException(0, 'bad_response', tr('app.api_client.005'));
     }
   }
 }

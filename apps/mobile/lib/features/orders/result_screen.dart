@@ -12,6 +12,7 @@ import '../../core/api/api.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/upload/uploader.dart';
 import '../../core/util/labels.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 서버가 준 보기 주소(몇 분짜리)로 파일을 연다 — 이미지는 앱 안에서, 나머지는 바깥 앱으로.
 Future<void> openMedia(BuildContext context, String mediaId, {bool download = false, bool image = true}) async {
@@ -31,7 +32,7 @@ Future<void> openMedia(BuildContext context, String mediaId, {bool download = fa
 int? downloadsLeft(Json access) => ((access['downloads'] as Map?)?['remaining'] as num?)?.toInt();
 
 /// 내려받기 버튼 문구: '원본 내려받기 · 4번 남음'
-String downloadLabel(int? left) => left == null ? '원본 내려받기' : left > 0 ? '원본 내려받기 · $left번 남음' : '원본 내려받기 · 다 썼어요';
+String downloadLabel(int? left) => left == null ? tr('viewer.download') : left > 0 ? tr('app.result.001', {'left': left}) : tr('viewer.download_used');
 
 class ImageViewer extends StatelessWidget {
   const ImageViewer({super.key, required this.url, this.title});
@@ -43,7 +44,7 @@ class ImageViewer extends StatelessWidget {
         appBar: AppBar(title: Text(title ?? '')),
         body: InteractiveViewer(
           maxScale: 5,
-          child: Center(child: Image.network(url, errorBuilder: (_, _, _) => const EmptyState(title: '이미지를 열 수 없어요', body: '보관 기간이 지났을 수 있어요.'))),
+          child: Center(child: Image.network(url, errorBuilder: (_, _, _) => EmptyState(title: tr('app.result.002'), body: tr('app.result.003')))),
         ),
       );
 }
@@ -176,14 +177,14 @@ class _ResultScreenState extends State<ResultScreen> {
   Future<void> _add(String type, {double? x, double? y}) async {
     final body = _body.text.trim();
     if (body.isEmpty) {
-      toast(context, '코멘트 내용을 적어 주세요.');
+      toast(context, tr('viewer.need_body'));
       return;
     }
     final input = <String, dynamic>{'targetType': type, 'body': body};
     if (type == 'time') {
       final ms = _yt != null ? _parseTime(_ytTime.text) : _player?.value.position.inMilliseconds;
       if (ms == null) {
-        toast(context, '시간을 1:05처럼 적어 주세요.');
+        toast(context, tr('app.result.004'));
         return;
       }
       input['atMs'] = ms;
@@ -199,7 +200,7 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Future<void> _delete(String id) async {
-    if (!await confirmDialog(context, title: '코멘트 지우기', ok: '지우기', danger: true)) return;
+    if (!await confirmDialog(context, title: tr('viewer.delete_title'), ok: tr('lesson.delete'), danger: true)) return;
     if (!mounted) return;
     await runAction(context, () async {
       await Api.deleteComment(id);
@@ -211,7 +212,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final f = await pickFromDevice(PickKind.image);
     if (f == null || !mounted) return;
     final next = _pages.fold<int>(0, (m, c) => (c['pageNo'] as num).toInt() > m ? (c['pageNo'] as num).toInt() : m) + 1;
-    toast(context, '$next쪽 올리는 중이에요…');
+    toast(context, tr('app.result.005', {'next': next}));
     await runAction(context, () async {
       final id = await uploadOne(f, purpose: 'feedback_page');
       final r = await Api.addComment('${_s!['id']}', {'targetType': 'general', 'attachmentFileId': id, 'pageNo': next});
@@ -234,9 +235,9 @@ class _ResultScreenState extends State<ResultScreen> {
         builder: (c, set) => Padding(
           padding: EdgeInsets.fromLTRB(22, 0, 22, 22 + MediaQuery.viewInsetsOf(c).bottom),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('평점 · 한줄평', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text(tr('app.result.006'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            Text(rating == null ? '평점 없음' : '${rating!.toStringAsFixed(_ratingStep < 1 ? 1 : 0)} / ${_ratingMax.toStringAsFixed(0)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            Text(rating == null ? tr('viewer.no_rating') : '${rating!.toStringAsFixed(_ratingStep < 1 ? 1 : 0)} / ${_ratingMax.toStringAsFixed(0)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
             Slider(
               value: (rating ?? 0).clamp(0, _ratingMax),
               min: 0,
@@ -245,10 +246,10 @@ class _ResultScreenState extends State<ResultScreen> {
               activeColor: Palette.orange,
               onChanged: (v) => set(() => rating = v),
             ),
-            TextButton(onPressed: () => set(() => rating = null), child: const Text('평점 없이')),
-            TextField(controller: head, maxLength: 40, decoration: const InputDecoration(labelText: '한줄평(40자)')),
+            TextButton(onPressed: () => set(() => rating = null), child: Text(tr('app.result.007'))),
+            TextField(controller: head, maxLength: 40, decoration: InputDecoration(labelText: tr('viewer.headline_ph'))),
             if (showScores) ...[
-              Text(_s?['wantScores'] == true ? '학생이 항목별 점수를 요청했어요(100점 만점, 비우면 빼요)' : '항목별 점수(100점 만점)', style: const TextStyle(fontSize: 12.5, color: Palette.sub)),
+              Text(_s?['wantScores'] == true ? tr('app.result.008') : tr('viewer.scores'), style: const TextStyle(fontSize: 12.5, color: Palette.sub)),
               for (final (k, n) in scoreItems)
                 Row(children: [
                   Expanded(child: Text(n)),
@@ -257,7 +258,7 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(height: 8),
             ],
             const SizedBox(height: 8),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('저장')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('common.save'))),
           ]),
         ),
       ),
@@ -269,7 +270,7 @@ class _ResultScreenState extends State<ResultScreen> {
         final t = e.value.text.trim();
         if (t.isEmpty) continue;
         final v = int.tryParse(t);
-        if (v == null || v < 0 || v > 100) throw ApiException(400, 'validation', '점수는 0~100 사이 정수로 적어 주세요.');
+        if (v == null || v < 0 || v > 100) throw ApiException(400, 'validation', tr('viewer.score_range'));
         scores[e.key] = v;
       }
       final r = await Api.saveFeedback('${_s!['orderId']}', {
@@ -278,7 +279,7 @@ class _ResultScreenState extends State<ResultScreen> {
         if (showScores) 'scores': scores.isEmpty ? null : scores,
       });
       setState(() => _feedback = (r['feedback'] as Map?)?.cast<String, dynamic>());
-      if (mounted) toast(context, '평점 · 한줄평을 저장했어요');
+      if (mounted) toast(context, tr('app.result.009'));
     });
     head.dispose();
     for (final c in scoreCtl.values) {
@@ -291,9 +292,9 @@ class _ResultScreenState extends State<ResultScreen> {
     final piece = (s['piece'] as Map?) ?? const {};
     return [
       [piece['composer'], piece['title'], piece['movement']].whereType<String>().join(' · '),
-      if (piece['purpose'] != null) '목적: ${purposeLabel[piece['purpose']] ?? piece['purpose']}',
-      if (s['anonymous'] == true) '익명 신청',
-      if (s['wantScores'] == true) '항목별 점수 요청',
+      if (piece['purpose'] != null) tr('app.result.010', {'piece': purposeLabel[piece['purpose']] ?? piece['purpose']}),
+      if (s['anonymous'] == true) tr('viewer.anonymous'),
+      if (s['wantScores'] == true) tr('viewer.want_scores'),
     ].where((x) => x.isNotEmpty).join(' · ');
   }
 
@@ -301,9 +302,9 @@ class _ResultScreenState extends State<ResultScreen> {
   Widget build(BuildContext context) {
     final s = _s;
     return Scaffold(
-      appBar: AppBar(title: Text(_expert ? '코멘트 쓰기' : '코멘트 결과')),
+      appBar: AppBar(title: Text(_expert ? tr('app.result.011') : tr('app.result.012'))),
       body: s == null
-          ? (_error == null ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) : EmptyState(title: '불러오지 못했어요', body: errorText(_error!)))
+          ? (_error == null ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) : EmptyState(title: tr('common.load_failed'), body: errorText(_error!)))
           : _body2(s),
       bottomNavigationBar: _canWrite ? _composer() : null,
     );
@@ -315,10 +316,10 @@ class _ResultScreenState extends State<ResultScreen> {
     final o = _order ?? const {};
     return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
       if (o['status'] == 'feedback_completed' && !_expert)
-        const SoftBox(color: Palette.orangeTint, margin: EdgeInsets.only(bottom: 12), child: Text('코멘트가 도착했어요. 확인한 뒤 신청 상세에서 확정해 주세요.')),
-      Headline('${s['seq']}번째 제출 · ${mediaType[media['fileType']] ?? ''}', size: 19, lead: '${(o['service'] as Map?)?['title'] ?? ''}'),
+        SoftBox(color: Palette.orangeTint, margin: EdgeInsets.only(bottom: 12), child: Text(tr('app.result.013'))),
+      Headline(tr('app.result.014', {'s': s['seq'], 'media': mediaType[media['fileType']] ?? ''}), size: 19, lead: '${(o['service'] as Map?)?['title'] ?? ''}'),
       if (_requestInfo(s).isNotEmpty) Note(_requestInfo(s), color: Palette.sub),
-      if ((s['note'] as String?)?.isNotEmpty ?? false) SoftBox(child: Text('수강생 질문\n${s['note']}')),
+      if ((s['note'] as String?)?.isNotEmpty ?? false) SoftBox(child: Text(tr('app.result.015', {'s': s['note']}))),
       const SizedBox(height: 14),
       _playerView(media),
       // 원본 내려받기: 선생님 · 수강생 각자 정해진 횟수만큼(받은 파일을 열어 재생)
@@ -334,29 +335,29 @@ class _ResultScreenState extends State<ResultScreen> {
       if (s['youtube'] != null)
         TextButton(
           onPressed: () => launchUrl(Uri.parse('${(s['youtube'] as Map)['url']}'), mode: LaunchMode.externalApplication),
-          child: const Text('유튜브에서 열기'),
+          child: Text(tr('viewer.open_youtube')),
         ),
       if (score != null) ...[
-        const SectionHeader('올린 악보'),
+        SectionHeader(tr('viewer.uploaded_score')),
         score['expired'] == true
-            ? const Note('보관 기간이 지나 악보를 볼 수 없어요.', top: 0)
+            ? Note(tr('app.result.016'), top: 0)
             : OutlinedButton(
                 onPressed: () => openMedia(context, '${score['id']}', image: score['fileType'] == 'image'),
-                child: Text(score['fileType'] == 'image' ? '악보 보기' : '악보 PDF 열기'),
+                child: Text(score['fileType'] == 'image' ? tr('app.result.017') : tr('viewer.open_pdf')),
               ),
       ],
-      const SectionHeader('필기한 악보 · 평점 · 한줄평'),
+      SectionHeader(tr('viewer.pages_title')),
       _feedbackView(),
-      SectionHeader('코멘트 ${_notes.length}'),
+      SectionHeader(tr('app.result.018', {'_notes': _notes.length})),
       if (_notes.isEmpty)
-        EmptyState(compact: true, title: _canWrite ? '아직 남긴 코멘트가 없어요' : _waiting ? '선생님 코멘트를 기다리고 있어요' : '아직 코멘트가 없어요')
+        EmptyState(compact: true, title: _canWrite ? tr('viewer.no_comments_writer') : _waiting ? tr('viewer.waiting_comments') : tr('viewer.no_comments'))
       else
         for (final c in _notes) _commentTile(c),
     ]);
   }
 
   Widget _playerView(Json media) {
-    if (media['expired'] == true) return const SoftBox(child: Text('보관 기간이 지나 원본을 볼 수 없어요. 코멘트 기록은 그대로 남아 있어요.'));
+    if (media['expired'] == true) return SoftBox(child: Text(tr('app.result.019')));
     if (_yt != null) {
       return ClipRRect(borderRadius: BorderRadius.circular(Radii.control), child: AspectRatio(aspectRatio: 16 / 9, child: WebViewWidget(controller: _yt!)));
     }
@@ -380,14 +381,14 @@ class _ResultScreenState extends State<ResultScreen> {
       return SoftBox(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_expert
-              ? '아래 \'원본 내려받기\'로 받은 파일을 열면 여기서 재생돼요. 재생하면서 시간 코멘트를 남길 수 있어요.'
-              : '올린 원본 파일(또는 아래 \'원본 내려받기\'로 받은 파일)을 열면 여기서 재생돼요. 코멘트 시간을 누르면 그 자리로 가요.'),
+              ? tr('app.result.020')
+              : tr('app.result.021')),
           const SizedBox(height: 8),
-          BusyButton(_expert ? '내려받은 파일 열기' : '내 영상 파일 열기', onPressed: () => _openLocal(media['fileType'] == 'audio')),
+          BusyButton(_expert ? tr('viewer.open_downloaded') : tr('viewer.open_my_video'), onPressed: () => _openLocal(media['fileType'] == 'audio')),
         ]),
       );
     }
-    if (p == null) return Container(height: 200, color: Palette.soft, alignment: Alignment.center, child: const Text('원본을 여는 중이에요', style: TextStyle(color: Palette.mute)));
+    if (p == null) return Container(height: 200, color: Palette.soft, alignment: Alignment.center, child: Text(tr('viewer.opening'), style: TextStyle(color: Palette.mute)));
     final v = p.value;
     final isAudio = media['fileType'] == 'audio';
     final dur = v.duration.inMilliseconds.toDouble();
@@ -440,20 +441,20 @@ class _ResultScreenState extends State<ResultScreen> {
           if (f?['headline'] != null) Expanded(child: Text('“${f!['headline']}”', style: const TextStyle(fontSize: 14.5, height: 1.5))),
         ])
       else if (!_canWrite && !_waiting)
-        const Note('평점 · 한줄평은 남기지 않았어요.', top: 0),
+        Note(tr('viewer.no_feedback'), top: 0),
       if (f?['scores'] is Map && (f!['scores'] as Map).isNotEmpty)
         KeyValues([for (final (k, n) in scoreItems) if ((f['scores'] as Map)[k] != null) (n, '${(f['scores'] as Map)[k]} / 100')]),
       if (_canWrite)
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Wrap(spacing: 8, runSpacing: 8, children: [
-            BusyButton('평점 · 한줄평', kind: BtnKind.small, onPressed: _editFeedback),
-            BusyButton('필기 이미지 올리기', kind: BtnKind.small, icon: Icons.add_photo_alternate_outlined, onPressed: _addPage),
+            BusyButton(tr('app.result.006'), kind: BtnKind.small, onPressed: _editFeedback),
+            BusyButton(tr('viewer.upload_pages'), kind: BtnKind.small, icon: Icons.add_photo_alternate_outlined, onPressed: _addPage),
           ]),
         ),
       const SizedBox(height: 10),
       if (pages.isEmpty)
-        EmptyState(compact: true, title: _canWrite ? '아직 올린 필기 쪽이 없어요' : _waiting ? '코멘트가 도착하면 여기에서 볼 수 있어요' : '필기한 악보가 없어요')
+        EmptyState(compact: true, title: _canWrite ? tr('viewer.no_pages_writer') : _waiting ? tr('viewer.waiting_pages') : tr('viewer.no_pages'))
       else ...[
         SizedBox(
           height: 420,
@@ -463,14 +464,14 @@ class _ResultScreenState extends State<ResultScreen> {
             itemBuilder: (context, i) => _PageImage(comment: pages[i], onDelete: _canWrite ? () => _delete('${pages[i]['id']}') : null),
           ),
         ),
-        Center(child: Note('${_page + 1} / ${pages.length}쪽 · 넘겨서 보기')),
+        Center(child: Note(tr('app.result.022', {'_page': _page + 1, 'pages': pages.length}))),
       ],
     ]);
   }
 
   Widget _commentTile(Json c) {
     final type = c['targetType'];
-    final label = type == 'time' ? msText(c['atMs'] as num?) : type == 'position' ? '위치' : '전체';
+    final label = type == 'time' ? msText(c['atMs'] as num?) : type == 'position' ? tr('viewer.at_position') : tr('home.all');
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 11),
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line2))),
@@ -486,7 +487,7 @@ class _ResultScreenState extends State<ResultScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${c['body'] ?? (c['voice'] != null ? '음성 코멘트' : '')}', style: const TextStyle(fontSize: 14, height: 1.55)),
+            Text('${c['body'] ?? (c['voice'] != null ? tr('viewer.voice') : '')}', style: const TextStyle(fontSize: 14, height: 1.55)),
             Note(dateText(c['createdAt'], withTime: true), top: 2),
           ]),
         ),
@@ -505,7 +506,7 @@ class _ResultScreenState extends State<ResultScreen> {
           maxLines: 4,
           maxLength: 5000,
           decoration: InputDecoration(
-            hintText: _imageUrl != null ? '쓰고 이미지를 누르면 그 자리에 남겨요' : '재생 중인 시간에 남겨요',
+            hintText: _imageUrl != null ? tr('app.result.023') : tr('viewer.ph_time'),
             counterText: '',
           ),
         ),
@@ -515,9 +516,9 @@ class _ResultScreenState extends State<ResultScreen> {
             SizedBox(width: 74, child: TextField(controller: _ytTime, decoration: const InputDecoration(hintText: '1:05'))),
             const SizedBox(width: 8),
           ],
-          if (timed) Expanded(child: BusyButton(_yt != null ? '이 시간에' : '지금 시간에', onPressed: () => _add('time'))),
+          if (timed) Expanded(child: BusyButton(_yt != null ? tr('app.result.024') : tr('app.result.025'), onPressed: () => _add('time'))),
           if (timed) const SizedBox(width: 8),
-          Expanded(child: BusyButton('전체 코멘트로', kind: BtnKind.secondary, onPressed: () => _add('general'))),
+          Expanded(child: BusyButton(tr('app.result.026'), kind: BtnKind.secondary, onPressed: () => _add('general'))),
         ]),
       ]),
     );
@@ -534,19 +535,19 @@ class _PageImage extends StatelessWidget {
     final mediaId = '${(comment['attachment'] as Map)['mediaId']}';
     return Column(children: [
       Row(children: [
-        Text('${comment['pageNo']}쪽', style: const TextStyle(fontSize: 12, color: Palette.mute)),
+        Text(tr('app.result.027', {'comment': comment['pageNo']}), style: const TextStyle(fontSize: 12, color: Palette.mute)),
         const Spacer(),
-        if (onDelete != null) TextButton(onPressed: onDelete, child: const Text('지우기')),
+        if (onDelete != null) TextButton(onPressed: onDelete, child: Text(tr('lesson.delete'))),
       ]),
       Expanded(
         child: FutureBuilder<Json>(
           future: Api.mediaAccess(mediaId),
           builder: (context, snap) {
-            if (snap.hasError) return const EmptyState(title: '이미지를 열 수 없어요', body: '보관 기간이 지났을 수 있어요.', compact: true);
+            if (snap.hasError) return EmptyState(title: tr('app.result.002'), body: tr('app.result.003'), compact: true);
             if (!snap.hasData) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
             final url = '${snap.data!['url']}';
             return GestureDetector(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ImageViewer(url: url, title: '${comment['pageNo']}쪽'))),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ImageViewer(url: url, title: tr('app.result.027', {'comment': comment['pageNo']})))),
               child: Container(
                 decoration: BoxDecoration(border: Border.all(color: Palette.line2)),
                 child: Image.network(url, fit: BoxFit.contain),

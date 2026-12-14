@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api/api.dart';
 import '../../core/config/app_config.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 친구 초대 · 추천 보상 — 내 초대 링크(복사) · 추천한 선생님 수 · 보상 합계. 웹 마이 홈과 같은 내용.
 /// 보상 받는 방법(계좌 등록)은 아직 정하지 않았다.
@@ -15,19 +16,19 @@ class InviteScreen extends StatelessWidget {
   static String eventText(Json ev) {
     if (ev['active'] == true) {
       return ev['endsAt'] == null
-          ? '지금 추천 보상 이벤트 중이에요(${dateText(ev['startsAt'])}부터, 끝나는 날은 미리 알려 드려요).'
-          : '지금 추천 보상 이벤트 중이에요(${dateText(ev['startsAt'])} ~ ${dateText(ev['endsAt'])}).';
+          ? tr('app.invite.001', {'ev': dateText(ev['startsAt'])})
+          : tr('app.invite.002', {'ev': dateText(ev['startsAt']), 'ev2': dateText(ev['endsAt'])});
     }
     final end = DateTime.tryParse('${ev['endsAt'] ?? ''}');
-    if (end != null && !end.isAfter(DateTime.now())) return '추천 보상 이벤트가 끝났어요.';
-    if (ev['startsAt'] != null) return '추천 보상 이벤트는 ${dateText(ev['startsAt'])}에 시작해요.';
-    return '추천 보상 이벤트는 곧 시작해요. 링크로 가입한 선생님은 지금도 기록돼요.';
+    if (end != null && !end.isAfter(DateTime.now())) return tr('my.event_ended');
+    if (ev['startsAt'] != null) return tr('app.invite.003', {'ev': dateText(ev['startsAt'])});
+    return tr('my.event_soon');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('친구 초대 · 추천 보상')),
+      appBar: AppBar(title: Text(tr('my.invite_title'))),
       body: AsyncView<Json>(
         load: () async => ((await Api.myReferral())['referral'] as Map).cast<String, dynamic>(),
         builder: (context, r, _) {
@@ -37,28 +38,27 @@ class InviteScreen extends StatelessWidget {
           final n = r['referredTeachers'] as num? ?? 0;
           return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
             Note(
-              '내 링크로 가입한 선생님이 레슨 · 코멘트를 팔면, 결제 금액의 ${ev['rewardPct'] ?? '-'}%를 보상으로 드려요. '
-              '보상은 플랫폼 수수료에서 드려서 선생님이 받는 돈은 줄지 않아요. 내가 직접 추천한 선생님만 해당돼요.',
+              tr('my.ref_desc', {'pct': ev['rewardPct'] ?? '-'}),
               top: 0,
             ),
-            Note('${eventText(ev)} 이벤트는 모두에게 같은 기간에 진행하고, 사정에 따라 일찍 끝날 수 있어요.'),
-            const SectionHeader('내 초대 링크'),
+            Note(tr('app.invite.006', {'ev': eventText(ev)})),
+            SectionHeader(tr('my.invite_link')),
             LineCard(child: SelectableText(url, style: const TextStyle(fontSize: 13.5))),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: url));
-                if (context.mounted) toast(context, '링크를 복사했어요');
+                if (context.mounted) toast(context, tr('my.copied'));
               },
-              child: const Text('링크 복사'),
+              child: Text(tr('app.invite.007')),
             ),
-            const SectionHeader('추천 현황'),
+            SectionHeader(tr('app.invite.008')),
             KeyValues([
-              ('추천한 선생님', '$n명${n > 0 ? ' (심사 승인 ${r['approvedTeachers']}명)' : ''}'),
-              ('지급 예정 보상', won((t['pendingKrw'] as num? ?? 0) + (t['payableKrw'] as num? ?? 0))),
-              ('지급 완료', won(t['paidKrw'] as num? ?? 0)),
+              (tr('my.referred'), tr('app.invite.010', {'n': n, 'r': n > 0 ? tr('app.invite.009', {'r': r['approvedTeachers']}) : ''})),
+              (tr('my.reward_pending'), won((t['pendingKrw'] as num? ?? 0) + (t['payableKrw'] as num? ?? 0))),
+              (tr('my.reward_paid'), won(t['paidKrw'] as num? ?? 0)),
             ]),
-            const Note('결제가 환불되면 그 주문의 보상은 취소돼요. 보상 받는 방법은 곧 알려 드려요.'),
+            Note(tr('my.reward_cancel_note')),
           ]);
         },
       ),

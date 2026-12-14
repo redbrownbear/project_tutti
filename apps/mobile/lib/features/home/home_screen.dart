@@ -11,6 +11,7 @@ import '../login/login_screen.dart';
 import '../my/my_sub_screens.dart';
 import '../onboarding/onboarding.dart';
 import 'teacher_list.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 홈(앱 v14) — 장르(상위 분야) → 악기(하위 분야) → 검색(이름 · 학교 · 수상 · 경력) · 필터 · 정렬 · 선생님 목록.
 /// 처음 온 학생에게는 가입 질문 4단계 · 이용 안내를 띄우고, 고른 목적 · 지역이 필터 기본값이 된다.
@@ -80,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
             final all = [for (final c in (data['categories'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
             final genres = all.where((c) => c['parentId'] == null).toList();
             if (genres.isEmpty) {
-              return ListView(children: [_top(), const EmptyState(title: '아직 열린 분야가 없어요', body: '운영팀이 분야를 열면 여기에 보여요.')]);
+              return ListView(children: [_top(), EmptyState(title: tr('home.no_fields'), body: tr('home.no_fields_sub'))]);
             }
             final gen = genres.firstWhere((g) => g['id'] == _gen, orElse: () => genres.first);
             final kids = all.where((c) => c['parentId'] == gen['id']).toList();
@@ -110,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.fromLTRB(22, 6, 0, 0),
                     child: UnderlineTabs(
                       scroll: true,
-                      labels: ['전체', for (final k in kids) '${k['name']}'],
+                      labels: [tr('home.all'), for (final k in kids) '${k['name']}'],
                       index: _inst.isEmpty ? 0 : kids.indexWhere((k) => k['id'] == _inst) + 1,
                       onChanged: (i) => setState(() => _inst = i == 0 ? '' : '${kids[i - 1]['id']}'),
                     ),
@@ -142,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 8),
           const Wordmark(size: 18),
           const Spacer(),
-          IconButton(tooltip: '알림', onPressed: _openBell, icon: const Icon(Icons.notifications_none, color: Palette.ink)),
+          IconButton(tooltip: tr('app.home.001'), onPressed: _openBell, icon: const Icon(Icons.notifications_none, color: Palette.ink)),
         ]),
       );
 
@@ -152,7 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
           controller: _search,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: '이름 · 학교 · 수상 · 경력으로 찾기',
+            hintText: tr('app.home.002'),
             prefixIcon: const Icon(Icons.search, size: 19),
             suffixIcon: _q.isEmpty
                 ? null
@@ -169,21 +170,21 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
   Widget _closedGenre(Json g) => EmptyState(
-        title: '곧 열리는 분야예요',
-        body: '오픈하면 문자로 한 번 알려 드릴게요.',
-        action: BusyButton('${g['name']} 오픈 알림 받기', onPressed: () async {
+        title: tr('home.field_soon'),
+        body: tr('app.home.003'),
+        action: BusyButton(tr('app.home.004', {'g': g['name']}), onPressed: () async {
           if (!auth.loggedIn) {
             await push(context, const LoginScreen());
             return;
           }
           final v = await showFormSheet(context,
-              title: '${g['name']} 오픈 알림',
-              body: '분야가 열리면 이 번호로 한 번 알려 드려요.',
-              fields: const [FieldSpec('phone', '휴대폰 번호', type: FieldType.phone, required: true, hint: '010-0000-0000')],
-              ok: '신청하기');
+              title: tr('app.home.005', {'g': g['name']}),
+              body: tr('home.notify_body'),
+              fields: [FieldSpec('phone', tr('home.phone'), type: FieldType.phone, required: true, hint: '010-0000-0000')],
+              ok: tr('home.notify_submit'));
           if (v == null) return;
           await Api.notifyOpen('${g['id']}', v['phone']!);
-          if (mounted) toast(context, '오픈 알림을 신청했어요');
+          if (mounted) toast(context, tr('home.notify_done'));
         }),
       );
 }

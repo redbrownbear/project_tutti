@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../api/api_client.dart';
 import '../util/labels.dart';
+import '../i18n/i18n.dart';
 
 export '../util/format.dart';
 
@@ -16,7 +17,7 @@ void toast(BuildContext context, String msg) {
   m?.showSnackBar(SnackBar(content: Text(msg)));
 }
 
-String errorText(Object e) => e is ApiException ? e.message : '잠시 뒤 다시 시도해 주세요.';
+String errorText(Object e) => e is ApiException ? e.message : tr('app.widgets.001');
 
 /// 버튼 동작을 실행하고 오류를 토스트로 알린다. 성공하면 true.
 Future<bool> runAction(BuildContext context, Future<void> Function() f) async {
@@ -30,18 +31,18 @@ Future<bool> runAction(BuildContext context, Future<void> Function() f) async {
 }
 
 Future<bool> confirmDialog(BuildContext context,
-    {required String title, String? body, String ok = '확인', String cancel = '취소', bool danger = false}) async {
+    {required String title, String? body, String? ok, String? cancel, bool danger = false}) async {
   final r = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
       title: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       content: body == null ? null : SingleChildScrollView(child: Text(body, style: const TextStyle(fontSize: 14, height: 1.6, color: Palette.sub))),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), style: TextButton.styleFrom(foregroundColor: Palette.sub), child: Text(cancel)),
+        TextButton(onPressed: () => Navigator.pop(c, false), style: TextButton.styleFrom(foregroundColor: Palette.sub), child: Text(cancel ?? tr('common.cancel'))),
         TextButton(
           onPressed: () => Navigator.pop(c, true),
           style: TextButton.styleFrom(foregroundColor: danger ? Palette.danger : Palette.ink),
-          child: Text(ok, style: const TextStyle(fontWeight: FontWeight.w700)),
+          child: Text(ok ?? tr('common.ok'), style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
       ],
     ),
@@ -87,10 +88,10 @@ class AsyncViewState<T> extends State<AsyncView<T>> {
           final e = snap.error;
           final nr = isNotReady(e);
           return EmptyState(
-            title: nr ? '준비 중이에요' : '불러오지 못했어요',
+            title: nr ? tr('app.widgets.002') : tr('common.load_failed'),
             body: errorText(e!),
             compact: widget.compact,
-            action: nr ? null : OutlinedButton(onPressed: reload, child: const Text('다시 시도')),
+            action: nr ? null : OutlinedButton(onPressed: reload, child: Text(tr('common.retry'))),
           );
         }
         return widget.builder(context, snap.data as T, reload);

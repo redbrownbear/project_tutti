@@ -9,10 +9,11 @@ import '../../core/pay/toss_pay.dart';
 import '../../core/ui/form_sheet.dart';
 import '../../core/ui/widgets.dart';
 import '../orders/order_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 채팅(앱 v14 채팅 탭) — 결제한 레슨 · 코멘트가 있으면 수강생 · 선생님 대화방이 열린다(웹 pages/chat.js와 같은 흐름).
 /// 레슨 요청 카드: 선생님 확정 · 시간 제안, 수강생 제안 시간 확정. 선생님 "+ 결제 요청"(레슨 1회 · 코멘트 길이), 수강생은 여기서 결제.
-const _chip = {'awaiting_accept': '수락 대기', 'change_proposed': '시간 변경 제안', 'confirmed': '확정', 'bill_open': '결제 요청'};
+Map<String, String> get _chip => {'awaiting_accept': tr('status.submitted.expert'), 'change_proposed': tr('chat.change_proposed'), 'confirmed': tr('step.confirmed'), 'bill_open': tr('chat.bill')};
 
 class ChatListScreen extends StatelessWidget {
   const ChatListScreen({super.key});
@@ -20,13 +21,13 @@ class ChatListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('채팅')),
+      appBar: AppBar(title: Text(tr('nav.chat'))),
       body: AsyncView<Json>(
         load: Api.chatThreads,
         builder: (context, d, reload) {
           final threads = ((d['threads'] as List?) ?? const []).cast<Map>();
           if (threads.isEmpty) {
-            return const EmptyState(title: '아직 대화가 없어요', body: '레슨이나 코멘트를 결제하면 선생님과의 대화방이 열려요.');
+            return EmptyState(title: tr('chat.empty'), body: tr('chat.empty_sub'));
           }
           return RefreshIndicator(
             onRefresh: () async => reload(),
@@ -41,7 +42,7 @@ class ChatListScreen extends StatelessWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
-                          Flexible(child: Text('${(t['other'] as Map?)?['displayName'] ?? '이름 없음'}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                          Flexible(child: Text('${(t['other'] as Map?)?['displayName'] ?? tr('home.no_name')}', style: const TextStyle(fontWeight: FontWeight.w700))),
                           if (_chip[t['chip']] != null) ...[const SizedBox(width: 6), _Tag(_chip[t['chip']]!)],
                           if ((t['unread'] as num? ?? 0) > 0) ...[const SizedBox(width: 6), _Tag('${t['unread']}', strong: true)],
                         ]),
@@ -61,7 +62,7 @@ class ChatListScreen extends StatelessWidget {
 
   static String _lastText(Map? m) {
     if (m == null) return '';
-    return switch (m['kind']) { 'text' => '${m['body'] ?? ''}', 'bill' => '결제 요청', 'order' => '새 신청', _ => '${m['body'] ?? ''}' };
+    return switch (m['kind']) { 'text' => '${m['body'] ?? ''}', 'bill' => tr('chat.bill'), 'order' => tr('chat.new_order'), _ => '${m['body'] ?? ''}' };
   }
 }
 
@@ -171,7 +172,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Future<void> _propose(String orderId) async {
     final at = await _pickTime();
     if (at == null || !mounted) return;
-    _act(() => Api.lessonChange(orderId, startsAt: at.toUtc().toIso8601String()), '시간을 제안했어요');
+    _act(() => Api.lessonChange(orderId, startsAt: at.toUtc().toIso8601String()), tr('app.chat.001'));
   }
 
   Future<void> _payBill(Json bill) async {
@@ -190,12 +191,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         .where((s) => s['isActive'] != false && (s['kind'] == 'lesson' || (s['kind'] ?? 'crit') == 'crit'))
         .toList();
     if (!mounted) return;
-    if (svcs.isEmpty) return toast(context, '먼저 레슨 · 코멘트 상품을 만들어 주세요.');
-    final v = await showFormSheet(context, title: '결제 요청', body: '레슨은 1회, 코멘트는 곡 · 길이를 정해 보내요. 금액은 상품 가격으로 서버가 계산해요.', fields: [
-      FieldSpec('serviceId', '상품', type: FieldType.select, required: true, options: [for (final s in svcs) ('${s['id']}', '${s['kind'] == 'lesson' ? '레슨' : '코멘트'} · ${s['title']}')]),
-      const FieldSpec('mode', '레슨 방식(레슨만)', type: FieldType.select, options: [('online', '온라인'), ('offline', '대면')]),
-      const FieldSpec('minutes', '코멘트 길이(코멘트만)', type: FieldType.select, options: [('4', '4분'), ('6', '6분'), ('8', '8분')]),
-      const FieldSpec('piece', '곡(코멘트만, 선택)', maxLength: 100),
+    if (svcs.isEmpty) return toast(context, tr('app.chat.002'));
+    final v = await showFormSheet(context, title: tr('chat.bill'), body: tr('app.chat.003'), fields: [
+      FieldSpec('serviceId', tr('request.product'), type: FieldType.select, required: true, options: [for (final s in svcs) ('${s['id']}', '${s['kind'] == 'lesson' ? tr('nav.pro_lesson_tab') : tr('method.comment')} · ${s['title']}')]),
+      FieldSpec('mode', tr('app.chat.004'), type: FieldType.select, options: [('online', tr('method.online')), ('offline', tr('method.offline'))]),
+      FieldSpec('minutes', tr('app.chat.005'), type: FieldType.select, options: [('4', tr('app.chat.006')), ('6', tr('app.chat.007')), ('8', tr('app.chat.008'))]),
+      FieldSpec('piece', tr('app.chat.009'), maxLength: 100),
     ]);
     if (v == null || !mounted) return;
     final svc = svcs.firstWhere((s) => '${s['id']}' == v['serviceId']);
@@ -207,7 +208,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     } else {
       body = {'kind': 'crit', 'serviceId': svc['id'], 'minutes': int.tryParse(v['minutes'] ?? '4') ?? 4, if ((v['piece'] ?? '').isNotEmpty) 'piece': v['piece']};
     }
-    _act(() => Api.sendBill(widget.threadId, body), '결제 요청을 보냈어요');
+    _act(() => Api.sendBill(widget.threadId, body), tr('app.chat.010'));
   }
 
   Widget _orderCard(Json o) {
@@ -217,24 +218,24 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final mine = change != null && change['requestedBy'] == (_expert ? 'expert' : 'buyer');
     return SoftBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${o['title'] ?? '신청'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text('${o['title'] ?? tr('app.chat.011')}', style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text([
-          if (l != null) '${l['mode'] == 'online' ? '온라인' : '대면'} · ${dateText(l['startsAt'], withTime: true)}',
+          if (l != null) '${l['mode'] == 'online' ? tr('method.online') : tr('method.offline')} · ${dateText(l['startsAt'], withTime: true)}',
           won(o['amountKrw'] as num?),
-          if (waiting) '선생님 확정 대기',
+          if (waiting) tr('app.chat.012'),
         ].join(' · '), style: const TextStyle(fontSize: 12.5, color: Palette.sub)),
         if (change != null) Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text('시간 변경 제안: ${dateText(change['proposedStartsAt'], withTime: true)}${change['message'] != null ? ' · ${change['message']}' : ''}', style: const TextStyle(fontSize: 12.5)),
+          child: Text(tr('app.chat.013', {'withTime': dateText(change['proposedStartsAt'], withTime: true), 'message': change['message'] != null ? ' · ${change['message']}' : ''}), style: const TextStyle(fontSize: 12.5)),
         ),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 6, children: [
-          if (_expert && waiting && change == null) FilledButton(onPressed: () => _act(() => Api.confirmLesson('${o['id']}'), '레슨을 확정했어요'), child: const Text('확정하기')),
-          if (l != null && change == null && o['status'] == 'scheduled') OutlinedButton(onPressed: () => _propose('${o['id']}'), child: Text(_expert ? '시간 변경 제안' : '다른 시간 요청')),
+          if (_expert && waiting && change == null) FilledButton(onPressed: () => _act(() => Api.confirmLesson('${o['id']}'), tr('chat.confirmed_toast')), child: Text(tr('chat.confirm'))),
+          if (l != null && change == null && o['status'] == 'scheduled') OutlinedButton(onPressed: () => _propose('${o['id']}'), child: Text(_expert ? tr('chat.change_proposed') : tr('chat.ask_other'))),
           if (change != null && !mine && change['proposedStartsAt'] != null)
-            FilledButton(onPressed: () => _act(() => Api.respondLessonChange('${o['id']}', accept: true), '시간을 확정했어요'), child: const Text('이 시간으로 확정')),
-          TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderScreen(orderId: '${o['id']}'))), child: const Text('주문 보기')),
+            FilledButton(onPressed: () => _act(() => Api.respondLessonChange('${o['id']}', accept: true), tr('app.chat.014')), child: Text(tr('chat.accept_time'))),
+          TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderScreen(orderId: '${o['id']}'))), child: Text(tr('chat.view_order2'))),
         ]),
       ]),
     );
@@ -245,19 +246,19 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     return SoftBox(
       color: Palette.orangeTint,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('결제 요청 · ${b['serviceTitle'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(tr('app.chat.015', {'b': b['serviceTitle'] ?? ''}), style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text([
-          if (b['kind'] == 'lesson') '${b['mode'] == 'offline' ? '대면' : '온라인'} 레슨 1회 · ${dateText(b['startsAt'], withTime: true)}',
-          if (b['kind'] == 'crit') '코멘트 ${b['minutes']}분${b['piece'] != null ? ' · ${b['piece']}' : ''}',
+          if (b['kind'] == 'lesson') tr('app.chat.016', {'b': b['mode'] == 'offline' ? tr('method.offline') : tr('method.online'), 'withTime': dateText(b['startsAt'], withTime: true)}),
+          if (b['kind'] == 'crit') tr('app.chat.017', {'b': b['minutes'], 'piece': b['piece'] != null ? ' · ${b['piece']}' : ''}),
           won(b['amountKrw'] as num?),
-          switch (b['status']) { 'paid' => '결제 완료', 'cancelled' => '취소됨', _ => '결제 대기' },
+          switch (b['status']) { 'paid' => tr('status.paid.buyer'), 'cancelled' => tr('chat.cancelled'), _ => tr('status.pending_payment.buyer') },
         ].join(' · '), style: const TextStyle(fontSize: 12.5, color: Palette.sub)),
         if (open) ...[
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
-            if (!_expert) FilledButton(onPressed: () => _payBill(b), child: const Text('결제하기')),
-            if (_expert) OutlinedButton(onPressed: () => _act(() => Api.cancelBill('${b['id']}'), '결제 요청을 취소했어요'), child: const Text('요청 취소')),
+            if (!_expert) FilledButton(onPressed: () => _payBill(b), child: Text(tr('notes.pay'))),
+            if (_expert) OutlinedButton(onPressed: () => _act(() => Api.cancelBill('${b['id']}'), tr('app.chat.018')), child: Text(tr('chat.cancel_bill'))),
           ]),
         ],
       ]),
@@ -288,16 +289,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final other = (_thread?['other'] as Map?)?['displayName'] ?? '채팅';
+    final other = (_thread?['other'] as Map?)?['displayName'] ?? tr('nav.chat');
     return Scaffold(
       appBar: AppBar(title: Text('$other'), actions: [
-        if (_expert) TextButton(onPressed: _newBill, child: const Text('+ 결제 요청')),
+        if (_expert) TextButton(onPressed: _newBill, child: Text(tr('chat.bill_add'))),
       ]),
       body: Column(children: [
         Expanded(
           child: _thread == null
               ? (_error != null
-                  ? EmptyState(title: '불러오지 못했어요', body: errorText(_error!), action: OutlinedButton(onPressed: _load, child: const Text('다시 시도')))
+                  ? EmptyState(title: tr('common.load_failed'), body: errorText(_error!), action: OutlinedButton(onPressed: _load, child: Text(tr('common.retry'))))
                   : const Center(child: CircularProgressIndicator(strokeWidth: 2)))
               : ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: [for (final m in _messages) _bubble(m)]),
         ),
@@ -307,7 +308,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
             child: Row(children: [
               Expanded(
-                child: TextField(controller: _input, minLines: 1, maxLines: 4, maxLength: 2000, decoration: const InputDecoration(hintText: '메시지', counterText: '')),
+                child: TextField(controller: _input, minLines: 1, maxLines: 4, maxLength: 2000, decoration: InputDecoration(hintText: tr('app.chat.019'), counterText: '')),
               ),
               IconButton(onPressed: _send, icon: const Icon(Icons.send)),
             ]),

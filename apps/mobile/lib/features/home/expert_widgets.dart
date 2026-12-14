@@ -9,6 +9,7 @@ import '../../core/ui/widgets.dart';
 import '../../core/util/labels.dart';
 import '../login/login_screen.dart';
 import '../teacher/teacher_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 선생님 카드에 쓰는 값. 목록 응답에 없는 값(사진 · 평점 · 최저가)은 서버가 보내 줄 때만 보인다.
 class ExpertCard {
@@ -16,7 +17,7 @@ class ExpertCard {
   final Json j;
 
   String get id => '${j['id']}';
-  String get name => (j['displayName'] as String?)?.isNotEmpty == true ? j['displayName'] as String : '이름 없음';
+  String get name => (j['displayName'] as String?)?.isNotEmpty == true ? j['displayName'] as String : tr('home.no_name');
   String get headline => (j['oneLiner'] ?? j['headline'] ?? '') as String;
   List<String> get categories => [for (final c in (j['categories'] as List? ?? const [])) '${(c as Map)['name']}'];
   String? get photoUrl => (j['photoUrl'] ?? j['avatarUrl'] ?? j['photo']) as String?;
@@ -29,9 +30,9 @@ class ExpertCard {
   Json? get hobbyCard => (j['hobbyCard'] as Map?)?.cast<String, dynamic>();
 
   String get ratingText {
-    if (reviewCount == 0) return '첫 후기 전';
+    if (reviewCount == 0) return tr('home.no_reviews');
     if (rating == null) return '';
-    return '★ ${rating!.toStringAsFixed(1)}${reviewCount != null ? ' · 후기 $reviewCount' : ''}';
+    return '★ ${rating!.toStringAsFixed(1)}${reviewCount != null ? tr('app.expert_widgets.001', {'reviewCount': reviewCount}) : ''}';
   }
 }
 
@@ -42,7 +43,7 @@ Future<void> toggleFavorite(BuildContext context, String expertId) async {
   }
   await runAction(context, () async {
     final on = await favorites.toggle(expertId);
-    if (context.mounted) toast(context, on ? '찜했어요. 마이 → 찜한 선생님에서 볼 수 있어요' : '찜을 해제했어요');
+    if (context.mounted) toast(context, on ? tr('teacher.fav_done') : tr('teacher.unfav_done'));
   });
 }
 
@@ -60,7 +61,7 @@ class FavHeart extends StatelessWidget {
         final on = favorites.has(expertId);
         return Semantics(
           button: true,
-          label: on ? '찜 해제' : '찜하기',
+          label: on ? tr('my.unfav') : tr('teacher.fav'),
           child: GestureDetector(
             onTap: () => toggleFavorite(context, expertId),
             child: Container(
@@ -135,7 +136,7 @@ class ExpertRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(child: Text(e.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700))),
-                if (e.verified) ...[const SizedBox(width: 6), const Badge2('경력 확인됨', tone: Tone.green)],
+                if (e.verified) ...[const SizedBox(width: 6), Badge2(tr('credentials.041'), tone: Tone.green)],
                 if (e.isNew) ...[const SizedBox(width: 6), const Badge2('NEW', tone: Tone.ink, filled: true)],
               ]),
               const SizedBox(height: 3),
@@ -148,7 +149,7 @@ class ExpertRow extends StatelessWidget {
                 if (e.categories.isNotEmpty) Text(e.categories.take(3).join(' · '), style: const TextStyle(fontSize: 12, color: Palette.mute)),
                 if (e.ratingText.isNotEmpty) Text(e.ratingText, style: const TextStyle(fontSize: 12, color: Palette.mute)),
                 if (e.minPrice != null)
-                  Text('${hobby ? '취미 코멘트 ' : ''}${wonShort(e.minPrice)}부터',
+                  Text(tr('app.expert_widgets.003', {'hobby': hobby ? tr('app.expert_widgets.002') : '', 'minPrice': wonShort(e.minPrice)}),
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Palette.ink)),
               ]),
             ]),

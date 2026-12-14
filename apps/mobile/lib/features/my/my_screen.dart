@@ -14,6 +14,7 @@ import '../notes/note_screen.dart';
 import 'invite_screen.dart';
 import 'join_screen.dart';
 import 'my_sub_screens.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 마이 — 내 미니 프로필 · 선생님 배너(가입 / 심사 중 / 선생님 모드) · 내 활동 · 설정.
 class MyScreen extends StatelessWidget {
@@ -22,7 +23,7 @@ class MyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('마이'), centerTitle: false),
+      appBar: AppBar(title: Text(tr('nav.my')), centerTitle: false),
       body: ListenableBuilder(
         listenable: auth,
         builder: (context, _) {
@@ -35,10 +36,10 @@ class MyScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(color: Palette.soft, borderRadius: BorderRadius.circular(Radii.card)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const Text('로그인하고 코멘트를 받아 보세요', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                    const Note('카카오 · 네이버로 바로 시작해요.'),
+                    Text(tr('app.my.001'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    Note(tr('app.my.002')),
                     const SizedBox(height: 14),
-                    FilledButton(onPressed: () => push(context, const LoginScreen()), child: const Text('로그인 · 가입')),
+                    FilledButton(onPressed: () => push(context, const LoginScreen()), child: Text(tr('app.my.003'))),
                   ]),
                 )
               else ...[
@@ -47,41 +48,41 @@ class MyScreen extends StatelessWidget {
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(u.name.isEmpty ? '내 계정' : '${u.name} 님', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                      Text(u.name.isEmpty ? tr('my.my_account') : tr('header.user_name', {'name': u.name}), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                       if (u.email != null) Text(u.email!, style: const TextStyle(fontSize: 12.5, color: Palette.mute)),
                     ]),
                   ),
-                  TextButton(onPressed: () => push(context, const ProfileScreen()), child: const Text('내 정보')),
+                  TextButton(onPressed: () => push(context, const ProfileScreen()), child: Text(tr('nav.pro_me'))),
                 ]),
                 const SizedBox(height: 16),
                 _teacherBanner(context),
               ],
-              const SectionHeader('내 활동'),
-              _item(context, Icons.receipt_long_outlined, '결제 내역', const PaymentsScreen(), login: true),
-              _item(context, Icons.favorite_border, '찜한 선생님', const FavoritesScreen(), login: true),
-              _item(context, Icons.menu_book_outlined, '구매한 코멘트 노트', const PurchasedNotesScreen(), login: true),
-              _item(context, Icons.folder_open_outlined, '내 파일 관리', const FilesScreen(), login: true),
-              _item(context, Icons.notifications_none, '알림', const NotificationsScreen(), login: true),
-              _item(context, Icons.card_giftcard_outlined, '친구 초대 · 추천 보상', const InviteScreen(), login: true),
-              const SectionHeader('설정'),
-              _item(context, Icons.settings_outlined, '설정 · 알림 받기', const SettingsScreen()),
+              SectionHeader(tr('app.my.004')),
+              _item(context, Icons.receipt_long_outlined, tr('my.menu.payments'), const PaymentsScreen(), login: true),
+              _item(context, Icons.favorite_border, tr('teacher.faved'), const FavoritesScreen(), login: true),
+              _item(context, Icons.menu_book_outlined, tr('app.my.005'), const PurchasedNotesScreen(), login: true),
+              _item(context, Icons.folder_open_outlined, tr('my.menu.files'), const FilesScreen(), login: true),
+              _item(context, Icons.notifications_none, tr('app.my.006'), const NotificationsScreen(), login: true),
+              _item(context, Icons.card_giftcard_outlined, tr('my.invite_title'), const InviteScreen(), login: true),
+              SectionHeader(tr('my.menu.settings')),
+              _item(context, Icons.settings_outlined, tr('app.my.007'), const SettingsScreen()),
               const LanguageTile(),
-              _item(context, Icons.help_outline, '고객센터', const HelpScreen()),
+              _item(context, Icons.help_outline, tr('footer.support'), const HelpScreen()),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.lightbulb_outline),
-                title: const Text('이용 안내 다시 보기'),
+                title: Text(tr('my.tour')),
                 onTap: () => showTutorial(context, 'student'),
               ),
               if (auth.loggedIn)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.tune),
-                  title: const Text('관심 조건 다시 고르기'),
+                  title: Text(tr('my.reonb')),
                   onTap: () async {
                     final me = ((await Api.myProfile().catchError((_) => <String, dynamic>{}))['profile'] as Map?)?.cast<String, dynamic>();
                     if (!context.mounted) return;
-                    if (await showOnboarding(context, me) != null && context.mounted) toast(context, '관심 조건을 저장했어요');
+                    if (await showOnboarding(context, me) != null && context.mounted) toast(context, tr('my.reonb_saved'));
                   },
                 ),
             ]),
@@ -94,10 +95,10 @@ class MyScreen extends StatelessWidget {
   Widget _teacherBanner(BuildContext context) {
     final st = auth.expertStatus;
     final (title, body, action) = auth.isTeacher
-        ? ('선생님 모드', '받은 요청 · 레슨 · 정산을 관리해요.', '선생님 모드로')
+        ? (tr('header.teacher_mode'), tr('app.my.008'), tr('join.to_teacher_mode'))
         : st != null
-            ? ('선생님 신청: ${expertStatus[st]?.$1 ?? st}', '${auth.expert?['reviewNote'] ?? '운영팀이 확인하고 있어요.'}', '신청 내용 보기')
-            : ('가르치는 분이신가요?', '선생님으로 가입하고 코멘트로 수익을 만들 수 있어요.', '선생님 가입하기');
+            ? (tr('app.my.009', {'st': expertStatus[st]?.$1 ?? st}), '${auth.expert?['reviewNote'] ?? tr('my.reviewing')}', tr('my.view_apply'))
+            : (tr('my.teach_q'), tr('my.teach_sub'), tr('my.join_teacher'));
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(border: Border.all(color: Palette.line), borderRadius: BorderRadius.circular(Radii.card)),

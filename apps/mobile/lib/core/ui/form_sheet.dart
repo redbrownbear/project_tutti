@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../i18n/i18n.dart';
 
 enum FieldType { text, textarea, number, select, email, phone, password }
 
@@ -27,14 +28,14 @@ Future<Map<String, String>?> showFormSheet(
   required String title,
   String? body,
   required List<FieldSpec> fields,
-  String ok = '확인',
+  String? ok,
   bool danger = false,
 }) {
   return showModalBottomSheet<Map<String, String>>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (c) => _FormSheet(title: title, body: body, fields: fields, ok: ok, danger: danger),
+    builder: (c) => _FormSheet(title: title, body: body, fields: fields, ok: ok ?? tr('common.ok'), danger: danger),
   );
 }
 
@@ -104,8 +105,8 @@ class _FormSheetState extends State<_FormSheet> {
       decoration: InputDecoration(labelText: f.label, hintText: f.hint, helperText: f.help, helperMaxLines: 3, alignLabelWithHint: true),
       validator: (v) {
         final s = (v ?? '').trim();
-        if (f.required && s.isEmpty) return '${f.label}을(를) 입력해 주세요.';
-        if (f.type == FieldType.number && s.isNotEmpty && int.tryParse(s.replaceAll(',', '')) == null) return '숫자만 넣어 주세요.';
+        if (f.required && s.isEmpty) return tr('app.form_sheet.001', {'label': f.label});
+        if (f.type == FieldType.number && s.isNotEmpty && int.tryParse(s.replaceAll(',', '')) == null) return tr('app.form_sheet.002');
         return null;
       },
     );

@@ -88,97 +88,97 @@ Map<String, (String, Tone)> get expertStatus => {
   'suspended': (tr('expert_status.suspended'), Tone.red),
 };
 
-const settleStatus = {
-  'pending': ('지급 예정', Tone.orange),
-  'payable': ('지급 대상', Tone.ink),
-  'processing': ('지급 중', Tone.orange),
-  'paid': ('지급 완료', Tone.green),
-  'failed': ('지급 실패', Tone.red),
-  'held': ('보류', Tone.red),
-  'cancelled': ('취소', Tone.mute),
+Map<String, (String, Tone)> get settleStatus => {
+  'pending': (tr('pro.023'), Tone.orange),
+  'payable': (tr('pro.024'), Tone.ink),
+  'processing': (tr('pro.088'), Tone.orange),
+  'paid': (tr('my.reward_paid'), Tone.green),
+  'failed': (tr('pro.089'), Tone.red),
+  'held': (tr('pro.090'), Tone.red),
+  'cancelled': (tr('common.cancel'), Tone.mute),
 };
-const productType = {'crit': '코멘트', 'lesson': '1:1 레슨', 'note': '코멘트 노트'};
+Map<String, String> get productType => {'crit': tr('method.comment'), 'lesson': tr('home.hero_title_em'), 'note': tr('orders.046')};
 
-const payStatus = {
-  'done': ('결제 완료', Tone.green),
-  'canceled': ('환불 완료', Tone.mute),
-  'partial_canceled': ('부분 환불', Tone.orange),
+Map<String, (String, Tone)> get payStatus => {
+  'done': (tr('status.paid.buyer'), Tone.green),
+  'canceled': (tr('status.refunded.buyer'), Tone.mute),
+  'partial_canceled': (tr('my.partial_refund'), Tone.orange),
 };
 
-const inquiryStatus = {
-  'open': ('답변 기다리는 중', Tone.orange),
-  'answered': ('답변 완료', Tone.green),
-  'closed': ('닫힘', Tone.mute),
+Map<String, (String, Tone)> get inquiryStatus => {
+  'open': (tr('my.inq_open'), Tone.orange),
+  'answered': (tr('my.inq_answered'), Tone.green),
+  'closed': (tr('my.inq_closed'), Tone.mute),
 };
-const inquiryCategories = [
-  ('order', '주문 · 코멘트'), ('payment', '결제 · 환불'), ('account', '계정'), ('teacher', '선생님'), ('etc', '기타'),
+List<(String, String)> get inquiryCategories => [
+  ('order', tr('my.inq_cat.order')), ('payment', tr('my.inq_cat.payment')), ('account', tr('my.inq_cat.account')), ('teacher', tr('common.teacher')), ('etc', tr('media.other')),
 ];
 
-const scheduleKind = {
-  'competition': ('콩쿠르', Tone.ink),
-  'admission': ('입시', Tone.orange),
-  'audition': ('오디션', Tone.green),
-  'other': ('기타', Tone.mute),
+Map<String, (String, Tone)> get scheduleKind => {
+  'competition': (tr('schedule.competition'), Tone.ink),
+  'admission': (tr('schedule.admission'), Tone.orange),
+  'audition': (tr('schedule.audition'), Tone.green),
+  'other': (tr('media.other'), Tone.mute),
 };
 
-const noteStatus = {
-  'draft': ('작성 중', Tone.mute),
-  'pending': ('검수 중', Tone.orange),
-  'on_sale': ('판매 중', Tone.green),
-  'paused': ('판매 멈춤', Tone.mute),
-  'rejected': ('반려', Tone.red),
-  'suspended': ('판매 중지', Tone.red),
+Map<String, (String, Tone)> get noteStatus => {
+  'draft': (tr('status.in_review.expert'), Tone.mute),
+  'pending': (tr('note_status.pending'), Tone.orange),
+  'on_sale': (tr('note_status.on_sale'), Tone.green),
+  'paused': (tr('note_status.paused'), Tone.mute),
+  'rejected': (tr('expert_status.rejected'), Tone.red),
+  'suspended': (tr('note_status.suspended'), Tone.red),
 };
 
-const docKind = {'education': '학력', 'employment': '재직 · 출강', 'award': '입상 · 출연', 'other': '기타'};
-const professorType = {'professor': '교수', 'adjunct': '겸임 · 초빙교수', 'lecturer': '강사'};
-const schoolRelation = {'alumni': '출신', 'teaching': '출강'};
-const reviewState = {
-  'pending': ('확인 중', Tone.orange),
-  'verified': ('확인됨', Tone.green),
-  'approved': ('공개 중', Tone.green),
-  'rejected': ('반려', Tone.red),
+Map<String, String> get docKind => {'education': tr('teacher.education'), 'employment': tr('profile_v14.060'), 'award': tr('credentials.003'), 'other': tr('media.other')};
+Map<String, String> get professorType => {'professor': tr('filter.career_professor'), 'adjunct': tr('credentials.006'), 'lecturer': tr('credentials.007')};
+Map<String, String> get schoolRelation => {'alumni': tr('credentials.008'), 'teaching': tr('home.row_teaching')};
+Map<String, (String, Tone)> get reviewState => {
+  'pending': (tr('pro.139'), Tone.orange),
+  'verified': (tr('credentials.014'), Tone.green),
+  'approved': (tr('credentials.017'), Tone.green),
+  'rejected': (tr('expert_status.rejected'), Tone.red),
 };
 
 /// 수업하는 나이(v12) — 서버 teach_ages 값
-const teachAges = [('kid', '유아'), ('ele', '초등'), ('teen', '중 · 고등'), ('univ', '대학생'), ('adult', '성인'), ('senior', '시니어')];
+List<(String, String)> get teachAges => [('kid', tr('profile_v14.004')), ('ele', tr('profile_v14.005')), ('teen', tr('profile_v14.006')), ('univ', tr('profile_v14.007')), ('adult', tr('teacher.age_adult')), ('senior', tr('profile_v14.009'))];
 
 /// 코멘트 보완 요청 사유(v12) — 서버 reasonCode
-const fixReasons = [
-  ('position', '코멘트 위치가 안 맞아요'),
-  ('answer', '질문 답이 빠졌어요'),
-  ('marking', '악보 표시가 잘 안 보여요'),
-  ('other', '기타 (직접 쓰기)'),
+List<(String, String)> get fixReasons => [
+  ('position', tr('orders.234')),
+  ('answer', tr('orders.235')),
+  ('marking', tr('orders.236')),
+  ('other', tr('lesson.r_other')),
 ];
 
 /// 자료 보완 요청(선생님 → 수강생) 빠른 사유
 // 앱 v14 사유 칩: 끊김 / 소리 안 남 / 파일 안 열림 / 악보 빠짐 / 다른 곡 섞임 (웹 orders.js와 같은 문구)
-const revisionPresets = [
-  '영상 · 소리가 중간중간 끊겨서 연주를 이어서 듣기 어려워요. 다시 녹화해 올려 주세요.',
-  '올린 파일에서 소리가 들리지 않아요. 소리가 녹음됐는지 확인하고 다시 올려 주세요.',
-  '올린 파일이 열리지 않아요. 다른 형식(mp4 · mp3 등)으로 다시 올려 주세요.',
-  '악보가 없어 필기를 해 드리기 어려워요. 악보 PDF나 사진을 함께 올려 주세요.',
-  '한 영상에 다른 곡이 함께 들어 있어요. 이번 곡만 담아 다시 올려 주세요.',
-  '악보가 흐리거나 일부가 잘려 있어요. 전체가 잘 보이게 다시 올려 주세요.',
+List<String> get revisionPresets => [
+  tr('orders.223'),
+  tr('orders.225'),
+  tr('orders.227'),
+  tr('orders.229'),
+  tr('orders.231'),
+  tr('orders.233'),
 ];
 
 /// 정산 계좌 은행(금융결제원 코드) — 웹 pro.js와 같은 목록
-const banks = [
-  ('004', 'KB국민'), ('088', '신한'), ('020', '우리'), ('081', '하나'), ('011', 'NH농협'), ('003', 'IBK기업'),
-  ('090', '카카오뱅크'), ('092', '토스뱅크'), ('089', '케이뱅크'), ('023', 'SC제일'), ('027', '씨티'), ('002', '산업'),
-  ('007', '수협'), ('071', '우체국'), ('045', '새마을금고'), ('048', '신협'), ('012', '지역농축협'), ('031', 'iM뱅크(대구)'),
-  ('032', '부산'), ('039', '경남'), ('034', '광주'), ('037', '전북'), ('035', '제주'), ('050', '저축은행'), ('064', '산림조합'),
+List<(String, String)> get banks => [
+  ('004', tr('pro.105')), ('088', tr('pro.106')), ('020', tr('pro.107')), ('081', tr('pro.108')), ('011', tr('pro.109')), ('003', tr('pro.110')),
+  ('090', tr('pro.111')), ('092', tr('pro.112')), ('089', tr('pro.113')), ('023', tr('pro.114')), ('027', tr('pro.115')), ('002', tr('pro.116')),
+  ('007', tr('pro.117')), ('071', tr('pro.118')), ('045', tr('pro.119')), ('048', tr('pro.120')), ('012', tr('pro.121')), ('031', tr('pro.122')),
+  ('032', tr('region.busan')), ('039', tr('region.gyeongnam')), ('034', tr('region.gwangju')), ('037', tr('region.jeonbuk')), ('035', tr('region.jeju')), ('050', tr('pro.128')), ('064', tr('pro.129')),
 ];
-const businessTypes = [('INDIVIDUAL', '개인(사업자 없음)'), ('INDIVIDUAL_BUSINESS', '개인사업자'), ('CORPORATE', '법인사업자')];
-const sellerStatus = {
-  'APPROVAL_REQUIRED': ('본인인증 필요', Tone.red, '등록한 휴대폰으로 토스페이먼츠 본인인증 문자가 갔어요. 인증을 마쳐야 지급받을 수 있어요.'),
-  'PARTIALLY_APPROVED': ('지급 가능', Tone.green, '일주일에 1천만 원까지 지급받을 수 있어요.'),
-  'KYC_REQUIRED': ('추가 심사 필요', Tone.orange, '지급액이 커서 토스페이먼츠 추가 심사가 필요해요. 등록한 이메일의 안내를 확인해 주세요.'),
-  'APPROVED': ('지급 가능', Tone.green, ''),
+List<(String, String)> get businessTypes => [('INDIVIDUAL', tr('pro.130')), ('INDIVIDUAL_BUSINESS', tr('pro.131')), ('CORPORATE', tr('pro.132'))];
+Map<String, (String, Tone, String)> get sellerStatus => {
+  'APPROVAL_REQUIRED': (tr('pro.133'), Tone.red, tr('app.labels.001')),
+  'PARTIALLY_APPROVED': (tr('pro.135'), Tone.green, tr('pro.136')),
+  'KYC_REQUIRED': (tr('pro.137'), Tone.orange, tr('pro.138')),
+  'APPROVED': (tr('pro.135'), Tone.green, ''),
 };
 
 /// 코멘트 항목별 점수(앱 v14, 서버 SCORE_ITEMS와 같은 순서)
-const scoreItems = [('accuracy', '정확성 · 음정'), ('rhythm', '리듬 · 템포'), ('tone', '음색 · 터치'), ('pedal', '페달 · 소리 조절'), ('interpretation', '해석 · 프레이징')];
+List<(String, String)> get scoreItems => [('accuracy', tr('score.accuracy')), ('rhythm', tr('score.rhythm')), ('tone', tr('score.tone')), ('pedal', tr('score.pedal')), ('interpretation', tr('score.interpretation'))];
 
 /// 코멘트 신청 목적(서버 SUBMISSION_PURPOSES)
-const purposeLabel = {'univ_exam': '음대 입시', 'arts_school_exam': '예중 · 예고 입시', 'competition': '콩쿠르', 'recital': '연주회 · 오디션', 'hobby': '취미', 'other': '기타'};
+Map<String, String> get purposeLabel => {'univ_exam': tr('level.major_3'), 'arts_school_exam': tr('purpose.arts_school_exam'), 'competition': tr('schedule.competition'), 'recital': tr('purpose.recital'), 'hobby': tr('purpose.hobby'), 'other': tr('media.other')};

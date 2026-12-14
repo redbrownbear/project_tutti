@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../core/state/prefs.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 처음 켰을 때 한 번 보이는 소개 3장. 끝내면 [onDone].
 class IntroScreen extends StatefulWidget {
@@ -14,10 +15,10 @@ class IntroScreen extends StatefulWidget {
 }
 
 class _IntroScreenState extends State<IntroScreen> {
-  static const pages = [
-    ('연주를 올리면\n선생님이 코멘트해요', '영상 · 녹음 · 악보를 올리면 선생님이 시간 위치와 악보 위에 직접 짚어 줘요.', Icons.music_note_outlined),
-    ('나에게 맞는\n선생님을 찾아요', '전공 · 입시 · 취미, 원하는 방식에 맞춰 선생님을 추천해요.', Icons.search),
-    ('1:1 레슨까지\n한 곳에서', '대면 · 온라인 레슨을 예약하고 앱 안에서 화상으로 만나요.', Icons.videocam_outlined),
+  static List<(String, String, IconData)> get pages => [
+    (tr('app.intro.001'), tr('app.intro.002'), Icons.music_note_outlined),
+    (tr('app.intro.003'), tr('app.intro.004'), Icons.search),
+    (tr('app.intro.005'), tr('app.intro.006'), Icons.videocam_outlined),
   ];
   final _pc = PageController();
   int _i = 0;
@@ -44,7 +45,7 @@ class _IntroScreenState extends State<IntroScreen> {
             child: Row(children: [
               const LogoMark(height: 22),
               const Spacer(),
-              TextButton(onPressed: _done, child: const Text('건너뛰기', style: TextStyle(color: Palette.mute))),
+              TextButton(onPressed: _done, child: Text(tr('onboard.skip'), style: TextStyle(color: Palette.mute))),
             ]),
           ),
           Expanded(
@@ -87,7 +88,7 @@ class _IntroScreenState extends State<IntroScreen> {
               width: double.infinity,
               child: FilledButton(
                 onPressed: last ? _done : () => _pc.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
-                child: Text(last ? '시작하기' : '다음'),
+                child: Text(last ? tr('login.start') : tr('common.next')),
               ),
             ),
           ),

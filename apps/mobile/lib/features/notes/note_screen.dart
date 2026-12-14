@@ -11,6 +11,7 @@ import '../../core/upload/uploader.dart';
 import '../../core/util/labels.dart';
 import '../login/login_screen.dart';
 import '../orders/result_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 쪽 그림 격자. 잠긴 쪽은 '구매하면 열려요'
 class NotePagesGrid extends StatelessWidget {
@@ -20,7 +21,7 @@ class NotePagesGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (pages.isEmpty) return const EmptyState(compact: true, title: '아직 쪽이 없어요');
+    if (pages.isEmpty) return EmptyState(compact: true, title: tr('notes.no_pages'));
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
@@ -32,7 +33,7 @@ class NotePagesGrid extends StatelessWidget {
         for (final p in pages)
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text('${p['pageNo']}쪽${p['preview'] == true ? ' · 맛보기' : ''}', style: const TextStyle(fontSize: 12, color: Palette.mute)),
+              Text(tr('app.note.002', {'p': p['pageNo'], 'p2': p['preview'] == true ? tr('app.note.001') : ''}), style: const TextStyle(fontSize: 12, color: Palette.mute)),
               const Spacer(),
               if (onDelete != null) GestureDetector(onTap: () => onDelete!((p['pageNo'] as num).toInt()), child: const Icon(Icons.close, size: 16, color: Palette.mute)),
             ]),
@@ -42,7 +43,7 @@ class NotePagesGrid extends StatelessWidget {
                   ? Container(
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: Palette.soft, border: Border.all(color: Palette.line2)),
-                      child: Text(p['locked'] == true ? '구매하면 열려요' : '열 수 없어요', style: const TextStyle(fontSize: 12, color: Palette.mute)),
+                      child: Text(p['locked'] == true ? tr('notes.unlock_on_buy') : tr('notes.cannot_open'), style: const TextStyle(fontSize: 12, color: Palette.mute)),
                     )
                   : FutureBuilder<Json>(
                       future: Api.mediaAccess('${p['mediaId']}'),
@@ -50,7 +51,7 @@ class NotePagesGrid extends StatelessWidget {
                         if (!snap.hasData) return Container(color: Palette.soft);
                         final url = '${snap.data!['url']}';
                         return GestureDetector(
-                          onTap: () => push(context, ImageViewer(url: url, title: '${p['pageNo']}쪽')),
+                          onTap: () => push(context, ImageViewer(url: url, title: tr('app.note.003', {'p': p['pageNo']}))),
                           child: Container(
                             decoration: BoxDecoration(border: Border.all(color: Palette.line2)),
                             child: Image.network(url, fit: BoxFit.cover, width: double.infinity),
@@ -80,17 +81,17 @@ class _NoteScreenState extends State<NoteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('코멘트 노트')),
+      appBar: AppBar(title: Text(tr('orders.046'))),
       body: AsyncView<Json>(
         key: ValueKey(_key),
         load: () async => ((await Api.note(widget.noteId))['note'] as Map).cast<String, dynamic>(),
         builder: (context, n, _) => ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
           Headline('${n['title']}',
-              lead: '${n['expertDisplayName'] ?? ''} 선생님 · ${n['composer'] != null ? '${n['composer']} · ' : ''}${(n['category'] as Map?)?['name'] ?? ''} · ${n['pageCount']}쪽'),
+              lead: tr('app.note.004', {'n': n['expertDisplayName'] ?? '', 'composer': n['composer'] != null ? '${n['composer']} · ' : '', 'Map': (n['category'] as Map?)?['name'] ?? '', 'n2': n['pageCount']})),
           if (n['description'] != null) SoftBox(child: Text('${n['description']}')),
-          const SectionHeader('필기 악보'),
+          SectionHeader(tr('notes.annotated_score')),
           if (!auth.loggedIn)
-            EmptyState(compact: true, title: '로그인하면 맛보기 쪽을 볼 수 있어요', action: OutlinedButton(onPressed: () => push(context, const LoginScreen()).then((_) => setState(() => _key++)), child: const Text('로그인')))
+            EmptyState(compact: true, title: tr('notes.login_preview'), action: OutlinedButton(onPressed: () => push(context, const LoginScreen()).then((_) => setState(() => _key++)), child: Text(tr('header.login'))))
           else
             AsyncView<Json>(
               compact: true,
@@ -102,13 +103,13 @@ class _NoteScreenState extends State<NoteScreen> {
                   NotePagesGrid(pages: pages),
                   const SizedBox(height: 20),
                   if (n['expertId'] == auth.user?.id)
-                    const Note('내가 올린 노트예요.')
+                    Note(tr('app.note.005'))
                   else if (owned)
-                    const Note('구매한 노트예요. 모든 쪽을 볼 수 있어요.')
+                    Note(tr('notes.purchased'))
                   else ...[
-                    const Note('디지털 노트라 결제하면 바로 볼 수 있어서 구매 뒤 환불이 어려워요. 복제 · 공유 · 재판매는 할 수 없어요.', top: 0),
+                    Note(tr('app.note.006'), top: 0),
                     const SizedBox(height: 10),
-                    BusyButton('${won(n['priceKrw'] as num?)} 구매하기', onPressed: () async {
+                    BusyButton(tr('app.note.007', {'num': won(n['priceKrw'] as num?)}), onPressed: () async {
                       final r = await Api.purchaseNote(widget.noteId);
                       if (!context.mounted) return;
                       final pay = await startPayment(context, '${(r['order'] as Map)['id']}');
@@ -130,12 +131,12 @@ class PurchasedNotesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('구매한 코멘트 노트')),
+        appBar: AppBar(title: Text(tr('app.note.008'))),
         body: AsyncView<Json>(
           load: Api.purchasedNotes,
           builder: (context, r, _) {
             final list = (r['notes'] as List? ?? const []).cast<Map>();
-            if (list.isEmpty) return const EmptyState(title: '구매한 노트가 없어요', body: '선생님 프로필에서 코멘트 노트를 볼 수 있어요.');
+            if (list.isEmpty) return EmptyState(title: tr('app.note.009'), body: tr('app.note.010'));
             return ListView(padding: const EdgeInsets.symmetric(horizontal: 22), children: [
               for (final n in list)
                 LineCard(
@@ -161,14 +162,14 @@ class _ProNotesScreenState extends State<ProNotesScreen> {
 
   Future<void> _create() async {
     final cats = [for (final c in (auth.expert?['categories'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
-    if (cats.isEmpty) throw ApiException(0, 'v', '프로필에 가르치는 분야가 없어요. 내 정보에서 먼저 분야를 정해 주세요.');
-    final v = await showFormSheet(context, title: '코멘트 노트 등록', fields: [
-      FieldSpec('categoryId', '분야', type: FieldType.select, options: [for (final c in cats) ('${c['id']}', '${c['name']}')]),
-      const FieldSpec('title', '곡명', required: true, maxLength: 200),
-      const FieldSpec('composer', '작곡가', maxLength: 200),
-      const FieldSpec('priceKrw', '가격(원)', type: FieldType.number, required: true, help: '가격 범위는 서버 정책을 따라요'),
-      const FieldSpec('description', '소개', type: FieldType.textarea, maxLength: 2000),
-    ], ok: '등록');
+    if (cats.isEmpty) throw ApiException(0, 'v', tr('app.note.011'));
+    final v = await showFormSheet(context, title: tr('app.note.012'), fields: [
+      FieldSpec('categoryId', tr('home.field'), type: FieldType.select, options: [for (final c in cats) ('${c['id']}', '${c['name']}')]),
+      FieldSpec('title', tr('submit.piece'), required: true, maxLength: 200),
+      FieldSpec('composer', tr('notes.composer'), maxLength: 200),
+      FieldSpec('priceKrw', tr('app.note.013'), type: FieldType.number, required: true, help: tr('app.note.014')),
+      FieldSpec('description', tr('notes.about'), type: FieldType.textarea, maxLength: 2000),
+    ], ok: tr('pro.156'));
     if (v == null) return;
     final r = await Api.createNote({
       'categoryId': v['categoryId'],
@@ -184,13 +185,13 @@ class _ProNotesScreenState extends State<ProNotesScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('내 코멘트 노트'), actions: [TextButton(onPressed: () => runAction(context, _create), child: const Text('+ 등록'))]),
+        appBar: AppBar(title: Text(tr('app.note.015')), actions: [TextButton(onPressed: () => runAction(context, _create), child: Text(tr('app.note.016')))]),
         body: AsyncView<Json>(
           key: ValueKey(_key),
           load: Api.myNotes,
           builder: (context, r, _) {
             final list = (r['notes'] as List? ?? const []).cast<Map>();
-            if (list.isEmpty) return const EmptyState(title: '등록한 노트가 없어요', body: '필기한 악보를 곡 단위로 판매할 수 있어요.');
+            if (list.isEmpty) return EmptyState(title: tr('app.note.017'), body: tr('app.note.018'));
             return ListView(padding: const EdgeInsets.symmetric(horizontal: 22), children: [
               for (final n in list)
                 LineCard(
@@ -230,7 +231,7 @@ class _ProNoteScreenState extends State<ProNoteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('코멘트 노트')),
+      appBar: AppBar(title: Text(tr('orders.046'))),
       body: AsyncView<Json>(
         key: ValueKey(_key),
         load: () => Api.notePages(widget.noteId),
@@ -242,19 +243,19 @@ class _ProNoteScreenState extends State<ProNoteScreen> {
           return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
             Align(alignment: Alignment.centerLeft, child: Badge2(noteStatus[st]?.$1 ?? st, tone: noteStatus[st]?.$2 ?? Tone.mute)),
             const SizedBox(height: 8),
-            Headline('${n['title']}', lead: '${n['composer'] != null ? '${n['composer']} · ' : ''}${won(n['priceKrw'] as num?)} · ${n['pageCount'] ?? pages.length}쪽'),
-            if (st == 'rejected' && n['reviewNote'] != null) LineCard(highlight: true, child: Text('반려 사유\n${n['reviewNote']}')),
-            const SectionHeader('쪽 이미지'),
+            Headline('${n['title']}', lead: tr('app.note.019', {'composer': n['composer'] != null ? '${n['composer']} · ' : '', 'num': won(n['priceKrw'] as num?), 'pages': n['pageCount'] ?? pages.length})),
+            if (st == 'rejected' && n['reviewNote'] != null) LineCard(highlight: true, child: Text(tr('app.note.020', {'n': n['reviewNote']}))),
+            SectionHeader(tr('notes.page_images')),
             if (editable)
               Align(
                 alignment: Alignment.centerLeft,
-                child: BusyButton('쪽 이미지 올리기', kind: BtnKind.small, icon: Icons.add_photo_alternate_outlined, onPressed: () async {
+                child: BusyButton(tr('notes.upload_pages'), kind: BtnKind.small, icon: Icons.add_photo_alternate_outlined, onPressed: () async {
                   final f = await pickFromDevice(PickKind.image);
                   if (f == null) return;
                   final next = pages.fold<int>(0, (m, p) => (p['pageNo'] as num).toInt() > m ? (p['pageNo'] as num).toInt() : m) + 1;
                   final id = await uploadOne(f, purpose: 'note_page');
                   await Api.setNotePage(widget.noteId, next, id);
-                  _reload('$next쪽을 올렸어요');
+                  _reload(tr('app.note.021', {'next': next}));
                 }),
               ),
             const SizedBox(height: 10),
@@ -265,36 +266,36 @@ class _ProNoteScreenState extends State<ProNoteScreen> {
                     _reload();
                   }) : null,
             ),
-            const SectionHeader('맛보기 · 저작권'),
-            Note('맛보기 쪽: ${(n['previewPages'] as List? ?? const []).join(', ')}', top: 0),
+            SectionHeader(tr('app.note.022')),
+            Note(tr('app.note.023', {'const': (n['previewPages'] as List? ?? const []).join(', ')}), top: 0),
             if (editable)
               Align(
                 alignment: Alignment.centerLeft,
-                child: BusyButton('맛보기 · 저작권 확인 수정', kind: BtnKind.small, onPressed: () async {
-                  final v = await showFormSheet(context, title: '맛보기 · 저작권', fields: [
-                    FieldSpec('pv', '맛보기 쪽(쉼표로 구분)', value: (n['previewPages'] as List? ?? const []).join(', ')),
-                    FieldSpec('cr', '저작권', type: FieldType.select, options: const [('1', '저작권 문제가 없음을 확인했어요'), ('0', '아직 확인하지 않았어요')], value: n['copyrightConfirmed'] == true ? '1' : '0'),
-                  ], ok: '저장');
+                child: BusyButton(tr('app.note.024'), kind: BtnKind.small, onPressed: () async {
+                  final v = await showFormSheet(context, title: tr('app.note.022'), fields: [
+                    FieldSpec('pv', tr('notes.preview_pages'), value: (n['previewPages'] as List? ?? const []).join(', ')),
+                    FieldSpec('cr', tr('app.note.025'), type: FieldType.select, options: [('1', tr('app.note.026')), ('0', tr('app.note.027'))], value: n['copyrightConfirmed'] == true ? '1' : '0'),
+                  ], ok: tr('common.save'));
                   if (v == null) return;
                   final pv = {for (final x in v['pv']!.split(',')) ?int.tryParse(x.trim())}.where((x) => x > 0).toList();
                   await Api.updateNote(widget.noteId, {'previewPages': pv, 'copyrightConfirmed': v['cr'] == '1'});
-                  _reload('저장했어요');
+                  _reload(tr('notes.saved'));
                 }),
               ),
             const SizedBox(height: 24),
-            if (st == 'draft' || st == 'rejected') BusyButton('검수 요청', onPressed: () async {
+            if (st == 'draft' || st == 'rejected') BusyButton(tr('notes.request_review'), onPressed: () async {
               await Api.noteStep(widget.noteId, 'submit');
-              _reload('검수를 요청했어요');
+              _reload(tr('notes.review_requested'));
             }),
-            if (st == 'on_sale') BusyButton('판매 멈춤', kind: BtnKind.secondary, onPressed: () async {
+            if (st == 'on_sale') BusyButton(tr('note_status.paused'), kind: BtnKind.secondary, onPressed: () async {
               await Api.noteStep(widget.noteId, 'pause');
-              _reload('판매를 멈췄어요');
+              _reload(tr('notes.paused_done'));
             }),
-            if (st == 'paused') BusyButton('판매 다시 시작', onPressed: () async {
+            if (st == 'paused') BusyButton(tr('notes.resume'), onPressed: () async {
               await Api.noteStep(widget.noteId, 'resume');
-              _reload('다시 판매해요');
+              _reload(tr('notes.resumed'));
             }),
-            if (st == 'pending') const Note('운영팀이 검수하고 있어요.'),
+            if (st == 'pending') Note(tr('notes.reviewing')),
           ]);
         },
       ),

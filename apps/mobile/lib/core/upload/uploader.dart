@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource, X
 import 'package:video_player/video_player.dart';
 
 import '../api/api.dart';
+import '../i18n/i18n.dart';
 
 /// 고른 파일 하나(기기 · 앱 녹화).
 class PickedFile {
@@ -111,10 +112,10 @@ Future<void> putFile(Json upload, PickedFile f, {void Function(double)? onProgre
     final res = await req.close();
     await res.drain<void>();
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw ApiException(res.statusCode, 'upload', '파일을 올리지 못했어요 (${res.statusCode}).');
+      throw ApiException(res.statusCode, 'upload', tr('app.uploader.001', {'statusCode': res.statusCode}));
     }
   } on SocketException {
-    throw ApiException(0, 'network', '네트워크 연결을 확인해 주세요.');
+    throw ApiException(0, 'network', tr('common.network'));
   } finally {
     if (http == null) client.close();
   }

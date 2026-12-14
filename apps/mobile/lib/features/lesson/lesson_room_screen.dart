@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../core/api/api.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 화상 레슨 입장 가능 여부. 서버가 내려 준 입장 시간(lesson.room)으로 버튼을 켜고 끈다 — 실제 확인은 서버가 다시 한다.
 ({bool ok, String? text}) lessonRoomState(Json order) {
@@ -14,16 +15,16 @@ import '../../core/ui/widgets.dart';
   final room = (lesson['room'] as Json?) ?? const {};
   // 테스트 모드(관리자 정책): 신청만 하면 확정 · 결제 전에도 바로 입장
   if (room['testMode'] == true && const ['awaiting_confirmation', 'pending_payment', 'scheduled'].contains(order['status'])) {
-    return (ok: true, text: '테스트 모드라 결제 없이 들어갈 수 있어요.');
+    return (ok: true, text: tr('room.008'));
   }
   if (lesson['mode'] != 'online' || order['status'] != 'scheduled') return (ok: false, text: null);
   // 먼저 결제한 레슨은 선생님이 확정해야 방이 열린다(서버도 막는다)
-  if (lesson['confirmedAt'] == null) return (ok: false, text: '선생님이 확정하면 입장할 수 있어요.');
+  if (lesson['confirmedAt'] == null) return (ok: false, text: tr('app.lesson_room.001'));
   final now = DateTime.now();
   final opens = DateTime.tryParse('${room['opensAt'] ?? ''}');
   final closes = DateTime.tryParse('${room['closesAt'] ?? ''}');
-  if (opens != null && now.isBefore(opens)) return (ok: false, text: '${_when(room['opensAt'] as String?)}부터 입장할 수 있어요.');
-  if (closes != null && now.isAfter(closes)) return (ok: false, text: '입장 시간이 지났어요.');
+  if (opens != null && now.isBefore(opens)) return (ok: false, text: tr('app.lesson_room.002', {'String': _when(room['opensAt'] as String?)}));
+  if (closes != null && now.isAfter(closes)) return (ok: false, text: tr('room.012'));
   return (ok: true, text: null);
 }
 
@@ -31,7 +32,7 @@ String _when(String? iso) {
   final d = iso == null ? null : DateTime.tryParse(iso)?.toLocal();
   if (d == null) return '';
   String p(int n) => n.toString().padLeft(2, '0');
-  return '${d.month}월 ${d.day}일 ${p(d.hour)}:${p(d.minute)}';
+  return tr('app.lesson_room.003', {'month': d.month, 'day': d.day, 'hour': p(d.hour), 'minute': p(d.minute)});
 }
 
 /// 원음 모드: 잡음 제거 · 에코 제거 · 자동 음량 · 음성 분리를 끄고 고음질 모노로 보낸다.
@@ -94,8 +95,8 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
         ..on<TrackSubscribedEvent>((_) => _refresh())
         ..on<TrackUnsubscribedEvent>((_) => _refresh())
         ..on<ParticipantConnectedEvent>((_) => _refresh(notice: null))
-        ..on<ParticipantDisconnectedEvent>((_) => _refresh(notice: '${_peer(order)}이 나갔어요. 다시 들어오면 이어져요.'))
-        ..on<RoomReconnectingEvent>((_) => _refresh(notice: '연결이 끊겨 다시 잇는 중이에요'))
+        ..on<ParticipantDisconnectedEvent>((_) => _refresh(notice: tr('app.lesson_room.004', {'order': _peer(order)})))
+        ..on<RoomReconnectingEvent>((_) => _refresh(notice: tr('room.096')))
         ..on<RoomReconnectedEvent>((_) => _refresh(notice: null))
         ..on<RoomDisconnectedEvent>((_) {
           _timer?.cancel();
@@ -110,7 +111,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message);
     } catch (_) {
-      if (mounted) toast(context, '레슨 방에 들어가지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (mounted) toast(context, tr('app.lesson_room.005'));
     } finally {
       if (mounted) setState(() => _joining = false);
     }
@@ -125,7 +126,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
       _over = t?.over ?? false;
       if (_over && !_toldOver && mounted) {
         _toldOver = true;
-        toast(context, '예정 시간이 지났어요. 마무리는 선생님이 정해요');
+        toast(context, tr('room.109'));
       }
       if (mounted) setState(() {});
     }
@@ -151,12 +152,12 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
     setState(() => _notice = notice);
   }
 
-  String _peer(Json order) => order['myRole'] == 'expert' ? '수강생' : '선생님';
+  String _peer(Json order) => order['myRole'] == 'expert' ? tr('common.student') : tr('common.teacher');
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('화상 레슨')),
+      appBar: AppBar(title: Text(tr('room.002'))),
       body: AsyncView<Json>(
         load: () async => (await Api.order(_orderId))['order'] as Json,
         builder: (context, order, _) => _room == null ? _lobby(order) : _inRoom(order, _room!),
@@ -167,8 +168,8 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
   Widget _pureSwitch({required ValueChanged<bool> onChanged}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('원음 모드', style: TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: const Text('잡음 제거 · 에코 제거 · 자동 음량을 끄고 악기 소리를 고음질로 그대로 보내요.', style: TextStyle(fontSize: 12)),
+          title: Text(tr('room.016'), style: TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(tr('room.017'), style: TextStyle(fontSize: 12)),
           value: _pure,
           onChanged: onChanged,
         ),
@@ -177,7 +178,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             color: Palette.orangeTint,
-            child: const Text('원음 모드에서는 꼭 이어폰을 써 주세요. 스피커로 들으면 상대 소리가 다시 들어가 울려요.', style: TextStyle(fontSize: 13)),
+            child: Text(tr('app.lesson_room.006'), style: TextStyle(fontSize: 13)),
           ),
       ]);
 
@@ -186,15 +187,15 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
     final lesson = (order['lesson'] as Json?) ?? const {};
     final st = lessonRoomState(order);
     return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 28), children: [
-      Headline('${s['title'] ?? '화상 레슨'}',
-          lead: '${_when(lesson['startsAt'] as String?)} · ${lesson['durationMin'] ?? ''}분 · ${_peer(order)}과 1:1'),
+      Headline('${s['title'] ?? tr('room.002')}',
+          lead: tr('app.lesson_room.007', {'String': _when(lesson['startsAt'] as String?), 'lesson': lesson['durationMin'] ?? '', 'order': _peer(order)})),
       const SizedBox(height: 12),
       _pureSwitch(onChanged: (v) => setState(() => _pure = v)),
       const SizedBox(height: 20),
-      FilledButton(onPressed: st.ok && !_joining ? () => _join(order) : null, child: Text(_joining ? '들어가는 중…' : '레슨 입장')),
-      const Note('카메라 · 마이크를 점검하고, 가능하면 이어폰을 써 주세요.'),
+      FilledButton(onPressed: st.ok && !_joining ? () => _join(order) : null, child: Text(_joining ? tr('app.lesson_room.008') : tr('orders.308'))),
+      Note(tr('app.lesson_room.009')),
       // 2026-12-10 회의: 녹화는 서버에 저장하지 않는다 — 입장 전에 안내만
-      const Note('레슨 녹화는 서버에 저장되지 않아요. 필요하면 각자 기기로 녹화해 주세요(상대에게 미리 알려 주세요). 웹은 녹화 버튼으로, 앱은 휴대폰 화면 녹화로 할 수 있어요.'),
+      Note(tr('app.lesson_room.010')),
       if (st.text != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(st.text!, style: const TextStyle(fontSize: 12, color: Palette.mute))),
     ]);
   }
@@ -211,7 +212,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
             Positioned.fill(
               child: remoteVideo != null
                   ? VideoTrackRenderer(remoteVideo)
-                  : Center(child: Text(_notice ?? '${_peer(order)}을 기다리고 있어요…', style: const TextStyle(color: Colors.white70))),
+                  : Center(child: Text(_notice ?? tr('app.lesson_room.011', {'order': _peer(order)}), style: const TextStyle(color: Colors.white70))),
             ),
             if (_clock != null)
               Positioned(
@@ -243,7 +244,7 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
               setState(() => _pure = v);
               await runAction(context, () async {
                 await _publishMic();
-                if (mounted) toast(context, v ? '원음 모드를 켰어요. 이어폰을 써 주세요' : '원음 모드를 껐어요');
+                if (mounted) toast(context, v ? tr('room.101') : tr('room.102'));
               });
             }),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -284,9 +285,9 @@ class _LessonRoomScreenState extends State<LessonRoomScreen> {
   final end = DateTime.tryParse('${limit?['lessonEndsAt'] ?? ''}');
   if (now.isBefore(start)) {
     final left = start.difference(now).inSeconds;
-    return (text: '${(left + 59) ~/ 60}분 뒤 시작', over: false);
+    return (text: tr('app.lesson_room.012', {'left': (left + 59) ~/ 60}), over: false);
   }
   final over = end != null && !now.isBefore(end);
   final min = now.difference(start).inMinutes;
-  return (text: '시작 후 $min분 지났어요${over ? ' · 예정 시간이 지났어요 · 마무리는 선생님이 정해요' : ''}', over: over);
+  return (text: tr('app.lesson_room.013', {'min': min, 'over': over ? tr('room.107') : ''}), over: over);
 }

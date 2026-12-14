@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api.dart';
 import '../auth/firebase_boot.dart';
+import '../i18n/i18n.dart';
 
 /// 앱 푸시(FCM). 이 기기 토큰을 서버(`POST /me/push-tokens`, 웹 push.js와 같은 API)에 등록해 두면
 /// 서버 예약 작업이 알림함의 알림을 푸시로 보낸다. 권한은 사용자가 '푸시 알림 받기'를 켤 때만 묻는다.
@@ -27,7 +28,7 @@ abstract final class Push {
     final m = FirebaseMessaging.instance;
     FirebaseMessaging.onMessage.listen((msg) {
       final n = msg.notification;
-      onForeground?.call(n?.title ?? '새 알림', n?.body, msg.data['link'] as String?);
+      onForeground?.call(n?.title ?? tr('app.push.001'), n?.body, msg.data['link'] as String?);
     });
     FirebaseMessaging.onMessageOpenedApp.listen((msg) => onOpen?.call(msg.data['link'] as String?));
     final first = await m.getInitialMessage();
@@ -79,7 +80,7 @@ abstract final class Push {
     try {
       if (await permission() == 'granted') await enable();
     } catch (e) {
-      debugPrint('푸시 토큰 등록 실패: $e');
+      debugPrint(tr('app.push.002', {'e': e}));
     }
   }
 

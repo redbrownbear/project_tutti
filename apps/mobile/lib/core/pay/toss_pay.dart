@@ -9,6 +9,7 @@ import '../../app/theme.dart';
 import '../api/api.dart';
 import '../config/app_config.dart';
 import '../ui/widgets.dart';
+import '../i18n/i18n.dart';
 
 /// 결제 결과. ok면 서버 승인(/payments/confirm)까지 끝난 것.
 class PayResult {
@@ -24,7 +25,7 @@ Future<PayResult?> startPayment(BuildContext context, String orderId) async {
   final test = await Api.paymentTestStatus().catchError((_) => <String, dynamic>{});
   if (test['testMode'] == true) {
     await Api.testPay(orderId);
-    return const PayResult(true, '테스트 결제로 결제 완료 처리했어요.');
+    return PayResult(true, tr('app.toss_pay.001'));
   }
   final prep = await Api.preparePayment(orderId);
   final p = (prep['payment'] as Map).cast<String, dynamic>();
@@ -135,31 +136,31 @@ class _TossPayScreenState extends State<TossPayScreen> {
   Future<void> _finish(({bool ok, String? paymentKey, String? providerOrderId, int? amount, String? code, String? message}) r) async {
     if (_confirming) return;
     if (!r.ok) {
-      Navigator.pop(context, PayResult(false, r.code == 'PAY_PROCESS_CANCELED' ? '결제를 취소했어요.' : '결제하지 못했어요. ${r.message ?? ''}'.trim()));
+      Navigator.pop(context, PayResult(false, r.code == 'PAY_PROCESS_CANCELED' ? tr('pay.cancelled') : tr('pay.failed', {'message': r.message ?? ''}).trim()));
       return;
     }
     setState(() => _confirming = true);
     try {
       await Api.confirmPayment(paymentKey: r.paymentKey ?? '', orderId: r.providerOrderId ?? '', amount: r.amount ?? 0);
-      if (mounted) Navigator.pop(context, const PayResult(true, '결제가 완료됐어요.'));
+      if (mounted) Navigator.pop(context, PayResult(true, tr('pay.done')));
     } catch (e) {
-      if (mounted) Navigator.pop(context, PayResult(false, e is ApiException ? e.message : '결제 확인에 실패했어요. 고객센터로 문의해 주세요.'));
+      if (mounted) Navigator.pop(context, PayResult(false, e is ApiException ? e.message : tr('pay.confirm_failed')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('결제')),
+      appBar: AppBar(title: Text(tr('step.paid'))),
       body: _confirming
-          ? const EmptyState(title: '결제를 확인하고 있어요', body: '창을 닫지 말고 잠시만 기다려 주세요.')
+          ? EmptyState(title: tr('app.toss_pay.002'), body: tr('app.toss_pay.003'))
           : Column(children: [
               Expanded(child: WebViewWidget(controller: _web)),
               Container(
                 width: double.infinity,
                 color: Palette.soft,
                 padding: const EdgeInsets.all(10),
-                child: const Text('결제는 토스페이먼츠 결제창에서 진행돼요.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Palette.mute)),
+                child: Text(tr('app.toss_pay.004'), textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Palette.mute)),
               ),
             ]),
     );

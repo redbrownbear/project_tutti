@@ -8,6 +8,7 @@ import '../../core/ui/widgets.dart';
 import '../../core/util/labels.dart';
 import '../login/login_screen.dart';
 import 'order_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 주문 한 줄(수강생: 내 코멘트와 레슨 / 선생님: 받은 요청)
 class OrderCard extends StatelessWidget {
@@ -22,8 +23,8 @@ class OrderCard extends StatelessWidget {
     final status = o['status'] as String?;
     final lesson = s['kind'] == 'lesson';
     final due = role == 'expert' && ['submitted', 'in_review'].contains(status) ? dDay(o['dueAt']) : null;
-    final urgent = due != null && (due == 'D-day' || due == '마감 지남' || due == 'D-1');
-    final who = role == 'expert' ? (lesson ? '레슨 요청' : '수강생 요청') : '${s['expertDisplayName'] ?? ''} 선생님';
+    final urgent = due != null && (due == 'D-day' || due == tr('date.closed') || due == 'D-1');
+    final who = role == 'expert' ? (lesson ? tr('app.orders.001') : tr('orders.008')) : tr('app.orders.002', {'s': s['expertDisplayName'] ?? ''});
     return LineCard(
       highlight: role == 'expert' && status == 'revision_requested',
       dashed: role == 'expert' && status == 'in_review',
@@ -34,14 +35,14 @@ class OrderCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           OrderStatusBadge(displayStatus(o), role: role),
-          if (lesson) ...[const SizedBox(width: 6), const Badge2('레슨')],
+          if (lesson) ...[const SizedBox(width: 6), Badge2(tr('nav.pro_lesson_tab'))],
           const Spacer(),
           if (due != null) Text(due, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: urgent ? Palette.danger : Palette.sub)),
         ]),
         const SizedBox(height: 8),
-        Text('${s['title'] ?? '코멘트'}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        Text('${s['title'] ?? tr('method.comment')}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         const SizedBox(height: 3),
-        Text('$who · ${(s['category'] as Map?)?['name'] ?? ''} · ${dateText(o['createdAt'])} 신청',
+        Text(tr('app.orders.003', {'who': who, 'Map': (s['category'] as Map?)?['name'] ?? '', 'o': dateText(o['createdAt'])}),
             style: const TextStyle(fontSize: 12, color: Palette.mute)),
       ]),
     );
@@ -50,12 +51,12 @@ class OrderCard extends StatelessWidget {
 
 /// 상태 묶음 탭이 있는 주문 목록. 탭: (이름, 이 탭에 들어가는지)
 class OrderList extends StatefulWidget {
-  const OrderList({super.key, required this.role, required this.tabs, this.kind, this.empty = '여기에는 아직 신청이 없어요', this.header});
+  const OrderList({super.key, required this.role, required this.tabs, this.kind, this.empty, this.header});
 
   final String role;
   final String? kind;
   final List<(String, bool Function(Json))> tabs;
-  final String empty;
+  final String? empty;
   final Widget? header;
 
   @override
@@ -110,13 +111,13 @@ class OrderListState extends State<OrderList> {
           onChanged: (i) => setState(() => _tab = i),
         ),
         if (_error != null && _orders.isEmpty)
-          EmptyState(title: isNotReady(_error) ? '준비 중이에요' : '불러오지 못했어요', body: errorText(_error!), action: OutlinedButton(onPressed: reload, child: const Text('다시 시도')))
+          EmptyState(title: isNotReady(_error) ? tr('app.orders.004') : tr('common.load_failed'), body: errorText(_error!), action: OutlinedButton(onPressed: reload, child: Text(tr('common.retry'))))
         else if (!_loading && shown.isEmpty)
-          EmptyState(title: widget.empty)
+          EmptyState(title: widget.empty ?? tr('orders.017'))
         else
           for (final o in shown) OrderCard(o, role: widget.role, onChanged: reload),
         if (_loading) const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
-        if (!_loading && _cursor != null) Padding(padding: const EdgeInsets.only(top: 14), child: OutlinedButton(onPressed: _more, child: const Text('더 보기'))),
+        if (!_loading && _cursor != null) Padding(padding: const EdgeInsets.only(top: 14), child: OutlinedButton(onPressed: _more, child: Text(tr('common.more')))),
       ]),
     );
   }
@@ -129,23 +130,23 @@ class MyOrdersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('내 수업'), centerTitle: false),
+      appBar: AppBar(title: Text(tr('nav.my_lessons')), centerTitle: false),
       body: ListenableBuilder(
         listenable: auth,
         builder: (context, _) => !auth.loggedIn
             ? EmptyState(
-                title: '로그인하면 신청한 코멘트와 레슨을 볼 수 있어요',
-                action: FilledButton(onPressed: () => push(context, const LoginScreen()), child: const Text('로그인')),
+                title: tr('app.orders.005'),
+                action: FilledButton(onPressed: () => push(context, const LoginScreen()), child: Text(tr('header.login'))),
               )
             : OrderList(
                 key: ValueKey(auth.user?.id),
                 role: 'buyer',
-                empty: '여기에는 아직 신청이 없어요',
+                empty: tr('orders.017'),
                 tabs: [
-                  ('전체', (o) => _kindOf(o) != 'note'),
-                  ('코멘트', (o) => _kindOf(o) == 'crit'),
-                  ('온라인', (o) => _kindOf(o) == 'lesson' && (o['lesson'] as Map?)?['mode'] == 'online'),
-                  ('대면', (o) => _kindOf(o) == 'lesson' && (o['lesson'] as Map?)?['mode'] == 'offline'),
+                  (tr('home.all'), (o) => _kindOf(o) != 'note'),
+                  (tr('method.comment'), (o) => _kindOf(o) == 'crit'),
+                  (tr('method.online'), (o) => _kindOf(o) == 'lesson' && (o['lesson'] as Map?)?['mode'] == 'online'),
+                  (tr('method.offline'), (o) => _kindOf(o) == 'lesson' && (o['lesson'] as Map?)?['mode'] == 'offline'),
                 ],
               ),
       ),

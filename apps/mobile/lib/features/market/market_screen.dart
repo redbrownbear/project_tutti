@@ -4,9 +4,10 @@ import '../../app/theme.dart';
 import '../../core/api/api.dart';
 import '../../core/ui/widgets.dart';
 import '../notes/note_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 악보마켓(앱 v14 A안 목록 · B안 상세 탭) — 웹 pages/market.js와 같은 서버 값(/market/notes)을 쓴다.
-const _sorts = [('popular', '인기순'), ('rating', '평점순'), ('reviews', '리뷰 많은 순'), ('recent', '최신순'), ('price', '가격 낮은 순'), ('price_desc', '가격 높은 순')];
+List<(String, String)> get _sorts => [('popular', tr('app.market.001')), ('rating', tr('app.market.002')), ('reviews', tr('app.market.003')), ('recent', tr('app.market.004')), ('price', tr('sort.price')), ('price_desc', tr('sort.price_desc'))];
 
 class MarketScreen extends StatefulWidget {
   const MarketScreen({super.key});
@@ -33,12 +34,12 @@ class _MarketScreenState extends State<MarketScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('악보마켓')),
+      appBar: AppBar(title: Text(tr('nav.market'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 30), children: [
         TextField(
           controller: _search,
           textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(hintText: '곡명 · 작곡가 · 선생님', prefixIcon: Icon(Icons.search)),
+          decoration: InputDecoration(hintText: tr('app.market.005'), prefixIcon: Icon(Icons.search)),
           onSubmitted: (v) {
             _q = v.trim();
             _reload();
@@ -46,7 +47,7 @@ class _MarketScreenState extends State<MarketScreen> {
         ),
         const SizedBox(height: 12),
         SegmentedButton<String>(
-          segments: const [ButtonSegment(value: 'annotated', label: Text('클래식 해석')), ButtonSegment(value: 'arrangement', label: Text('편곡 악보'))],
+          segments: [ButtonSegment(value: 'annotated', label: Text(tr('market.annotated'))), ButtonSegment(value: 'arrangement', label: Text(tr('market.arrangement')))],
           selected: {_kind},
           onSelectionChanged: (s) {
             setState(() => _kind = s.first);
@@ -60,7 +61,7 @@ class _MarketScreenState extends State<MarketScreen> {
             final notes = ((d['notes'] as List?) ?? const []).map((n) => (n as Map).cast<String, dynamic>()).toList();
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                Text('악보 ${notes.length}개', style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(tr('app.market.006', {'notes': notes.length}), style: const TextStyle(fontWeight: FontWeight.w700)),
                 const Spacer(),
                 DropdownButton<String>(
                   value: _sort,
@@ -72,10 +73,10 @@ class _MarketScreenState extends State<MarketScreen> {
                   },
                 ),
               ]),
-              if (notes.isEmpty) const EmptyState(compact: true, title: '조건에 맞는 악보가 없어요'),
+              if (notes.isEmpty) EmptyState(compact: true, title: tr('market.no_match')),
               for (final n in notes) MarketRow(note: n),
               const SizedBox(height: 16),
-              const Note('악보는 개인 연습용이에요. 복제 · 배포할 수 없어요.'),
+              Note(tr('app.market.007')),
             ]);
           },
         ),
@@ -125,7 +126,7 @@ class MarketRow extends StatelessWidget {
               Expanded(child: Text([n['composer'], n['title']].whereType<String>().join(' · '), style: const TextStyle(fontWeight: FontWeight.w700))),
             ]),
             const SizedBox(height: 3),
-            Text('${e['displayName'] ?? ''} 선생님${e['careerLine'] != null ? ' (${e['careerLine']})' : ''}', style: const TextStyle(fontSize: 12.5, color: Palette.sub)),
+            Text(tr('app.market.008', {'e': e['displayName'] ?? '', 'careerLine': e['careerLine'] != null ? ' (${e['careerLine']})' : ''}), style: const TextStyle(fontSize: 12.5, color: Palette.sub)),
             const SizedBox(height: 3),
             Text('${won(n['priceKrw'] as num?)}${n['rating'] != null ? ' · ★ ${n['rating']} (${n['reviewCount']})' : ''}', style: const TextStyle(fontSize: 12.5)),
           ]),
@@ -145,8 +146,8 @@ class MarketDetailScreen extends StatelessWidget {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('악보'),
-          bottom: const TabBar(tabs: [Tab(text: '악보 정보'), Tab(text: '선생님'), Tab(text: '리뷰')]),
+          title: Text(tr('teacher.sheet')),
+          bottom: TabBar(tabs: [Tab(text: tr('market.tab_info')), Tab(text: tr('common.teacher')), Tab(text: tr('teacher.reviews'))]),
         ),
         body: AsyncView<Json>(
           load: () => Api.marketNote(noteId),
@@ -165,22 +166,22 @@ class MarketDetailScreen extends StatelessWidget {
                     Text([n['composer'], n['title']].whereType<String>().join(' · '), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                     if (n['tagline'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${n['tagline']}', style: const TextStyle(color: Palette.sub))),
                     KeyValues([
-                      ('가격', won(n['priceKrw'] as num?)),
-                      ('쪽수', '${n['pageCount']}쪽 (맛보기 ${(n['previewPages'] as List?)?.length ?? 0}쪽)'),
-                      ('평점', n['rating'] != null ? '★ ${n['rating']} (${n['reviewCount']})' : '아직 없음'),
-                      ('구매', '${n['purchaseCount']}명'),
+                      (tr('notes.price'), won(n['priceKrw'] as num?)),
+                      (tr('app.market.009'), tr('app.market.010', {'n': n['pageCount'], 'List': (n['previewPages'] as List?)?.length ?? 0})),
+                      (tr('teacher.rating'), n['rating'] != null ? '★ ${n['rating']} (${n['reviewCount']})' : tr('app.market.011')),
+                      (tr('app.market.012'), tr('my.n_people', {'n': n['purchaseCount']})),
                     ]),
-                    if (includes.isNotEmpty) ...[const SectionHeader('담긴 것'), for (final i in includes) Text('· $i')],
-                    if (same.isNotEmpty) ...[const SectionHeader('같은 곡 다른 해석'), for (final s in same) MarketRow(note: s)],
+                    if (includes.isNotEmpty) ...[SectionHeader(tr('market.includes')), for (final i in includes) Text('· $i')],
+                    if (same.isNotEmpty) ...[SectionHeader(tr('market.same_piece')), for (final s in same) MarketRow(note: s)],
                   ]),
                   ListView(padding: const EdgeInsets.all(22), children: [
-                    Text('${e['displayName'] ?? ''} 선생님', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    Text(tr('app.market.013', {'e': e['displayName'] ?? ''}), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                     if (e['careerLine'] != null) Text('${e['careerLine']}', style: const TextStyle(color: Palette.sub)),
-                    KeyValues([('올린 악보', '${t['noteCount'] ?? 0}개'), ('누적 구매', '${t['totalPurchases'] ?? 0}건')]),
-                    if (others.isNotEmpty) ...[const SectionHeader('이 선생님의 다른 악보'), for (final s in others) MarketRow(note: s)],
+                    KeyValues([(tr('viewer.uploaded_score'), tr('app.market.014', {'t': t['noteCount'] ?? 0})), (tr('app.market.015'), tr('app.market.016', {'t': t['totalPurchases'] ?? 0}))]),
+                    if (others.isNotEmpty) ...[SectionHeader(tr('market.other_scores')), for (final s in others) MarketRow(note: s)],
                   ]),
                   reviews.isEmpty
-                      ? const EmptyState(title: '아직 리뷰가 없어요')
+                      ? EmptyState(title: tr('teacher.no_reviews'))
                       : ListView(padding: const EdgeInsets.all(22), children: [
                           for (final r in reviews)
                             LineCard(
@@ -201,7 +202,7 @@ class MarketDetailScreen extends StatelessWidget {
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NoteScreen(noteId: noteId))),
-                      child: Text('맛보기 · ${won(n['priceKrw'] as num?)} 구매'),
+                      child: Text(tr('app.market.017', {'num': won(n['priceKrw'] as num?)})),
                     ),
                   ),
                 ),
