@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
-import { cancelBill, createBill, listMessages, listThreads, markRead, openThread, orderFromBill, sendText } from './service.js';
+import { cancelBill, createBill, orderFromBill } from './bills.js';
+import { listMessages, listThreads, markRead, openThread, sendText } from './service.js';
 
 const openBody = z.object({ userId: z.string().regex(UUID) }).strict();
 const textBody = z.object({ body: z.string().trim().min(1).max(2000) }).strict();
