@@ -69,7 +69,7 @@ export async function testLoginPage(el, ctx) {
   el.innerHTML = String(html`<div class="login"><div class="art" aria-hidden="true"><b>Lesson Link</b></div>
     <div class="fm"><div><div class="eyebrow">Test sign in</div><h1>${t("login.test_title")}</h1>
       <form class="test-login" autocomplete="on">
-        <label class="lab">${t("login.test_id")}</label><input class="inp" name="email" type="email" required autocomplete="username">
+        <label class="lab">${t("login.test_id")}</label><input class="inp" name="email" type="text" inputmode="email" autocapitalize="none" required autocomplete="username">
         <label class="lab" style="margin-top:12px">${t("login.test_pw")}</label><input class="inp" name="password" type="password" required autocomplete="current-password">
         <button type="submit" class="b dk w" style="margin-top:18px">${t("header.login")}</button>
       </form>
@@ -97,18 +97,26 @@ export async function testLoginPage(el, ctx) {
     e.preventDefault();
     const fd = new FormData(form);
     busy(form.querySelector("button"), async () => {
+      let uid;
       try {
-        await signInWithEmail(String(fd.get("email")).trim(), String(fd.get("password")));
+        uid = (await signInWithEmail(testEmail(fd.get("email")), String(fd.get("password"))))?.user?.uid;
       } catch {
         throw new Error(t("login.wrong_pw"));
       }
-      // 방금 들어온 계정의 정보 · 선생님 프로필까지 받은 뒤에 갈 곳을 정한다(앞 계정이 남아 있을 수 있어 이메일로 확인)
-      const email = String(fd.get("email")).trim().toLowerCase();
+      // 방금 들어온 계정의 정보 · 선생님 프로필까지 받은 뒤에 갈 곳을 정한다(앞 계정이 남아 있을 수 있어 uid로 확인).
+      // 서버가 거절하면(개발 사이트 허가 목록 밖 등) 내 정보 대신 오류가 오므로 그때도 넘어간다
+      const done = (s) => s.user && (!uid || s.user.uid === uid) && (s.me || s.meError);
       await new Promise((resolve) => {
-        if (session.user?.email?.toLowerCase() === email && session.me) return resolve();
-        const off = onSession((s) => s.user?.email?.toLowerCase() === email && s.me && (off(), resolve()));
+        if (done(session)) return resolve();
+        const off = onSession((s) => done(s) && (off(), resolve()));
       });
       go(landingAfterLogin(next));
     }).then(() => {});
   });
+}
+
+/** 테스트 계정은 아이디만 써도 된다(marketmile001 → marketmile001@lesson-link.co) */
+export function testEmail(v) {
+  const id = String(v ?? "").trim();
+  return id.includes("@") ? id : `${id}@lesson-link.co`;
 }
