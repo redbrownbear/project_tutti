@@ -1,10 +1,6 @@
-# main에 올라오면 바뀐 쪽만 배포한다(PC 로그인 없이).
-#  - API(lessonnote-api, Cloud Run): backend/api · database/migrations · Dockerfile이 바뀌면. 서버 테스트가 통과해야 올린다.
-#    마이그레이션은 서버가 시작할 때 자동 적용(MIGRATE_ON_START).
-#  - 웹 + 어드민(Firebase Hosting): apps/web · apps/admin · i18n · firebase.json · build-hosting이 바뀌면.
-#  - media-worker는 여기서 올리지 않는다(infra/media-worker/README.md).
-# 처음 한 번 연결: scripts/setup-github-deploy.cmd (2026-12-14 연결 완료, 아래 env 값. 비밀값 아님)
-# 이 파일이 바뀌면 API · 웹을 모두 배포한다(설정 확인용).
+# DEV 배포: main에 올라오면 바뀐 쪽만 project-masters-dev에 배포한다(PC 로그인 없이). 본체는 _deploy.yml.
+# LIVE는 deploy-live.yml(live 브랜치). 브랜치 규칙: main = DEV, live = LIVE.
+# 처음 한 번 연결: scripts/setup-github-deploy.cmd dev (2026-12-14 연결 완료, 아래 값. 비밀값 아님)
 # 손으로 돌리기: Actions > deploy > Run workflow (all / api / web)
 name: deploy
 
@@ -20,100 +16,21 @@ on:
         default: all
 
 concurrency:
-  group: deploy-prod
+  group: deploy-dev
   cancel-in-progress: false
 
-env:
-  PROJECT: project-masters-dev
-  REGION: asia-northeast3
-  WIF_PROVIDER: projects/280254626815/locations/global/workloadIdentityPools/github/providers/github
-  DEPLOY_SA: github-deploy@project-masters-dev.iam.gserviceaccount.com
-
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    outputs:
-      api: ${{ steps.p.outputs.api }}
-      web: ${{ steps.p.outputs.web }}
-      ready: ${{ steps.p.outputs.ready }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - id: p
-        env:
-          BEFORE: ${{ github.event.before }}
-          TARGET: ${{ inputs.target }}
-        run: |
-          WIF="${{ vars.GCP_WIF_PROVIDER || env.WIF_PROVIDER }}"; SA="${{ vars.GCP_DEPLOY_SA || env.DEPLOY_SA }}"
-          if [ -z "$WIF" ] || [ -z "$SA" ]; then
-            echo "::notice::배포 연결이 아직 없어요(scripts/setup-github-deploy.cmd). 배포를 건너뜁니다."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            api=false; web=false
-            if [ "$TARGET" = all ] || [ "$TARGET" = api ]; then api=true; fi
-            if [ "$TARGET" = all ] || [ "$TARGET" = web ]; then web=true; fi
-          else
-            if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
-              files=$(git ls-files)
-            else
-              files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-            fi
-            api=false; web=false
-            if echo "$files" | grep -qE '^(backend/api/|database/migrations/|Dockerfile$|\.gcloudignore$)'; then api=true; fi
-            if echo "$files" | grep -qE '^\.github/workflows/deploy\.yml$'; then api=true; web=true; fi
-            if echo "$files" | grep -qE '^(apps/web/|apps/admin/|i18n/|firebase\.json$|\.firebaserc$|scripts/build-hosting\.mjs$)'; then web=true; fi
-          fi
-          echo "api=$api" >> "$GITHUB_OUTPUT"; echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "API 배포: $api / 웹 배포: $web"
-
-  api:
-    needs: plan
-    if: needs.plan.outputs.ready == 'true' && needs.plan.outputs.api == 'true'
-    runs-on: ubuntu-latest
+  dev:
+    uses: ./.github/workflows/_deploy.yml
     permissions:
       contents: read
       id-token: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/api/package-lock.json
-      - name: 서버 테스트
-        working-directory: backend/api
-        run: npm ci && npm run typecheck && npm test
-      - uses: google-github-actions/auth@v3
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER || env.WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SA || env.DEPLOY_SA }}
-      - uses: google-github-actions/setup-gcloud@v3
-      - name: Cloud Run 배포
-        run: |
-          gcloud run deploy lessonnote-api --source . --region "$REGION" --project "$PROJECT" --quiet
-          gcloud run services describe lessonnote-api --region "$REGION" --project "$PROJECT" \
-            --format="value(status.latestReadyRevisionName,status.url)"
-
-  web:
-    needs: [plan, api]
-    # API를 같이 올릴 때는 API가 끝난 뒤에(새 화면이 새 API를 부를 수 있어서). API를 안 올리면 바로.
-    if: always() && needs.plan.outputs.ready == 'true' && needs.plan.outputs.web == 'true' && (needs.api.result == 'success' || needs.api.result == 'skipped')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - uses: google-github-actions/auth@v3
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER || env.WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SA || env.DEPLOY_SA }}
-      - name: Firebase Hosting 배포(웹 + /admin)
-        run: npx --yes firebase-tools deploy --only hosting --project "$PROJECT" --non-interactive
+    with:
+      app_env: dev
+      project: project-masters-dev
+      wif_provider: ${{ vars.GCP_WIF_PROVIDER || 'projects/280254626815/locations/global/workloadIdentityPools/github/providers/github' }}
+      deploy_sa: ${{ vars.GCP_DEPLOY_SA || 'github-deploy@project-masters-dev.iam.gserviceaccount.com' }}
+      # 도메인 전환 전까지는 lesson-link.co도 DEV가 보여 준다. 전환 때 lesson-link.co · www · admin을 빼고 WEB_BASE_URL을 dev로 바꾼다
+      cors_origins: https://lesson-link.co,https://www.lesson-link.co,https://admin.lesson-link.co,https://dev.lesson-link.co
+      web_base_url: https://lesson-link.co/
+      target: ${{ inputs.target }}
