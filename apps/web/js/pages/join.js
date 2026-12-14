@@ -5,10 +5,11 @@ import { EXPERT_STATUS } from "../labels.js";
 import { clearRef, storedRef } from "../referral.js";
 import { refreshMe, session } from "../session.js";
 import { busy, html, state, toast, view } from "../shared/ui.js";
+import { t } from "../shared/i18n.js";
 import { renderCredentialEditor } from "./credentials.js";
 import { bindV14, collectV14, v14Sections } from "./profile-v14.js";
 
-const STEPS = ["기본 정보", "가르치는 분야", "레슨 대상", "학력", "경력 · 수상", "나를 소개", "확인 · 제출"];
+const STEPS = [t("join.s_basic"), t("join.s_field"), t("join.s_target"), t("teacher.education"), t("join.s_career"), t("join.s_intro"), t("join.s_submit")];
 // 단계마다 걸리는 시간(분) — 남은 시간 안내용
 const MINUTES = [1, 1, 1, 1, 2, 2, 1];
 
@@ -34,51 +35,51 @@ export async function joinPage(el, opts = {}) {
       const picked = new Set((p?.categories ?? []).map((c) => c.id));
       const genres = categories.filter((c) => !c.parentId);
       const v14 = v14Sections(p, editable);
-      return html`<div class="wrap"><div class="pgh"><a class="back" href="/my">마이</a><div class="eyebrow">Teacher Application</div>
-        <h1>${st === "approved" ? "선생님 심사가 승인됐어요" : st === "pending" ? "심사 신청이 완료됐어요" : "선생님으로 시작하기"}</h1>
-        <p>${st === "pending" ? "운영팀이 확인하고 있어요. 결과는 알림으로 알려 드려요." : st === "approved" ? "선생님 모드에서 상품을 만들고 받은 요청을 관리하세요." : "어떤 분야를 가르치는지와 소개를 적고 심사를 신청해 주세요."}</p>
-        ${st ? html`<p style="margin-top:12px"><span class="st ${EXPERT_STATUS[st]?.[1] ?? "m"}">${EXPERT_STATUS[st]?.[0] ?? st}</span>${p.preregistered ? html` <span class="st g">사전 등록</span>` : ""}</p>` : ""}</div>
-        ${preregistrationOpen && st !== "approved" ? html`<div class="alert gd" style="margin-bottom:16px"><b>출시 전 사전 등록 중이에요</b><p style="margin-top:6px">지금 신청하면 출시 전에 미리 심사해 드려요.</p></div>` : ""}
-        ${st === "pending" || st === "approved" ? html`<div class="pn" style="margin-bottom:16px"><h3>다음에 할 일</h3><ol style="margin:0 0 0 18px;line-height:1.9"><li>상품 구성 — 코멘트 · 레슨 가격 정하기${st === "approved" ? html` <a class="lnk" href="/pro/services">바로 가기</a>` : " (승인 뒤)"}</li><li>레슨 가능 시간 · 장소${st === "approved" ? html` <a class="lnk" href="/pro/lessons">바로 가기</a>` : " (승인 뒤)"}</li><li>정산 계좌 등록${st === "approved" ? html` <a class="lnk" href="/pro/settle">바로 가기</a>` : " (승인 뒤)"}</li></ol></div>` : ""}
+      return html`<div class="wrap"><div class="pgh"><a class="back" href="/my">${t("nav.my")}</a><div class="eyebrow">Teacher Application</div>
+        <h1>${st === "approved" ? t("join.approved_title") : st === "pending" ? t("join.pending_title") : t("header.become_teacher")}</h1>
+        <p>${st === "pending" ? t("join.pending_body") : st === "approved" ? t("join.approved_body") : t("join.start_body")}</p>
+        ${st ? html`<p style="margin-top:12px"><span class="st ${EXPERT_STATUS[st]?.[1] ?? "m"}">${EXPERT_STATUS[st]?.[0] ?? st}</span>${p.preregistered ? html` <span class="st g">${t("join.prereg")}</span>` : ""}</p>` : ""}</div>
+        ${preregistrationOpen && st !== "approved" ? html`<div class="alert gd" style="margin-bottom:16px"><b>${t("join.prereg_title")}</b><p style="margin-top:6px">${t("join.prereg_body")}</p></div>` : ""}
+        ${st === "pending" || st === "approved" ? html`<div class="pn" style="margin-bottom:16px"><h3>${t("join.next_todo")}</h3><ol style="margin:0 0 0 18px;line-height:1.9"><li>${t("join.todo_products")}${st === "approved" ? html` <a class="lnk" href="/pro/services">${t("join.go")}</a>` : ` ${t("join.after_approval")}`}</li><li>${t("join.todo_times")}${st === "approved" ? html` <a class="lnk" href="/pro/lessons">${t("join.go")}</a>` : ` ${t("join.after_approval")}`}</li><li>${t("join.todo_account")}${st === "approved" ? html` <a class="lnk" href="/pro/settle">${t("join.go")}</a>` : ` ${t("join.after_approval")}`}</li></ol></div>` : ""}
         ${editable ? html`<div class="jbar" id="jbar"></div>` : ""}
-        ${st === "draft" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>선생님 자격이 해제됐어요</b><p style="margin-top:6px">${p.reviewNote}</p><p style="margin-top:6px">내용을 고쳐 다시 심사를 신청할 수 있어요.</p></div>` : ""}
-        ${st === "rejected" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>반려 사유</b><p style="margin-top:6px">${p.reviewNote}</p></div>` : ""}
+        ${st === "draft" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>${t("join.revoked")}</b><p style="margin-top:6px">${p.reviewNote}</p><p style="margin-top:6px">${t("join.revoked_body")}</p></div>` : ""}
+        ${st === "rejected" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>${t("join.reject_reason")}</b><p style="margin-top:6px">${p.reviewNote}</p></div>` : ""}
         <div class="cols"><div>
-          <div class="pn" id="js1"><h3><i>1</i>기본 정보</h3>
-            <label class="lab">이름 <i class="rq">필수</i></label><input class="inp" id="dn" maxlength="30" value="${p?.displayName ?? ""}" ${editable ? "" : "disabled"}>
+          <div class="pn" id="js1"><h3><i>1</i>${t("join.s_basic")}</h3>
+            <label class="lab">${t("join.name")} <i class="rq">${t("join.required")}</i></label><input class="inp" id="dn" maxlength="30" value="${p?.displayName ?? ""}" ${editable ? "" : "disabled"}>
             ${v14.basic}
-            <label class="lab">한 줄 소개 <i class="op">선택</i> <small class="note">40자 · 학생 홈 카드에 보여요</small></label><input class="inp" id="hl" maxlength="40" value="${p?.headline ?? ""}" ${editable ? "" : "disabled"}></div>
-          <div class="pn" id="js2"><h3><i>2</i>가르치는 분야 <i class="rq">필수</i> <small>10개까지</small></h3>${
+            <label class="lab">${t("join.headline")} <i class="op">${t("join.optional")}</i> <small class="note">${t("join.headline_hint")}</small></label><input class="inp" id="hl" maxlength="40" value="${p?.headline ?? ""}" ${editable ? "" : "disabled"}></div>
+          <div class="pn" id="js2"><h3><i>2</i>${t("join.s_field")} <i class="rq">${t("join.required")}</i> <small>${t("join.up_to_10")}</small></h3>${
             genres.length
               ? genres.map((g) => {
                   const kids = categories.filter((c) => c.parentId === g.id);
                   const list = kids.length ? kids : [g];
                   const chipsOf = (xs) => html`<div class="chips">${xs.map((c) => html`<button type="button" class="chip${picked.has(c.id) ? " on" : ""}" data-cat="${c.id}" ${editable ? "" : "disabled"}>${c.name}</button>`)}</div>`;
                   // 음악은 장르(클래식 · 실용음악 · 국악)별로 묶어 보여 준다
-                  const byGenre = [["classical", "클래식"], ["popular", "실용음악"], ["gugak", "국악"]].map(([k, n]) => [n, list.filter((c) => c.genre === k)]).filter(([, xs]) => xs.length);
+                  const byGenre = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]].map(([k, n]) => [n, list.filter((c) => c.genre === k)]).filter(([, xs]) => xs.length);
                   const rest = list.filter((c) => !c.genre);
-                  return html`<span class="lab">${g.name}${g.isOpen === false ? " · 오픈예정" : ""}</span>${byGenre.map(([n, xs]) => html`<small class="note">${n}</small>${chipsOf(xs)}`)}${rest.length ? chipsOf(rest) : ""}`;
+                  return html`<span class="lab">${g.name}${g.isOpen === false ? ` · ${t("home.coming_soon")}` : ""}</span>${byGenre.map(([n, xs]) => html`<small class="note">${n}</small>${chipsOf(xs)}`)}${rest.length ? chipsOf(rest) : ""}`;
                 })
-              : state.empty("아직 열린 분야가 없어요")
+              : state.empty(t("home.no_fields"))
           }</div>
-          <div class="pn" id="js3"><h3><i>3</i>레슨 대상 · 방식 <i class="rq">필수</i></h3><p class="note" style="margin:-8px 0 12px">상품 가격 · 시간은 심사가 끝난 뒤에 정해요.</p>${v14.target}</div>
-          <div class="pn" id="js4"><h3><i>4</i>학력 <i class="op">선택</i></h3>${v14.edu}</div>
-          <div class="pn" id="js5"><h3><i>5</i>경력 · 수상 <i class="op">선택</i></h3>${v14.career}</div>
-          <div class="pn" id="js6"><h3><i>6</i>나를 소개 <i class="op">선택</i></h3>${v14.intro}
-            <label class="lab">자기소개 <i class="op">선택</i> <small class="note">800자</small></label><textarea class="inp" id="bio" maxlength="800" ${editable ? "" : "disabled"} placeholder="수강생에게 어떤 점을 봐 드리는지 적어 주세요">${p?.bio ?? ""}</textarea></div>
-          <div class="pn" id="js7"><h3><i>7</i>확인 · 제출</h3><h4 style="margin:0 0 8px">증빙 서류 · 소개 영상 <small class="note">학력 · 경력 · 수상</small></h4><div id="docs"></div>
-            ${editable ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="agree" style="margin-top:3px"><span><b>선생님 이용약관과 개인정보 처리에 동의해요 <i class="rq">필수</i></b><br><small class="note">운영팀이 서류를 보고 1~3일 안에 결과를 알려 드려요. 상품(코멘트 · 레슨)은 승인 뒤에 만들어요.</small></span></label>` : ""}</div>
+          <div class="pn" id="js3"><h3><i>3</i>${t("join.target_method")} <i class="rq">${t("join.required")}</i></h3><p class="note" style="margin:-8px 0 12px">${t("join.target_note")}</p>${v14.target}</div>
+          <div class="pn" id="js4"><h3><i>4</i>${t("teacher.education")} <i class="op">${t("join.optional")}</i></h3>${v14.edu}</div>
+          <div class="pn" id="js5"><h3><i>5</i>${t("join.s_career")} <i class="op">${t("join.optional")}</i></h3>${v14.career}</div>
+          <div class="pn" id="js6"><h3><i>6</i>${t("join.s_intro")} <i class="op">${t("join.optional")}</i></h3>${v14.intro}
+            <label class="lab">${t("join.bio")} <i class="op">${t("join.optional")}</i> <small class="note">${t("join.bio_hint")}</small></label><textarea class="inp" id="bio" maxlength="800" ${editable ? "" : "disabled"} placeholder="${t("join.bio_placeholder")}">${p?.bio ?? ""}</textarea></div>
+          <div class="pn" id="js7"><h3><i>7</i>${t("join.s_submit")}</h3><h4 style="margin:0 0 8px">${t("join.docs")} <small class="note">${t("join.docs_hint")}</small></h4><div id="docs"></div>
+            ${editable ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="agree" style="margin-top:3px"><span><b>${t("join.agree")} <i class="rq">${t("join.required")}</i></b><br><small class="note">${t("join.agree_note")}</small></span></label>` : ""}</div>
           ${p?.referrer
-            ? html`<div class="pn" data-step="0"><h3>추천한 분</h3><p class="note">${p.referrer.displayName || "이름 없는 회원"} 님의 추천으로 가입했어요.</p></div>`
+            ? html`<div class="pn" data-step="0"><h3>${t("join.referrer")}</h3><p class="note">${t("join.referred_by", { name: p.referrer.displayName || t("join.unnamed") })}</p></div>`
             : refEditable
-              ? html`<div class="pn" data-step="0"><h3>추천 코드 <i class="op">선택</i></h3><input class="inp" id="ref" maxlength="16" placeholder="추천받은 코드가 있으면 적어 주세요" value="${storedRef()}" autocapitalize="characters">
-                  <p class="note" id="refInfo" style="margin-top:6px">추천한 분은 한 번 정하면 바꿀 수 없어요. 심사 신청 전까지만 넣을 수 있어요.</p></div>`
+              ? html`<div class="pn" data-step="0"><h3>${t("join.ref_code")} <i class="op">${t("join.optional")}</i></h3><input class="inp" id="ref" maxlength="16" placeholder="${t("join.ref_placeholder")}" value="${storedRef()}" autocapitalize="characters">
+                  <p class="note" id="refInfo" style="margin-top:6px">${t("join.ref_note")}</p></div>`
               : ""}
         </div><aside class="stick"><div class="pn">
           ${editable ? html`<ol class="jsteps" id="jsteps">${STEPS.map((n, i) => html`<li data-i="${i}">${n}</li>`)}</ol>
-            <div class="row" style="gap:8px;margin-top:14px"><button type="button" class="b" id="prev">이전</button><button type="button" class="b dk" style="flex:1" id="next">다음</button></div>
-            <p class="note" style="margin-top:12px">다음으로 넘어갈 때마다 저장돼요. 필수 항목: 이름 · 가르치는 분야 · 레슨 대상 · 레슨 방식 · 동의.</p>`
-            : st === "approved" ? html`<a class="b dk w" href="/pro">선생님 모드로</a>` : html`<p class="note">심사 중에는 고칠 수 없어요.</p>`}
+            <div class="row" style="gap:8px;margin-top:14px"><button type="button" class="b" id="prev">${t("common.prev")}</button><button type="button" class="b dk" style="flex:1" id="next">${t("common.next")}</button></div>
+            <p class="note" style="margin-top:12px">${t("join.save_note")}</p>`
+            : st === "approved" ? html`<a class="b dk w" href="/pro">${t("join.to_teacher_mode")}</a>` : html`<p class="note">${t("join.locked")}</p>`}
         </div></aside></div></div>`;
     },
   );
@@ -93,10 +94,10 @@ export async function joinPage(el, opts = {}) {
     if (!code) return;
     try {
       const { referrer } = await api.referralCode(code);
-      refInfo.textContent = `${referrer.displayName || "이름 없는 회원"} 님이 추천했어요. 저장하면 추천한 분으로 기록돼요.`;
+      refInfo.textContent = t("join.ref_found", { name: referrer.displayName || t("join.unnamed") });
     } catch (err) {
       if (err.status !== 404 && err.status !== 400) return;
-      refInfo.textContent = err.status === 400 ? "내 추천 코드는 넣을 수 없어요." : "추천 코드를 찾을 수 없어요. 다시 확인해 주세요.";
+      refInfo.textContent = err.status === 400 ? t("join.own_code") : t("join.ref_not_found");
       if (code.toUpperCase() === storedRef()) clearRef();
     }
   };
@@ -105,7 +106,7 @@ export async function joinPage(el, opts = {}) {
     checkRef();
   }
   if (data.profile) renderCredentialEditor(el.querySelector("#docs"), { editable: data.profile.status !== "pending" && data.profile.status !== "suspended" });
-  else el.querySelector("#docs").innerHTML = String(html`<p class="sub">먼저 저장하면 학교 · 서류 · 영상을 올릴 수 있어요.</p>`);
+  else el.querySelector("#docs").innerHTML = String(html`<p class="sub">${t("join.save_first")}</p>`);
   let profile = data.profile;
   const picked = new Set((profile?.categories ?? []).map((c) => c.id));
   bindV14(el);
@@ -113,7 +114,7 @@ export async function joinPage(el, opts = {}) {
     const c = e.target.closest("[data-cat]");
     if (!c || c.disabled) return;
     if (picked.has(c.dataset.cat)) picked.delete(c.dataset.cat);
-    else if (picked.size >= 10) return toast("분야는 10개까지 고를 수 있어요.");
+    else if (picked.size >= 10) return toast(t("join.max_fields"));
     else picked.add(c.dataset.cat);
     c.classList.toggle("on");
   };
@@ -140,20 +141,20 @@ export async function joinPage(el, opts = {}) {
     panels.forEach((pn, i) => (pn.hidden = i !== step));
     el.querySelectorAll("[data-step]").forEach((x) => (x.hidden = Number(x.dataset.step) !== step));
     el.querySelector("#jbar").innerHTML = String(html`<div class="seg">${STEPS.map((_, i) => html`<i class="${i < step ? "dn" : i === step ? "on" : ""}"></i>`)}</div>
-      <div class="lb"><b>${step + 1} / ${STEPS.length} · ${STEPS[step]}</b><span>약 ${left()}분 남았어요</span></div>`);
+      <div class="lb"><b>${step + 1} / ${STEPS.length} · ${STEPS[step]}</b><span>${t("join.minutes_left", { n: left() })}</span></div>`);
     el.querySelectorAll("#jsteps li").forEach((li, i) => (li.className = i < step ? "dn" : i === step ? "on" : ""));
     el.querySelector("#prev").hidden = step === 0;
-    el.querySelector("#next").textContent = step === STEPS.length - 1 ? "심사 신청하기" : "다음";
+    el.querySelector("#next").textContent = step === STEPS.length - 1 ? t("join.apply") : t("common.next");
   };
   // 단계마다 필수 항목(서버도 심사 신청 때 다시 본다)
   const check = () => {
     const has = (name) => el.querySelectorAll(`input[name="${name}"]:checked`).length > 0;
-    if (step === 0 && !el.querySelector("#dn").value.trim()) throw new Error("이름을 적어 주세요.");
-    if (step === 1 && !picked.size) throw new Error("가르치는 분야를 하나 이상 골라 주세요.");
-    if (step === 2 && !has("v14goal")) throw new Error("레슨 대상을 하나 이상 골라 주세요.");
-    if (step === 2 && !has("v14age")) throw new Error("가르치는 나이를 한 가지는 골라 주세요.");
-    if (step === 2 && !has("v14mode")) throw new Error("레슨 방식을 하나 이상 골라 주세요.");
-    if (step === STEPS.length - 1 && !el.querySelector("#agree")?.checked) throw new Error("약관 동의에 체크해 주세요.");
+    if (step === 0 && !el.querySelector("#dn").value.trim()) throw new Error(t("join.need_name"));
+    if (step === 1 && !picked.size) throw new Error(t("join.need_field"));
+    if (step === 2 && !has("v14goal")) throw new Error(t("join.need_target"));
+    if (step === 2 && !has("v14age")) throw new Error(t("join.need_age"));
+    if (step === 2 && !has("v14mode")) throw new Error(t("join.need_method"));
+    if (step === STEPS.length - 1 && !el.querySelector("#agree")?.checked) throw new Error(t("join.need_agree"));
   };
   const go = (to) => {
     step = to;
@@ -174,7 +175,7 @@ export async function joinPage(el, opts = {}) {
       }
       await api.submitExpertProfile();
       await refreshMe();
-      toast("심사를 신청했어요");
+      toast(t("join.applied"));
       joinPage(el);
     }),
   );
