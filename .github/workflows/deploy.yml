@@ -3,7 +3,8 @@
 #    마이그레이션은 서버가 시작할 때 자동 적용(MIGRATE_ON_START).
 #  - 웹 + 어드민(Firebase Hosting): apps/web · apps/admin · i18n · firebase.json · build-hosting이 바뀌면.
 #  - media-worker는 여기서 올리지 않는다(infra/media-worker/README.md).
-# 처음 한 번 연결: scripts/setup-github-deploy.cmd (저장소 변수 GCP_WIF_PROVIDER · GCP_DEPLOY_SA)
+# 처음 한 번 연결: scripts/setup-github-deploy.cmd (2026-12-14 연결 완료, 아래 env 값. 비밀값 아님)
+# 이 파일이 바뀌면 API · 웹을 모두 배포한다(설정 확인용).
 # 손으로 돌리기: Actions > deploy > Run workflow (all / api / web)
 name: deploy
 
@@ -25,6 +26,8 @@ concurrency:
 env:
   PROJECT: project-masters-dev
   REGION: asia-northeast3
+  WIF_PROVIDER: projects/280254626815/locations/global/workloadIdentityPools/github/providers/github
+  DEPLOY_SA: github-deploy@project-masters-dev.iam.gserviceaccount.com
 
 jobs:
   plan:
@@ -41,9 +44,8 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           TARGET: ${{ inputs.target }}
-          WIF: ${{ vars.GCP_WIF_PROVIDER }}
-          SA: ${{ vars.GCP_DEPLOY_SA }}
         run: |
+          WIF="${{ vars.GCP_WIF_PROVIDER || env.WIF_PROVIDER }}"; SA="${{ vars.GCP_DEPLOY_SA || env.DEPLOY_SA }}"
           if [ -z "$WIF" ] || [ -z "$SA" ]; then
             echo "::notice::배포 연결이 아직 없어요(scripts/setup-github-deploy.cmd). 배포를 건너뜁니다."
             echo "ready=false" >> "$GITHUB_OUTPUT"
@@ -62,6 +64,7 @@ jobs:
             fi
             api=false; web=false
             if echo "$files" | grep -qE '^(backend/api/|database/migrations/|Dockerfile$|\.gcloudignore$)'; then api=true; fi
+            if echo "$files" | grep -qE '^\.github/workflows/deploy\.yml$'; then api=true; web=true; fi
             if echo "$files" | grep -qE '^(apps/web/|apps/admin/|i18n/|firebase\.json$|\.firebaserc$|scripts/build-hosting\.mjs$)'; then web=true; fi
           fi
           echo "api=$api" >> "$GITHUB_OUTPUT"; echo "web=$web" >> "$GITHUB_OUTPUT"
@@ -86,8 +89,8 @@ jobs:
         run: npm ci && npm run typecheck && npm test
       - uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SA }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER || env.WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA || env.DEPLOY_SA }}
       - uses: google-github-actions/setup-gcloud@v3
       - name: Cloud Run 배포
         run: |
@@ -110,7 +113,7 @@ jobs:
           node-version: 22
       - uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SA }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER || env.WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA || env.DEPLOY_SA }}
       - name: Firebase Hosting 배포(웹 + /admin)
         run: npx --yes firebase-tools deploy --only hosting --project "$PROJECT" --non-interactive
