@@ -4,28 +4,12 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import { getMyReferral } from '../referrals/service.js';
-import {
-  confirmAge,
-  createInquiry,
-  createReport,
-  deleteMyFile,
-  favoriteIds,
-  getMyProfile,
-  getNotificationSettings,
-  listFaqs,
-  listFavorites,
-  listMyFiles,
-  listMyInquiries,
-  listMyPayments,
-  listNotifications,
-  markNotificationsRead,
-  REPORT_TARGETS,
-  setFavorite,
-  markTutorialSeen,
-  updateMyProfile,
-  updateNotificationSettings,
-  withdraw,
-} from './service.js';
+import { favoriteIds, listFavorites, setFavorite } from './favorites.js';
+import { deleteMyFile, listMyFiles } from './files.js';
+import { getNotificationSettings, listNotifications, markNotificationsRead, updateNotificationSettings } from './notifications.js';
+import { listMyPayments } from './payments.js';
+import { confirmAge, getMyProfile, markTutorialSeen, updateMyProfile, withdraw } from './service.js';
+import { REPORT_TARGETS, createInquiry, createReport, listFaqs, listMyInquiries } from './support.js';
 
 const tag = z.string().trim().min(1).max(30);
 const profileBody = z

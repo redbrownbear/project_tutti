@@ -4,7 +4,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { ApiError } from '../../lib/errors.js';
 import { BadRequest, idParam, readBody } from '../../lib/http.js';
 import { notify } from '../me/notify.js';
-import { INQUIRY_COLS, toInquiry } from '../me/service.js';
+import { INQUIRY_COLS, toInquiry } from '../me/support.js';
 import { audit } from './service.js';
 
 const INQUIRY_STATUSES = ['open', 'answered', 'closed'] as const;
