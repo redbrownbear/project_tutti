@@ -1,12 +1,8 @@
+// 코멘트 노트(악보 마켓) — 선생님이 만들고 고치고 판매 신청하는 쪽. 판매 · 구매는 sales.ts, 심사는 admin.ts, 목록 정렬은 market.ts.
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
-import type { FileStorage } from '../../lib/storage.js';
-import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
-import { getOrderRow } from '../orders/service.js';
-import { transitionOrder } from '../orders/orderStates.js';
-import type { Order, ServiceSnapshot } from '../orders/service.js';
 import { publicNameSql } from '../experts/publicName.js';
 
 export type NoteStatus = 'draft' | 'pending' | 'on_sale' | 'paused' | 'rejected' | 'suspended';
@@ -48,7 +44,7 @@ export type CommentNote = {
 /** 쪽: 볼 수 있으면 mediaId(보기 주소는 /media/:id/access), 아니면 잠김 — 화면은 모자이크로 그린다 */
 export type NotePage = { pageNo: number; locked: boolean; mediaId: string | null; preview: boolean };
 
-type Row = {
+export type Row = {
   id: string;
   expert_id: string;
   display_name: string | null;
@@ -71,7 +67,7 @@ type Row = {
   created_at: string;
 };
 
-const SELECT = `
+export const SELECT = `
   select n.id, n.expert_id, ${publicNameSql('ep')} as display_name, n.category_id, c.slug as category_slug, c.name as category_name,
          n.title, n.composer, n.description, n.price_krw, n.preview_pages,
          (select count(*)::int from comment_note_pages p where p.note_id = n.id) as page_count,
@@ -81,7 +77,7 @@ const SELECT = `
     left join expert_profiles ep on ep.user_id = n.expert_id
     join categories c on c.id = n.category_id`;
 
-function toNote(r: Row): CommentNote {
+export function toNote(r: Row): CommentNote {
   return {
     id: r.id,
     expertId: r.expert_id,
@@ -104,7 +100,7 @@ function toNote(r: Row): CommentNote {
   };
 }
 
-async function getNote(db: SqlExecutor, id: string): Promise<CommentNote | null> {
+export async function getNote(db: SqlExecutor, id: string): Promise<CommentNote | null> {
   const row = (await db.query<Row>(`${SELECT} where n.id = $1`, [id])).rows[0];
   return row ? toNote(row) : null;
 }
@@ -296,182 +292,4 @@ export async function setNoteSelling(db: Db, expertId: string, id: string, selli
 
 export async function listMyNotes(db: SqlExecutor, expertId: string): Promise<CommentNote[]> {
   return (await db.query<Row>(`${SELECT} where n.expert_id = $1 order by n.created_at desc`, [expertId])).rows.map(toNote);
-}
-
-/** 판매 중인 노트(선생님 · 분야로 거르기). 판매 중이 아니면 상세도 보이지 않는다. */
-export async function listNotesOnSale(
-  db: SqlExecutor,
-  f: { categoryId?: string | undefined; expertId?: string | undefined; kind?: NoteKind | undefined },
-): Promise<CommentNote[]> {
-  const params: unknown[] = [];
-  const where = [`n.status = 'on_sale'`, `u.status = 'active'`];
-  if (f.kind) {
-    params.push(f.kind);
-    where.push(`n.kind = $${params.length}`);
-  }
-  if (f.categoryId) {
-    params.push(f.categoryId);
-    where.push(`(n.category_id = $${params.length} or c.parent_id = $${params.length})`);
-  }
-  if (f.expertId) {
-    params.push(f.expertId);
-    where.push(`n.expert_id = $${params.length}`);
-  }
-  return (await db.query<Row>(`${SELECT} where ${where.join(' and ')} order by n.created_at desc limit 100`, params)).rows.map(
-    toNote,
-  );
-}
-
-export async function getNoteOnSale(db: SqlExecutor, id: string): Promise<CommentNote | null> {
-  const n = await getNote(db, id);
-  return n && n.status === 'on_sale' ? n : null;
-}
-
-/** 이 사용자가 노트를 샀는지(결제가 끝난 주문이 있는지). */
-async function purchased(db: SqlExecutor, userId: string, noteId: string): Promise<boolean> {
-  const r = await db.query(
-    `select 1 from orders where note_id = $1 and buyer_id = $2 and status in ('paid', 'completed') limit 1`,
-    [noteId, userId],
-  );
-  return r.rows.length > 0;
-}
-
-/** 쪽 목록. 선생님 본인 · 구매자는 전부, 그 밖에는 판매 중일 때 맛보기 쪽만 열림. */
-export async function notePagesFor(db: SqlExecutor, userId: string, id: string): Promise<{ note: CommentNote; purchased: boolean; pages: NotePage[] } | null> {
-  const note = await getNote(db, id);
-  if (!note) return null;
-  const isOwner = note.expertId === userId;
-  if (!isOwner && note.status !== 'on_sale' && !(await purchased(db, userId, id))) return null;
-  const bought = !isOwner && (await purchased(db, userId, id));
-  const rows = (
-    await db.query<{ page_no: number; file_id: string }>(
-      'select page_no, file_id from comment_note_pages where note_id = $1 order by page_no',
-      [id],
-    )
-  ).rows;
-  return {
-    note,
-    purchased: bought,
-    pages: rows.map((r) => {
-      const preview = note.previewPages.includes(r.page_no);
-      const open = isOwner || bought || preview;
-      return { pageNo: r.page_no, preview, locked: !open, mediaId: open ? r.file_id : null };
-    }),
-  };
-}
-
-/** 노트를 산다 → 결제 대기 주문. 결제가 끝나면 바로 모든 쪽이 열린다. */
-export async function purchaseNote(db: Db, buyerId: string, id: string): Promise<Order> {
-  const orderId = await db.transaction(async (tx) => {
-    const n = (await tx.query<Row>(`${SELECT} where n.id = $1 for update of n`, [id])).rows[0];
-    if (!n || n.status !== 'on_sale') throw new ApiError(404, 'not_found', '판매 중인 노트가 아니에요.');
-    if (n.expert_id === buyerId) throw new ApiError(400, 'order.own_service', '내 노트는 살 수 없어요.');
-    if (await purchased(tx, buyerId, id)) throw new ApiError(409, 'note.already_purchased', '이미 산 노트예요.');
-    const note = toNote(n);
-    const pending = (
-      await tx.query<{ id: string; amount_krw: string }>(
-        `select id, amount_krw::text from orders where note_id = $1 and buyer_id = $2 and status = 'pending_payment' limit 1`,
-        [id, buyerId],
-      )
-    ).rows[0];
-    // 결제창을 다시 열 때 주문이 늘지 않게. 그 사이 값이 바뀌었으면 예전 주문은 닫고 지금 값으로 새로
-    if (pending && Number(pending.amount_krw) === note.priceKrw) return pending.id;
-    if (pending) await transitionOrder(tx, pending.id, 'cancelled', { actor: 'system', userId: null, reason: '노트 가격 변경' });
-    const snapshot: ServiceSnapshot = {
-      serviceId: null,
-      noteId: id,
-      kind: 'note',
-      title: note.title,
-      description: note.composer,
-      mediaType: 'image',
-      priceKrw: note.priceKrw,
-      category: note.category,
-      expertDisplayName: note.expertDisplayName,
-    };
-    const row = (
-      await tx.query<{ id: string }>(
-        `insert into orders (buyer_id, expert_id, note_id, service_snapshot, amount_krw) values ($1, $2, $3, $4, $5) returning id`,
-        [buyerId, note.expertId, id, JSON.stringify(snapshot), note.priceKrw],
-      )
-    ).rows[0]!;
-    await tx.query(
-      `insert into order_status_history (order_id, from_status, to_status, actor_id) values ($1, null, 'pending_payment', $2)`,
-      [row.id, buyerId],
-    );
-    return row.id;
-  });
-  return (await getOrderRow(db, orderId))!;
-}
-
-/** 내가 산 노트. */
-export async function listPurchasedNotes(db: SqlExecutor, buyerId: string): Promise<CommentNote[]> {
-  return (
-    await db.query<Row>(
-      `${SELECT} where n.id in (select note_id from orders where buyer_id = $1 and note_id is not null and status in ('paid', 'completed'))
-        order by n.title`,
-      [buyerId],
-    )
-  ).rows.map(toNote);
-}
-
-// 관리자 검수 ------------------------------------------------------------
-
-export async function listNotesForAdmin(db: SqlExecutor, status: NoteStatus): Promise<CommentNote[]> {
-  return (await db.query<Row>(`${SELECT} where n.status = $1 order by n.updated_at limit 200`, [status])).rows.map(toNote);
-}
-
-/** 관리자 검수: 승인(판매 시작) · 반려(사유) · 판매 중지(사유). 감사 로그를 남긴다. */
-export async function reviewNote(
-  db: Db,
-  adminId: string,
-  id: string,
-  action: 'approve' | 'reject' | 'suspend',
-  note?: string,
-): Promise<CommentNote> {
-  await db.transaction(async (tx) => {
-    const cur = (await tx.query<{ status: NoteStatus }>('select status from comment_notes where id = $1 for update', [id])).rows[0];
-    if (!cur) throw new ApiError(404, 'not_found', '노트가 없어요.');
-    const allowed: Record<typeof action, NoteStatus[]> = {
-      approve: ['pending'],
-      reject: ['pending'],
-      suspend: ['on_sale', 'paused'],
-    };
-    if (!allowed[action].includes(cur.status)) throw new ApiError(409, 'note.invalid_state', '지금 상태에서는 할 수 없어요.');
-    const to: NoteStatus = action === 'approve' ? 'on_sale' : action === 'reject' ? 'rejected' : 'suspended';
-    await tx.query(
-      `update comment_notes set status = $2, review_note = $3, reviewed_by = $4, reviewed_at = now() where id = $1`,
-      [id, to, note ?? null, adminId],
-    );
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, 'comment_note', $3, $4)`,
-      [adminId, `note.${action}`, id, JSON.stringify({ note: note ?? null })],
-    );
-  });
-  return (await getNote(db, id))!;
-}
-
-/** 관리자 검수용: 모든 쪽을 잠금 없이 보기 주소와 함께 돌려준다(검수 화면 전용). */
-export async function adminNotePages(
-  db: SqlExecutor,
-  storage: FileStorage | undefined,
-  id: string,
-): Promise<{ note: CommentNote; pages: { pageNo: number; preview: boolean; url: string | null }[] } | null> {
-  const note = await getNote(db, id);
-  if (!note) return null;
-  const rows = (
-    await db.query<{ page_no: number; storage_path: string; status: string }>(
-      `select p.page_no, m.storage_path, m.status from comment_note_pages p join media_files m on m.id = p.file_id
-        where p.note_id = $1 order by p.page_no`,
-      [id],
-    )
-  ).rows;
-  const pages = [];
-  for (const r of rows) {
-    const url =
-      storage && r.status === 'uploaded'
-        ? await storage.createDownloadUrl(r.storage_path, { expiresInSec: DOWNLOAD_URL_TTL_SEC })
-        : null;
-    pages.push({ pageNo: r.page_no, preview: note.previewPages.includes(r.page_no), url });
-  }
-  return { note, pages };
 }

@@ -1,0 +1,68 @@
+// 악보 마켓 관리자 — 심사 목록 · 승인/반려 · 심사용 페이지 보기.
+import type { SqlExecutor } from '../../lib/db/migrate.js';
+import type { Db } from '../../lib/db/types.js';
+import { ApiError } from '../../lib/errors.js';
+import type { FileStorage } from '../../lib/storage.js';
+import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
+import { SELECT, getNote, toNote } from './service.js';
+import type { CommentNote, NoteStatus, Row } from './service.js';
+
+export async function listNotesForAdmin(db: SqlExecutor, status: NoteStatus): Promise<CommentNote[]> {
+  return (await db.query<Row>(`${SELECT} where n.status = $1 order by n.updated_at limit 200`, [status])).rows.map(toNote);
+}
+
+/** 관리자 검수: 승인(판매 시작) · 반려(사유) · 판매 중지(사유). 감사 로그를 남긴다. */
+export async function reviewNote(
+  db: Db,
+  adminId: string,
+  id: string,
+  action: 'approve' | 'reject' | 'suspend',
+  note?: string,
+): Promise<CommentNote> {
+  await db.transaction(async (tx) => {
+    const cur = (await tx.query<{ status: NoteStatus }>('select status from comment_notes where id = $1 for update', [id])).rows[0];
+    if (!cur) throw new ApiError(404, 'not_found', '노트가 없어요.');
+    const allowed: Record<typeof action, NoteStatus[]> = {
+      approve: ['pending'],
+      reject: ['pending'],
+      suspend: ['on_sale', 'paused'],
+    };
+    if (!allowed[action].includes(cur.status)) throw new ApiError(409, 'note.invalid_state', '지금 상태에서는 할 수 없어요.');
+    const to: NoteStatus = action === 'approve' ? 'on_sale' : action === 'reject' ? 'rejected' : 'suspended';
+    await tx.query(
+      `update comment_notes set status = $2, review_note = $3, reviewed_by = $4, reviewed_at = now() where id = $1`,
+      [id, to, note ?? null, adminId],
+    );
+    await tx.query(
+      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, 'comment_note', $3, $4)`,
+      [adminId, `note.${action}`, id, JSON.stringify({ note: note ?? null })],
+    );
+  });
+  return (await getNote(db, id))!;
+}
+
+/** 관리자 검수용: 모든 쪽을 잠금 없이 보기 주소와 함께 돌려준다(검수 화면 전용). */
+export async function adminNotePages(
+  db: SqlExecutor,
+  storage: FileStorage | undefined,
+  id: string,
+): Promise<{ note: CommentNote; pages: { pageNo: number; preview: boolean; url: string | null }[] } | null> {
+  const note = await getNote(db, id);
+  if (!note) return null;
+  const rows = (
+    await db.query<{ page_no: number; storage_path: string; status: string }>(
+      `select p.page_no, m.storage_path, m.status from comment_note_pages p join media_files m on m.id = p.file_id
+        where p.note_id = $1 order by p.page_no`,
+      [id],
+    )
+  ).rows;
+  const pages = [];
+  for (const r of rows) {
+    const url =
+      storage && r.status === 'uploaded'
+        ? await storage.createDownloadUrl(r.storage_path, { expiresInSec: DOWNLOAD_URL_TTL_SEC })
+        : null;
+    pages.push({ pageNo: r.page_no, preview: note.previewPages.includes(r.page_no), url });
+  }
+  return { note, pages };
+}

@@ -3,23 +3,9 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { listMarket, marketDetail, MARKET_SORTS, setMarketCopy } from './market.js';
 import { requireUser } from '../auth/middleware.js';
-import {
-  adminNotePages,
-  createNote,
-  deleteNotePage,
-  getNoteOnSale,
-  listMyNotes,
-  listNotesForAdmin,
-  listNotesOnSale,
-  listPurchasedNotes,
-  notePagesFor,
-  purchaseNote,
-  reviewNote,
-  setNotePage,
-  setNoteSelling,
-  submitNote,
-  updateNote,
-} from './service.js';
+import { adminNotePages, listNotesForAdmin, reviewNote } from './admin.js';
+import { getNoteOnSale, listNotesOnSale, listPurchasedNotes, notePagesFor, purchaseNote } from './sales.js';
+import { createNote, deleteNotePage, listMyNotes, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
 import { NOTE_KINDS } from './service.js';
 import type { NoteKind, NoteStatus } from './service.js';
 
