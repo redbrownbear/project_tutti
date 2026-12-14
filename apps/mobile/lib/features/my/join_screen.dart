@@ -180,7 +180,7 @@ class _JoinScreenState extends State<JoinScreen> {
                   toast(context, '심사를 신청했어요');
                   setState(() => _key++);
                 }),
-                const Note('한 줄 소개 · 분야 · 레슨 대상이 있어야 신청돼요. 가격은 승인 뒤 선생님 모드 → 내 정보에서 정해요.'),
+                const Note('이름 · 분야 · 레슨 대상 · 레슨 방식이 있어야 신청돼요(레슨 대상 · 방식은 선생님 정보에서). 가격은 승인 뒤 선생님 모드 → 내 정보에서 정해요.'),
               ] else if (st == 'approved')
                 FilledButton(
                   onPressed: () {
