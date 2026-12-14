@@ -10,7 +10,7 @@ const SEG = [["annotated", "클래식 해석"], ["arrangement", "편곡 악보"]
 const SORTS = [["popular", "인기"], ["rating", "평점 높은"], ["reviews", "리뷰 많은"], ["recent", "최신"], ["price", "가격 낮은"], ["price_desc", "가격 높은"]];
 
 const change = (n) =>
-  n.isNew && n.rank == null ? html`<span class="mk-ch new">NEW</span>`
+  n.isNew && n.rank == null ? ""
   : n.rankChange == null ? html`<span class="mk-ch">–</span>`
   : n.rankChange > 0 ? html`<span class="mk-ch up">▲${n.rankChange}</span>`
   : n.rankChange < 0 ? html`<span class="mk-ch dn">▼${-n.rankChange}</span>`
