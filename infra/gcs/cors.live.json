@@ -1,0 +1,23 @@
+[
+  {
+    "origin": [
+      "https://lesson-link.co",
+      "https://www.lesson-link.co",
+      "https://project-masters-live.web.app",
+      "https://project-masters-live.firebaseapp.com"
+    ],
+    "method": [
+      "PUT",
+      "GET",
+      "HEAD"
+    ],
+    "responseHeader": [
+      "Content-Type",
+      "Content-Length",
+      "Content-Range",
+      "Range",
+      "x-goog-content-length-range"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]
