@@ -12,6 +12,14 @@ const LINE_STATUS = { pending: "운영팀 확인 중 · 확인되면 학생 화�
 const AGES = [["kid", "유아"], ["ele", "초등"], ["teen", "중 · 고등"], ["univ", "대학생"], ["adult", "성인"], ["senior", "시니어"]];
 const MODES = [["comment", "악보 코멘트"], ["online", "온라인 레슨"], ["offline", "대면 레슨"]];
 const DEGREES = [["hs", "고등학교"], ["un", "학사"], ["ms", "석사"], ["dr", "박사 · 최고연주자"]];
+const DEG_PICK = [["un", "학사"], ["ms", "석사"], ["dr", "박사 · 최고연주자"]];
+/** 저장된 최종 학위(없으면 적힌 학교 중 가장 높은 것) */
+const degOf = (c) => {
+  if (c?.degree && c.degree !== "hs") return c.degree;
+  const lv = (c?.education ?? []).map((x) => x.level);
+  return lv.includes("dr") ? "dr" : lv.includes("ms") ? "ms" : lv.includes("un") ? "un" : null;
+};
+const slotsOf = (deg) => ({ un: 2, ms: 3, dr: 4 })[deg] ?? 2;
 const EDU_STATUS = [["graduated", "졸업"], ["completed", "수료"], ["enrolled", "재학"]];
 const ROLES = [["full", "정교수"], ["assoc", "부교수 · 조교수"], ["adjunct", "겸임교수"], ["lecturer", "시간강사"], ["arts_school", "예중 · 예고 출강"]];
 const SPECIALTIES = ["입시", "콩쿠르", "기초", "테크닉", "음악 해석", "초견", "이론 · 화성", "앙상블", "반주", "무대 · 오디션", "유학 준비", "취미 · 성인"];
@@ -39,7 +47,9 @@ export function v14Sections(p, editable = true) {
       <div id="v14levels">${TYPES.map(([k, n]) => html`<div data-lv="${k}" ${goals.has(k) ? "" : raw("hidden")}><h4 style="margin:12px 0 6px">${n} 레벨</h4><div class="chips">${LEVELS[k].map((l) => box(`v14lv-${k}`, l, l, (p?.lessonLevels?.[k] ?? []).includes(l), editable))}</div></div>`)}</div>
       <h4 style="margin:16px 0 8px">가르치는 나이 <small class="note">한 가지 이상</small></h4><div class="chips">${AGES.map(([k, n]) => box("v14age", k, n, (p?.teachAges ?? []).includes(k), editable))}</div>
       <h4 style="margin:16px 0 8px">레슨 방식 <small class="note">여러 개</small></h4><div class="chips">${MODES.map(([k, n]) => box("v14mode", k, n, (p?.lessonModes ?? []).includes(k), editable))}</div>`,
-    edu: html`<p class="note" style="margin-bottom:6px">학위별로 학교를 적어 주세요. 가장 높은 학위가 ‘최종 학위’로 보여요.</p>${DEGREES.map(([k, n]) => html`<div class="row" data-edu="${k}" style="gap:6px;margin-top:6px;align-items:center"><span style="width:110px">${n}</span>
+    // 최종 학위에 맞춰 출신 학교 칸 수가 바뀐다(학사 2 · 석사 3 · 박사 · 최고연주자 4 — 웹 v6)
+    edu: html`<span class="lab" style="margin-top:0">최종 학위 <small class="note">선택</small></span><div class="chips" id="v14deg">${DEG_PICK.map(([k, n]) => box("v14deg", k, n, degOf(c) === k, editable, "radio"))}</div>
+      <p class="note" style="margin:10px 0 6px">최종 학위에 맞춰 칸이 바뀌어요 · 적은 학교만 카드에 보여요.</p>${DEGREES.map(([k, n], i) => html`<div class="row" data-edu="${k}" style="gap:6px;margin-top:6px;align-items:center" ${i < slotsOf(degOf(c)) ? "" : raw("hidden")}><span style="width:110px">${n}</span>
       <input class="inp" data-f="school" maxlength="60" placeholder="학교" value="${edu[k]?.school ?? ""}" style="flex:1"${dis(editable)}><input class="inp" data-f="major" maxlength="40" placeholder="전공" value="${edu[k]?.major ?? ""}" style="width:120px"${dis(editable)}>
       <select class="inp" data-f="status" style="width:auto"${dis(editable)}>${EDU_STATUS.map(([s, sn]) => html`<option value="${s}"${sel((edu[k]?.status ?? "graduated") === s)}>${sn}</option>`)}</select></div>`)}`,
     career: html`<h4 style="margin:0 0 4px">재직 · 출강</h4><div id="v14teach">${(c.teaching?.length ? c.teaching : [{}]).map((t) => teachRow(t, editable))}</div>${editable ? html`<button type="button" class="lnk" data-add="teach" style="margin-top:6px">+ 추가</button>` : ""}
@@ -60,6 +70,7 @@ export function bindV14(root) {
   root.addEventListener("change", (e) => {
     const t = e.target;
     if (t.name === "v14goal") root.querySelector(`[data-lv="${t.value}"]`).hidden = !t.checked;
+    if (t.name === "v14deg") root.querySelectorAll("[data-edu]").forEach((r, i) => (r.hidden = i >= slotsOf(t.value)));
     if (t.name === "v14spec" && t.checked && root.querySelectorAll('input[name="v14spec"]:checked').length > 5) {
       t.checked = false;
       toast("전문 분야는 5개까지 고를 수 있어요.");
@@ -81,13 +92,13 @@ export function collectV14(root) {
   const lines = (id) => v(id).split("\n").map((l) => l.trim()).filter(Boolean);
   const goals = checked("v14goal");
   const ages = checked("v14age");
-  if (!ages.length) throw new Error("가르치는 나이를 한 가지는 골라 주세요.");
-  const education = [...root.querySelectorAll("[data-edu]")]
+  const education = [...root.querySelectorAll("[data-edu]:not([hidden])")]
     .map((r) => ({ level: r.dataset.edu, school: r.querySelector('[data-f="school"]').value.trim(), major: r.querySelector('[data-f="major"]').value.trim(), status: r.querySelector('[data-f="status"]').value }))
     .filter((x) => x.school)
     .map((x) => (x.major ? x : { level: x.level, school: x.school, status: x.status }));
   const order = DEGREES.map(([k]) => k);
-  const degree = education.reduce((best, x) => (order.indexOf(x.level) > order.indexOf(best ?? "") ? x.level : best), null);
+  const picked = checked("v14deg")[0];
+  const degree = picked ?? education.reduce((best, x) => (order.indexOf(x.level) > order.indexOf(best ?? "") ? x.level : best), null);
   const teaching = [...root.querySelectorAll('[data-row="teach"]')].map((r) => ({ school: r.querySelector('[data-f="school"]').value.trim(), role: r.querySelector('[data-f="role"]').value })).filter((x) => x.school);
   const awards = [...root.querySelectorAll('[data-row="award"]')]
     .map((r) => {
@@ -106,7 +117,8 @@ export function collectV14(root) {
     englishName: v("#v14en") || null,
     lessonGoals: goals,
     lessonLevels: Object.keys(levels).length ? levels : null,
-    teachAges: ages,
+    // 비워 두면 보내지 않는다(서버는 빈 목록을 받지 않음 · 고르라는 안내는 화면이 단계에 맞춰 한다)
+    ...(ages.length ? { teachAges: ages } : {}),
     lessonModes: checked("v14mode"),
     career: { degree, education, teaching, awards, judging: lines("#v14judge"), performing: lines("#v14perf"), management: v("#v14mgmt") || null },
     careerLine: v("#v14line") || null,
@@ -132,6 +144,7 @@ export function renderV14Editor(el) {
     const b = e.target.closest("[data-save-v14]");
     if (!b) return;
     busy(b, async () => {
+      if (!el.querySelector('input[name="v14age"]:checked')) throw new Error("가르치는 나이를 한 가지는 골라 주세요.");
       await api.updateExpertProfile(collectV14(el));
       toast("저장했어요");
       draw();
