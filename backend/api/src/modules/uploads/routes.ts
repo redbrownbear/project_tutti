@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
-import { completeUpload, listPendingSubmissionMedia, mediaAccess, ownMediaStatus, presignUpload, UPLOAD_PURPOSES } from './service.js';
+import { listPendingSubmissionMedia, mediaAccess, ownMediaStatus } from './access.js';
+import { completeUpload, presignUpload, UPLOAD_PURPOSES } from './service.js';
 
 // 크기 상한은 정책(app_settings)이 정하고, 여기 값은 말이 안 되는 입력만 막는 안전선(10GB)
 const presignBody = z
