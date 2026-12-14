@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { createApp, defaultCorsOrigins } from './app.js';
+import { baseCorsOrigins, createApp } from './app.js';
 import { applyMigrations, loadMigrations } from './lib/db/migrate.js';
 import { createPool } from './lib/db/pool.js';
 import { createCustomTokenIssuer, createFcmSender, createFirebaseVerifier } from './lib/firebase.js';
@@ -67,7 +67,7 @@ const app = createApp({
   payouts,
   liveKit,
   // 웹 푸시를 눌렀을 때 열 주소의 앞부분
-  push: createFcmSender(projectId, env('WEB_BASE_URL') ?? 'https://lesson-link.co/'),
+  push: createFcmSender(projectId, env('WEB_BASE_URL') ?? `https://${projectId}.web.app/`),
   jobsToken: env('JOBS_TOKEN'),
   // 얼굴 모자이크 처리기(Cloud Run Job). 비어 있으면 예약 실행만 기다린다
   mediaWorker: env('MEDIA_WORKER_JOB') ? createMediaWorkerKick(env('MEDIA_WORKER_JOB')!) : undefined,
@@ -78,9 +78,18 @@ const app = createApp({
   },
   // PG 심사용 테스트 계정(이메일 · 비밀번호 로그인). 바꾸려면 TEST_LOGIN_EMAILS(쉼표 구분)
   testLoginEmails: list(env('TEST_LOGIN_EMAILS') ?? 'pg-review@lesson-link.co'),
+  // 개발 환경 접속 제한. DEV_ACCESS=1일 때만 켠다(LIVE에는 설정하지 않는다)
+  devAccess:
+    env('DEV_ACCESS') === '1'
+      ? {
+          emailDomains: list(env('DEV_ACCESS_DOMAINS') ?? 'marketmile.net'),
+          accounts: list(env('DEV_ACCESS_ACCOUNTS') ?? ''),
+        }
+      : undefined,
   storage: bucket ? createGcsStorage(projectId, bucket) : undefined,
+  // 이 프로젝트의 호스팅 주소 + localhost만 기본. 도메인(lesson-link.co, dev.lesson-link.co)은 환경마다 CORS_ORIGINS로
   corsOrigins: [
-    ...defaultCorsOrigins,
+    ...baseCorsOrigins(projectId),
     ...(process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
   ],
 });

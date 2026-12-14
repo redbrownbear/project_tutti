@@ -29,6 +29,10 @@ export function requireUser(deps: AppDeps, opts: { adminRoute?: boolean } = {}):
         return fail(c, 403, 'auth.provider_not_allowed', '카카오 · 네이버 · 구글로 로그인해 주세요.');
       }
     }
+    // 개발 환경은 허용한 사람만(계정을 만들기 전에 막아서 DEV DB에 모르는 사람이 쌓이지 않게)
+    if (deps.devAccess && !devAccessAllowed(deps.devAccess, verified)) {
+      return fail(c, 403, 'auth.dev_only', '개발 환경이에요. 허가된 계정만 들어올 수 있어요.');
+    }
     const user = await findOrCreateUser(deps.db, verified);
     if (user.status !== 'active') {
       return fail(c, 403, 'auth.inactive', '이용이 제한된 계정이에요.');
@@ -37,6 +41,19 @@ export function requireUser(deps: AppDeps, opts: { adminRoute?: boolean } = {}):
     c.set('token', verified);
     await next();
   };
+}
+
+function devAccessAllowed(access: NonNullable<AppDeps['devAccess']>, t: VerifiedToken): boolean {
+  const email = t.email?.toLowerCase() ?? '';
+  const accounts = access.accounts.map((a) => a.toLowerCase());
+  if (accounts.includes(t.uid.toLowerCase())) return true;
+  if (email && accounts.includes(email)) return true;
+  // 도메인으로 허용하는 건 이메일 소유가 확인된 Google 로그인만(아무 이메일로 가입해 들어오지 못하게)
+  return (
+    t.signInProvider === 'google.com' &&
+    t.emailVerified === true &&
+    access.emailDomains.some((d) => email.endsWith(`@${d.toLowerCase()}`))
+  );
 }
 
 /**

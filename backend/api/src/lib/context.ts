@@ -52,6 +52,12 @@ export type AppDeps = {
   adminAccess?: { emailDomains: string[]; bootstrapEmails?: string[] | undefined } | undefined;
   /** 이메일 · 비밀번호 로그인을 허용할 계정(PG 심사 등 테스트용). adminAccess가 켜져 있으면 여기 없는 비밀번호 로그인은 막는다 */
   testLoginEmails?: string[] | undefined;
+  /**
+   * 개발 환경(DEV) 접속 제한. 있으면 로그인이 필요한 API는 허용한 사람만 쓸 수 있다(나머지는 403 auth.dev_only).
+   * emailDomains: 이메일이 확인된 Google 계정 도메인(예: marketmile.net). accounts: 이메일 또는 Firebase uid(kakao:123 등).
+   * LIVE에는 넣지 않는다.
+   */
+  devAccess?: { emailDomains: string[]; accounts: string[] } | undefined;
 };
 
 export type AppEnv = {

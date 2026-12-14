@@ -29,9 +29,18 @@ import { registerUploadRoutes } from './modules/uploads/routes.js';
 
 export type { AppDeps, VerifiedToken, VerifyIdToken } from './lib/context.js';
 
+/** 이 Firebase 프로젝트의 호스팅 주소(<프로젝트>.web.app 등)와 로컬 개발 주소 */
+export function baseCorsOrigins(projectId: string): RegExp[] {
+  const id = projectId.replace(/[^a-z0-9-]/g, '');
+  return [
+    new RegExp(`^https://${id}(-[a-z0-9-]+)?\\.(web\\.app|firebaseapp\\.com)$`),
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
+  ];
+}
+
+/** corsOrigins를 넘기지 않았을 때(테스트 등). 서버는 index.ts에서 프로젝트 + CORS_ORIGINS로 만든다 */
 export const defaultCorsOrigins: (string | RegExp)[] = [
-  /^https:\/\/project-masters-dev(-[a-z0-9-]+)?\.(web\.app|firebaseapp\.com)$/,
-  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
+  ...baseCorsOrigins('project-masters-dev'),
   // 정식 도메인(웹 · www · 관리자)
   /^https:\/\/((www|admin)\.)?lesson-link\.co$/,
 ];

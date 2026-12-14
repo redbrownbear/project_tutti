@@ -162,3 +162,17 @@ describe('CORS', () => {
     }
   });
 });
+
+describe('baseCorsOrigins', () => {
+  it('only the given project hosting and localhost', async () => {
+    const { baseCorsOrigins } = await import('../src/app.js');
+    const o = baseCorsOrigins('project-masters-live');
+    const ok = (u: string) => o.some((r) => r.test(u));
+    expect(ok('https://project-masters-live.web.app')).toBe(true);
+    expect(ok('https://project-masters-live.firebaseapp.com')).toBe(true);
+    expect(ok('http://localhost:5000')).toBe(true);
+    expect(ok('https://project-masters-dev.web.app')).toBe(false);
+    expect(ok('https://lesson-link.co')).toBe(false);
+    expect(ok('https://project-masters-live.web.app.evil.example')).toBe(false);
+  });
+});

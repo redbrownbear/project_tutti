@@ -1,0 +1,55 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import type { VerifyIdToken } from '../src/app.js';
+import { freshDb } from './helpers.js';
+
+/** 토큰 모양: <방법>|<uid>|<이메일>|<확인여부> */
+const verify: VerifyIdToken = async (t) => {
+  const [signInProvider, uid, email, verified] = t.split('|');
+  if (!uid) throw new Error('bad');
+  return { uid, email: email || null, emailVerified: verified === '1', signInProvider };
+};
+
+describe('개발 환경 접속 제한(devAccess)', () => {
+  let db: Awaited<ReturnType<typeof freshDb>>;
+  beforeEach(async () => {
+    db = await freshDb();
+  });
+  const me = (app: ReturnType<typeof createApp>, token: string) =>
+    app.request('/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+  const userCount = async () => Number((await db.query<{ n: string }>('select count(*) n from users')).rows[0]!.n);
+
+  it('켜져 있으면 회사 Google 계정 · 허용 목록만 통과하고, 막힌 사람은 계정도 만들지 않는다', async () => {
+    const app = createApp({
+      verifyIdToken: verify,
+      db,
+      devAccess: { emailDomains: ['marketmile.net'], accounts: ['kakao:777', 'pg-review@lesson-link.co'] },
+    });
+    for (const t of ['google.com|g1|dev@marketmile.net|1', 'custom|kakao:777||0', 'password|p1|PG-Review@lesson-link.co|1']) {
+      expect((await me(app, t)).status, t).toBe(200);
+    }
+    const before = await userCount();
+    for (const t of [
+      'custom|kakao:1||0',
+      'google.com|g2|someone@gmail.com|1',
+      'google.com|g3|dev@marketmile.net|0',
+      'password|p2|dev@marketmile.net|1',
+    ]) {
+      const res = await me(app, t);
+      expect(res.status, t).toBe(403);
+      expect((await res.json()).error.code).toBe('auth.dev_only');
+    }
+    expect(await userCount()).toBe(before);
+  });
+
+  it('없으면(LIVE) 누구나 로그인할 수 있다', async () => {
+    const app = createApp({ verifyIdToken: verify, db });
+    expect((await me(app, 'custom|kakao:1||0')).status).toBe(200);
+  });
+
+  it('로그인이 필요 없는 공개 API와 /health는 그대로 열린다', async () => {
+    const app = createApp({ verifyIdToken: verify, db, devAccess: { emailDomains: ['marketmile.net'], accounts: [] } });
+    expect((await app.request('/health')).status).toBe(200);
+    expect((await app.request('/categories')).status).toBe(200);
+  });
+});
