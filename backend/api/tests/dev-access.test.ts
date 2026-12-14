@@ -52,4 +52,17 @@ describe('개발 환경 접속 제한(devAccess)', () => {
     expect((await app.request('/health')).status).toBe(200);
     expect((await app.request('/categories')).status).toBe(200);
   });
+
+  it('허가 목록의 이메일은 테스트 로그인(이메일 · 비밀번호)으로 들어올 수 있다', async () => {
+    const app = createApp({
+      verifyIdToken: verify,
+      db,
+      adminAccess: { emailDomains: ['marketmile.net'] },
+      testLoginEmails: ['pg-review@lesson-link.co'],
+      devAccess: { emailDomains: ['marketmile.net'], accounts: ['qa1@lesson-link.co'] },
+    });
+    expect((await me(app, 'password|q1|qa1@lesson-link.co|0')).status).toBe(200);
+    expect((await me(app, 'password|q2|pg-review@lesson-link.co|0')).status).toBe(403);
+    expect((await me(app, 'password|q3|other@lesson-link.co|0')).status).toBe(403);
+  });
 });

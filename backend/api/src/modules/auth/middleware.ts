@@ -25,7 +25,9 @@ export function requireUser(deps: AppDeps, opts: { adminRoute?: boolean } = {}):
     // 이메일 · 비밀번호 로그인은 허용한 테스트 계정만(누구나 Firebase로 가입해 들어오지 못하게)
     if (deps.adminAccess && verified.signInProvider === 'password' && !opts.adminRoute) {
       const email = verified.email?.toLowerCase() ?? '';
-      if (!(deps.testLoginEmails ?? []).some((e) => e.toLowerCase() === email)) {
+      // 개발 환경은 허가 목록(devAccess.accounts)의 이메일도 테스트 로그인으로 받는다
+      const allowed = [...(deps.testLoginEmails ?? []), ...(deps.devAccess?.accounts ?? [])];
+      if (!allowed.some((e) => e.toLowerCase() === email)) {
         return fail(c, 403, 'auth.provider_not_allowed', '카카오 · 네이버 · 구글로 로그인해 주세요.');
       }
     }
