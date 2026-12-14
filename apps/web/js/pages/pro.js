@@ -7,7 +7,7 @@ import { t as tr, td } from "../shared/i18n.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { renderCredentialEditor } from "./credentials.js";
 import { renderMyNotes } from "./notes.js";
-import { renderOrderList } from "./orders.js";
+import { renderOrderList } from "./order-list.js";
 import { renderProfileFields } from "./profile-fields.js";
 import { renderAnonymity, renderV14Editor } from "./profile-v14.js";
 import { tutorialDialog } from "../onboarding.js";

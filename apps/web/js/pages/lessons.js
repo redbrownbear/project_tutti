@@ -2,7 +2,7 @@
 import { isTeacher, whenReady } from "../session.js";
 import { html } from "../shared/ui.js";
 import { t } from "../shared/i18n.js";
-import { renderOrderList } from "./orders.js";
+import { renderOrderList } from "./order-list.js";
 
 export async function lessonsPage(el, { query }) {
   await whenReady();
