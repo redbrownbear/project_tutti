@@ -3,7 +3,8 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
 import { kstDate } from '../../lib/kst.js';
 import { requireUser } from '../auth/middleware.js';
-import { createPayouts, getMyPayoutAccount, handlePayoutWebhook, listPayoutsForAdmin, savePayoutAccount, syncPayout } from './service.js';
+import { getMyPayoutAccount, savePayoutAccount } from './accounts.js';
+import { createPayouts, handlePayoutWebhook, listPayoutsForAdmin, syncPayout } from './service.js';
 import type { PayoutStatus } from './service.js';
 
 const accountBody = z
