@@ -4,8 +4,9 @@ import { onAuthChange, signInWithCustomToken } from "./shared/api/auth.js";
 import { buildAuthorizeUrl, readCallback } from "./shared/api/oauth.js";
 import { refreshMe, safeNext, session } from "./session.js";
 import { confirmDialog, toast } from "./shared/ui.js";
+import { t } from "./shared/i18n.js";
 
-const NAMES = { kakao: "카카오", naver: "네이버", google: "구글" };
+const NAMES = { kakao: t("login.provider_kakao"), naver: t("login.provider_naver"), google: t("login.provider_google") };
 // 탈퇴한 뒤 처음 로그인할 때 회사 쪽 계정 선택 · 동의를 다시 묻게 하는 표시(로그인에 성공하면 지운다)
 const REPROMPT_KEY = "oauth.reprompt";
 
@@ -30,7 +31,7 @@ function needReprompt() {
 export async function startSocialLogin(provider, next = "/") {
   const providers = await api.authProviders();
   const p = providers?.[provider];
-  if (!p?.clientId) throw new Error(`${NAMES[provider] ?? provider} 로그인은 아직 준비 중이에요.`);
+  if (!p?.clientId) throw new Error(t("login.provider_not_ready", { name: NAMES[provider] ?? provider }));
   location.assign(buildAuthorizeUrl(provider, p.clientId, { origin: location.origin, next: safeNext(next), storage: sessionStorage, reprompt: needReprompt() }));
 }
 
@@ -71,7 +72,7 @@ export async function finishSocialLogin() {
         // 무시
       }
     } catch (err) {
-      error = err?.message ?? "로그인하지 못했어요.";
+      error = err?.message ?? t("login.login_failed");
     }
   }
   // code가 주소창 · 방문 기록에 남지 않게 바꾼다
@@ -89,25 +90,23 @@ export async function finishSocialLogin() {
  */
 export async function showJoinNotice(joined, { withdraw, logout, toast }) {
   const name = NAMES[joined.provider] ?? joined.provider;
-  const body = joined.rejoin
-    ? `${name} 계정으로 <b>새 회원</b> 가입이 됐어요.<br><br>탈퇴한 예전 계정과는 다른 계정이라, 예전 주문 · 코멘트 · 리뷰 · 찜은 이어지지 않아요. 예전 주문 · 결제 기록은 법에 따라 따로 보관돼요(5년).<br><br>가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.`
-    : `${name} 계정으로 가입했어요. 환영해요!<br><br>가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.`;
-  const go = await confirmDialog({ title: joined.rejoin ? "새 회원으로 가입했어요" : "가입을 마쳤어요", body, ok: "시작하기", cancel: "가입 취소" });
+  const body = t(joined.rejoin ? "login.rejoined_body" : "login.joined_body", { name });
+  const go = await confirmDialog({ title: joined.rejoin ? t("login.rejoined_title") : t("login.joined_title"), body, ok: t("login.start"), cancel: t("login.cancel_join") });
   if (go) {
     await askAge(toast);
     return;
   }
   const sure = await confirmDialog({
-    title: "가입을 취소할까요?",
-    body: "방금 만든 계정을 바로 지우고 로그아웃해요.",
-    ok: "가입 취소",
-    cancel: "계속 이용하기",
+    title: t("login.cancel_join_q"),
+    body: t("login.cancel_join_body"),
+    ok: t("login.cancel_join"),
+    cancel: t("login.keep_using"),
     danger: true,
   });
   if (!sure) return;
   await withdraw();
   markReprompt();
-  toast("가입을 취소했어요");
+  toast(t("login.join_cancelled"));
   await logout();
 }
 
@@ -118,24 +117,24 @@ export async function showJoinNotice(joined, { withdraw, logout, toast }) {
 export async function askAge(toast) {
   const year = Number(new Intl.DateTimeFormat("en", { timeZone: "Asia/Seoul", year: "numeric" }).format(new Date()));
   const v = await confirmDialog({
-    title: "가입 정보",
-    body: "태어난 해를 알려 주세요. 만 14세 미만은 법정대리인(보호자) 동의가 필요해요.",
+    title: t("login.age_title"),
+    body: t("login.age_body"),
     fields: [
-      { key: "year", label: "태어난 해", type: "number", required: true, placeholder: `예: ${year - 20}` },
-      { key: "guardian", label: "법정대리인 동의", type: "checkbox", text: "만 14세 미만이면 법정대리인(보호자)이 가입에 동의했어요" },
+      { key: "year", label: t("login.birth_year"), type: "number", required: true, placeholder: t("login.age_example", { year: year - 20 }) },
+      { key: "guardian", label: t("login.guardian"), type: "checkbox", text: t("login.guardian_text") },
     ],
-    ok: "확인",
-    cancel: "나중에",
+    ok: t("common.ok"),
+    cancel: t("login.later"),
     // 창 안에서 확인 · 저장해서, 틀려도 적은 값이 남는다
     validate: async (x) => {
-      if (!Number.isInteger(x.year) || x.year < 1900 || x.year > year) return "태어난 해를 확인해 주세요.";
+      if (!Number.isInteger(x.year) || x.year < 1900 || x.year > year) return t("login.check_year");
       const minor = year - x.year <= 14;
-      if (minor && !x.guardian) return "만 14세 미만은 법정대리인 동의에 체크해 주세요.";
+      if (minor && !x.guardian) return t("login.need_guardian");
       await api.confirmAge(x.year, minor);
       return null;
     },
   });
-  if (v) toast("가입 정보를 저장했어요");
+  if (v) toast(t("login.age_saved"));
 }
 
 /** 신청 전에 가입 정보(태어난 해 · 미성년 동의)를 아직 안 받았으면 다시 묻는다. 받았으면 true */
@@ -144,6 +143,6 @@ export async function ensureAge() {
   await askAge(toast);
   await refreshMe();
   if (session.me?.ageConfirmedAt) return true;
-  toast("신청하려면 가입 정보(태어난 해)를 먼저 알려 주세요");
+  toast(t("login.age_needed"));
   return false;
 }
