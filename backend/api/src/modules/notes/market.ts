@@ -76,7 +76,7 @@ const BASE = `
          (select count(*) from comment_note_pages p where p.note_id = r.id)::int as page_count,
          c.id as category_id, c.name as category_name, r.expert_id,
          ${publicNameSql('ep')} as expert_name,
-         ep.career_line, coalesce(ep.anon_status = 'approved', false) as anonymous,
+         case when ep.career_line_status = 'verified' then ep.career_line end as career_line, coalesce(ep.anon_status = 'approved', false) as anonymous,
          r.purchases,
          (select round(avg(v.stars)::numeric, 1)::text from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden) as rating,
          (select count(*) from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden)::int as review_count,

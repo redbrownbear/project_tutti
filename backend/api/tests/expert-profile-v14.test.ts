@@ -38,6 +38,10 @@ describe('선생님 프로필 v14 · 필터', () => {
     const pub = (await w.json(await w.call('GET', `/experts/${me.id}`))).expert;
     expect(pub.career.awards[0]).toMatchObject({ intl: true });
     expect(pub.birthYear).toBeUndefined();
+    // 대표 경력 한 줄은 운영팀 확인 전엔 공개 화면에 안 보인다(admin v7)
+    expect(me.careerLineStatus).toBe('pending');
+    expect(pub.careerLine).toBeNull();
+    expect(pub.careerLineStatus).toBeUndefined();
     // 길이 · 개수 제한
     expect((await w.call('PATCH', '/experts/profile', E, { careerLine: '열여섯 글자를 넘기는 대표 경력 한 줄' })).status).toBe(400);
     expect((await w.call('PATCH', '/experts/profile', E, { specialties: ['입시', '콩쿠르', '기초', '테크닉', '초견', '반주'] })).status).toBe(400);
@@ -64,5 +68,39 @@ describe('선생님 프로필 v14 · 필터', () => {
     expect(await has(`q=${encodeURIComponent('롱티보 예원')}`)).toBe(true);
     expect(await has(`q=${encodeURIComponent('롱티보 서울대')}`)).toBe(false);
     expect((await w.call('GET', '/experts?career=boss')).status).toBe(400);
+  });
+
+  it('대표 경력 한 줄: 확인 대기 → 수정 요청(말 필수 · 알림) → 고치면 다시 대기 → 확인되면 카드 · 프로필 · 검색에 보인다', async () => {
+    const A = 'w-admin';
+    const id = (await w.json(await w.call('GET', '/experts/profile', E))).profile.id as string;
+    await w.call('PATCH', '/experts/profile', E, { careerLine: '드라마 OST 편곡가' });
+    const pending = (await w.json(await w.call('GET', '/admin/career-lines', A))).careerLines;
+    expect(pending).toEqual([expect.objectContaining({ expertId: id, careerLine: '드라마 OST 편곡가', status: 'pending' })]);
+    expect((await w.call('GET', '/admin/career-lines', E)).status).toBe(403);
+    expect((await w.call('GET', '/admin/career-lines?status=bad', A)).status).toBe(400);
+    expect((await w.call('POST', `/admin/experts/${id}/career-line`, A, { action: 'fix', careerLine: '드라마 OST 편곡가' })).status).toBe(400);
+    // 그 사이 선생님이 바꾼 한 줄은 확인할 수 없다
+    expect((await w.call('POST', `/admin/experts/${id}/career-line`, A, { action: 'verify', careerLine: '다른 한 줄' })).status).toBe(409);
+    expect((await w.call('POST', `/admin/experts/${id}/career-line`, A, { action: 'fix', careerLine: '드라마 OST 편곡가', note: '크레디트를 올려 주세요' })).status).toBe(200);
+    let me = (await w.json(await w.call('GET', '/experts/profile', E))).profile;
+    expect(me).toMatchObject({ careerLineStatus: 'fix_requested', careerLineNote: '크레디트를 올려 주세요' });
+    const n = (await w.db.query<{ title: string }>(`select title from notifications where user_id = $1 order by created_at desc limit 1`, [id])).rows[0];
+    expect(n?.title).toContain('대표 경력');
+    // 같은 값 저장은 상태 유지, 바꾸면 다시 확인 대기
+    await w.call('PATCH', '/experts/profile', E, { careerLine: '드라마 OST 편곡가' });
+    expect((await w.json(await w.call('GET', '/experts/profile', E))).profile.careerLineStatus).toBe('fix_requested');
+    await w.call('PATCH', '/experts/profile', E, { careerLine: '서울시향 단원' });
+    me = (await w.json(await w.call('GET', '/experts/profile', E))).profile;
+    expect(me).toMatchObject({ careerLineStatus: 'pending', careerLineNote: null });
+    expect(await list(`q=${encodeURIComponent('서울시향')}`)).toHaveLength(0);
+    expect((await w.call('POST', `/admin/experts/${id}/career-line`, A, { action: 'verify', careerLine: '서울시향 단원' })).status).toBe(200);
+    expect((await w.json(await w.call('GET', `/experts/${id}`))).expert.careerLine).toBe('서울시향 단원');
+    expect((await list(`q=${encodeURIComponent('서울시향')}`)).map((e) => e.id)).toEqual([id]);
+    expect((await w.json(await w.call('GET', '/admin/career-lines?status=verified', A))).careerLines).toHaveLength(1);
+    // 지우면 상태도 없음
+    await w.call('PATCH', '/experts/profile', E, { careerLine: null });
+    expect((await w.json(await w.call('GET', '/experts/profile', E))).profile.careerLineStatus).toBe('none');
+    const logs = (await w.db.query<{ action: string }>(`select action from audit_logs where action like 'career_line.%' order by created_at`)).rows;
+    expect(logs.map((l) => l.action)).toEqual(['career_line.fix_request', 'career_line.verify']);
   });
 });

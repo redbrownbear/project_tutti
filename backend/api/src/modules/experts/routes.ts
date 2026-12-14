@@ -8,6 +8,7 @@ import { getIntake, setIntake } from './intake.js';
 import { hobbyPricePolicy, profileFieldsBody } from './profileFields.js';
 import { repeatDiscountEnabled, repeatDiscountPct } from '../orders/repeatDiscount.js';
 import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
+import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
@@ -36,7 +37,9 @@ const anonBody = z
   .strict();
 const anonReviewBody = z.object({ approve: z.boolean(), note: z.string().trim().max(300).optional() }).strict();
 const anonRevokeBody = z.object({ note: z.string().trim().min(1, '되돌리는 이유를 적어 주세요.').max(300) }).strict();
-
+const careerLineReviewBody = z
+  .object({ action: z.enum(['verify', 'fix']), careerLine: z.string().min(1).max(100), note: z.string().trim().max(300).optional() })
+  .strict();
 
 /** 관리자: 이름 가리기 신청 목록 · 승인 · 반려. /admin/* 미들웨어 뒤에서 등록 */
 export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
@@ -67,6 +70,18 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
     const id = idParam(c, '전문가가 없어요.');
     const body = await readBody(c, anonRevokeBody);
     return c.json({ anonymity: await revokeAnonymity(deps.db, c.get('user').id, id, body.note) });
+  });
+  // 대표 경력 한 줄 확인(admin v7 "악보마켓 표시")
+  app.get('/admin/career-lines', async (c) => {
+    const status = c.req.query('status') ?? 'pending';
+    if (!(CAREER_LINE_STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
+    return c.json({ careerLines: await listCareerLines(deps.db, status as (typeof CAREER_LINE_STATUSES)[number]) });
+  });
+  app.post('/admin/experts/:id/career-line', async (c) => {
+    const id = idParam(c, '전문가가 없어요.');
+    const body = await readBody(c, careerLineReviewBody);
+    await reviewCareerLine(deps.db, c.get('user').id, id, body);
+    return c.json({ ok: true });
   });
 }
 

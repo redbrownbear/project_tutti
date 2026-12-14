@@ -212,7 +212,7 @@ export async function listPublicExperts(
     // 이름 · 학교 · 수상 · 경력 글자 검색, 띄어 쓴 말은 모두 들어 있어야(AND).
     for (const term of opts.q.split(/\s+/).filter(Boolean).slice(0, 5)) {
       const ph = add(`%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
-      where.push(`((p.anon_status <> 'approved' and u.display_name ilike ${ph}) or concat_ws(' ', p.headline, p.career_line, p.career::text,
+      where.push(`((p.anon_status <> 'approved' and u.display_name ilike ${ph}) or concat_ws(' ', p.headline, case when p.career_line_status = 'verified' then p.career_line end, p.career::text,
         (select string_agg(sc.name, ' ') from expert_schools es join schools sc on sc.id = es.school_id where es.expert_id = p.user_id)) ilike ${ph})`);
     }
   }

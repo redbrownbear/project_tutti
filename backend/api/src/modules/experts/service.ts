@@ -34,6 +34,10 @@ export type OwnExpertProfile = {
   lessonModes: ('comment' | 'online' | 'offline')[];
   career: Career | null;
   careerLine: string | null;
+  /** 대표 경력 한 줄 확인 상태(admin v7). 공개 화면에는 verified일 때만 한 줄이 보인다 */
+  careerLineStatus: CareerLineStatus;
+  /** 수정 요청 때 운영팀이 남긴 말 */
+  careerLineNote: string | null;
   specialties: string[];
   teachingStyle: string | null;
   gender: 'female' | 'male' | null;
@@ -43,7 +47,9 @@ export type OwnExpertProfile = {
 };
 
 /** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다 */
-export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'hobbyPriceKrw' | 'birthYear'>;
+export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'hobbyPriceKrw' | 'birthYear' | 'careerLineStatus' | 'careerLineNote'>;
+
+export type CareerLineStatus = 'none' | 'pending' | 'verified' | 'fix_requested';
 
 export type ProfileInput = {
   displayName?: string | undefined;
@@ -100,6 +106,8 @@ export type ProfileRow = {
   lesson_modes: ('comment' | 'online' | 'offline')[] | null;
   career: Career | null;
   career_line: string | null;
+  career_line_status: CareerLineStatus;
+  career_line_note: string | null;
   specialties: string[] | null;
   teaching_style: string | null;
   gender: 'female' | 'male' | null;
@@ -110,7 +118,7 @@ export type ProfileRow = {
 export const PROFILE_COLS = `
          p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
          p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card, p.hobby_price_krw,
-         p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status,
+         p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.career_line_status, p.career_line_note, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status,
          coalesce((
            select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                            order by pc.sort_order, c.sort_order, c.name)
@@ -146,6 +154,8 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
     lessonModes: r.lesson_modes ?? [],
     career: r.career,
     careerLine: r.career_line,
+    careerLineStatus: r.career_line_status,
+    careerLineNote: r.career_line_note,
     specialties: r.specialties ?? [],
     teachingStyle: r.teaching_style,
     gender: r.gender,
@@ -156,7 +166,9 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
 
 export function toPublic(r: ProfileRow): PublicExpert {
   // 태어난 해는 공개하지 않는다(나이대만 경력 정보에서)
-  const { status: _s, reviewNote: _n, hobbyPriceKrw: _h, birthYear: _b, ...rest } = toOwn(r);
+  const { status: _s, reviewNote: _n, hobbyPriceKrw: _h, birthYear: _b, careerLineStatus: cls, careerLineNote: _cn, ...rest } = toOwn(r);
+  // 대표 경력 한 줄은 운영팀이 확인한 것만 공개(admin v7)
+  if (cls !== 'verified') rest.careerLine = null;
   if (rest.anonymous) {
     rest.displayName = maskName(rest.displayName);
     rest.englishName = null;
@@ -235,7 +247,16 @@ async function applyInput(tx: SqlExecutor, userId: string, input: ProfileInput) 
   if (input.lessonLevels !== undefined) cols.push(['lesson_levels', json(input.lessonLevels)]);
   if (input.lessonModes !== undefined) cols.push(['lesson_modes', [...new Set(input.lessonModes)]]);
   if (input.career !== undefined) cols.push(['career', json(input.career)]);
-  if (input.careerLine !== undefined) cols.push(['career_line', input.careerLine || null]);
+  if (input.careerLine !== undefined) {
+    // 바뀐 때만 다시 확인 대기로(같은 값 저장은 상태 유지)
+    const line = input.careerLine || null;
+    const prev = (await tx.query<{ career_line: string | null }>('select career_line from expert_profiles where user_id = $1', [userId])).rows[0];
+    if (!prev || prev.career_line !== line) {
+      cols.push(['career_line', line]);
+      cols.push(['career_line_status', line ? 'pending' : 'none']);
+      cols.push(['career_line_note', null]);
+    }
+  }
   if (input.specialties !== undefined) cols.push(['specialties', [...new Set(input.specialties)]]);
   if (input.teachingStyle !== undefined) cols.push(['teaching_style', input.teachingStyle || null]);
   if (input.gender !== undefined) cols.push(['gender', input.gender]);
