@@ -254,6 +254,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .lg-kk { background-color: #fee500; background-image: url(/img/login/kakao_login.svg); }
 .lg-nv { background-color: #03a94d; background-image: url(/img/login/naver_login.png); }
 .lg-kk:hover, .lg-nv:hover { filter: brightness(.97); }
+/* 구글: 공식 가이드(라이트 테마 — 흰 바탕 · #747775 테두리 · #1F1F1F 글자 · 원래 색 G 로고)를 지키면서 카카오 · 네이버 버튼과 높이 · 모서리 · 글자 굵기를 맞춘다 */
+.lg-gg { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 48px; margin-top: 10px; border: 1px solid #747775; border-radius: 8px;
+  background: #fff; color: #1f1f1f; font-family: Roboto, var(--sans); font-size: 15px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; }
+.lg-gg:hover { background: #f8f9fa; box-shadow: 0 1px 3px #3c40434d; }
+.lg-gg:disabled { opacity: .6; cursor: default; }
 .lg-kk:disabled, .lg-nv:disabled { opacity: .6; cursor: default; }
 
 /* 선생님 모드 */
