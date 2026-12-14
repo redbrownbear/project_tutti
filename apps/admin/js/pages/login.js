@@ -2,10 +2,12 @@
 // 로그인 방법 · 도메인 · 관리자 역할(user_roles)을 보고 정한다.
 // 버튼을 누를 때마다 Google 계정 선택 창을 띄우고, 들어올 수 없는 계정이면 바로 로그아웃해 둔다.
 import { isAdmin, refreshMe, session, whenReady } from "../session.js";
-import { prepareGoogleSignIn, signInWithGoogle, signOut } from "../shared/api/auth.js";
+import { prepareGoogleSignIn, signInWithEmail, signInWithGoogle, signOut } from "../shared/api/auth.js";
 import { busy, html } from "../shared/ui.js";
 
 const domain = window.APP_CONFIG?.adminGoogleDomain ?? "";
+// 개발 사이트(dev 빌드)는 관리자 테스트 계정(이메일 · 비밀번호)으로도 들어올 수 있다. 허가는 서버(DEV_ADMIN_ACCOUNTS)가 정한다
+const devSite = window.APP_CONFIG?.requireLogin === true;
 
 function reason(code, email) {
   const who = email ?? "이 계정";
@@ -38,8 +40,30 @@ function render(el, next, notice) {
   el.innerHTML = String(html`<div class="login"><h2>관리자 로그인</h2>
     <p class="cnt">회사 Google 계정${domain ? html`(@${domain})` : ""}으로만 들어올 수 있어요. 누르면 계정 선택 창이 열려요.</p>
     <div class="err" id="err">${notice}</div>
-    <button type="button" class="btn p" id="google" style="width:100%;margin-top:6px">Google 계정으로 로그인</button></div>`);
+    <button type="button" class="btn p" id="google" style="width:100%;margin-top:6px">Google 계정으로 로그인</button>
+    ${devSite ? html`<form id="devlogin" style="margin-top:22px;border-top:1px solid #ddd;padding-top:16px" autocomplete="on">
+      <p class="cnt">개발 환경 전용: 관리자 테스트 계정(아이디만 써도 돼요)</p>
+      <input class="inp" name="email" type="text" autocapitalize="none" placeholder="아이디" required autocomplete="username" style="width:100%">
+      <input class="inp" name="password" type="password" placeholder="비밀번호" required autocomplete="current-password" style="width:100%;margin-top:8px">
+      <button type="submit" class="btn" style="width:100%;margin-top:10px">테스트 계정으로 로그인</button></form>` : ""}</div>`);
   const err = el.querySelector("#err");
+  const form = el.querySelector("#devlogin");
+  form?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    err.textContent = "";
+    const fd = new FormData(form);
+    const id = String(fd.get("email")).trim();
+    busy(form.querySelector("button"), async () => {
+      let cred;
+      try {
+        cred = await signInWithEmail(id.includes("@") ? id : `${id}@lesson-link.co`, String(fd.get("password")));
+      } catch {
+        err.textContent = "아이디 또는 비밀번호가 맞지 않아요.";
+        return;
+      }
+      await enter(el, next, cred.user);
+    });
+  });
   const btn = el.querySelector("#google");
   btn.addEventListener("click", () => {
     err.textContent = "";
@@ -59,17 +83,21 @@ function render(el, next, notice) {
               : (e2?.message ?? "로그인하지 못했어요.");
         return;
       }
-      session.user = cred.user;
-      await refreshMe();
-      if (isAdmin()) {
-        location.hash = `#${next}`;
-        return;
-      }
-      const msg = reason(session.meError, cred.user.email);
-      await signOut();
-      session.user = null;
-      session.me = null;
-      render(el, next, msg);
+      await enter(el, next, cred.user);
     });
   });
+}
+
+async function enter(el, next, user) {
+  session.user = user;
+  await refreshMe();
+  if (isAdmin()) {
+    location.hash = `#${next}`;
+    return;
+  }
+  const msg = reason(session.meError, user.email);
+  await signOut();
+  session.user = null;
+  session.me = null;
+  render(el, next, msg);
 }
