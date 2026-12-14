@@ -358,6 +358,7 @@ export default {
  "join.unnamed": "이름 없는 회원",
  "join.up_to_10": "10개까지",
  "lang.en": "English",
+ "lang.ja": "日本語",
  "lang.ko": "한국어",
  "lang.label": "언어",
  "lesson.ack": "취소 · 환불이 안 되는 것을 확인했어요",

@@ -11,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'strings.g.dart';
 
 /// 언어 이름은 그 언어로 보여 준다(언어 선택 목록)
-const langNames = {'ko': '한국어', 'en': 'English'};
+const langNames = {'ko': '한국어', 'en': 'English', 'ja': '日本語'};
 const _store = 'll.lang';
 
 class I18n extends ChangeNotifier {

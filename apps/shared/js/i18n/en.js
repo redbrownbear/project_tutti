@@ -358,6 +358,7 @@ export default {
  "join.unnamed": "an unnamed member",
  "join.up_to_10": "Up to 10",
  "lang.en": "English",
+ "lang.ja": "日本語",
  "lang.ko": "한국어",
  "lang.label": "Language",
  "lesson.ack": "I understand this can't be cancelled or refunded",

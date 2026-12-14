@@ -6,6 +6,7 @@
 export const LANGS = [
   ["ko", "한국어"],
   ["en", "English"],
+  ["ja", "日本語"],
 ];
 export const DEFAULT_LANG = "ko";
 const STORE = "ll.lang";

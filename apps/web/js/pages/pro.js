@@ -108,7 +108,8 @@ export async function proServicesPage(el) {
     if (v.offline != null && !v.location) return toast(tr("pro.067"));
     const DAYS = "일월화수목금토";
     const EN_DAYS = ["su", "mo", "tu", "we", "th", "fr", "sa"];
-    const dayIndex = (d) => (DAYS.includes(d[0]) ? DAYS.indexOf(d[0]) : EN_DAYS.indexOf(d.slice(0, 2).toLowerCase()));
+    const JA_DAYS = "日月火水木金土";
+    const dayIndex = (d) => (DAYS.includes(d[0]) ? DAYS.indexOf(d[0]) : JA_DAYS.includes(d[0]) ? JA_DAYS.indexOf(d[0]) : EN_DAYS.indexOf(d.slice(0, 2).toLowerCase()));
     const lessonOptions = {
       durationMin: v.durationMin,
       weekdays: [...new Set((v.weekdays ?? "").split(/[,\s]+/).map((d) => dayIndex(d.trim())).filter((i) => i >= 0))].sort(),
