@@ -1,4 +1,5 @@
 // 유튜브 링크 → 영상 id, 그리고 페이지 안 재생기(IFrame API). 서버 lib/youtube.ts와 같은 규칙.
+import { t } from "./shared/i18n.js";
 
 /** watch?v= · youtu.be/ · shorts/ · embed/ · live/ 주소에서 11자 id. 아니면 null */
 export function youtubeIdOf(raw) {
@@ -32,7 +33,7 @@ function loadApi() {
     s.src = "https://www.youtube.com/iframe_api";
     s.onerror = () => {
       apiReady = null;
-      reject(new Error("유튜브 재생기를 불러오지 못했어요."));
+      reject(new Error(t("youtube.load_failed")));
     };
     document.head.append(s);
   });
@@ -74,6 +75,6 @@ export async function mountYoutube(box, id) {
 }
 
 /** 미리보기용 간단한 임베드(재생기 조작이 필요 없을 때) */
-export function youtubeEmbed(id, title = "유튜브 영상") {
+export function youtubeEmbed(id, title = t("youtube.video")) {
   return `<div style="position:relative;aspect-ratio:16/9;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${title.replace(/"/g, "&quot;")}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>`;
 }

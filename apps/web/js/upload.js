@@ -1,5 +1,6 @@
 // 파일 올리기: presign → 저장소에 직접 PUT → complete. 원본은 서버를 거치지 않는다.
 import { api } from "./api.js";
+import { t } from "./shared/i18n.js";
 
 /** presign → 저장소에 올리기 → complete. 올린 파일의 media id를 돌려준다. */
 export async function uploadOne(f, onLoaded = () => {}, msg = { textContent: "" }, purpose = "submission") {
@@ -11,7 +12,7 @@ export async function uploadOne(f, onLoaded = () => {}, msg = { textContent: "" 
  * 길이를 먼저 읽어 보내서, 상한(90분)을 넘으면 올리기 전에 알려 준다.
  */
 export async function uploadMedia(f, { onLoaded = () => {}, msg = { textContent: "" }, purpose = "submission", faceBlur = false } = {}) {
-  msg.textContent = `${f.name} 올릴 준비를 하고 있어요…`;
+  msg.textContent = t("upload.preparing", { name: f.name });
   const durationMs = await mediaDuration(f);
   const pre = await api.presignUpload({
     purpose,
@@ -21,7 +22,7 @@ export async function uploadMedia(f, { onLoaded = () => {}, msg = { textContent:
     ...(durationMs ? { durationMs } : {}),
     ...(faceBlur ? { faceBlur: true } : {}),
   });
-  msg.textContent = `${f.name} 올리는 중이에요…`;
+  msg.textContent = t("upload.uploading", { name: f.name });
   await putFile(pre.upload, f, (p) => onLoaded(p * f.size));
   const { media } = await api.completeUpload({ mediaId: pre.mediaId, ...(durationMs ? { durationMs } : {}) });
   return media;
@@ -33,8 +34,8 @@ function putFile(upload, file, onProgress) {
     xhr.open(upload.method || "PUT", upload.url);
     for (const [k, v] of Object.entries(upload.headers ?? {})) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`파일을 올리지 못했어요 (${xhr.status}).`)));
-    xhr.onerror = () => reject(new Error("네트워크 연결을 확인해 주세요."));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(t("upload.failed", { status: xhr.status }))));
+    xhr.onerror = () => reject(new Error(t("common.network")));
     xhr.send(file);
   });
 }

@@ -1,6 +1,7 @@
 // 토스페이먼츠 결제창(SDK v2 standard). 금액 · 주문번호는 서버가 정한 값(/payments/prepare)만 쓰고,
 // 결제창에서 돌아오면 서버 승인(/payments/confirm)이 금액을 다시 확인한다.
 import { api } from "./api.js";
+import { t } from "./shared/i18n.js";
 
 const SDK = "https://js.tosspayments.com/v2/standard";
 
@@ -9,8 +10,8 @@ function loadSdk() {
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
     s.src = SDK;
-    s.onload = () => (window.TossPayments ? resolve(window.TossPayments) : reject(new Error("결제창을 불러오지 못했어요.")));
-    s.onerror = () => reject(new Error("결제창을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."));
+    s.onload = () => (window.TossPayments ? resolve(window.TossPayments) : reject(new Error(t("pay.load_failed"))));
+    s.onerror = () => reject(new Error(t("pay.load_failed_retry")));
     document.head.append(s);
   });
 }
@@ -51,14 +52,14 @@ export async function finishPayment() {
   const go = () => history.replaceState(null, "", `/orders/${orderId}`);
   if (bad) {
     go();
-    return q.get("code") === "PAY_PROCESS_CANCELED" ? "결제를 취소했어요." : `결제하지 못했어요. ${q.get("message") ?? ""}`.trim();
+    return q.get("code") === "PAY_PROCESS_CANCELED" ? t("pay.cancelled") : t("pay.failed", { message: q.get("message") ?? "" }).trim();
   }
   try {
     await api.confirmPayment({ paymentKey: q.get("paymentKey") ?? "", orderId: q.get("orderId") ?? "", amount: Number(q.get("amount")) });
     go();
-    return "결제가 완료됐어요.";
+    return t("pay.done");
   } catch (err) {
     go();
-    return err?.message ?? "결제 확인에 실패했어요. 고객센터로 문의해 주세요.";
+    return err?.message ?? t("pay.confirm_failed");
   }
 }
