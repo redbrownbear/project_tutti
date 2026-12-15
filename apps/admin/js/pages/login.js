@@ -38,10 +38,10 @@ export async function loginPage(el, { query }) {
 
 function render(el, next, notice) {
   el.innerHTML = String(html`<div class="login"><h2>관리자 로그인</h2>
-    <p class="cnt">회사 Google 계정${domain ? html`(@${domain})` : ""}으로만 들어올 수 있어요. 누르면 계정 선택 창이 열려요.</p>
+    ${devSite ? "" : html`<p class="cnt">회사 Google 계정${domain ? html`(@${domain})` : ""}으로만 들어올 수 있어요. 누르면 계정 선택 창이 열려요.</p>`}
     <div class="err" id="err">${notice}</div>
-    <button type="button" class="btn p" id="google" style="width:100%;margin-top:6px">Google 계정으로 로그인</button>
-    ${devSite ? html`<form id="devlogin" style="margin-top:22px;border-top:1px solid #ddd;padding-top:16px" autocomplete="on">
+    ${devSite ? "" : html`<button type="button" class="btn p" id="google" style="width:100%;margin-top:6px">Google 계정으로 로그인</button>`}
+    ${devSite ? html`<form id="devlogin" style="margin-top:6px" autocomplete="on">
       <p class="cnt">개발 환경 전용: 관리자 테스트 계정(아이디만 써도 돼요)</p>
       <input class="inp" name="email" type="text" autocapitalize="none" placeholder="아이디" required autocomplete="username" style="width:100%">
       <input class="inp" name="password" type="password" placeholder="비밀번호" required autocomplete="current-password" style="width:100%;margin-top:8px">
@@ -65,7 +65,7 @@ function render(el, next, notice) {
     });
   });
   const btn = el.querySelector("#google");
-  btn.addEventListener("click", () => {
+  btn?.addEventListener("click", () => {
     err.textContent = "";
     busy(btn, async () => {
       let cred;
