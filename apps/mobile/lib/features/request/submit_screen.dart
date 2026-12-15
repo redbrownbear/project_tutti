@@ -9,6 +9,7 @@ import '../../core/upload/uploader.dart';
 import '../../core/util/labels.dart';
 import '../../core/util/youtube.dart';
 import '../../core/i18n/i18n.dart';
+import '../pay/pay_screens.dart';
 
 /// 자료 올리기 — 서버가 내준 업로드 주소로 바로 올리고, 끝나면 제출물로 등록한다(웹 submit.js와 같은 흐름).
 /// 영상은 파일 대신 유튜브 링크로 낼 수 있고, 파일은 얼굴 모자이크를 고를 수 있다(서버 처리 뒤 미리보기 확인 → 제출).
@@ -230,6 +231,16 @@ class _SubmitScreenState extends State<SubmitScreen> {
                           ? (_youtube ? tr('submit.link_check_price') : tr('submit.upload_check_price'))
                           : _youtube ? tr('submit.link_submit') : (_blur || (_video && _anon)) ? tr('submit.upload_blur') : tr('submit.upload_submit')),
                 ),
+                // 영상 없이 기본 금액으로 결제(2026-12-15 사용자) — 영상은 결제 뒤에 내고 길이 추가는 없다
+                if (_beforePay && _readyMediaId == null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PayScreen(orderId: widget.orderId))),
+                    child: Text(tr('submit.pay_no_video', {'amount': won(((_order?['service'] as Map?)?['priceKrw'] ?? _order?['amountKrw']) as num?)})),
+                  ),
+                ],
               ]),
             ),
     );

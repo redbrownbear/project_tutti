@@ -414,6 +414,11 @@ class _OrderScreenState extends State<OrderScreen> {
             _reload();
           })),
           Note(tr('orders.207')),
+          gap(BusyButton(tr('submit.pay_no_video', {'amount': won(o['amountKrw'] as num?)}), kind: BtnKind.secondary, onPressed: () async {
+            await push(context, PayScreen(orderId: id));
+            _reload();
+          })),
+          Note(tr('submit.pay_no_video_note')),
           gap(BusyButton(tr('orders.073'), kind: BtnKind.danger, onPressed: () => _cancel(id, tr('orders.073'), tr('orders.074')))),
         ],
       'pending_payment' when kind != 'lesson' && kind != 'note' && !payFirst => [
