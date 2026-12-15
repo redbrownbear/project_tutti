@@ -267,7 +267,6 @@ function renderGuide(box, t, services) {
         typeof p.order_followup_days === "number" ? [tr("teacher.rule_followup_k"), tr("teacher.rule_followup", { n: p.order_followup_days })] : null,
         typeof p.order_auto_confirm_days === "number" ? [tr("step.confirmed"), tr("teacher.rule_confirm", { n: p.order_auto_confirm_days })] : null,
       ],
-      cta: html`<a class="b dk" data-crit href="/request/${crit[0]?.id}?t=${t.id}">${tr("teacher.crit_cta")}</a>`,
     },
     online.length && {
       key: "online",
@@ -276,7 +275,6 @@ function renderGuide(box, t, services) {
       steps: [tr("teacher.book_step1"), tr("teacher.book_step2"), typeof p.lesson_room_open_before_min === "number" ? tr("teacher.enter_before", { min: p.lesson_room_open_before_min }) : tr("teacher.enter_on_time")],
       gets: [tr("teacher.online_get1"), tr("teacher.online_get2")],
       rules: [[tr("teacher.rule_time_k"), tr("teacher.rule_time_online")], cancel ? [tr("teacher.rule_cancel_k"), cancel] : null],
-      cta: html`<button type="button" class="b dk" data-guide-book="${online[0].id}" data-mode="online">${tr("teacher.online_cta")}</button>`,
     },
     offline.length && {
       key: "offline",
@@ -289,7 +287,6 @@ function renderGuide(box, t, services) {
         [tr("teacher.rule_time_k"), tr("teacher.rule_time_kst")],
         cancel ? [tr("teacher.rule_cancel_k"), cancel] : null,
       ],
-      cta: html`<button type="button" class="b dk" data-guide-book="${offline[0].id}" data-mode="offline">${tr("teacher.offline_cta")}</button>`,
     },
   ].filter(Boolean);
   if (!tabs.length) return void (box.innerHTML = String(html`<p class="sub">${tr("teacher.no_services")}</p>`));
@@ -300,8 +297,7 @@ function renderGuide(box, t, services) {
       <p>${tb.line}</p>
       <h4 style="margin:14px 0 6px">${tr("teacher.how_it_goes")}</h4><ol style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.steps.map((x) => html`<li>${x}</li>`)}</ol>
       <h4 style="margin:14px 0 6px">${tr("teacher.what_you_get")}</h4><ul style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.gets.map((x) => html`<li>${x}</li>`)}</ul>
-      ${tb.rules.filter(Boolean).length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:12px">${tb.rules.filter(Boolean).map(([k, v]) => html`<dt>${k}</dt><dd style="text-align:left">${v}</dd>`)}</dl>` : ""}
-      <p style="margin-top:14px">${tb.cta}</p>`);
+      ${tb.rules.filter(Boolean).length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:12px">${tb.rules.filter(Boolean).map(([k, v]) => html`<dt>${k}</dt><dd style="text-align:left">${v}</dd>`)}</dl>` : ""}`);
   };
   draw();
   box.addEventListener("click", (e) => {
@@ -311,15 +307,6 @@ function renderGuide(box, t, services) {
       draw();
       return;
     }
-    // 레슨 예약은 오른쪽 레슨 칸의 예약 버튼과 같은 흐름을 쓴다
-    const g = e.target.closest("[data-guide-book]");
-    if (!g) return;
-    const btn = document.querySelector(`[data-book="${g.dataset.guideBook}"]`);
-    if (!btn) return;
-    // 안내에서 고른 방식(대면 · 온라인)으로 예약 창을 연다
-    btn.dataset.mode = g.dataset.mode ?? "";
-    btn.click();
-    delete btn.dataset.mode;
   });
 }
 
