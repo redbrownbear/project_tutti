@@ -251,7 +251,6 @@ function renderGuide(box, t, services) {
   const crit = services.filter((s) => s.kind === "crit");
   const lessons = services.filter((s) => s.kind === "lesson");
   // 탭에 붙는 금액: 상품 가격이 하나면 그 값, 여러 가지면 가장 낮은 값 + '부터'(한 값으로 고정된 것처럼 보이지 않게)
-  const minOf = (xs) => (xs.length ? { min: Math.min(...xs), many: new Set(xs).size > 1 } : null);
   const online = lessons.filter((s) => s.lessonOptions?.online);
   const offline = lessons.filter((s) => s.lessonOptions?.offline);
   const cancel = typeof p.lesson_free_cancel_hours === "number" ? tr("teacher.cancel_rule", { period: hoursText(p.lesson_free_cancel_hours) }) : null;
@@ -259,7 +258,6 @@ function renderGuide(box, t, services) {
     crit.length && {
       key: "comment",
       name: tr("teacher.crit_name"),
-      price: minOf(crit.map((s) => s.priceKrw)),
       line: tr("teacher.crit_line"),
       steps: [tr("teacher.crit_step1"), tr("teacher.crit_step2"), tr("teacher.crit_step3")],
       gets: [tr("teacher.crit_get1"), tr("teacher.crit_get2"), tr("teacher.crit_get3")],
@@ -274,7 +272,6 @@ function renderGuide(box, t, services) {
     online.length && {
       key: "online",
       name: tr("teacher.online_name"),
-      price: minOf(online.map((s) => s.lessonOptions.online.priceKrw)),
       line: tr("teacher.online_line"),
       steps: [tr("teacher.book_step1"), tr("teacher.book_step2"), typeof p.lesson_room_open_before_min === "number" ? tr("teacher.enter_before", { min: p.lesson_room_open_before_min }) : tr("teacher.enter_on_time")],
       gets: [tr("teacher.online_get1"), tr("teacher.online_get2")],
@@ -284,7 +281,6 @@ function renderGuide(box, t, services) {
     offline.length && {
       key: "offline",
       name: tr("teacher.offline_name"),
-      price: minOf(offline.map((s) => s.lessonOptions.offline.priceKrw)),
       line: tr("teacher.offline_line"),
       steps: [tr("teacher.book_step1"), tr("teacher.book_step2"), tr("teacher.offline_step3")],
       gets: [tr("teacher.offline_get1")],
@@ -300,7 +296,7 @@ function renderGuide(box, t, services) {
   let cur = tabs[0].key;
   const draw = () => {
     const tb = tabs.find((x) => x.key === cur);
-    box.innerHTML = String(html`<div class="gtabs" role="tablist">${tabs.map((x) => html`<button type="button" data-tab="${x.key}" class="${x.key === cur ? "on" : ""}">${x.name}${x.price ? ` · ${x.price.many ? tr("teacher.price_from", { price: won(x.price.min) }) : won(x.price.min)}` : ""}</button>`)}</div>
+    box.innerHTML = String(html`<div class="gtabs" role="tablist">${tabs.map((x) => html`<button type="button" data-tab="${x.key}" class="${x.key === cur ? "on" : ""}">${x.name}</button>`)}</div>
       <p>${tb.line}</p>
       <h4 style="margin:14px 0 6px">${tr("teacher.how_it_goes")}</h4><ol style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.steps.map((x) => html`<li>${x}</li>`)}</ol>
       <h4 style="margin:14px 0 6px">${tr("teacher.what_you_get")}</h4><ul style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.gets.map((x) => html`<li>${x}</li>`)}</ul>
