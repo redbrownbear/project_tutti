@@ -51,7 +51,7 @@ export const api = {
   notifyOpen: (categoryId, phone) => client.post(`/categories/${categoryId}/notify-open`, { phone }),
 
   // 주문(크리틱)
-  // opts: { audience: "hobby" } · { repeatOfOrderId } (값이 있는 것만 보냄)
+  // opts: { repeatOfOrderId } (값이 있는 것만 보냄)
   createOrder: (serviceId, opts = {}) => client.post("/orders", { serviceId, ...Object.fromEntries(Object.entries(opts).filter(([, v]) => v)) }),
   // 같은 곡 다시 신청 금액 미리 보기(서버가 계산)
   repeatOffer: (orderId, serviceId) => client.get(`/orders/${orderId}/repeat-offer${serviceId ? `?serviceId=${encodeURIComponent(serviceId)}` : ""}`),

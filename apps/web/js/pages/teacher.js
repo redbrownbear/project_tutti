@@ -239,7 +239,8 @@ function hobbyCard(t) {
   const c = t.hobbyCard ?? {};
   const value = (k) => (k === "reviewWords" ? t.hobby.reviewWords.join(" · ") : c[k]);
   const items = (c.show ?? []).filter((k) => value(k));
-  return html`<div class="pn" style="border-color:var(--aul)"><h3>${tr("teacher.for_hobby")}${t.hobby.fromPriceKrw ? html` <small class="note">${tr("teacher.hobby_from", { price: won(t.hobby.fromPriceKrw) })}</small>` : ""}</h3>
+  // 취미 코멘트 별도 가격은 없앴다(2026-12-16) — 코멘트는 상품마다 그 상품 가격 하나
+  return html`<div class="pn" style="border-color:var(--aul)"><h3>${tr("teacher.for_hobby")}</h3>
     ${c.message ? html`<p class="quote">“${c.message}”</p>` : ""}
     ${items.length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:10px">${items.map((k) => html`<dt>${HOBBY_ITEM[k]}</dt><dd style="text-align:left">${value(k)}</dd>`)}</dl>` : ""}</div>`;
 }
@@ -249,7 +250,8 @@ function renderGuide(box, t, services) {
   const p = t.policies ?? {};
   const crit = services.filter((s) => s.kind === "crit");
   const lessons = services.filter((s) => s.kind === "lesson");
-  const minOf = (xs) => (xs.length ? Math.min(...xs) : null);
+  // 탭에 붙는 금액: 상품 가격이 하나면 그 값, 여러 가지면 가장 낮은 값 + '부터'(한 값으로 고정된 것처럼 보이지 않게)
+  const minOf = (xs) => (xs.length ? { min: Math.min(...xs), many: new Set(xs).size > 1 } : null);
   const online = lessons.filter((s) => s.lessonOptions?.online);
   const offline = lessons.filter((s) => s.lessonOptions?.offline);
   const cancel = typeof p.lesson_free_cancel_hours === "number" ? tr("teacher.cancel_rule", { period: hoursText(p.lesson_free_cancel_hours) }) : null;
@@ -298,7 +300,7 @@ function renderGuide(box, t, services) {
   let cur = tabs[0].key;
   const draw = () => {
     const tb = tabs.find((x) => x.key === cur);
-    box.innerHTML = String(html`<div class="gtabs" role="tablist">${tabs.map((x) => html`<button type="button" data-tab="${x.key}" class="${x.key === cur ? "on" : ""}">${x.name}${x.price != null ? ` · ${won(x.price)}` : ""}</button>`)}</div>
+    box.innerHTML = String(html`<div class="gtabs" role="tablist">${tabs.map((x) => html`<button type="button" data-tab="${x.key}" class="${x.key === cur ? "on" : ""}">${x.name}${x.price ? ` · ${x.price.many ? tr("teacher.price_from", { price: won(x.price.min) }) : won(x.price.min)}` : ""}</button>`)}</div>
       <p>${tb.line}</p>
       <h4 style="margin:14px 0 6px">${tr("teacher.how_it_goes")}</h4><ol style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.steps.map((x) => html`<li>${x}</li>`)}</ol>
       <h4 style="margin:14px 0 6px">${tr("teacher.what_you_get")}</h4><ul style="padding-left:18px;color:var(--sub);line-height:1.9">${tb.gets.map((x) => html`<li>${x}</li>`)}</ul>

@@ -2,7 +2,7 @@
 // 값 검사(나이 1개 이상 · 글자 수 · 가격 선택지)는 서버가 다시 한다.
 import { api } from "../api.js";
 import { t as tr } from "../shared/i18n.js";
-import { busy, confirmDialog, html, raw, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, html, raw, toast, view } from "../shared/ui.js";
 
 const HOBBY_ITEMS = [["years", tr("profile_fields.001")], ["songs", tr("profile_fields.002")], ["time", tr("profile_fields.003")], ["reviewWords", tr("profile_fields.004")]];
 // 시 · 도 값은 서버에 한국어 그대로 저장한다. 화면 글자만 문구 키 region.<지역>으로 바꾼다
@@ -13,7 +13,7 @@ const sel = (on) => (on ? raw(" selected") : "");
 
 export function renderProfileFields(box) {
   const draw = () =>
-    view(box, () => api.myExpertProfile(), ({ profile: p, hobbyPricePolicy: hp }) => {
+    view(box, () => api.myExpertProfile(), ({ profile: p }) => {
       const c = p.curriculum ?? { title: "", description: "", steps: [] };
       const h = p.hobbyCard ?? { message: "", show: ["songs", "time"] };
       const steps = (c.steps ?? []).map((x) => `${x.period} | ${x.content}`).join("\n");
@@ -35,9 +35,6 @@ export function renderProfileFields(box) {
         <label class="lab">${tr("profile_fields.001")}</label><input class="inp" id="hYears" maxlength="40" placeholder="${tr("profile_fields.041")}" value="${h.years ?? ""}">
         <label class="lab">${tr("profile_fields.002")}</label><input class="inp" id="hSongs" maxlength="100" placeholder="${tr("profile_fields.042")}" value="${h.songs ?? ""}">
         <label class="lab">${tr("profile_fields.003")}</label><input class="inp" id="hTime" maxlength="40" placeholder="${tr("profile_fields.043")}" value="${h.time ?? ""}">
-        ${hp
-          ? html`<label class="lab">${tr("profile_fields.022")}</label><select class="inp" id="hPrice"><option value="">${tr("profile_fields.023", { ratio: Math.round(hp.ratio * 100), min: won(hp.minKrw) })}</option>${hp.optionsKrw.map((v) => html`<option value="${v}"${sel(p.hobbyPriceKrw === v)}>${won(v)}</option>`)}</select>`
-          : ""}
         <p class="row" style="margin-top:16px;justify-content:flex-end;gap:8px"><button type="button" class="b" data-clear-cur>${tr("profile_fields.044")}</button><button type="button" class="b dk" data-save-fields>${tr("profile_fields.045")}</button></p>`;
     });
   draw();
@@ -71,7 +68,6 @@ export function renderProfileFields(box) {
       curriculum: v("#cTitle") ? { title: v("#cTitle"), ...opt("description", v("#cDesc")), steps: stepsArr } : null,
       hobbyCard: { show, ...opt("message", v("#hMsg")), ...opt("years", v("#hYears")), ...opt("songs", v("#hSongs")), ...opt("time", v("#hTime")) },
     };
-    if (box.querySelector("#hPrice")) body.hobbyPriceKrw = v("#hPrice") ? Number(v("#hPrice")) : null;
     busy(save, async () => {
       await api.updateExpertProfile(body);
       toast(tr("profile_fields.054"));
