@@ -2683,6 +2683,8 @@ export default {
  "submit.only_teacher": "올린 파일은 신청한 선생님만 볼 수 있어요.",
  "submit.optional_500": "선택 · 500자",
  "submit.order_detail": "주문 상세",
+ "submit.pay_no_video": "영상 없이 기본 금액 {amount} 결제하기",
+ "submit.pay_no_video_note": "영상은 결제한 뒤에 올려도 돼요. 이때는 길이 추가 금액이 없어요.",
  "submit.pending_blur": "얼굴 모자이크로 올린 영상이 있어요. 이어서 진행해요.",
  "submit.pick_file": "파일 고르기",
  "submit.pick_score": "악보 고르기",

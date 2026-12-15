@@ -538,6 +538,8 @@ request.step_confirm,받은 코멘트를 확인하고 확정해요,Review the fe
 request.step_pay_first,금액을 확인하고 바로 결제해요,Check the price and pay right away,金額を確認してすぐに支払います,
 request.step_upload_after,결제한 뒤 {kind} · 악보를 올려요. 올리면 선생님에게 전달돼요,"After paying, upload your {kind} and score. It's then sent to the teacher",支払い後に{kind}・楽譜をアップロードします。アップロードすると先生に届きます,
 request.after_pay_upload,결제한 뒤 주문 화면에서 올려요. 올리기 전에는 전액 환불로 취소할 수 있어요.,"Upload from the order page after paying. You can cancel for a full refund before uploading.",支払い後に注文画面からアップロードします。アップロード前なら全額返金でキャンセルできます。,
+submit.pay_no_video,영상 없이 기본 금액 {amount} 결제하기,Pay the base price {amount} without a video,動画なしで基本料金{amount}を支払う,
+submit.pay_no_video_note,영상은 결제한 뒤에 올려도 돼요. 이때는 길이 추가 금액이 없어요.,"You can upload the video after paying. In that case there's no length surcharge.",動画は支払い後にアップロードしても大丈夫です。その場合、長さによる追加料金はありません。,
 request.step_upload,{kind} · 악보를 올려요,Upload your {kind} and score,{kind}・楽譜をアップロードします,
 request.repeat_discount,같은 곡 할인 {pct}%,Same-piece discount {pct}%,同じ曲の割引 {pct}%,
 request.next_upload,다음: {kind} 올리기,Next: upload {kind},次へ：{kind}をアップロード,

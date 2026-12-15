@@ -48,7 +48,7 @@ export function actions(o, subs) {
     case "pending_payment":
       // 코멘트는 영상을 먼저 올려야 금액이 정해진다
       if ((o.service?.kind ?? "crit") === "crit" && !subs.length && !o.service?.payBeforeUpload) {
-        return html`<a class="b dk w" href="/orders/${o.id}/submit">${tr("orders.206", { mediaType: MEDIA_TYPE[o.service?.mediaType] ?? tr("orders.205") })}</a><p class="note">${tr("orders.207")}</p><button type="button" class="b rd w" data-act="cancel">${tr("orders.073")}</button>`;
+        return html`<a class="b dk w" href="/orders/${o.id}/submit">${tr("orders.206", { mediaType: MEDIA_TYPE[o.service?.mediaType] ?? tr("orders.205") })}</a><p class="note">${tr("orders.207")}</p><button type="button" class="b w" data-act="pay">${tr("submit.pay_no_video", { amount: won(o.amountKrw) })}</button><p class="note">${tr("submit.pay_no_video_note")}</p><button type="button" class="b rd w" data-act="cancel">${tr("orders.073")}</button>`;
       }
       if ((o.service?.kind ?? "crit") === "crit" && !o.service?.payBeforeUpload) {
         return html`<button type="button" class="b dk w" data-act="pay">${tr("orders.208", { amount: won(o.amountKrw) })}</button><a class="b w" href="/orders/${o.id}/submit">${tr("orders.209")}</a><p class="note">${tr("orders.210")}</p><button type="button" class="b rd w" data-act="cancel">${tr("orders.073")}</button>`;

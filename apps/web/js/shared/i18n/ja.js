@@ -2683,6 +2683,8 @@ export default {
  "submit.only_teacher": "アップロードしたファイルは申し込んだ先生だけが見られます。",
  "submit.optional_500": "任意・500文字",
  "submit.order_detail": "注文詳細",
+ "submit.pay_no_video": "動画なしで基本料金{amount}を支払う",
+ "submit.pay_no_video_note": "動画は支払い後にアップロードしても大丈夫です。その場合、長さによる追加料金はありません。",
  "submit.pending_blur": "顔のぼかしでアップロードした動画があります。続きから進めます。",
  "submit.pick_file": "ファイルを選ぶ",
  "submit.pick_score": "楽譜を選ぶ",

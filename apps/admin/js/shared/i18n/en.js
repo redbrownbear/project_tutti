@@ -2683,6 +2683,8 @@ export default {
  "submit.only_teacher": "Only the teacher you requested can see your files.",
  "submit.optional_500": "Optional · 500 characters",
  "submit.order_detail": "Order details",
+ "submit.pay_no_video": "Pay the base price {amount} without a video",
+ "submit.pay_no_video_note": "You can upload the video after paying. In that case there's no length surcharge.",
  "submit.pending_blur": "You have a video uploaded with face blur. Let's continue.",
  "submit.pick_file": "Choose file",
  "submit.pick_score": "Choose score",

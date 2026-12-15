@@ -7,9 +7,10 @@
 import { api } from "../api.js";
 import { uploadMedia, uploadOne } from "../upload.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
-import { bytesText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { busy, bytesText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { t as tr } from "../shared/i18n.js";
 import { go } from "../router.js";
+import { startPayment } from "../pay-flow.js";
 import { youtubeEmbed, youtubeIdOf } from "../youtube.js";
 
 // 처음 올릴 때 · 선생님이 보완을 요청했을 때 올릴 수 있다(서버 submissions 서비스와 같은 조건)
@@ -82,11 +83,14 @@ export async function submitPage(el, { params }) {
           <button type="button" class="b dk w" id="send" disabled>${o.status === "pending_payment" ? tr("submit.upload_check_price") : tr("submit.upload_submit")}</button>
           <div class="prog" hidden id="prog"><i></i></div>
           <p class="note" style="margin-top:12px" id="msg">${tr("submit.pick_to_submit")}</p>
+          ${o.status === "pending_payment" ? html`<button type="button" class="b w" style="margin-top:12px" id="payNoVideo">${tr("submit.pay_no_video", { amount: won(o.service?.priceKrw ?? o.amountKrw) })}</button><p class="note" style="margin-top:6px">${tr("submit.pay_no_video_note")}</p>` : ""}
         </div></aside></div></div>`;
     },
   );
   if (!data?.order || !canUpload(data.order)) return;
   const beforePay = data.order.status === "pending_payment";
+  // 영상 없이 결제: 기본 금액(2026-12-15 사용자). 이미 결제 전에 낸 영상이 있으면 그 길이로 정해진 금액이라 주문 화면에서 결제한다
+  el.querySelector("#payNoVideo")?.addEventListener("click", (e) => busy(e.currentTarget, () => startPayment(data.order.id)));
 
   const fileEl = el.querySelector("#file");
   const sendBtn = el.querySelector("#send");
