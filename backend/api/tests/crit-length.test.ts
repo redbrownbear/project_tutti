@@ -14,8 +14,6 @@ describe('코멘트 영상 길이 가격', () => {
   beforeEach(async () => {
     t = fakeToss();
     w = await makeWorld({ payments: { toss: t.toss, clientKey: 'ck' } });
-    // 이 파일은 '영상 먼저 → 결제' 흐름을 본다(시드는 2026-12-15부터 바로 결제)
-    await w.db.query(`update app_settings set value = 'true' where key = 'crit_upload_before_pay'`);
   });
   // 선생님이 상품마다 1분당 금액을 정한다(기준 4분은 정책 시드)
   const pricingOn = async () => {
@@ -51,15 +49,20 @@ describe('코멘트 영상 길이 가격', () => {
     await w.db.query(`update app_settings set value = 'true' where key = 'crit_upload_before_pay'`);
     const id2 = await newOrder();
     expect((await order(id2)).service.payBeforeUpload).toBeUndefined();
-    expect((await w.call('POST', '/payments/prepare', B, { orderId: id2 })).status).toBe(409);
   });
 
-  it('정책이 켜지면 영상을 먼저 내야 결제할 수 있고, 기준 분을 넘은 만큼(시작한 분 단위) 더해진다', async () => {
+  it('영상 없이 결제하면 기본 금액을 받고, 결제 뒤에 낸 영상은 길이 추가가 없다', async () => {
     await pricingOn();
     const id = await newOrder();
-    const pre = await w.call('POST', '/payments/prepare', B, { orderId: id });
-    expect(pre.status).toBe(409);
-    expect((await w.json(pre)).error.code).toBe('payment.submission_required');
+    expect(await pay(id)).toBe(30000);
+    expect((await order(id)).status).toBe('waiting_submission');
+    expect((await w.call('POST', `/orders/${id}/submissions`, B, { mediaId: await fileOf(600) })).status).toBe(201);
+    expect(await order(id)).toMatchObject({ status: 'submitted', amountKrw: 30000 });
+  });
+
+  it('정책이 켜지면 결제 전에 낸 영상의 기준 분을 넘은 만큼(시작한 분 단위) 더해진다', async () => {
+    await pricingOn();
+    const id = await newOrder();
 
     // 4분 이하: 기본가 그대로
     expect((await w.call('POST', `/orders/${id}/submissions`, B, { mediaId: await fileOf(200) })).status).toBe(201);
