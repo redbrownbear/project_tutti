@@ -2821,3 +2821,176 @@ data.spec.033,반주,Accompaniment,伴奏,서버 전문 분야 태그
 data.spec.034,무대 · 오디션,Stage · auditions,舞台・オーディション,서버 전문 분야 태그
 data.spec.035,유학 준비,Study abroad prep,留学準備,서버 전문 분야 태그
 data.spec.036,취미 · 성인,Hobby · adults,趣味・大人,서버 전문 분야 태그
+find.title,선생님,teachers,先生,웹 v6
+find.pick_field,장르 · 악기 바꾸기,Change genre · instrument,ジャンル・楽器を変更,웹 v6
+find.n_picked,{n}개,{n} selected,{n}件,웹 v6
+find.prev,이전,Previous,前へ,웹 v6
+find.next,다음,Next,次へ,웹 v6
+find.sort,정렬,Sort,並び替え,웹 v6
+find.comments,받은 코멘트,Comments given,コメント数,웹 v6
+find.rail_offline,대면 레슨 가능한 선생님,Teachers for in-person lessons,対面レッスンができる先生,웹 v6
+find.rail_offline_near,대면 레슨 · {region} 근처,In-person lessons near {region},対面レッスン・{region}周辺,웹 v6
+find.rail_popular,인기 선생님,Popular teachers,人気の先生,웹 v6
+find.rail_new,새로 온 선생님,New teachers,新しい先生,웹 v6
+find.rail_online,지금 온라인 레슨 가능한 선생님,Teachers for online lessons,オンラインレッスンができる先生,웹 v6
+find.rail_prof,음대 교수진,Music school professors,音大教授陣,웹 v6
+find.all,전체 선생님,All teachers,すべての先生,웹 v6
+find.results,조건에 맞는 선생님,Matching teachers,条件に合う先生,웹 v6
+find.results_q,“{q}” 검색 결과,Results for “{q}”,「{q}」の検索結果,웹 v6
+find.favorites,찜한 선생님,Saved teachers,お気に入りの先生,웹 v6
+footer.tagline,세계 수준의 선생님께 나에게 맞는 레슨을 받아보세요,Get lessons that fit you from world-class teachers,世界レベルの先生から、自分に合ったレッスンを,웹 v6
+footer.col_student,학생,Students,生徒,웹 v6
+footer.col_teacher,선생님,Teachers,先生,웹 v6
+footer.col_terms,약관,Legal,規約,웹 v6
+footer.about,레슨링크 소개,About LessonLink,LessonLinkについて,웹 v6
+landing.pill,음대 교수 {prof}명 · 선생님 {n}명이 가르치고 있어요,{prof} professors · {n} teachers are teaching here,音大教授{prof}名・先生{n}名が教えています,웹 v6 소개
+landing.pill_n,선생님 {n}명이 가르치고 있어요,{n} teachers are teaching here,先生{n}名が教えています,웹 v6 소개
+landing.h1a,세계 수준의,Online music lessons,世界レベルの,웹 v6 소개
+landing.h1b,선생님께 받는,from world-class,先生から受ける,웹 v6 소개
+landing.h1c,온라인 음악 레슨,teachers,オンライン音楽レッスン,웹 v6 소개
+landing.hero_sub,음대 교수 · 콩쿠르 입상자에게 {em}와 레슨을 받아보세요.,Get {em} and lessons from music professors and competition winners.,音大教授・コンクール入賞者から{em}とレッスンを受けましょう。,웹 v6 소개
+landing.hero_sub_em,악보 코멘트,score comments,楽譜コメント,웹 v6 소개
+landing.start,시작하기,Get started,はじめる,웹 v6 소개
+landing.trust,평균 평점 · 누적 후기 {n}개,average rating · {n} reviews,平均評価・累計レビュー{n}件,웹 v6 소개
+landing.ey_one,한 곳에서,All in one,ひとつの場所で,웹 v6 소개
+landing.one_title,레슨링크는 악보 코멘트부터 대면 레슨까지 {em} 하는 음악 레슨 플랫폼이에요,"LessonLink is where score comments, online and in-person lessons happen {em}",LessonLinkは楽譜コメントから対面レッスンまで{em}できる音楽レッスンプラットフォームです,웹 v6 소개
+landing.one_em,한 곳에서,in one place,ひとつの場所で,웹 v6 소개
+landing.mq_comment,악보 코멘트,Score comments,楽譜コメント,웹 v6 소개
+landing.mq_online,온라인 레슨,Online lessons,オンラインレッスン,웹 v6 소개
+landing.mq_offline,대면 레슨,In-person lessons,対面レッスン,웹 v6 소개
+landing.tag_msg,메시지,Messages,メッセージ,웹 v6 소개
+landing.sc_title,"내 악보 위에, 선생님의 손필기로","Your teacher's handwriting, right on your score",自分の楽譜に、先生の手書きで,웹 v6 소개
+landing.sc_sub,악보와 연주 녹음을 올리면 선생님이 마디별로 고칠 곳과 연습 방법을 적어 돌려줘요.,"Upload your score and a recording, and your teacher marks what to fix and how to practice, bar by bar.",楽譜と演奏録音をアップすると、先生が小節ごとに直す所と練習方法を書いて返します。,웹 v6 소개
+landing.sc_get1,마디별 코멘트가 적힌 악보,A score with bar-by-bar comments,小節ごとのコメント付き楽譜,웹 v6 소개
+landing.sc_get2,연주 녹음 피드백,Feedback on your recording,演奏録音へのフィードバック,웹 v6 소개
+landing.sc_get3,고쳐야 할 곳을 보여주는 시범 영상,Demo videos for what to fix,直す所を見せる模範動画,웹 v6 소개
+landing.sc_get4,보완 요청 1회,One follow-up request,補足リクエスト1回,웹 v6 소개
+landing.teacher,선생님,Teacher,先生,웹 v6 소개
+landing.student,학생,Student,生徒,웹 v6 소개
+landing.writing,코멘트 쓰는 중,Writing comments,コメント作成中,웹 v6 소개
+landing.score_alt,선생님이 주황 펜으로 필기한 악보 예시,Example score with a teacher's orange pen notes,先生がオレンジのペンで書き込んだ楽譜の例,웹 v6 소개
+landing.pen1,페달은 반 박자 늦게!,Pedal half a beat later!,ペダルは半拍遅く!,웹 v6 소개
+landing.pen2,왼손부터 천천히,"Left hand first, slowly",左手からゆっくり,웹 v6 소개
+landing.pen3,템포 70%로 연습,Practice at 70% tempo,テンポ70%で練習,웹 v6 소개
+landing.connected,연결됨,Connected,接続中,웹 v6 소개
+landing.me,나,Me,自分,웹 v6 소개
+landing.on_title,화상으로 실시간 1:1,Live 1:1 video lessons,ビデオでリアルタイム1対1,웹 v6 소개
+landing.on_sub,"예약한 시간에 60분, 어디서든 받아요.","60 minutes at your booked time, from anywhere.",予約した時間に60分、どこからでも。,웹 v6 소개
+landing.ms_title,막힐 때 바로 물어보세요,Ask right when you get stuck,つまずいたらすぐ質問,웹 v6 소개
+landing.chat1,보내주신 녹음 다 들어봤어요. 어디부터 볼지 정리해볼게요.,I've listened to your recording. Let me sort out where to start.,送ってくれた録音、全部聴きました。どこから見るか整理しますね。,웹 v6 소개
+landing.chat2,네! 제일 급한 것부터 알려주세요.,Great! Tell me the most urgent thing first.,はい!一番急ぐところから教えてください。,웹 v6 소개
+landing.chat3,가장 큰 건 코다 왼손이에요. 페달을 반 박자 늦게 바꾸면 소리가 훨씬 맑아져요.,The biggest one is the left hand in the coda. Change the pedal half a beat later and it sounds much clearer.,一番大きいのはコーダの左手です。ペダルを半拍遅く替えると音がずっと澄みます。,웹 v6 소개
+landing.of_title,레슨실에서 직접 만나요,Meet in a lesson room,レッスン室で直接会いましょう,웹 v6 소개
+landing.of_sub,대면 레슨을 여는 선생님은 프로필에 지역과 장소가 적혀 있어요.,Teachers who offer in-person lessons list their area and place on their profile.,対面レッスンをする先生はプロフィールに地域と場所が書いてあります。,웹 v6 소개
+landing.n_people,{n}명,{n},{n}名,웹 v6 소개
+landing.ey_num,숫자,In numbers,数字,웹 v6 소개
+landing.num_title,레슨링크 선생님들이 이렇게 *모여 *있어요,This is who *teaches *here,LessonLinkの先生がこんなに*集まって*います,웹 v6 소개
+landing.unit_people,명,<empty>,名,웹 v6 소개
+landing.unit_count,개,<empty>,件,웹 v6 소개
+landing.unit_place,곳,<empty>,か所,웹 v6 소개
+landing.st_teachers,레슨링크 선생님,Teachers,LessonLinkの先生,웹 v6 소개
+landing.st_reviews,누적 후기,Reviews,累計レビュー,웹 v6 소개
+landing.st_avg,평균 평점,Average rating,平均評価,웹 v6 소개
+landing.st_prof,음대 교수진,Professors,音大教授陣,웹 v6 소개
+landing.st_schools,출강 학교 · 기관,Schools taught at,出講先の学校・機関,웹 v6 소개
+landing.mk_q,혼자 연습 중이세요?,Practicing on your own?,ひとりで練習中ですか?,웹 v6 소개
+landing.mk_go,악보마켓에서 해설 악보 보기,See annotated scores in the sheet music shop,楽譜マーケットで解説楽譜を見る,웹 v6 소개
+landing.ey_pain,고민,Sound familiar?,お悩み,웹 v6 소개
+landing.pain_title,왜 지금 레슨이 {em},Why your lessons {em},なぜ今のレッスンは{em},웹 v6 소개
+landing.pain_em,잘 안 될까요,aren't working,うまくいかないのでしょう,웹 v6 소개
+landing.pain_sub,한 달에 몇 번 보는 선생님만으로는 부족해요. 더 자주 피드백을 받아야 해요. 그렇다고 유튜브 강의 수십 개를 따라 하는 것만으로는 늘지 않아요.,A teacher you see a few times a month isn't enough. You need feedback more often. But copying dozens of YouTube videos won't get you there either.,月に数回会う先生だけでは足りません。もっと頻繁にフィードバックが必要です。でもYouTubeの講座を何十本まねるだけでは上達しません。,웹 v6 소개
+landing.pain1,나한테 맞는 선생님은 어떻게 찾죠?,How do I find the right teacher?,自分に合う先生はどう探すの?,웹 v6 소개
+landing.pain2,레슨비가 너무 비싸요,Lessons cost too much,レッスン代が高すぎる,웹 v6 소개
+landing.pain3,유튜브 강의는 많은데 뭐부터 봐야 할지 모르겠어요,"So many YouTube lessons, no idea where to start",YouTube講座は多いけど何から見ればいいか分からない,웹 v6 소개
+landing.pain4,레슨 사이에 막히면 물어볼 데가 없어요,No one to ask between lessons,レッスンの合間につまずいても聞く人がいない,웹 v6 소개
+landing.pain5,혼자 연습하면 뭘 고쳐야 할지 모르겠어요,"Practicing alone, I don't know what to fix",ひとりで練習すると何を直せばいいか分からない,웹 v6 소개
+landing.pain6,연습실에선 되는데 무대에만 서면 무너져요,"Fine in the practice room, falls apart on stage",練習室ではできるのに舞台に立つと崩れる,웹 v6 소개
+landing.pain7,어떻게 해야 진짜 늘까요?,How do I really get better?,どうすれば本当に上達する?,웹 v6 소개
+landing.ey_way,방법,The way,方法,웹 v6 소개
+landing.way_title,온라인 레슨은 {em},Online lessons {em},オンラインレッスンは{em},웹 v6 소개
+landing.way_em,이래야 해요,should work like this,こうあるべき,웹 v6 소개
+landing.f1,검증된 선생님,Verified teachers,確かな先生,웹 v6 소개
+landing.f1_sub,음대 교수 · 국제 콩쿠르 입상자까지 학력과 경력을 확인했어요,"We check education and careers, from professors to international competition winners",音大教授・国際コンクール入賞者まで学歴と経歴を確認しています,웹 v6 소개
+landing.f2,꼼꼼한 진단,A careful diagnosis,丁寧な診断,웹 v6 소개
+landing.f2_sub,목표 · 연습 기간 · 지금 막히는 곳을 먼저 알려주고 시작해요,"Start by sharing your goal, practice time and where you're stuck",目標・練習期間・今つまずいている所を先に伝えて始めます,웹 v6 소개
+landing.f3,빠른 피드백,Fast feedback,速いフィードバック,웹 v6 소개
+landing.f3_sub,다음 레슨 날짜를 기다리지 않아도 돼요. 막힐 때 바로 물어보세요,No waiting for the next lesson. Ask the moment you're stuck,次のレッスン日を待たなくていい。つまずいたらすぐ質問,웹 v6 소개
+landing.f4,한 번에 하나씩,One thing at a time,一度にひとつずつ,웹 v6 소개
+landing.f4_sub,코멘트를 자주 받으니 한 번에 한 가지만 집중해서 고쳐요,Frequent comments let you focus on fixing one thing at a time,コメントを頻繁にもらうので、一度にひとつに集中して直せます,웹 v6 소개
+landing.f5,필요한 만큼만,Only what you need,必要な分だけ,웹 v6 소개
+landing.f5_sub,악보 코멘트 한 장부터 정기 레슨까지 필요한 만큼만 받아요,"From a single score comment to regular lessons, take only what you need",楽譜コメント1枚から定期レッスンまで、必要な分だけ,웹 v6 소개
+landing.f6,근거 있는 방법,Progress you can see,根拠のある方法,웹 v6 소개
+landing.f6_sub,녹음 · 악보 · 코멘트가 쌓여서 내가 얼마나 늘었는지 보여요,"Recordings, scores and comments add up to show how far you've come",録音・楽譜・コメントがたまって、どれだけ上達したかが見えます,웹 v6 소개
+landing.ey_teacher,선생님,Teachers,先生,웹 v6 소개
+landing.tch_title,먼저 {em}을 고르세요,"First, choose {em}",まず{em}を選びましょう,웹 v6 소개
+landing.tch_em,선생님,your teacher,先生,웹 v6 소개
+landing.tch_sub,"선생님마다 평점 · 후기 · 학력 · 수상이 공개돼 있고, 원하는 레슨 상품을 고를 수 있어요.","Every teacher shows ratings, reviews, education and awards, and you pick the lesson you want.",先生ごとに評価・レビュー・学歴・受賞が公開されていて、好きなレッスン商品を選べます。,웹 v6 소개
+landing.lb_prof,음대 교수,Professor,音大教授,웹 v6 소개
+landing.lb_new,신규,New,新規,웹 v6 소개
+landing.lb_teacher,레슨링크 선생님,LessonLink teacher,LessonLinkの先生,웹 v6 소개
+landing.see_all,선생님 전체 보기,See all teachers,すべての先生を見る,웹 v6 소개
+landing.sheet_alt,선생님의 주황색 펜 필기가 적힌 악보,A score with a teacher's orange pen notes,先生のオレンジのペンの書き込みがある楽譜,웹 v6 소개
+landing.sheet1,"왼손 페달, 반 박자 늦게!","Left-hand pedal, half a beat later!",左手のペダル、半拍遅く!,웹 v6 소개
+landing.sheet2,마디 208~216 · 템포 70%로 천천히,Bars 208–216 · slowly at 70% tempo,小節208〜216・テンポ70%でゆっくり,웹 v6 소개
+landing.sheet3,일주일 뒤 다시 녹음!,Record again in a week!,1週間後にもう一度録音!,웹 v6 소개
+landing.step1,*악보를 보내세요,*Send your score,*楽譜を送りましょう,웹 v6 소개
+landing.step1_sub,"선생님께 신청서를 보내며 시작해요. 악보와 연주 녹음, 목표와 고민을 함께 보내면 어디를 고쳐야 할지, 어떻게 연습해야 할지 마디별로 정리한 코멘트가 돌아와요.","Start by sending a request. Include your score, a recording, your goal and your worries, and you get comments, bar by bar, on what to fix and how to practice.",先生に申込書を送って始めます。楽譜と演奏録音、目標と悩みを一緒に送ると、どこを直しどう練習するかを小節ごとにまとめたコメントが返ってきます。,웹 v6 소개
+landing.step2,*맞춤 *코멘트를 받으세요,Get *comments *for you,*あなた専用の*コメントを受け取りましょう,웹 v6 소개
+landing.step2_sub,"어떻게 하면 나아지는지 정리된 코멘트를 받고, 연습하는 동안에도 선생님이 계속 도와줘요.","Get clear comments on how to improve, and keep getting help while you practice.",上達の方法をまとめたコメントを受け取り、練習中も先生がサポートします。,웹 v6 소개
+landing.b1,신청서 잘 받았어요. 목표랑 연습 기간을 먼저 알려주세요.,Got your request. Tell me your goal and how long you've practiced.,申込書を受け取りました。まず目標と練習期間を教えてください。,웹 v6 소개
+landing.b2,녹음도 같이 올려주시면 더 정확하게 봐드릴게요.,Upload a recording too and I can be more precise.,録音も一緒にアップしてくれれば、もっと正確に見られます。,웹 v6 소개
+landing.b3,쇼팽 발라드 1번 악보랑 녹음 올렸어요.,I uploaded my Chopin Ballade No. 1 score and recording.,ショパンのバラード1番の楽譜と録音をアップしました。,웹 v6 소개
+landing.b4,코다에서 페달이 계속 뭉개지는데 어디서부터 고쳐야 할지 모르겠어요.,The pedal keeps blurring in the coda and I don't know where to start.,コーダでペダルがずっと濁るのですが、どこから直せばいいか分かりません。,웹 v6 소개
+landing.b5,마디 208~216은 템포를 70%로 낮춰서 이렇게 연습해보세요.,"For bars 208–216, drop the tempo to 70% and practice like this.",小節208〜216はテンポを70%に落として、こう練習してみてください。,웹 v6 소개
+landing.b6,일주일 뒤에 다시 녹음 보내주세요. 그때 다음 단계로 넘어가요.,Send a new recording in a week. Then we'll move to the next step.,1週間後にまた録音を送ってください。そこで次の段階に進みます。,웹 v6 소개
+landing.ey_cmp,비교,Compare,比較,웹 v6 소개
+landing.cmp_title,왜 {em}일까요?,Why {em}?,なぜ{em}なのか?,웹 v6 소개
+landing.cmp_em,레슨링크,LessonLink,LessonLink,웹 v6 소개
+landing.cmp_sub,"레슨링크는 요즘 방식으로 음악을 배우는 방법이에요. 학원 레슨, 유튜브 강의와 비교해보세요.",LessonLink is a modern way to learn music. Compare it with academy lessons and YouTube videos.,LessonLinkは今どきの音楽の学び方です。教室レッスン、YouTube講座と比べてみてください。,웹 v6 소개
+landing.cmp_h1,학원 · 개인 레슨,Academy · private lessons,教室・個人レッスン,웹 v6 소개
+landing.cmp_h2,유튜브 강의,YouTube videos,YouTube講座,웹 v6 소개
+landing.cmp_h3,레슨링크,LessonLink,LessonLink,웹 v6 소개
+landing.cmp_a1,나에게 맞춘 레슨,Lessons fit to you,自分に合わせたレッスン,웹 v6 소개
+landing.cmp_a2,가까운 선생님만,Only nearby teachers,近くの先生だけ,웹 v6 소개
+landing.cmp_a3,좋은 선생님 찾기 어려움,Hard to find a good teacher,いい先生を探しにくい,웹 v6 소개
+landing.cmp_a4,모든 단계,Every level,すべてのレベル,웹 v6 소개
+landing.cmp_a5,레슨 사이엔 물어보기 어려움,Hard to ask between lessons,レッスンの合間は質問しにくい,웹 v6 소개
+landing.cmp_a6,다음 레슨까지 1주일,A week until the next lesson,次のレッスンまで1週間,웹 v6 소개
+landing.cmp_a7,자주 받으면 비쌈,Costly if frequent,頻繁だと高い,웹 v6 소개
+landing.cmp_b1,나에게 맞춘 게 아님,Not fit to you,自分向けではない,웹 v6 소개
+landing.cmp_b2,전국 어디 선생님이든,Teachers from anywhere,全国どこの先生でも,웹 v6 소개
+landing.cmp_b3,좋은 선생님 찾기 어려움,Hard to find a good teacher,いい先生を探しにくい,웹 v6 소개
+landing.cmp_b4,초보 위주,Mostly for beginners,初心者向けが中心,웹 v6 소개
+landing.cmp_b5,내 연주 피드백 없음,No feedback on your playing,自分の演奏へのフィードバックなし,웹 v6 소개
+landing.cmp_b6,새 영상 나올 때까지 기다림,Wait for new videos,新しい動画が出るまで待つ,웹 v6 소개
+landing.cmp_b7,효율 낮음,Low efficiency,効率が低い,웹 v6 소개
+landing.cmp_c1,나에게 맞춘 레슨,Lessons fit to you,自分に合わせたレッスン,웹 v6 소개
+landing.cmp_c2,전국 어디 선생님이든,Teachers from anywhere,全国どこの先生でも,웹 v6 소개
+landing.cmp_c4,입시 · 콩쿠르 · 취미 모두,"Entrance exams, competitions and hobby",受験・コンクール・趣味すべて,웹 v6 소개
+landing.cmp_c5,코멘트 · 메시지로 언제든,Anytime by comment or message,コメント・メッセージでいつでも,웹 v6 소개
+landing.cmp_c6,원할 때 바로 신청,Request whenever you want,好きな時にすぐ申し込み,웹 v6 소개
+landing.cmp_n,선생님 {n}명 · 후기 · 학력 공개,{n} teachers · reviews and education shown,先生{n}名・レビュー・学歴公開,웹 v6 소개
+landing.cmp_p,코멘트 {p}원부터,Comments from ₩{p},コメント{p}ウォンから,웹 v6 소개
+landing.cmp_p0,필요한 만큼만 신청,Request only what you need,必要な分だけ申し込み,웹 v6 소개
+landing.ey_faq,질문,FAQ,質問,웹 v6 소개
+landing.faq_title,자주 묻는 질문,Frequently asked questions,よくある質問,웹 v6 소개
+landing.q1,악보 코멘트가 뭔가요?,What is a score comment?,楽譜コメントとは?,웹 v6 소개
+landing.a1,악보와 연주 녹음을 올리면 선생님이 마디별로 고칠 곳과 연습 방법을 적어 보내주는 레슨이에요.,"You upload your score and a recording, and your teacher writes what to fix and how to practice, bar by bar.",楽譜と演奏録音をアップすると、先生が小節ごとに直す所と練習方法を書いて送ってくれるレッスンです。,웹 v6 소개
+landing.q2,온라인 레슨은 어떻게 받나요?,How do online lessons work?,オンラインレッスンはどう受けますか?,웹 v6 소개
+landing.a2,예약한 시간에 화상으로 레슨을 받아요. 레슨 전에 악보를 미리 보내두면 더 알차게 진행돼요.,You meet by video at the booked time. Send your score beforehand to make the most of it.,予約した時間にビデオでレッスンを受けます。事前に楽譜を送っておくとより充実します。,웹 v6 소개
+landing.q3,가입은 어떻게 하나요?,How do I sign up?,登録はどうしますか?,웹 v6 소개
+landing.a3,"카카오 · 네이버 · Google 계정으로 가입하고, 배우는 목적과 악기를 고르면 바로 맞는 선생님이 보여요.","Sign up with Kakao, Naver or Google, choose your goal and instrument, and matching teachers appear right away.",カカオ・NAVER・Googleアカウントで登録し、学ぶ目的と楽器を選ぶとすぐに合う先生が表示されます。,웹 v6 소개
+landing.q4,가격은 얼마인가요?,How much does it cost?,料金はいくらですか?,웹 v6 소개
+landing.a4,"선생님마다 달라요. 악보 코멘트는 {p}원부터 시작하고, 프로필에서 모든 상품 가격을 볼 수 있어요.","It depends on the teacher. Score comments start at ₩{p}, and every price is on the teacher's profile.",先生によって異なります。楽譜コメントは{p}ウォンからで、プロフィールで全商品の価格を見られます。,웹 v6 소개
+landing.q5,선생님은 어떻게 고르나요?,How do I choose a teacher?,先生はどう選びますか?,웹 v6 소개
+landing.a5,"평점 · 후기 · 학력 · 수상 · 출강 학교를 비교하고, 필터로 레슨 방식과 가격대를 좁혀보세요.","Compare ratings, reviews, education, awards and schools, and narrow down by lesson type and price with filters.",評価・レビュー・学歴・受賞・出講先を比べ、フィルターでレッスン方式と価格帯を絞りましょう。,웹 v6 소개
+landing.q6,코멘트는 언제 받나요?,When do I get my comments?,コメントはいつ届きますか?,웹 v6 소개
+landing.a6,선생님이 신청을 받은 뒤 정해진 기한 안에 보내드려요. 부족하면 보완 요청을 한 번 할 수 있어요.,"Your teacher sends them within the set deadline after accepting. If something's missing, you can ask for one follow-up.",先生が申し込みを受けた後、決められた期限内に届きます。足りなければ補足リクエストを1回できます。,웹 v6 소개
+landing.q7,대면 레슨도 되나요?,Are in-person lessons available?,対面レッスンもできますか?,웹 v6 소개
+landing.a7,네. 대면 레슨을 여는 선생님은 프로필에 지역과 장소가 적혀 있어요.,Yes. Teachers who offer them list their area and place on their profile.,はい。対面レッスンをする先生はプロフィールに地域と場所が書いてあります。,웹 v6 소개
+landing.q8,취소나 환불은 어떻게 되나요?,How do cancellations and refunds work?,キャンセルや返金はどうなりますか?,웹 v6 소개
+landing.a8,"언제까지 무료로 취소할 수 있는지, 얼마나 돌려받는지는 상품마다 달라요. 자세한 기준은 환불 정책에서 볼 수 있어요.",When you can cancel for free and how much you get back depends on the service. See the refund policy for details.,いつまで無料でキャンセルできるか、いくら返金されるかは商品によって異なります。詳しくは返金ポリシーをご覧ください。,웹 v6 소개
+landing.end1,준비됐나요?,Ready?,準備はいいですか?,웹 v6 소개
+landing.end2,시작해볼까요.,Let's get started.,始めましょう。,웹 v6 소개
+landing.end_sub,"이제 막 시작했든, 입시와 콩쿠르를 준비하든 혼자가 아니에요. 목표까지 함께 갈 선생님을 만나보세요.","Whether you're just starting or preparing for exams and competitions, you're not alone. Meet a teacher who'll get you to your goal.",始めたばかりでも、受験やコンクールの準備中でも、ひとりではありません。目標まで一緒に進む先生に会いましょう。,웹 v6 소개
+landing.end_pop,실용음악 · 국악 보기,See popular music · gugak,実用音楽・国楽を見る,웹 v6 소개

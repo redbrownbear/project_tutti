@@ -15,13 +15,18 @@ if (!window.APP_CONFIG?.firebase?.apiKey) {
   console.info("Firebase 웹 설정이 비어 있어 로그인 없이 시작합니다 (js/config.js).");
 }
 
-// 앱 v14 하단 탭: 홈 · 내 수업 · 악보마켓 · 채팅 · 마이 (일정 탭은 빠짐 — 대회 일정 수집 중단)
-const STUDENT_MENU = [
-  ["/", t("nav.find_teacher"), ["/", "/teachers", "/request"]],
-  ["/orders", t("nav.my_lessons"), ["/orders", "/submissions", "/lessons"]],
+// 웹 v6 머리줄(시안 .fnav): 로그인 전 홈 · 선생님 찾기 · 악보마켓, 로그인 뒤 선생님 찾기 · 악보마켓 · 내 수업 · 채팅(마이는 오른쪽 동그라미)
+// 로그인 뒤에는 "/"가 곧 선생님 찾기다. 소개(랜딩)는 /about
+const GUEST_MENU = [
+  ["/", t("nav.home"), ["/", "/about"]],
+  ["/find", t("nav.find_teacher"), ["/find", "/teachers", "/request"]],
   ["/market", t("nav.market"), ["/market", "/notes"]],
+];
+const STUDENT_MENU = [
+  ["/", t("nav.find_teacher"), ["/", "/find", "/teachers", "/request"]],
+  ["/market", t("nav.market"), ["/market", "/notes"]],
+  ["/orders", t("nav.my_lessons"), ["/orders", "/submissions", "/lessons"]],
   ["/chat", t("nav.chat"), ["/chat"]],
-  ["/my", t("nav.my"), ["/my", "/help", "/join"]],
 ];
 // 정산은 메뉴에서 빠지고 선생님 홈의 "정산" 카드로 들어간다(앱 v14)
 const TEACHER_MENU = [
@@ -59,22 +64,23 @@ setTimeout(() => {
 }, 3000);
 function drawHeader() {
   const teacherMode = current.startsWith("/pro") || (teacherCtx && isTeacher() && (SHARED.test(current) || current === "/lessons"));
-  const menu = teacherMode ? TEACHER_MENU : STUDENT_MENU;
+  const menu = teacherMode ? TEACHER_MENU : session.user ? STUDENT_MENU : GUEST_MENU;
   const cur = lessonPath && lessonPath === current ? "/lessons" : current;
   const on = (prefixes) => prefixes.some((p) => (p === "/" ? cur === "/" : p.startsWith("=") ? cur === p.slice(1) : cur === p || cur.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
   const right = [langPicker()];
-  if (teacherMode) right.push(html`<a class="mswitch" href="/">${t("header.to_student")}</a>`);
-  else if (isTeacher()) right.push(html`<a class="mswitch" href="/pro">${t("header.teacher_mode")}</a>`);
-  else if (session.expert) right.push(html`<a class="tjoin" href="/join">${t("header.review_status")}</a>`);
-  else right.push(html`<a class="tjoin" href="/join">${t("header.become_teacher")}</a>`);
+  if (teacherMode) right.push(html`<a class="ftx" href="/">${t("header.to_student")}</a>`);
+  else if (isTeacher()) right.push(html`<a class="ftx" href="/pro">${t("header.teacher_mode")}</a>`);
+  else if (session.expert) right.push(html`<a class="ftx" href="/join">${t("header.review_status")}</a>`);
+  else right.push(html`<a class="ftx" href="/join">${t("header.become_teacher")}</a>`);
+  const meHref = teacherMode ? "/pro/profile" : "/my";
   right.push(session.user
-    ? html`<a class="hme" href="${teacherMode ? "/pro/profile" : "/my"}"><i>${(name || "나")[0]}</i><span>${name ? t("header.user_name", { name }) : t("header.my_info")}</span></a>`
-    : html`<a class="hlogin" href="/login">${t("header.login")}</a>`);
-  document.getElementById("hd").innerHTML = String(html`<div class="hd-in">
-    <a class="logo" href="${teacherMode ? "/pro" : "/"}">Lesson Link${teacherMode ? html`<small>${t("common.teacher")}</small>` : ""}</a>
-    <nav class="mn" aria-label="${t("header.main_menu")}">${menu.map((m) => html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`)}</nav>
-    <div class="hr${session.ready || headerTimedOut ? "" : " wait"}">${right}</div></div>`);
+    ? html`<a class="fme${on([meHref, "/help", "/join"]) ? " on" : ""}" href="${meHref}" title="${name ? t("header.user_name", { name }) : t("header.my_info")}" aria-label="${t("header.my_info")}"><i>${(name || "나")[0]}</i></a>`
+    : html`<a class="fbt ln" href="/login">${t("header.login")}</a>`);
+  document.getElementById("hd").innerHTML = String(html`<nav class="fnav" aria-label="${t("header.main_menu")}"><div class="fin">
+    <a class="flogo" href="${teacherMode ? "/pro" : "/"}"><img src="/img/logo.png" alt="LessonLink" width="155" height="26">${teacherMode ? html`<small>${t("common.teacher")}</small>` : ""}</a>
+    <div class="mn">${menu.map((m) => html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`)}</div>
+    <div class="rt${session.ready || headerTimedOut ? "" : " wait"}">${right}</div></div></nav>`);
 }
 
 const router = createRouter(routes, document.getElementById("app"), {
