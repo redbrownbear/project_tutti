@@ -27,7 +27,6 @@ export type ReviewItem = {
     offlineRegion: { sido: string; sigungu: string | null } | null;
     curriculum: unknown;
     hobbyCard: unknown;
-    hobbyPriceKrw: number | null;
     schools: { name: string; relation: string; status: string | null; detail: string | null }[];
   };
 };
@@ -54,7 +53,6 @@ type ReviewRow = {
   offline_sigungu: string | null;
   curriculum: unknown;
   hobby_card: unknown;
-  hobby_price_krw: number | null;
   schools: ReviewItem['profileFields']['schools'];
 };
 
@@ -83,7 +81,7 @@ export async function listExpertsForReview(
             coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name) order by c.slug)
                         from expert_categories ec join categories c on c.id = ec.category_id
                        where ec.expert_id = p.user_id), '[]') as categories,
-            p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card, p.hobby_price_krw,
+            p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card,
             coalesce((select json_agg(json_build_object('name', s.name, 'relation', es.relation, 'status', es.status, 'detail', es.detail) order by es.relation, s.name)
                         from expert_schools es join schools s on s.id = es.school_id
                        where es.expert_id = p.user_id), '[]') as schools
@@ -115,7 +113,6 @@ export async function listExpertsForReview(
         offlineRegion: r.offline_sido ? { sido: r.offline_sido, sigungu: r.offline_sigungu } : null,
         curriculum: r.curriculum,
         hobbyCard: r.hobby_card,
-        hobbyPriceKrw: r.hobby_price_krw,
         schools: r.schools,
       },
     }),

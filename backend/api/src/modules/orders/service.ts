@@ -9,7 +9,6 @@ import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
 import { publicNameSql } from '../experts/publicName.js';
 import { assertAccepting } from '../experts/intake.js';
-import { hobbyPriceFor, hobbyPricePolicy } from '../experts/profileFields.js';
 import { readLessonBooking } from './lessons.js';
 import { assertBookable } from '../lessons/schedule.js';
 import type { LessonBooking } from './lessons.js';
@@ -31,7 +30,7 @@ export type ServiceSnapshot = {
   priceKrw: number;
   category: { id: string; slug: string; name: string };
   expertDisplayName: string | null;
-  /** 취미 코멘트로 신청한 주문: priceKrw는 취미 가격, basePriceKrw는 그때의 기본 코멘트 가격 */
+  /** 예전 취미 코멘트 주문(2026-12-16에 없앰): priceKrw는 취미 가격, basePriceKrw는 그때의 기본 코멘트 가격 */
   audience?: 'hobby';
   basePriceKrw?: number;
   /** 같은 곡 다시 신청 할인(정가는 priceKrw, 결제 금액은 주문 amountKrw) */
@@ -213,12 +212,9 @@ export async function insertOrder(
       category_name: string;
       display_name: string | null;
       lesson_options: LessonOptions | null;
-      lesson_goals: string[];
-      hobby_price_krw: number | null;
       per_minute_krw: number | null;
     }>(
       `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options, s.per_minute_krw,
-              p.lesson_goals, p.hobby_price_krw,
               c.id as category_id, c.slug as category_slug, c.name as category_name,
               ${publicNameSql()} as display_name
          from expert_services s
@@ -238,16 +234,12 @@ export async function insertOrder(
   if (svc.kind === 'crit') await assertAccepting(tx, svc.expert_id);
   if (repeatOfOrderId && svc.kind !== 'crit') throw new ApiError(400, 'validation', '같은 곡 다시 신청은 코멘트 상품만 돼요.');
 
-  // 레슨은 고른 방식(대면 · 온라인)의 가격, 취미 코멘트는 취미 가격, 그 밖에는 서비스 가격
-  let priceKrw = Number(svc.price_krw);
+  // 레슨은 고른 방식(대면 · 온라인)의 가격, 그 밖에는 서비스 가격.
+  // 취미 코멘트 별도 가격은 없앴다(2026-12-16 사용자: 상품마다 가격이 다른데 취미 가격은 모두 2만 원으로 같게 나왔다)
   if (audience === 'hobby') {
-    if (svc.kind !== 'crit' || !svc.lesson_goals.includes('hobby')) {
-      throw new ApiError(400, 'order.hobby_unavailable', '이 상품은 취미 코멘트로 신청할 수 없어요.');
-    }
-    const hobby = hobbyPriceFor(priceKrw, svc.hobby_price_krw, await hobbyPricePolicy(tx));
-    if (hobby === null) throw new ApiError(409, 'order.hobby_unavailable', '취미 코멘트 가격이 아직 정해지지 않았어요.');
-    priceKrw = hobby;
+    throw new ApiError(400, 'order.hobby_unavailable', '취미 코멘트는 따로 없어요. 상품 금액으로 신청해 주세요.');
   }
+  let priceKrw = Number(svc.price_krw);
   let booking: { mode: 'offline' | 'online'; location: string | null; durationMin: number; lateAck: boolean } | null = null;
   if (lesson) {
     const opt = svc.lesson_options!;
@@ -279,7 +271,6 @@ export async function insertOrder(
     priceKrw,
     category: { id: svc.category_id, slug: svc.category_slug, name: svc.category_name },
     expertDisplayName: svc.display_name,
-    ...(audience === 'hobby' ? { audience, basePriceKrw: Number(svc.price_krw) } : {}),
     ...(svc.kind === 'crit' && svc.per_minute_krw ? { perMinuteKrw: svc.per_minute_krw } : {}),
   };
   // 코멘트를 영상 없이 바로 결제(2026-12-15 사용자: 결제 테스트 동안). 정책을 켜면(true · 없음) 예전처럼 영상 먼저

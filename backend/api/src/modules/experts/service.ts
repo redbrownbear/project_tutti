@@ -3,7 +3,6 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
 import { attachReferrer } from '../referrals/service.js';
-import { hobbyPricePolicy } from './profileFields.js';
 import { maskName } from './publicName.js';
 import type { Career, Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
 
@@ -26,8 +25,6 @@ export type OwnExpertProfile = {
   offlineRegion: OfflineRegion | null;
   curriculum: Curriculum | null;
   hobbyCard: HobbyCard | null;
-  /** 선생님이 고른 취미 코멘트 가격(없으면 정책으로 계산) */
-  hobbyPriceKrw: number | null;
   // 앱 v14 가입 · 프로필 v13
   englishName: string | null;
   lessonLevels: Partial<Record<LessonGoal, string[]>> | null;
@@ -47,7 +44,7 @@ export type OwnExpertProfile = {
 };
 
 /** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다 */
-export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'hobbyPriceKrw' | 'birthYear' | 'careerLineStatus' | 'careerLineNote'>;
+export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'birthYear' | 'careerLineStatus' | 'careerLineNote'>;
 
 export type CareerLineStatus = 'none' | 'pending' | 'verified' | 'fix_requested';
 
@@ -100,7 +97,6 @@ export type ProfileRow = {
   offline_sigungu: string | null;
   curriculum: Curriculum | null;
   hobby_card: HobbyCard | null;
-  hobby_price_krw: number | null;
   english_name: string | null;
   lesson_levels: Partial<Record<LessonGoal, string[]>> | null;
   lesson_modes: ('comment' | 'online' | 'offline')[] | null;
@@ -117,7 +113,7 @@ export type ProfileRow = {
 
 export const PROFILE_COLS = `
          p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
-         p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card, p.hobby_price_krw,
+         p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card,
          p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.career_line_status, p.career_line_note, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status,
          coalesce((
            select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
@@ -148,7 +144,6 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
     offlineRegion: r.offline_sido ? { sido: r.offline_sido, sigungu: r.offline_sigungu } : null,
     curriculum: r.curriculum,
     hobbyCard: r.hobby_card,
-    hobbyPriceKrw: r.hobby_price_krw,
     englishName: r.english_name,
     lessonLevels: r.lesson_levels,
     lessonModes: r.lesson_modes ?? [],
@@ -166,7 +161,7 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
 
 export function toPublic(r: ProfileRow): PublicExpert {
   // 태어난 해는 공개하지 않는다(나이대만 경력 정보에서)
-  const { status: _s, reviewNote: _n, hobbyPriceKrw: _h, birthYear: _b, careerLineStatus: cls, careerLineNote: _cn, ...rest } = toOwn(r);
+  const { status: _s, reviewNote: _n, birthYear: _b, careerLineStatus: cls, careerLineNote: _cn, ...rest } = toOwn(r);
   // 대표 경력 한 줄은 운영팀이 확인한 것만 공개(admin v7)
   if (cls !== 'verified') rest.careerLine = null;
   if (rest.anonymous) {
@@ -229,20 +224,12 @@ async function applyInput(tx: SqlExecutor, userId: string, input: ProfileInput) 
     );
   }
   if (input.categoryIds !== undefined) await replaceCategories(tx, userId, input.categoryIds);
-  if (input.hobbyPriceKrw) {
-    // 선생님은 정책의 선택지 안에서만 고른다(정책이 없으면 고를 수 없음)
-    const policy = await hobbyPricePolicy(tx);
-    if (!policy?.optionsKrw.includes(input.hobbyPriceKrw)) {
-      throw new ApiError(400, 'validation', '취미 코멘트 가격은 정해진 선택지 중에서 골라 주세요.');
-    }
-  }
   const cols: [string, unknown][] = [];
   const json = (v: unknown) => (v === null ? null : JSON.stringify(v));
   if (input.lessonGoals !== undefined) cols.push(['lesson_goals', [...new Set(input.lessonGoals)]]);
   if (input.teachAges !== undefined) cols.push(['teach_ages', [...new Set(input.teachAges)]]);
   if (input.curriculum !== undefined) cols.push(['curriculum', json(input.curriculum)]);
   if (input.hobbyCard !== undefined) cols.push(['hobby_card', json(input.hobbyCard)]);
-  if (input.hobbyPriceKrw !== undefined) cols.push(['hobby_price_krw', input.hobbyPriceKrw]);
   if (input.englishName !== undefined) cols.push(['english_name', input.englishName || null]);
   if (input.lessonLevels !== undefined) cols.push(['lesson_levels', json(input.lessonLevels)]);
   if (input.lessonModes !== undefined) cols.push(['lesson_modes', [...new Set(input.lessonModes)]]);

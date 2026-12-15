@@ -1,7 +1,5 @@
-// 선생님 프로필 항목(웹 v4 #3 #6 #9 #10 #11): 수업 목표 · 커리큘럼 · 수업하는 나이 · 취미 카드 · 취미 코멘트 가격 · 대면 지역.
+// 선생님 프로필 항목(웹 v4 #3 #6 #9 #10 #11): 수업 목표 · 커리큘럼 · 수업하는 나이 · 취미 카드 · 대면 지역.
 import { z } from 'zod';
-import type { SqlExecutor } from '../../lib/db/migrate.js';
-import { getSetting } from '../../lib/settings.js';
 
 /** 레슨 대상: 전공 · 취미 초보(hobby) · 취미 심화(hadv, 앱 v14) */
 export const LESSON_GOALS = ['major', 'hobby', 'hadv'] as const;
@@ -91,24 +89,7 @@ export const profileFieldsBody = {
   // 고를 때는 1개 이상("한 가지는 골라 주세요")
   teachAges: z.array(z.enum(TEACH_AGES)).min(1, '수업하는 나이를 한 가지는 골라 주세요.').max(6).optional(),
   hobbyCard: hobbyCardSchema.nullable().optional(),
+  // 취미 코멘트 별도 가격은 없앴다(2026-12-16). 예전 앱이 보내도 받기만 하고 저장하지 않는다
   hobbyPriceKrw: z.number().int().positive().max(10_000_000).nullable().optional(),
   offlineRegion: regionSchema.nullable().optional(),
 };
-
-/**
- * 취미 코멘트 가격 정책(app_settings.hobby_comment_price). 시드 값은 시안(앱 v12) 기준:
- * 선생님이 정하지 않으면 기본 코멘트 가격 × ratio를 roundKrw 단위로 반올림, 최저 minKrw. 선생님은 optionsKrw 중에서 고른다.
- */
-export type HobbyPricePolicy = { ratio: number; minKrw: number; roundKrw: number; optionsKrw: number[] };
-
-export async function hobbyPricePolicy(db: SqlExecutor): Promise<HobbyPricePolicy | null> {
-  return getSetting<HobbyPricePolicy>(db, 'hobby_comment_price');
-}
-
-/** 기본 코멘트 가격 base에 대한 취미 코멘트 가격. 정책이 없고 선생님 값도 없으면 null(취미 가격 없음). */
-export function hobbyPriceFor(base: number, chosen: number | null, policy: HobbyPricePolicy | null): number | null {
-  if (chosen) return chosen;
-  if (!policy) return null;
-  const unit = policy.roundKrw > 0 ? policy.roundKrw : 1;
-  return Math.max(policy.minKrw, Math.round((base * policy.ratio) / unit) * unit);
-}

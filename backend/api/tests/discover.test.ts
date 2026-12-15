@@ -70,9 +70,10 @@ describe('선생님 프로필 항목', () => {
       offlineRegion: { sido: '서울특별시', sigungu: '서초구' },
     });
     const own = await json(await call('GET', '/experts/profile', 'pf-1'));
-    expect(own.hobbyPricePolicy.optionsKrw).toEqual([20000, 30000, 40000, 50000]);
+    expect(own).not.toHaveProperty('hobbyPricePolicy');
     const { profile } = own;
-    expect(profile).toMatchObject({ lessonGoals: ['major', 'hobby'], teachAges: ['teen', 'adult'], offlineRegion: { sido: '서울특별시', sigungu: '서초구' }, hobbyPriceKrw: null });
+    expect(profile).toMatchObject({ lessonGoals: ['major', 'hobby'], teachAges: ['teen', 'adult'], offlineRegion: { sido: '서울특별시', sigungu: '서초구' } });
+    expect(profile).not.toHaveProperty('hobbyPriceKrw');
     const { expert } = await json(await call('GET', `/experts/${id}`));
     expect(expert.curriculum.steps).toHaveLength(1);
     expect(expert.hobbyCard.songs).toBe('쇼팽 녹턴');
@@ -84,7 +85,7 @@ describe('선생님 프로필 항목', () => {
     expect(after.offlineRegion).toBeNull();
   });
 
-  it('400 for empty ages, same hobby items, long message, off-list hobby price', async () => {
+  it('400 for empty ages, same hobby items, long message; old hobby price is ignored', async () => {
     await approvedExpert('pf-2', ['music-piano']);
     for (const body of [
       { teachAges: [] },
@@ -93,14 +94,13 @@ describe('선생님 프로필 항목', () => {
       { hobbyCard: { show: ['songs', 'songs'] } },
       { hobbyCard: { message: 'ㄱ'.repeat(41), show: ['songs', 'time'] } },
       { curriculum: { title: 'x', steps: Array.from({ length: 9 }, () => ({ period: '1주', content: 'a' })) } },
-      { hobbyPriceKrw: 25000 },
       { offlineRegion: { sigungu: '서초구' } },
     ]) {
       expect((await call('PATCH', '/experts/profile', 'pf-2', body)).status, JSON.stringify(body)).toBe(400);
     }
-    await db.query(`insert into app_settings (key, value) values ('hobby_comment_price', '{"ratio":0.4,"minKrw":20000,"roundKrw":10000,"optionsKrw":[20000,30000,40000,50000]}') on conflict (key) do nothing`);
-    expect((await call('PATCH', '/experts/profile', 'pf-2', { hobbyPriceKrw: 25000 })).status).toBe(400);
+    // 취미 코멘트 별도 가격은 없앴다(2026-12-16): 예전 앱이 보내도 막지 않고 저장도 하지 않는다
     expect((await call('PATCH', '/experts/profile', 'pf-2', { hobbyPriceKrw: 30000 })).status).toBe(200);
+    expect((await db.query(`select hobby_price_krw from expert_profiles p join users u on u.id = p.user_id where u.firebase_uid = 'pf-2'`)).rows[0]).toEqual({ hobby_price_krw: null });
   });
 
   it('school status only on alumni schools', async () => {
@@ -200,13 +200,12 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
     expect((await call('GET', `/experts?piece=${'가'.repeat(31)}`)).status).toBe(400);
   });
 
-  it('detail carries stats, hobby price from policy and guide policies', async () => {
+  it('detail carries stats, hobby review words (no separate hobby price) and guide policies', async () => {
     await db.query(`insert into app_settings (key, value) values ('hobby_comment_price', '{"ratio":0.4,"minKrw":20000,"roundKrw":10000,"optionsKrw":[20000,30000,40000,50000]}') on conflict (key) do nothing`);
     await db.query(`insert into reviews (order_id, buyer_id, expert_id, stars, tags) select o.id, o.buyer_id, o.expert_id, 4, '{곡 해석,친절해요}' from orders o where o.expert_id = $1`, [hobby]);
     const { expert } = await json(await call('GET', `/experts/${hobby}`));
-    // 30,000 × 0.4 = 12,000 → 최저 20,000
-    expect(expert.hobby).toMatchObject({ fromPriceKrw: 20000, reviewWords: ['곡 해석', '친절해요'] });
-    expect(Object.values(expert.hobby.priceByService)).toEqual([20000]);
+    // 정책값이 남아 있어도 취미 가격은 내보내지 않는다
+    expect(expert.hobby).toEqual({ reviewWords: ['곡 해석', '친절해요'] });
     expect(expert.policies.order_feedback_deadline_hours).toBe(168);
     expect(expert.stats.reviewCount).toBe(1);
     expect((await json(await call('GET', `/experts/${plain}`))).expert.hobby).toBeNull();
@@ -214,25 +213,17 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
 });
 
 describe('취미 코멘트 주문', () => {
-  it('charges the hobby price computed on the server', async () => {
+  it('has no separate hobby price: audience hobby is refused, plain order charges the service price', async () => {
+    await db.query(`insert into app_settings (key, value) values ('hobby_comment_price', '{"ratio":0.4,"minKrw":20000,"roundKrw":10000,"optionsKrw":[20000,30000,40000,50000]}') on conflict (key) do nothing`);
     await approvedExpert('h-teacher', ['music-cello'], { lessonGoals: ['hobby'] });
-    await approvedExpert('h-major', ['music-cello'], { lessonGoals: ['major'] });
-    const make = async (uid: string, priceKrw: number) =>
-      (await json(await call('POST', '/expert-services', uid, { categoryId: cat['music-cello'], title: '코멘트', mediaType: 'video', priceKrw }))).service.id as string;
-    const s = await make('h-teacher', 80000);
-    const m = await make('h-major', 80000);
+    const s = (await json(await call('POST', '/expert-services', 'h-teacher', { categoryId: cat['music-cello'], title: '코멘트', mediaType: 'video', priceKrw: 80000 }))).service.id as string;
     const res = await call('POST', '/orders', 'h-buyer', { serviceId: s, audience: 'hobby' });
-    expect(res.status).toBe(201);
-    const { order } = await json(res);
-    // 80,000 × 0.4 = 32,000 → 1만 원 반올림 30,000
-    expect(order).toMatchObject({ amountKrw: 30000, service: { audience: 'hobby', basePriceKrw: 80000, priceKrw: 30000 } });
-    expect((await call('POST', '/orders', 'h-buyer', { serviceId: m, audience: 'hobby' })).status).toBe(400);
+    expect(res.status).toBe(400);
+    expect((await json(res)).error.code).toBe('order.hobby_unavailable');
     expect((await call('POST', '/orders', 'h-buyer', { serviceId: s, audience: 'kids' })).status).toBe(400);
-    // 선생님이 고른 가격
-    expect((await call('PATCH', '/experts/profile', 'h-teacher', { hobbyPriceKrw: 50000 })).status).toBe(200);
-    expect((await json(await call('POST', '/orders', 'h-buyer', { serviceId: s, audience: 'hobby' }))).order.amountKrw).toBe(50000);
-    // 일반 신청은 그대로
-    expect((await json(await call('POST', '/orders', 'h-buyer', { serviceId: s }))).order.amountKrw).toBe(80000);
+    const { order } = await json(await call('POST', '/orders', 'h-buyer', { serviceId: s }));
+    expect(order.amountKrw).toBe(80000);
+    expect(order.service).not.toHaveProperty('audience');
   });
 });
 
@@ -290,15 +281,16 @@ describe('관리자: 분야 장르 · 선생님 프로필 항목', () => {
     await call('POST', '/experts/profile/submit', 'd-teacher');
     const { experts } = await json(await call('GET', '/admin/experts?status=pending', 'd-admin'));
     const me = experts.find((e: any) => e.headline === '해금');
-    expect(me.profileFields).toMatchObject({ lessonGoals: ['hobby'], teachAges: ['adult'], schools: [], hobbyPriceKrw: null });
+    expect(me.profileFields).toMatchObject({ lessonGoals: ['hobby'], teachAges: ['adult'], schools: [] });
+    expect(me.profileFields).not.toHaveProperty('hobbyPriceKrw');
   });
 
-  it('policy keys for curation and hobby price are editable', async () => {
+  it('policy keys for curation are editable, hobby price policy is gone', async () => {
     const { settings } = await json(await call('GET', '/admin/settings', 'd-admin'));
     const keys = settings.map((s: any) => s.key);
-    for (const k of ['curation_loved_min_reviews', 'curation_new_expert', 'hobby_comment_price', 'note_price_unit_krw', 'lesson_price_unit_krw']) expect(keys).toContain(k);
+    for (const k of ['curation_loved_min_reviews', 'curation_new_expert', 'note_price_unit_krw', 'lesson_price_unit_krw']) expect(keys).toContain(k);
+    expect(keys).not.toContain('hobby_comment_price');
     expect(settings.find((s: any) => s.key === 'curation_new_expert').value).toEqual({ maxDays: 90, maxComments: 40 });
-    expect((await call('PUT', '/admin/settings/hobby_comment_price', 'd-admin', { value: { ratio: 0.5, minKrw: 20000, roundKrw: 10000, optionsKrw: [] } })).status).toBe(400);
-    expect((await call('PUT', '/admin/settings/hobby_comment_price', 'd-admin', { value: { ratio: 0.5, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000] } })).status).toBe(200);
+    expect((await call('PUT', '/admin/settings/hobby_comment_price', 'd-admin', { value: { ratio: 0.5, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000] } })).status).toBe(404);
   });
 });
