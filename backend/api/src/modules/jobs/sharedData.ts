@@ -21,8 +21,9 @@ const TABLES = [
   { table: 'faqs', key: 'id' },
   { table: 'app_settings', key: 'key' },
   { table: 'fee_policies', key: 'id' },
-  { table: 'schedules', key: 'id' },
+  // 일정이 콩쿠르 출처(source_id)를 가리키므로 출처가 먼저
   { table: 'competition_sources', key: 'url' },
+  { table: 'schedules', key: 'id' },
 ] as const;
 
 export type SharedTable = (typeof TABLES)[number]['table'];
@@ -76,6 +77,8 @@ export async function importSharedData(db: Db, data: SharedData): Promise<Import
     /** DEV 분야 id → LIVE 분야 id */
     const catId = new Map<string, string>();
     const mapCat = (v: unknown) => (typeof v === 'string' ? (catId.get(v) ?? null) : null);
+    /** DEV 콩쿠르 출처 id → LIVE 출처 id(url로 맞춤) */
+    const sourceId = new Map<string, string>();
     for (const { table, key } of TABLES) {
       const given = data.tables[table];
       if (!given) continue;
@@ -88,6 +91,7 @@ export async function importSharedData(db: Db, data: SharedData): Promise<Import
         for (const c of USER_COLS) if (c in row) row[c] = null;
         if (table === 'categories' && row.parent_id) row.parent_id = mapCat(row.parent_id);
         if ((table === 'schedules' || table === 'competition_sources') && row.category_id) row.category_id = mapCat(row.category_id);
+        if (table === 'schedules' && row.source_id) row.source_id = typeof row.source_id === 'string' ? (sourceId.get(row.source_id) ?? null) : null;
         // 받은 행에 있고 LIVE 표에도 있는 열만
         const use = cols.filter((c) => c in row);
         const existing = (
@@ -111,6 +115,10 @@ export async function importSharedData(db: Db, data: SharedData): Promise<Import
         if (table === 'categories' && typeof src.id === 'string') {
           const live = (await tx.query<{ id: string }>('select id from categories where slug = $1', [row.slug])).rows[0]!;
           catId.set(src.id, live.id);
+        }
+        if (table === 'competition_sources' && typeof src.id === 'string') {
+          const live = (await tx.query<{ id: string }>('select id from competition_sources where url = $1', [row.url])).rows[0]!;
+          sourceId.set(src.id, live.id);
         }
       }
       result[table] = counts;

@@ -23,6 +23,11 @@ describe('공용 데이터 옮기기(DEV → LIVE)', () => {
     await q(dev, `insert into app_settings (key, value) values ('test_shared', '{"a":[1,2]}') on conflict (key) do update set value = excluded.value`);
     await q(dev, `insert into schools (name, short_name) values ('테스트음대', '테음')`);
     await q(dev, `insert into schedules (category_id, kind, title, starts_on) values ($1, 'competition', '콩쿠르', '2027-01-02')`, [child!.id]);
+    // 콩쿠르 출처를 가리키는 일정: 출처 id도 환경마다 다르다(LIVE에 같은 url 출처가 먼저 있음)
+    const srcUrl = 'https://example.org/test-competition';
+    await q(live, `insert into competition_sources (name, scope, url) values ('LIVE 출처', 'domestic', $1)`, [srcUrl]);
+    const [devSrc] = await q<{ id: string }>(dev, `insert into competition_sources (name, scope, url) values ('DEV 출처', 'domestic', $1) returning id`, [srcUrl]);
+    await q(dev, `insert into schedules (kind, title, starts_on, source_id) values ('competition', '출처 일정', '2027-02-03', $1)`, [devSrc!.id]);
 
     const exp = await dev.call('GET', '/jobs/shared-data', undefined, undefined, H);
     expect(exp.status).toBe(200);
@@ -31,7 +36,11 @@ describe('공용 데이터 옮기기(DEV → LIVE)', () => {
 
     const res = await live.json(await live.call('POST', '/jobs/shared-data', undefined, data, H));
     expect(res.faqs).toEqual({ inserted: 1, updated: 0 });
-    expect(res.schedules).toEqual({ inserted: 1, updated: 0 });
+    expect(res.schedules).toEqual({ inserted: 2, updated: 0 });
+    const [ls] = await q<{ id: string; name: string }>(live, `select id, name from competition_sources where url = $1`, [srcUrl]);
+    expect(ls!.name).toBe('DEV 출처');
+    const [lsch] = await q<{ source_id: string }>(live, `select source_id from schedules where title = '출처 일정'`);
+    expect(lsch!.source_id).toBe(ls!.id);
 
     const [lp] = await q<{ id: string; name: string }>(live, `select id, name from categories where slug = $1`, [parent!.slug]);
     expect(lp!.name).toBe('이름 바꿈');
