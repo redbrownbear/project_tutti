@@ -4,6 +4,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { cancelCritDrafts, critDraftSql } from '../orders/orderStates.js';
 
 /** 진행 중인 주문(탈퇴 · 파일 삭제를 막는다) — 끝난 상태가 아닌 것 */
 export const OPEN_ORDER = `status not in ('completed', 'cancelled', 'refunded')`;
@@ -158,10 +159,13 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
       [userId],
     )).rows[0]!;
     if (u.is_admin) throw new ApiError(409, 'user.is_admin', '관리자 계정은 탈퇴할 수 없어요.');
-    const open = await tx.query(`select 1 from orders where (buyer_id = $1 or expert_id = $1) and ${OPEN_ORDER} limit 1`, [userId]);
+    const open = await tx.query(`select 1 from orders where (buyer_id = $1 or expert_id = $1) and ${OPEN_ORDER} and not ${critDraftSql()} limit 1`, [userId]);
     if (open.rows.length) {
       throw new ApiError(409, 'user.has_open_orders', '진행 중인 주문이 있어요. 끝나거나 취소한 뒤에 탈퇴할 수 있어요.');
     }
+    // 결제 전 코멘트(주문 아님)는 탈퇴하면서 정리한다
+    await cancelCritDrafts(tx, 'buyer_id', userId, '회원 탈퇴');
+    await cancelCritDrafts(tx, 'expert_id', userId, '회원 탈퇴');
     // 선생님: 아직 받지 못한 정산금이 있으면(지급 예정 · 지급 대상 · 지급 중 · 실패 · 보류) 받은 뒤에
     const unpaid = await tx.query(
       `select 1 from settlements where expert_id = $1 and not is_test and status in ('pending', 'payable', 'processing', 'failed', 'held') limit 1`,

@@ -120,6 +120,20 @@ async function timingUpdate(tx: SqlExecutor, from: OrderStatus, to: OrderStatus)
  * 주문 상태를 바꾸고 기록을 남긴다. 반드시 트랜잭션 안에서 부른다 — 행을 잠그고 지금 상태를 다시 읽어,
  * 두 요청이 동시에 와도 한쪽만 통과한다.
  */
+/**
+ * 결제 전 코멘트(영상 올리기 · 금액 확인 · 결제 단계)는 아직 주문이 아니다(2026-12-15 사용자: 실제로 결제해야 주문).
+ * 행은 영상 · 금액을 붙이려고 남기지만 주문 목록 · 집계 · 진행 중 주문 검사에서는 뺀다. a: 테이블 별칭(예: 'o.')
+ */
+export const critDraftSql = (a = '') =>
+  `(${a}status = 'pending_payment' and coalesce(${a}service_snapshot->>'kind', 'crit') = 'crit')`;
+
+/** 결제 전 코멘트를 정리한다(탈퇴 · 선생님 자격 해제). 결제 전 취소는 알림이 없다. */
+export async function cancelCritDrafts(tx: SqlExecutor, who: 'buyer_id' | 'expert_id', userId: string, reason: string) {
+  const { rows } = await tx.query<{ id: string }>(`select id from orders where ${who} = $1 and ${critDraftSql()}`, [userId]);
+  for (const r of rows) await transitionOrder(tx, r.id, 'cancelled', { actor: 'system', userId: null, reason });
+  return rows.length;
+}
+
 export async function transitionOrder(
   tx: SqlExecutor,
   orderId: string,

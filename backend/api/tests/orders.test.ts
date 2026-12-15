@@ -143,8 +143,13 @@ describe('reading orders', () => {
   });
 
   it('lists my orders by role with paging', async () => {
-    const ids = [];
-    for (let i = 0; i < 3; i++) ids.push((await newOrder('buyer-list')).id);
+    // 결제한 주문만 주문이다(결제 전 코멘트는 목록에 없음, 2026-12-15) — 여기서는 결제된 주문 3건으로 본다
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const o = await newOrder('buyer-list');
+      await db.query(`update orders set status = 'paid', paid_at = now() where id = $1`, [o.id]);
+      ids.push(o.id);
+    }
     const seen: string[] = [];
     let cursor: string | null = null;
     let pages = 0;
@@ -159,14 +164,41 @@ describe('reading orders', () => {
     expect(pages).toBe(2);
     expect(seen).toEqual([...ids].reverse());
 
-    // 결제 전 코멘트는 선생님 목록에 없다(결제 뒤에 넘어간다)
-    let asExpert = await json<{ orders: OrderJson[] }>(await call('GET', '/orders?role=expert&limit=50', 'ord-expert'));
-    expect(asExpert.orders.map((o) => o.id)).toEqual([]);
-    for (const id of ids) await db.query(`update orders set status = 'paid', paid_at = now() where id = $1`, [id]);
-    asExpert = await json<{ orders: OrderJson[] }>(await call('GET', '/orders?role=expert&limit=50', 'ord-expert'));
+    const asExpert = await json<{ orders: OrderJson[] }>(await call('GET', '/orders?role=expert&limit=50', 'ord-expert'));
     expect(asExpert.orders.map((o) => o.id)).toEqual(expect.arrayContaining(ids));
     const strangerView = await json<{ orders: OrderJson[] }>(await call('GET', '/orders?role=expert', 'buyer-list'));
     expect(strangerView.orders).toEqual([]);
+  });
+
+  it('a crit before payment is not an order: no list for either side, and ordering again reuses it', async () => {
+    const draft = await newOrder('buyer-draft');
+    const mine = await json<{ orders: OrderJson[] }>(await call('GET', '/orders', 'buyer-draft'));
+    expect(mine.orders).toEqual([]);
+    const asExpert = await json<{ orders: OrderJson[] }>(await call('GET', '/orders?role=expert&limit=50', 'ord-expert'));
+    expect(asExpert.orders.map((o) => o.id)).not.toContain(draft.id);
+    // 같은 상품을 다시 누르면 새로 만들지 않고 이어서 쓴다(올린 영상 · 금액 그대로)
+    expect((await newOrder('buyer-draft')).id).toBe(draft.id);
+    expect((await db.query(`select count(*)::int as n from orders where buyer_id = (select buyer_id from orders where id = $1)`, [draft.id])).rows[0]).toEqual({ n: 1 });
+    // 상세 화면(결제 화면)은 그대로 열린다
+    expect((await call('GET', `/orders/${draft.id}`, 'buyer-draft')).status).toBe(200);
+    // 결제되면 주문 목록에 나온다
+    await db.query(`update orders set status = 'paid', paid_at = now() where id = $1`, [draft.id]);
+    const after = await json<{ orders: OrderJson[] }>(await call('GET', '/orders', 'buyer-draft'));
+    expect(after.orders.map((o) => o.id)).toEqual([draft.id]);
+    expect((await newOrder('buyer-draft')).id).not.toBe(draft.id);
+  });
+
+  it('a price change since the draft starts a fresh one and cancels the old draft', async () => {
+    const old = await newOrder('buyer-draft2');
+    await call('PATCH', `/expert-services/${serviceId}`, 'ord-expert', { priceKrw: 40000 });
+    try {
+      const next = await newOrder('buyer-draft2');
+      expect(next.id).not.toBe(old.id);
+      expect(next.amountKrw).toBe(40000);
+      expect((await db.query(`select status from orders where id = $1`, [old.id])).rows[0]).toEqual({ status: 'cancelled' });
+    } finally {
+      await call('PATCH', `/expert-services/${serviceId}`, 'ord-expert', { priceKrw: 30000 });
+    }
   });
 
   it('filters by status and rejects bad queries', async () => {

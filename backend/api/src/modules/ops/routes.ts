@@ -6,6 +6,7 @@ import { ApiError } from '../../lib/errors.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import { audit } from '../admin/service.js';
+import { critDraftSql } from '../orders/orderStates.js';
 
 const KST_TODAY = `(now() at time zone 'Asia/Seoul')::date`;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -140,7 +141,7 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
   app.get('/admin/dashboard', async (c) => {
     const today = `o.created_at >= (${KST_TODAY})::timestamp at time zone 'Asia/Seoul'`;
     const [ordersToday, paidToday, overdue, refunds, reports, inquiries, experts, docs, media, notes, payable, deleteFailed] = await Promise.all([
-      one(`select count(*) as n from orders o where ${today}`),
+      one(`select count(*) as n from orders o where ${today} and not ${critDraftSql('o.')}`),
       // 통계와 같은 기준(오늘 승인된 결제, 뒤에 환불돼도 포함 · 테스트 결제 제외, QA L-1)
       one(`select coalesce(sum(p.amount_krw), 0) as n from payments p where p.status in ('done', 'canceled', 'partial_canceled') and p.provider <> 'test' and p.approved_at >= (${KST_TODAY})::timestamp at time zone 'Asia/Seoul'`),
       one(`select count(*) as n from orders o where o.status in ('submitted', 'in_review') and o.due_at < now()`),
@@ -167,7 +168,7 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
          select d::date as day from generate_series(coalesce($1::date, ${KST_TODAY} - 29), coalesce($2::date, ${KST_TODAY}), interval '1 day') d
        )
        select days.day::text,
-              (select count(*)::int from orders o where (o.created_at at time zone 'Asia/Seoul')::date = days.day) as orders,
+              (select count(*)::int from orders o where (o.created_at at time zone 'Asia/Seoul')::date = days.day and not ${critDraftSql('o.')}) as orders,
               (select coalesce(sum(p.amount_krw), 0)::text from payments p where p.status in ('done', 'canceled', 'partial_canceled') and p.provider <> 'test' and (p.approved_at at time zone 'Asia/Seoul')::date = days.day) as paid_krw,
               (select coalesce(sum(o.amount_krw), 0)::text from orders o where o.status = 'refunded' and (o.refunded_at at time zone 'Asia/Seoul')::date = days.day
                 and not exists (select 1 from payments tp where tp.order_id = o.id and tp.provider = 'test')) as refunded_krw,

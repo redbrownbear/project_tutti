@@ -17,7 +17,7 @@ import type { OrderFeedback } from './feedback.js';
 import { checkRepeatOrder, repeatDiscountKrw } from './repeatDiscount.js';
 import { fixRequestOpenUntil, latestFixRequest } from './fixRequests.js';
 import type { FixRequest } from './fixRequests.js';
-import type { OrderStatus } from './orderStates.js';
+import { critDraftSql, transitionOrder, type OrderStatus } from './orderStates.js';
 
 export type ServiceSnapshot = {
   /** 노트 구매면 null이고 noteId가 있다 */
@@ -284,6 +284,26 @@ export async function insertOrder(
   };
   // 코멘트를 영상 없이 바로 결제(2026-12-15 사용자: 결제 테스트 동안). 정책을 켜면(true · 없음) 예전처럼 영상 먼저
   if (svc.kind === 'crit' && (await getSetting<boolean>(tx, 'crit_upload_before_pay')) === false) snapshot.payBeforeUpload = true;
+  // 결제 전 코멘트는 아직 주문이 아니라 목록에 없다 → 같은 상품을 다시 누르면 새로 만들지 않고 이어서 쓴다
+  // (올려 둔 영상 · 금액 그대로). 가격 · 결제 방식이 그 사이 바뀌었으면 예전 것은 정리하고 새로 만든다.
+  if (svc.kind === 'crit' && !repeatOfOrderId) {
+    const drafts = (
+      await tx.query<{ id: string; same: boolean }>(
+        `select id, (service_snapshot->>'priceKrw')::int = $3
+                    and coalesce(service_snapshot->>'audience', '') = $4
+                    and coalesce((service_snapshot->>'payBeforeUpload')::boolean, false) = $5 as same
+           from orders
+          where buyer_id = $1 and service_id = $2 and repeat_of_order_id is null and ${critDraftSql()}
+          order by created_at desc for update`,
+        [buyerId, serviceId, priceKrw, audience ?? '', snapshot.payBeforeUpload === true],
+      )
+    ).rows;
+    const keep = drafts.find((d) => d.same);
+    for (const d of drafts) {
+      if (d !== keep) await transitionOrder(tx, d.id, 'cancelled', { actor: 'system', userId: null, reason: '새 신청으로 바뀜' });
+    }
+    if (keep) return keep.id;
+  }
   // 같은 곡 다시 신청: 서버가 조건을 확인하고 할인한 금액으로 주문한다(정산도 이 금액 기준)
   let discountKrw = 0;
   if (repeatOfOrderId) {
@@ -390,12 +410,8 @@ export async function listOrdersFor(
   },
 ): Promise<{ orders: OrderListItem[]; nextCursor: { createdAt: string; id: string } | null }> {
   const params: unknown[] = [userId, opts.limit + 1];
-  // 선생님에게 코멘트는 결제가 끝난 뒤부터 보인다(결제 전에 영상을 올리는 흐름, 2026-12-10 회의)
-  const where = [
-    opts.role === 'buyer'
-      ? 'buyer_id = $1'
-      : `expert_id = $1 and not (status = 'pending_payment' and coalesce(service_snapshot->>'kind', 'crit') = 'crit')`,
-  ];
+  // 코멘트는 결제가 끝난 뒤부터 주문이다(선생님 2026-12-10 회의, 수강생 2026-12-15 사용자) — 결제 전 단계는 목록에 없다
+  const where = [`${opts.role === 'buyer' ? 'buyer_id' : 'expert_id'} = $1 and not ${critDraftSql()}`];
   if (opts.status) {
     params.push(opts.status);
     where.push(`status = $${params.length}`);

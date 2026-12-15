@@ -172,12 +172,26 @@ describe('expert review', () => {
     const svc = await json<{ service: { id: string } }>(
       await call('POST', '/expert-services', 'rvk-2', { categoryId: vocalId, title: '보컬', mediaType: 'audio', priceKrw: 30000 }),
     );
-    expect((await call('POST', '/orders', 'rvk-buyer', { serviceId: svc.service.id })).status).toBe(201);
+    const created = await call('POST', '/orders', 'rvk-buyer', { serviceId: svc.service.id });
+    expect(created.status).toBe(201);
+    // 결제 전 코멘트는 주문이 아니라 막지 않는다 → 결제된 주문으로 본다
+    await db.query(`update orders set status = 'paid', paid_at = now() where id = $1`, [(await json<{ order: { id: string } }>(created)).order.id]);
     const res = await call('POST', `/admin/experts/${id}/revoke`, 'admin-1', { reason: '정리' });
     expect(res.status).toBe(409);
     expect(await json(res)).toMatchObject({ error: { code: 'expert.open_orders' } });
     const own = await json<{ profile: { status: string } }>(await call('GET', '/experts/profile', 'rvk-2'));
     expect(own.profile.status).toBe('approved');
+  });
+
+  it('a crit before payment does not block revoke and is cancelled with it', async () => {
+    const id = await pendingExpert('rvk-3');
+    await call('POST', `/admin/experts/${id}/approve`, 'admin-1', {});
+    const svc = await json<{ service: { id: string } }>(
+      await call('POST', '/expert-services', 'rvk-3', { categoryId: vocalId, title: '보컬', mediaType: 'audio', priceKrw: 30000 }),
+    );
+    const { order } = await json<{ order: { id: string } }>(await call('POST', '/orders', 'rvk-buyer3', { serviceId: svc.service.id }));
+    expect((await call('POST', `/admin/experts/${id}/revoke`, 'admin-1', { reason: '정리' })).status).toBe(200);
+    expect((await db.query(`select status from orders where id = $1`, [order.id])).rows[0]).toEqual({ status: 'cancelled' });
   });
 
   it('404 for unknown or malformed ids', async () => {

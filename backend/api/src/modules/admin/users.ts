@@ -11,6 +11,7 @@ import type { ExpertStatus } from '../experts/service.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import type { Role } from '../users/service.js';
 import { audit } from './service.js';
+import { critDraftSql } from '../orders/orderStates.js';
 
 const ROLES = ['user', 'expert', 'admin'] as const;
 const USER_STATUSES = ['active', 'suspended', 'deleted'] as const;
@@ -62,8 +63,8 @@ const SELECT = `
   select u.id, u.firebase_uid, u.email, u.display_name, u.status, u.created_at::text, u.deleted_at::text,
          coalesce((select array_agg(r.role order by r.role) from user_roles r where r.user_id = u.id), '{}') as roles,
          (select p.status from expert_profiles p where p.user_id = u.id) as expert_status,
-         (select count(*) from orders o where o.buyer_id = u.id) as buyer_orders,
-         (select count(*) from orders o where o.expert_id = u.id) as expert_orders
+         (select count(*) from orders o where o.buyer_id = u.id and not ${critDraftSql('o.')}) as buyer_orders,
+         (select count(*) from orders o where o.expert_id = u.id and not ${critDraftSql('o.')}) as expert_orders
     from users u`;
 
 function providerOf(uid: string): string {
@@ -137,7 +138,7 @@ export async function getUserForAdmin(db: SqlExecutor, id: string): Promise<Admi
     created_at: string;
   }>(
     `select id, buyer_id, service_snapshot->>'title' as title, amount_krw, status, created_at::text
-       from orders where buyer_id = $1 or expert_id = $1
+       from orders where (buyer_id = $1 or expert_id = $1) and not ${critDraftSql()}
       order by created_at desc, id desc limit 20`,
     [id],
   );

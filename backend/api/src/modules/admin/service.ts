@@ -2,6 +2,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import type { ExpertStatus } from '../experts/service.js';
+import { cancelCritDrafts, critDraftSql } from '../orders/orderStates.js';
 
 export type ReviewItem = {
   id: string;
@@ -187,13 +188,15 @@ export async function revokeExpert(db: Db, adminId: string, expertId: string, re
     }
     const open = (
       await tx.query<{ n: number }>(
-        `select count(*)::int as n from orders where expert_id = $1 and status <> all($2::text[])`,
+        `select count(*)::int as n from orders where expert_id = $1 and status <> all($2::text[]) and not ${critDraftSql()}`,
         [expertId, ORDER_DONE],
       )
     ).rows[0]!.n;
     if (open > 0) {
       throw new ApiError(409, 'expert.open_orders', `진행 중인 주문이 ${open}건 있어요. 먼저 마무리하거나 환불해 주세요.`);
     }
+    // 결제 전 코멘트(주문 아님)는 자격 해제와 함께 정리한다
+    await cancelCritDrafts(tx, 'expert_id', expertId, '선생님 자격 해제');
     await tx.query(
       `update expert_profiles set status = 'draft', reviewed_by = $2, reviewed_at = now(), review_note = $3 where user_id = $1`,
       [expertId, adminId, reason],
