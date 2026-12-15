@@ -9,7 +9,6 @@ const OBJ = {
   note_price_range: [["min", "최저(원)"], ["max", "최고(원)"]],
   service_price_range: [["min", "최저(원)"], ["max", "최고(원)"]],
   curation_new_expert: [["maxDays", "승인 후 며칠 안(일)"], ["maxComments", "누적 코멘트 몇 건 미만"]],
-  hobby_comment_price: [["ratio", "기본 코멘트 대비 비율(예: 0.4)"], ["minKrw", "최저(원)"], ["roundKrw", "반올림 단위(원)"], ["optionsKrw", "선생님 선택지(원, 쉼표로)"]],
   order_deadline_extension: [["maxCount", "주문당 횟수"], ["hours", "한 번에 몇 시간"]],
 };
 // 숫자 목록 칸(쉼표로 입력)
@@ -25,7 +24,6 @@ function valueText(key, v) {
   if (key === "feedback_rating") return `${v.max}점 만점 · ${v.step}점 단위`;
   if (key === "note_price_range" || key === "service_price_range") return `${won(v.min)} ~ ${won(v.max)}`;
   if (key === "curation_new_expert") return `승인 후 ${v.maxDays}일 안 또는 누적 코멘트 ${v.maxComments}건 미만`;
-  if (key === "hobby_comment_price") return `기본의 ${Math.round(v.ratio * 100)}% · ${won(v.roundKrw)} 단위 반올림 · 최저 ${won(v.minKrw)} · 선택지 ${v.optionsKrw.map(won).join(", ")}`;
   if (key === "order_deadline_extension") return `${v.maxCount}번 · ${v.hours}시간씩`;
   if (TIME.has(key)) return `${dateText(v, true)} (한국 시간)`;
   if (typeof v === "boolean") return v ? "켬" : "끔";
