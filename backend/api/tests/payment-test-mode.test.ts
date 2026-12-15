@@ -8,6 +8,8 @@ describe('테스트 결제', () => {
   let w: World;
   beforeAll(async () => {
     w = await makeWorld(); // 토스 키 없이도 된다
+    // 2026-12-15부터 꺼 둔다(0070) — 켜졌을 때의 흐름을 본다
+    await w.db.query(`update app_settings set value = 'true' where key = 'payment_test_mode'`);
   });
   const newOrder = async (buyer: string) =>
     (await w.json(await w.call('POST', '/orders', buyer, { serviceId: w.services.audio }))).order.id as string;
