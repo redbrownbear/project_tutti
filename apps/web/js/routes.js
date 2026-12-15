@@ -1,8 +1,9 @@
-// 사용자 웹 화면 목록 — 시안 web_v2 기준. auth: 로그인 필요, teacher: 승인된 선생님만.
+// 사용자 웹 화면 목록 — 시안 web_v6 기준("/"는 로그인 전 소개 · 로그인 뒤 선생님 찾기). auth: 로그인 필요, teacher: 승인된 선생님만.
 import { chatListPage, chatPage } from "./pages/chat.js";
 import { docPage } from "./pages/docs.js";
 import { marketDetailPage, marketPage } from "./pages/market.js";
-import { homePage } from "./pages/home.js";
+import { findPage, homePage } from "./pages/home.js";
+import { landingPage } from "./pages/landing.js";
 import { joinPage } from "./pages/join.js";
 import { lessonsPage } from "./pages/lessons.js";
 import { loginPage, testLoginPage } from "./pages/login.js";
@@ -23,6 +24,8 @@ import { viewerPage } from "./pages/viewer.js";
 
 export const routes = [
   { path: "/", page: homePage },
+  { path: "/find", page: findPage },
+  { path: "/about", page: landingPage },
   { path: "/login", page: loginPage },
   { path: "/login/test", page: testLoginPage },
   { path: "/teachers/:id", page: teacherPage },

@@ -1,0 +1,63 @@
+// 웹 v6 시안(허브 mock/web_v6 · F안) 공통 조각 — 선생님 카드(.w5cf) · 아이콘 · 사진 자리.
+// 선생님 사진은 아직 받지 않아서, 사진 자리에는 이름 첫 글자를 둔다.
+import { teacherName } from "../labels.js";
+import { html, raw } from "../shared/ui.js";
+import { t, td } from "../shared/i18n.js";
+
+const svg = (body, attrs = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"') => `<svg ${attrs} aria-hidden="true">${body}</svg>`;
+export const IC = {
+  search: raw(svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>')),
+  down: raw(svg('<path d="M3 4.5l3 3 3-3"/>', 'viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"')),
+  x: raw(svg('<path d="M7 7l10 10M17 7L7 17"/>')),
+  heart: raw(svg('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>')),
+  arrow: raw(svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')),
+};
+
+/** 사진 자리: 사진이 없으니 이름 첫 글자 */
+export function pic(tc, cls = "w5pic") {
+  const name = tc?.displayName || "";
+  return html`<span class="${cls} ini" aria-hidden="true">${tc?.anonymous ? "?" : name[0] ?? ""}</span>`;
+}
+
+/** 교수 여부(카드 · 레일 공통) */
+export function isProfessor(tc) {
+  const c = tc.career ?? {};
+  return tc.professorType === "professor" || (c.teaching ?? []).some((x) => x.role === "full" || x.role === "assoc");
+}
+
+/** 카드 둘째 줄: 확인된 대표 경력 한 줄 → 한 줄 소개 → 출강 학교 → 분야 */
+export function shortLine(tc) {
+  return tc.careerLine || tc.headline || tc.teachingSchool || td((tc.categories ?? [])[0]?.name) || "";
+}
+
+/** 평점 · 코멘트 수 한 줄(시안 .mt: ★ 4.9 (38)  ♪ 126) */
+export function metaLine(tc) {
+  const s = tc.stats ?? {};
+  return html`<span class="mt">${s.reviewCount
+    ? html`<i class="s">★</i>${Number(s.averageStars ?? 0).toFixed(1)} (${s.reviewCount})`
+    : html`<i class="s">★</i>${t("home.no_reviews")}`}${s.commentCount ? html`<i class="v" title="${t("find.comments")}">♪</i>${s.commentCount}` : ""}</span>`;
+}
+
+/** 시안 .w5cf 선생님 카드. 카드 어디를 눌러도 프로필로 간다(찜 버튼 빼고) — bindCards()로 붙인다 */
+export function teacherCard(tc, { fav = false } = {}) {
+  const name = tc.displayName || t("home.no_name");
+  return html`<article class="w5cf" data-href="/teachers/${tc.id}">${pic(tc)}
+    <button type="button" class="w5hv${fav ? " on" : ""}" data-fav="${tc.id}" aria-pressed="${fav}" aria-label="${t("home.favorites")}">${IC.heart}</button>
+    <b><a href="/teachers/${tc.id}" aria-label="${t("home.card_label", { name: teacherName(name) })}">${name}</a>${tc.isNew ? html`<em class="nwt">NEW</em>` : ""}</b>
+    <small>${shortLine(tc)}</small>${metaLine(tc)}</article>`;
+}
+
+/** 카드 묶음에 클릭(프로필로) · 찜 버튼을 붙인다. onFav(id, on)는 찜을 바꾼 뒤 부른다 */
+export function bindCards(root, { go, onFav }) {
+  root.addEventListener("click", (e) => {
+    const fav = e.target.closest("[data-fav]");
+    if (fav) {
+      e.preventDefault();
+      onFav(fav.dataset.fav, !fav.classList.contains("on"), fav);
+      return;
+    }
+    if (e.target.closest("a")) return;
+    const card = e.target.closest("[data-href]");
+    if (card) go(card.dataset.href);
+  });
+}
