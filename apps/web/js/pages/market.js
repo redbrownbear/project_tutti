@@ -1,8 +1,8 @@
-// 악보마켓(앱 v14 A안 목록 · B안 상세) — 검색(곡명 · 작곡가 · 선생님) · 클래식 해석/편곡 악보 · 악기 · 정렬,
-// 한 줄 목록(HOT n · NEW · 지난주 대비 ▲▼), 상세 탭(악보 정보 · 선생님 · 리뷰). 맛보기 · 구매는 노트 화면(/notes/:id).
+// 악보마켓 — 웹 v6 시안(흰 띠 머리 · 탭 2개(클래식 해석 / 편곡) · 선생님 중심 한 줄 목록 · 검색은 아이콘을 눌러 연다),
+// 상세는 시안 B안(악보 정보 · 선생님 · 리뷰 탭 + 오른쪽 구매 상자 + 첫 쪽 맛보기).
 import { api } from "../api.js";
 import { teacherName } from "../labels.js";
-import { busy, dateText, html, raw, state, view, won } from "../shared/ui.js";
+import { busy, dateText, html, raw, view, won } from "../shared/ui.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
@@ -11,41 +11,46 @@ import { go } from "../router.js";
 const SEG = [["annotated", tr("market.annotated")], ["arrangement", tr("market.arrangement")]];
 const SORTS = [["popular", tr("market.popular")], ["rating", tr("sort.rating")], ["reviews", tr("sort.reviews")], ["recent", tr("market.recent")], ["price", tr("sort.price")], ["price_desc", tr("sort.price_desc")]];
 
-const change = (n) =>
-  n.isNew && n.rank == null ? ""
-  : n.rankChange == null ? html`<span class="mk-ch">–</span>`
-  : n.rankChange > 0 ? html`<span class="mk-ch up">▲${n.rankChange}</span>`
-  : n.rankChange < 0 ? html`<span class="mk-ch dn">▼${-n.rankChange}</span>`
-  : html`<span class="mk-ch">–</span>`;
+const searchIc = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>');
+const downIc = raw('<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>');
+const badges = (n) => html`${n.hot ? html`<span class="hot">HOT ${n.rank}</span>` : ""}${n.isNew ? html`<span class="nw">NEW</span>` : ""}`;
+const stars = (n) => html`<span class="mrv"><i>★</i>${n.reviewCount ? html`${n.rating} <small>(${n.reviewCount})</small>` : html`<small>${tr("market.no_reviews")}</small>`}</span>`;
+const avatar = (e) => html`<span class="av0" aria-hidden="true">${e.anonymous ? "?" : (e.displayName ?? "?")[0]}</span>`;
+const sel = (name, opts, cur, label) => html`<label class="w5so"><select name="${name}" aria-label="${label}">${opts.map(([k, n]) => html`<option value="${k}"${cur === k ? raw(" selected") : ""}>${n}</option>`)}</select>${downIc}</label>`;
 
+/** 시안 .mkr 한 줄: 선생님(이름 · 확인된 대표 경력) | 악기 · 쪽수 · 배지, 곡명, 작곡가, 한 줄 소개 | 가격 · 평점 · 구매 수 */
 function row(n) {
-  return html`<a class="mk-row" href="/market/${n.id}">
-    <span class="mk-cov" aria-hidden="true">${(n.composer ?? n.title)[0]}</span>
-    <span class="mk-main"><span class="mk-badges">${n.hot ? html`<i class="tag hot">HOT ${n.rank}</i>` : ""}${n.isNew ? html`<i class="tag">NEW</i>` : ""}${change(n)}</span>
-      <b>${n.title}</b><small>${n.composer ?? ""}</small>
-      <small><b class="mk-tn">${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html` <span class="mk-ap">(${n.expert.careerLine})</span>` : ""}</small></span>
-    <span class="mk-side"><b>${won(n.priceKrw)}</b><small>${n.reviewCount ? `★ ${n.rating} (${n.reviewCount})` : tr("market.no_reviews")}</small></span></a>`;
+  return html`<a class="mkr" href="/market/${n.id}">
+    <span class="who">${avatar(n.expert)}<span class="wi w6wi"><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<em class="w6apx">(${n.expert.careerLine})</em>` : ""}</span></span>
+    <span class="sc"><span class="kd">${td(n.category?.name) ?? ""} · ${tr("market.pages_n", { n: n.pageCount })}${badges(n)}</span><b>${n.title}</b><small>${n.composer ?? ""}</small>${n.tagline ? html`<q>${n.tagline}</q>` : ""}</span>
+    <span class="pr"><em>${won(n.priceKrw)}</em>${stars(n)}<small>${tr("market.purchases_n", { n: n.purchaseCount })}</small></span><span class="go" aria-hidden="true">›</span></a>`;
 }
 
 export async function marketPage(el, ctx) {
   const q = ctx.query;
   const f = { q: q.q ?? "", kind: SEG.some(([k]) => k === q.kind) ? q.kind : "annotated", categoryId: q.cat ?? "", sort: SORTS.some(([k]) => k === q.sort) ? q.sort : "popular" };
+  let qOpen = !!f.q;
   const cats = ((await api.categories().catch(() => ({ categories: [] }))).categories ?? []).filter((c) => c.parentId);
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${tr("nav.market")}</h1><p>${tr("market.intro")}</p></div>
-    <form id="mf" class="w4bar v14">
-      <input class="inp" type="search" name="q" placeholder="${tr("market.search")}" value="${f.q}" style="flex-basis:100%">
-      <div class="gseg" role="tablist">${SEG.map(([k, n]) => html`<button type="button" data-seg="${k}" class="${f.kind === k ? "on" : ""}">${n}</button>`)}</div>
-      <div class="row" style="gap:8px;align-items:center;flex-basis:100%"><b id="cnt">${tr("market.score")}</b><span style="flex:1"></span>
-        <select class="inp" name="categoryId" style="width:auto"><option value="">${tr("market.all_instruments")}</option>${cats.map((c) => html`<option value="${c.id}"${f.categoryId === c.id ? raw(" selected") : ""}>${td(c.name)}</option>`)}</select>
-        <select class="inp" name="sort" style="width:auto">${SORTS.map(([k, n]) => html`<option value="${k}"${f.sort === k ? raw(" selected") : ""}>${n}</option>`)}</select></div>
-    </form><div id="ml" style="margin-top:12px"></div>
-    <p class="note" style="margin:20px 0 60px">${tr("market.personal_use")}</p></div>`);
+  el.innerHTML = String(html`<div class="w5 w5F"><div class="w5fh mkh"><div class="fin"><h1>${tr("nav.market")}</h1><p class="mks">${tr("market.intro")}</p>
+      <div class="mktab" role="tablist">${SEG.map(([k, n]) => html`<button type="button" role="tab" data-seg="${k}" class="${f.kind === k ? "act" : ""}" aria-selected="${f.kind === k}">${n}<i data-segn="${k}" hidden></i></button>`)}</div></div></div>
+    <div class="fin"><form id="mf" class="mklh"><h2 id="cnt"></h2><span id="tools"></span></form>
+    <div id="ml"></div><p class="mkn">${tr("market.personal_use")}</p></div><div class="fsp"></div></div>`);
   const listEl = el.querySelector("#ml");
   const form = el.querySelector("#mf");
+  const toolsEl = el.querySelector("#tools");
+  const drawTools = () => {
+    toolsEl.innerHTML = String(html`${qOpen ? html`<label class="w5q mkq">${searchIc}<input type="search" name="q" value="${f.q}" placeholder="${tr("market.search")}" autocomplete="off" aria-label="${tr("market.search")}"></label>` : html`<button type="button" class="mkqb" data-qo aria-label="${tr("market.search")}">${searchIc}</button>`}
+      ${sel("categoryId", [["", tr("market.all_instruments")], ...cats.map((c) => [c.id, td(c.name)])], f.categoryId, tr("home.instrument"))}${sel("sort", SORTS, f.sort, tr("find.sort"))}`);
+  };
   const draw = () =>
     view(listEl, () => api.market({ ...(f.q ? { q: f.q } : {}), kind: f.kind, ...(f.categoryId ? { categoryId: f.categoryId } : {}), sort: f.sort }), ({ notes }) => {
-      el.querySelector("#cnt").textContent = tr("market.count", { n: notes.length });
-      return notes.length ? html`<div class="mk-list">${notes.map(row)}</div>` : state.empty(tr("market.no_match"), tr("market.no_match_sub"));
+      el.querySelector("#cnt").innerHTML = String(html`${SEG.find(([k]) => k === f.kind)[1]} <em>${notes.length}</em>`);
+      const pill = el.querySelector(`[data-segn="${f.kind}"]`);
+      for (const i of el.querySelectorAll("[data-segn]")) i.hidden = i !== pill;
+      if (pill) pill.textContent = notes.length;
+      return notes.length
+        ? html`<div class="mkl"><div class="mklt"><span>${tr("common.teacher")}</span><span>${tr("market.score")}</span><span>${tr("market.price")}</span></div>${notes.map(row)}</div>`
+        : html`<div class="w5e"><b>${tr("market.no_match")}</b><span>${tr("market.no_match_sub")}</span></div>`;
     });
   const sync = () => history.replaceState(null, "", `/market?kind=${f.kind}${f.q ? `&q=${encodeURIComponent(f.q)}` : ""}${f.categoryId ? `&cat=${f.categoryId}` : ""}${f.sort !== "popular" ? `&sort=${f.sort}` : ""}`);
   let t;
@@ -62,13 +67,23 @@ export async function marketPage(el, ctx) {
     draw();
   });
   form.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-qo]")) return;
+    qOpen = true;
+    drawTools();
+    toolsEl.querySelector("[name=q]")?.focus();
+  });
+  el.querySelector(".mktab").addEventListener("click", (e) => {
     const s = e.target.closest("[data-seg]");
     if (!s) return;
     f.kind = s.dataset.seg;
-    for (const b of form.querySelectorAll("[data-seg]")) b.classList.toggle("on", b === s);
+    for (const b of el.querySelectorAll("[data-seg]")) {
+      b.classList.toggle("act", b === s);
+      b.setAttribute("aria-selected", String(b === s));
+    }
     sync();
     draw();
   });
+  drawTools();
   draw();
 }
 
@@ -77,33 +92,30 @@ export async function marketDetailPage(el, { params, query }) {
   const data = await view(el, () => api.marketNote(params.id), (d) => render(d));
   if (!data) return;
   function render({ note: n, samePiece, teacher, reviews }) {
-    return html`<div class="wrap"><div class="pgh"><a class="back" href="/market">${tr("nav.market")}</a>
-      <p class="mk-badges">${n.hot ? html`<i class="tag hot">HOT ${n.rank}</i>` : ""}${n.isNew ? html`<i class="tag">NEW</i>` : ""}</p>
-      <h1>${n.title}</h1><p>${n.composer ?? ""} · ${n.reviewCount ? `★ ${n.rating} · ${tr("market.reviews_n", { n: n.reviewCount })}` : tr("market.no_reviews")} · ${tr("market.purchases_n", { n: n.purchaseCount })}</p>
-      ${n.tagline ? html`<p class="quote" style="margin-top:10px">“${n.tagline}”</p>` : ""}
-      <a class="mk-by" href="/teachers/${n.expert.id}"><span class="av">${(n.expert.displayName ?? "?")[0]}</span><span><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html` <em>(${n.expert.careerLine})</em>` : ""}</span><i aria-hidden="true">›</i></a></div>
-      <div class="cols af"><div>
-        <div class="tabs" role="tablist">${[["info", tr("market.tab_info")], ["teacher", tr("common.teacher")], ["review", tr("market.reviews_n", { n: reviews.length })]].map(([k, l]) => html`<button type="button" data-tab="${k}" class="${tab === k ? "on" : ""}">${l}</button>`)}</div>
-        <div id="tb">${tab === "info" ? info(n, samePiece) : tab === "teacher" ? teacherTab(n, teacher) : reviewTab(reviews)}</div>
-      </div><aside class="stick"><div class="prod"><div class="pt"><span>${tr("market.pages_sheet", { n: n.pageCount })}</span><b>${won(n.priceKrw)}</b></div>
-        <p class="note">${tr("market.pay_opens")}</p>
-        <button type="button" class="b dk w" data-buy>${tr("market.buy")}</button><button type="button" class="b w" style="margin-top:6px" data-pv>${tr("market.preview_btn")}</button></div></aside></div></div>`;
+    const kind = SEG.find(([k]) => k === n.kind)?.[1] ?? "";
+    return html`<div class="w5 w5F"><div class="fin mkd w6md"><a class="bk" href="/market">‹ ${tr("nav.market")}</a><div class="w6mg"><div class="w6mc">
+      <div class="bgs"><span>${kind} · ${td(n.category?.name) ?? ""}</span>${badges(n)}</div><h1>${n.title}</h1>${n.composer ? html`<p class="cp">${n.composer}</p>` : ""}
+      <div class="rl">${stars(n)}<span>${tr("market.reviews_n", { n: n.reviewCount })}</span><span>${tr("market.purchases_n", { n: n.purchaseCount })}</span></div>
+      <a class="w6by" href="/teachers/${n.expert.id}">${avatar(n.expert)}<span><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<em>(${n.expert.careerLine})</em>` : ""}</span><i aria-hidden="true">›</i></a>
+      <div class="w6tabs" role="tablist">${[["info", tr("market.tab_info")], ["teacher", tr("common.teacher")], ["review", html`${tr("market.review")} <i>${reviews.length}</i>`]].map(([k, l]) => html`<button type="button" role="tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${l}</button>`)}</div>
+      <section class="w6p">${tab === "info" ? info(n, samePiece) : tab === "teacher" ? teacherTab(n, teacher) : reviewTab(reviews)}</section>
+      </div><aside class="w6buy"><small>${tr("market.one_piece")}</small><b>${won(n.priceKrw)}</b><button type="button" class="fbt or" data-buy>${tr("market.buy")}</button><button type="button" class="fbt ol" data-pv>${tr("market.preview_btn")}</button>
+        <dl class="kv"><dt>${tr("market.amount")}</dt><dd>${tr("market.pages_pdf", { n: n.pageCount })}</dd><dt>${tr("market.how_get")}</dt><dd>${tr("market.after_pay")}</dd></dl><p class="mkn">${tr("market.pay_opens")}</p></aside></div></div><div class="fsp"></div></div>`;
   }
   function info(n, samePiece) {
-    return html`${n.includes.length ? html`<div class="pn"><h3>${tr("market.includes")}</h3><p class="chips">${n.includes.map((x) => html`<span class="chip">${x}</span>`)}</p></div>` : ""}
-      <div class="pn"><h3>${tr("market.preview_first")} <small>${tr("market.preview_of", { n: n.pageCount })}</small></h3><button type="button" class="b" data-pv>${tr("market.open_preview")}</button></div>
-      <div class="pn"><h3>${tr("market.same_piece")}</h3>${samePiece.length ? html`<div class="mk-list">${samePiece.map(row)}</div>` : html`<p class="sub">${tr("market.no_same")}</p>`}</div>`;
+    return html`${n.tagline ? html`<blockquote>“${n.tagline}”</blockquote>` : ""}
+      ${n.includes.length ? html`<div class="w6inc"><p>${tr("market.includes")}</p><ul>${n.includes.map((x) => html`<li>${x}</li>`)}</ul><small>${tr("market.after_pay")}</small></div>` : ""}
+      <div class="ms"><div class="mh"><h2>${tr("market.same_piece")}</h2></div>${samePiece.length ? html`<div class="mkl">${samePiece.map(row)}</div>` : html`<p class="nr">${tr("market.no_same")}</p>`}</div>`;
   }
   function teacherTab(n, t) {
-    return html`<div class="pn"><h3>${n.expert.displayName ?? tr("common.teacher")} <small>${n.expert.careerLine ?? ""}</small></h3>
-      <p class="sub">${td(n.category.name)} · ${tr("market.count", { n: t.noteCount })} · ${tr("market.total_purchases", { n: t.totalPurchases })}</p>
-      <p style="margin-top:10px"><a class="b" href="/teachers/${n.expert.id}">${tr("market.view_profile")}</a></p></div>
-      <div class="pn"><h3>${tr("market.other_scores")}</h3>${t.otherNotes.length ? html`<div class="mk-list">${t.otherNotes.map(row)}</div>` : html`<p class="sub">${tr("market.lessons_too")}</p>`}</div>`;
+    return html`<div class="w6tc"><div class="hd">${avatar(n.expert)}<div><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<span class="ap">${n.expert.careerLine}</span>` : ""}<small>${td(n.category?.name)} · ${tr("market.count", { n: t.noteCount })} · ${tr("market.total_purchases", { n: t.totalPurchases })}</small></div></div>
+      <a class="fbt or" href="/teachers/${n.expert.id}">${tr("market.view_profile")} ›</a><p class="nt">${tr("market.lessons_too")}</p></div>
+      <div class="ms"><div class="mh"><h2>${tr("market.other_scores")}</h2></div>${t.otherNotes.length ? html`<div class="mkl">${t.otherNotes.map(row)}</div>` : html`<p class="nr">${tr("market.no_other")}</p>`}</div>`;
   }
   function reviewTab(reviews) {
-    return reviews.length
-      ? html`<div class="tl">${reviews.map((r) => html`<div><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} <small style="display:inline">${dateText(r.createdAt)}</small></b>${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}</div>`)}</div>`
-      : state.empty(tr("teacher.no_reviews"));
+    const avg = reviews.length ? (reviews.reduce((s, r) => s + r.stars, 0) / reviews.length).toFixed(1) : null;
+    return html`<div class="ms"><div class="mh"><h2>${tr("market.review")} <em>${reviews.length}</em></h2>${avg ? html`<span class="mrv lg"><i>★</i>${avg}</span>` : ""}</div>
+      ${reviews.length ? reviews.map((r) => html`<div class="rr"><span class="fst">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= r.stars ? "on" : ""}">★</i>`)}</span>${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}<div class="who"><span><small>${dateText(r.createdAt)}</small></span></div></div>`) : html`<p class="nr">${tr("teacher.no_reviews")}</p>`}</div>`;
   }
   el.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-tab]");
