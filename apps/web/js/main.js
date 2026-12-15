@@ -137,10 +137,10 @@ function drawFooter() {
     [t("footer.biz_hosting"), b.hosting],
   ].filter((x) => x[1]);
   const digits = String(b.bizNo ?? "").replace(/\D/g, "");
-  const wide = new Set([t("footer.biz_address"), t("footer.biz_hosting")]);
   const check = digits.length === 10 ? html`<a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${digits}" target="_blank" rel="noopener">${t("footer.biz_check")} ↗</a>` : "";
-  document.getElementById("ftbiz").innerHTML = String(html`${items.length ? html`<dl class="fbiz">${items.map((x) => html`<div class="${wide.has(x[0]) ? "w" : ""}"><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`)}</dl>` : ""}
-    <div class="fbot"><p class="cp">© ${new Date().getFullYear()} ${b.name || "Lesson Link"}. All rights reserved.</p>${check}</div>`);
+  // 한 줄씩 이어 쓰는 작은 글씨(내용이 없으면 줄째 뺀다)
+  document.getElementById("ftbiz").innerHTML = String(html`${items.length ? html`<p class="fbz">${items.map((x) => html`<span><em>${x[0]}</em>${x[1]}</span>`)}</p>` : ""}
+    <p class="cp">© ${new Date().getFullYear()} ${b.name || "Lesson Link"}. All rights reserved.${check ? html` ${check}` : ""}</p>`);
 }
 applyStatic();
 drawFooter();
