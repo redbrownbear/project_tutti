@@ -20,6 +20,11 @@
 - LIVE에 손대는 모든 작업(배포, 설정, 데이터, 콘솔)은 하기 전에 사용자에게 알린다.
 - 그 밖의 브랜치가 정말 필요하면 만들기 전에 사용자에게 먼저 묻는다.
 
+## 환경(DEV / LIVE)
+- 자세한 내용은 `docs/architecture/environments.md`. 개발은 DEV(dev.lesson-link.co)에서만 하고, LIVE(lesson-link.co)는 공개 전까지 '준비 중'으로 닫아 둔다.
+- LIVE DB는 빈 상태로 시작한다. DEV에서 옮기는 것은 관리자 공용 데이터(분야 · FAQ · 정책값 · 수수료 정책 · 학교 · 일정 · 콩쿠르 출처)뿐이고 `/jobs/shared-data`로 한다. 사용자 · 주문 · 결제는 옮기지 않는다.
+- 환경별 값은 코드에 분기로 넣지 않는다: 웹은 `scripts/hosting-env.mjs`, 서버는 Cloud Run 환경 변수 · Secret, 앱은 `APP_ENV` dart-define.
+
 ## 커밋 메시지
 - 첫 줄은 `[브랜치] YYYYMMDD 내용` — 날짜는 한국 시간. 예: `[main] 20261206 백엔드 뼈대 추가`
 - 한 커밋에는 한 가지 변경만 담고, 성격이 다른 변경은 커밋을 나눈다.

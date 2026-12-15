@@ -7,11 +7,15 @@
 |---|---|---|
 | 브랜치 | `main` (매일 커밋) | `live` (main 병합만, 직접 커밋 금지) |
 | GCP · Firebase 프로젝트 | project-masters-dev | project-masters-live |
-| 웹 · 관리자 | dev.lesson-link.co (lesson-link.co로 들어오면 '준비 중' 화면, 2026-12-14부터) | lesson-link.co |
+| 웹 · 관리자 | dev.lesson-link.co, project-masters-dev.web.app | lesson-link.co, project-masters-live.web.app (2026-12-15 도메인 옮김, 공개 전까지 '준비 중') |
 | 배포 | main push → `deploy.yml` 자동 | live push → `deploy-live.yml` (사용자 허락 후) |
 | 결제 | 토스 테스트 키, payment_test_mode 켜도 됨 | 실제 키(승인 후), test_mode 끔 |
-| 접속 | 들어오자마자 로그인, 허가한 계정만(`DEV_ACCESS=1`, 2026-12-14 켬), 검색 차단 | 누구나 |
-| DB | Cloud SQL lessonnote-dev (f1-micro) | Cloud SQL 새 인스턴스 (g1-small, 자동 백업 · 시점 복구) |
+| 접속 | 들어오자마자 로그인, 허가한 계정만(`DEV_ACCESS=1`, 2026-12-14 켬), 검색 차단 | 공개 전: 모든 주소 '준비 중'(약관 · 개인정보 · 환불만 열림), 검색 차단. 공개 후: 누구나 |
+| DB | Cloud SQL lessonnote-dev (f1-micro) | Cloud SQL lessonnote-live (g1-small, 자동 백업 · 시점 복구) |
+| API | lessonnote-api (asia-northeast3) | lessonnote-api-855772049370.asia-northeast3.run.app |
+| 파일 버킷 | project-masters-dev 버킷 | project-masters-live-lessonnote-media |
+| 예약 작업 | 켜짐 | 만들어 두고 멈춤(공개할 때 켠다) |
+| DNS(Cloudflare) | dev CNAME → project-masters-dev.web.app | A 199.36.158.100 + TXT hosting-site=project-masters-live |
 
 ## 환경 값이 정해지는 곳
 - 웹 · 관리자: `apps/*/js/config.js`(DEV 값) + `scripts/hosting-env.mjs`(LIVE 값). `scripts/build-hosting.mjs`가
@@ -25,16 +29,30 @@
   LIVE에는 넣지 않는다. 허가 계정 목록은 `deploy.yml`의 `dev_access_accounts`에서 고친다(회사 Google 계정은 기본 허용).
 - 앱: `--dart-define=APP_ENV=dev|live` (`apps/mobile/lib/core/config/app_config.dart`).
 
+## 공용 데이터 옮기기 (DEV → LIVE)
+LIVE는 빈 DB로 시작하고(2026-12-14 사용자), 관리자가 DEV에 넣은 공용 값만 옮긴다:
+분야 · FAQ · 정책값(app_settings) · 수수료 정책 · 학교 · 일정 · 콩쿠르 출처. 사용자 · 주문 · 결제 · 파일은 옮기지 않는다.
+- 서버 작업 `GET /jobs/shared-data`(내보내기) · `POST /jobs/shared-data`(가져오기), 헤더 `X-Jobs-Token`(각 환경의 Secret `jobs-token`).
+  코드: `backend/api/src/modules/jobs/sharedData.ts`. 덮어쓰기만 하고 지우지 않는다. 분야 · 학교 · 콩쿠르 출처는 slug · 이름 · url로 맞추고
+  분야 id가 다르면 상위 분야 · 일정 · 출처의 category_id를 LIVE id로 바꾼다. 만든 사람 열은 비운다. 다시 돌려도 같은 결과.
+- 사용자 PC에서(Cloud Run 주소에 접속 가능한 곳):
+  `curl -H "X-Jobs-Token: <DEV 토큰>" <DEV API>/jobs/shared-data > shared.json` →
+  `curl -X POST -H "X-Jobs-Token: <LIVE 토큰>" -H "Content-Type: application/json" --data-binary @shared.json <LIVE API>/jobs/shared-data`
+- 주의: 정책값에는 `payment_test_mode` · `lesson_room_test_mode`가 들어 있다. 공개 전에 LIVE 관리자에서 꺼야 한다.
+
 ## 배포 · 되돌리기
 - DEV: main에 push하면 바뀐 쪽만 배포. 손으로: Actions > deploy > Run workflow.
 - LIVE: `git checkout live && git merge --no-edit main && git push origin live` (허락 받은 뒤). 워크플로가 live에만 있는
   일반 커밋이 있으면 멈추고, API를 올리기 전에 Cloud SQL 백업을 만든다.
-- 처음 연결: `scripts\setup-github-deploy.cmd live` → 저장소 변수 `LIVE_WIF_PROVIDER`, `LIVE_DEPLOY_SA`, `LIVE_SQL_INSTANCE`.
+- LIVE 연결 값(WIF · 배포 계정 · SQL 인스턴스)은 `deploy-live.yml` 기본값에 있다(저장소 변수가 있으면 그게 우선).
+- LIVE 프로젝트를 처음부터 다시 만들 때: `scripts\setup-live.cmd` (사용자 PC, gcloud · firebase 로그인 필요).
+- LIVE 프로젝트는 marketmile 조직 아래라 Cloud Run을 allUsers로 못 연다 → `--no-invoker-iam-check`(인증은 서버가 Firebase 토큰으로).
 - 되돌리기: Cloud Run 콘솔 > lessonnote-api > 리비전 > 이전 리비전에 트래픽 100%
   (`gcloud run services update-traffic lessonnote-api --to-revisions <리비전>=100 --region asia-northeast3 --project <프로젝트>`),
   Hosting 콘솔 > 출시 기록 > 이전 버전 롤백. DB 마이그레이션은 되돌리지 않으므로 필요하면 배포 직전 백업으로 복원.
 
-## 남은 단계 (설계서 6장)
-1. ~~코드 정리~~ (2026-12-14)
-2. LIVE 프로젝트 만들기(비용 발생, 사용자 PC에서) 3. LIVE 첫 배포(공개 전) 4. 분리 검증
-5. 도메인 전환(별도 승인) 6. DEV 잠금(`DEV_ACCESS=1`) 7. 이 문서 갱신
+## 진행 상황
+- 2026-12-14 코드 정리 · DEV 잠금 · lesson-link.co 닫기
+- 2026-12-15 LIVE 프로젝트 생성, 첫 배포(live 브랜치), 공개 전 닫기, lesson-link.co → LIVE 도메인 전환, 공용 데이터 이전 작업 추가
+- 남은 것: LIVE Firebase Authentication 켜기 · 허용 도메인, 웹 푸시 키, 공용 데이터 실제 이전, 카카오 · 네이버 LIVE 앱,
+  결제 실 키(별도 승인), 공개(닫기 해제 + 예약 작업 켜기 + 테스트 모드 끄기)
