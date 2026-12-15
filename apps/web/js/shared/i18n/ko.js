@@ -2434,6 +2434,7 @@ export default {
  "request.material": "자료",
  "request.next_upload": "다음: {kind} 올리기",
  "request.no_repeat": "지금은 같은 곡 할인을 받을 수 없어요. 보통 신청으로 진행돼요.",
+ "request.normal_crit": "일반 코멘트",
  "request.one_piece_audio": "한 녹음에는 한 곡만",
  "request.one_piece_body": "담아 주세요. 다른 곡이 섞여 있으면 선생님이 보완을 요청할 수 있어요. 곡마다 따로 신청해 주세요.",
  "request.one_piece_video": "한 영상에는 한 곡만",

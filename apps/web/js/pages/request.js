@@ -27,8 +27,9 @@ export async function requestPage(el, { params, query }) {
     ({ expert: t, service: s, repeat }) => {
       if (!s) return html`<div class="wrap pgh">${state.empty(tr("request.unavailable"), tr("request.unavailable_sub"), html`<a class="b" href="/teachers/${query.t}">${tr("request.teacher_profile")}</a>`)}</div>`;
       const name = t.displayName || tr("common.teacher");
-      // 취미 코멘트(a=hobby): 금액은 서버가 계산한 상품별 취미 가격
-      const hobbyPrice = !repeat && query.a === "hobby" ? t.hobby?.priceByService?.[s.id] : undefined;
+      // 취미 코멘트(a=hobby): 금액은 서버가 계산한 상품별 취미 가격. 프로필 버튼은 하나(코멘트 받기)라 여기서 고른다(2026-12-15 사용자)
+      const hobbyOf = repeat ? undefined : t.hobby?.priceByService?.[s.id];
+      const hobbyPrice = query.a === "hobby" ? hobbyOf : undefined;
       const price = hobbyPrice ?? s.priceKrw;
       const title = hobbyPrice ? `${s.title} · ${tr("request.hobby_crit")}` : s.title;
       // 영상 길이 가격(정책값이 있을 때): 기본가에 N분 포함, 넘으면 1분당 추가
@@ -51,6 +52,7 @@ export async function requestPage(el, { params, query }) {
               ? html`<li>${tr("request.step_pay_first")}</li><li>${tr("request.step_upload_after", { kind: s.mediaType === "video" ? tr("request.perf_video") : s.mediaType === "audio" ? tr("request.perf_audio") : kind })}</li>`
               : html`<li>${tr("request.step_upload", { kind: s.mediaType === "video" ? tr("request.perf_video") : s.mediaType === "audio" ? tr("request.perf_audio") : kind })}</li><li>${byLength ? tr("request.step_pay_length") : tr("request.step_pay")}</li>`}<li>${tr("request.step_accept")}</li><li>${tr("request.step_confirm")}</li></ol></div>
         </div><aside class="stick"><div class="pn">
+          ${hobbyOf ? html`<div class="chips" style="margin-bottom:14px"><a class="chip${hobbyPrice ? "" : " on"}" href="/request/${s.id}?t=${t.id}">${tr("request.normal_crit")} · ${won(s.priceKrw)}</a><a class="chip${hobbyPrice ? " on" : ""}" href="/request/${s.id}?t=${t.id}&a=hobby">${tr("request.hobby_crit")} · ${won(hobbyOf)}</a></div>` : ""}
           <dl class="kv"><dt>${title}</dt><dd>${won(repeat ? repeat.priceKrw : price)}</dd>${repeat ? html`<dt>${tr("request.repeat_discount", { pct: repeat.pct })}</dt><dd>−${won(repeat.discountKrw)}</dd>` : ""}<dt class="tot">${byLength ? tr("request.base_amount") : tr("request.pay_amount")}</dt><dd class="tot">${won(repeat ? repeat.amountKrw : price)}</dd></dl>
           ${byLength ? html`<p class="note" style="margin-top:8px">${tr("request.length_rule", { min: inc, price: won(per) })}</p>` : ""}
           <button type="button" class="b dk w" style="margin-top:20px" id="go">${payFirst ? tr("orders.208", { amount: won(repeat ? repeat.amountKrw : price) }) : tr("request.next_upload", { kind })}</button>

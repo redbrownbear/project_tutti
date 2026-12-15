@@ -2434,6 +2434,7 @@ export default {
  "request.material": "materials",
  "request.next_upload": "Next: upload {kind}",
  "request.no_repeat": "The same-piece discount isn't available right now. This will be a regular request.",
+ "request.normal_crit": "Standard comment",
  "request.one_piece_audio": "One piece per recording",
  "request.one_piece_body": "please. If other pieces are mixed in, the teacher may ask you to re-upload. Request each piece separately.",
  "request.one_piece_video": "One piece per video",

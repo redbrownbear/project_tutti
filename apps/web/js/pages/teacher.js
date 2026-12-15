@@ -94,7 +94,6 @@ export async function teacherPage(el, { params }) {
               <ul>${s.description ? html`<li>${s.description}</li>` : ""}<li>${[td(s.category?.name), tr("teacher.upload_kind", { kind: MEDIA_TYPE[s.mediaType] ?? s.mediaType })].filter(Boolean).join(" · ")}</li>
               ${s.perMinuteKrw && typeof t.policies?.crit_included_minutes === "number" ? html`<li>${tr("teacher.per_minute", { min: t.policies.crit_included_minutes, price: won(s.perMinuteKrw) })}</li>` : ""}</ul>
               <div class="f"><div><b>${won(s.priceKrw)}</b><small>${tr("teacher.v6_once")}</small></div><span>
-                ${t.hobby?.priceByService?.[s.id] ? html`<a class="fbt ol" data-crit href="/request/${s.id}?t=${t.id}&a=hobby">${tr("teacher.hobby_crit", { price: won(t.hobby.priceByService[s.id]) })}</a>` : ""}
                 <a class="fbt or" data-crit href="/request/${s.id}?t=${t.id}">${tr("teacher.get_feedback")}</a></span></div></div>`,
           )}
           <div id="lesson"></div>

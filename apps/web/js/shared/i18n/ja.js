@@ -2434,6 +2434,7 @@ export default {
  "request.material": "資料",
  "request.next_upload": "次へ：{kind}をアップロード",
  "request.no_repeat": "現在は同じ曲の割引を受けられません。通常の申し込みとして進みます。",
+ "request.normal_crit": "通常コメント",
  "request.one_piece_audio": "1つの録音には1曲だけ",
  "request.one_piece_body": "にしてください。他の曲が混ざっていると、先生が再提出を依頼することがあります。曲ごとに別々に申し込んでください。",
  "request.one_piece_video": "1つの動画には1曲だけ",

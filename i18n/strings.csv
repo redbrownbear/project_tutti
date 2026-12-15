@@ -552,6 +552,7 @@ request.one_piece_audio,한 녹음에는 한 곡만,One piece per recording,1つ
 request.one_piece_video,한 영상에는 한 곡만,One piece per video,1つの動画には1曲だけ,
 request.repeat,같은 곡 다시 신청,Same piece again,同じ曲を再申し込み,
 request.teacher_profile,선생님 프로필,Teacher profile,先生のプロフィール,
+request.normal_crit,일반 코멘트,Standard comment,通常コメント,
 request.hobby_crit,취미 코멘트,Hobby feedback,趣味コメント,
 request.upload_kind,올리는 자료,Upload type,アップロードする資料,
 request.perf_video,연주 영상,performance video,演奏動画,
