@@ -3003,3 +3003,20 @@ market.pages_pdf,{n}쪽 · PDF,{n} pages · PDF,{n}ページ・PDF,웹 v6 악보
 market.how_get,받는 법,How you get it,受け取り方,웹 v6 악보마켓
 market.after_pay,결제 후 바로 볼 수 있어요,Available right after payment,決済後すぐに見られます,웹 v6 악보마켓
 market.no_other,아직 다른 악보가 없어요,No other scores yet,まだ他の楽譜はありません,웹 v6 악보마켓
+teacher.v6_highlight,하이라이트,Highlights,ハイライト,
+teacher.v6_about,선생님 소개,About,先生の紹介,
+teacher.v6_products,레슨 상품,Lessons & services,レッスン商品,
+teacher.v6_reviews,후기,Reviews,レビュー,
+teacher.v6_video,영상,Videos,動画,
+teacher.v6_mode_comment,코멘트,Feedback,コメント,
+teacher.v6_kp_reviews,후기,Reviews,レビュー,
+teacher.v6_kp_from,시작 가격,Starting at,最低価格,
+teacher.v6_kp_modes,레슨 방식,Lesson types,レッスン方式,
+teacher.v6_cred,자격 · 학력,Credentials & education,資格・学歴,
+teacher.v6_more,더 보기,Show more,もっと見る,
+teacher.v6_fold,접기,Show less,閉じる,
+teacher.v6_specialty,전문 분야,Specialties,専門分野,
+teacher.v6_once,1회 결제,One-time payment,1回払い,
+teacher.v6_hl_comments,레슨링크 코멘트 {n}회,{n} feedback sessions on LessonLink,レッスンリンクでのコメント{n}回,
+teacher.v6_review_basis,후기 {n}개 기준,Based on {n} reviews,レビュー{n}件,
+teacher.v6_all_rating,전체 평점,Overall rating,全体評価,

@@ -1129,3 +1129,49 @@ a.fme { text-decoration: none; }
 .w6md .w6tc .hd .av0 { font-size: 26px; }
 .w6by { text-decoration: none; }
 a.mkr { color: inherit; text-decoration: none; }
+
+/* 선생님 프로필(시안 .fpr / .fpb) — 사진이 없어 어두운 띠 + 주황 빛, 이름 첫 글자 */
+.tpv6 .fpr .cv { background: radial-gradient(60% 90% at 80% 0%, #fb491340, transparent 70%), radial-gradient(50% 80% at 10% 100%, #ffffff14, transparent 70%), #1d1b18; filter: none !important; transform: none; inset: 0; }
+.tpv6 .fpr .shade { position: absolute; inset: 0; }
+.tpv6 .fpr .fin { max-width: 1200px; margin: 0 auto; padding-left: 32px; padding-right: 32px; padding-bottom: 46px; }
+.tpv6 .fpr .av .w5pic.ini { width: 112px; height: 112px; border-radius: 50%; border: 3px solid #ffffff33; background: #2e2c28; color: #fff; display: grid; place-items: center; font-size: 42px; font-weight: 700; }
+.tpv6 .fpr h1 .vf { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--o); color: #fff; font-size: 13px; vertical-align: middle; }
+.tpv6 .fpr .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px !important; }
+.tpv6 .fpr .chips .chip { font-size: 11.5px; font-weight: 600; background: #ffffff1a; border: 1px solid #ffffff26; border-radius: 5px; padding: 5px 9px; color: #edebe4; }
+.tpv6 .fpr .kp { flex-wrap: wrap; gap: 24px 60px; }
+.tpv6 .fpr .bt { flex-wrap: wrap; }
+.tpv6 .fpr .bt .fbt.dk { background: #ffffff1a; border: 1px solid #ffffff33; color: #fff; }
+.tpv6 .fpr .vn { margin: 18px 0 0; font-size: 12px; color: #9a978f; }
+.tpv6 .fpb { max-width: 1200px; margin: 0 auto; padding-left: 0; padding-right: 32px; }
+.tpv6 .fpb h2 small { font-size: 12px; font-weight: 500; }
+.tpv6 .fpb .pk .f span { flex-wrap: wrap; justify-content: flex-end; }
+.tpv6 .fpb .pk .f a { text-decoration: none; }
+.tpv6 .rs.one { grid-template-columns: 240px; }
+.tpv6 .srs { color: #f5a623; letter-spacing: 1px; font-size: 15px; }
+.tpv6 .rs .ra .srs { display: block; margin-top: 4px; font-size: 18px; }
+.tpv6 .rr .who { display: flex; gap: 10px; align-items: center; }
+.tpv6 .rr .who b { display: block; font-size: 13.5px; }
+.tpv6 .rr .who small { display: block; }
+.tpv6 .rr .av0 { width: 34px; height: 34px; border-radius: 50%; background: #f1efe9; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+.tpv6 .nr { color: #66665f; font-size: 14.5px; margin: 0; }
+.tpv6 .rp { margin: 24px 0 0; text-align: right; }
+.tpv6 .rp .lnk { background: none; border: 0; font-size: 13px; color: var(--mute); cursor: pointer; }
+.tpv6 .gtabs button { border-radius: 999px; }
+@media (max-width: 900px) {
+  .tpv6 .fpb { grid-template-columns: 1fr !important; padding-left: 32px; }
+  .tpv6 .fpb .sn { position: sticky; top: 76px; z-index: 5; flex-direction: row; overflow-x: auto; background: #fff; padding: 0; border-bottom: 1px solid #e6e6e6; scrollbar-width: none; }
+  .tpv6 .fpb .sn button { height: 44px; padding: 10px 14px !important; border-left: 0 !important; font-size: 14px !important; }
+  .tpv6 .fpb .sn button.on:after { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 3px; }
+}
+@media (max-width: 640px) {
+  .tpv6 .fpr .fin, .tpv6 .fpb { padding-left: 16px; padding-right: 16px; }
+  .tpv6 .fpr .id { flex-direction: column; gap: 14px; }
+  .tpv6 .fpr .av, .tpv6 .fpr .av .w5pic.ini { width: 76px; height: 76px; font-size: 30px; }
+  .tpv6 .fpr .id h1 { font-size: 30px !important; }
+  .tpv6 .fpr .kp { gap: 16px 28px; }
+  .tpv6 .fpr .kp > div { flex: 1 1 40%; }
+  .tpv6 .rs { grid-template-columns: 1fr; gap: 20px; }
+  .tpv6 .hlg { grid-template-columns: 1fr; }
+  .tpv6 .pk .f { flex-direction: column; align-items: stretch; gap: 12px; }
+}
+.tpv6 .fpr .tl { border: 0 !important; padding: 0 !important; }

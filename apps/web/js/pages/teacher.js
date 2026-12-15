@@ -6,13 +6,14 @@ import { MEDIA_TYPE } from "../labels.js";
 import { credentialsView, mediaView } from "./credentials.js";
 import { NOTE_KIND } from "./notes.js";
 import { session, whenReady } from "../session.js";
-import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, html, toast, view, won } from "../shared/ui.js";
 import { go } from "../router.js";
 import { bookingDialog } from "../lesson-ui.js";
 import { startPayment } from "../pay-flow.js";
 import { ensureAge } from "../login-flow.js";
 // 이 파일은 선생님 정보를 t라는 이름으로 쓰고 있어 문구 함수는 tr로 들여온다
 import { t as tr, td } from "../shared/i18n.js";
+import { isProfessor, pic } from "./v6-parts.js";
 
 export async function teacherPage(el, { params }) {
   const data = await view(
@@ -23,74 +24,119 @@ export async function teacherPage(el, { params }) {
     },
     ({ expert: t, services: all }) => {
       const services = all.filter((s) => s.kind !== "lesson");
+      const lessons = all.filter((s) => s.kind === "lesson");
       const name = t.displayName || tr("home.no_name");
       const st = t.stats ?? {};
-      return html`<section class="tph"><span class="gl" aria-hidden="true">${name[0]}</span><div class="wrap">
-      <a class="back" href="/">${tr("nav.find_teacher")}</a>
-      <div class="tp">${(t.categories ?? []).map((c) => td(c.name)).join(" · ")}</div>
-      <h1>${name}${t.verified ? html` <span class="st g" style="font-size:13px;vertical-align:middle">${tr("teacher.verified")}</span>` : ""}</h1><p class="ttl">${[t.careerLine, t.headline].filter(Boolean).join(" · ")}</p>
-      ${headChips(t)}<p class="note" style="margin-top:6px">${tr("teacher.verified_only")}${t.anonymous ? ` ${tr("teacher.anonymous_note")}` : ""}</p>
-      <div class="kpi" style="margin-top:18px"><div>${tr("teacher.total_comments")}<b>${st.commentCount ?? 0}</b></div><div>${tr("teacher.rating")}<b>${st.reviewCount ? `★ ${st.averageStars}` : "—"}</b></div><div>${tr("teacher.avg_reply")}<b>${replyText(st.replyAvgHours)}</b></div></div></div></section>
-      <div class="wrap"><div class="cols af" style="padding-top:34px"><div>
-        <div class="pn"><h3>${tr("teacher.service_guide")}</h3><div id="guide"></div>
-          <div class="alert" style="margin-top:12px"><b>${tr("teacher.cancel_refund")}</b><p style="margin-top:4px">${tr("teacher.refund_rule", { period: hoursText(typeof t.policies?.lesson_free_cancel_hours === "number" ? t.policies.lesson_free_cancel_hours : 72) })}</p></div></div>
-        ${hobbyCard(t)}
-        <div class="pn"><h3>${tr("teacher.message")}</h3>${t.bio ? html`<p class="quote" style="white-space:pre-line">${t.bio}</p>` : html`<p class="sub">${tr("teacher.no_bio")}</p>`}</div>
-        ${careerPanel(t)}
-        ${t.teachingStyle ? html`<div class="pn"><h3>${tr("teacher.teaching_style")}</h3><p style="white-space:pre-line">${t.teachingStyle}</p></div>` : ""}
-        ${t.teachAges?.length ? html`<div class="pn"><h3>${tr("teacher.teach_ages")}</h3>${agesView(t.teachAges)}</div>` : ""}
-        ${t.curriculum ? curriculumView(t.curriculum) : ""}
-        <div class="pn"><h3>${tr("teacher.media")}</h3><div id="media"></div></div>
-        <div class="pn"><h3>${tr("teacher.creds")}</h3><div id="creds"></div></div>
-        <div class="pn"><h3>${tr("teacher.sheet_sales")} <small class="note">${tr("teacher.sheet_sales_hint")}</small></h3><div id="notes"></div></div>
-        <div class="pn"><h3>${tr("teacher.reviews")}</h3><div id="reviews"></div></div>
-      </div><aside class="stick">
-        ${services.length
-          ? services.map(
-              (s) => html`<div class="prod"><div class="pt"><span>${s.title}</span><b>${won(s.priceKrw)}</b></div>
-              ${s.perMinuteKrw && typeof t.policies?.crit_included_minutes === "number" ? html`<p class="note">${tr("teacher.per_minute", { min: t.policies.crit_included_minutes, price: won(s.perMinuteKrw) })}</p>` : ""}
-              <p>${s.description ?? ""}${s.description ? html`<br>` : ""}<small class="note">${td(s.category?.name) ?? ""} · ${tr("teacher.upload_kind", { kind: MEDIA_TYPE[s.mediaType] ?? s.mediaType })}</small></p>
-              <a class="b dk w" data-crit href="/request/${s.id}?t=${t.id}">${tr("teacher.get_feedback")}</a>
-              ${t.hobby?.priceByService?.[s.id] ? html`<a class="b w" data-crit style="margin-top:6px" href="/request/${s.id}?t=${t.id}&a=hobby">${tr("teacher.hobby_crit", { price: won(t.hobby.priceByService[s.id]) })}</a>` : ""}</div>`,
-            )
-          : state.empty(tr("teacher.no_products"))}
-        <div class="prod"><div class="pt"><span>${tr("teacher.lesson_1on1")}</span></div><div id="lesson"></div></div>
-        <button type="button" class="b w" id="fav">${tr("teacher.fav")}</button>
-        <p style="text-align:right;margin-top:10px"><button type="button" class="lnk" id="rep" style="background:none;border:0;font-size:13px;color:var(--mute)">${tr("teacher.report")}</button></p>
-      </aside></div></div>`;
+      const cats = (t.categories ?? []).map((c) => td(c.name));
+      const prices = [
+        ...services.map((s) => s.priceKrw),
+        ...lessons.flatMap((s) => [s.lessonOptions?.online?.priceKrw, s.lessonOptions?.offline?.priceKrw]),
+      ].filter((n) => typeof n === "number" && n > 0);
+      const from = prices.length ? Math.min(...prices) : null;
+      const modes = [
+        services.length ? tr("teacher.v6_mode_comment") : null,
+        lessons.some((s) => s.lessonOptions?.online) ? tr("method.online") : null,
+        lessons.some((s) => s.lessonOptions?.offline) ? tr("method.offline") : null,
+      ].filter(Boolean);
+      const region = t.offlineRegion?.sido ? `${td(t.offlineRegion.sido)}${t.offlineRegion.sigungu ? ` ${t.offlineRegion.sigungu}` : ""}` : "";
+      const sm = [isProfessor(t) ? tr("teacher.chip_professor") : "", region, cats.join(" · ")].filter(Boolean).join(" · ");
+      const label = t.careerLine || cats[0] || "";
+      const hl = highlights(t);
+      const creds = credChips(t);
+      const bio = (t.bio ?? "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+      const sections = [
+        (hl.length || creds.length || t.teachingStyle) && ["hl", tr("teacher.v6_highlight")],
+        ["ab", tr("teacher.v6_about")],
+        ["sv", tr("teacher.service_guide")],
+        ["pp", tr("teacher.v6_products")],
+        ["rv", tr("teacher.v6_reviews")],
+        ["vd", tr("teacher.v6_video")],
+        ["nt", tr("teacher.sheet_sales")],
+        ["cr", tr("teacher.creds")],
+      ].filter(Boolean);
+      return html`<div class="w5F tpv6"><div class="fpr"><div class="cv"></div><div class="shade"></div><div class="fin">
+        ${label ? html`<span class="lbp">${label}</span>` : ""}
+        <div class="id"><span class="av">${pic(t)}</span><div>
+          <h1>${name}${t.verified ? html` <span class="vf" title="${tr("teacher.verified")}">✓</span>` : ""}</h1>
+          ${t.headline ? html`<p class="tl">${t.headline}</p>` : ""}
+          ${sm ? html`<p class="sm">${sm}</p>` : ""}
+          ${headChips(t)}
+        </div></div>
+        <div class="kp">
+          <div><i>★</i><span><small>${tr("teacher.v6_kp_reviews")}</small><b>${st.reviewCount ? `${Number(st.averageStars ?? 0).toFixed(1)} (${st.reviewCount})` : "—"}</b></span></div>
+          <div><i class="o">₩</i><span><small>${tr("teacher.v6_kp_from")}</small><b>${from != null ? won(from) : "—"}</b></span></div>
+          <div><i class="p">♪</i><span><small>${tr("teacher.total_comments")}</small><b>${st.commentCount ?? 0}</b></span></div>
+          <div><i class="g">◷</i><span><small>${tr("teacher.avg_reply")}</small><b>${replyText(st.replyAvgHours)}</b></span></div>
+        </div>
+        ${modes.length ? html`<div class="kp2"><i class="g">◎</i><span><small>${tr("teacher.v6_kp_modes")}</small><b class="lw">${modes.map((m) => html`<em>${m}</em>`)}</b></span></div>` : ""}
+        <div class="bt"><button type="button" class="fbt or" data-fsc="pp">${tr("teacher.v6_products")}</button><button type="button" class="fbt dk" data-fsc="rv">${tr("teacher.v6_reviews")}</button><button type="button" class="fbt dk" id="fav">${tr("teacher.fav")}</button></div>
+        <p class="vn">${tr("teacher.verified_only")}${t.anonymous ? ` ${tr("teacher.anonymous_note")}` : ""}</p>
+      </div></div>
+      <div class="fin fpb"><aside class="sn">${sections.map(([k, n], i) => html`<button type="button" class="${i === 0 ? "on" : ""}" data-fsc="${k}">${n}</button>`)}</aside><div class="mc">
+        <div id="own"></div>
+        ${sections.some(([k]) => k === "hl") ? html`<section id="fs-hl" class="hls">
+          ${creds.length ? html`<h6>${tr("teacher.v6_cred")}</h6><div class="spc lt">${creds.map((c) => html`<span>${c}</span>`)}</div>` : ""}
+          ${hl.length ? html`<h6>${tr("teacher.v6_highlight")}</h6><ul class="hlg">${hl.map((v) => html`<li>${v}</li>`)}</ul>` : ""}
+          ${t.teachingStyle ? html`<h6>${tr("teacher.teaching_style")}</h6><p style="white-space:pre-line">${t.teachingStyle}</p>` : ""}
+        </section>` : ""}
+        <section id="fs-ab"><h2>${tr("teacher.v6_about")}</h2>
+          ${bio.length ? html`<div class="abt">${bio.map((p) => html`<p style="white-space:pre-line">${p}</p>`)}</div><button type="button" class="more" data-abx hidden>${tr("teacher.v6_more")}</button>` : html`<p class="sub">${tr("teacher.no_bio")}</p>`}
+          ${(t.specialties ?? []).length ? html`<h6>${tr("teacher.v6_specialty")}</h6><div class="spc">${t.specialties.map((s) => html`<span>${td(s)}</span>`)}</div>` : ""}
+          ${t.teachAges?.length ? html`<h6>${tr("teacher.teach_ages")}</h6>${agesView(t.teachAges)}` : ""}
+          ${t.curriculum ? curriculumView(t.curriculum) : ""}
+          ${hobbyCard(t)}
+        </section>
+        <section id="fs-sv"><h2>${tr("teacher.service_guide")}</h2><div id="guide"></div>
+          <div class="alert" style="margin-top:16px"><b>${tr("teacher.cancel_refund")}</b><p style="margin-top:4px">${tr("teacher.refund_rule", { period: hoursText(typeof t.policies?.lesson_free_cancel_hours === "number" ? t.policies.lesson_free_cancel_hours : 72) })}</p></div></section>
+        <section id="fs-pp"><div class="ph2"><h2>${tr("teacher.v6_products")}</h2></div>
+          ${services.map(
+            (s) => html`<div class="pk"><div class="t"><h3>${s.title}</h3><span>◷ ${tr("teacher.v6_mode_comment")}</span></div>
+              <ul>${s.description ? html`<li>${s.description}</li>` : ""}<li>${[td(s.category?.name), tr("teacher.upload_kind", { kind: MEDIA_TYPE[s.mediaType] ?? s.mediaType })].filter(Boolean).join(" · ")}</li>
+              ${s.perMinuteKrw && typeof t.policies?.crit_included_minutes === "number" ? html`<li>${tr("teacher.per_minute", { min: t.policies.crit_included_minutes, price: won(s.perMinuteKrw) })}</li>` : ""}</ul>
+              <div class="f"><div><b>${won(s.priceKrw)}</b><small>${tr("teacher.v6_once")}</small></div><span>
+                ${t.hobby?.priceByService?.[s.id] ? html`<a class="fbt ol" data-crit href="/request/${s.id}?t=${t.id}&a=hobby">${tr("teacher.hobby_crit", { price: won(t.hobby.priceByService[s.id]) })}</a>` : ""}
+                <a class="fbt or" data-crit href="/request/${s.id}?t=${t.id}">${tr("teacher.get_feedback")}</a></span></div></div>`,
+          )}
+          <div id="lesson"></div>
+          ${!services.length && !lessons.length ? html`<p class="nr">${tr("teacher.no_products")}</p>` : ""}
+        </section>
+        <section id="fs-rv"><h2>${tr("teacher.v6_reviews")}</h2><div id="reviews"></div></section>
+        <section id="fs-vd"><h2>${tr("teacher.v6_video")}</h2><div id="media"></div></section>
+        <section id="fs-nt"><h2>${tr("teacher.sheet_sales")} <small class="note">${tr("teacher.sheet_sales_hint")}</small></h2><div id="notes"></div></section>
+        <section id="fs-cr"><h2>${tr("teacher.creds")}</h2>${careerPanel(t)}<div id="creds"></div>
+          <p class="rp"><button type="button" class="lnk" id="rep">${tr("teacher.report")}</button></p></section>
+      </div></div></div>`;
     },
   );
   if (!data) return;
+  bindProfileNav(el);
   // 내 프로필이면 신청 · 찜 · 신고 버튼을 숨긴다(QA L-14). 보이는 모습은 그대로 확인할 수 있다
   await whenReady();
   if (session.expert?.id && session.expert.id === params.id) {
     el.classList.add("own-profile");
-    el.querySelector("aside")?.insertAdjacentHTML("afterbegin", String(html`<p class="note" style="margin-bottom:12px">${tr("teacher.own_profile")}</p>`));
+    el.querySelector("#own").innerHTML = String(html`<p class="note" style="margin-bottom:24px">${tr("teacher.own_profile")}</p>`);
   }
-  // 서버에 아직 없는 부분은 같은 '준비 중' 모양으로 보여 준다
   view(el.querySelector("#creds"), () => api.expertCredentials(params.id), (c) => {
-    el.querySelector("#media").innerHTML = String(mediaView(c.media));
+    // 영상이 없으면 영상 칸과 왼쪽 메뉴 줄을 숨긴다
+    if (!c.media?.length) hideSection(el, "vd");
+    else el.querySelector("#media").innerHTML = String(mediaView(c.media));
     return credentialsView(c);
   });
-  view(el.querySelector("#reviews"), () => api.expertReviews(params.id), ({ reviews, summary }) =>
-    reviews.length
-      ? html`<p style="margin-bottom:14px"><b style="font-size:22px">★ ${summary.averageStars ?? "-"}</b> <span class="sub">${tr("teacher.review_summary", { n: summary.reviewCount, done: summary.completedCount })}</span></p>
-        <div class="tl">${reviews.map(
-          (r) => html`<div><b>${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} <small style="display:inline">${r.author ?? tr("teacher.deleted_member")} · ${r.serviceTitle} · ${dateText(r.createdAt)}</small></b>
-            ${r.tags.length ? html`<p class="chips" style="margin:6px 0">${r.tags.map((t) => html`<span class="chip">${t}</span>`)}</p>` : ""}
-            ${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}</div>`,
-        )}</div>`
-      : state.empty(tr("teacher.no_reviews"), summary.completedCount ? tr("teacher.done_count", { n: summary.completedCount }) : ""),
-  );
+  view(el.querySelector("#reviews"), () => api.expertReviews(params.id), ({ reviews, summary }) => reviewsView(reviews, summary));
   const lessonSvcs = data.services.filter((s) => s.kind === "lesson");
   const lessonEl = el.querySelector("#lesson");
   lessonEl.innerHTML = String(
     lessonSvcs.length
-      ? html`${lessonSvcs.map(
-          (s) => html`<p><b>${s.title}</b><br><small class="note">${tr("unit.minutes", { n: s.lessonOptions.durationMin })}${s.lessonOptions.offline ? ` · ${tr("method.offline")} ${won(s.lessonOptions.offline.priceKrw)}(${s.lessonOptions.offline.location})` : ""}${s.lessonOptions.online ? ` · ${tr("method.online")} ${won(s.lessonOptions.online.priceKrw)}` : ""}${s.lessonOptions.weekdays?.length ? ` · ${s.lessonOptions.weekdays.map((d) => tr("date.weekdays_sun").split(",")[d]).join(tr("date.weekday_join"))}` : ""}${s.lessonOptions.timeNote ? ` · ${s.lessonOptions.timeNote}` : ""}</small></p>
-            <button type="button" class="b w" data-book="${s.id}" style="margin-bottom:10px">${tr("teacher.pick_time")}</button>`,
-        )}<p class="note">${tr("teacher.lesson_note")}</p>`
-      : html`<p class="sub">${tr("teacher.no_lessons")}</p>`,
+      ? html`${lessonSvcs.map((s) => {
+          const o = s.lessonOptions;
+          const ps = [o.online?.priceKrw, o.offline?.priceKrw].filter((n) => typeof n === "number");
+          return html`<div class="pk"><div class="t"><h3>${s.title}</h3><span>◷ ${tr("unit.minutes", { n: o.durationMin })}</span></div>
+            <ul>${o.offline ? html`<li>${tr("method.offline")} ${won(o.offline.priceKrw)}${o.offline.location ? ` · ${o.offline.location}` : ""}</li>` : ""}
+            ${o.online ? html`<li>${tr("method.online")} ${won(o.online.priceKrw)}</li>` : ""}
+            ${o.weekdays?.length ? html`<li>${o.weekdays.map((d) => tr("date.weekdays_sun").split(",")[d]).join(tr("date.weekday_join"))}${o.timeNote ? ` · ${o.timeNote}` : ""}</li>` : o.timeNote ? html`<li>${o.timeNote}</li>` : ""}</ul>
+            <div class="f"><div><b>${ps.length ? won(Math.min(...ps)) : ""}</b><small>${tr("teacher.lesson_note")}</small></div><span><button type="button" class="fbt or" data-book="${s.id}">${tr("teacher.pick_time")}</button></span></div></div>`;
+        })}`
+      : "",
   );
   lessonEl.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-book]");
@@ -116,7 +162,7 @@ export async function teacherPage(el, { params }) {
     notes.length
       ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><span class="st m">${NOTE_KIND[n.kind] ?? tr("teacher.sheet")}</span><div class="gr"><b>${n.title}</b><small>${n.composer ? `${n.composer} · ` : ""}${tr("teacher.note_pages", { n: n.pageCount, preview: n.previewPages.length })}</small></div><b>${won(n.priceKrw)}</b><span class="chev"></span></a>`)}</div>
         <p class="note" style="margin-top:8px">${tr("teacher.sheet_refund")}</p>`
-      : html`<p class="sub">${tr("teacher.no_sheets")}</p>`,
+      : (hideSection(el, "nt"), ""),
   );
   renderGuide(el.querySelector("#guide"), data.expert, data.services);
   // 접수 멈춤 · 이번 주 마감이면 '코멘트 받기'를 막는다
@@ -124,7 +170,7 @@ export async function teacherPage(el, { params }) {
     if (i.accepting) return;
     for (const a of el.querySelectorAll("[data-crit]")) {
       const span = document.createElement("span");
-      span.className = "b w";
+      span.className = "fbt dk";
       span.setAttribute("aria-disabled", "true");
       span.style.opacity = ".5";
       span.textContent = i.paused ? tr("teacher.paused") : tr("teacher.week_full");
@@ -134,7 +180,7 @@ export async function teacherPage(el, { params }) {
   // 찜: 로그인했으면 지금 상태를 받아 버튼에 보여 주고, 누르면 바꾼다
   const favBtn = el.querySelector("#fav");
   let fav = false;
-  const drawFav = () => (favBtn.textContent = fav ? `♥ ${tr("teacher.faved")}` : tr("teacher.fav"));
+  const drawFav = () => (favBtn.textContent = fav ? `♥ ${tr("teacher.faved")}` : `♡ ${tr("teacher.fav")}`);
   await whenReady();
   if (session.user) api.favoriteIds().then(({ ids }) => ((fav = ids.includes(params.id)), drawFav())).catch(() => {});
   favBtn.addEventListener("click", (e) => {
@@ -309,4 +355,78 @@ function careerPanel(t) {
   if (c.management) rows.push(html`<dt>${tr("teacher.management")}</dt><dd>${c.management}</dd>`);
   if (!rows.length) return "";
   return html`<div class="pn"><h3>${tr("teacher.profile")} ${c.degree ? html`<small>${tr("teacher.final_degree", { degree: DEGREE[c.degree] })}</small>` : ""}</h3><dl class="kv">${rows}</dl></div>`;
+}
+
+/** 하이라이트(실제 입력된 경력만): 수상 · 출강 · 심사 · 연주 · 매니지먼트 · 레슨링크 코멘트 수 */
+function highlights(t) {
+  const c = t.career ?? {};
+  const out = [];
+  for (const x of c.awards ?? []) out.push(x.title);
+  for (const x of c.teaching ?? []) out.push([x.school, TEACH_ROLE[x.role]].filter(Boolean).join(" "));
+  for (const x of c.judging ?? []) out.push(x);
+  for (const x of c.performing ?? []) out.push(x);
+  if (c.management) out.push(c.management);
+  if (t.stats?.commentCount) out.push(tr("teacher.v6_hl_comments", { n: t.stats.commentCount }));
+  return out.filter(Boolean).slice(0, 8);
+}
+
+/** 자격 · 학력 칩: 학력(높은 학위부터) */
+function credChips(t) {
+  const order = { dr: 0, ms: 1, un: 2, hs: 3 };
+  return [...(t.career?.education ?? [])]
+    .sort((a, b) => order[a.level] - order[b.level])
+    .map((e) => [e.school, e.major, DEGREE[e.level]].filter(Boolean).join(" "));
+}
+
+/** 후기: 평균 · 별점 분포(받아 온 후기가 전부일 때만) · 후기 줄 */
+function reviewsView(reviews, summary) {
+  if (!reviews.length)
+    return html`<p class="nr">${tr("teacher.no_reviews")}${summary.completedCount ? ` ${tr("teacher.done_count", { n: summary.completedCount })}` : ""}</p>`;
+  const all = reviews.length === summary.reviewCount;
+  const dist = [5, 4, 3, 2, 1].map((n) => [n, Math.round((reviews.filter((r) => r.stars === n).length / reviews.length) * 100)]);
+  const stars = (n) => `${"★".repeat(n)}${"☆".repeat(5 - n)}`;
+  return html`<div class="rs${all ? "" : " one"}"><div class="ra"><b>${summary.averageStars ?? "-"} <small>/ 5</small></b><span class="srs">${stars(Math.round(summary.averageStars ?? 0))}</span><small>${tr("teacher.v6_review_basis", { n: summary.reviewCount })}</small></div>
+    ${all ? html`<div class="rb"><small>${tr("teacher.v6_all_rating")}</small>${dist.map(([n, p]) => html`<div><span>${n}</span><i><em style="width:${p}%"></em></i></div>`)}</div>` : ""}</div>
+    ${reviews.map(
+      (r) => html`<div class="rr"><span class="srs">${stars(r.stars)}</span>
+        ${r.tags.length ? html`<p class="chips" style="margin:8px 0 0">${r.tags.map((x) => html`<span class="chip">${x}</span>`)}</p>` : ""}
+        ${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}
+        <div class="who"><span class="av0">${(r.author ?? "?")[0]}</span><span><b>${r.author ?? tr("teacher.deleted_member")}</b><small>${dateText(r.createdAt)} · ${r.serviceTitle}</small></span></div></div>`,
+    )}`;
+}
+
+function hideSection(el, key) {
+  el.querySelector(`#fs-${key}`)?.remove();
+  el.querySelector(`.sn [data-fsc="${key}"]`)?.remove();
+}
+
+/** 왼쪽 메뉴 · 머리 버튼(data-fsc) → 그 칸으로 스크롤, 스크롤 위치에 따라 메뉴 불 켜기, 소개 '더 보기' */
+function bindProfileNav(el) {
+  const root = el.querySelector(".tpv6");
+  if (!root) return;
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fsc]");
+    if (b) {
+      const sec = root.querySelector(`#fs-${b.dataset.fsc}`);
+      if (sec) window.scrollTo({ top: sec.getBoundingClientRect().top + window.scrollY - 90, behavior: "smooth" });
+      return;
+    }
+    const m = e.target.closest("[data-abx]");
+    if (m) {
+      const x = root.querySelector(".abt").classList.toggle("x");
+      m.textContent = x ? tr("teacher.v6_fold") : tr("teacher.v6_more");
+    }
+  });
+  const abt = root.querySelector(".abt");
+  if (abt && abt.scrollHeight > abt.clientHeight + 4) root.querySelector("[data-abx]").hidden = false;
+  else abt?.classList.add("x");
+  const onScroll = () => {
+    if (!root.isConnected) return void window.removeEventListener("scroll", onScroll);
+    let cur = null;
+    for (const s of root.querySelectorAll(".mc > section")) if (s.getBoundingClientRect().top < 140) cur = s.id.slice(3);
+    const btns = root.querySelectorAll(".sn button");
+    if (!cur && btns[0]) cur = btns[0].dataset.fsc;
+    for (const x of btns) x.classList.toggle("on", x.dataset.fsc === cur);
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
 }
