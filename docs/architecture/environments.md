@@ -24,7 +24,7 @@
 - 서버(Cloud Run 환경 변수): `FIREBASE_PROJECT_ID`, `DATABASE_URL`(Secret), `GCS_BUCKET`, `CORS_ORIGINS`, `WEB_BASE_URL`,
   토스 · 카카오 · 네이버 · LiveKit 키(Secret Manager). `CORS_ORIGINS` · `WEB_BASE_URL`은 배포 워크플로가 넣는다.
   CORS 기본 허용은 그 프로젝트의 `*.web.app` · `*.firebaseapp.com`과 localhost뿐.
-- DEV 접속 제한: `DEV_ACCESS=1`, `DEV_ACCESS_DOMAINS`(기본 marketmile.net, 확인된 Google 계정만), `DEV_ACCESS_ACCOUNTS`
+- DEV 접속 제한: `DEV_ACCESS=1`, `DEV_ACCESS_DOMAINS`(기본 marketmile.net, 확인된 Google 계정만. `none`이면 Google도 막음 — 2026-12-15부터 DEV는 none: 카카오 · 네이버 · Google 없이 테스트 계정만), `DEV_ACCESS_ACCOUNTS`
   (이메일 또는 Firebase uid, 예 `kakao:123`, 쉼표 구분). 막힌 사람은 403 `auth.dev_only`이고 DEV DB에 계정도 생기지 않는다.
   LIVE에는 넣지 않는다. 허가 계정 목록은 `deploy.yml`의 `dev_access_accounts`에서 고친다(회사 Google 계정은 기본 허용).
 - 앱: `--dart-define=APP_ENV=dev|live` (`apps/mobile/lib/core/config/app_config.dart`).

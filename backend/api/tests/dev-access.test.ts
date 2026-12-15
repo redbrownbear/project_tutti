@@ -42,6 +42,12 @@ describe('개발 환경 접속 제한(devAccess)', () => {
     expect(await userCount()).toBe(before);
   });
 
+  it('회사 도메인 목록이 비면(DEV_ACCESS_DOMAINS=none) 회사 Google 계정도 막는다', async () => {
+    const app = createApp({ verifyIdToken: verify, db, devAccess: { emailDomains: [], accounts: ['pg-review@lesson-link.co'] } });
+    const res = await me(app, 'google.com|g9|boss@marketmile.net|1');
+    expect(res.status).toBe(403);
+  });
+
   it('없으면(LIVE) 누구나 로그인할 수 있다', async () => {
     const app = createApp({ verifyIdToken: verify, db });
     expect((await me(app, 'custom|kakao:1||0')).status).toBe(200);

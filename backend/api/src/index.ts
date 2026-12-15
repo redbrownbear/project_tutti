@@ -82,7 +82,8 @@ const app = createApp({
   devAccess:
     env('DEV_ACCESS') === '1'
       ? {
-          emailDomains: list(env('DEV_ACCESS_DOMAINS') ?? 'marketmile.net'),
+          // 'none' = 회사 Google 로그인도 막기(2026-12-15 사용자: DEV는 테스트 계정 로그인만)
+          emailDomains: env('DEV_ACCESS_DOMAINS') === 'none' ? [] : list(env('DEV_ACCESS_DOMAINS') ?? 'marketmile.net'),
           accounts: list(env('DEV_ACCESS_ACCOUNTS') ?? ''),
           adminAccounts: list(env('DEV_ADMIN_ACCOUNTS') ?? ''),
         }
