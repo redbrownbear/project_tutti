@@ -149,7 +149,7 @@ class ExpertRow extends StatelessWidget {
                 if (e.categories.isNotEmpty) Text(e.categories.take(3).join(' · '), style: const TextStyle(fontSize: 12, color: Palette.mute)),
                 if (e.ratingText.isNotEmpty) Text(e.ratingText, style: const TextStyle(fontSize: 12, color: Palette.mute)),
                 if (e.minPrice != null)
-                  Text(tr('app.expert_widgets.003', {'hobby': hobby ? tr('app.expert_widgets.002') : '', 'minPrice': wonShort(e.minPrice)}),
+                  Text(tr('app.expert_widgets.003', {'minPrice': wonShort(e.minPrice)}),
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Palette.ink)),
               ]),
             ]),

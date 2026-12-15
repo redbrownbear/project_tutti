@@ -486,18 +486,7 @@ class _HobbyCardScreenState extends State<HobbyCardScreen> {
   late final _songs = TextEditingController(text: '${_h['songs'] ?? ''}');
   late final _time = TextEditingController(text: '${_h['time'] ?? ''}');
   late final List<String> _show = [for (final s in (_h['show'] as List? ?? const [])) '$s'];
-  int? _price = (auth.expert?['hobbyPriceKrw'] as num?)?.toInt();
-  List<int> _options = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    // 취미 코멘트 가격 선택지는 서버 정책값(GET /experts/profile의 hobbyPricePolicy)
-    Api.myExpertProfile().then((r) {
-      final opts = ((r['hobbyPricePolicy'] as Map?)?['optionsKrw'] as List?)?.map((e) => (e as num).toInt()).toList();
-      if (mounted && opts != null) setState(() => _options = opts);
-    }).catchError((_) {});
-  }
+  // 취미 코멘트 별도 가격은 없앴다(2026-12-16) — 코멘트는 상품마다 그 상품 가격 하나
 
   @override
   void dispose() {
@@ -514,7 +503,6 @@ class _HobbyCardScreenState extends State<HobbyCardScreen> {
       'hobbyCard': _show.isEmpty
           ? null
           : {'message': ?t(_msg), 'show': _show, 'years': ?t(_years), 'songs': ?t(_songs), 'time': ?t(_time)},
-      if (_options.isNotEmpty) 'hobbyPriceKrw': _price,
     };
     if (await _saveExtras(context, body) && mounted) {
       toast(context, tr('notes.saved'));
@@ -546,14 +534,6 @@ class _HobbyCardScreenState extends State<HobbyCardScreen> {
         TextField(controller: _years, maxLength: 40, decoration: InputDecoration(labelText: tr('teacher.hobby_years'), hintText: tr('app.pro_profile.047'))),
         TextField(controller: _songs, maxLength: 100, decoration: InputDecoration(labelText: tr('teacher.hobby_songs'), hintText: tr('app.pro_profile.048'))),
         TextField(controller: _time, maxLength: 40, decoration: InputDecoration(labelText: tr('teacher.hobby_time'), hintText: tr('profile_fields.043'))),
-        if (_options.isNotEmpty) ...[
-          SectionHeader(tr('profile_fields.022')),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            PickChip(tr('app.pro_profile.049'), selected: _price == null, onTap: () => setState(() => _price = null)),
-            for (final o in _options) PickChip(won(o), selected: _price == o, onTap: () => setState(() => _price = o)),
-          ]),
-          Note(tr('app.pro_profile.050')),
-        ],
       ]),
       bottomNavigationBar: BottomCta(child: BusyButton(tr('common.save'), onPressed: _save)),
     );

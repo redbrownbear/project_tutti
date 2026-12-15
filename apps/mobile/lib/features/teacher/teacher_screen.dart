@@ -277,7 +277,6 @@ class _ProfileState extends State<_Profile> {
           Text('“${h['message']}”', style: const TextStyle(fontSize: 14.5, color: Palette.ink, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           KeyValues([for (final k in show) if (h[k] != null) (labels[k] ?? k, h[k] is List ? (h[k] as List).join(' · ') : '${h[k]}')]),
-          if (h['priceKrw'] != null) Note(tr('app.teacher.010', {'num': wonShort(h['priceKrw'] as num)}), color: Palette.ink),
         ]),
       ),
     ];
