@@ -42,6 +42,8 @@ export type ServiceSnapshot = {
   length?: LengthPrice;
   /** 채팅 결제 요청으로 만든 코멘트: 선생님이 정한 길이(분) · 곡. 금액은 주문 amountKrw로 고정 */
   chatBill?: { minutes: number | null; piece: string | null };
+  /** 코멘트를 영상 없이 먼저 결제하는 주문(정책 crit_upload_before_pay=false일 때 만든 주문). 영상은 결제 뒤에 내고 길이 추가 금액은 없다 */
+  payBeforeUpload?: true;
 };
 
 export type Order = {
@@ -280,6 +282,8 @@ export async function insertOrder(
     ...(audience === 'hobby' ? { audience, basePriceKrw: Number(svc.price_krw) } : {}),
     ...(svc.kind === 'crit' && svc.per_minute_krw ? { perMinuteKrw: svc.per_minute_krw } : {}),
   };
+  // 코멘트를 영상 없이 바로 결제(2026-12-15 사용자: 결제 테스트 동안). 정책을 켜면(true · 없음) 예전처럼 영상 먼저
+  if (svc.kind === 'crit' && (await getSetting<boolean>(tx, 'crit_upload_before_pay')) === false) snapshot.payBeforeUpload = true;
   // 같은 곡 다시 신청: 서버가 조건을 확인하고 할인한 금액으로 주문한다(정산도 이 금액 기준)
   let discountKrw = 0;
   if (repeatOfOrderId) {

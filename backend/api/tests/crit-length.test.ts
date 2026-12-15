@@ -14,6 +14,8 @@ describe('코멘트 영상 길이 가격', () => {
   beforeEach(async () => {
     t = fakeToss();
     w = await makeWorld({ payments: { toss: t.toss, clientKey: 'ck' } });
+    // 이 파일은 '영상 먼저 → 결제' 흐름을 본다(시드는 2026-12-15부터 바로 결제)
+    await w.db.query(`update app_settings set value = 'true' where key = 'crit_upload_before_pay'`);
   });
   // 선생님이 상품마다 1분당 금액을 정한다(기준 4분은 정책 시드)
   const pricingOn = async () => {
@@ -35,6 +37,22 @@ describe('코멘트 영상 길이 가격', () => {
     expect(r.status).toBe(200);
     return p.amountKrw as number;
   };
+
+  it('crit_upload_before_pay=false면 영상 없이 기본가로 바로 결제하고, 결제 뒤에 영상을 낸다(길이 추가 없음)', async () => {
+    await pricingOn();
+    await w.db.query(`update app_settings set value = 'false' where key = 'crit_upload_before_pay'`);
+    const id = await newOrder();
+    expect((await order(id)).service.payBeforeUpload).toBe(true);
+    expect(await pay(id)).toBe(30000);
+    expect((await order(id)).status).toBe('waiting_submission');
+    expect((await w.call('POST', `/orders/${id}/submissions`, B, { mediaId: await fileOf(600) })).status).toBe(201);
+    expect(await order(id)).toMatchObject({ status: 'submitted', amountKrw: 30000 });
+    // 정책을 다시 켜도 이미 만든 주문은 그대로, 새 주문은 영상 먼저
+    await w.db.query(`update app_settings set value = 'true' where key = 'crit_upload_before_pay'`);
+    const id2 = await newOrder();
+    expect((await order(id2)).service.payBeforeUpload).toBeUndefined();
+    expect((await w.call('POST', '/payments/prepare', B, { orderId: id2 })).status).toBe(409);
+  });
 
   it('정책이 켜지면 영상을 먼저 내야 결제할 수 있고, 기준 분을 넘은 만큼(시작한 분 단위) 더해진다', async () => {
     await pricingOn();

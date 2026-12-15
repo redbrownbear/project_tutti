@@ -96,6 +96,8 @@ describe('0001_init schema', () => {
       { key: 'crit_included_minutes', value: 4 },
       // 2026-12-12 QA H-2: 코멘트 가격 1천 원 단위 · 상품 가격 1천~500만 원(0056, 임시값 — 확정 필요)
       { key: 'crit_price_unit_krw', value: 1000 },
+      // 2026-12-15 사용자 요청: 결제 테스트 동안 코멘트는 영상 없이 바로 결제(0069)
+      { key: 'crit_upload_before_pay', value: false },
       { key: 'curation_loved_min_reviews', value: 100 },
       { key: 'curation_new_expert', value: { maxDays: 90, maxComments: 40 } },
       // 2026-12-11 사용자 결정: 무응답 3번 경고 · 5번 휴면(0048)

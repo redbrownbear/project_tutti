@@ -60,8 +60,9 @@ async function assertLessonNotStarted(db: SqlExecutor, orderId: string): Promise
  */
 async function lockPayableOrder(tx: SqlExecutor, buyerId: string, orderId: string): Promise<{ amount: number; title: string | null }> {
   const order = (
-    await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; title: string | null; kind: string; has_sub: boolean; per_min: number | null }>(
+    await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; title: string | null; kind: string; has_sub: boolean; pay_before_upload: boolean; per_min: number | null }>(
       `select buyer_id, status, amount_krw, service_snapshot->>'title' as title, coalesce(service_snapshot->>'kind', 'crit') as kind,
+              coalesce((service_snapshot->>'payBeforeUpload')::boolean, false) as pay_before_upload,
               (service_snapshot->>'perMinuteKrw')::int as per_min,
               exists (select 1 from submissions s where s.order_id = orders.id) as has_sub
          from orders where id = $1 for update`,
@@ -71,8 +72,8 @@ async function lockPayableOrder(tx: SqlExecutor, buyerId: string, orderId: strin
   if (!order || order.buyer_id !== buyerId) throw new ApiError(404, 'not_found', '주문이 없어요.');
   if (order.status !== 'pending_payment') throw new ApiError(409, 'payment.not_payable', '결제할 수 있는 주문이 아니에요.');
   await assertLessonNotStarted(tx, orderId);
-  // 길이 가격이 켜져 있으면 코멘트는 영상을 먼저 내야 금액이 정해진다
-  if (order.kind === 'crit' && !order.has_sub && (await critPricing(tx, order.per_min))) {
+  // 길이 가격이 켜져 있으면 코멘트는 영상을 먼저 내야 금액이 정해진다(영상 없이 먼저 결제하는 주문은 기본가로 결제)
+  if (order.kind === 'crit' && !order.has_sub && !order.pay_before_upload && (await critPricing(tx, order.per_min))) {
     throw new ApiError(409, 'payment.submission_required', '영상을 먼저 올려 주세요. 영상 길이로 금액이 정해져요.');
   }
   const amount = Number(order.amount_krw);
