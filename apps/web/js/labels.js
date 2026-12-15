@@ -19,6 +19,9 @@ export const ORDER_STATUS = {
   refunded: [t("status.refunded.buyer"), t("status.refunded.expert"), "m"],
 };
 
+/** 결제 전 코멘트 — 아직 주문이 아니다(서버 critDraftSql과 같은 기준, 2026-12-15) */
+export const isCritDraft = (o) => o?.status === "pending_payment" && (o.service?.kind ?? "crit") === "crit";
+
 /** 먼저 결제한 레슨이 선생님 수락을 기다리는지(결제 완료 + 확정 전) */
 export const awaitingAccept = (o) => o?.status === "scheduled" && (o.lesson ? !o.lesson.confirmedAt : o.lessonSummary ? !o.lessonSummary.confirmedAt : false);
 

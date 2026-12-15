@@ -4,7 +4,7 @@ import { startPayment } from "../pay-flow.js";
 import { uploadOne } from "../upload.js";
 import { cancelReasonDialog, entryDialog, kstText, pickTimeDialog, renderMaterials } from "../lesson-ui.js";
 import { go } from "../router.js";
-import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, awaitingAccept, statusChip, teacherName } from "../labels.js";
+import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, awaitingAccept, isCritDraft, statusChip, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
 import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, repeatPanel, followUp, lessonPanel } from "./order-panels.js";
@@ -33,13 +33,17 @@ export async function orderPage(el, { params }) {
       // 먼저 결제한 레슨: 결제(1) → 선생님 확정(2) → 레슨 완료(3)
       if (o.service?.kind === "lesson" && o.status === "scheduled") idx = awaitingAccept(o) ? 1 : 2;
       const lesson = o.service?.kind === "lesson";
+      // 결제 전 코멘트는 아직 주문이 아니다(주문 내역에 없음) → 선생님 프로필로 돌아가고 '결제 전'으로 보인다
+      const draft = isCritDraft(o);
       const back = lesson
         ? html`<a class="back" href="/lessons${role === "expert" ? "?as=expert" : ""}">${role === "expert" ? tr("orders.029") : tr("orders.030")}</a>`
+        : draft ? html`<a class="back" href="/teachers/${o.expertId}">${tr("request.teacher_profile")}</a>`
         : role === "expert" ? html`<a class="back" href="/pro/requests">${tr("orders.031")}</a>` : html`<a class="back" href="/orders">${tr("orders.032")}</a>`;
-      return html`<div class="wrap"><div class="pgh">${back}<div>${raw(statusChip(o.status, role, o.service?.kind, awaitingAccept(o)))}</div>
+      return html`<div class="wrap"><div class="pgh">${back}<div>${draft ? raw(`<span class="st m">${tr("status.crit_draft")}</span>`) : raw(statusChip(o.status, role, o.service?.kind, awaitingAccept(o)))}</div>
         <h1>${o.service?.title ?? tr("orders.015")}</h1>
         <p>${role === "expert" ? tr("orders.008") : `${teacherName(o.service?.expertDisplayName)}`} ${tr("orders.068", { name: td(o.service?.category?.name) ?? "", created: dateText(o.createdAt) })}</p></div>
         <div class="cols af"><div>
+          ${draft ? html`<div class="alert" style="margin-bottom:16px"><b>${tr("orders.draft_title")}</b><p style="margin-top:4px">${tr("orders.draft_body")}</p></div>` : ""}
           ${o.status === "cancelled" ? html`<div class="alert gd" style="margin-bottom:16px"><b>${tr("orders.033")}</b></div>` : ""}
           ${o.status === "refunded" ? html`<div class="alert gd" style="margin-bottom:16px"><b>${tr("orders.034")}</b><p style="margin-top:4px">${won(o.amountKrw)}${o.refundedAt ? ` · ${dateText(o.refundedAt, true)}` : ""}${tr("orders.035")}</p></div>` : ""}
           ${o.noResponse && role !== "expert" ? html`<div class="pn" id="similar"><h3>${tr("orders.038")} <small>${td(o.service?.category?.name) ?? ""}</small></h3><p class="sub">${tr("orders.039", { noResponse: o.noResponse === "accept" ? tr("orders.036") : tr("orders.037") })}</p><div class="sim-list"></div></div>` : ""}

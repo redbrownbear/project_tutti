@@ -45,7 +45,7 @@ export async function submitPage(el, { params }) {
         return html`<div class="wrap pgh">${state.empty(tr("submit.cannot_upload"), tr("submit.cannot_upload_sub"), html`<a class="b" href="/orders/${o.id}">${tr("submit.to_order")}</a>`)}</div>`;
       }
       const video = o.service?.mediaType === "video";
-      return html`<div class="wrap"><div class="pgh"><a class="back" href="/orders/${o.id}">${tr("submit.order_detail")}</a><div class="eyebrow">Upload</div>
+      return html`<div class="wrap"><div class="pgh"><a class="back" href="/orders/${o.id}">${o.status === "pending_payment" ? tr("submit.to_pay") : tr("submit.order_detail")}</a><div class="eyebrow">Upload</div>
         <h1>${tr("submit.title", { kind: MEDIA_TYPE[o.service?.mediaType] ?? tr("request.material") })}</h1>
         <p>${o.service?.title ?? ""} · ${teacherName(o.service?.expertDisplayName)}. ${tr("submit.only_teacher")}</p>
         ${video || o.service?.mediaType === "audio" ? html`<p class="note" style="margin-top:8px"><b>${video ? tr("request.one_piece_video") : tr("request.one_piece_audio")}</b> ${tr("submit.one_piece_body")}</p>` : ""}</div>

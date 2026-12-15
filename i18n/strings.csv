@@ -30,6 +30,10 @@ common.teacher,선생님,Teacher,先生,
 common.teacher_name,{name} 선생님,{name},{name}先生,선생님 이름 뒤에 붙는 호칭
 status.pending_payment.buyer,결제 대기,Awaiting payment,支払い待ち,
 status.pending_payment.expert,결제 대기,Awaiting payment,支払い待ち,
+status.crit_draft,결제 전,Not paid yet,お支払い前,결제 전 코멘트(아직 주문 아님)
+orders.draft_title,아직 주문 전이에요,This isn't an order yet,まだ注文前です,
+orders.draft_body,결제를 마치면 주문이 되고 선생님에게 전달돼요. 결제하지 않으면 주문 내역에 남지 않아요.,"Once you pay, it becomes an order and is sent to the teacher. If you don't pay, it won't appear in your orders.",お支払いが完了すると注文となり、先生に届きます。お支払いしない場合は注文履歴に残りません。,
+submit.to_pay,결제 화면,Payment,お支払い画面,
 status.paid.buyer,결제 완료,Paid,支払い済み,
 status.paid.expert,결제 완료,Paid,支払い済み,
 status.waiting_submission.buyer,자료 올리기 전,Upload your materials,資料のアップロード前,
