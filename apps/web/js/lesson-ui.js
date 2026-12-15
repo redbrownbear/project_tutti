@@ -140,14 +140,14 @@ export function bookingDialog(expertId, s, preferMode) {
     drawTimes();
   };
   sh.el.addEventListener("click", (e) => {
-    const t = e.target;
-    const mode = t.closest("[data-mode]");
+    const tg = e.target;
+    const mode = tg.closest("[data-mode]");
     if (mode) {
       st.mode = mode.dataset.mode;
       st.date = st.at = null;
       return void load();
     }
-    const mon = t.closest("[data-mon]");
+    const mon = tg.closest("[data-mon]");
     if (mon) {
       const next = shiftMonth(st.ym, Number(mon.dataset.mon));
       if (next < monthOf(todayKst())) return;
@@ -155,19 +155,19 @@ export function bookingDialog(expertId, s, preferMode) {
       st.date = st.at = null;
       return void load();
     }
-    const d = t.closest("[data-date]");
+    const d = tg.closest("[data-date]");
     if (d) {
       st.date = d.dataset.date;
       st.at = null;
       drawCal();
       return drawTimes();
     }
-    const at = t.closest("[data-at]");
+    const at = tg.closest("[data-at]");
     if (at) {
       st.at = at.dataset.at;
       return drawTimes();
     }
-    if (t.closest("[data-ok]")) {
+    if (tg.closest("[data-ok]")) {
       if (!st.at) return err(t("lesson.pick_time"));
       if (!(Date.parse(st.at) > Date.now())) return err(t("lesson.future_time"));
       const isLate = late();
@@ -217,8 +217,8 @@ export function pickTimeDialog({ title, body = "", expertId = null, serviceId = 
     drawTimes();
   };
   sh.el.addEventListener("click", (e) => {
-    const t = e.target;
-    const mon = t.closest("[data-mon]");
+    const tg = e.target;
+    const mon = tg.closest("[data-mon]");
     if (mon) {
       const next = shiftMonth(st.ym, Number(mon.dataset.mon));
       if (next < monthOf(todayKst())) return;
@@ -226,19 +226,19 @@ export function pickTimeDialog({ title, body = "", expertId = null, serviceId = 
       st.date = st.at = null;
       return void load();
     }
-    const d = t.closest("[data-date]");
+    const d = tg.closest("[data-date]");
     if (d) {
       st.date = d.dataset.date;
       st.at = null;
       drawCal();
       return drawTimes();
     }
-    const at = t.closest("[data-at]");
+    const at = tg.closest("[data-at]");
     if (at) {
       st.at = at.dataset.at;
       return drawTimes();
     }
-    if (t.closest("[data-ok]")) {
+    if (tg.closest("[data-ok]")) {
       if (!st.at && !optional) return void ($("[data-err]").textContent = t("lesson.pick_time"));
       if (st.at && !(Date.parse(st.at) > Date.now())) return void ($("[data-err]").textContent = t("lesson.future_time"));
       sh.close({ startsAt: st.at, message: $("[data-msg]").value.trim() });
@@ -314,12 +314,12 @@ export async function renderMaterials(box, o, { editable = true } = {}) {
         <p class="note">${t("lesson.mat_note")}</p>` : ""}`);
   };
   box.onclick = async (e) => {
-    const t = e.target;
-    const op = t.closest("[data-open]");
+    const tg = e.target;
+    const op = tg.closest("[data-open]");
     if (op) return busy(op, async () => window.open((await api.mediaAccess(op.dataset.open)).url, "_blank", "noopener"));
-    const del = t.closest("[data-del]");
+    const del = tg.closest("[data-del]");
     if (del) return busy(del, async () => (await api.deleteLessonMaterial(o.id, del.dataset.del), toast(t("lesson.deleted")), draw()));
-    const add = t.closest("[data-add]");
+    const add = tg.closest("[data-add]");
     if (!add) return;
     const kind = add.dataset.add;
     const fileKind = kind === "score" || kind === "video";
