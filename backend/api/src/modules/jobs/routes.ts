@@ -6,6 +6,8 @@ import { collectCompetitions } from '../competitions/collect.js';
 import { runFileJobs } from './files.js';
 import { runOrderJobs } from './service.js';
 import { syncOpenPayouts } from '../payouts/service.js';
+import { exportSharedData, importSharedData } from './sharedData.js';
+import type { SharedData } from './sharedData.js';
 
 /**
  * 예약 작업 — Cloud Scheduler가 X-Jobs-Token 헤더(비밀 값)를 붙여 부른다. 토큰이 설정되지 않았으면 503.
@@ -15,6 +17,7 @@ import { syncOpenPayouts } from '../payouts/service.js';
  *  - /jobs/files:  하루 몇 번(파일 만료 · 원본 삭제)
  *  - /jobs/payouts: 30분~1시간마다(토스 지급대행 상태 확인 — 승인 반려 · 만료는 웹훅이 없다)
  *  - /jobs/competitions: 하루 한 번(콩쿠르 공식 페이지 → 일정 후보)
+ *  - /jobs/shared-data: 사람이 한 번씩(DEV 공용 데이터 내보내기 GET → LIVE 가져오기 POST, sharedData.ts)
  */
 export function registerJobRoutes(app: App, deps: AppDeps) {
   app.use('/jobs/*', async (c, next) => {
@@ -45,4 +48,7 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
   });
 
   app.post('/jobs/competitions', async (c) => c.json(await collectCompetitions(deps.db, deps.fetchPage, { force: c.req.query('force') === '1' })));
+
+  app.get('/jobs/shared-data', async (c) => c.json(await exportSharedData(deps.db)));
+  app.post('/jobs/shared-data', async (c) => c.json(await importSharedData(deps.db, (await c.req.json().catch(() => null)) as SharedData)));
 }
