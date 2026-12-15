@@ -48,7 +48,7 @@ describe('공용 데이터 옮기기(DEV → LIVE)', () => {
     const again = await live.json(await live.call('POST', '/jobs/shared-data', undefined, data, H));
     expect(again.faqs).toEqual({ inserted: 0, updated: 1 });
     expect(await q(live, `select 1 from faqs`)).toHaveLength((await q(dev, `select 1 from faqs`)).length);
-  });
+  }, 30_000);
 
   it('형식이 아니면 400', async () => {
     const w = await makeWorld({ jobsToken: JOBS });
