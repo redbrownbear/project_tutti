@@ -355,6 +355,8 @@ class _OrderScreenState extends State<OrderScreen> {
     final id = '${o['id']}';
     final st = o['status'];
     final kind = (o['service'] as Map?)?['kind'];
+    // 영상 없이 먼저 결제하는 코멘트(정책 crit_upload_before_pay=false로 만든 주문)
+    final payFirst = (o['service'] as Map?)?['payBeforeUpload'] == true;
     final latest = subs.isEmpty ? null : subs.last;
     Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 8), child: w);
     final viewBtn = latest == null
@@ -406,7 +408,7 @@ class _OrderScreenState extends State<OrderScreen> {
         : null;
     return switch (st) {
       // 코멘트는 영상을 먼저 올려야 금액이 정해진다
-      'pending_payment' when kind != 'lesson' && kind != 'note' && subs.isEmpty => [
+      'pending_payment' when kind != 'lesson' && kind != 'note' && !payFirst && subs.isEmpty => [
           gap(BusyButton(tr('app.order.051', {'Map': mediaType[(o['service'] as Map?)?['mediaType']] ?? tr('request.material')}), onPressed: () async {
             await push(context, SubmitScreen(orderId: id));
             _reload();
@@ -414,7 +416,7 @@ class _OrderScreenState extends State<OrderScreen> {
           Note(tr('orders.207')),
           gap(BusyButton(tr('orders.073'), kind: BtnKind.danger, onPressed: () => _cancel(id, tr('orders.073'), tr('orders.074')))),
         ],
-      'pending_payment' when kind != 'lesson' && kind != 'note' => [
+      'pending_payment' when kind != 'lesson' && kind != 'note' && !payFirst => [
           gap(BusyButton(tr('app.order.052', {'num': won(o['amountKrw'] as num?)}), onPressed: () async {
             await push(context, PayScreen(orderId: id));
             _reload();

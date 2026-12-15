@@ -4,6 +4,7 @@ import '../../app/theme.dart';
 import '../../core/api/api.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/util/labels.dart';
+import '../pay/pay_screens.dart';
 import 'submit_screen.dart';
 import '../../core/i18n/i18n.dart';
 
@@ -56,8 +57,11 @@ class RequestScreen extends StatelessWidget {
         child: BusyButton(tr('app.request.010'), onPressed: () async {
           final r = await Api.createOrder('${s['id']}', repeatOfOrderId: repeatOfOrderId);
           final order = (r['order'] as Map).cast<String, dynamic>();
+          // 영상 없이 먼저 결제하는 주문이면 바로 결제(올리기는 결제 뒤 주문 화면에서)
+          final payFirst = (order['service'] as Map?)?['payBeforeUpload'] == true;
           if (context.mounted) {
-            Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => SubmitScreen(orderId: '${order['id']}')));
+            Navigator.of(context).pushReplacement(MaterialPageRoute(
+                builder: (_) => payFirst ? PayScreen(orderId: '${order['id']}') : SubmitScreen(orderId: '${order['id']}')));
           }
         }),
       ),
