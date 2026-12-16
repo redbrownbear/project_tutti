@@ -28,6 +28,8 @@ export const routes = [
   { path: "/about", page: landingPage },
   { path: "/login", page: loginPage },
   { path: "/login/test", page: testLoginPage },
+  // 짧은 주소(2026-12-16 사용자: PG 심사용 임시 테스트 주소 lesson-link.co/test)
+  { path: "/test", page: testLoginPage },
   { path: "/teachers/:id", page: teacherPage },
   { path: "/request/:serviceId", page: requestPage, auth: true },
   { path: "/orders", page: ordersPage, auth: true },

@@ -39,7 +39,7 @@ const TEACHER_MENU = [
 
 let current = "/";
 // 개발 사이트에서 로그인 없이 열리는 화면
-const OPEN_WITHOUT_LOGIN = new Set(["/login", "/login/test", "/terms", "/privacy", "/refund"]);
+const OPEN_WITHOUT_LOGIN = new Set(["/login", "/login/test", "/test", "/terms", "/privacy", "/refund"]);
 
 // 지구본 언어 선택(머리줄, '선생님으로 시작하기' 왼쪽). 펼친 채로 다른 곳을 누르면 닫는다
 const GLOBE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>';
