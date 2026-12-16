@@ -27,6 +27,7 @@ async function idToken(id) {
   const a = await identity("signInWithPassword", id);
   if (a.idToken) return a.idToken;
   const code = a.error?.message ?? "";
+  if (code === "PASSWORD_LOGIN_DISABLED") throw new Error("LIVE Firebase 인증에서 이메일/비밀번호 로그인을 켜 주세요(Firebase 콘솔 → Authentication → Sign-in method).");
   if (!/EMAIL_NOT_FOUND|INVALID_LOGIN_CREDENTIALS/.test(code)) throw new Error(`${id} 로그인 실패: ${code}`);
   const b = await identity("signUp", id);
   if (b.idToken) {
