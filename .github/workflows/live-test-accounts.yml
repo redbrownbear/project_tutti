@@ -1,5 +1,5 @@
 # LIVE PG 심사용 테스트 계정 만들기(scripts/live-test-accounts.mjs, 수동). 학생 pg-review · 선생님 pg-teacher.
-# 선생님은 첫 실행에서 심사 신청까지, LIVE 관리자가 승인한 뒤 한 번 더 돌리면 상품을 올린다.
+# 선생님은 신청하면 서버가 바로 승인하고(TEST_AUTO_APPROVE_EMAILS) 같은 실행에서 상품까지 올린다.
 # 비밀번호는 실행할 때 입력한다(저장소에 두지 않음). 로그인: https://lesson-link.co/login/test
 name: live-test-accounts
 

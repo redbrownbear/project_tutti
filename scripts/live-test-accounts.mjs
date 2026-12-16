@@ -1,4 +1,5 @@
-// LIVE PG 심사용 테스트 계정: pg-review(학생) · pg-teacher(선생님)를 만들고, 선생님은 신청 → (관리자 승인 뒤) 상품을 올린다.
+// LIVE PG 심사용 테스트 계정: pg-review(학생) · pg-teacher(선생님)를 만들고, 선생님은 신청 → 승인 → 상품을 올린다.
+// pg-teacher는 서버가 신청하자마자 승인한다(TEST_AUTO_APPROVE_EMAILS · deploy-live.yml). 아니면 관리자 승인 뒤 다시 돌린다.
 // 실행: Actions > live-test-accounts(수동, main). 비밀번호는 실행할 때 입력값으로 받고 저장소에 두지 않는다.
 // 다시 돌려도 된다: 있는 계정은 로그인만, 이미 신청했으면 건너뛰고, 승인된 선생님에게 상품이 없을 때만 올린다.
 // 로그인 주소: https://lesson-link.co/login/test (서버는 TEST_LOGIN_EMAILS에 있는 이메일만 받는다 · deploy-live.yml)
@@ -95,7 +96,7 @@ if (!profile || profile.status === "draft" || profile.status === "rejected") {
   }
   must(saved, "선생님 프로필 저장");
   profile = must(await call(t, "POST", "/experts/profile/submit"), "선생님 심사 신청").profile;
-  console.log(`${TEACHER.id}: 선생님 심사 신청함(${cat.name})`);
+  console.log(`${TEACHER.id}: 선생님 심사 신청함(${cat.name}) → ${profile.status}`);
 }
 if (profile.status === "pending") {
   console.log(`${TEACHER.id}: 승인 대기 — LIVE 관리자 화면(선생님 심사)에서 '${TEACHER.name}'을 승인한 뒤 이 작업을 한 번 더 돌리면 상품을 올려요.`);

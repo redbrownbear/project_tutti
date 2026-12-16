@@ -21,6 +21,7 @@ on:
       dev_access_domains: { type: string, required: false }   # DEV에 Google로 들어올 수 있는 회사 도메인. none = Google 로그인 막기
       dev_admin_accounts: { type: string, required: false }   # DEV 전용 관리자 테스트 계정(이메일 · 비밀번호). LIVE는 비운다
       test_login_emails: { type: string, required: false }    # 숨은 테스트 로그인(/login/test)으로 받는 이메일(PG 심사용). 비면 서버 기본값
+      test_auto_approve_emails: { type: string, required: false }  # 심사 신청하면 바로 승인하는 테스트 선생님(PG 심사용)
       target: { type: string, default: "" }            # 수동 실행: all | api | web. 비면 바뀐 파일로 판단
 
 jobs:
@@ -102,12 +103,14 @@ jobs:
           DEV_DOMAINS: ${{ inputs.dev_access_domains }}
           DEV_ADMINS: ${{ inputs.dev_admin_accounts }}
           TEST_LOGINS: ${{ inputs.test_login_emails }}
+          TEST_APPROVES: ${{ inputs.test_auto_approve_emails }}
         run: |
           # 쉼표가 든 값이 있어서 구분자를 |로 바꾼다(^|^)
           vars="^|^CORS_ORIGINS=$CORS|WEB_BASE_URL=$WEB_BASE"
           if [ -n "$DEV_ACCOUNTS" ]; then vars="$vars|DEV_ACCESS=1|DEV_ACCESS_ACCOUNTS=$DEV_ACCOUNTS|DEV_ADMIN_ACCOUNTS=$DEV_ADMINS"; fi
           if [ -n "$DEV_DOMAINS" ]; then vars="$vars|DEV_ACCESS_DOMAINS=$DEV_DOMAINS"; fi
           if [ -n "$TEST_LOGINS" ]; then vars="$vars|TEST_LOGIN_EMAILS=$TEST_LOGINS"; fi
+          if [ -n "$TEST_APPROVES" ]; then vars="$vars|TEST_AUTO_APPROVE_EMAILS=$TEST_APPROVES"; fi
           gcloud run deploy lessonnote-api --source . --region "$REGION" --project "$PROJECT" --quiet \
             --update-env-vars "$vars"
           gcloud run services describe lessonnote-api --region "$REGION" --project "$PROJECT" \

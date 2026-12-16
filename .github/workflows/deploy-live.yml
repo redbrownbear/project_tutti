@@ -51,5 +51,7 @@ jobs:
       web_base_url: https://lesson-link.co/
       # 토스페이먼츠 심사용 테스트 계정(학생 · 선생님). lesson-link.co/login/test 로 들어간다(scripts/live-test-accounts.mjs)
       test_login_emails: pg-review@lesson-link.co,pg-teacher@lesson-link.co
+      # 심사용 선생님은 신청하면 바로 승인(LIVE에는 관리자 테스트 계정이 없어서)
+      test_auto_approve_emails: pg-teacher@lesson-link.co
       sql_instance: ${{ vars.LIVE_SQL_INSTANCE || 'lessonnote-live' }}
       target: ${{ inputs.target }}
