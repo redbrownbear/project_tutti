@@ -1,0 +1,46 @@
+# LIVE에 토스페이먼츠 테스트 키 넣기(수동, main). DEV Cloud Run에 넣어 둔 TOSS_CLIENT_KEY · TOSS_SECRET_KEY를 그대로 LIVE Cloud Run으로 옮긴다.
+# 2026-12-16 사용자: 토스 입점 심사 동안 LIVE에서도 테스트 결제창이 떠야 한다. 키 값은 로그에 나오지 않게 가린다.
+# 테스트 키(test_로 시작)만 옮긴다. 실제 키는 심사 통과 뒤 따로 넣는다.
+name: live-toss-test-keys
+
+on:
+  workflow_dispatch:
+
+jobs:
+  copy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGION: asia-northeast3
+    steps:
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/280254626815/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@project-masters-dev.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: DEV 키 읽기
+        run: |
+          json=$(gcloud run services describe lessonnote-api --region "$REGION" --project project-masters-dev --format=json)
+          ck=$(echo "$json" | jq -r '.spec.template.spec.containers[0].env[]? | select(.name=="TOSS_CLIENT_KEY") | .value // empty')
+          sk=$(echo "$json" | jq -r '.spec.template.spec.containers[0].env[]? | select(.name=="TOSS_SECRET_KEY") | .value // empty')
+          echo "::add-mask::$ck"; echo "::add-mask::$sk"
+          if [ -z "$ck" ] || [ -z "$sk" ]; then echo "::error::DEV Cloud Run에 TOSS_CLIENT_KEY · TOSS_SECRET_KEY 값이 없어요."; exit 1; fi
+          case "$ck$sk" in live_*|*live_*) echo "::error::실제 키(live_)는 옮기지 않아요."; exit 1;; esac
+          case "$ck" in test_*) ;; *) echo "::error::클라이언트 키가 test_로 시작하지 않아요."; exit 1;; esac
+          case "$sk" in test_*) ;; *) echo "::error::시크릿 키가 test_로 시작하지 않아요."; exit 1;; esac
+          echo "TOSS_CK=$ck" >> "$GITHUB_ENV"
+          echo "TOSS_SK=$sk" >> "$GITHUB_ENV"
+          echo "DEV 테스트 키 확인(클라이언트 ${ck:0:8}… · 시크릿 ${sk:0:8}…)"
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/855772049370/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@project-masters-live.iam.gserviceaccount.com
+      - name: LIVE에 넣기
+        run: |
+          gcloud run services update lessonnote-api --region "$REGION" --project project-masters-live --quiet \
+            --update-env-vars "TOSS_CLIENT_KEY=$TOSS_CK,TOSS_SECRET_KEY=$TOSS_SK"
+          gcloud run services describe lessonnote-api --region "$REGION" --project project-masters-live \
+            --format="value(status.latestReadyRevisionName)"
