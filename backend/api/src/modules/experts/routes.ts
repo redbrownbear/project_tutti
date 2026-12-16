@@ -10,6 +10,7 @@ import { repeatDiscountEnabled, repeatDiscountPct } from '../orders/repeatDiscou
 import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
+import { setBusiness } from './business.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
@@ -61,6 +62,19 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
     if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '증빙 파일이 없어요.');
     return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
   });
+  // 사업자등록증 파일도 운영팀만 5분짜리 주소로 본다
+  app.get('/admin/experts/:id/business/file', async (c) => {
+    const id = idParam(c, '전문가가 없어요.');
+    if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    const m = (
+      await deps.db.query<{ storage_path: string; status: string }>(
+        'select m.storage_path, m.status from expert_profiles p join media_files m on m.id = p.biz_file_id where p.user_id = $1',
+        [id],
+      )
+    ).rows[0];
+    if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '사업자등록증 파일이 없어요.');
+    return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
+  });
   app.post('/admin/experts/:id/anonymity', async (c) => {
     const id = idParam(c, '전문가가 없어요.');
     const body = await readBody(c, anonReviewBody);
@@ -84,6 +98,15 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
     return c.json({ ok: true });
   });
 }
+
+const businessBody = z
+  .object({
+    number: z.string().trim().regex(/^[0-9]{3}-?[0-9]{2}-?[0-9]{5}$/, '사업자등록번호 10자리를 넣어 주세요.'),
+    name: z.string().trim().min(1).max(100),
+    owner: z.string().trim().min(1).max(50),
+    fileId: z.string().regex(UUID),
+  })
+  .strict();
 
 const intakeBody = z
   .object({ weeklyLimit: z.number().int().min(1).max(1000).nullable().optional(), paused: z.boolean().optional() })
@@ -110,6 +133,12 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
   app.patch('/experts/profile', async (c) => {
     const input = await readBody(c, profileBody);
     return c.json({ profile: await updateProfile(deps.db, c.get('user').id, input) });
+  });
+
+  // 사업자 정보(토스 입점 조건): 사업자등록번호 · 상호 · 대표자 · 사업자등록증 파일(verification으로 올린 것)
+  app.put('/experts/profile/business', async (c) => {
+    const body = await readBody(c, businessBody);
+    return c.json({ business: await setBusiness(deps.db, c.get('user').id, body) });
   });
 
   // 공개 설정 · 이름 가리기(앱 v14): 신청 · 철회/끄기

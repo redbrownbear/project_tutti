@@ -70,6 +70,8 @@ export const POLICY_KEYS = {
   referral_event_ends_at: { label: '추천 이벤트 끝(이 시각 전 결제까지, 모두에게 같이 끝남 · 비우면 계속)', schema: isoTime },
   // 선생님 사전 등록(2026-12-10 회의): 출시 전엔 켬, 출시할 때 끈다. 켜져 있을 때 낸 심사 신청은 '사전 등록'으로 표시
   teacher_preregistration_open: { label: '선생님 사전 등록 받는 중(출시 전, 심사 신청 때 사전 등록 표시)', schema: z.boolean() },
+  // 2026-12-16 토스페이먼츠 입점 심사: 사업자등록증 있는 선생님만 입점. 켜면 사업자 정보 없이는 심사 신청 · 승인이 막힌다(웹 · 앱 가입 화면을 만든 뒤 켠다)
+  teacher_business_required: { label: '선생님 사업자등록증 필수(심사 신청 · 승인 때 확인)', schema: z.boolean() },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   video_compress_max_short_px: { label: '올린 제출 영상 자동 압축(짧은 변 최대 화소, 720 = 720p · 비우면 압축 안 함)', schema: posInt },
   face_blur_auto_enabled: { label: '올리기 화면 얼굴 모자이크 버튼(켬: 학생이 고르면 서버가 자동으로 가림 · 끔: 버튼을 눌러도 막고 편집 앱 안내)', schema: z.boolean() },

@@ -4,6 +4,8 @@ import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
 import { attachReferrer } from '../referrals/service.js';
 import { maskName } from './publicName.js';
+import { BUSINESS_COLS, requireBusiness, toBusiness } from './business.js';
+import type { ExpertBusiness } from './business.js';
 import type { Career, Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
 
 export type ExpertStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
@@ -73,7 +75,12 @@ export type ProfileInput = {
 };
 
 /** 본인에게만 보이는 것: 추천한 분 · 사전 등록 선생님인지 */
-export type MyExpertProfile = OwnExpertProfile & { referrer: { displayName: string | null } | null; preregistered: boolean };
+export type MyExpertProfile = OwnExpertProfile & {
+  referrer: { displayName: string | null } | null;
+  preregistered: boolean;
+  /** 사업자 정보(토스 입점 조건, 본인만 봄). 아직 안 넣었으면 null */
+  business: ExpertBusiness | null;
+};
 
 /** 선생님 사전 등록을 받는 중인지(출시 전). 정책값이 없거나 꺼져 있으면 false */
 export async function preregistrationOpen(db: SqlExecutor): Promise<boolean> {
@@ -173,8 +180,19 @@ export function toPublic(r: ProfileRow): PublicExpert {
 
 export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<MyExpertProfile | null> {
   const row = (
-    await db.query<ProfileRow & { referrer_id: string | null; referrer_name: string | null; preregistered: boolean }>(
-      `select ${PROFILE_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name, p.preregistered
+    await db.query<
+      ProfileRow & {
+        referrer_id: string | null;
+        referrer_name: string | null;
+        preregistered: boolean;
+        biz_number: string | null;
+        biz_name: string | null;
+        biz_owner: string | null;
+        biz_file_id: string | null;
+        biz_verified_at: string | null;
+      }
+    >(
+      `select ${PROFILE_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name, p.preregistered, ${BUSINESS_COLS}
          ${PROFILE_FROM}
          left join users ru on ru.id = p.referred_by
         where p.user_id = $1`,
@@ -186,6 +204,7 @@ export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<My
     ...toOwn(row),
     referrer: row.referrer_id ? { displayName: row.referrer_name } : null,
     preregistered: row.preregistered,
+    business: toBusiness(row),
   };
 }
 
@@ -321,6 +340,8 @@ export async function submitProfile(db: Db, userId: string): Promise<MyExpertPro
       cur.modes === 0 && '레슨 방식',
     ].filter(Boolean);
     if (missing.length) throw new ApiError(400, 'expert.incomplete', `${missing.join(' · ')} 항목을 먼저 채워 주세요.`);
+    // 사업자등록증이 있는 선생님만 입점(토스페이먼츠 입점 조건, 정책값 teacher_business_required)
+    await requireBusiness(tx, userId, '사업자등록증과 사업자 정보를 먼저 올려 주세요.');
     // 출시 전(사전 등록 받는 중)에 낸 신청이면 사전 등록 선생님으로 표시한다. 한 번 표시되면 그대로
     const open = await preregistrationOpen(tx);
     await tx.query(

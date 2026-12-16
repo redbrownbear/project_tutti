@@ -148,6 +148,8 @@ describe('0001_init schema', () => {
       { key: 'repeat_request_discount_pct', value: 10 },
       { key: 'service_price_range', value: { min: 1000, max: 5000000 } },
       { key: 'settlement_payout_day', value: 10 },
+      // 2026-12-16 토스 입점 조건 · 선생님 사업자등록증 필수(0072, PG 보류로 기본 끔)
+      { key: 'teacher_business_required', value: false },
       // 2026-12-10 회의 결정: 출시 전 선생님 사전 등록 받는 중(0047)
       { key: 'teacher_preregistration_open', value: true },
       {

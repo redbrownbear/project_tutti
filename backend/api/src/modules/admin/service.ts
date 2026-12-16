@@ -1,6 +1,8 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { BUSINESS_COLS, requireBusiness, toBusiness } from '../experts/business.js';
+import type { ExpertBusiness } from '../experts/business.js';
 import type { ExpertStatus } from '../experts/service.js';
 import { cancelCritDrafts, critDraftSql } from '../orders/orderStates.js';
 
@@ -20,6 +22,8 @@ export type ReviewItem = {
   preregisteredAt: string | null;
   /** 이 선생님을 추천한 사람(추천 보상 대상) */
   referrer: { id: string; displayName: string | null; email: string | null } | null;
+  /** 사업자 정보(토스 입점 조건). 없으면 null — 정책이 켜져 있으면 승인할 수 없다 */
+  business: ExpertBusiness | null;
   /** 프로필 항목(웹 v4): 심사 때 같이 본다 */
   profileFields: {
     lessonGoals: string[];
@@ -54,6 +58,11 @@ type ReviewRow = {
   curriculum: unknown;
   hobby_card: unknown;
   schools: ReviewItem['profileFields']['schools'];
+  biz_number: string | null;
+  biz_name: string | null;
+  biz_owner: string | null;
+  biz_file_id: string | null;
+  biz_verified_at: string | null;
 };
 
 /** 관리자 작업 기록. 같은 트랜잭션 안에서 남겨, 작업이 되돌려지면 기록도 남지 않는다. */
@@ -77,7 +86,7 @@ export async function listExpertsForReview(
   const { rows } = await db.query<ReviewRow>(
     `select p.user_id, u.email, u.display_name, p.headline, p.bio, p.status, p.review_note,
             p.created_at::text as created_at, p.updated_at::text as updated_at,
-            p.preregistered, p.preregistered_at::text as preregistered_at, p.referred_by as referrer_id, ru.display_name as referrer_name, ru.email as referrer_email,
+            p.preregistered, p.preregistered_at::text as preregistered_at, ${BUSINESS_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name, ru.email as referrer_email,
             coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name) order by c.slug)
                         from expert_categories ec join categories c on c.id = ec.category_id
                        where ec.expert_id = p.user_id), '[]') as categories,
@@ -107,6 +116,7 @@ export async function listExpertsForReview(
       preregistered: r.preregistered,
       preregisteredAt: r.preregistered_at,
       referrer: r.referrer_id ? { id: r.referrer_id, displayName: r.referrer_name, email: r.referrer_email } : null,
+      business: toBusiness(r),
       profileFields: {
         lessonGoals: r.lesson_goals,
         teachAges: r.teach_ages,
@@ -139,6 +149,8 @@ export async function reviewExpert(
     if (cur.status !== 'pending') {
       throw new ApiError(409, 'expert.not_pending', '검토 대기 중인 프로필만 처리할 수 있어요.');
     }
+    // 사업자등록증이 있는 선생님만 승인(토스페이먼츠 입점 조건). 승인하면 사업자 정보도 확인한 것으로 남긴다
+    if (decision.approve) await requireBusiness(tx, expertId, '사업자등록증이 없는 선생님은 승인할 수 없어요.');
     const next: ExpertStatus = decision.approve ? 'approved' : 'rejected';
     const note = decision.approve ? (decision.note ?? null) : decision.reason;
     await tx.query(
@@ -147,6 +159,10 @@ export async function reviewExpert(
       [expertId, next, adminId, note],
     );
     if (decision.approve) {
+      await tx.query('update expert_profiles set biz_verified_at = now(), biz_verified_by = $2 where user_id = $1 and biz_number is not null', [
+        expertId,
+        adminId,
+      ]);
       await tx.query(
         `insert into user_roles (user_id, role, granted_by) values ($1, 'expert', $2) on conflict do nothing`,
         [expertId, adminId],
