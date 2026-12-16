@@ -78,6 +78,8 @@ const app = createApp({
   },
   // PG 심사용 테스트 계정(이메일 · 비밀번호 로그인). 바꾸려면 TEST_LOGIN_EMAILS(쉼표 구분)
   testLoginEmails: list(env('TEST_LOGIN_EMAILS') ?? 'pg-review@lesson-link.co'),
+  // 심사 신청하면 바로 승인하는 테스트 선생님(PG 심사용). 기본은 없음
+  testAutoApproveEmails: list(env('TEST_AUTO_APPROVE_EMAILS') ?? ''),
   // 개발 환경 접속 제한. DEV_ACCESS=1일 때만 켠다(LIVE에는 설정하지 않는다)
   devAccess:
     env('DEV_ACCESS') === '1'

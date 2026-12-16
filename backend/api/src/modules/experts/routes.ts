@@ -11,6 +11,7 @@ import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, req
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { setBusiness } from './business.js';
+import { reviewExpert } from '../admin/service.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
@@ -180,7 +181,17 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
   });
 
   app.post('/experts/profile/submit', async (c) => {
-    return c.json({ profile: await submitProfile(deps.db, c.get('user').id) });
+    const uid = c.get('user').id;
+    const profile = await submitProfile(deps.db, uid);
+    // PG 심사용 테스트 선생님(허용 목록 · 비밀번호 로그인)은 바로 승인한다. 기록은 본인을 처리자로 남긴다
+    const token = c.get('token');
+    const email = token.email?.toLowerCase() ?? '';
+    const listed = (xs: string[] | undefined) => (xs ?? []).some((e) => e.toLowerCase() === email);
+    if (email && token.signInProvider === 'password' && listed(deps.testAutoApproveEmails) && listed(deps.testLoginEmails)) {
+      await reviewExpert(deps.db, uid, uid, { approve: true, note: 'PG 심사용 테스트 계정 자동 승인' });
+      return c.json({ profile: await getOwnProfile(deps.db, uid) });
+    }
+    return c.json({ profile });
   });
 }
 

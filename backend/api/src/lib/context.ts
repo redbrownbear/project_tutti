@@ -53,6 +53,11 @@ export type AppDeps = {
   /** 이메일 · 비밀번호 로그인을 허용할 계정(PG 심사 등 테스트용). adminAccess가 켜져 있으면 여기 없는 비밀번호 로그인은 막는다 */
   testLoginEmails?: string[] | undefined;
   /**
+   * 심사 신청하면 바로 승인하는 테스트 선생님 계정(PG 심사용, 이메일 · 비밀번호 로그인만). testLoginEmails에도 있어야 한다.
+   * LIVE에는 관리자 테스트 계정을 두지 않으므로 심사용 선생님만 이렇게 승인한다(2026-12-16 사용자: 테스트 계정 · 상품까지 다 만들기)
+   */
+  testAutoApproveEmails?: string[] | undefined;
+  /**
    * 개발 환경(DEV) 접속 제한. 있으면 로그인이 필요한 API는 허용한 사람만 쓸 수 있다(나머지는 403 auth.dev_only).
    * emailDomains: 이메일이 확인된 Google 계정 도메인(예: marketmile.net). accounts: 이메일 또는 Firebase uid(kakao:123 등).
    * adminAccounts: 개발 환경에서만 이메일 · 비밀번호로 관리자에 들어올 수 있는 테스트 계정(처음 들어올 때 관리자 역할을 받는다).
