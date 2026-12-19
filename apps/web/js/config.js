@@ -16,11 +16,11 @@ window.APP_CONFIG = {
     name: "주식회사 마켓마일", // 상호
     ceo: "김태환", // 대표자
     bizNo: "838-87-03738", // 사업자등록번호(000-00-00000)
-    mailOrderNo: "", // 통신판매업 신고번호
+    mailOrderNo: "신고 진행 중", // 통신판매업 신고번호(2026-12-19 아직 없음 — 받으면 번호로 바꾼다)
     address: "서울특별시 서대문구 이화여대7길 37, 3층 J3호(대현동)", // 사업장 주소
-    phone: "", // 고객센터 전화
-    email: "", // 고객센터 이메일
-    privacyOfficer: "", // 개인정보 보호책임자
+    phone: "010-2695-2974", // 고객센터 전화
+    email: "georgios2974@marketmile.net", // 고객센터 이메일
+    privacyOfficer: "김태환", // 개인정보 보호책임자
     hosting: "Google Cloud", // 호스팅 서비스 제공자
   },
 };
