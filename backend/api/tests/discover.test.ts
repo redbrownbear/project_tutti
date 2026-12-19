@@ -188,6 +188,9 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
     expect((await call('GET', '/experts?favorites=1')).status).toBe(401);
     await call('PUT', `/me/favorites/${hobby}`, 'f-buyer');
     expect(ids(await list('favorites=1', 'f-buyer'))).toEqual([hobby]);
+    // 웹 v15 프로필 숫자 칸: 찜한 사람 수
+    const card = (await list('')).experts.find((e) => e.id === hobby);
+    expect(card.stats.favoriteCount).toBe(1);
   });
 
   it('fit: level · piece · modes reorder, offline-only filters', async () => {

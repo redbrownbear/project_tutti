@@ -56,7 +56,7 @@ export type ExpertFilters = {
 
 /** 목록 카드: 공개 프로필 + 숫자(후기 · 평점 · 누적 코멘트 · 평균 회신) + 카드 한 줄에 쓰는 값 */
 export type ExpertCard = PublicExpert & {
-  stats: { reviewCount: number; averageStars: number | null; commentCount: number; replyAvgHours: number | null };
+  stats: { reviewCount: number; averageStars: number | null; commentCount: number; replyAvgHours: number | null; favoriteCount: number };
   teachingSchool: string | null;
   professorType: string | null;
   minCritPriceKrw: number | null;
@@ -70,6 +70,8 @@ const REVIEW_COUNT = `(select count(*) from reviews r where r.expert_id = p.user
 const AVG_STARS = `(select avg(r.stars) from reviews r where r.expert_id = p.user_id and not r.is_hidden)`;
 // 누적 코멘트: 리뷰 요약(받은 코멘트 수)과 같은 기준
 const COMMENT_COUNT = `(select count(*) from orders o where o.expert_id = p.user_id and o.status in ('feedback_completed', 'completed'))`;
+/** 찜한 사람 수(웹 v15 프로필 숫자 칸) */
+const FAV_COUNT = `(select count(*) from favorites f where f.expert_id = p.user_id)`;
 const ACTIVE_SVC = `from expert_services s where s.expert_id = p.user_id and s.status = 'active'`;
 const MIN_CRIT = `(select min(s.price_krw) ${ACTIVE_SVC} and s.kind = 'crit')`;
 const MAX_CRIT = `(select max(s.price_krw) ${ACTIVE_SVC} and s.kind = 'crit')`;
@@ -94,6 +96,7 @@ const STATS_COLS = `,
   ${REVIEW_COUNT}::int as review_count,
   round(${AVG_STARS}::numeric, 1)::text as avg_stars,
   ${COMMENT_COUNT}::int as comment_count,
+  ${FAV_COUNT}::int as favorite_count,
   ${REPLY_AVG_HOURS}::text as reply_avg_hours,
   ${TEACHING_SCHOOL} as teaching_school,
   p.professor_type,
@@ -105,6 +108,7 @@ type CardRow = ProfileRow & {
   review_count: number;
   avg_stars: string | null;
   comment_count: number;
+  favorite_count: number;
   reply_avg_hours: string | null;
   teaching_school: string | null;
   professor_type: string | null;
@@ -129,6 +133,7 @@ function toCard(r: CardRow, newPolicy: NewExpertPolicy | null): ExpertCard {
       averageStars: r.avg_stars === null ? null : Number(r.avg_stars),
       commentCount: r.comment_count,
       replyAvgHours: r.reply_avg_hours === null ? null : Number(r.reply_avg_hours),
+      favoriteCount: r.favorite_count ?? 0,
     },
     teachingSchool: r.teaching_school,
     professorType: r.professor_type,
