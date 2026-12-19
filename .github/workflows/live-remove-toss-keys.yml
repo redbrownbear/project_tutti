@@ -1,0 +1,26 @@
+# LIVE Cloud Run에서 토스페이먼츠 키(TOSS_CLIENT_KEY · TOSS_SECRET_KEY)를 지운다(수동, live 브랜치).
+# 2026-12-19 사용자: 토스는 쓰지 않고 다른 PG로 간다. 키가 없으면 서버는 토스 결제를 '설정 안 됨'으로 막는다.
+name: live-remove-toss-keys
+
+on:
+  workflow_dispatch:
+
+jobs:
+  remove:
+    if: github.ref == 'refs/heads/live'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/855772049370/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@project-masters-live.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: LIVE에서 토스 키 지우기
+        run: |
+          gcloud run services update lessonnote-api --region asia-northeast3 --project project-masters-live --quiet \
+            --remove-env-vars TOSS_CLIENT_KEY,TOSS_SECRET_KEY
+          gcloud run services describe lessonnote-api --region asia-northeast3 --project project-masters-live --format=json \
+            | jq -r '"revision " + .status.latestReadyRevisionName, "toss env left: " + ([.spec.template.spec.containers[0].env[]?.name | select(startswith("TOSS_"))] | join(","))'
