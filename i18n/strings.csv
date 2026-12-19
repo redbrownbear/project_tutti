@@ -3021,3 +3021,84 @@ teacher.v6_once,1회 결제,One-time payment,1回払い,
 teacher.v6_hl_comments,레슨링크 코멘트 {n}회,{n} feedback sessions on LessonLink,レッスンリンクでのコメント{n}回,
 teacher.v6_review_basis,후기 {n}개 기준,Based on {n} reviews,レビュー{n}件,
 teacher.v6_all_rating,전체 평점,Overall rating,全体評価,
+v15.a1,"연주 영상과 악보를 올리면 선생님이 영상을 끝까지 보고, 내가 올린 악보 위에 코멘트를 써서 이미지로 보내 주는 1회성 상품이에요. 채팅이나 화상 레슨이 아니에요.","Upload a performance video and your score. The teacher watches the whole video, writes comments right on your score and sends it back as images. It's a one-time service, not a chat or video lesson.",演奏動画と楽譜をアップすると、先生が動画を最後まで見て、アップした楽譜の上にコメントを書いて画像で送る1回きりの商品です。チャットやビデオレッスンではありません。,웹 v15
+v15.a3,카카오 · 네이버 계정으로 바로 시작할 수 있어요.,You can start right away with a Kakao or Naver account.,カカオ・NAVERアカウントですぐに始められます。,웹 v15
+v15.a4,선생님마다 달라요. 악보 코멘트는 {p}원부터 시작해요.,It depends on the teacher. Score comments start at ₩{p}.,先生によって異なります。楽譜コメントは{p}ウォンからです。,웹 v15
+v15.a5,"평점 · 후기 · 학력 · 수상 · 출강 학교를 비교하고, 필터로 학위 · 경력 · 가격대를 좁혀 보세요.","Compare ratings, reviews, education, awards and schools, and narrow down by degree, experience and price with filters.",評価・レビュー・学歴・受賞・出講校を比べ、フィルターで学位・経歴・価格帯を絞り込みましょう。,웹 v15
+v15.a8,선생님이 신청을 받기 전에는 전액 취소할 수 있어요. 기한 안에 코멘트가 오지 않으면 전액 환불해 드려요.,"You can cancel for a full refund before the teacher accepts. If the comment doesn't arrive by the deadline, you get a full refund.",先生が受け付ける前なら全額キャンセルできます。期限内にコメントが届かない場合は全額返金します。,웹 v15
+v15.a_anon,"네. 선생님께는 이름 대신 「익명 학생」으로 보이고, 영상 속 얼굴은 모자이크로 가려져요. 지금 배우는 선생님이 있어도 부담 없이 받을 수 있어요.","Yes. Teachers see “Anonymous student” instead of your name, and faces in your video are mosaicked. You can ask freely even if you already have a teacher.",はい。先生には名前の代わりに「匿名の生徒」と表示され、動画の顔はモザイクで隠れます。今習っている先生がいても気軽に受けられます。,웹 v15
+v15.a_market,선생님이 직접 해석하거나 편곡한 악보를 곡 단위로 사는 곳이에요. 결제하면 바로 볼 수 있어요.,"A shop where you buy scores annotated or arranged by teachers, piece by piece. You can view them right after paying.",先生が解釈・編曲した楽譜を曲ごとに買える場所です。支払い後すぐに見られます。,웹 v15
+v15.an_sub,"신청서에는 이름 대신 「익명 학생」이 보이고, 영상 속 얼굴은 모자이크로 가려져요.","Your request shows “Anonymous student” instead of your name, and faces in the video are mosaicked.",申込書には名前の代わりに「匿名の生徒」と表示され、動画の顔はモザイクで隠れます。,웹 v15
+v15.an_title,누가 보냈는지 선생님도 몰라요,Even the teacher doesn't know who sent it,誰が送ったか先生にも分かりません,웹 v15
+v15.anon_student,익명 학생,Anonymous student,匿名の生徒,웹 v15
+v15.cmp_a8,다른 선생님께 배우기 눈치 보임,Awkward to ask another teacher,他の先生に習うのは気が引ける,웹 v15
+v15.cmp_b8,내 연주는 봐 주지 않음,No one looks at your playing,自分の演奏は見てもらえない,웹 v15
+v15.cmp_c5,악보 위 코멘트로 고칠 곳을 정확히,Comments on your score show exactly what to fix,楽譜の上のコメントで直す所を正確に,웹 v15
+v15.cmp_c8,익명 · 얼굴 모자이크로 부담 없이,"Anonymous with face mosaic, no pressure",匿名・顔モザイクで気軽に,웹 v15
+v15.cmp_sub,"학원 레슨처럼 내 연주를 봐 주고, 유튜브처럼 원할 때 받아요.","Feedback on your own playing like a private lesson, whenever you want like YouTube.",教室のように自分の演奏を見てもらい、YouTubeのように好きな時に受けられます。,웹 v15
+v15.end_sub,연주 영상과 악보만 있으면 돼요. 세계 수준의 선생님께 첫 코멘트를 받아 보세요.,All you need is a video and your score. Get your first comment from a world-class teacher.,演奏動画と楽譜があれば大丈夫。世界レベルの先生から最初のコメントをもらいましょう。,웹 v15
+v15.f3_sub,신청을 받으면 정해진 기한 안에 코멘트를 보내 드려요.,"Once accepted, you get your comment within the set deadline.",受け付け後、決められた期限内にコメントを送ります。,웹 v15
+v15.f3_sub_days,신청을 받으면 {n}일 안에 코멘트를 보내 드려요.,"Once accepted, you get your comment within {n} days.",受け付け後、{n}日以内にコメントを送ります。,웹 v15
+v15.f5_sub,"코멘트 1회부터, 필요할 때만 신청해요.",Start with a single comment and request only when you need it.,コメント1回から、必要な時だけ申し込めます。,웹 v15
+v15.f6,익명 보장,Guaranteed anonymity,匿名を保証,웹 v15
+v15.f6_sub,이름은 가리고 영상 속 얼굴은 모자이크해요. 지금 선생님 몰래 다른 의견을 들어 보세요.,Your name is hidden and faces are mosaicked. Get a second opinion without your current teacher knowing.,名前は隠し、動画の顔はモザイクに。今の先生に知られずに別の意見を聞けます。,웹 v15
+v15.fav_login,로그인하면 찜할 수 있어요,Log in to save teachers,ログインするとお気に入りに追加できます,웹 v15
+v15.form_name,선생님께 보이는 이름,Name shown to the teacher,先生に見える名前,웹 v15
+v15.form_score,악보,Score,楽譜,웹 v15
+v15.form_score_v,ballade1_p12.pdf,ballade1_p12.pdf,ballade1_p12.pdf,웹 v15
+v15.form_title,코멘트 신청서,Comment request,コメント申込書,웹 v15
+v15.form_video,연주 영상,Performance video,演奏動画,웹 v15
+v15.form_video_v,ballade1_coda.mp4 · 3분 12초,ballade1_coda.mp4 · 3 min 12 s,ballade1_coda.mp4・3分12秒,웹 v15
+v15.form_worry,고민,What's bothering you,悩み,웹 v15
+v15.form_worry_v,코다에서 페달이 계속 뭉개져요.,The pedal keeps blurring in the coda.,コーダでペダルが濁ってしまいます。,웹 v15
+v15.h1a,세계 수준의,Score comments,世界レベルの,웹 v15
+v15.h1b,선생님이 남기는,from world-class,先生が残す,웹 v15
+v15.h1c,악보 코멘트,teachers,楽譜コメント,웹 v15
+v15.hero_l1,연주 영상과 악보를 올리면 음대 교수 · 콩쿠르 입상자가,"Upload a video and your score, and professors and competition winners",演奏動画と楽譜をアップすると、音大教授・コンクール入賞者が,웹 v15
+v15.hero_l2,내 악보 위에 직접 코멘트를 써서 이미지로 보내줘요.,write comments right on your score and send them as images.,自分の楽譜の上に直接コメントを書いて画像で送ります。,웹 v15
+v15.join_agree_note,운영팀이 서류를 보고 1~3일 안에 결과를 알려 드려요. 코멘트 상품은 승인 뒤에 만들어요.,Our team reviews your documents and replies within 1–3 days. You'll create comment products after approval.,運営チームが書類を確認し、1〜3日以内に結果をお知らせします。コメント商品は承認後に作ります。,웹 v15
+v15.join_save_note,다음으로 넘어갈 때마다 저장돼요. 필수 항목: 이름 · 가르치는 분야 · 가르치는 학생 · 동의.,"Your progress is saved at each step. Required: name, teaching fields, students and consent.",次へ進むたびに保存されます。必須項目：名前・教える分野・教える生徒・同意。,웹 v15
+v15.kakao_start,카카오톡으로 시작하기,Start with KakaoTalk,カカオトークで始める,웹 v15
+v15.kp_fav,찜,Saves,お気に入り,웹 v15
+v15.market_all,악보마켓 전체 ›,All sheet music ›,楽譜マーケットをすべて見る ›,웹 v15
+v15.mk_go,악보마켓 보기,See sheet music,楽譜マーケットを見る,웹 v15
+v15.mk_sub,"선생님이 해석하거나 편곡한 악보를 곡 단위로 사서, 결제하면 바로 봐요.","Buy scores annotated or arranged by teachers, piece by piece, and view them right after paying.",先生が解釈・編曲した楽譜を曲ごとに買って、支払い後すぐに見られます。,웹 v15
+v15.mk_title,선생님이 해석한 악보를 바로 받아요,Get scores annotated by teachers right away,先生が解釈した楽譜をすぐに受け取れます,웹 v15
+v15.mosaic,얼굴 모자이크,Face mosaic,顔モザイク,웹 v15
+v15.nav_my_comments,내 코멘트,My comments,マイコメント,웹 v15
+v15.naver_start,네이버로 시작하기,Start with Naver,NAVERで始める,웹 v15
+v15.no_notes,아직 올린 악보가 없어요,No scores uploaded yet,まだアップした楽譜はありません,웹 v15
+v15.one_title,레슨링크는 악보 코멘트와 악보마켓으로 혼자 하는 연습을 도와요,LessonLink helps your solo practice with score comments and the sheet music shop,LessonLinkは楽譜コメントと楽譜マーケットでひとりの練習を助けます,웹 v15
+v15.orders_empty,아직 신청한 코멘트가 없어요,You haven't requested any comments yet,まだ申し込んだコメントはありません,웹 v15
+v15.orders_empty_sub,선생님 프로필에서 악보 코멘트를 신청해 보세요.,Request a score comment from a teacher's profile.,先生のプロフィールから楽譜コメントを申し込んでみましょう。,웹 v15
+v15.orders_none_ing,진행 중인 코멘트가 없어요.,No comments in progress.,進行中のコメントはありません。,웹 v15
+v15.orders_sub,신청한 악보 코멘트를 한곳에서 봐요.,See all the score comments you've requested in one place.,申し込んだ楽譜コメントをまとめて見られます。,웹 v15
+v15.pain4,지금 선생님 몰래 다른 선생님 의견도 듣고 싶어요,I want another teacher's opinion without my teacher knowing,今の先生に内緒で他の先生の意見も聞きたい,웹 v15
+v15.pain_sub,"레슨은 한 달에 몇 번뿐이고, 유튜브 강의는 내 연주를 봐 주지 않아요.","Lessons are only a few times a month, and YouTube videos don't look at your playing.",レッスンは月に数回だけ、YouTube講座は自分の演奏を見てくれません。,웹 v15
+v15.pain_title,왜 혼자 하는 연습이 잘 안 늘까요,Why isn't solo practice paying off?,なぜひとりの練習はなかなか上達しないのでしょう,웹 v15
+v15.q_anon,익명으로 신청할 수 있나요?,Can I request anonymously?,匿名で申し込めますか？,웹 v15
+v15.q_market,악보마켓은 뭔가요?,What is the sheet music shop?,楽譜マーケットとは？,웹 v15
+v15.q_type,어떤 코멘트가 필요해요?,What kind of comments do you need?,どんなコメントが必要ですか？,웹 v15
+v15.rail_recent,최근 등록한 선생님,Recently joined teachers,最近登録した先生,웹 v15
+v15.request_comment,코멘트 신청,Request a comment,コメントを申し込む,웹 v15
+v15.res_line1,마디 208 · 왼손 페달은 반 박자 늦게,Bar 208 · change the left-hand pedal half a beat later,208小節・左手のペダルは半拍遅く,웹 v15
+v15.res_line2,마디 212~216 · 템포 70%로 천천히,Bars 212–216 · slowly at 70% tempo,212〜216小節・テンポ70%でゆっくり,웹 v15
+v15.res_line3,코다 · 오른손 멜로디를 더 노래하듯이,Coda · sing the right-hand melody more,コーダ・右手のメロディをもっと歌うように,웹 v15
+v15.res_pdf,PDF로 받기,Download as PDF,PDFで受け取る,웹 v15
+v15.res_title,받은 코멘트 · 악보 이미지 3장,Your comment · 3 score images,届いたコメント・楽譜画像3枚,웹 v15
+v15.sc_get1,악보 이미지,Score images,楽譜画像,웹 v15
+v15.sc_get2,영상을 끝까지 보고 쓴 코멘트,Comments written after watching the whole video,動画を最後まで見て書いたコメント,웹 v15
+v15.sc_get3,익명 · 얼굴 모자이크,Anonymous · face mosaic,匿名・顔モザイク,웹 v15
+v15.sc_sub,"연주 영상과 악보를 올리면 선생님이 영상을 끝까지 보고, 내 악보 위에 코멘트를 써서 이미지로 보내줘요.","Upload your video and score, and the teacher watches it all and writes comments right on your score, sent as images.",演奏動画と楽譜をアップすると、先生が動画を最後まで見て、自分の楽譜の上にコメントを書いて画像で送ります。,웹 v15
+v15.sec_comment,코멘트,Comments,コメント,웹 v15
+v15.sec_notes,선생님 악보,Teacher's scores,先生の楽譜,웹 v15
+v15.see_all,모두 보기,See all,すべて見る,웹 v15
+v15.settle_sub,크리틱 완료를 누르는 순간 수수료를 뺀 금액이 정산돼요. 지급일이 지나면 등록한 계좌로 보내 드려요.,"When you mark a critique complete, the amount minus fees is settled. After the payout date, we send it to your registered account.",クリティーク完了を押すと、手数料を引いた金額が精算されます。支払日を過ぎると登録した口座に送金します。,웹 v15
+v15.step1,*연주와 *악보를 올리세요,Upload your *playing and *score,*演奏と*楽譜をアップしましょう,웹 v15
+v15.step1_sub,"연주 영상과 악보, 지금 고민을 적어 신청해요. 선생님께는 「익명 학생」으로 보여요.","Send your video, score and what's bothering you. The teacher sees you as “Anonymous student.”",演奏動画と楽譜、今の悩みを書いて申し込みます。先生には「匿名の生徒」と表示されます。,웹 v15
+v15.step2,*악보 *위에 코멘트가 와요,Comments arrive *on *your score,*楽譜の*上にコメントが届きます,웹 v15
+v15.step2_sub,선생님이 마디별로 고칠 곳과 연습 방법을 악보 위에 적어 이미지로 보내요. 부족하면 보완 요청을 한 번 할 수 있어요.,"The teacher marks what to fix and how to practice bar by bar, right on the score, and sends it as images. You can ask for one revision.",先生が小節ごとに直す所と練習方法を楽譜に書き込み、画像で送ります。足りなければ補足リクエストを1回できます。,웹 v15
+v15.target,가르치는 학생,Students I teach,教える生徒,웹 v15
+v15.todo_comment,코멘트 가격 · 한 주에 받을 개수 정하기,Set your comment price and weekly limit,コメント価格・週に受ける件数を決める,웹 v15
+v15.todo_market,악보마켓에 악보 올리기(선택),Upload scores to the sheet music shop (optional),楽譜マーケットに楽譜をアップ（任意）,웹 v15
+v15.way_title,악보 코멘트는 이래야 해요,This is what score comments should be,楽譜コメントはこうあるべき,웹 v15
