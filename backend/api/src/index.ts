@@ -6,6 +6,7 @@ import { createCustomTokenIssuer, createFcmSender, createFirebaseVerifier } from
 import { createGcsStorage } from './lib/storage.js';
 import { createMediaWorkerKick } from './lib/mediaWorker.js';
 import { createTossClient } from './modules/payments/toss.js';
+import { createPaypleClient } from './modules/payments/payple.js';
 import { createTossPayoutClient } from './modules/payouts/toss.js';
 
 function required(name: string): string {
@@ -36,10 +37,39 @@ const socialLogin = {
   createCustomToken: createCustomTokenIssuer(projectId),
 };
 
-// 토스페이먼츠 키(dev는 테스트 키). 비어 있으면 결제 API만 503 '준비 중'
+// 토스페이먼츠 키(dev는 테스트 키). 토스 · 페이플 키가 다 비어 있으면 결제 API만 503 '준비 중'
 const tossSecret = env('TOSS_SECRET_KEY');
 const tossClientKey = env('TOSS_CLIENT_KEY');
-const payments = tossSecret && tossClientKey ? { toss: createTossClient(tossSecret), clientKey: tossClientKey } : undefined;
+// 페이플(2026-12-19 토스 대신 선택). PAYPLE_ENV=test(demo) | live. cst_id · custKey · 취소 키는 Secret으로.
+// PAYPLE_REFERER = 페이플에 등록한 웹 도메인, PAYPLE_RESULT_URL = 이 API의 /payments/payple/result 절대 주소
+const paypleCstId = env('PAYPLE_CST_ID');
+const paypleCustKey = env('PAYPLE_CUST_KEY');
+const paypleClientKey = env('PAYPLE_CLIENT_KEY');
+const paypleReferer = env('PAYPLE_REFERER');
+const paypleResultUrl = env('PAYPLE_RESULT_URL');
+const payple =
+  paypleCstId && paypleCustKey && paypleClientKey && paypleReferer && paypleResultUrl
+    ? {
+        client: createPaypleClient({
+          env: env('PAYPLE_ENV') === 'live' ? 'live' : 'test',
+          cstId: paypleCstId,
+          custKey: paypleCustKey,
+          clientKey: paypleClientKey,
+          refundKey: env('PAYPLE_REFUND_KEY'),
+          referer: paypleReferer,
+        }),
+        resultUrl: paypleResultUrl,
+        webBaseUrl: env('WEB_BASE_URL') ?? paypleReferer,
+      }
+    : undefined;
+const tossPay = tossSecret && tossClientKey ? { toss: createTossClient(tossSecret), clientKey: tossClientKey } : undefined;
+// 새 결제는 PAYMENT_PROVIDER(없으면 페이플 키가 있으면 페이플). 예전 결제의 환불은 결제한 결제사로
+const providerEnv = env('PAYMENT_PROVIDER');
+const provider: 'toss' | 'payple' | undefined = providerEnv === 'toss' || providerEnv === 'payple' ? providerEnv : undefined;
+const payments =
+  payple || tossPay
+    ? { ...tossPay, payple, provider }
+    : undefined;
 // 지급대행(선생님 정산 지급). 보안 키(16진수 64자)는 상점관리자 > 개발 정보에서. 비어 있으면 계좌 등록 · 지급만 503
 const tossSecurityKey = env('TOSS_SECURITY_KEY');
 const payouts =

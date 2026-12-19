@@ -30,7 +30,7 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
     await next();
   });
 
-  app.post('/jobs/orders', async (c) => c.json(await runOrderJobs(deps.db, deps.payments?.toss)));
+  app.post('/jobs/orders', async (c) => c.json(await runOrderJobs(deps.db, deps.payments)));
 
   app.post('/jobs/push', async (c) => {
     if (!deps.push) return fail(c, 503, 'push.unavailable', '푸시 발송이 설정되지 않았어요.');

@@ -12,6 +12,8 @@ const PUBLIC = new Set([
   'GET /experts/regions',
   'GET /faqs',
   'GET /health',
+  // 페이플 결제창이 인증 결과를 바로 POST한다(로그인 없음 — 승인은 페이플 API 응답으로만 반영)
+  'POST /payments/payple/result',
   'GET /healthz',
   'GET /market/notes',
   'GET /notes',

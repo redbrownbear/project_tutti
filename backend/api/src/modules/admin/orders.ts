@@ -335,7 +335,7 @@ export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
     const id = idParam(c, '주문이 없어요.');
     const { reason } = await readBody(c, refundBody);
     const adminId = c.get('user').id;
-    const status = await refundOrder(deps.db, deps.payments?.toss, id, { actor: 'admin', userId: adminId, reason }, (tx) =>
+    const status = await refundOrder(deps.db, deps.payments, id, { actor: 'admin', userId: adminId, reason }, (tx) =>
       audit(tx, { actorId: adminId, action: 'order.refund', targetType: 'order', targetId: id, detail: { reason } }),
     );
     return c.json({ status, order: await getOrderForAdmin(deps.db, id) });
@@ -347,7 +347,7 @@ export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
     const order = await getOrderRow(deps.db, id);
     if (!order) return fail(c, 404, 'not_found', '주문이 없어요.');
     if (order.status !== 'refund_requested') return fail(c, 409, 'order.not_refund_requested', '환불 대기 주문이 아니에요.');
-    const status = await processRefund(deps.db, deps.payments?.toss, id, '관리자 환불 재시도');
+    const status = await processRefund(deps.db, deps.payments, id, '관리자 환불 재시도');
     return c.json({ status, order: await getOrderForAdmin(deps.db, id) });
   });
 

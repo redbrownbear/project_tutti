@@ -4,7 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { refundOrder } from '../payments/service.js';
-import type { TossClient } from '../payments/toss.js';
+import type { PaymentDeps } from '../payments/service.js';
 import { notify } from '../me/notify.js';
 import { LESSON_CANCEL_REASONS, requireLessonFreeCancel } from './lessons.js';
 import type { LessonCancelReason } from './lessons.js';
@@ -20,7 +20,7 @@ import type { OrderDetail } from './service.js';
  */
 export async function cancelOrder(
   db: Db,
-  toss: TossClient | undefined,
+  pg: PaymentDeps | undefined,
   buyerId: string,
   id: string,
   reason?: string,
@@ -52,7 +52,7 @@ export async function cancelOrder(
       await markLesson(tx);
     });
   } else {
-    await refundOrder(db, toss, id, { actor: 'buyer', userId: buyerId, reason: reason || '수강생 취소' }, async (tx) => {
+    await refundOrder(db, pg, id, { actor: 'buyer', userId: buyerId, reason: reason || '수강생 취소' }, async (tx) => {
       const o = (
         await tx.query<{ status: OrderStatus; review_started_at: string | null }>(
           'select status, review_started_at::text from orders where id = $1',

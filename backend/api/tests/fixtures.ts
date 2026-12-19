@@ -31,10 +31,10 @@ export type World = Awaited<ReturnType<typeof makeWorld>>;
  * 승인된 전문가 · 판매 중인 서비스(유형별) · 관리자가 있는 앱.
  * 주문은 결제가 아직 없어서 상태 전이표를 직접 거쳐 제출 대기로 옮긴다.
  */
-export async function makeWorld(opts: { limits?: boolean; payments?: PaymentDeps; payouts?: PayoutDeps; jobsToken?: string; push?: PushSender; liveKit?: LiveKitConfig } = {}) {
+export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]; payments?: PaymentDeps; payouts?: PayoutDeps; jobsToken?: string; push?: PushSender; liveKit?: LiveKitConfig } = {}) {
   const db: PGlite = await freshDb();
   const storage = createMemoryStorage();
-  const app = createApp({ verifyIdToken: fakeVerify, db, storage, payments: opts.payments, payouts: opts.payouts, jobsToken: opts.jobsToken, push: opts.push, liveKit: opts.liveKit });
+  const app = createApp({ verifyIdToken: fakeVerify, db, storage, corsOrigins: opts.corsOrigins, payments: opts.payments, payouts: opts.payouts, jobsToken: opts.jobsToken, push: opts.push, liveKit: opts.liveKit });
   // 마이그레이션이 영상 상한(0021)을 넣어 두므로 테스트 값으로 덮어쓴다
   if (opts.limits !== false) {
     await db.query(

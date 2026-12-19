@@ -8,12 +8,28 @@ import { getSetting } from '../../lib/settings.js';
 import { postOrderToChat } from '../chat/service.js';
 import { TossError } from './toss.js';
 import type { TossClient, TossPayment } from './toss.js';
+import { kstDate, payGoodsName, paypleScriptUrl, paypleTimeToIso } from './payple.js';
+import type { PaypleClient, PaypleFields, PaypleTx } from './payple.js';
+
+export type PaymentProvider = 'toss' | 'payple';
 
 export type PaymentDeps = {
-  toss: TossClient;
-  /** 결제창(위젯)을 여는 공개 키. 클라이언트에 그대로 내려준다 */
-  clientKey: string;
+  /** 토스페이먼츠(예전 결제 · 환불용으로 남겨 둔다) */
+  toss?: TossClient | undefined;
+  /** 토스 결제창(위젯)을 여는 공개 키 */
+  clientKey?: string | undefined;
+  /**
+   * 페이플. resultUrl = 결제창이 인증 결과를 POST하는 이 API의 절대 주소(/payments/payple/result),
+   * webBaseUrl = 결과를 받은 뒤 돌려보낼 웹 주소(돌아갈 출처를 못 믿을 때 쓴다)
+   */
+  payple?: { client: PaypleClient; resultUrl: string; webBaseUrl: string } | undefined;
+  /** 새 결제에 쓸 결제사. 없으면 페이플이 있으면 페이플, 아니면 토스 */
+  provider?: PaymentProvider | undefined;
 };
+
+export function activeProvider(deps: PaymentDeps): PaymentProvider {
+  return deps.provider ?? (deps.payple ? 'payple' : 'toss');
+}
 
 export type PaymentStatus = 'ready' | 'done' | 'canceled' | 'partial_canceled' | 'failed';
 
@@ -24,7 +40,11 @@ export type PreparedPayment = {
   amountKrw: number;
   orderName: string;
   customerKey: string;
+  provider: PaymentProvider;
+  /** 결제창 공개 키(토스 clientKey 또는 페이플 clientKey) */
   clientKey: string;
+  /** 페이플만: 결제창 스크립트 · 인증 결과를 받을 주소 · 상품명(허용 문자만) */
+  payple?: { scriptUrl: string; resultUrl: string; goods: string } | undefined;
 };
 
 type PaymentRow = {
@@ -36,9 +56,11 @@ type PaymentRow = {
   canceled_krw: string | number;
   status: PaymentStatus;
   provider: string;
+  approved_at: string | null;
 };
 
-const PAYMENT_COLS = 'id, order_id, provider, provider_order_id, payment_key, amount_krw, canceled_krw, status';
+const PAYMENT_COLS =
+  'id, order_id, provider, provider_order_id, payment_key, amount_krw, canceled_krw, status, approved_at::text as approved_at';
 
 /** 토스 주문번호: 영문 · 숫자 · -_ 6~64자 */
 function newProviderOrderId(): string {
@@ -84,6 +106,9 @@ export async function preparePayment(
   buyerId: string,
   orderId: string,
 ): Promise<PreparedPayment> {
+  const provider = activeProvider(deps);
+  const clientKey = provider === 'payple' ? deps.payple?.client.clientKey : deps.toss ? deps.clientKey : undefined;
+  if (!clientKey) throw new ApiError(503, 'payment.unavailable', '결제 준비 중이에요.');
   return db.transaction(async (tx) => {
     const { amount, title } = await lockPayableOrder(tx, buyerId, orderId);
     let pay = (
@@ -92,22 +117,33 @@ export async function preparePayment(
         [orderId],
       )
     ).rows[0];
-    if (!pay || Number(pay.amount_krw) !== amount) {
+    if (!pay || Number(pay.amount_krw) !== amount || pay.provider !== provider) {
       pay = (
         await tx.query<PaymentRow>(
-          `insert into payments (order_id, provider, provider_order_id, amount_krw) values ($1, 'toss', $2, $3)
+          `insert into payments (order_id, provider, provider_order_id, amount_krw) values ($1, $2, $3, $4)
            returning ${PAYMENT_COLS}`,
-          [orderId, newProviderOrderId(), amount],
+          [orderId, provider, newProviderOrderId(), amount],
         )
       ).rows[0]!;
     }
+    const orderName = (title ?? '레슨링크 주문').slice(0, 100);
     return {
       paymentId: pay.id,
       providerOrderId: pay.provider_order_id,
       amountKrw: amount,
-      orderName: (title ?? '레슨링크 주문').slice(0, 100),
+      orderName,
       customerKey: buyerId,
-      clientKey: deps.clientKey,
+      provider,
+      clientKey,
+      ...(provider === 'payple' && deps.payple
+        ? {
+            payple: {
+              scriptUrl: paypleScriptUrl(deps.payple.client.env),
+              resultUrl: deps.payple.resultUrl,
+              goods: payGoodsName(orderName),
+            },
+          }
+        : {}),
     };
   });
 }
@@ -148,6 +184,8 @@ export async function confirmPayment(
   buyerId: string,
   input: { paymentKey: string; providerOrderId: string; amount: number },
 ): Promise<{ orderId: string; status: PaymentStatus }> {
+  const toss = deps.toss;
+  if (!toss) throw new ApiError(503, 'payment.unavailable', '결제 준비 중이에요.');
   const pay = (
     await db.query<PaymentRow & { buyer_id: string }>(
       `select p.id, p.order_id, p.provider_order_id, p.payment_key, p.amount_krw, p.canceled_krw, p.status, o.buyer_id
@@ -169,13 +207,13 @@ export async function confirmPayment(
   await assertLessonNotStarted(db, pay.order_id);
   let result: TossPayment;
   try {
-    result = await deps.toss.confirm(
+    result = await toss.confirm(
       { paymentKey: input.paymentKey, orderId: input.providerOrderId, amount: input.amount },
       `confirm-${pay.id}`,
     );
   } catch (err) {
     if (err instanceof TossError && err.code === 'ALREADY_PROCESSED_PAYMENT') {
-      result = await deps.toss.get(input.paymentKey);
+      result = await toss.get(input.paymentKey);
     } else if (err instanceof TossError && err.httpStatus < 500) {
       await db.query(`update payments set raw = $2 where id = $1 and status = 'ready'`, [
         pay.id,
@@ -186,52 +224,93 @@ export async function confirmPayment(
       throw new ApiError(502, 'payment.provider_error', '결제사와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
     }
   }
-  const status = await applyTossPayment(db, deps.toss, result);
+  const status = await applyTossPayment(db, toss, result);
   return { orderId: pay.order_id, status: status ?? pay.status };
 }
 
+/** 결제사 응답을 우리 말로 옮긴 결제 상태(토스 · 페이플 공통) */
+export type ProviderPayment = {
+  providerOrderId: string;
+  paymentKey: string;
+  state: 'done' | 'canceled' | 'partial_canceled' | 'failed' | 'other';
+  /** 원결제 금액 */
+  totalAmount: number;
+  /** 지금까지 취소된 금액 */
+  canceledAmount: number;
+  approvedAt: string | null;
+  raw: unknown;
+};
+
+function fromToss(p: TossPayment): ProviderPayment {
+  const state =
+    p.status === 'DONE'
+      ? 'done'
+      : p.status === 'CANCELED'
+        ? 'canceled'
+        : p.status === 'PARTIAL_CANCELED'
+          ? 'partial_canceled'
+          : p.status === 'ABORTED' || p.status === 'EXPIRED'
+            ? 'failed'
+            : 'other';
+  return {
+    providerOrderId: p.orderId,
+    paymentKey: p.paymentKey,
+    state,
+    totalAmount: p.totalAmount,
+    canceledAmount: Math.max(0, p.totalAmount - p.balanceAmount),
+    approvedAt: p.approvedAt,
+    raw: p,
+  };
+}
+
 /**
- * 토스에서 받은 결제 상태를 우리 DB에 반영한다(승인 응답 · 웹훅 모두 이 함수를 거친다).
+ * 결제사에서 받은 결제 상태를 우리 DB에 반영한다(승인 응답 · 웹훅 모두 이 함수를 거친다).
  * 결제 행을 잠그고 처리해 동시에 와도 한 번만 반영된다. 반영할 결제가 없으면 null.
- * 승인됐는데 주문이 더는 결제를 받을 수 없거나 금액이 다르면 바로 전액 취소한다.
+ * 승인됐는데 주문이 더는 결제를 받을 수 없거나 금액이 다르면 바로 전액 취소한다(cancelAll).
  */
-export async function applyTossPayment(db: Db, toss: TossClient, p: TossPayment): Promise<PaymentStatus | null> {
+async function applyProviderPayment(
+  db: Db,
+  p: ProviderPayment,
+  cancelAll: (pay: PaymentRow, reason: string) => Promise<ProviderPayment>,
+): Promise<PaymentStatus | null> {
   const outcome = await db.transaction(async (tx) => {
     const pay = (
       await tx.query<PaymentRow>(`select ${PAYMENT_COLS} from payments where provider_order_id = $1 for update`, [
-        p.orderId,
+        p.providerOrderId,
       ])
     ).rows[0];
     if (!pay) return null;
     if (pay.payment_key && pay.payment_key !== p.paymentKey) return { status: pay.status, cancel: null };
-    const raw = JSON.stringify(p);
+    const raw = JSON.stringify(p.raw);
 
-    if (p.status === 'DONE') {
+    if (p.state === 'done') {
       if (pay.status !== 'ready') return { status: pay.status, cancel: null };
-      await tx.query(
-        `update payments set status = 'done', payment_key = $2, approved_at = $3, raw = $4 where id = $1`,
-        [pay.id, p.paymentKey, p.approvedAt, raw],
-      );
+      const done = (
+        await tx.query<PaymentRow>(
+          `update payments set status = 'done', payment_key = $2, approved_at = coalesce($3::timestamptz, now()), raw = $4
+            where id = $1 returning ${PAYMENT_COLS}`,
+          [pay.id, p.paymentKey, p.approvedAt, raw],
+        )
+      ).rows[0]!;
       if (p.totalAmount !== Number(pay.amount_krw)) {
-        return { status: 'done' as const, cancel: { payId: pay.id, reason: '결제 금액 불일치' } };
+        return { status: 'done' as const, cancel: { pay: done, reason: '결제 금액 불일치' } };
       }
       const ok = await markOrderPaid(tx, pay.order_id);
       return ok
         ? { status: 'done' as const, cancel: null }
-        : { status: 'done' as const, cancel: { payId: pay.id, reason: '결제할 수 없는 주문' } };
+        : { status: 'done' as const, cancel: { pay: done, reason: '결제할 수 없는 주문' } };
     }
 
-    if (p.status === 'CANCELED' || p.status === 'PARTIAL_CANCELED') {
-      const status: PaymentStatus = p.status === 'CANCELED' ? 'canceled' : 'partial_canceled';
-      const canceled = Math.min(Number(pay.amount_krw), Math.max(0, p.totalAmount - p.balanceAmount));
+    if (p.state === 'canceled' || p.state === 'partial_canceled') {
+      const canceled = Math.min(Number(pay.amount_krw), Math.max(0, p.canceledAmount));
       await tx.query(
         `update payments set status = $2, canceled_krw = greatest(canceled_krw, $3), payment_key = $4, raw = $5 where id = $1`,
-        [pay.id, status, canceled, p.paymentKey, raw],
+        [pay.id, p.state, canceled, p.paymentKey, raw],
       );
-      return { status, cancel: null };
+      return { status: p.state, cancel: null };
     }
 
-    if ((p.status === 'ABORTED' || p.status === 'EXPIRED') && pay.status === 'ready') {
+    if (p.state === 'failed' && pay.status === 'ready') {
       await tx.query(`update payments set status = 'failed', raw = $2 where id = $1`, [pay.id, raw]);
       return { status: 'failed' as const, cancel: null };
     }
@@ -239,10 +318,185 @@ export async function applyTossPayment(db: Db, toss: TossClient, p: TossPayment)
   });
   if (!outcome) return null;
   if (outcome.cancel) {
-    const canceled = await toss.cancel(p.paymentKey, { cancelReason: outcome.cancel.reason }, `cancel-${outcome.cancel.payId}`);
-    return applyTossPayment(db, toss, canceled);
+    const canceled = await cancelAll(outcome.cancel.pay, outcome.cancel.reason);
+    return applyProviderPayment(db, canceled, cancelAll);
   }
   return outcome.status;
+}
+
+/** 토스 결제 상태 반영(승인 응답 · 웹훅) */
+export function applyTossPayment(db: Db, toss: TossClient, p: TossPayment): Promise<PaymentStatus | null> {
+  return applyProviderPayment(db, fromToss(p), async (pay, reason) =>
+    fromToss(await toss.cancel(p.paymentKey, { cancelReason: reason }, `cancel-${pay.id}`)),
+  );
+}
+
+// ───────────── 페이플 ─────────────
+
+/** 페이플 결제의 원거래 결제일(YYYYMMDD, 한국 날짜). 취소 · 조회에 쓴다 */
+function paypleDate(pay: PaymentRow): string {
+  return kstDate(pay.approved_at ? new Date(pay.approved_at) : new Date());
+}
+
+/** 페이플에 남은 금액(amount)을 취소하고 취소 뒤 상태를 돌려준다 */
+async function paypleCancel(client: PaypleClient, pay: PaymentRow, amount: number): Promise<ProviderPayment> {
+  const r = await client.cancel({ oid: pay.provider_order_id, payDate: paypleDate(pay), amount });
+  const total = Number(pay.amount_krw);
+  const canceled = Math.min(total, Number(pay.canceled_krw) + Number(r.PCD_REFUND_TOTAL ?? amount));
+  return {
+    providerOrderId: pay.provider_order_id,
+    paymentKey: pay.payment_key ?? pay.provider_order_id,
+    state: canceled >= total ? 'canceled' : 'partial_canceled',
+    totalAmount: total,
+    canceledAmount: canceled,
+    approvedAt: pay.approved_at,
+    raw: r,
+  };
+}
+
+function paypleCancelAll(client: PaypleClient) {
+  return (pay: PaymentRow) => paypleCancel(client, pay, Number(pay.amount_krw) - Number(pay.canceled_krw));
+}
+
+/** 다건 조회 결과(현재 상태) → 결제 상태 */
+function fromPaypleTx(t: PaypleTx, paymentKey: string): ProviderPayment {
+  const state = t.state === '결제완료' ? 'done' : t.state === '승인취소완료' ? 'canceled' : t.state === '부분승인취소완료' ? 'partial_canceled' : 'other';
+  return {
+    providerOrderId: t.oid,
+    paymentKey,
+    state,
+    totalAmount: t.amount,
+    canceledAmount: Math.max(0, t.amount - t.balance),
+    approvedAt: paypleTimeToIso(t.payTime),
+    raw: t.raw,
+  };
+}
+
+const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+
+export type PaypleResult = { orderId: string | null; ok: boolean; message: string | null };
+
+/**
+ * 페이플 결제창이 PCD_RST_URL로 보낸 인증 결과를 받아 승인한다. 로그인 없이 오므로(결제창이 바로 POST)
+ * 본문은 주문번호 · 금액 확인에만 쓰고, 실제 승인은 페이플 승인 API의 응답으로만 반영한다.
+ * 같은 결과가 두 번 와도(새로고침) 이미 결제됐으면 그대로 성공.
+ */
+export async function handlePaypleResult(db: Db, deps: PaymentDeps, body: Record<string, unknown>): Promise<PaypleResult> {
+  const client = deps.payple?.client;
+  const oid = str(body.PCD_PAY_OID);
+  const pay = oid
+    ? (await db.query<PaymentRow>(`select ${PAYMENT_COLS} from payments where provider_order_id = $1 and provider = 'payple'`, [oid])).rows[0]
+    : undefined;
+  if (!pay) return { orderId: null, ok: false, message: '결제 정보가 없어요.' };
+  const fail = (message: string): PaypleResult => ({ orderId: pay.order_id, ok: false, message });
+
+  const rst = str(body.PCD_PAY_RST);
+  if (rst === 'close') return fail('결제를 취소했어요.');
+  if (rst !== 'success') return fail(str(body.PCD_PAY_MSG) || '결제하지 못했어요.');
+  if (pay.status === 'done') return { orderId: pay.order_id, ok: true, message: null };
+  if (pay.status !== 'ready') return fail('결제할 수 있는 상태가 아니에요.');
+  if (!client) return fail('결제 준비 중이에요.');
+  // 승인 전에 금액 확인 — 다르면 승인하지 않는다(카드 승인 전이라 청구되지 않는다)
+  if (Number(str(body.PCD_PAY_TOTAL)) !== Number(pay.amount_krw)) return fail('결제 금액이 주문 금액과 달라요.');
+  try {
+    await assertLessonNotStarted(db, pay.order_id);
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : '결제할 수 없는 주문이에요.');
+  }
+
+  let r: PaypleFields;
+  try {
+    r = await client.confirm({ authKey: str(body.PCD_AUTH_KEY), reqKey: str(body.PCD_PAY_REQKEY) });
+  } catch (err) {
+    console.error('payple confirm failed', oid, err);
+    // 승인 여부를 모른다 — 웹훅 · 결과조회가 바로잡는다
+    return fail('결제사와 연결하지 못했어요. 잠시 후 주문 화면에서 결제 상태를 확인해 주세요.');
+  }
+  if (r.PCD_PAY_RST !== 'success') {
+    await db.query(`update payments set raw = $2 where id = $1 and status = 'ready'`, [
+      pay.id,
+      JSON.stringify({ lastError: { code: r.PCD_PAY_CODE ?? null, message: r.PCD_PAY_MSG ?? null } }),
+    ]);
+    return fail(str(r.PCD_PAY_MSG) || '결제하지 못했어요.');
+  }
+  if (str(r.PCD_PAY_OID) !== oid) {
+    console.error('payple confirm oid mismatch', oid, r.PCD_PAY_OID);
+    return fail('결제 확인에 실패했어요. 고객센터로 문의해 주세요.');
+  }
+  const status = await applyProviderPayment(
+    db,
+    {
+      providerOrderId: oid,
+      paymentKey: str(r.PCD_PAY_CARDTRADENUM) || str(r.PCD_PAY_REQKEY) || oid,
+      state: 'done',
+      totalAmount: Number(str(r.PCD_PAY_TOTAL)),
+      canceledAmount: 0,
+      approvedAt: paypleTimeToIso(r.PCD_PAY_TIME),
+      raw: r,
+    },
+    paypleCancelAll(client),
+  );
+  // 승인됐지만 금액이 다르거나 그사이 주문이 취소돼 바로 취소한 경우
+  if (status !== 'done') return fail('결제를 반영하지 못해 취소했어요.');
+  return { orderId: pay.order_id, ok: true, message: null };
+}
+
+/**
+ * 페이플 결제 웹훅(결제 완료 · 취소 완료). 서명이 없으므로 본문은 믿지 않고 주문번호로 페이플에 다시 물어본
+ * 현재 상태만 반영한다. 같은 알림이 여러 번 와도 한 번만 처리한다.
+ */
+export async function handlePaypleWebhook(db: Db, client: PaypleClient, body: Record<string, unknown>): Promise<void> {
+  const type = str(body.PCD_WEBHOOK_TYPE) || 'UNKNOWN';
+  const oid = str(body.PCD_PAY_OID);
+  const eventId = createHash('sha256')
+    .update([type, oid, str(body.PCD_PAY_CODE), str(body.PCD_PAY_TIME), str(body.PCD_REFUND_TOTAL), str(body.PCD_PAY_CARDTRADENUM)].join('|'))
+    .digest('hex');
+  const finish = await recordEvent(db, 'payple', eventId, type, body);
+  if (!finish) return;
+  if ((type !== 'PAYMENT' && type !== 'REFUND') || !oid) return void (await finish(null));
+  try {
+    const pay = (
+      await db.query<PaymentRow>(`select ${PAYMENT_COLS} from payments where provider_order_id = $1 and provider = 'payple'`, [oid])
+    ).rows[0];
+    if (!pay) return void (await finish(null));
+    const payTime = str(body.PCD_PAY_TIME).replace(/\D/g, '');
+    const payDate = pay.approved_at ? paypleDate(pay) : payTime.length >= 8 ? payTime.slice(0, 8) : kstDate(new Date());
+    const tx = await client.find({ oid, payDate });
+    if (!tx) return void (await finish('결제사 조회에 없음'));
+    await applyProviderPayment(db, fromPaypleTx(tx, pay.payment_key ?? tx.tradeNum ?? oid), paypleCancelAll(client));
+    await finish(null);
+  } catch (err) {
+    await finish(err instanceof Error ? err.message.slice(0, 500) : 'error');
+    throw err;
+  }
+}
+
+/**
+ * 웹훅 알림을 남긴다. 이미 처리한 알림이면 null, 아니면 처리 결과를 적는 함수를 돌려준다.
+ */
+async function recordEvent(db: Db, provider: string, eventId: string, eventType: string, body: unknown) {
+  const inserted = (
+    await db.query<{ id: string }>(
+      `insert into payment_events (provider, event_id, event_type, payload) values ($1, $2, $3, $4)
+       on conflict (provider, event_id) do nothing returning id`,
+      [provider, eventId, eventType, JSON.stringify(body ?? {})],
+    )
+  ).rows[0];
+  if (!inserted) {
+    const prev = (
+      await db.query<{ processed_at: string | null }>(
+        `select processed_at::text from payment_events where provider = $1 and event_id = $2`,
+        [provider, eventId],
+      )
+    ).rows[0];
+    if (prev?.processed_at) return null;
+  }
+  return (error: string | null) =>
+    db.query(
+      `update payment_events set processed_at = case when $3::text is null then now() else null end, process_error = $3
+        where provider = $1 and event_id = $2`,
+      [provider, eventId, error],
+    );
 }
 
 /** 결제 전 주문이면 결제 완료 → 제출 대기(레슨은 예약 확정)로 옮긴다. 이미 취소 등으로 결제를 받을 수 없으면 false. */
@@ -291,29 +545,8 @@ export async function handleTossWebhook(db: Db, toss: TossClient, body: unknown)
     .update(`${eventType}|${String(b.createdAt)}|${paymentKey}|${String(b.data?.status)}`)
     .digest('hex');
 
-  const inserted = (
-    await db.query<{ id: string }>(
-      `insert into payment_events (provider, event_id, event_type, payload) values ('toss', $1, $2, $3)
-       on conflict (provider, event_id) do nothing returning id`,
-      [eventId, eventType, JSON.stringify(body ?? {})],
-    )
-  ).rows[0];
-  if (!inserted) {
-    const prev = (
-      await db.query<{ processed_at: string | null }>(
-        `select processed_at::text from payment_events where provider = 'toss' and event_id = $1`,
-        [eventId],
-      )
-    ).rows[0];
-    if (prev?.processed_at) return; // 이미 처리한 알림
-  }
-
-  const finish = (error: string | null) =>
-    db.query(
-      `update payment_events set processed_at = case when $2::text is null then now() else null end, process_error = $2
-        where provider = 'toss' and event_id = $1`,
-      [eventId, error],
-    );
+  const finish = await recordEvent(db, 'toss', eventId, eventType, body);
+  if (!finish) return; // 이미 처리한 알림
 
   if (eventType !== 'PAYMENT_STATUS_CHANGED' || !paymentKey) {
     await finish(null);
@@ -337,7 +570,7 @@ export type RefundBy = { actor: 'buyer' | 'expert' | 'admin' | 'system'; userId:
  */
 export async function refundOrder(
   db: Db,
-  toss: TossClient | undefined,
+  pg: PaymentDeps | undefined,
   orderId: string,
   by: RefundBy,
   check?: (tx: SqlExecutor) => Promise<void>,
@@ -347,13 +580,13 @@ export async function refundOrder(
     await check?.(tx);
     await transitionOrder(tx, orderId, 'refund_requested', by);
   });
-  return processRefund(db, toss, orderId, by.reason);
+  return processRefund(db, pg, orderId, by.reason);
 }
 
 /** 환불 대기 주문의 결제를 결제사에서 전액 취소하고 refunded로 옮긴다. 취소하지 못하면 refund_requested 그대로. */
 export async function processRefund(
   db: Db,
-  toss: TossClient | undefined,
+  pg: PaymentDeps | undefined,
   orderId: string,
   reason: string,
 ): Promise<OrderStatus> {
@@ -377,10 +610,18 @@ export async function processRefund(
     // 테스트 결제는 결제사가 없으니 바로 취소로 둔다
     await db.query(`update payments set status = 'canceled', canceled_krw = amount_krw where id = $1`, [pay.id]);
   } else if (pay && Number(pay.canceled_krw) < Number(pay.amount_krw)) {
-    if (!toss) return 'refund_requested';
+    // 결제한 결제사로 취소한다(결제사를 바꿔도 예전 결제는 예전 결제사로)
+    const toss = pg?.toss;
+    const payple = pg?.payple?.client;
+    if (pay.provider === 'toss' ? !toss : pay.provider === 'payple' ? !payple : true) return 'refund_requested';
     try {
-      const canceled = await toss.cancel(pay.payment_key!, { cancelReason: reason.slice(0, 200) }, `refund-${orderId}`);
-      await applyTossPayment(db, toss, canceled);
+      if (pay.provider === 'toss') {
+        const canceled = await toss!.cancel(pay.payment_key!, { cancelReason: reason.slice(0, 200) }, `refund-${orderId}`);
+        await applyTossPayment(db, toss!, canceled);
+      } else {
+        const canceled = await paypleCancelAll(payple!)(pay);
+        await applyProviderPayment(db, canceled, paypleCancelAll(payple!));
+      }
     } catch (err) {
       console.error('refund failed', orderId, err);
       return 'refund_requested';

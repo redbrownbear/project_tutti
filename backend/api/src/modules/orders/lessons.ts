@@ -9,7 +9,7 @@ import { expertCancelLesson, listChangeRequests } from '../lessons/changes.js';
 import { notify } from '../me/notify.js';
 import { postOrderSystemMessage } from '../chat/service.js';
 import { recordNoResponse } from './noResponse.js';
-import type { TossClient } from '../payments/toss.js';
+import type { PaymentDeps } from '../payments/service.js';
 import type { ChangeRequest } from '../lessons/changes.js';
 
 /** 수강생 취소 사유 코드(시안: 일정이 바뀌었어요 · 다른 선생님과 하기로 했어요 · 기타(글 필수)) */
@@ -150,13 +150,13 @@ export async function confirmLesson(db: Db, expertId: string, orderId: string): 
 }
 
 /** 선생님이 예약을 거절한다(사유). 먼저 결제한 레슨이면 전액 환불, 결제 전이면 그냥 취소. */
-export async function rejectLesson(db: Db, expertId: string, orderId: string, reason: string, toss?: TossClient): Promise<void> {
+export async function rejectLesson(db: Db, expertId: string, orderId: string, reason: string, pg?: PaymentDeps): Promise<void> {
   const unaccepted = await db.transaction(async (tx) => {
     await lockExpertLesson(tx, expertId, orderId);
     return awaitingAccept(tx, orderId);
   });
   if (unaccepted) {
-    await expertCancelLesson(db, toss, expertId, orderId, reason);
+    await expertCancelLesson(db, pg, expertId, orderId, reason);
     await db.query('update lesson_bookings set reject_reason = $2 where order_id = $1', [orderId, reason]);
     await postOrderSystemMessage(db, orderId, `선생님이 레슨 요청을 거절했어요. 전액 환불돼요. (${reason})`);
     return;
@@ -257,7 +257,7 @@ export async function expireLessonRequests(db: Db): Promise<number> {
  * 예약 작업: 먼저 결제했는데 수락 기한(lesson_accept_hours)이나 레슨 시작 시각이 지나도록
  * 선생님이 답하지 않은 레슨 → 전액 환불 + 무응답 기록(코멘트 수락 기한과 같은 기준)
  */
-export async function refundUnacceptedLessons(db: Db, toss: TossClient | undefined): Promise<number> {
+export async function refundUnacceptedLessons(db: Db, pg: PaymentDeps | undefined): Promise<number> {
   const due = await db.query<{ order_id: string; expert_id: string }>(
     `select b.order_id, o.expert_id from lesson_bookings b join orders o on o.id = b.order_id
       where o.status = 'scheduled' and b.confirmed_at is null and (b.respond_by <= now() or b.starts_at <= now()) limit 100`,
@@ -265,7 +265,7 @@ export async function refundUnacceptedLessons(db: Db, toss: TossClient | undefin
   let n = 0;
   for (const r of due.rows) {
     try {
-      await expertCancelLesson(db, toss, r.expert_id, r.order_id, '수락 기한 안에 선생님 답이 없어 자동 환불', 'system', {
+      await expertCancelLesson(db, pg, r.expert_id, r.order_id, '수락 기한 안에 선생님 답이 없어 자동 환불', 'system', {
         onlyUnaccepted: true,
       });
       await recordNoResponse(db, r.order_id, 'accept');

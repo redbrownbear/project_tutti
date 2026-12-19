@@ -127,7 +127,7 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   app.post('/orders/:id/cancel', async (c) => {
     const id = idParam(c, '주문이 없어요.');
     const { reason, reasonCode } = await readBody(c, cancelOrderBody);
-    return c.json({ order: await cancelOrder(deps.db, deps.payments?.toss, c.get('user').id, id, reason, reasonCode) });
+    return c.json({ order: await cancelOrder(deps.db, deps.payments, c.get('user').id, id, reason, reasonCode) });
   });
 
   // 검토 시작 · 피드백 완료(전문가), 완료 확인(구매자) — 모두 상태 전이표를 거친다
@@ -189,7 +189,7 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   app.post('/orders/:id/lesson/reject', async (c) => {
     const id = idParam(c, '주문이 없어요.');
     const { reason } = await readBody(c, reasonBody);
-    await rejectLesson(deps.db, c.get('user').id, id, reason, deps.payments?.toss);
+    await rejectLesson(deps.db, c.get('user').id, id, reason, deps.payments);
     return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
   });
 

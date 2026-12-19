@@ -7,7 +7,7 @@ import { expireLessonRequests, refundUnacceptedLessons } from '../orders/lessons
 import { expireLessonChanges } from '../lessons/changes.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import { processRefund, refundOrder } from '../payments/service.js';
-import type { TossClient } from '../payments/toss.js';
+import type { PaymentDeps } from '../payments/service.js';
 import { runSettlementJobs } from '../settlements/service.js';
 
 const BATCH = 50;
@@ -48,7 +48,7 @@ const AUTO_CONFIRMABLE = `status = 'feedback_completed' and issue_reported_at is
  *  6. 학생 보완 요청: 선생님 답 기한이 지나면 운영팀으로
  *  4. 정산: 정책이 없어 못 만든 정산 채우기 · 지급 예정일이 지난 정산을 지급 대상으로
  */
-export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promise<OrderJobResult> {
+export async function runOrderJobs(db: Db, pg: PaymentDeps | undefined): Promise<OrderJobResult> {
   const result: OrderJobResult = {
     overdueRefunded: 0,
     autoConfirmed: 0,
@@ -73,7 +73,7 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
     try {
       let skipped = false;
       const reason = noAccept ? '선생님이 기한 안에 수락하지 않아 자동 취소 · 전액 환불' : '완료 마감 초과 자동 환불';
-      await refundOrder(db, toss, id, { actor: 'system', userId: null, reason }, async (tx) => {
+      await refundOrder(db, pg, id, { actor: 'system', userId: null, reason }, async (tx) => {
         const still = (
           await tx.query<{ ok: boolean }>(
             `select (status in ('submitted', 'in_review') and due_at <= now()) as ok from orders where id = $1`,
@@ -142,7 +142,7 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
       order by o.updated_at limit ${BATCH}`,
   );
   for (const { id } of stuck.rows) {
-    if ((await processRefund(db, toss, id, '환불 재시도')) === 'refunded') result.refundsRetried++;
+    if ((await processRefund(db, pg, id, '환불 재시도')) === 'refunded') result.refundsRetried++;
   }
 
   const st = await runSettlementJobs(db);
@@ -150,14 +150,14 @@ export async function runOrderJobs(db: Db, toss: TossClient | undefined): Promis
   result.settlementsPayable = st.madePayable;
   result.referralRewardsPayable = st.referralRewardsPayable;
   result.lessonRequestsExpired = await expireLessonRequests(db);
-  result.lessonsAutoRefunded = await refundUnacceptedLessons(db, toss);
+  result.lessonsAutoRefunded = await refundUnacceptedLessons(db, pg);
   try {
     result.fixRequestsEscalated = await escalateOverdueFixRequests(db);
   } catch (err) {
     console.error('fix request escalation failed', err);
     result.errors++;
   }
-  const lc = await expireLessonChanges(db, toss);
+  const lc = await expireLessonChanges(db, pg);
   result.lessonChangesExpired = lc.expired;
   result.lessonChangesRefunded = lc.refunded;
   return result;

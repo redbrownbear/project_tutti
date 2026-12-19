@@ -10,7 +10,7 @@ import { getSetting } from '../../lib/settings.js';
 import { notify } from '../me/notify.js';
 import { postOrderSystemMessage } from '../chat/service.js';
 import { refundOrder } from '../payments/service.js';
-import type { TossClient } from '../payments/toss.js';
+import type { PaymentDeps } from '../payments/service.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import { ACTIVE_LESSON_STATUSES, assertBookable } from './schedule.js';
@@ -265,7 +265,7 @@ export async function respondLessonChange(
  */
 export async function expertCancelLesson(
   db: Db,
-  toss: TossClient | undefined,
+  pg: PaymentDeps | undefined,
   expertId: string,
   orderId: string,
   reason: string,
@@ -294,7 +294,7 @@ export async function expertCancelLesson(
   let status: OrderStatus;
   if (cur.status === 'scheduled') {
     paid = true;
-    status = await refundOrder(db, toss, orderId, by, async (tx) => {
+    status = await refundOrder(db, pg, orderId, by, async (tx) => {
       const s = (await tx.query<{ status: OrderStatus }>('select status from orders where id = $1', [orderId])).rows[0]!;
       if (s.status !== 'scheduled') throw new ApiError(409, 'order.invalid_transition', '지금은 취소할 수 없는 예약이에요.');
       // 자동 환불: 조회한 뒤 선생님이 막 확정했으면 환불하지 않는다(주문 잠금 아래에서 다시 본다)
@@ -337,11 +337,11 @@ async function lessonsOnDay(db: SqlExecutor, expertId: string, date: string) {
 }
 
 /** 이 날 레슨 모두 취소(선생님 사정 · 전액 환불) */
-export async function cancelLessonDay(db: Db, toss: TossClient | undefined, expertId: string, date: string, reason: string) {
+export async function cancelLessonDay(db: Db, pg: PaymentDeps | undefined, expertId: string, date: string, reason: string) {
   const rows = await lessonsOnDay(db, expertId, date);
   if (!rows.length) throw new ApiError(404, 'not_found', '그날 잡힌 레슨이 없어요.');
   const results: { orderId: string; status: OrderStatus }[] = [];
-  for (const r of rows) results.push({ orderId: r.order_id, status: await expertCancelLesson(db, toss, expertId, r.order_id, reason) });
+  for (const r of rows) results.push({ orderId: r.order_id, status: await expertCancelLesson(db, pg, expertId, r.order_id, reason) });
   return { cancelled: results.length, results };
 }
 
@@ -375,7 +375,7 @@ export async function moveLessonDay(db: Db, expertId: string, date: string, toDa
 }
 
 /** 예약 작업: 답 기한이 지난 요청을 닫는다. 하루 옮기기 제안이면 그 레슨은 취소 · 전액 환불. */
-export async function expireLessonChanges(db: Db, toss: TossClient | undefined): Promise<{ expired: number; refunded: number }> {
+export async function expireLessonChanges(db: Db, pg: PaymentDeps | undefined): Promise<{ expired: number; refunded: number }> {
   const due = (
     await db.query<{ id: string; order_id: string; refund_on_expire: boolean; expert_id: string }>(
       `update lesson_change_requests r set status = 'expired', responded_at = now()
@@ -387,7 +387,7 @@ export async function expireLessonChanges(db: Db, toss: TossClient | undefined):
   for (const r of due) {
     if (!r.refund_on_expire) continue;
     try {
-      await expertCancelLesson(db, toss, r.expert_id, r.order_id, '시간 변경 제안에 답이 없어 취소', 'system');
+      await expertCancelLesson(db, pg, r.expert_id, r.order_id, '시간 변경 제안에 답이 없어 취소', 'system');
       refunded++;
     } catch (err) {
       if (!(err instanceof ApiError)) console.error('lesson change expire failed', r.order_id, err);
