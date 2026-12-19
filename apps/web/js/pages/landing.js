@@ -1,6 +1,7 @@
-// 소개(랜딩) — 웹 v6 시안 "랜딩 F · 최종"(밝은 벤토 + 숫자 마키 + 스크롤로 그려지는 악보 코멘트)을 옮긴 것.
-// 로그인 전 "/"와 언제든 "/about". 숫자 · 선생님 카드는 실제 공개 선생님 목록에서만 만든다(없으면 그 칸을 뺀다).
-// 시안의 예시 후기 칸과 "월 정기 코멘트" 상품 카드는 실제가 아니라서 넣지 않았다. 말풍선 속 이름도 실제 선생님 이름을 쓰지 않는다.
+// 소개(랜딩) — 웹 v15 시안(2026-12-19, 웹 v6 "랜딩 F" 복사본): 첫 출시 범위인 악보 코멘트 + 악보마켓에 집중.
+// 히어로 → 칸 3개(손필기 · 악보마켓 · 익명) → 올리기 / 코멘트 → 고민 → 특징 → 선생님 → 비교 → 질문 → 마지막 버튼.
+// 섹션 라벨 · Step 번호 · 숫자 섹션 · 온라인 · 대면 · 메시지 칸은 뺐다. 선생님 카드 · 악보 표지는 실제 목록에서만 만든다.
+// 시안의 예시 후기 칸은 실제가 아니라서 넣지 않았다.
 import { api } from "../api.js";
 import { html, raw } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
@@ -33,7 +34,8 @@ const CMP = [
   ["cmp_a2", 0, "cmp_b2", 1, "cmp_c2", 1],
   ["cmp_a3", 0, "cmp_b3", 0, "@N", 1],
   ["cmp_a4", 1, "cmp_b4", 0, "cmp_c4", 1],
-  ["cmp_a5", 0, "cmp_b5", 0, "cmp_c5", 1],
+  ["cmp_a5", 0, "cmp_b5", 0, "v15.cmp_c5", 1],
+  ["v15.cmp_a8", 0, "v15.cmp_b8", 0, "v15.cmp_c8", 1],
   ["cmp_a6", 0, "cmp_b6", 0, "cmp_c6", 1],
   ["cmp_a7", 0, "cmp_b7", 0, "@P", 1],
 ];
@@ -191,91 +193,96 @@ function heroCard(x, i, n) {
 }
 const teacherChip = (x, hidden) => html`<a class="lf-tc" href="/teachers/${x.id}"${hidden ? raw(' tabindex="-1" aria-hidden="true"') : ""}>${pic(x, "w5pic ph")}<span class="tx"><b>${x.displayName}</b><small>${labelOf(x)}${instOf(x) ? ` · ${instOf(x)}` : ""}</small></span><span class="rt">${x.stats?.reviewCount ? html`<i>★</i>${Number(x.stats.averageStars ?? 0).toFixed(1)}` : t("landing.lb_new")}</span></a>`;
 
-function landingHtml(data) {
+function landingHtml(data, notes) {
   const S = statsOf(data);
   const top = data.list.slice().sort(rank);
   const hero = top.slice(0, 10);
-  const avs = top.slice(0, 4);
-  const regions = {};
-  for (const x of data.list) if (x.modes?.offline && x.offlineRegion?.sido) regions[x.offlineRegion.sido] = (regions[x.offlineRegion.sido] ?? 0) + 1;
-  const regs = Object.keys(regions).sort((a, b) => regions[b] - regions[a]).slice(0, 8);
   const r1 = [];
   const r2 = [];
   top.slice(0, 28).forEach((x, i) => (i % 2 ? r2 : r1).push(x));
   const tName = t("landing.teacher");
-  const sName = t("landing.student");
   const tAv = html`<span class="w5pic av ini" aria-hidden="true">${tName[0]}</span>`;
-  const wT = html`<div class="who">${tAv}<b>${tName}</b></div>`;
-  const wS = html`<div class="who"><span class="av0">${sName[0]}</span><b>${sName}</b></div>`;
-  const bub = (side, who, ps, d = 0) => html`<div class="lf-cb ${side}" data-lfr style="--d:${d}ms">${who}${ps.map((p) => html`<p>${p}</p>`)}</div>`;
-  const pains = [1, 2, 3, 4, 5, 6, 7].map((i) => t(`landing.pain${i}`));
-  const stats = [
-    [S.n, `${t("landing.unit_people")}${S.plus}`, t("landing.st_teachers"), 0],
-    [S.sum, t("landing.unit_count"), t("landing.st_reviews"), 0],
-    [S.avg, "", t("landing.st_avg"), 1],
-    [S.prof, t("landing.unit_people"), t("landing.st_prof"), 0],
-    [S.sch, t("landing.unit_place"), t("landing.st_schools"), 0],
-  ].filter((s) => Number(s[0]) > 0);
-  const mq1 = raw(String(html`${t("landing.mq_comment")}<i></i>${t("landing.mq_online")}<i></i>${t("landing.mq_offline")}<i></i>`));
-  const mq2 = raw("Score Comment<i></i>Online Lesson<i></i>In-person Lesson<i></i>");
+  const pains = [1, 2, 3, 5, 6, 7].map((i) => t(`landing.pain${i}`));
+  pains.splice(3, 0, t("v15.pain4"));
   const cols = [[t("landing.cmp_h1"), 0], [t("landing.cmp_h2"), 2], [t("landing.cmp_h3"), 4]];
-  const cmpText = (v) => (v === "@N" ? t("landing.cmp_n", { n: S.n || "" }) : v === "@P" ? (S.minP ? t("landing.cmp_p", { p: won(S.minP) }) : t("landing.cmp_p0")) : t(`landing.${v}`));
-  const faqs = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => [t(`landing.q${i}`), t(`landing.a${i}`, { p: won(S.minP) })]).filter((q, i) => i !== 3 || S.minP);
+  const cmpText = (v) => (v === "@N" ? t("landing.cmp_n", { n: S.n || "" }) : v === "@P" ? (S.minP ? t("landing.cmp_p", { p: won(S.minP) }) : t("landing.cmp_p0")) : v.startsWith("v15.") ? t(v) : t(`landing.${v}`));
+  // 코멘트 기한(일)은 정책값(order_feedback_deadline_hours)에서만 — 값이 없으면 숫자 없이 쓴다
+  const days = data.deadlineHours ? Math.max(1, Math.round(data.deadlineHours / 24)) : null;
+  const feats = [
+    ["landing.f1", "landing.f1_sub"],
+    ["landing.f2", "landing.f2_sub"],
+    ["landing.f3", days ? "v15.f3_sub_days" : "v15.f3_sub"],
+    ["landing.f4", "landing.f4_sub"],
+    ["landing.f5", "v15.f5_sub"],
+    ["v15.f6", "v15.f6_sub"],
+  ];
+  const faqs = [
+    [t("landing.q1"), t("v15.a1")],
+    [t("v15.q_anon"), t("v15.a_anon")],
+    [t("v15.q_market"), t("v15.a_market")],
+    [t("landing.q3"), t("v15.a3")],
+    ...(S.minP ? [[t("landing.q4"), t("v15.a4", { p: won(S.minP) })]] : []),
+    [t("landing.q5"), t("v15.a5")],
+    [t("landing.q6"), t("landing.a6")],
+    [t("landing.q8"), t("v15.a8")],
+  ];
+  const covers = notes.slice(0, 3);
 
-  return html`<div class="w5 w5F ld ldF"><div class="lf">
+  return html`<div class="w5 w5F ld ldF v15"><div class="lf">
   <section class="lf-hero"><div class="lf-in lf-hg"><div class="lf-ht">
-    ${S.n ? html`<span class="lf-pill"><i></i>${S.prof ? t("landing.pill", { prof: S.prof, n: `${S.n}${S.plus}` }) : t("landing.pill_n", { n: `${S.n}${S.plus}` })}</span>` : ""}
-    <h1><span>${t("landing.h1a")}</span> <span>${t("landing.h1b")}</span> <span class="o">${t("landing.h1c")}</span></h1>
-    <p>${hl("landing.hero_sub", "landing.hero_sub_em")}</p>
+    <h1><span>${t("v15.h1a")}</span> <span>${t("v15.h1b")}</span> <span class="o">${t("v15.h1c")}</span></h1>
+    <p class="hs"><span>${t("v15.hero_l1")}</span> <span>${t("v15.hero_l2")}</span></p>
     <div class="lf-cta"><a class="lf-bt or" href="/find">${t("landing.start")}${svg(I.ar, 2)}</a><a class="lf-bt gh" href="/join">${t("header.become_teacher")}</a></div>
-    ${S.sum ? html`<div class="lf-tr"><span class="avs">${avs.map((x) => pic(x, "w5pic"))}</span><span><b><i>★</i>${S.avg}</b> ${t("landing.trust", { n: won(S.sum) })}</span></div>` : ""}
   </div>${hero.length ? html`<div class="lf-hc"><div class="lf-car"><div class="hcar" id="fhcar">${hero.map((x, i) => heroCard(x, i, hero.length))}</div></div>
     <div class="hdots"><button type="button" data-fhm="-1" aria-label="${t("find.prev")}">‹</button>${hero.map((_, i) => html`<i data-fhi="${i}"></i>`)}<button type="button" data-fhm="1" aria-label="${t("find.next")}">›</button></div></div>` : ""}</div></section>
 
-  <section class="lf-sec"><div class="lf-in">${head(t("landing.ey_one"), hl("landing.one_title", "landing.one_em"))}
+  <section class="lf-sec"><div class="lf-in">${head("", t("v15.one_title"))}
     <div class="lf-bento">
-    <article class="bx b-sc" data-lfr data-lfv="sc"><div class="tp"><span class="tag">${t("landing.mq_comment")}</span><h3>${t("landing.sc_title")}</h3><p>${t("landing.sc_sub")}</p><ul class="gets">${[1, 2, 3, 4].map((i) => html`<li>${svg(I.ck, 2.6)}${t(`landing.sc_get${i}`)}</li>`)}</ul></div>
+    <article class="bx b-sc" data-lfr data-lfv="sc"><div class="tp"><h3>${t("landing.sc_title")}</h3><p>${t("v15.sc_sub")}</p><ul class="gets">${["v15.sc_get1", "v15.sc_get2", "v15.sc_get3", "landing.sc_get4"].map((k) => html`<li>${svg(I.ck, 2.6)}${t(k)}</li>`)}</ul></div>
       <div class="paper"><div class="who">${tAv}<span><b>${tName}</b><small>${t("landing.writing")}<i class="dots"><u></u><u></u><u></u></i></small></span></div>${scoreCard()}</div></article>
-    <article class="bx b-on" data-lfr><div class="call"><div class="big"><span class="w5pic ini" aria-hidden="true">${tName[0]}</span><span class="nm">${tName}</span><span class="live"><i></i>${t("landing.connected")}</span><span class="eq"><u></u><u></u><u></u><u></u><u></u></span></div><div class="me"><b>${t("landing.me")}</b></div><div class="bar"><i>${svg(I.mic, 1.7)}</i><i>${svg(I.cam, 1.7)}</i><i class="e">${svg(I.x, 2)}</i></div></div>
-      <div class="tp"><span class="tag">${t("landing.mq_online")}</span><h3>${t("landing.on_title")}</h3><p>${t("landing.on_sub")}</p></div></article>
-    <article class="bx b-ms" data-lfr data-lfv="ms"><div class="tp"><span class="tag">${t("landing.tag_msg")}</span><h3>${t("landing.ms_title")}</h3></div><div class="chat">
-      <div class="m t">${tAv}<p>${t("landing.chat1")}</p></div><div class="m s"><p>${t("landing.chat2")}</p></div><div class="m t">${tAv}<p>${t("landing.chat3")}</p></div></div></article>
-    <article class="bx b-of" data-lfr data-lfv="of"><div class="tp"><span class="tag">${t("landing.mq_offline")}</span><h3>${t("landing.of_title")}</h3><p>${t("landing.of_sub")}</p></div>${regs.length ? html`<div class="regs">${regs.map((r, i) => html`<a class="${i ? "" : "on"}" href="/find">${svg(I.pin, 1.7)}${td(r)}<em>${t("landing.n_people", { n: regions[r] })}</em></a>`)}</div>` : ""}</article>
+    <article class="bx b-on b-mk" data-lfr><div class="tp"><h3>${t("v15.mk_title")}</h3><p>${t("v15.mk_sub")}</p></div>
+      <div class="cvs" aria-hidden="true">${[0, 1, 2].map((i) => {
+        const n = covers[i];
+        return html`<span class="cv k${i}">${n ? html`<b>${n.title}</b><small>${n.composer ?? ""}</small>` : html`<i></i><i></i><i></i>`}</span>`;
+      })}</div>
+      <a class="lf-bt dk sm" href="/market">${t("v15.mk_go")}${svg(I.ar, 2)}</a></article>
+    <article class="bx b-ms b-an" data-lfr><div class="tp"><h3>${t("v15.an_title")}</h3><p>${t("v15.an_sub")}</p></div>
+      <div class="vid" aria-hidden="true"><span class="fc"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="pl"></span><span class="nm">${t("v15.anon_student")}</span><span class="mo">${t("v15.mosaic")}</span></div></article>
     </div></div></section>
 
-  ${stats.length >= 2 ? html`<section class="lf-sec lf-num" data-lfv="mq"><div class="lf-in">
-    <div class="lf-nh"><span class="ey" data-lfr>${t("landing.ey_num")}</span><h2 class="lf-nttl" data-lfr aria-label="${t("landing.num_title").replace(/\*/g, "")}"><span aria-hidden="true">${words(t("landing.num_title"))}</span></h2></div>
-    <div class="lf-nw"><div class="lf-nmq" aria-hidden="true"><div class="lf-nmr" data-lfq="1"><span>${mq1}${mq1}</span><span>${mq1}${mq1}</span></div><div class="lf-nmr en" data-lfq="-1"><span>${mq2}${mq2}</span><span>${mq2}${mq2}</span></div></div>
-    <div class="lf-ns">${stats.map((s, k) => html`<div class="s${k}" data-lfr data-lfv="st" style="--d:${k * 90}ms"><b><span data-lfn="${s[0]}" data-lfd="${s[3]}">${s[3] ? s[0] : won(s[0])}</span>${s[1] ? html`<i>${s[1]}</i>` : ""}</b><small>${s[2]}</small></div>`)}</div></div>
-    <p class="lf-nt" data-lfr>${t("landing.mk_q")} <a href="/market">${t("landing.mk_go")}${svg(I.ar, 2)}</a></p></div></section>` : ""}
+  <section class="lf-sec lf-cm"><div class="lf-in lf-cg"><div class="lf-cl"><div class="lf-cp" data-lfsp>${sheet()}</div></div><div class="lf-cr">
+    <div class="lf-cst"><h2 class="lf-ctt" data-lfr aria-label="${t("v15.step1").replace(/\*/g, "")}"><span aria-hidden="true">${words(t("v15.step1"))}</span></h2><p class="lf-csub" data-lfr>${t("v15.step1_sub")}</p>
+      <div class="lf-fm" data-lfr><h4>${t("v15.form_title")}</h4><dl>
+        <dt>${t("v15.form_video")}</dt><dd>${t("v15.form_video_v")}</dd>
+        <dt>${t("v15.form_score")}</dt><dd>${t("v15.form_score_v")}</dd>
+        <dt>${t("v15.form_worry")}</dt><dd>${t("v15.form_worry_v")}</dd>
+        <dt>${t("v15.form_name")}</dt><dd><b>${t("v15.anon_student")}</b></dd></dl></div></div>
+    <div class="lf-cst"><h2 class="lf-ctt" data-lfr aria-label="${t("v15.step2").replace(/\*/g, "")}"><span aria-hidden="true">${words(t("v15.step2"))}</span></h2><p class="lf-csub" data-lfr>${t("v15.step2_sub")}</p>
+      <div class="lf-fm" data-lfr><h4>${t("v15.res_title")}</h4><ol>${[1, 2, 3].map((i) => html`<li>${t(`v15.res_line${i}`)}</li>`)}</ol>
+        <div class="pgs">${[1, 2, 3].map((i) => html`<span>${i}</span>`)}</div>
+        <p class="ft"><span>${t("v15.res_pdf")}</span><span>${t("landing.sc_get4")}</span></p></div></div>
+  </div></div></section>
 
-  <section class="lf-sec gy"><div class="lf-in">${head(t("landing.ey_pain"), hl("landing.pain_title", "landing.pain_em"), t("landing.pain_sub"))}
+  <section class="lf-sec gy"><div class="lf-in">${head("", t("v15.pain_title"), t("v15.pain_sub"))}
     <div class="lf-pain" data-lfpain>${pains.map((p, i) => {
       const s = PAIN_POS[i % PAIN_POS.length];
       return html`<div class="pn k${i % 4}" style="--x:${s[0]}px;--y:${s[1]}px;--r:${s[2]}deg"><p>${p}</p></div>`;
     })}</div></div></section>
 
-  <section class="lf-sec"><div class="lf-in">${head(t("landing.ey_way"), hl("landing.way_title", "landing.way_em"))}
-    <div class="lf-feat">${FEAT_IC.map((d, i) => html`<article data-lfr style="--d:${(i % 3) * 70}ms"><span class="ic">${svg(d, 1.7)}</span><em>0${i + 1}</em><h3>${t(`landing.f${i + 1}`)}</h3><p>${t(`landing.f${i + 1}_sub`)}</p></article>`)}</div></div></section>
+  <section class="lf-sec"><div class="lf-in">${head("", t("v15.way_title"))}
+    <div class="lf-feat">${feats.map(([h, sub], i) => html`<article data-lfr style="--d:${(i % 3) * 70}ms"><span class="ic">${svg(FEAT_IC[i], 1.7)}</span><h3>${t(h)}</h3><p>${t(sub, { n: days })}</p></article>`)}</div></div></section>
 
-  ${r1.length >= 2 ? html`<section class="lf-sec gy tch"><div class="lf-in">${head(t("landing.ey_teacher"), hl("landing.tch_title", "landing.tch_em"), t("landing.tch_sub"))}</div>
+  ${r1.length >= 2 ? html`<section class="lf-sec gy tch"><div class="lf-in">${head("", hl("landing.tch_title", "landing.tch_em"), t("landing.tch_sub"))}</div>
     <div class="lf-mq" data-lfr><div class="tr">${r1.map((x) => teacherChip(x))}${r1.map((x) => teacherChip(x, true))}</div></div>
     ${r2.length >= 2 ? html`<div class="lf-mq rv" data-lfr><div class="tr">${r2.map((x) => teacherChip(x))}${r2.map((x) => teacherChip(x, true))}</div></div>` : ""}
     <div class="lf-in ctr" data-lfr><a class="lf-bt dk" href="/find">${t("landing.see_all")}${svg(I.ar, 2)}</a></div></section>` : ""}
 
-  <section class="lf-sec lf-cm"><div class="lf-in lf-cg"><div class="lf-cl"><div class="lf-cp" data-lfsp>${sheet()}</div></div><div class="lf-cr">
-    <div class="lf-cst"><span class="lf-cno" data-lfr>Step 01</span><h2 class="lf-ctt" data-lfr aria-label="${t("landing.step1").replace(/\*/g, "")}"><span aria-hidden="true">${words(t("landing.step1"))}</span></h2><p class="lf-csub" data-lfr>${t("landing.step1_sub")}</p>
-      ${bub("l", wT, [t("landing.b1"), t("landing.b2")])}${bub("r", wS, [t("landing.b3"), t("landing.b4")], 120)}</div>
-    <div class="lf-cst"><span class="lf-cno" data-lfr>Step 02</span><h2 class="lf-ctt" data-lfr aria-label="${t("landing.step2").replace(/\*/g, "")}"><span aria-hidden="true">${words(t("landing.step2"))}</span></h2><p class="lf-csub" data-lfr>${t("landing.step2_sub")}</p>
-      ${bub("l", wT, [t("landing.chat1")])}${bub("r", wS, [t("landing.chat2")])}${bub("l", wT, [t("landing.chat3"), t("landing.b5")])}${bub("l", wT, [t("landing.b6")])}</div>
-  </div></div></section>
-
-  <section class="lf-sec gy"><div class="lf-in">${head(t("landing.ey_cmp"), hl("landing.cmp_title", "landing.cmp_em"), t("landing.cmp_sub"))}
+  <section class="lf-sec gy"><div class="lf-in">${head("", hl("landing.cmp_title", "landing.cmp_em"), t("v15.cmp_sub"))}
     <div class="lf-cmp">${cols.map(([title, c], j) => html`<article class="${j === 2 ? "me" : ""}" data-lfr style="--d:${j * 80}ms"><h3>${title}</h3><ul>${CMP.map((r) => html`<li class="${r[c + 1] ? "y" : "n"}"><i>${svg(r[c + 1] ? I.ck : I.x, 2.6)}</i><span>${cmpText(r[c])}</span></li>`)}</ul>${j === 2 ? html`<a class="lf-bt or" href="/find">${t("nav.find_teacher")}${svg(I.ar, 2)}</a>` : ""}</article>`)}</div></div></section>
 
-  <section class="lf-sec gy"><div class="lf-in lf-fq"><div class="l">${head(t("landing.ey_faq"), t("landing.faq_title"))}</div><div class="r" data-lfr>${faqs.map(([q, a], i) => html`<div class="qa${i ? "" : " op"}"><button type="button" data-lfq aria-expanded="${i ? "false" : "true"}"><span>${q}</span><i></i></button><div class="an"><div><p>${a}</p></div></div></div>`)}</div></div></section>
+  <section class="lf-sec gy"><div class="lf-in lf-fq"><div class="l">${head("", t("landing.faq_title"))}</div><div class="r" data-lfr>${faqs.map(([q, a], i) => html`<div class="qa${i ? "" : " op"}"><button type="button" data-lfq aria-expanded="${i ? "false" : "true"}"><span>${q}</span><i></i></button><div class="an"><div><p>${a}</p></div></div></div>`)}</div></div></section>
 
-  <section class="lf-sec end"><div class="lf-in"><div class="lf-end" data-lfr><h2>${t("landing.end1")} <span>${t("landing.end2")}</span></h2><p>${t("landing.end_sub")}</p><div class="bts"><a class="lf-bt wh" href="/find">${t("landing.start")}${svg(I.ar, 2)}</a><a class="lf-bt ln" href="/find?genre=popular">${t("landing.end_pop")}</a></div></div></div></section>
+  <section class="lf-sec end"><div class="lf-in"><div class="lf-end" data-lfr><h2>${t("landing.end1")} <span>${t("landing.end2")}</span></h2><p>${t("v15.end_sub")}</p><div class="bts"><a class="lf-bt wh" href="/find">${t("landing.start")}${svg(I.ar, 2)}</a><a class="lf-bt ln" href="/market">${t("v15.mk_go")}</a></div></div></div></section>
   </div></div>`;
 }
 
@@ -482,8 +489,13 @@ function animate(root) {
 }
 
 export async function landingPage(el) {
-  // 선생님 목록을 못 받아도 소개는 보여 준다(숫자 · 카드 칸만 빠진다)
-  const data = await loadTeachers().catch(() => ({ list: [], more: false }));
-  el.innerHTML = String(landingHtml(data));
+  // 선생님 목록 · 악보 · 정책값을 못 받아도 소개는 보여 준다(그 칸만 빠지거나 숫자 없이 쓴다)
+  const [data, notes, pol] = await Promise.all([
+    loadTeachers().catch(() => ({ list: [], more: false })),
+    api.market({ sort: "popular" }).then((r) => r.notes ?? []).catch(() => []),
+    api.refundPolicy().catch(() => null),
+  ]);
+  data.deadlineHours = pol?.orderFeedbackDeadlineHours ?? null;
+  el.innerHTML = String(landingHtml(data, notes));
   animate(el.querySelector(".ldF"));
 }

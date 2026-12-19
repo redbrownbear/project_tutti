@@ -15,7 +15,8 @@ if (!window.APP_CONFIG?.firebase?.apiKey) {
   console.info("Firebase 웹 설정이 비어 있어 로그인 없이 시작합니다 (js/config.js).");
 }
 
-// 웹 v6 머리줄(시안 .fnav): 로그인 전 홈 · 선생님 찾기 · 악보마켓, 로그인 뒤 선생님 찾기 · 악보마켓 · 내 수업 · 채팅(마이는 오른쪽 동그라미)
+// 웹 v6 머리줄(시안 .fnav): 로그인 전 홈 · 선생님 찾기 · 악보마켓, 로그인 뒤 선생님 찾기 · 악보마켓 · 내 코멘트(마이는 오른쪽 동그라미)
+// 웹 v15: 첫 출시는 악보 코멘트 + 악보마켓만이라 레슨 일정 · 채팅(레슨 결제 뒤 열림) 메뉴는 뺐다
 // 로그인 뒤에는 "/"가 곧 선생님 찾기다. 소개(랜딩)는 /about
 const GUEST_MENU = [
   ["/", t("nav.home"), ["/", "/about"]],
@@ -25,15 +26,12 @@ const GUEST_MENU = [
 const STUDENT_MENU = [
   ["/", t("nav.find_teacher"), ["/", "/find", "/teachers", "/request"]],
   ["/market", t("nav.market"), ["/market", "/notes"]],
-  ["/orders", t("nav.my_lessons"), ["/orders", "/submissions", "/lessons"]],
-  ["/chat", t("nav.chat"), ["/chat"]],
+  ["/orders", t("v15.nav_my_comments"), ["/orders", "/submissions"]],
 ];
 // 정산은 메뉴에서 빠지고 선생님 홈의 "정산" 카드로 들어간다(앱 v14)
 const TEACHER_MENU = [
   ["/pro", t("nav.pro_orders"), ["=/pro", "/pro/requests", "/orders", "/submissions", "/pro/settle"]],
-  ["/pro/lessons", t("nav.pro_lessons"), ["/pro/lessons", "/lessons"]],
   ["/pro/services", t("nav.pro_services"), ["/pro/services", "/pro/notes"]],
-  ["/chat?as=expert", t("nav.chat"), ["/chat"]],
   ["/pro/profile", t("nav.pro_profile"), ["/pro/profile"]],
 ];
 
@@ -88,6 +86,7 @@ const router = createRouter(routes, document.getElementById("app"), {
     el.innerHTML = String(html`<div class="wrap pgh"><h1>${t("common.page_not_found")}</h1><p><a class="lnk" href="/">${t("common.go_home")}</a></p></div>`);
   },
   before: async (route, ctx) => {
+    if (route.redirect) return route.redirect(ctx);
     // 개발 사이트(dev 빌드)는 로그인부터: 로그인 화면 · 약관 말고는 로그인해야 들어간다. 허가 여부는 서버가 정한다(DEV_ACCESS)
     if (window.APP_CONFIG?.requireLogin && !OPEN_WITHOUT_LOGIN.has(ctx.path)) {
       await whenReady();

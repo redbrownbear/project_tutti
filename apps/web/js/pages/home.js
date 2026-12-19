@@ -17,7 +17,6 @@ export const SIDOS = ["서울", "경기", "인천", "부산", "대구", "광주"
 const SIDO_KEYS = ["seoul", "gyeonggi", "incheon", "busan", "daegu", "gwangju", "daejeon", "ulsan", "sejong", "gangwon", "chungbuk", "chungnam", "jeonbuk", "jeonnam", "gyeongbuk", "gyeongnam", "jeju"];
 export const sidoName = (x) => (SIDOS.includes(x) ? t(`region.${SIDO_KEYS[SIDOS.indexOf(x)]}`) : x);
 const GOALS = [["major", t("goal.major")], ["hobby", t("goal.hobby")], ["hadv", t("goal.hadv")]];
-const METHODS = [["comment", t("method.comment")], ["online", t("method.online")], ["offline", t("method.offline")]];
 const DEGREES = [["un", t("filter.degree_un")], ["ms", t("filter.degree_ms")], ["dr", t("filter.degree_dr")]];
 const CAREERS = [["professor", t("filter.career_professor")], ["teaching", t("filter.career_teaching")], ["judge", t("filter.career_judge")], ["performer", t("filter.career_performer")]];
 const PRICES = [["", t("filter.any")], ["-50000", t("filter.price_low")], ["50000-100000", t("filter.price_mid")], ["100000-", t("filter.price_high")]];
@@ -28,20 +27,18 @@ export async function homePage(el, ctx) {
   return session.user ? findPage(el, ctx) : landingPage(el, ctx);
 }
 
-// 필터 알약(시안 .w5pp) 차례: 레슨 방식 · 최종 학위 · 경력 · 나이대 · 성별 · 코멘트 가격 · 레슨 대상 · 대면 지역
+// 필터 알약(시안 .w5pp) 차례: 최종 학위 · 경력 · 나이대 · 성별 · 코멘트 가격 · 레슨 대상.
+// 웹 v15(2026-12-19): 첫 출시는 악보 코멘트 + 악보마켓만이라 「레슨 방식」 · 「대면 지역」 필터는 뺐다
 const AGES = [["30", t("filter.age_n", { n: 30 })], ["40", t("filter.age_n", { n: 40 })], ["50", t("filter.age_n", { n: 50 })], ["60", t("filter.age_60_plus")]];
 const GENDERS = [["female", t("filter.female")], ["male", t("filter.male")]];
 const GROUPS = [
-  { k: "method", n: t("filter.method"), list: METHODS, multi: true },
   { k: "degree", n: t("filter.degree"), list: DEGREES },
   { k: "career", n: t("filter.career"), list: CAREERS, multi: true },
   { k: "ageBand", n: t("filter.age"), list: AGES },
   { k: "gender", n: t("filter.gender"), list: GENDERS },
   { k: "price", n: t("filter.price"), list: PRICES.filter(([k]) => k) },
   { k: "goal", n: t("filter.goal"), list: GOALS },
-  { k: "sido", n: t("filter.region"), list: SIDOS.map((x) => [x, sidoName(x)]), select: true },
 ];
-const RAIL_MIN = 10; // 선생님이 이보다 적으면 줄(레일) 없이 전체 격자만
 
 export async function findPage(el, ctx) {
   el.innerHTML = String(html`<div class="w5 w5F fnd"><div class="w5fh fb1"><div class="fin" id="fhead"></div></div><div class="fin" id="fbody"></div><div class="fsp"></div></div>`);
@@ -62,18 +59,15 @@ export async function findPage(el, ctx) {
     genre: GENRES.some(([k]) => k === q.genre) ? q.genre : "",
     inst: q.inst ?? "",
   };
-  const f = { q: "", goal: "", sido: "", method: "", degree: "", career: "", gender: "", ageBand: "", price: "", sort: "", favorites: "" };
+  const f = { q: "", goal: "", degree: "", career: "", gender: "", ageBand: "", price: "", sort: "", favorites: "" };
   let open = ""; // 펼친 팝오버: "hg"(장르 · 악기) 또는 필터 키
   await whenReady();
   let favIds = new Set();
   if (session.user) {
     favIds = new Set((await api.favoriteIds().catch(() => ({ ids: [] }))).ids ?? []);
-    // 가입 질문에서 고른 조건(대상 · 대면 지역)으로 처음 한 번 채운다. 바꾸면 그대로 둔다
+    // 가입 질문에서 고른 대상으로 처음 한 번 채운다. 바꾸면 그대로 둔다
     const st = (await api.myProfile().catch(() => null))?.profile?.student;
-    if (st?.onboardedAt) {
-      if (st.goals?.length === 1 && GOALS.some(([k]) => k === st.goals[0])) f.goal = st.goals[0];
-      if (st.region && SIDOS.includes(st.region) && (st.methods ?? []).includes("offline")) f.sido = st.region;
-    }
+    if (st?.onboardedAt && st.goals?.length === 1 && GOALS.some(([k]) => k === st.goals[0])) f.goal = st.goals[0];
   }
   const top = () => tops.find((g) => g.id === sel.gen);
   const isMusic = () => top()?.slug === "music";
@@ -100,13 +94,11 @@ export async function findPage(el, ctx) {
   }
   function pill(g) {
     const v = vals(g.k);
-    const label = v.length ? `${g.n} · ${v.length > 1 ? t("find.n_picked", { n: v.length }) : g.k === "sido" ? sidoName(v[0]) : nameOf(g.list, v[0])}` : g.n;
+    const label = v.length ? `${g.n} · ${v.length > 1 ? t("find.n_picked", { n: v.length }) : nameOf(g.list, v[0])}` : g.n;
     let pop = "";
     if (open === g.k) {
       const opt = (val, text, on, type) => html`<label class="w5opt"><input type="${type}" name="${g.k}" value="${val}"${on ? raw(" checked") : ""}><span>${text}</span></label>`;
-      pop = g.select
-        ? html`<div class="w5pop"><section class="w5fs"><h4>${g.n}</h4><select class="w5sel" name="${g.k}"><option value="">${t("filter.any")}</option>${g.list.map(([k, n]) => html`<option value="${k}"${f[g.k] === k ? raw(" selected") : ""}>${n}</option>`)}</select></section></div>`
-        : html`<div class="w5pop"><section class="w5fs"><h4>${g.n}${g.multi ? html`<small>${t("filter.multi_hint")}</small>` : ""}</h4>
+      pop = html`<div class="w5pop"><section class="w5fs"><h4>${g.n}${g.multi ? html`<small>${t("filter.multi_hint")}</small>` : ""}</h4>
           ${opt("", t("filter.any"), !v.length, g.multi ? "checkbox" : "radio")}${g.list.map(([k, n]) => opt(k, n, v.includes(k), g.multi ? "checkbox" : "radio"))}</section></div>`;
     }
     return html`<div class="w5pp"><button type="button" class="${v.length ? "on" : ""}${open === g.k ? " op" : ""}" data-pop="${g.k}" aria-expanded="${open === g.k}">${label}${IC.down}</button>${pop}</div>`;
@@ -124,10 +116,13 @@ export async function findPage(el, ctx) {
   }
 
   // ---- 본문: 줄(레일) · 격자 ----
+  // 웹 v15: 첫 화면은 「인기 선생님」 · 「최근 등록한 선생님」 두 줄만. 전체 격자는 「모두 보기」나 필터를 쓸 때만
   let experts = [];
   let cursor = null;
   let seq = 0;
-  const card = (x) => teacherCard(x, { fav: favIds.has(x.id) });
+  let showAll = false;
+  let rails = { pop: [], recent: [] };
+  const card = (x) => teacherCard(x, { fav: favIds.has(x.id), loggedIn: !!session.user });
   function rail(id, title, list) {
     if (!list.length) return "";
     return html`<section class="w5rl"><div class="rh"><h2>${title}</h2><span><button type="button" class="ar" data-rl="${id}|-1" aria-label="${t("find.prev")}">‹</button><button type="button" class="ar" data-rl="${id}|1" aria-label="${t("find.next")}">›</button></span></div><div class="rt" id="rl-${id}">${list.slice(0, 15).map(card)}</div></section>`;
@@ -136,7 +131,7 @@ export async function findPage(el, ctx) {
   const moreBtn = () => (cursor ? html`<div class="w5more"><button type="button" class="fbt ol" data-more>${t("common.more")}</button></div>` : "");
   function activeChips() {
     const out = [];
-    for (const g of GROUPS) for (const v of vals(g.k)) out.push(html`<button type="button" data-unset="${g.k}" data-val="${v}">${g.k === "sido" ? t("filter.offline_in", { region: sidoName(v) }) : nameOf(g.list, v)}${IC.x}</button>`);
+    for (const g of GROUPS) for (const v of vals(g.k)) out.push(html`<button type="button" data-unset="${g.k}" data-val="${v}">${nameOf(g.list, v)}${IC.x}</button>`);
     return out.length ? html`<div class="w5act">${out}</div>` : "";
   }
   function renderBody() {
@@ -146,19 +141,13 @@ export async function findPage(el, ctx) {
       return html`<div class="w5rh"><div><h1>${f.q ? t("find.results_q", { q: f.q }) : f.favorites && !GROUPS.some((g) => f[g.k]) ? t("find.favorites") : t("find.results")}</h1><p>${t("home.teacher_count", { n: count })}</p></div><span class="w5fx">${sortSel()}</span></div>
         ${activeChips()}${n ? html`<div class="w5g4f">${experts.map(card)}</div>${moreBtn()}` : html`<div class="w5e"><b>${t("home.no_match")}</b><span>${t("home.no_match_sub")}</span></div>`}`;
     }
-    if (!n) return html`<div class="w5e"><b>${t("home.no_match")}</b><span>${t("home.no_match_sub")}</span></div>`;
-    let rails = "";
-    if (n >= RAIL_MIN) {
-      const off = experts.filter((x) => x.modes?.offline);
-      rails = [
-        rail("off", f.sido ? t("find.rail_offline_near", { region: sidoName(f.sido) }) : t("find.rail_offline"), f.sido ? off.filter((x) => x.offlineRegion?.sido === f.sido) : off),
-        rail("pop", t("find.rail_popular"), experts.filter((x) => x.stats?.reviewCount).sort((a, b) => b.stats.reviewCount - a.stats.reviewCount)),
-        rail("new", t("find.rail_new"), experts.filter((x) => x.isNew)),
-        rail("on", t("find.rail_online"), experts.filter((x) => x.modes?.online)),
-        rail("prof", t("find.rail_prof"), experts.filter(isProfessor)),
-      ];
+    if (!showAll) {
+      if (!rails.pop.length && !rails.recent.length) return html`<div class="w5e"><b>${t("home.no_match")}</b><span>${t("home.no_match_sub")}</span></div>`;
+      return html`${rail("pop", t("find.rail_popular"), rails.pop)}${rail("new", t("v15.rail_recent"), rails.recent)}
+        <div class="w5more"><button type="button" class="fbt ol" data-all>${t("v15.see_all")}</button></div>`;
     }
-    return html`${rails}<section class="w5rl"><div class="rh"><h2>${t("find.all")} <em>${count}</em></h2>${sortSel()}</div><div class="w5g4f">${experts.map(card)}</div>${moreBtn()}</section>`;
+    if (!n) return html`<div class="w5e"><b>${t("home.no_match")}</b><span>${t("home.no_match_sub")}</span></div>`;
+    return html`<section class="w5rl"><div class="rh"><h2>${t("find.all")} <em>${count}</em></h2>${sortSel()}</div><div class="w5g4f">${experts.map(card)}</div>${moreBtn()}</section>`;
   }
   async function more() {
     const query = { ...baseQuery(), cursor: cursor ?? undefined, limit: 50 };
@@ -186,7 +175,12 @@ export async function findPage(el, ctx) {
     if (keep) bodyEl.style.minHeight = `${keep}px`;
     if (!bodyEl.querySelector(".w5cf")) bodyEl.innerHTML = String(state.loading());
     try {
-      await more();
+      if (filtering() || showAll) await more();
+      else {
+        const [p, r] = await Promise.all([api.experts({ ...baseQuery(), sort: "reviews", limit: 15 }), api.experts({ ...baseQuery(), sort: "recent", limit: 15 })]);
+        // 인기: 후기 · 누적 코멘트가 있는 선생님만(출시 초기엔 비어 있을 수 있다)
+        rails = { pop: (p.experts ?? []).filter((x) => x.stats?.reviewCount || x.stats?.commentCount), recent: r.experts ?? [] };
+      }
       if (my !== seq) return;
       bodyEl.innerHTML = String(renderBody());
     } catch (err) {
@@ -197,6 +191,7 @@ export async function findPage(el, ctx) {
   }
   function drawAll() {
     open = "";
+    showAll = false;
     drawHead();
     drawBody();
   }
@@ -285,6 +280,7 @@ export async function findPage(el, ctx) {
     const un = e.target.closest("[data-unset]");
     const rl = e.target.closest("[data-rl]");
     const mb = e.target.closest("[data-more]");
+    const ab = e.target.closest("[data-all]");
     const nb = e.target.closest("[data-notify]");
     if (un) {
       const k = un.dataset.unset;
@@ -295,6 +291,9 @@ export async function findPage(el, ctx) {
       const [id, dir] = rl.dataset.rl.split("|");
       const row = bodyEl.querySelector(`#rl-${id}`);
       row?.scrollBy({ left: Number(dir) * row.clientWidth * 0.8, behavior: "smooth" });
+    } else if (ab) {
+      showAll = true;
+      drawBody();
     } else if (mb) {
       mb.disabled = true;
       await more().catch(() => {});
@@ -313,7 +312,7 @@ export async function findPage(el, ctx) {
   bindCards(bodyEl, {
     go,
     onFav: (id, on, btn) => {
-      if (!session.user) return void go(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+      if (!session.user) return void toast(t("v15.fav_login"));
       busy(btn, async () => {
         await api.setFavorite(id, on);
         if (on) favIds.add(id);
@@ -328,7 +327,7 @@ export async function findPage(el, ctx) {
   });
 
   drawAll();
-  // 처음 온 학생: 가입 질문 4단계 → 이용 안내(앱 v14). 선생님은 선생님 가입 뒤에 따로 본다
+  // 처음 온 학생: 가입 질문 3단계(웹 v15) → 이용 안내(앱 v14). 선생님은 선생님 가입 뒤에 따로 본다
   if (session.user && !session.expert) {
     maybeOnboard().then((changed) => changed && location.reload()).catch(() => {});
   }

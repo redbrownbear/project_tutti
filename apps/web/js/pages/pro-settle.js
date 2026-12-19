@@ -15,7 +15,7 @@ const SETTLE = {
 const PRODUCT = { crit: tr("pro.012"), lesson: tr("pro.092"), note: tr("pro.093") };
 
 export async function proSettlePage(el) {
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Settlement</div><h1>${tr("pro.006")}</h1><p>${tr("pro.094")}</p></div><div class="pn" id="pa" style="margin-bottom:16px"></div><div style="padding-bottom:80px" id="st"></div></div>`);
+  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Settlement</div><h1>${tr("pro.006")}</h1><p>${tr("v15.settle_sub")}</p></div><div class="pn" id="pa" style="margin-bottom:16px"></div><div style="padding-bottom:80px" id="st"></div></div>`);
   renderPayoutAccount(el.querySelector("#pa"));
   await view(el.querySelector("#st"), () => api.settlements(), ({ settlements, totals }) =>
     html`<div class="sums">${[

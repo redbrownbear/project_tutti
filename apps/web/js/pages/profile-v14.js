@@ -11,7 +11,6 @@ import { uploadOne } from "../upload.js";
 const LINE_STATUS = { pending: tr("profile_v14.001"), verified: tr("profile_v14.002"), fix_requested: tr("profile_v14.003") };
 
 const AGES = [["kid", tr("profile_v14.004")], ["ele", tr("profile_v14.005")], ["teen", tr("profile_v14.006")], ["univ", tr("profile_v14.007")], ["adult", tr("profile_v14.008")], ["senior", tr("profile_v14.009")]];
-const MODES = [["comment", tr("profile_v14.010")], ["online", tr("profile_v14.011")], ["offline", tr("profile_v14.012")]];
 const DEGREES = [["hs", tr("profile_v14.013")], ["un", tr("profile_v14.014")], ["ms", tr("profile_v14.015")], ["dr", tr("profile_v14.016")]];
 const DEG_PICK = [["un", tr("profile_v14.014")], ["ms", tr("profile_v14.015")], ["dr", tr("profile_v14.016")]];
 /** 저장된 최종 학위(없으면 적힌 학교 중 가장 높은 것) */
@@ -47,10 +46,9 @@ export function v14Sections(p, editable = true) {
   return {
     basic: html`<label class="lab">${tr("profile_v14.045")} <small class="note">${tr("profile_v14.046")}</small></label><input class="inp" id="v14en" maxlength="50" placeholder="${tr("profile_v14.047")}" value="${p?.englishName ?? ""}"${dis(editable)}>
       <p class="note" style="margin-top:6px">${tr("profile_v14.048")}</p>`,
-    target: html`<h4 style="margin:0 0 8px">${tr("profile_v14.050")} <small class="note">${tr("profile_v14.051")}</small></h4><div class="chips" id="v14goals">${TYPES.map(([k, n, sub]) => html`<label class="chip" title="${sub}"><input type="checkbox" name="v14goal" value="${k}"${chk(goals.has(k))}${dis(editable)}> ${n}</label>`)}</div>
+    target: html`<h4 style="margin:0 0 8px">${tr("v15.target")} <small class="note">${tr("profile_v14.051")}</small></h4><div class="chips" id="v14goals">${TYPES.map(([k, n, sub]) => html`<label class="chip" title="${sub}"><input type="checkbox" name="v14goal" value="${k}"${chk(goals.has(k))}${dis(editable)}> ${n}</label>`)}</div>
       <div id="v14levels">${TYPES.map(([k, n]) => html`<div data-lv="${k}" ${goals.has(k) ? "" : raw("hidden")}><h4 style="margin:12px 0 6px">${tr("profile_v14.049", { n: n })}</h4><div class="chips">${LEVELS[k].map((l) => box(`v14lv-${k}`, l, levelName(k, l), (p?.lessonLevels?.[k] ?? []).includes(l), editable))}</div></div>`)}</div>
-      <h4 style="margin:16px 0 8px">${tr("profile_v14.052")} <small class="note">${tr("profile_v14.053")}</small></h4><div class="chips">${AGES.map(([k, n]) => box("v14age", k, n, (p?.teachAges ?? []).includes(k), editable))}</div>
-      <h4 style="margin:16px 0 8px">${tr("profile_v14.054")} <small class="note">${tr("profile_v14.051")}</small></h4><div class="chips">${MODES.map(([k, n]) => box("v14mode", k, n, (p?.lessonModes ?? []).includes(k), editable))}</div>`,
+      <h4 style="margin:16px 0 8px">${tr("profile_v14.052")} <small class="note">${tr("profile_v14.053")}</small></h4><div class="chips">${AGES.map(([k, n]) => box("v14age", k, n, (p?.teachAges ?? []).includes(k), editable))}</div>`,
     // 최종 학위에 맞춰 출신 학교 칸 수가 바뀐다(학사 2 · 석사 3 · 박사 · 최고연주자 4 — 웹 v6)
     edu: html`<span class="lab" style="margin-top:0">${tr("profile_v14.057")} <small class="note">${tr("profile_v14.046")}</small></span><div class="chips" id="v14deg">${DEG_PICK.map(([k, n]) => box("v14deg", k, n, degOf(c) === k, editable, "radio"))}</div>
       <p class="note" style="margin:10px 0 6px">${tr("profile_v14.058")}</p>${DEGREES.map(([k, n], i) => html`<div class="row" data-edu="${k}" style="gap:6px;margin-top:6px;align-items:center" ${i < slotsOf(degOf(c)) ? "" : raw("hidden")}><span style="width:110px">${n}</span>
@@ -123,7 +121,8 @@ export function collectV14(root) {
     lessonLevels: Object.keys(levels).length ? levels : null,
     // 비워 두면 보내지 않는다(서버는 빈 목록을 받지 않음 · 고르라는 안내는 화면이 단계에 맞춰 한다)
     ...(ages.length ? { teachAges: ages } : {}),
-    lessonModes: checked("v14mode"),
+    // 웹 v15: 레슨 방식은 고르지 않는다(첫 출시는 악보 코멘트만) — 코멘트로 저장한다
+    lessonModes: ["comment"],
     career: { degree, education, teaching, awards, judging: lines("#v14judge"), performing: lines("#v14perf"), management: v("#v14mgmt") || null },
     careerLine: v("#v14line") || null,
     specialties: checked("v14spec"),
@@ -137,7 +136,7 @@ export function renderV14Editor(el) {
     view(el, () => api.myExpertProfile(), ({ profile: p }) => {
       const s = v14Sections(p, true);
       return html`<h4 style="margin:0 0 8px">${tr("profile_v14.081")}</h4>${s.basic}
-        <h4 style="margin:22px 0 8px">${tr("profile_v14.050")}</h4>${s.target}
+        <h4 style="margin:22px 0 8px">${tr("v15.target")}</h4>${s.target}
         <h4 style="margin:22px 0 8px">${tr("profile_v14.082")}</h4>${s.edu}
         <h4 style="margin:22px 0 8px">${tr("profile_v14.083")}</h4>${s.career}
         <h4 style="margin:22px 0 8px">${tr("profile_v14.084")}</h4>${s.intro}

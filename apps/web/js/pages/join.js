@@ -9,7 +9,7 @@ import { t, td } from "../shared/i18n.js";
 import { renderCredentialEditor } from "./credentials.js";
 import { bindV14, collectV14, v14Sections } from "./profile-v14.js";
 
-const STEPS = [t("join.s_basic"), t("join.s_field"), t("join.s_target"), t("teacher.education"), t("join.s_career"), t("join.s_intro"), t("join.s_submit")];
+const STEPS = [t("join.s_basic"), t("join.s_field"), t("v15.target"), t("teacher.education"), t("join.s_career"), t("join.s_intro"), t("join.s_submit")];
 // 단계마다 걸리는 시간(분) — 남은 시간 안내용
 const MINUTES = [1, 1, 1, 1, 2, 2, 1];
 
@@ -40,7 +40,7 @@ export async function joinPage(el, opts = {}) {
         <p>${st === "pending" ? t("join.pending_body") : st === "approved" ? t("join.approved_body") : t("join.start_body")}</p>
         ${st ? html`<p style="margin-top:12px"><span class="st ${EXPERT_STATUS[st]?.[1] ?? "m"}">${EXPERT_STATUS[st]?.[0] ?? st}</span>${p.preregistered ? html` <span class="st g">${t("join.prereg")}</span>` : ""}</p>` : ""}</div>
         ${preregistrationOpen && st !== "approved" ? html`<div class="alert gd" style="margin-bottom:16px"><b>${t("join.prereg_title")}</b><p style="margin-top:6px">${t("join.prereg_body")}</p></div>` : ""}
-        ${st === "pending" || st === "approved" ? html`<div class="pn" style="margin-bottom:16px"><h3>${t("join.next_todo")}</h3><ol style="margin:0 0 0 18px;line-height:1.9"><li>${t("join.todo_products")}${st === "approved" ? html` <a class="lnk" href="/pro/services">${t("join.go")}</a>` : ` ${t("join.after_approval")}`}</li><li>${t("join.todo_times")}${st === "approved" ? html` <a class="lnk" href="/pro/lessons">${t("join.go")}</a>` : ` ${t("join.after_approval")}`}</li><li>${t("join.todo_account")}${st === "approved" ? html` <a class="lnk" href="/pro/settle">${t("join.go")}</a>` : ` ${t("join.after_approval")}`}</li></ol></div>` : ""}
+        ${st === "pending" || st === "approved" ? html`<div class="pn" style="margin-bottom:16px"><h3>${t("join.next_todo")}</h3><ol style="margin:0 0 0 18px;line-height:1.9"><li>${t("v15.todo_comment")}${st === "approved" ? html` <a class="lnk" href="/pro/services">${t("join.go")}</a>` : ` ${t("join.after_approval")}`}</li><li>${t("v15.todo_market")}${st === "approved" ? html` <a class="lnk" href="/pro/services">${t("join.go")}</a>` : ` ${t("join.after_approval")}`}</li><li>${t("join.todo_account")}${st === "approved" ? html` <a class="lnk" href="/pro/settle">${t("join.go")}</a>` : ` ${t("join.after_approval")}`}</li></ol></div>` : ""}
         ${editable ? html`<div class="jbar" id="jbar"></div>` : ""}
         ${st === "draft" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>${t("join.revoked")}</b><p style="margin-top:6px">${p.reviewNote}</p><p style="margin-top:6px">${t("join.revoked_body")}</p></div>` : ""}
         ${st === "rejected" && p.reviewNote ? html`<div class="alert" style="margin-bottom:16px"><b>${t("join.reject_reason")}</b><p style="margin-top:6px">${p.reviewNote}</p></div>` : ""}
@@ -62,13 +62,13 @@ export async function joinPage(el, opts = {}) {
                 })
               : state.empty(t("home.no_fields"))
           }</div>
-          <div class="pn" id="js3"><h3><i>3</i>${t("join.target_method")} <i class="rq">${t("join.required")}</i></h3><p class="note" style="margin:-8px 0 12px">${t("join.target_note")}</p>${v14.target}</div>
+          <div class="pn" id="js3"><h3><i>3</i>${t("v15.target")} <i class="rq">${t("join.required")}</i></h3><p class="note" style="margin:-8px 0 12px">${t("join.target_note")}</p>${v14.target}</div>
           <div class="pn" id="js4"><h3><i>4</i>${t("teacher.education")} <i class="op">${t("join.optional")}</i></h3>${v14.edu}</div>
           <div class="pn" id="js5"><h3><i>5</i>${t("join.s_career")} <i class="op">${t("join.optional")}</i></h3>${v14.career}</div>
           <div class="pn" id="js6"><h3><i>6</i>${t("join.s_intro")} <i class="op">${t("join.optional")}</i></h3>${v14.intro}
             <label class="lab">${t("join.bio")} <i class="op">${t("join.optional")}</i> <small class="note">${t("join.bio_hint")}</small></label><textarea class="inp" id="bio" maxlength="800" ${editable ? "" : "disabled"} placeholder="${t("join.bio_placeholder")}">${p?.bio ?? ""}</textarea></div>
           <div class="pn" id="js7"><h3><i>7</i>${t("join.s_submit")}</h3><h4 style="margin:0 0 8px">${t("join.docs")} <small class="note">${t("join.docs_hint")}</small></h4><div id="docs"></div>
-            ${editable ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="agree" style="margin-top:3px"><span><b>${t("join.agree")} <i class="rq">${t("join.required")}</i></b><br><small class="note">${t("join.agree_note")}</small></span></label>` : ""}</div>
+            ${editable ? html`<label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="agree" style="margin-top:3px"><span><b>${t("join.agree")} <i class="rq">${t("join.required")}</i></b><br><small class="note">${t("v15.join_agree_note")}</small></span></label>` : ""}</div>
           ${p?.referrer
             ? html`<div class="pn" data-step="0"><h3>${t("join.referrer")}</h3><p class="note">${t("join.referred_by", { name: p.referrer.displayName || t("join.unnamed") })}</p></div>`
             : refEditable
@@ -78,7 +78,7 @@ export async function joinPage(el, opts = {}) {
         </div><aside class="stick"><div class="pn">
           ${editable ? html`<ol class="jsteps" id="jsteps">${STEPS.map((n, i) => html`<li data-i="${i}">${n}</li>`)}</ol>
             <div class="row" style="gap:8px;margin-top:14px"><button type="button" class="b" id="prev">${t("common.prev")}</button><button type="button" class="b dk" style="flex:1" id="next">${t("common.next")}</button></div>
-            <p class="note" style="margin-top:12px">${t("join.save_note")}</p>`
+            <p class="note" style="margin-top:12px">${t("v15.join_save_note")}</p>`
             : st === "approved" ? html`<a class="b dk w" href="/pro">${t("join.to_teacher_mode")}</a>` : html`<p class="note">${t("join.locked")}</p>`}
         </div></aside></div></div>`;
     },
@@ -153,7 +153,6 @@ export async function joinPage(el, opts = {}) {
     if (step === 1 && !picked.size) throw new Error(t("join.need_field"));
     if (step === 2 && !has("v14goal")) throw new Error(t("join.need_target"));
     if (step === 2 && !has("v14age")) throw new Error(t("join.need_age"));
-    if (step === 2 && !has("v14mode")) throw new Error(t("join.need_method"));
     if (step === STEPS.length - 1 && !el.querySelector("#agree")?.checked) throw new Error(t("join.need_agree"));
   };
   const go = (to) => {

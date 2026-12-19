@@ -1,7 +1,6 @@
-// 선생님 모드 — 주문 관리(대시보드 · 받은 요청) · 마이페이지. 상품 관리는 pro-services.js, 정산은 pro-settle.js. 승인된 선생님만 들어온다.
+// 선생님 모드 — 주문 관리(대시보드 · 받은 요청) · 마이페이지. 웹 v15: 레슨 예약 요청 칸은 뺐다(첫 출시는 코멘트 + 악보만). 상품 관리는 pro-services.js, 정산은 pro-settle.js. 승인된 선생님만 들어온다.
 import { api } from "../api.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
-import { kstText } from "../lesson-ui.js";
 import { logout, refreshMe, session } from "../session.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
@@ -16,7 +15,7 @@ export async function proHomePage(el) {
   el.innerHTML = String(html`<section class="tdash"><div class="wrap"><div><div class="eyebrow">Teacher</div><h1>${teacherName(name)},<br>${tr("pro.001")}</h1></div>
     <div class="kpi" id="kpi"></div></div></section>
     <div class="wrap"><div class="cols" style="padding-top:34px"><div class="pn"><h3>${tr("pro.002")}</h3><div id="todo"></div><p style="margin-top:14px"><a class="lnk" href="/pro/requests">${tr("pro.003")}</a></p></div>
-    <div><div class="pn"><h3>${tr("pro.004")}</h3><div id="lq"></div><p style="margin-top:14px"><a class="lnk" href="/pro/lessons">${tr("pro.005")}</a></p></div><div class="pn"><h3>${tr("pro.006")}</h3><div id="st"></div></div></div></div></div>`);
+    <div><div class="pn"><h3>${tr("pro.006")}</h3><div id="st"></div></div></div></div></div>`);
   // 승인 뒤 처음 온 선생님: 이용 안내(앱 v14 선생님 5장)를 한 번 보여 준다
   api.myProfile().then(({ profile }) => profile && !profile.tutorial?.teacher && tutorialDialog("teacher")).catch(() => {});
   const kpi = el.querySelector("#kpi");
@@ -30,12 +29,6 @@ export async function proHomePage(el) {
       ? html`<div class="lst">${todo.map((o) => html`<a href="/orders/${o.id}"><span class="st ${tag(o)[0]}">${tag(o)[1]}</span><div class="gr"><b>${o.service?.title ?? tr("pro.012")}</b><small>${td(o.service?.category?.name) ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
       : state.empty(tr("pro.013"));
   });
-  view(el.querySelector("#lq"), () => api.lessons("expert"), ({ orders }) => {
-    const ls = orders.filter((o) => o.status === "awaiting_confirmation" || o.status === "scheduled");
-    return ls.length
-      ? html`<div class="lst">${ls.map((o) => html`<a href="/orders/${o.id}"><span class="st ${o.status === "scheduled" ? "k" : "y"}">${o.status === "scheduled" ? tr("pro.014") : tr("pro.015")}</span><div class="gr"><b>${o.service?.title ?? tr("pro.016")}</b><small>${o.lessonSummary ? `${o.lessonSummary.buyerName ? tr("pro.017", { buyerName: o.lessonSummary.buyerName }) : tr("pro.018")} · ${kstText(o.lessonSummary.startsAt)} ${o.lessonSummary.mode === "offline" ? tr("pro.019") : tr("pro.020")}` : tr("pro.021", { amount: won(o.amountKrw), created: dateText(o.createdAt) })}</small></div><span class="chev"></span></a>`)}</div>`
-      : state.empty(tr("pro.022"));
-  });
   view(el.querySelector("#st"), () => api.settlements(), ({ totals }) =>
     html`<dl class="kv"><dt>${tr("pro.023")}</dt><dd>${won(totals.pendingKrw)}</dd><dt>${tr("pro.024")}</dt><dd>${won(totals.payableKrw)}</dd><dt>${tr("pro.025")}</dt><dd>${won(totals.paidKrw)}</dd></dl><p style="margin-top:12px"><a class="lnk" href="/pro/settle">${tr("pro.026")}</a></p>`,
   );
@@ -43,7 +36,7 @@ export async function proHomePage(el) {
 
 export async function proRequestsPage(el, { query }) {
   el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Requests</div><h1>${tr("pro.027")}</h1><p>${tr("pro.028")}</p></div><div id="list"></div></div>`);
-  await renderOrderList(el.querySelector("#list"), { role: "expert", tab: query.tab, base: "/pro/requests" });
+  await renderOrderList(el.querySelector("#list"), { role: "expert", tab: query.tab, base: "/pro/requests", kind: "crit" });
 }
 
 /** 같은 곡 재신청 할인 켬 · 끔(비율은 운영 정책, 웹 v4 #21) */

@@ -5,13 +5,11 @@ import { marketDetailPage, marketPage } from "./pages/market.js";
 import { findPage, homePage } from "./pages/home.js";
 import { landingPage } from "./pages/landing.js";
 import { joinPage } from "./pages/join.js";
-import { lessonsPage } from "./pages/lessons.js";
 import { loginPage, testLoginPage } from "./pages/login.js";
 import { myPage } from "./pages/my.js";
 import { notePage, proNotePage } from "./pages/notes.js";
 import { orderPage } from "./pages/orders.js";
 import { ordersPage } from "./pages/order-list.js";
-import { proLessonsPage } from "./pages/pro-lessons.js";
 import { proHomePage, proProfilePage, proRequestsPage } from "./pages/pro.js";
 import { proServicesPage } from "./pages/pro-services.js";
 import { proSettlePage } from "./pages/pro-settle.js";
@@ -37,7 +35,9 @@ export const routes = [
   { path: "/orders/:id/submit", page: submitPage, auth: true },
   { path: "/orders/:id/room", page: roomPage, auth: true },
   { path: "/submissions/:id", page: viewerPage, auth: true },
-  { path: "/lessons", page: lessonsPage, auth: true },
+  // 웹 v15(2026-12-19): 첫 출시는 악보 코멘트 + 악보마켓만 — 레슨 화면 주소로 오면 내 코멘트 · 주문 관리로 보낸다
+  { path: "/lessons", redirect: (ctx) => (ctx.query.as === "expert" ? "/pro" : "/orders") },
+  { path: "/lesson", redirect: () => "/orders" },
   { path: "/notes/:id", page: notePage },
   { path: "/market", page: marketPage },
   { path: "/market/:id", page: marketDetailPage },
@@ -55,7 +55,7 @@ export const routes = [
   { path: "/join", page: joinPage, auth: true },
   { path: "/pro", page: proHomePage, teacher: true },
   { path: "/pro/requests", page: proRequestsPage, teacher: true },
-  { path: "/pro/lessons", page: proLessonsPage, teacher: true },
+  { path: "/pro/lessons", redirect: () => "/pro" },
   { path: "/pro/services", page: proServicesPage, teacher: true },
   { path: "/pro/settle", page: proSettlePage, teacher: true },
   { path: "/pro/notes/:id", page: proNotePage, teacher: true },

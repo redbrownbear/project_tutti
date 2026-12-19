@@ -38,13 +38,19 @@ export function metaLine(tc) {
     : html`<i class="s">★</i>${t("home.no_reviews")}`}${s.commentCount ? html`<i class="v" title="${t("find.comments")}">♪</i>${s.commentCount}` : ""}</span>`;
 }
 
+/** 찜 하트(웹 v15): 평점 · 누적 코멘트 줄 오른쪽 끝. 로그인 전에는 회색 · 비활성(눌러도 안내만, 찜되지 않음) */
+export function favButton(id, { fav = false, loggedIn = true } = {}) {
+  return loggedIn
+    ? html`<button type="button" class="w5hv${fav ? " on" : ""}" data-fav="${id}" aria-pressed="${fav}" aria-label="${t("home.favorites")}">${IC.heart}</button>`
+    : html`<button type="button" class="w5hv off" data-fav="${id}" aria-disabled="true" title="${t("v15.fav_login")}" aria-label="${t("v15.fav_login")}">${IC.heart}</button>`;
+}
+
 /** 시안 .w5cf 선생님 카드. 카드 어디를 눌러도 프로필로 간다(찜 버튼 빼고) — bindCards()로 붙인다 */
-export function teacherCard(tc, { fav = false } = {}) {
+export function teacherCard(tc, { fav = false, loggedIn = true } = {}) {
   const name = tc.displayName || t("home.no_name");
   return html`<article class="w5cf" data-href="/teachers/${tc.id}">${pic(tc)}
-    <button type="button" class="w5hv${fav ? " on" : ""}" data-fav="${tc.id}" aria-pressed="${fav}" aria-label="${t("home.favorites")}">${IC.heart}</button>
     <b><a href="/teachers/${tc.id}" aria-label="${t("home.card_label", { name: teacherName(name) })}">${name}</a>${tc.isNew ? html`<em class="nwt">NEW</em>` : ""}</b>
-    <small>${shortLine(tc)}</small>${metaLine(tc)}</article>`;
+    <small>${shortLine(tc)}</small><div class="mtr">${metaLine(tc)}${favButton(tc.id, { fav, loggedIn })}</div></article>`;
 }
 
 /** 카드 묶음에 클릭(프로필로) · 찜 버튼을 붙인다. onFav(id, on)는 찜을 바꾼 뒤 부른다 */
@@ -53,6 +59,7 @@ export function bindCards(root, { go, onFav }) {
     const fav = e.target.closest("[data-fav]");
     if (fav) {
       e.preventDefault();
+      if (fav.getAttribute("aria-disabled") === "true") return void onFav(fav.dataset.fav, false, fav);
       onFav(fav.dataset.fav, !fav.classList.contains("on"), fav);
       return;
     }

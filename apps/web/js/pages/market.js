@@ -18,11 +18,11 @@ const stars = (n) => html`<span class="mrv"><i>★</i>${n.reviewCount ? html`${n
 const avatar = (e) => html`<span class="av0" aria-hidden="true">${e.anonymous ? "?" : (e.displayName ?? "?")[0]}</span>`;
 const sel = (name, opts, cur, label) => html`<label class="w5so"><select name="${name}" aria-label="${label}">${opts.map(([k, n]) => html`<option value="${k}"${cur === k ? raw(" selected") : ""}>${n}</option>`)}</select>${downIc}</label>`;
 
-/** 시안 .mkr 한 줄: 선생님(이름 · 확인된 대표 경력) | 악기 · 쪽수 · 배지, 곡명, 작곡가, 한 줄 소개 | 가격 · 평점 · 구매 수 */
+/** 시안 .mkr 한 줄(웹 v15: 악보 왼쪽 · 선생님 오른쪽): 악기 · 쪽수 · 배지, 곡명, 작곡가, 한 줄 소개 | 선생님(이름 · 확인된 대표 경력) | 가격 · 평점 · 구매 수 */
 function row(n) {
   return html`<a class="mkr" href="/market/${n.id}">
-    <span class="who">${avatar(n.expert)}<span class="wi w6wi"><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<em class="w6apx">(${n.expert.careerLine})</em>` : ""}</span></span>
     <span class="sc"><span class="kd">${td(n.category?.name) ?? ""} · ${tr("market.pages_n", { n: n.pageCount })}${badges(n)}</span><b>${n.title}</b><small>${n.composer ?? ""}</small>${n.tagline ? html`<q>${n.tagline}</q>` : ""}</span>
+    <span class="who">${avatar(n.expert)}<span class="wi w6wi"><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<em class="w6apx">(${n.expert.careerLine})</em>` : ""}</span></span>
     <span class="pr"><em>${won(n.priceKrw)}</em>${stars(n)}<small>${tr("market.purchases_n", { n: n.purchaseCount })}</small></span><span class="go" aria-hidden="true">›</span></a>`;
 }
 
@@ -49,7 +49,7 @@ export async function marketPage(el, ctx) {
       for (const i of el.querySelectorAll("[data-segn]")) i.hidden = i !== pill;
       if (pill) pill.textContent = notes.length;
       return notes.length
-        ? html`<div class="mkl"><div class="mklt"><span>${tr("common.teacher")}</span><span>${tr("market.score")}</span><span>${tr("market.price")}</span></div>${notes.map(row)}</div>`
+        ? html`<div class="mkl"><div class="mklt"><span>${tr("market.score")}</span><span>${tr("common.teacher")}</span><span>${tr("market.price")}</span></div>${notes.map(row)}</div>`
         : html`<div class="w5e"><b>${tr("market.no_match")}</b><span>${tr("market.no_match_sub")}</span></div>`;
     });
   const sync = () => history.replaceState(null, "", `/market?kind=${f.kind}${f.q ? `&q=${encodeURIComponent(f.q)}` : ""}${f.categoryId ? `&cat=${f.categoryId}` : ""}${f.sort !== "popular" ? `&sort=${f.sort}` : ""}`);
