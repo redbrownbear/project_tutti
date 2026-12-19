@@ -17,17 +17,13 @@ export const hostingEnvs = {
   },
   live: {
     project: "project-masters-live",
-    // 공개 전까지 닫아 둔다(2026-12-15 사용자: LIVE는 도메인만 연결하고 실제로는 닫아 두기).
-    // 열 때: index를 true로, closedHosts · closedOpenPaths를 []로 바꾸고 live에 병합한다
+    // 2026-12-19 페이플 입점 심사 동안 임시로 연다(사용자 승인). 검색 차단(index: false)은 유지.
+    // 심사가 끝나면 다시 닫는다: closedHosts에 아래 주소들, closedOpenPaths ["/terms", "/privacy", "/refund"]
+    //   "lesson-link.co", "www.lesson-link.co", "project-masters-live.web.app", "project-masters-live.firebaseapp.com"
     index: false,
     requireLogin: false,
-    closedHosts: [
-      "lesson-link.co",
-      "www.lesson-link.co",
-      "project-masters-live.web.app",
-      "project-masters-live.firebaseapp.com",
-    ],
-    closedOpenPaths: ["/terms", "/privacy", "/refund"],
+    closedHosts: [],
+    closedOpenPaths: [],
     // LIVE 프로젝트(2026-12-15 생성)의 Firebase 웹 앱 설정과 Cloud Run 주소. 비어 있으면 LIVE 빌드를 멈춘다
     // 비어 있어도 빌드를 멈추지 않는 값
     optionalKeys: ["webVapidKey"],
