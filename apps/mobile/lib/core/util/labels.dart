@@ -175,6 +175,9 @@ Map<String, (String, Tone, String)> get sellerStatus => {
   'PARTIALLY_APPROVED': (tr('pro.135'), Tone.green, tr('pro.136')),
   'KYC_REQUIRED': (tr('pro.137'), Tone.orange, tr('pro.138')),
   'APPROVED': (tr('pro.135'), Tone.green, ''),
+  // 페이플: 실명조회로 확인됨 / 이체가 거절돼 다시 확인해야 함
+  'VERIFIED': (tr('pro.135'), Tone.green, ''),
+  'REVERIFY_REQUIRED': (tr('pro.payple_reverify'), Tone.red, tr('pro.payple_reverify_note')),
 };
 
 /// 코멘트 항목별 점수(앱 v14, 서버 SCORE_ITEMS와 같은 순서)

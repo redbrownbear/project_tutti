@@ -436,9 +436,44 @@ class _ProSettleScreenState extends State<ProSettleScreen> {
         Note(available ? tr('pro.141') : tr('pro.142'), top: 0),
       if (available) ...[
         const SizedBox(height: 10),
-        BusyButton(a == null ? tr('pro.144') : tr('pro.143'), kind: BtnKind.secondary, onPressed: _editAccount),
+        BusyButton(a == null ? tr('pro.144') : tr('pro.143'), kind: BtnKind.secondary, onPressed: pa['provider'] == 'payple' ? _editPaypleAccount : _editAccount),
       ],
     ]);
+  }
+
+  /// 페이플: 은행 · 계좌번호 · 예금주 · 생년월일(법인은 사업자번호)로 실명조회
+  Future<void> _editPaypleAccount() async {
+    final v = await showFormSheet(context,
+        title: tr('pro.145'),
+        body: tr('pro.payple_body'),
+        fields: [
+          FieldSpec('businessType', tr('pro.147'), type: FieldType.select, options: businessTypes, value: 'INDIVIDUAL'),
+          FieldSpec('bankCode', tr('pro.148'), type: FieldType.select, options: banks, value: '004'),
+          FieldSpec('accountNumber', tr('pro.149'), type: FieldType.number, required: true),
+          FieldSpec('holderName', tr('pro.150'), required: true),
+          FieldSpec('holderInfo', tr('pro.payple_holder_info'), type: FieldType.number, required: true),
+          FieldSpec('companyName', tr('pro.payple_company')),
+        ],
+        ok: tr('pro.156'));
+    if (v == null || !mounted) return;
+    String digits(String? x) => (x ?? '').replaceAll(RegExp(r'\D'), '');
+    final info = digits(v['holderInfo']);
+    if (info.length != (v['businessType'] == 'CORPORATE' ? 10 : 6)) {
+      toast(context, tr('pro.payple_info_invalid'));
+      return;
+    }
+    final body = <String, dynamic>{
+      'businessType': v['businessType'],
+      'bankCode': v['bankCode'],
+      'accountNumber': digits(v['accountNumber']),
+      'holderName': v['holderName'],
+      'holderInfo': info,
+      if (v['businessType'] == 'CORPORATE' && (v['companyName'] ?? '').isNotEmpty) 'companyName': v['companyName'],
+    };
+    if (await runAction(context, () => Api.savePayoutAccount(body)) && mounted) {
+      toast(context, tr('pro.158'));
+      setState(() => _key = UniqueKey());
+    }
   }
 
   Future<void> _editAccount() async {
