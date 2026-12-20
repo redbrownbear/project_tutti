@@ -43,10 +43,36 @@
 - 기본정보 › 웹훅 URL: `https://<api>/payments/payple/webhook`.
 - 테스트 카드는 실제 결제 후 24시간 안에 자동 취소된다(테스트 환경은 전체취소만).
 
+## 정산지급대행 (선생님 정산 지급, `docs.payple.kr/v2/hub-payout`)
+
+- 정산 계좌: 선생님이 은행 · 계좌번호 · 예금주 · 생년월일(법인은 사업자번호)을 넣으면 `/inquiry/real_name` 실명조회 →
+  빌링키(`billing_tran_id`)를 `payout_accounts.payple_billing_tran_id`에 둔다. 라이브는 예금주 이름이 다르면 거절.
+  계좌번호 원문은 저장하지 않는다(끝 4자리만).
+- 지급(관리자 '지급 요청'): 선생님별로 정산을 모아 `payouts`(provider `payple`) → `/transfer/request`
+  (`distinct_key` = 지급 id, 중복 이체 방지) → 그룹키를 `ALL`로 `/transfer/execute`. 실행 응답은 접수일 뿐.
+- 결과: 웹훅 `POST /payouts/payple/webhook`(서명 없음 → `/transfer/result`로 다시 조회) · 관리자 '상태 확인' ·
+  `/jobs/payouts` 예약 작업(30분). A0000 완료 → 정산 paid, A0002 · A0009 · A0099 실패 → 정산 다시 지급 대상
+  (A0009면 빌링키를 지워 계좌를 다시 확인하게 한다), 그 밖(처리 중 등)은 그대로 둔다.
+- 매일 23:00~01:00(한국)에는 실행 · 건별 조회가 안 된다 → 지급 만들기를 막고, 예약 작업이 01시 이후 다시 한다.
+- 테스트(demohub)는 이체 금액이 1,000원 고정이라 테스트 서버에서는 1,000원으로 보낸다. 예금주 확인도 건너뛴다(고정 응답).
+- 예약 지급은 없다(바로 지급만).
+
+| 이름 | 값 |
+| --- | --- |
+| `PAYPLE_HUB_CST_ID` · `PAYPLE_HUB_CUST_KEY` | 정산지급대행 키(결제 키와 다름, Secret) |
+| `PAYPLE_HUB_ENV` | `test` / `live` (없으면 `PAYPLE_ENV`) |
+| `PAYPLE_HUB_WEBHOOK_URL` | `https://<api>/payouts/payple/webhook` (테스트 서버는 실행 요청마다 보낸다. 라이브는 파트너관리자에 등록) |
+
+두 키가 있으면 정산 계좌 · 지급이 페이플로 바뀐다(토스 지급대행보다 먼저). 예전 토스 지급이 남아 있으면 예약 작업이 둘 다 확인한다.
+
+### 고정 IP (필수)
+
+페이플 정산지급대행은 등록한 서버 IP에서만 받는다. Cloud Run은 기본으로 나가는 IP가 고정이 아니어서
+`scripts\setup-payple-nat.cmd`(DEV) / `scripts\setup-payple-nat.cmd live`(LIVE, 하기 전에 알릴 것)로
+Direct VPC egress + Cloud NAT(고정 IP 하나)를 만든다. 끝에 나온 IP를 파트너관리자 › 정산지급대행 이용정보 › White IP에 등록.
+새 요금(고정 IP · NAT)이 생긴다.
+
 ## 아직 안 한 것
 
-- 정산지급대행(`docs.payple.kr/v2/hub-payout`): 서버 IP 화이트리스트가 필요하다 → Cloud Run은 고정 출구 IP가 없어
-  Serverless VPC 커넥터 + Cloud NAT(고정 IP)가 필요하다. 지급 모델(페이플 보관 vs 우리 잔액 이체)이 정해지면 붙인다.
-  흐름: `/oauth/token`(60초 토큰) → 계좌조회 `/inquiry/real_name`(billing_tran_id) → 이체 대기 `/transfer/request` → 실행 `/transfer/execute`
-  (23:00~01:00 불가) → 결과 웹훅(`distinct_key`로 중복 제거).
-- 실제 테스트 키로 끝까지 결제해 보기(응답 필드 · 웹훅 본문 형식(JSON/폼) 확인).
+- 실제 테스트 키로 끝까지 결제 · 지급해 보기(응답 필드 · 웹훅 본문 형식(JSON/폼) 확인).
+- 고정 IP 스크립트 실행(요금이 생겨서 사용자가 실행).
