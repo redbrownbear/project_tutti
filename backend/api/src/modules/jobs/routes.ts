@@ -6,6 +6,7 @@ import { collectCompetitions } from '../competitions/collect.js';
 import { runFileJobs } from './files.js';
 import { runOrderJobs } from './service.js';
 import { syncOpenPayouts } from '../payouts/service.js';
+import { syncOpenPayplePayouts } from '../payouts/payple-service.js';
 import { exportSharedData, importSharedData } from './sharedData.js';
 import type { SharedData } from './sharedData.js';
 
@@ -15,7 +16,7 @@ import type { SharedData } from './sharedData.js';
  *  - /jobs/orders: 몇 분마다(마감 환불 · 자동 확정 · 환불 재시도 · 정산 · 레슨 요청 만료)
  *  - /jobs/push:   1분마다(알림 푸시 발송)
  *  - /jobs/files:  하루 몇 번(파일 만료 · 원본 삭제)
- *  - /jobs/payouts: 30분~1시간마다(토스 지급대행 상태 확인 — 승인 반려 · 만료는 웹훅이 없다)
+ *  - /jobs/payouts: 30분~1시간마다(지급대행 상태 확인 — 페이플 실행 · 결과 재확인, 토스 승인 반려 · 만료)
  *  - /jobs/competitions: 하루 한 번(콩쿠르 공식 페이지 → 일정 후보)
  *  - /jobs/shared-data: 사람이 한 번씩(DEV 공용 데이터 내보내기 GET → LIVE 가져오기 POST, sharedData.ts)
  */
@@ -38,8 +39,11 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
   });
 
   app.post('/jobs/payouts', async (c) => {
-    if (!deps.payouts) return fail(c, 503, 'payout.unavailable', '지급대행이 설정되지 않았어요.');
-    return c.json(await syncOpenPayouts(deps.db, deps.payouts));
+    if (!deps.payouts && !deps.paypleHub) return fail(c, 503, 'payout.unavailable', '지급대행이 설정되지 않았어요.');
+    // 페이플(지금) · 토스(예전 지급이 남아 있으면) 둘 다 확인한다
+    const payple = deps.paypleHub ? await syncOpenPayplePayouts(deps.db, deps.paypleHub) : { checked: 0, errors: 0 };
+    const toss = deps.payouts ? await syncOpenPayouts(deps.db, deps.payouts) : { checked: 0, errors: 0 };
+    return c.json({ checked: payple.checked + toss.checked, errors: payple.errors + toss.errors });
   });
 
   app.post('/jobs/files', async (c) => {

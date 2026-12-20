@@ -181,7 +181,7 @@ describe('지급대행 — 정산 계좌 · 지급', () => {
     const plain = await makeWorld();
     expect((await plain.call('PUT', '/payout-account', E, ACCOUNT)).status).toBe(503);
     const got = await plain.json(await plain.call('GET', '/payout-account', E));
-    expect(got).toEqual({ account: null, available: false });
+    expect(got).toEqual({ account: null, available: false, provider: 'toss' });
     expect((await plain.call('POST', '/admin/payouts', 'w-admin', { scheduleType: 'EXPRESS' })).status).toBe(503);
   });
 

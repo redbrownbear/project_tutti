@@ -8,6 +8,7 @@ import { createMediaWorkerKick } from './lib/mediaWorker.js';
 import { createTossClient } from './modules/payments/toss.js';
 import { createPaypleClient } from './modules/payments/payple.js';
 import { createTossPayoutClient } from './modules/payouts/toss.js';
+import { createPaypleHubClient } from './modules/payouts/payple.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -77,6 +78,22 @@ const payouts =
     ? { client: createTossPayoutClient(tossSecret, tossSecurityKey), securityKey: tossSecurityKey }
     : undefined;
 
+// 페이플 정산지급대행(선생님 정산 지급). 결제(cpay)와 키가 다르다. 등록한 서버 IP에서만 통한다(Cloud NAT 고정 IP).
+// 있으면 정산 계좌 · 지급은 페이플로. PAYPLE_HUB_WEBHOOK_URL = 이 API의 /payouts/payple/webhook(테스트 서버는 요청마다 보낸다)
+const hubCstId = env('PAYPLE_HUB_CST_ID');
+const hubCustKey = env('PAYPLE_HUB_CUST_KEY');
+const paypleHub =
+  hubCstId && hubCustKey
+    ? {
+        client: createPaypleHubClient({
+          env: (env('PAYPLE_HUB_ENV') ?? env('PAYPLE_ENV')) === 'live' ? 'live' : 'test',
+          cstId: hubCstId,
+          custKey: hubCustKey,
+        }),
+        webhookUrl: env('PAYPLE_HUB_WEBHOOK_URL'),
+      }
+    : undefined;
+
 // LiveKit Cloud(화상 레슨). 비어 있으면 입장 API만 503 '준비 중'. 비밀은 Secret Manager에서
 const lkUrl = env('LIVEKIT_URL');
 const lkKey = env('LIVEKIT_API_KEY');
@@ -95,6 +112,7 @@ const app = createApp({
   socialLogin,
   payments,
   payouts,
+  paypleHub,
   liveKit,
   // 웹 푸시를 눌렀을 때 열 주소의 앞부분
   push: createFcmSender(projectId, env('WEB_BASE_URL') ?? `https://${projectId}.web.app/`),
