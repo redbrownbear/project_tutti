@@ -3102,3 +3102,9 @@ v15.target,가르치는 학생,Students I teach,教える生徒,웹 v15
 v15.todo_comment,코멘트 가격 · 한 주에 받을 개수 정하기,Set your comment price and weekly limit,コメント価格・週に受ける件数を決める,웹 v15
 v15.todo_market,악보마켓에 악보 올리기(선택),Upload scores to the sheet music shop (optional),楽譜マーケットに楽譜をアップ（任意）,웹 v15
 v15.way_title,악보 코멘트는 이래야 해요,This is what score comments should be,楽譜コメントはこうあるべき,웹 v15
+pro.payple_body,페이플 정산지급대행으로 보내 드려요. 등록할 때 은행에서 예금주를 확인해요. 본인 명의(법인은 법인 명의) 계좌만 받을 수 있어요.,We pay out through Payple's settlement service. The bank checks the account holder when you register. Only accounts in your own name (or the company's name for corporations) can be used.,Paypleの精算代行でお支払いします。登録時に銀行で口座名義を確認します。本人名義（法人は法人名義）の口座のみ登録できます。,페이플 정산 계좌 등록 안내
+pro.payple_holder_info,생년월일 6자리(YYMMDD) · 법인은 사업자등록번호 10자리,"Date of birth, 6 digits (YYMMDD) · corporations: 10-digit business registration number",生年月日6桁（YYMMDD）・法人は事業者登録番号10桁,예금주 확인 정보
+pro.payple_company,상호(법인만),Company name (corporations only),商号（法人のみ）,
+pro.payple_reverify,계좌 다시 확인 필요,Account needs re-verification,口座の再確認が必要,
+pro.payple_reverify_note,은행에서 이체가 거절됐어요. 정산 계좌를 다시 등록해 주세요.,The bank rejected the transfer. Please register your payout account again.,銀行で振込が拒否されました。精算口座をもう一度登録してください。,
+pro.payple_info_invalid,"개인 · 개인사업자는 생년월일 6자리, 법인은 사업자등록번호 10자리를 입력해 주세요.",Enter a 6-digit date of birth (individuals and sole proprietors) or a 10-digit business registration number (corporations).,個人・個人事業者は生年月日6桁、法人は事業者登録番号10桁を入力してください。,

@@ -1,4 +1,4 @@
-// 선생님 정산 화면과 정산 받을 계좌(토스 지급대행 셀러) 등록.
+// 선생님 정산 화면과 정산 받을 계좌 등록(페이플 정산지급대행 — 서버 설정이 토스면 토스 셀러).
 import { api } from "../api.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
@@ -33,7 +33,7 @@ export async function proSettlePage(el) {
   );
 }
 
-// 토스페이먼츠 지급대행에 쓰는 금융결제원 은행 코드(세 자리)
+// 지급대행에 쓰는 금융결제원 은행 코드(세 자리, 페이플 · 토스 같음)
 const BANKS = [
   ["004", tr("pro.105")], ["088", tr("pro.106")], ["020", tr("pro.107")], ["081", tr("pro.108")], ["011", tr("pro.109")], ["003", tr("pro.110")],
   ["090", tr("pro.111")], ["092", tr("pro.112")], ["089", tr("pro.113")], ["023", tr("pro.114")], ["027", tr("pro.115")], ["002", tr("pro.116")],
@@ -47,12 +47,17 @@ const SELLER = {
   PARTIALLY_APPROVED: [tr("pro.135"), "g", tr("pro.136")],
   KYC_REQUIRED: [tr("pro.137"), "y", tr("pro.138")],
   APPROVED: [tr("pro.135"), "g", ""],
+  // 페이플: 실명조회로 확인됨 / 이체가 거절돼 다시 확인해야 함
+  VERIFIED: [tr("pro.135"), "g", ""],
+  REVERIFY_REQUIRED: [tr("pro.payple_reverify"), "r", tr("pro.payple_reverify_note")],
 };
 
-/** 정산 계좌 — 토스페이먼츠 셀러로 등록. 계좌번호는 토스에만 보내고 화면에는 끝 4자리만 */
+/** 정산 계좌 — 페이플(실명조회) 또는 토스 셀러로 등록. 계좌번호는 지급대행 회사에만 보내고 화면에는 끝 4자리만 */
 function renderPayoutAccount(box) {
+  let provider = "toss";
   const draw = () =>
-    view(box, () => api.payoutAccount(), ({ account: a, available }) => {
+    view(box, () => api.payoutAccount(), ({ account: a, available, provider: pv }) => {
+      provider = pv ?? "toss";
       const st = a?.status ? SELLER[a.status] : null;
       return html`<h3>${tr("pro.145")}</h3>
         ${a
@@ -66,6 +71,7 @@ function renderPayoutAccount(box) {
   box.onclick = async (e) => {
     const b = e.target.closest("[data-acct]");
     if (!b) return;
+    if (provider === "payple") return savePayple(b, draw);
     const v = await confirmDialog({
       title: tr("pro.145"),
       body: tr("pro.146"),
@@ -105,4 +111,35 @@ function renderPayoutAccount(box) {
       draw();
     });
   };
+}
+
+/** 페이플: 은행 · 계좌번호 · 예금주 · 생년월일(법인은 사업자번호)로 실명조회 */
+async function savePayple(b, draw) {
+  const v = await confirmDialog({
+    title: tr("pro.145"),
+    body: tr("pro.payple_body"),
+    fields: [
+      { key: "businessType", label: tr("pro.147"), type: "select", options: BIZ, value: "INDIVIDUAL" },
+      { key: "bankCode", label: tr("pro.148"), type: "select", options: BANKS, value: "004" },
+      { key: "accountNumber", label: tr("pro.149"), required: true },
+      { key: "holderName", label: tr("pro.150"), required: true },
+      { key: "holderInfo", label: tr("pro.payple_holder_info"), required: true },
+      { key: "companyName", label: tr("pro.payple_company") },
+    ],
+    ok: tr("pro.156"),
+  });
+  if (!v) return;
+  const digits = (x) => String(x ?? "").replace(/\D/g, "");
+  const info = digits(v.holderInfo);
+  if (info.length !== (v.businessType === "CORPORATE" ? 10 : 6)) {
+    toast(tr("pro.payple_info_invalid"));
+    return;
+  }
+  const body = { businessType: v.businessType, bankCode: v.bankCode, accountNumber: digits(v.accountNumber), holderName: v.holderName, holderInfo: info };
+  if (v.businessType === "CORPORATE" && v.companyName) body.companyName = v.companyName;
+  await busy(b, async () => {
+    await api.savePayoutAccount(body);
+    toast(tr("pro.158"));
+    draw();
+  });
 }
