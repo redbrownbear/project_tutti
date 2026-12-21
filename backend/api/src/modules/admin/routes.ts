@@ -15,6 +15,7 @@ import { registerAdminBankPayoutRoutes } from '../payouts/bank-routes.js';
 import { registerAdminReferralRoutes } from '../referrals/routes.js';
 import { registerAdminOrderRoutes } from './orders.js';
 import { registerAdminLessonRoutes } from './lessons.js';
+import { launchChecks } from './launch.js';
 import { listExpertsForReview, reviewExpert, revokeExpert } from './service.js';
 import { registerAdminSupportRoutes } from './support.js';
 import { registerAdminUserRoutes } from './users.js';
@@ -34,6 +35,9 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
     const u = c.get('user');
     return c.json({ id: u.id, email: u.email, displayName: u.displayName, roles: u.roles });
   });
+
+  // 오픈 점검: 결제사 키만 넣으면 열 수 있는지(읽기 전용)
+  app.get('/admin/launch-check', async (c) => c.json({ checks: await launchChecks(deps) }));
 
   app.get('/admin/experts', async (c) => {
     const status = c.req.query('status') ?? 'pending';

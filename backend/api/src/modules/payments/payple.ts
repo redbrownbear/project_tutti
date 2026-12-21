@@ -63,6 +63,8 @@ export class PaypleError extends Error {
 export type PaypleClient = {
   readonly env: PaypleEnv;
   readonly clientKey: string;
+  /** 결제 취소 키가 있는지(없으면 환불이 실패한다). 오픈 점검에서 본다 */
+  readonly canRefund?: boolean;
   /** 결제창 인증 결과(PCD_AUTH_KEY · PCD_PAY_REQKEY)로 승인한다. 인증 후 10분 안에 불러야 한다 */
   confirm(input: { authKey: string; reqKey: string }): Promise<PaypleFields>;
   /** 승인 취소(전액 또는 부분). payDate = 원거래 결제일 YYYYMMDD */
@@ -113,6 +115,7 @@ export function createPaypleClient(cfg: PaypleConfig, opts: { fetch?: typeof fet
   return {
     env: cfg.env,
     clientKey: cfg.clientKey,
+    canRefund: !!cfg.refundKey,
 
     async confirm({ authKey, reqKey }) {
       return (await post(`${hosts.api}/api/v1/payments/cards/approval/confirm`, {
