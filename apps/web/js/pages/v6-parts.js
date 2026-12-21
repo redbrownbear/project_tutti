@@ -1,7 +1,8 @@
 // 웹 v6 시안(허브 mock/web_v6 · F안) 공통 조각 — 선생님 카드(.w5cf) · 아이콘 · 사진 자리.
-// 선생님 사진은 아직 받지 않아서, 사진 자리에는 이름 첫 글자를 둔다.
+// 사진 자리: 프로필 사진(웹 v15 가입 1단계)이 있으면 사진, 없으면 이름 첫 글자.
 import { teacherName } from "../labels.js";
 import { html, raw } from "../shared/ui.js";
+import { specHtml } from "./teacher-view.js";
 import { t, td } from "../shared/i18n.js";
 
 const svg = (body, attrs = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"') => `<svg ${attrs} aria-hidden="true">${body}</svg>`;
@@ -13,9 +14,18 @@ export const IC = {
   arrow: raw(svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')),
 };
 
-/** 사진 자리: 사진이 없으니 이름 첫 글자 */
+/** 공개 사진 주소(승인 · 이름 안 가린 선생님). 미리보기는 tc.photoUrl을 그대로 쓴다 */
+export function photoSrc(tc) {
+  if (tc?.photoUrl) return tc.photoUrl;
+  if (!tc?.photoId || tc.anonymous || !tc.id) return null;
+  return `${window.APP_CONFIG?.apiBaseUrl ?? ""}/experts/${tc.id}/photo`;
+}
+
+/** 사진 자리: 사진이 있으면 사진, 없으면 이름 첫 글자 */
 export function pic(tc, cls = "w5pic") {
   const name = tc?.displayName || "";
+  const src = photoSrc(tc);
+  if (src) return html`<span class="${cls} ph" aria-hidden="true"><img src="${src}" alt="" loading="lazy"></span>`;
   return html`<span class="${cls} ini" aria-hidden="true">${tc?.anonymous ? "?" : name[0] ?? ""}</span>`;
 }
 
@@ -50,7 +60,7 @@ export function teacherCard(tc, { fav = false, loggedIn = true } = {}) {
   const name = tc.displayName || t("home.no_name");
   return html`<article class="w5cf" data-href="/teachers/${tc.id}">${pic(tc)}
     <b><a href="/teachers/${tc.id}" aria-label="${t("home.card_label", { name: teacherName(name) })}">${name}</a>${tc.isNew ? html`<em class="nwt">NEW</em>` : ""}</b>
-    <small>${shortLine(tc)}</small><div class="mtr">${metaLine(tc)}${favButton(tc.id, { fav, loggedIn })}</div></article>`;
+    ${specHtml(tc) || html`<small>${shortLine(tc)}</small>`}<div class="mtr">${metaLine(tc)}${favButton(tc.id, { fav, loggedIn })}</div></article>`;
 }
 
 /** 카드 묶음에 클릭(프로필로) · 찜 버튼을 붙인다. onFav(id, on)는 찜을 바꾼 뒤 부른다 */

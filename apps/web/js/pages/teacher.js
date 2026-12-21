@@ -1,16 +1,16 @@
-// 선생님 프로필 — 웹 v15(2026-12-19): 숫자(후기 · 누적 코멘트 · 찜) · 본문 4칸(선생님 소개 · 코멘트 · 선생님 악보 · 후기).
-// 소개 칸에 커리큘럼 · 수업하는 나이 · 취미 카드 · 경력(확인된 서류 · 학교)을 함께 둔다. 1:1 레슨 · 영상 · 하이라이트는 출시 범위 밖이라 뺐다.
+// 선생님 프로필 — 웹 v15(2026-12-20 ④): 숫자(후기 · 누적 코멘트 · 찜) · 본문 5칸(선생님 소개 · 학력 · 경력 · 코멘트 · 선생님 악보 · 후기).
+// 소개 · 학력 · 경력 칸은 가입 항목 그대로(teacher-view.js — 가입 미리보기와 같은 조각). 1:1 레슨은 출시 범위 밖이라 뺐다.
 // 안내 문구 속 숫자(마감 · 취소 · 입장 시간 등)는 서버 정책값(expert.policies)으로만 그린다 — 값이 없으면 그 줄을 숨긴다.
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
-import { credentialsView } from "./credentials.js";
 import { NOTE_KIND } from "./notes.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, toast, view, won } from "../shared/ui.js";
 import { go } from "../router.js";
 // 이 파일은 선생님 정보를 t라는 이름으로 쓰고 있어 문구 함수는 tr로 들여온다
 import { t as tr, td } from "../shared/i18n.js";
-import { isProfessor, pic } from "./v6-parts.js";
+import { pic } from "./v6-parts.js";
+import { aboutHtml, careerHtml, heroChips, heroSub } from "./teacher-view.js";
 
 export async function teacherPage(el, { params }) {
   const data = await view(
@@ -24,22 +24,20 @@ export async function teacherPage(el, { params }) {
       const services = all.filter((s) => s.kind === "crit");
       const name = t.displayName || tr("home.no_name");
       const st = t.stats ?? {};
-      const cats = (t.categories ?? []).map((c) => td(c.name));
-      const sm = [isProfessor(t) ? tr("teacher.chip_professor") : "", cats.join(" · ")].filter(Boolean).join(" · ");
-      const bio = (t.bio ?? "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
-      // 본문은 4개, 이 순서로: 선생님 소개 · 코멘트 · 선생님 악보 · 후기 (왼쪽 메뉴도 같음)
+      // 본문 6칸(웹 v15 ④): 선생님 소개 · 학력 · 경력 · 코멘트 · 선생님 악보 · 후기 (왼쪽 메뉴도 같음)
       const sections = [
         ["ab", tr("teacher.v6_about")],
+        ["ca", tr("tv.sec_career")],
         ["pp", tr("v15.sec_comment")],
         ["nt", tr("v15.sec_notes")],
         ["rv", tr("teacher.v6_reviews")],
       ];
       return html`<div class="w5F tpv6"><div class="fpr"><div class="cv"></div><div class="shade"></div><div class="fin">
         <div class="id"><span class="av">${pic(t)}</span><div>
-          <h1>${name}${t.verified ? html` <span class="vf" title="${tr("teacher.verified")}">✓</span>` : ""}</h1>
+          <h1>${name}${t.englishName ? html` <small class="en">${t.englishName}</small>` : ""}${t.verified ? html` <span class="vf" title="${tr("teacher.verified")}">✓</span>` : ""}</h1>
           ${t.headline ? html`<p class="tl">${t.headline}</p>` : ""}
-          ${sm ? html`<p class="sm">${sm}</p>` : ""}
-          ${headChips(t)}
+          <p class="sm" id="hsm">${heroSub(t, null)}</p>
+          ${heroChips(t)}
         </div></div>
         <div class="kp kp3">
           <div><i>★</i><span><small>${tr("teacher.v6_kp_reviews")}</small><b>${st.reviewCount ? `${Number(st.averageStars ?? 0).toFixed(1)} (${st.reviewCount})` : "—"}</b></span></div>
@@ -50,21 +48,15 @@ export async function teacherPage(el, { params }) {
       </div></div>
       <div class="fin fpb"><aside class="sn">${sections.map(([k, n], i) => html`<button type="button" class="${i === 0 ? "on" : ""}" data-fsc="${k}">${n}</button>`)}</aside><div class="mc">
         <div id="own"></div>
-        <section id="fs-ab"><h2>${tr("teacher.v6_about")}</h2>
-          ${bio.length ? html`<div class="abt x">${bio.map((p) => html`<p style="white-space:pre-line">${p}</p>`)}</div>` : html`<p class="sub">${tr("teacher.no_bio")}</p>`}
-          ${(t.specialties ?? []).length ? html`<h6>${tr("teacher.v6_specialty")}</h6><div class="spc">${t.specialties.map((s) => html`<span>${td(s)}</span>`)}</div>` : ""}
-          ${t.teachAges?.length ? html`<h6>${tr("teacher.teach_ages")}</h6>${agesView(t.teachAges)}` : ""}
-          ${t.curriculum ? curriculumView(t.curriculum) : ""}
-          ${hobbyCard(t)}
-          ${careerPanel(t)}<div id="creds"></div>
-        </section>
+        <section id="fs-ab"><h2>${tr("teacher.v6_about")}</h2><div id="about">${aboutHtml(t, [])}</div></section>
+        <section id="fs-ca"><h2>${tr("tv.sec_career")}</h2><div id="career">${careerHtml(t)}</div></section>
         <section id="fs-pp"><div class="ph2"><h2>${tr("v15.sec_comment")}</h2></div>
           <div id="guide"></div>
           ${services.map(
             (s) => html`<div class="pk"><div class="t"><h3>${s.title}</h3><span>◷ ${tr("teacher.v6_mode_comment")}</span></div>
               <ul>${s.description ? html`<li>${s.description}</li>` : ""}<li>${[td(s.category?.name), tr("teacher.upload_kind", { kind: MEDIA_TYPE[s.mediaType] ?? s.mediaType })].filter(Boolean).join(" · ")}</li>
               ${s.perMinuteKrw && typeof t.policies?.crit_included_minutes === "number" ? html`<li>${tr("teacher.per_minute", { min: t.policies.crit_included_minutes, price: won(s.perMinuteKrw) })}</li>` : ""}</ul>
-              <div class="f"><div><b>${won(s.priceKrw)}</b><small>${tr("teacher.v6_once")}</small></div><span>
+              <div class="f"><div><b>${s.perMinuteKrw ? tr("tv.price_from", { price: won(s.priceKrw) }) : won(s.priceKrw)}</b><small>${tr("teacher.v6_once")}</small></div><span>
                 <a class="fbt or" data-crit href="/request/${s.id}?t=${t.id}">${tr("v15.request_comment")}</a></span></div></div>`,
           )}
           ${!services.length ? html`<p class="nr">${tr("teacher.no_products")}</p>` : ""}
@@ -83,7 +75,12 @@ export async function teacherPage(el, { params }) {
     el.classList.add("own-profile");
     el.querySelector("#own").innerHTML = String(html`<p class="note" style="margin-bottom:24px">${tr("teacher.own_profile")}</p>`);
   }
-  view(el.querySelector("#creds"), () => api.expertCredentials(params.id), (c) => credentialsView(c));
+  // 공개 경력(학교 · 확인 여부 · 나이대 · 소개 영상)을 받아 소개 · 학력 · 경력 칸과 히어로 작은 줄을 채운다
+  api.expertCredentials(params.id).then((c) => {
+    el.querySelector("#about").innerHTML = String(aboutHtml(data.expert, c.media));
+    el.querySelector("#career").innerHTML = String(careerHtml(data.expert, c));
+    el.querySelector("#hsm").textContent = heroSub(data.expert, c.ageBand);
+  }).catch(() => {});
   view(el.querySelector("#reviews"), () => api.expertReviews(params.id), ({ reviews, summary }) => reviewsView(reviews, summary));
   // 선생님 악보: 이 선생님이 악보마켓에 올린 악보만 카드로(표지 · 곡명 · 작곡가 · 쪽수 · 가격) → 누르면 악보 상세
   view(el.querySelector("#notes"), () => api.notes({ expertId: params.id }), ({ notes }) =>
@@ -125,34 +122,9 @@ export async function teacherPage(el, { params }) {
   });
 }
 
-const AGES = [["kid", tr("teacher.age_kid")], ["ele", tr("teacher.age_ele")], ["teen", tr("teacher.age_teen")], ["adult", tr("teacher.age_adult")]];
-
 /** 시간(정책값) → "3일" / "36시간" */
 function hoursText(h) {
   return h >= 24 && h % 24 === 0 ? tr("unit.days", { n: h / 24 }) : tr("unit.hours", { n: h });
-}
-
-function agesView(ages) {
-  return html`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center">${AGES.map(
-    ([k, label]) => html`<div style="border:1px solid var(--line2);padding:10px 4px;${ages.includes(k) ? "" : "color:var(--mute)"}">${ages.includes(k) ? "✓ " : ""}${label}</div>`,
-  )}</div>${ages.includes("kid") ? "" : html`<p class="note" style="margin-top:8px">${tr("teacher.no_kids")}</p>`}`;
-}
-
-function curriculumView(c) {
-  return html`<div class="pn"><h3>${tr("teacher.curriculum")}</h3><p><b>${c.title}</b></p>${c.description ? html`<p class="sub" style="margin-top:6px;white-space:pre-line">${c.description}</p>` : ""}
-    ${c.steps?.length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:12px">${c.steps.map((x) => html`<dt>${x.period}</dt><dd style="text-align:left">${x.content}</dd>`)}</dl>` : ""}</div>`;
-}
-
-const HOBBY_ITEM = { years: tr("teacher.hobby_years"), songs: tr("teacher.hobby_songs"), time: tr("teacher.hobby_time"), reviewWords: tr("teacher.hobby_words") };
-function hobbyCard(t) {
-  if (!t.hobby) return "";
-  const c = t.hobbyCard ?? {};
-  const value = (k) => (k === "reviewWords" ? t.hobby.reviewWords.join(" · ") : c[k]);
-  const items = (c.show ?? []).filter((k) => value(k));
-  // 취미 코멘트 별도 가격은 없앴다(2026-12-16) — 코멘트는 상품마다 그 상품 가격 하나
-  return html`<div class="pn" style="border-color:var(--aul)"><h3>${tr("teacher.for_hobby")}</h3>
-    ${c.message ? html`<p class="quote">“${c.message}”</p>` : ""}
-    ${items.length ? html`<dl class="kv" style="grid-template-columns:auto 1fr;margin-top:10px">${items.map((k) => html`<dt>${HOBBY_ITEM[k]}</dt><dd style="text-align:left">${value(k)}</dd>`)}</dl>` : ""}</div>`;
 }
 
 /** 서비스 안내 3종(연주 코멘트 / 온라인 레슨 / 대면 레슨). 상품이 없는 탭은 숨긴다 */
@@ -170,7 +142,7 @@ function renderGuide(box, t, services) {
       name: tr("teacher.crit_name"),
       line: tr("teacher.crit_line"),
       steps: [tr("teacher.crit_step1"), tr("teacher.crit_step2"), tr("teacher.crit_step3")],
-      gets: [tr("teacher.crit_get1"), tr("teacher.crit_get2"), tr("teacher.crit_get3")],
+      gets: [tr("tv.get_note"), tr("tv.get_answers"), tr("tv.get_fix"), tr("tv.get_scores")],
       rules: [
         typeof p.order_feedback_deadline_hours === "number" ? [tr("step.arrived"), tr("teacher.rule_arrive", { period: hoursText(p.order_feedback_deadline_hours) })] : null,
         typeof p.crit_included_minutes === "number" && crit.some((s) => s.perMinuteKrw) ? [tr("teacher.rule_length_k"), tr("teacher.rule_length", { min: p.crit_included_minutes })] : null,
@@ -218,37 +190,6 @@ function renderGuide(box, t, services) {
       return;
     }
   });
-}
-
-const TEACH_ROLE = { full: tr("role.full"), assoc: tr("role.assoc"), adjunct: tr("role.adjunct"), lecturer: tr("role.lecturer"), arts_school: tr("role.arts_school") };
-const DEGREE = { hs: tr("degree.hs"), un: tr("degree.un"), ms: tr("degree.ms"), dr: tr("degree.dr") };
-
-/** 프로필 v13 머리 칩: 현직 교수 · 현역 연주자 · 심사위원 경력 */
-function headChips(t) {
-  const c = t.career ?? {};
-  const chips = [];
-  if (t.professorType === "professor" || (c.teaching ?? []).some((x) => x.role === "full" || x.role === "assoc")) chips.push(tr("teacher.chip_professor"));
-  if ((c.performing ?? []).length) chips.push(tr("filter.career_performer"));
-  if ((c.judging ?? []).length) chips.push(tr("teacher.chip_judge"));
-  for (const sp of t.specialties ?? []) chips.push(`#${td(sp)}`);
-  return chips.length ? html`<p class="chips" style="margin-top:10px">${chips.map((x) => html`<span class="chip">${x}</span>`)}</p>` : "";
-}
-
-/** 학력(고등학교 → 대학 → 대학원) · 출강 · 수상 · 심사 · 연주 활동 · 매니지먼트 */
-function careerPanel(t) {
-  const c = t.career;
-  if (!c) return "";
-  const order = { hs: 0, un: 1, ms: 2, dr: 3 };
-  const edu = [...(c.education ?? [])].sort((a, b) => order[a.level] - order[b.level]);
-  const rows = [];
-  if (edu.length) rows.push(html`<dt>${tr("teacher.education")}</dt><dd>${edu.map((e) => html`<div>${e.school}${e.major ? ` · ${e.major}` : ""} <small class="note">${DEGREE[e.level]}${e.status === "enrolled" ? ` ${tr("teacher.enrolled")}` : e.status === "completed" ? ` ${tr("teacher.completed_course")}` : ""}</small></div>`)}</dd>`);
-  if ((c.teaching ?? []).length) rows.push(html`<dt>${tr("home.row_teaching")}</dt><dd>${c.teaching.map((x) => html`<div>${x.school} <small class="note">${TEACH_ROLE[x.role] ?? ""}</small></div>`)}</dd>`);
-  if ((c.awards ?? []).length) rows.push(html`<dt>${tr("home.row_awards")}</dt><dd>${c.awards.map((x) => html`<div>${x.title}${x.intl ? html` <span class="st k">${tr("teacher.intl")}</span>` : ""}</div>`)}</dd>`);
-  if ((c.judging ?? []).length) rows.push(html`<dt>${tr("teacher.judging")}</dt><dd>${c.judging.map((x) => html`<div>${x}</div>`)}</dd>`);
-  if ((c.performing ?? []).length) rows.push(html`<dt>${tr("teacher.performing")}</dt><dd>${c.performing.map((x) => html`<div>${x}</div>`)}</dd>`);
-  if (c.management) rows.push(html`<dt>${tr("teacher.management")}</dt><dd>${c.management}</dd>`);
-  if (!rows.length) return "";
-  return html`<div class="pn"><h3>${tr("teacher.profile")} ${c.degree ? html`<small>${tr("teacher.final_degree", { degree: DEGREE[c.degree] })}</small>` : ""}</h3><dl class="kv">${rows}</dl></div>`;
 }
 
 /** 후기: 평균 · 별점 분포(받아 온 후기가 전부일 때만) · 후기 줄 */
