@@ -4,11 +4,28 @@ import { startPayment } from "../pay-flow.js";
 import { uploadOne } from "../upload.js";
 import { cancelReasonDialog, entryDialog, kstText, pickTimeDialog, renderMaterials } from "../lesson-ui.js";
 import { go } from "../router.js";
-import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, awaitingAccept, isCritDraft, statusChip, teacherName } from "../labels.js";
+import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STEPS_EXPERT, awaitingAccept, isCritDraft, statusChip, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
 import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, repeatPanel, followUp, lessonPanel } from "./order-panels.js";
 
+
+/** 리뷰 창(별점 · 태그 · 글). 리뷰 쓰고 확인하기에서 쓴다 */
+async function reviewDialog() {
+  const v = await confirmDialog({
+    title: tr("orders.168"),
+    body: tr("orders.169"),
+    fields: [
+      { key: "stars", label: tr("orders.170"), type: "select", value: "5", options: [["5", "★★★★★ 5"], ["4", "★★★★ 4"], ["3", "★★★ 3"], ["2", "★★ 2"], ["1", "★ 1"]] },
+      { key: "tags", label: tr("orders.171"), placeholder: tr("orders.172") },
+      { key: "body", label: tr("orders.173"), type: "textarea" },
+    ],
+    ok: tr("ov.review_confirm"),
+  });
+  if (!v) return null;
+  const tags = (v.tags ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+  return { stars: Number(v.stars), tags, ...(v.body?.trim() ? { body: v.body.trim() } : {}) };
+}
 
 export async function orderPage(el, { params }) {
   const reload = () => orderPage(el, { params });
@@ -28,7 +45,7 @@ export async function orderPage(el, { params }) {
     ({ order: o, subs, repeat }) => {
       const role = o.myRole;
       window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role, lesson: o.service?.kind === "lesson" } }));
-      const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : ORDER_STEPS;
+      const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : role === "expert" ? ORDER_STEPS_EXPERT : ORDER_STEPS;
       let idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
       // 먼저 결제한 레슨: 결제(1) → 선생님 확정(2) → 레슨 완료(3)
       if (o.service?.kind === "lesson" && o.status === "scheduled") idx = awaitingAccept(o) ? 1 : 2;
@@ -38,7 +55,7 @@ export async function orderPage(el, { params }) {
       const back = lesson
         ? html`<a class="back" href="/lessons${role === "expert" ? "?as=expert" : ""}">${role === "expert" ? tr("orders.029") : tr("orders.030")}</a>`
         : draft ? html`<a class="back" href="/teachers/${o.expertId}">${tr("request.teacher_profile")}</a>`
-        : role === "expert" ? html`<a class="back" href="/pro/requests">${tr("orders.031")}</a>` : html`<a class="back" href="/orders">${tr("orders.032")}</a>`;
+        : role === "expert" ? html`<a class="back" href="/pro">${tr("orders.031")}</a>` : html`<a class="back" href="/orders">${tr("orders.032")}</a>`;
       return html`<div class="wrap"><div class="pgh">${back}<div>${draft ? raw(`<span class="st m">${tr("status.crit_draft")}</span>`) : raw(statusChip(o.status, role, o.service?.kind, awaitingAccept(o)))}</div>
         <h1>${o.service?.title ?? tr("orders.015")}</h1>
         <p>${role === "expert" ? tr("orders.008") : `${teacherName(o.service?.expertDisplayName)}`} ${tr("orders.068", { name: td(o.service?.category?.name) ?? "", created: dateText(o.createdAt) })}</p></div>
@@ -114,9 +131,9 @@ export async function orderPage(el, { params }) {
         reload();
       },
       complete: async () => {
-        if (!(await confirmDialog({ title: tr("orders.087"), body: tr("orders.088"), ok: tr("orders.089") }))) return;
+        if (!(await confirmDialog({ title: tr("ov.confirm_title"), body: tr("ov.confirm_body"), ok: tr("ov.confirm_ok") }))) return;
         await api.completeOrder(o.id);
-        toast(tr("orders.090"));
+        toast(tr("ov.confirmed"));
         reload();
       },
       fix: async () => {
@@ -276,6 +293,14 @@ export async function orderPage(el, { params }) {
         } });
         if (!v) return;
         toast(tr("orders.167"));
+        reload();
+      },
+      reviewconfirm: async () => {
+        const v = await reviewDialog();
+        if (!v) return;
+        await api.review(o.id, v);
+        await api.completeOrder(o.id);
+        toast(tr("ov.confirmed"));
         reload();
       },
       review: async () => {
