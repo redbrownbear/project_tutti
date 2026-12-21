@@ -160,6 +160,8 @@ abstract final class Api {
   /// 대면 지역 목록(v12)
   static Future<Json> settlements() => _c.get('/settlements');
   static Future<Json> payoutAccount() => _c.get('/payout-account');
+  static Future<Json> selfSettlement() => _c.get('/settlements/self');
+  static Future<Json> saveTaxProfile(Json body) => _c.put('/settlements/tax-profile', body);
   static Future<Json> savePayoutAccount(Json body) => _c.put('/payout-account', body);
 
   // ── 코멘트 노트

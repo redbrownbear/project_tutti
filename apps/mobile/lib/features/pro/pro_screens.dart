@@ -354,20 +354,24 @@ class ProSettleScreen extends StatefulWidget {
 class _ProSettleScreenState extends State<ProSettleScreen> {
   Key _key = UniqueKey();
 
-  Future<(Json, Json?)> _load() async {
-    final r = await Future.wait([Api.settlements(), Api.payoutAccount().then<Json?>((v) => v).catchError((_) => null)]);
-    return (r[0]!, r[1]);
+  Future<(Json, Json?, Json?)> _load() async {
+    final r = await Future.wait([
+      Api.settlements(),
+      Api.payoutAccount().then<Json?>((v) => v).catchError((_) => null),
+      Api.selfSettlement().then<Json?>((v) => v).catchError((_) => null),
+    ]);
+    return (r[0]!, r[1], r[2]);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(tr('pro.006')), centerTitle: false),
-      body: AsyncView<(Json, Json?)>(
+      body: AsyncView<(Json, Json?, Json?)>(
         key: _key,
         load: _load,
         builder: (context, data, reload) {
-          final (st, pa) = data;
+          final (st, pa, self) = data;
           final totals = (st['totals'] as Map?)?.cast<String, dynamic>() ?? const {};
           final list = [for (final s in (st['settlements'] as List? ?? const [])) (s as Map).cast<String, dynamic>()];
           return RefreshIndicator(
@@ -381,6 +385,7 @@ class _ProSettleScreenState extends State<ProSettleScreen> {
                 _sum(tr('my.reward_paid'), totals['paidKrw'] as num?),
               ]),
               if (pa != null) _account(pa),
+              if (self != null && self['enabled'] == true) ..._self(self),
               SectionHeader(tr('app.pro.032')),
               if (list.isEmpty) EmptyState(compact: true, title: tr('pro.103'), body: tr('pro.104')),
               for (final s in list)
@@ -436,9 +441,103 @@ class _ProSettleScreenState extends State<ProSettleScreen> {
         Note(available ? tr('pro.141') : tr('pro.142'), top: 0),
       if (available) ...[
         const SizedBox(height: 10),
-        BusyButton(a == null ? tr('pro.144') : tr('pro.143'), kind: BtnKind.secondary, onPressed: pa['provider'] == 'payple' ? _editPaypleAccount : _editAccount),
+        BusyButton(a == null ? tr('pro.144') : tr('pro.143'), kind: BtnKind.secondary, onPressed: pa['provider'] == 'payple'
+                ? _editPaypleAccount
+                : pa['provider'] == 'bank'
+                    ? _editBankAccount
+                    : _editAccount),
       ],
     ]);
+  }
+
+  /// 자체 정산: 세무 정보(소득 구분 · 실명 · 원천징수 동의)와 지급 내역(원천세 · 차감 포함)
+  List<Widget> _self(Json self) {
+    final tp = (self['taxProfile'] as Map?)?.cast<String, dynamic>();
+    final payouts = [for (final p in (self['payouts'] as List? ?? const [])) (p as Map).cast<String, dynamic>()];
+    num open = 0;
+    for (final a in (self['adjustments'] as List? ?? const [])) {
+      final m = (a as Map).cast<String, dynamic>();
+      if (m['status'] == 'open') open += (m['amountKrw'] as num?) ?? 0;
+    }
+    return [
+      SectionHeader(tr('pro.self_tax_title')),
+      if (tp != null)
+        KeyValues([
+          (tr('pro.self_income_type'), tr(tp['incomeType'] == 'business' ? 'pro.self_income_business' : 'pro.self_income_other')),
+          (tr('pro.self_legal_name'), '${tp['legalName'] ?? ''}'),
+        ])
+      else
+        Note(tr('pro.self_tax_none'), top: 0),
+      const SizedBox(height: 10),
+      BusyButton(tp == null ? tr('pro.self_tax_register') : tr('pro.self_tax_edit'), kind: BtnKind.secondary, onPressed: () => _editTax(tp)),
+      SectionHeader(tr('pro.self_payouts')),
+      if (open < 0) Note(tr('pro.self_open_adjust', {'amount': won(-open)}), top: 0),
+      if (payouts.isEmpty) Note(tr('pro.self_no_payouts'), top: 0),
+      for (final p in payouts)
+        LineCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Badge2(selfPayoutStatus[p['status']]?.$1 ?? '${p['status']}', tone: selfPayoutStatus[p['status']]?.$2 ?? Tone.mute),
+              const Spacer(),
+              Text(won(p['amountKrw'] as num?), style: const TextStyle(fontWeight: FontWeight.w700)),
+            ]),
+            const SizedBox(height: 6),
+            Text(
+                '${dateText(p['completedAt'] ?? p['createdAt'])} · ${tr('pro.self_gross')} ${won(p['grossKrw'] as num?)}'
+                '${(p['adjustmentKrw'] as num? ?? 0) != 0 ? ' · ${tr('pro.self_deduction')} ${won(p['adjustmentKrw'] as num?)}' : ''}'
+                ' · ${tr('pro.self_withholding')} ${won(((p['withholdingIncomeKrw'] as num?) ?? 0) + ((p['withholdingLocalKrw'] as num?) ?? 0))}',
+                style: const TextStyle(fontSize: 12, color: Palette.mute)),
+          ]),
+        ),
+    ];
+  }
+
+  Future<void> _editTax(Json? tp) async {
+    final v = await showFormSheet(context,
+        title: tr('pro.self_tax_title'),
+        body: tr('pro.self_tax_body'),
+        fields: [
+          FieldSpec('incomeType', tr('pro.self_income_type'),
+              type: FieldType.select,
+              options: [('business', tr('pro.self_income_business')), ('other', tr('pro.self_income_other'))],
+              value: '${tp?['incomeType'] ?? 'business'}'),
+          FieldSpec('legalName', tr('pro.self_legal_name'), required: true, value: tp?['legalName'] as String?),
+          FieldSpec('consent', tr('pro.self_consent'), type: FieldType.select, options: [('', '-'), ('yes', tr('pro.self_consent'))], value: ''),
+        ],
+        ok: tr('pro.156'));
+    if (v == null || !mounted) return;
+    if (v['consent'] != 'yes') {
+      toast(context, tr('pro.self_consent_required'));
+      return;
+    }
+    final body = <String, dynamic>{'incomeType': v['incomeType'], 'legalName': (v['legalName'] ?? '').trim(), 'consent': true};
+    if (await runAction(context, () => Api.saveTaxProfile(body)) && mounted) {
+      toast(context, tr('pro.158'));
+      setState(() => _key = UniqueKey());
+    }
+  }
+
+  /// 자체 정산: 은행 · 계좌번호 · 예금주(관리자가 지급 승인 때 세무 정보의 실명과 함께 확인)
+  Future<void> _editBankAccount() async {
+    final v = await showFormSheet(context,
+        title: tr('pro.145'),
+        body: tr('pro.self_bank_body'),
+        fields: [
+          FieldSpec('bankCode', tr('pro.148'), type: FieldType.select, options: banks, value: '004'),
+          FieldSpec('accountNumber', tr('pro.149'), type: FieldType.number, required: true),
+          FieldSpec('holderName', tr('pro.150'), required: true),
+        ],
+        ok: tr('pro.156'));
+    if (v == null || !mounted) return;
+    final body = <String, dynamic>{
+      'bankCode': v['bankCode'],
+      'accountNumber': (v['accountNumber'] ?? '').replaceAll(RegExp(r'\D'), ''),
+      'holderName': (v['holderName'] ?? '').trim(),
+    };
+    if (await runAction(context, () => Api.savePayoutAccount(body)) && mounted) {
+      toast(context, tr('pro.158'));
+      setState(() => _key = UniqueKey());
+    }
   }
 
   /// 페이플: 은행 · 계좌번호 · 예금주 · 생년월일(법인은 사업자번호)로 실명조회
