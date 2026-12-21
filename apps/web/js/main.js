@@ -4,7 +4,7 @@ import { finishPayment } from "./pay-flow.js";
 import { captureRef } from "./referral.js";
 import { createRouter, currentPath } from "./router.js";
 import { routes } from "./routes.js";
-import { isTeacher, landingAfterLogin, logout, onSession, refreshMe, session, whenReady, whenUserLoaded } from "./session.js";
+import { isTeacher, landingAfterLogin, logout, onSession, refreshMe, session, teacherLocked, whenReady, whenUserLoaded } from "./session.js";
 import { html, raw, toast } from "./shared/ui.js";
 import { applyStatic, lang, LANGS, setLang, t } from "./shared/i18n.js";
 
@@ -28,11 +28,12 @@ const STUDENT_MENU = [
   ["/market", t("nav.market"), ["/market", "/notes"]],
   ["/orders", t("v15.nav_my_comments"), ["/orders", "/submissions"]],
 ];
-// 정산은 메뉴에서 빠지고 선생님 홈의 "정산" 카드로 들어간다(앱 v14)
+// 웹 v15 ⑧: 주문 관리 · 상품 관리 · 정산 · 마이페이지. 심사 중 · 시작 준비 중에는 흐리게 잠근다(누르면 안내만)
 const TEACHER_MENU = [
-  ["/pro", t("nav.pro_orders"), ["=/pro", "/pro/requests", "/orders", "/submissions", "/pro/settle"]],
+  ["/pro", t("nav.pro_orders"), ["=/pro", "/pro/requests", "/orders", "/submissions"]],
   ["/pro/services", t("nav.pro_services"), ["/pro/services", "/pro/notes"]],
-  ["/pro/profile", t("nav.pro_profile"), ["/pro/profile"]],
+  ["/pro/settle", t("hd.settle"), ["/pro/settle"]],
+  ["/pro/profile", t("hd.mypage"), ["/pro/profile"]],
 ];
 
 let current = "/";
@@ -60,26 +61,51 @@ setTimeout(() => {
   headerTimedOut = true;
   drawHeader();
 }, 3000);
+// 로그인 방식(카카오 · 네이버는 uid 앞에 회사 이름이 붙는다)
+function loginMethod() {
+  const uid = session.user?.uid ?? "";
+  return uid.startsWith("kakao:") ? t("hd.login_kakao") : uid.startsWith("naver:") ? t("hd.login_naver") : session.user?.email ?? "";
+}
 function drawHeader() {
-  const teacherMode = current.startsWith("/pro") || (teacherCtx && isTeacher() && (SHARED.test(current) || current === "/lessons"));
+  const locked = !!session.user && teacherLocked();
+  // 심사 중 · 시작 준비 화면(/join)은 선생님 머리줄(메뉴 잠김)을 보여 준다
+  const teacherMode = current.startsWith("/pro") || (locked && current === "/join") || (teacherCtx && isTeacher() && (SHARED.test(current) || current === "/lessons"));
   const menu = teacherMode ? TEACHER_MENU : session.user ? STUDENT_MENU : GUEST_MENU;
   const cur = lessonPath && lessonPath === current ? "/lessons" : current;
   const on = (prefixes) => prefixes.some((p) => (p === "/" ? cur === "/" : p.startsWith("=") ? cur === p.slice(1) : cur === p || cur.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
   const right = [langPicker()];
-  if (teacherMode) right.push(html`<a class="ftx" href="/">${t("header.to_student")}</a>`);
-  else if (isTeacher()) right.push(html`<a class="ftx" href="/pro">${t("header.teacher_mode")}</a>`);
-  else if (session.expert) right.push(html`<a class="ftx" href="/join">${t("header.review_status")}</a>`);
+  if (teacherMode) right.push(html`<a class="ftx" href="/">${t("hd.to_student")}</a>`);
+  else if (session.user) right.push(html`<a class="ftx" href="${isTeacher() && !locked ? "/pro" : "/join"}">${t("hd.to_teacher")}</a>`);
   else right.push(html`<a class="ftx" href="/join">${t("header.become_teacher")}</a>`);
   const meHref = teacherMode ? "/pro/profile" : "/my";
+  // 프로필을 누르면 펼침: 이름 · 학생/선생님 · 로그인 방식 + 마이페이지 · 로그아웃(잠긴 동안은 로그아웃만)
   right.push(session.user
-    ? html`<a class="fme${on([meHref, "/help", "/join"]) ? " on" : ""}" href="${meHref}" title="${name ? t("header.user_name", { name }) : t("header.my_info")}" aria-label="${t("header.my_info")}"><i>${(name || "나")[0]}</i></a>`
+    ? html`<details class="pmenu"><summary class="fme${on([meHref, "/help"]) ? " on" : ""}" title="${name ? t("header.user_name", { name }) : t("header.my_info")}" aria-label="${t("header.my_info")}"><i>${(name || "나")[0]}</i></summary>
+        <div class="lang-menu pm" role="menu"><div class="pmh"><b>${name}</b><small>${teacherMode ? t("common.teacher") : t("hd.student")} · ${loginMethod()}</small></div>
+          ${teacherMode && locked ? "" : html`<a role="menuitem" href="${meHref}">${t("hd.mypage")}</a>`}<button type="button" role="menuitem" data-logout>${t("hd.logout")}</button></div></details>`
     : html`<a class="fbt ln" href="/login">${t("header.login")}</a>`);
+  const lockedMenu = teacherMode && locked;
   document.getElementById("hd").innerHTML = String(html`<nav class="fnav" aria-label="${t("header.main_menu")}"><div class="fin">
-    <a class="flogo" href="${teacherMode ? "/pro" : "/"}"><img src="/img/logo.png" alt="LessonLink" width="155" height="26">${teacherMode ? html`<small>${t("common.teacher")}</small>` : ""}</a>
-    <div class="mn">${menu.map((m) => html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`)}</div>
+    <a class="flogo" href="${teacherMode ? (lockedMenu ? "/join" : "/pro") : "/"}"><img src="/img/logo.png" alt="LessonLink" width="155" height="26">${teacherMode ? html`<small>${t("common.teacher")}</small>` : ""}</a>
+    <div class="mn">${menu.map((m) => (lockedMenu ? html`<a href="${m[0]}" class="lock" data-locked aria-disabled="true">${m[1]}</a>` : html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`))}</div>
     <div class="rt${session.ready || headerTimedOut ? "" : " wait"}">${right}</div></div></nav>`);
 }
+// 잠긴 선생님 메뉴 · 프로필 펼침 메뉴
+document.addEventListener("click", (e) => {
+  const lock = e.target.closest?.("[data-locked]");
+  if (lock) {
+    e.preventDefault();
+    e.stopPropagation();
+    toast(session.expert?.status === "pending" ? t("hd.locked_review") : t("hd.locked_setup"));
+    return;
+  }
+  if (e.target.closest?.("[data-logout]")) {
+    logout("/").catch(() => {});
+    return;
+  }
+  for (const d of document.querySelectorAll("details.pmenu[open]")) if (!d.contains(e.target) || e.target.closest("a")) d.open = false;
+}, true);
 
 const router = createRouter(routes, document.getElementById("app"), {
   notFound: (el) => {
@@ -103,10 +129,14 @@ const router = createRouter(routes, document.getElementById("app"), {
     // 심사 중에 승인됐으면 이 탭의 정보는 아직 "심사 중"이다. 막기 전에 한 번 새로 받는다
     if (route.teacher && !isTeacher() && session.expert) await refreshMe();
     if (route.teacher && !isTeacher()) return "/join";
+    // 승인됐어도 시작 준비(악보 코멘트 상품 · 정산 계좌)를 마치기 전에는 선생님 화면 대신 시작 준비 화면
+    if (route.teacher && teacherLocked()) return "/join";
     return null;
   },
   after: (_route, ctx) => {
     current = ctx.path;
+    // 가입 전체 화면(머리줄 · 바닥글 숨김)은 /join에서만
+    if (current !== "/join") document.body.classList.remove("onb");
     if (current.startsWith("/pro") || ((current === "/lessons" || current === "/chat") && new URLSearchParams(location.search).get("as") === "expert")) teacherCtx = true;
     else if (!SHARED.test(current)) teacherCtx = false;
     drawHeader();

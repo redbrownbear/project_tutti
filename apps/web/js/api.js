@@ -95,6 +95,11 @@ export const api = {
   createExpertProfile: (body) => client.post("/experts/profile", body),
   updateExpertProfile: (body) => client.patch("/experts/profile", body),
   submitExpertProfile: () => client.post("/experts/profile/submit", {}),
+  // 웹 v15 선생님 가입: 연락처 · 사진 · 임시저장
+  expertOnboarding: () => client.get("/experts/profile/onboarding"),
+  setExpertContact: (body) => client.put("/experts/profile/contact", body),
+  setExpertPhoto: (fileId) => client.put("/experts/profile/photo", { fileId }),
+  saveOnboardingDraft: (step, data) => client.put("/experts/profile/onboarding/draft", { step, data }),
   myServices: () => client.get("/experts/profile/services"),
   createService: (body) => client.post("/expert-services", body),
   updateService: (id, body) => client.patch(`/expert-services/${id}`, body),

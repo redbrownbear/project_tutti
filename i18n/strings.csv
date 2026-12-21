@@ -3131,3 +3131,125 @@ pro.self_st_transferring,이체 중,Transferring,振込中,자체 정산
 pro.self_bank_body,회사 계좌에서 이 계좌로 직접 보내 드려요. 예금주는 세무 정보의 실명과 같아야 해요.,We transfer directly to this account. The account holder must match the legal name in your tax information.,当社口座からこの口座へ直接お振り込みします。口座名義は税務情報の氏名と同じである必要があります。,자체 정산
 pro.self_registered,등록됨,Registered,登録済み,자체 정산
 pro.self_no_payouts,아직 지급 내역이 없어요,No payouts yet,まだ支払履歴はありません,자체 정산
+hd.locked_review,심사가 승인되면 열려요,Opens once your application is approved,審査が承認されると開きます,웹 v15 12-20
+hd.locked_setup,악보 코멘트 상품과 정산 계좌를 등록하면 열려요,Opens after you add a score comment product and a payout account,楽譜コメント商品と精算口座を登録すると開きます,웹 v15 12-20
+hd.login_kakao,카카오 로그인,Kakao login,カカオログイン,웹 v15 12-20
+hd.login_naver,네이버 로그인,Naver login,NAVERログイン,웹 v15 12-20
+hd.logout,로그아웃,Log out,ログアウト,웹 v15 12-20
+hd.mypage,마이페이지,My page,マイページ,웹 v15 12-20
+hd.settle,정산,Settlement,精算,웹 v15 12-20
+hd.student,학생,Student,生徒,웹 v15 12-20
+hd.to_student,학생으로 전환,Switch to student,生徒に切り替え,웹 v15 12-20
+hd.to_teacher,선생님으로 전환,Switch to teacher,先生に切り替え,웹 v15 12-20
+ob.a_need,정산 계좌를 먼저 등록해 주세요,Please register a payout account first,先に精算口座を登録してください,웹 v15 12-20
+ob.a_tax,사업자등록이 없는 개인은 정산할 때 3.3%를 원천징수하고 회사가 신고해요. 사업자라면 사업자로 등록해 주세요(세율 · 방식은 확정 전이에요).,"For individuals without business registration, 3.3% is withheld at settlement and we file it. If you are a business, register as one (rate and method not final yet).",事業者登録のない個人は精算時に3.3%を源泉徴収し、会社が申告します。事業者の方は事業者として登録してください（税率・方式は確定前です）。,웹 v15 12-20
+ob.a_who,정산 받는 분,Who gets paid,精算を受ける方,웹 v15 12-20
+ob.add_more,더 올리기,Upload more,さらにアップ,웹 v15 12-20
+ob.bio_hint,30자 이상 · 상세 화면 소개 칸에 보여요,30+ characters · shown in the About section,30文字以上・詳細画面の紹介欄に表示,웹 v15 12-20
+ob.career_sub,재직 · 출강 / 입상 / 심사 / 연주 활동 / 소속 중 하나 이상 적어 주세요,"Add at least one: position, award, judging, performance or agency",在職・出講 / 入賞 / 審査 / 演奏活動 / 所属のうち1つ以上,웹 v15 12-20
+ob.chars,{n}자,{n} chars,{n}文字,웹 v15 12-20
+ob.contact,연락처,Contact,連絡先,웹 v15 12-20
+ob.contact_hidden,학생에게는 보이지 않아요,Not shown to students,生徒には表示されません,웹 v15 12-20
+ob.contact_why,심사 결과 · 주문 · 정산 소식을 이 연락처로 보내요. 휴대폰 문자 인증은 아직 하지 않아요.,"We send review results, order and settlement news here. No SMS verification yet.",審査結果・注文・精算のお知らせをこの連絡先に送ります。SMS認証はまだ行いません。,웹 v15 12-20
+ob.doc_award,수상 증명,Award proof,受賞証明,웹 v15 12-20
+ob.doc_award_hint,입상을 적었다면 상장 · 확인서,Certificate if you listed awards,入賞を記入した場合は賞状・確認書,웹 v15 12-20
+ob.doc_career,경력 증명,Career proof,経歴証明,웹 v15 12-20
+ob.doc_career_hint,재직 · 출강 확인서 · 심사 위촉장 · 단원 확인서 등,"Employment / lecturing letter, judging appointment, ensemble membership, etc.",在職・出講確認書・審査委嘱状・団員確認書など,웹 v15 12-20
+ob.doc_edu,학력 증명,Education proof,学歴証明,웹 v15 12-20
+ob.doc_edu_hint,졸업 · 재학 증명서(최종 학위),Diploma or enrollment certificate (highest degree),卒業・在学証明書（最終学位）,웹 v15 12-20
+ob.docs_private,적은 내용의 서류만 올려 주세요. 심사할 때 레슨링크 내부 심사팀만 봐요.,Upload documents only for what you entered. Only the LessonLink review team sees them.,記入した内容の書類だけアップしてください。審査時にレッスンリンク内部の審査チームだけが見ます。,웹 v15 12-20
+ob.done,완료,Done,完了,웹 v15 12-20
+ob.done_body,운영팀이 서류를 보고 1~3일 안에 결과를 알려 드려요.,Our team reviews your documents and replies within 1–3 days.,運営チームが書類を確認し、1〜3日以内に結果をお知らせします。,웹 v15 12-20
+ob.done_every_login,심사가 끝나기 전에는 로그인할 때마다 이 화면이 보여요,"Until the review ends, you'll see this screen every time you log in",審査が終わるまではログインのたびにこの画面が表示されます,웹 v15 12-20
+ob.done_next,승인되면 이렇게 시작해요,"Once approved, you'll",承認されたらこう始めます,웹 v15 12-20
+ob.done_title,제출했어요,Submitted,提出しました,웹 v15 12-20
+ob.draft_loaded,임시저장한 내용을 불러왔어요,Loaded your saved draft,一時保存した内容を読み込みました,웹 v15 12-20
+ob.draft_saved,임시저장했어요 · 다음에 들어오면 이어서 쓸 수 있어요,Draft saved · continue next time,一時保存しました・次回続きから書けます,웹 v15 12-20
+ob.edu_sub,최종 학위는 꼭 골라 주세요. 출신 학교는 선택이에요.,Pick your highest degree. Schools are optional.,最終学位は必ず選んでください。出身校は任意です。,웹 v15 12-20
+ob.email,이메일,Email,メール,웹 v15 12-20
+ob.headline_ex,"입시 · 콩쿠르 준비, 소리부터 해석까지 잡아 드려요","Exam and competition prep, from tone to interpretation",受験・コンクール準備、音から解釈まで整えます,웹 v15 12-20
+ob.headline_hint,"카드 · 상세 화면 맨 위에 보여요 · 직함은 라벨로 따로 보여서, 어떤 레슨인지 적어 주세요","Shown at the top of cards and your page · titles appear as labels, so describe your lessons",カード・詳細画面の一番上に表示・肩書きはラベルで別に出るので、どんなレッスンか書いてください,웹 v15 12-20
+ob.m_1,"PDF 또는 이미지 여러 장, 1쪽은 맛보기로 보여요",PDF or several images; page 1 is the preview,PDFまたは画像複数枚、1ページ目は試し見,웹 v15 12-20
+ob.m_2,"곡명 · 작곡가 · 가격(5,000~50,000원)","Title, composer, price (5,000–50,000 KRW)","曲名・作曲家・価格（5,000〜50,000ウォン）",웹 v15 12-20
+ob.m_3,저작권에 문제없는 악보만 올려요,Only scores with no copyright issues,著作権に問題のない楽譜だけ,웹 v15 12-20
+ob.m_body,코멘트 노트나 직접 만든 악보를 악보마켓에서 팔 수 있어요. 지금 안 해도 돼요.,Sell comment notes or your own scores in the sheet music shop. You can do this later.,コメントノートや自作の楽譜を楽譜マーケットで販売できます。今でなくても大丈夫です。,웹 v15 12-20
+ob.m_go,올리고 시작하기,Upload and start,アップして始める,웹 v15 12-20
+ob.m_skip,건너뛰고 시작하기,Skip and start,スキップして始める,웹 v15 12-20
+ob.need_bio,자기소개를 30자 이상 적어 주세요,Write at least 30 characters about yourself,自己紹介を30文字以上書いてください,웹 v15 12-20
+ob.need_birth,출생연도 4자리를 확인해 주세요,Check your 4-digit birth year,生年4桁を確認してください,웹 v15 12-20
+ob.need_career,경력을 하나 이상 적어 주세요,Add at least one career item,経歴を1つ以上書いてください,웹 v15 12-20
+ob.need_career_body,"재직 · 출강, 입상, 심사, 연주 활동, 소속 중 하나는 있어야 심사할 수 있어요.","We need at least one: position, award, judging, performance or agency.",在職・出講、入賞、審査、演奏活動、所属のいずれかが必要です。,웹 v15 12-20
+ob.need_degree,최종 학위를 골라 주세요,Pick your highest degree,最終学位を選んでください,웹 v15 12-20
+ob.need_docs,증명 서류를 올려 주세요: {kinds},Please upload: {kinds},証明書類をアップしてください：{kinds},웹 v15 12-20
+ob.need_email,이메일 형식을 확인해 주세요,Check your email address,メール形式を確認してください,웹 v15 12-20
+ob.need_gender,성별을 골라 주세요,Choose your gender,性別を選んでください,웹 v15 12-20
+ob.need_headline,한 줄 소개를 적어 주세요,Write a one-line intro,ひとこと紹介を書いてください,웹 v15 12-20
+ob.need_level,잘 가르치는 단계를 하나 이상 골라 주세요,Choose at least one level you teach well,得意な段階を1つ以上選んでください,웹 v15 12-20
+ob.need_line,대표 경력 한 줄을 적어 주세요,Write your key career line,代表経歴を1行書いてください,웹 v15 12-20
+ob.need_phone,휴대폰 번호(10~11자리)를 확인해 주세요,Check your mobile number (10–11 digits),携帯番号（10〜11桁）を確認してください,웹 v15 12-20
+ob.need_photo,프로필 사진을 올려 주세요,Upload a profile photo,プロフィール写真をアップしてください,웹 v15 12-20
+ob.need_spec,전문 분야를 1~5개 골라 주세요,Choose 1–5 specialties,専門分野を1〜5個選んでください,웹 v15 12-20
+ob.need_style,가르치는 방식을 적어 주세요,Describe how you teach,教え方を書いてください,웹 v15 12-20
+ob.new_rating,신규,New,新規,웹 v15 12-20
+ob.ok_three,이제 3단계만 하면 학생을 받을 수 있어요 · 약 3분,Three more steps and you can take students · about 3 min,あと3ステップで生徒を受けられます・約3分,웹 v15 12-20
+ob.ok_title,심사가 승인됐어요,You're approved,審査が承認されました,웹 v15 12-20
+ob.ok_welcome,"{name} 선생님, 레슨링크 선생님이 되신 걸 환영해요.","Welcome to LessonLink, {name}.",{name}先生、レッスンリンクの先生になられたことを歓迎します。,웹 v15 12-20
+ob.p_base,영상 {min}분까지 가격,Price up to {min} min of video,動画{min}分までの価格,웹 v15 12-20
+ob.p_base_plain,기본 가격,Base price,基本価格,웹 v15 12-20
+ob.p_how,이렇게 진행돼요,How it works,進め方,웹 v15 12-20
+ob.p_how1,학생이 연주 영상과 악보를 올리고 결제해요,The student uploads a video and score and pays,生徒が演奏動画と楽譜をアップして決済します,웹 v15 12-20
+ob.p_how2,선생님이 수락하고 마감 안에 코멘트를 보내요,You accept and send comments before the deadline,先生が受諾し、締切までにコメントを送ります,웹 v15 12-20
+ob.p_how3,학생이 확인하면 정산이 확정돼요,Settlement is confirmed when the student checks it,生徒が確認すると精算が確定します,웹 v15 12-20
+ob.p_items,상품 구성,What's included,商品構成,웹 v15 12-20
+ob.p_make,상품 만들기,Create product,商品を作る,웹 v15 12-20
+ob.p_min,{n}분,{n} min,{n}分,웹 v15 12-20
+ob.p_per,넘으면 1분마다,Per extra minute,超過1分ごと,웹 v15 12-20
+ob.p_price,가격,Price,価格,웹 v15 12-20
+ob.p_reco,"추천: 50,000원 · 1분마다 10,000원 · 1천 원 단위","Suggested: 50,000 KRW · 10,000 KRW per minute · in 1,000 steps","おすすめ：50,000ウォン・1分ごと10,000ウォン・千ウォン単位",웹 v15 12-20
+ob.p_title,{field} 악보 코멘트,{field} score comment,{field} 楽譜コメント,웹 v15 12-20
+ob.p_unit,가격은 1천 원 단위로 적어 주세요,"Use 1,000 KRW steps",価格は千ウォン単位で入力してください,웹 v15 12-20
+ob.p_unlimited,무제한,Unlimited,無制限,웹 v15 12-20
+ob.p_week,한 주에 받을 개수,Requests per week,週に受ける件数,웹 v15 12-20
+ob.p_week_n,{n}개,{n},{n}件,웹 v15 12-20
+ob.phone,휴대폰,Mobile,携帯電話,웹 v15 12-20
+ob.photo,프로필 사진,Profile photo,プロフィール写真,웹 v15 12-20
+ob.photo_hint,얼굴이 잘 보이는 정면 사진이 좋아요,A clear front-facing photo works best,顔がよく見える正面写真がおすすめ,웹 v15 12-20
+ob.photo_image_only,사진 파일만 올릴 수 있어요,Images only,画像ファイルのみ,웹 v15 12-20
+ob.photo_pick,사진 고르기,Choose photo,写真を選ぶ,웹 v15 12-20
+ob.preview,미리보기,Preview,プレビュー,웹 v15 12-20
+ob.preview_big,실제 크기로 크게 보기,View at full size,実際のサイズで見る,웹 v15 12-20
+ob.preview_sub,승인되면 학생에게 이렇게 보여요,This is how students will see you once approved,承認されると生徒にこう表示されます,웹 v15 12-20
+ob.pv_card,카드,Card,カード,웹 v15 12-20
+ob.pv_detail,상세,Detail,詳細,웹 v15 12-20
+ob.ready,준비가 끝났어요 · 이제 선생님 찾기에 프로필이 보여요,All set · your profile now shows in Find a teacher,準備完了・先生を探すにプロフィールが表示されます,웹 v15 12-20
+ob.s_basic,기본 정보,Basic info,基本情報,웹 v15 12-20
+ob.s_docs,증명 서류,Documents,証明書類,웹 v15 12-20
+ob.s_intro,내 소개,About me,自己紹介,웹 v15 12-20
+ob.save_draft,임시저장,Save draft,一時保存,웹 v15 12-20
+ob.saved_at,{time} 임시저장됨,Saved {time},{time} 一時保存済み,웹 v15 12-20
+ob.setup1,악보 코멘트 상품 만들기,Create a score comment product,楽譜コメント商品を作る,웹 v15 12-20
+ob.setup1_sub,가격 · 한 주에 받을 개수를 정해요,Set price and weekly limit,価格・週の件数を決めます,웹 v15 12-20
+ob.setup2,정산 계좌 등록,Register payout account,精算口座の登録,웹 v15 12-20
+ob.setup2_sub,코멘트 값을 받을 계좌예요,Where your earnings go,コメント代金を受け取る口座,웹 v15 12-20
+ob.setup3,악보마켓에 올릴 악보 업로드,Upload scores to the shop,楽譜マーケットに楽譜をアップ,웹 v15 12-20
+ob.setup3_sub,나중에 해도 돼요,You can do this later,後でも大丈夫です,웹 v15 12-20
+ob.setup_left,약 1분,About 1 min,約1分,웹 v15 12-20
+ob.upload,올리기,Upload,アップ,웹 v15 12-20
+ob.video_hint,유튜브 주소 · 운영팀이 확인한 뒤 보여요,YouTube link · shown after our team checks it,YouTubeのURL・運営チームの確認後に表示,웹 v15 12-20
+tv.age_band,{n}대,{n}s,{n}代,웹 v15 12-20
+tv.agency,소속사,Agency,所属事務所,웹 v15 12-20
+tv.get_answers,질문 답,Answers to your questions,質問への回答,웹 v15 12-20
+tv.get_fix,보완 요청 1회,One revision request,補足リクエスト1回,웹 v15 12-20
+tv.get_note,코멘트 노트(마디별 코멘트가 적힌 악보 이미지),Comment note (score images with bar-by-bar comments),コメントノート（小節ごとのコメント入り楽譜画像）,웹 v15 12-20
+tv.get_scores,점수 · 한마디(고를 때만),Scores and a short note (if chosen),点数・ひとこと（選んだ場合のみ）,웹 v15 12-20
+tv.intro_video,소개 영상,Intro video,紹介動画,웹 v15 12-20
+tv.price_from,{price}부터,From {price},{price}から,웹 v15 12-20
+tv.sec_career,학력 · 경력,Education · career,学歴・経歴,웹 v15 12-20
+tv.style,가르치는 방식,How I teach,教え方,웹 v15 12-20
+tv.target_age,수업하는 나이,Ages I teach,教える年齢,웹 v15 12-20
+tv.target_level,잘 가르치는 단계,Levels I teach best,得意な段階,웹 v15 12-20
+tv.target_type,레슨 대상,Students,レッスン対象,웹 v15 12-20
+tv.teaches,이런 학생을 가르쳐요,Who I teach,こんな生徒を教えます,웹 v15 12-20
+tv.teaching,재직 · 출강,Positions,在職・出講,웹 v15 12-20
+tv.verified,레슨링크가 학력 · 경력 증명 서류를 확인했어요,LessonLink checked this teacher's education and career documents,レッスンリンクが学歴・経歴の証明書類を確認しました,웹 v15 12-20
+ob.a_soon,정산 계좌 등록은 준비 중이에요 · 열리면 정산 화면에서 등록해요,Payout account registration is coming soon · register later in Settlement,精算口座の登録は準備中です・開いたら精算画面で登録します,웹 v15 12-20

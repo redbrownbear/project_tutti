@@ -57,7 +57,7 @@ const SELLER = {
 };
 
 /** 정산 계좌 — 페이플(실명조회) 또는 토스 셀러로 등록. 계좌번호는 지급대행 회사에만 보내고 화면에는 끝 4자리만 */
-function renderPayoutAccount(box) {
+export function renderPayoutAccount(box) {
   let provider = "toss";
   const draw = () =>
     view(box, () => api.payoutAccount(), ({ account: a, available, provider: pv }) => {
