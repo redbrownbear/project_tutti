@@ -59,6 +59,19 @@ describe('선생님 가입 v15 — 연락처 · 임시저장', () => {
     expect((await w.call('POST', '/uploads/presign', 'w-expert', { purpose: 'profile', fileName: 'a.mp4', mimeType: 'video/mp4', sizeBytes: 10 })).status).toBe(400);
   });
 
+  it('관리자 심사 목록에 가입 항목 · 연락처 · 시작 준비가 오고, 사진은 관리자만 본다', async () => {
+    await w.call('PUT', '/experts/profile/contact', 'w-expert', { phone: '010-1234-5678', email: 't@x.co', emailPublic: false });
+    const photo = await w.upload('w-expert', { purpose: 'profile', fileName: 'me.jpg', mimeType: 'image/jpeg' });
+    await w.call('PUT', '/experts/profile/photo', 'w-expert', { fileId: photo });
+    const { experts } = await w.json(await w.call('GET', '/admin/experts?status=approved', 'w-admin'));
+    const me = experts.find((x: { id: string }) => x.id === w.expertId);
+    expect(me.onboarding.contact).toEqual({ phone: '01012345678', email: 't@x.co', emailPublic: false });
+    expect(me.onboarding.hasPhoto).toBe(true);
+    expect(me.onboarding.setup.hasProduct).toBe(true);
+    expect((await w.json(await w.call('GET', `/admin/experts/${w.expertId}/photo`, 'w-admin'))).url).toBeTruthy();
+    expect((await w.call('GET', `/admin/experts/${w.expertId}/photo`, 'w-expert')).status).toBe(403);
+  });
+
   it('로그인해야 하고, 형식이 틀리면 400', async () => {
     expect((await w.app.request('/experts/profile/onboarding')).status).toBe(401);
     expect((await w.call('PUT', '/experts/profile/onboarding/draft', 'ob-x', { step: 'a', data: {} })).status).toBe(400);

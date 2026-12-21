@@ -65,6 +65,19 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
     if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '증빙 파일이 없어요.');
     return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
   });
+  // 가입 때 올린 프로필 사진: 운영팀은 심사 중에도 5분짜리 주소로 본다
+  app.get('/admin/experts/:id/photo', async (c) => {
+    const id = idParam(c, '전문가가 없어요.');
+    if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    const m = (
+      await deps.db.query<{ storage_path: string; status: string }>(
+        'select m.storage_path, m.status from expert_profiles p join media_files m on m.id = p.photo_file_id where p.user_id = $1',
+        [id],
+      )
+    ).rows[0];
+    if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '사진이 없어요.');
+    return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
+  });
   // 사업자등록증 파일도 운영팀만 5분짜리 주소로 본다
   app.get('/admin/experts/:id/business/file', async (c) => {
     const id = idParam(c, '전문가가 없어요.');
