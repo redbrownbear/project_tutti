@@ -68,6 +68,7 @@ function openPanel(x, redraw) {
         <dt>사전 등록</dt><dd>${x.preregistered ? `사전 등록 선생님(${dateText(x.preregisteredAt, true)} 신청)` : "-"}</dd>
         <dt>추천한 분</dt><dd>${x.referrer ? `${x.referrer.displayName || "(이름 없음)"}${x.referrer.email ? ` · ${x.referrer.email}` : ""}` : "-"}</dd></dl></div>
       <div class="sec"><h4>소개</h4><dl class="kv"><dt>선생님 한마디</dt><dd>${x.bio || "-"}</dd></dl></div>
+      ${onboardingFields(x)}
       ${profileFields(x.profileFields)}
       ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="note">${x.reviewNote}</div></div>` : ""}
       <div class="sec"><h4>경력 서류 · 소개 영상</h4><div id="pdocs"></div></div>
@@ -93,6 +94,7 @@ function openPanel(x, redraw) {
         : html`<div class="note">올린 서류 · 영상이 없어요.</div>`;
     },
   );
+  p.querySelector("#photo")?.addEventListener("click", (e) => busy(e.target, async () => window.open((await api.expertPhoto(x.id)).url, "_blank", "noopener")));
   p.querySelector("#pdocs").onclick = (e) => {
     const b = e.target.closest("[data-file]");
     if (b) busy(b, async () => window.open((await api.expertDocumentFile(b.dataset.file)).url, "_blank", "noopener"));
@@ -153,4 +155,31 @@ function profileFields(f) {
     <dt>학교</dt><dd>${f.schools.map((s) => `${s.name}(${s.relation === "alumni" ? "출신" : "출강"}${s.status ? ` · ${SCHOOL_ST[s.status]}` : ""})`).join(", ") || "-"}</dd>
     <dt>커리큘럼</dt><dd>${c ? `${c.title} · 단계 ${c.steps?.length ?? 0}개` : "비움"}</dd>
     <dt>취미 카드</dt><dd>${h ? `${h.message ? `“${h.message}” · ` : ""}${(h.show ?? []).map((k) => HOBBY_ITEM[k] ?? k).join(" · ")}` : "-"}</dd></dl></div>`;
+}
+
+const GENDER = { male: "남", female: "여", none: "밝히지 않음" };
+const LEVEL = { hs: "고등학교", un: "학사", ms: "석사", dr: "박사" };
+const ROLE = { full: "정교수", assoc: "부교수 · 조교수", adjunct: "겸임교수", lecturer: "시간강사", arts_school: "예중 · 예고 출강" };
+
+/** 웹 v15 가입 7단계 항목 + 승인 뒤 시작 준비 3단계 */
+function onboardingFields(x) {
+  const o = x.onboarding;
+  if (!o) return "";
+  const c = o.career ?? {};
+  const list = (a, f) => (Array.isArray(a) && a.length ? a.map(f).filter(Boolean).join(", ") : "-");
+  const levels = o.lessonLevels && typeof o.lessonLevels === "object" ? Object.entries(o.lessonLevels).map(([g, v]) => `${GOAL[g] ?? g}: ${(v ?? []).join(" · ")}`).join(" / ") : "";
+  const ok = (v) => html`<span class="chip ${v ? "g" : "a"}">${v ? "완료" : "아직"}</span>`;
+  return html`<div class="sec"><h4>가입 항목</h4><dl class="kv">
+      <dt>사진</dt><dd>${o.hasPhoto ? html`<button type="button" class="btn" id="photo">사진 보기</button>` : "없음"}</dd>
+      <dt>영문 이름</dt><dd>${o.englishName || "-"}</dd>
+      <dt>성별 · 출생연도</dt><dd>${GENDER[o.gender] ?? o.gender ?? "-"} · ${o.birthYear ?? "-"}</dd>
+      <dt>연락처</dt><dd>${o.contact.phone || "-"} · ${o.contact.email || "-"}${o.contact.email ? (o.contact.emailPublic ? " (이메일 공개)" : " (비공개)") : ""}</dd>
+      <dt>잘 가르치는 단계</dt><dd>${levels || "-"}</dd>
+      <dt>수업 스타일</dt><dd>${o.teachingStyle || "-"}</dd>
+      <dt>전문 분야</dt><dd>${o.specialties.join(", ") || "-"}</dd>
+      <dt>학력</dt><dd>${list(c.education, (e) => `${e.school ?? ""} ${LEVEL[e.level] ?? e.level ?? ""}${e.status ? `(${SCHOOL_ST[e.status] ?? e.status})` : ""}`.trim())}</dd>
+      <dt>출강</dt><dd>${list(c.teaching, (e) => `${e.school ?? ""} ${ROLE[e.role] ?? e.role ?? ""}`.trim())}</dd>
+      <dt>수상</dt><dd>${list(c.awards, (e) => `${e.title ?? ""}${e.intl ? " (국제)" : ""}`)}</dd>
+      <dt>심사 · 연주</dt><dd>${list([...(c.judging ?? []), ...(c.performing ?? [])], (e) => (typeof e === "string" ? e : e?.title ?? ""))}</dd></dl></div>
+    ${x.status === "approved" ? html`<div class="sec"><h4>시작 준비</h4><dl class="kv"><dt>1. 코멘트 상품</dt><dd>${ok(o.setup.hasProduct)}</dd><dt>2. 정산 계좌</dt><dd>${ok(o.setup.hasAccount)}</dd><dt>3. 악보마켓 악보(선택)</dt><dd>${ok(o.setup.hasNote)}</dd></dl></div>` : ""}`;
 }
