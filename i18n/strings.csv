@@ -43,15 +43,15 @@ status.submitted.expert,수락 대기,Awaiting your acceptance,承諾待ち,
 status.in_review.buyer,선생님 수락 · 작성 중,Accepted · teacher is writing,承諾済み・作成中,
 status.in_review.expert,작성 중,Writing,作成中,
 status.revision_requested.buyer,자료 보완 요청,Materials need revision,資料の修正依頼,
-status.revision_requested.expert,보완 기다리는 중,Waiting for revision,修正待ち,
+status.revision_requested.expert,자료 보완 요청,Materials requested,資料補足リクエスト,
 status.awaiting_confirmation.buyer,레슨 확정 대기,Awaiting lesson confirmation,レッスン確定待ち,
 status.awaiting_confirmation.expert,예약 요청,Booking request,予約リクエスト,
 status.scheduled.buyer,레슨 예정,Lesson scheduled,レッスン予定,
 status.scheduled.expert,레슨 예정,Lesson scheduled,レッスン予定,
 status.feedback_completed.buyer,코멘트 도착,Feedback arrived,コメント到着,
-status.feedback_completed.expert,전달 완료,Delivered,送信済み,
-status.completed.buyer,확정 완료,Completed,確定済み,
-status.completed.expert,확정 완료,Completed,確定済み,
+status.feedback_completed.expert,학생 확인 중,Student reviewing,生徒確認中,
+status.completed.buyer,확인 완료,Confirmed,確認完了,
+status.completed.expert,정산 확정,Settlement confirmed,精算確定,
 status.cancelled.buyer,취소,Cancelled,キャンセル,
 status.cancelled.expert,취소,Cancelled,キャンセル,
 status.refund_requested.buyer,환불 요청,Refund requested,返金申請中,
@@ -93,7 +93,7 @@ nav.home,홈,Home,ホーム,
 nav.pro_requests,요청,Requests,リクエスト,
 nav.pro_lesson_tab,레슨,Lessons,レッスン,
 nav.pro_me,내 정보,Profile,プロフィール,
-header.to_student,수강생으로 전환,Switch to student,生徒に切り替え,
+header.to_student,학생으로 전환,Switch to student,生徒に切り替え,
 header.teacher_mode,선생님 모드,Teacher mode,先生モード,
 header.review_status,선생님 심사 현황,Application status,先生審査の状況,
 header.become_teacher,선생님으로 시작하기,Become a teacher,先生として始める,
@@ -291,7 +291,7 @@ teacher.sheet_refund,디지털 악보라 결제하면 바로 볼 수 있어서 �
 teacher.crit_line,연주 영상(또는 녹음)과 악보를 보내 두면 선생님이 보고 코멘트를 보내요. 시간을 맞출 필요가 없어요.,"Send a video (or recording) and the score, and the teacher sends feedback. No scheduling needed.",演奏動画（または録音）と楽譜を送ると、先生が見てコメントを送ります。日程調整は不要です。,
 teacher.cancel_rule,레슨 {period} 전까지 무료 취소 · 그 뒤에는 취소 · 환불이 안 돼요,Free cancellation up to {period} before the lesson · no cancellations or refunds after that,レッスンの{period}前まで無料キャンセル・それ以降はキャンセル・返金できません,
 teacher.rule_length,{min}분까지 기본 가격 · 넘으면 상품마다 정한 1분당 금액이 더해져요,Base price covers up to {min} min · each extra minute is charged at the service's per-minute rate,{min}分まで基本料金・超えると商品ごとの1分あたりの料金が加算されます,
-teacher.own_profile,내 프로필이에요. 수강생에게는 신청 · 찜 · 신고 버튼이 함께 보여요.,"This is your profile. Students also see request, save and report buttons.",あなたのプロフィールです。生徒には申し込み・お気に入り・通報ボタンも表示されます。,
+teacher.own_profile,내 프로필이에요. 학생에게는 신청 · 찜 · 신고 버튼이 함께 보여요.,"This is your profile. Students also see request, save and report buttons.",あなたのプロフィールです。生徒には申し込み・お気に入り・通報ボタンも表示されます。,
 teacher.report_body,운영팀이 확인하고 처리해요. 신고한 사람은 선생님에게 알려지지 않아요.,Our team will review it. The teacher won't know who reported them.,運営チームが確認して対応します。通報した人が先生に知られることはありません。,
 teacher.online_line,앱 · 웹 안에서 화상으로 만나요. 링크나 다른 앱은 필요 없어요.,Meet by video right in the app or website. No links or other apps needed.,アプリ・ウェブ内のビデオ通話で会います。リンクや他のアプリは不要です。,
 teacher.offline_line,선생님과 직접 만나 배워요. 확정하면 정확한 주소를 알려 드려요.,Learn face to face. We'll share the exact address once confirmed.,先生と直接会って学びます。確定すると正確な住所をお知らせします。,
@@ -475,7 +475,7 @@ join.approved_body,선생님 모드에서 상품을 만들고 받은 요청을 �
 join.ref_not_found,추천 코드를 찾을 수 없어요. 다시 확인해 주세요.,Referral code not found. Please check it again.,紹介コードが見つかりません。もう一度確認してください。,
 join.target_note,상품 가격 · 시간은 심사가 끝난 뒤에 정해요.,You'll set prices and times after the review.,商品の価格・時間は審査完了後に設定します。,
 join.prereg_body,지금 신청하면 출시 전에 미리 심사해 드려요.,Apply now and we'll review you before launch.,今申し込むと、リリース前に先行審査します。,
-join.bio_placeholder,수강생에게 어떤 점을 봐 드리는지 적어 주세요,Tell students what you'll help them with,生徒にどんな点を見てあげられるか書いてください,
+join.bio_placeholder,학생에게 어떤 점을 봐 드리는지 적어 주세요,Tell students what you'll help them with,生徒にどんな点を見てあげられるか書いてください,
 join.revoked_body,내용을 고쳐 다시 심사를 신청할 수 있어요.,You can edit your details and apply again.,内容を修正して、再度審査を申請できます。,
 join.todo_products,상품 구성 — 코멘트 · 레슨 가격 정하기,Set up services: feedback and lesson prices,商品の構成 — コメント・レッスンの価格設定,
 join.agree,선생님 이용약관과 개인정보 처리에 동의해요,I agree to the teacher terms and the processing of my personal data,先生向け利用規約と個人情報の取り扱いに同意します,
@@ -540,9 +540,9 @@ request.unavailable,지금은 신청할 수 없는 상품이에요,This service 
 request.step_confirm,받은 코멘트를 확인하고 확정해요,Review the feedback and confirm,受け取ったコメントを確認して確定します,
 request.step_pay_first,금액을 확인하고 바로 결제해요,Check the price and pay right away,金額を確認してすぐに支払います,
 request.step_upload_after,결제한 뒤 {kind} · 악보를 올려요. 올리면 선생님에게 전달돼요,"After paying, upload your {kind} and score. It's then sent to the teacher",支払い後に{kind}・楽譜をアップロードします。アップロードすると先生に届きます,
-request.after_pay_upload,결제한 뒤 주문 화면에서 올려요. 올리기 전에는 전액 환불로 취소할 수 있어요.,"Upload from the order page after paying. You can cancel for a full refund before uploading.",支払い後に注文画面からアップロードします。アップロード前なら全額返金でキャンセルできます。,
+request.after_pay_upload,결제한 뒤 주문 화면에서 올려요. 올리기 전에는 전액 환불로 취소할 수 있어요.,Upload from the order page after paying. You can cancel for a full refund before uploading.,支払い後に注文画面からアップロードします。アップロード前なら全額返金でキャンセルできます。,
 submit.pay_no_video,영상 없이 기본 금액 {amount} 결제하기,Pay the base price {amount} without a video,動画なしで基本料金{amount}を支払う,
-submit.pay_no_video_note,영상은 결제한 뒤에 올려도 돼요. 이때는 길이 추가 금액이 없어요.,"You can upload the video after paying. In that case there's no length surcharge.",動画は支払い後にアップロードしても大丈夫です。その場合、長さによる追加料金はありません。,
+submit.pay_no_video_note,영상은 결제한 뒤에 올려도 돼요. 이때는 길이 추가 금액이 없어요.,You can upload the video after paying. In that case there's no length surcharge.,動画は支払い後にアップロードしても大丈夫です。その場合、長さによる追加料金はありません。,
 request.step_upload,{kind} · 악보를 올려요,Upload your {kind} and score,{kind}・楽譜をアップロードします,
 request.repeat_discount,같은 곡 할인 {pct}%,Same-piece discount {pct}%,同じ曲の割引 {pct}%,
 request.next_upload,다음: {kind} 올리기,Next: upload {kind},次へ：{kind}をアップロード,
@@ -698,7 +698,7 @@ lesson.add_memo,+ 메모,+ Memo,+ メモ,
 lesson.deleted,지웠어요,Deleted,削除しました,
 lesson.send,보내기,Send,送信,
 lesson.youtube,유튜브,YouTube,YouTube,
-common.student,수강생,Student,生徒,
+common.student,학생,Student,生徒,
 lesson.delete,지우기,Delete,削除,
 lesson.upload,올리기,Upload,アップロード,
 lesson.memo,메모,Memo,メモ,
@@ -841,7 +841,7 @@ notes.price_label,"가격(원, 1천 원 단위)","Price (KRW, in units of 1,000)
 notes.reviewing,운영팀이 검수하고 있어요.,Our team is reviewing it.,運営チームが審査しています。,
 notes.right_mine,제가 직접 만든 곡이에요,This is my own composition,自分で作った曲です,
 notes.preview_pages,맛보기 쪽(쉼표로 구분),Preview pages (comma-separated),お試しページ（カンマ区切り）,
-notes.student_view,수강생에게 보이는 화면,View as student,生徒に表示される画面,
+notes.student_view,학생에게 보이는 화면,View as student,生徒に表示される画面,
 notes.tagline,악보마켓 한 줄 소개,One-line market description,楽譜マーケットのひとこと紹介,
 notes.login_buy,로그인하고 구매하기,Log in to buy,ログインして購入,
 notes.no_pages,아직 쪽이 없어요,No pages yet,まだページがありません,
@@ -901,7 +901,7 @@ viewer.no_pages_writer,아직 올린 필기 쪽이 없어요,No annotated pages 
 viewer.need_body,코멘트 내용을 적어 주세요.,Please write a comment.,コメントを入力してください。,
 viewer.uploading_page,{n}쪽 올리는 중이에요…,Uploading page {n}…,{n}ページ目をアップロード中…,
 viewer.no_comments_writer,아직 남긴 코멘트가 없어요,You haven't left any comments yet,まだ残したコメントはありません,
-viewer.student_question,수강생 질문: “{q}”,Student's question: “{q}”,生徒の質問：「{q}」,
+viewer.student_question,학생 질문: “{q}”,Student's question: “{q}”,生徒の質問：「{q}」,
 viewer.ph_time,재생 중인 시간에 남겨요,Comments at the current playback time,再生中の時間に残します,
 viewer.opening,원본을 여는 중이에요,Opening the original,元ファイルを開いています,
 viewer.score_opening,악보를 여는 중이에요,Opening the score,楽譜を開いています,
@@ -939,8 +939,8 @@ viewer.delete,지우기,Delete,削除,
 viewer.at_position,위치,Spot,位置,
 viewer.at_general,전체,Overall,全体,
 chat.extra_note,기본 길이를 넘는 분은 상품의 1분당 금액이 더해져요. 금액은 서버가 계산해요.,Minutes over the base length add the product's per-minute price. The server calculates the total.,基本の長さを超えた分は、商品の1分あたりの料金が加算されます。金額はサーバーが計算します。,
-chat.propose_body,가능 시간 중에서 골라 주세요. 수강생이 받으면 그 시간으로 확정돼요.,Pick from your available times. It's confirmed once the student accepts.,可能な時間から選んでください。生徒が承諾するとその時間で確定します。,
-chat.intro,결제한 레슨 · 코멘트가 있는 선생님(수강생)과 대화할 수 있어요.,You can chat with teachers (or students) you have a paid lesson or comment with.,支払い済みのレッスン・コメントがある先生（生徒）とチャットできます。,
+chat.propose_body,가능 시간 중에서 골라 주세요. 학생이 받으면 그 시간으로 확정돼요.,Pick from your available times. It's confirmed once the student accepts.,可能な時間から選んでください。生徒が承諾するとその時間で確定します。,
+chat.intro,결제한 레슨 · 코멘트가 있는 선생님(학생)과 대화할 수 있어요.,You can chat with teachers (or students) you have a paid lesson or comment with.,支払い済みのレッスン・コメントがある先生（生徒）とチャットできます。,
 chat.empty_sub,레슨이나 코멘트를 결제하면 선생님과의 대화방이 열려요.,A chat with the teacher opens once you pay for a lesson or comment.,レッスンやコメントを支払うと、先生とのチャットが開きます。,
 chat.respond_by,{at}까지 선생님이 답하지 않으면 전액 환불돼요.,"If the teacher doesn't respond by {at}, you'll get a full refund.",{at}までに先生が返答しない場合は全額返金されます。,
 chat.bill_note,선생님이 정한 시간이라 결제하면 바로 확정돼요.,"The teacher set this time, so it's confirmed as soon as you pay.",先生が決めた時間なので、支払うとすぐに確定します。,
@@ -963,7 +963,7 @@ chat.time_confirmed,시간이 확정됐어요,The time is confirmed,時間が確
 chat.send_bill,결제 요청 보내기,Send payment request,支払いリクエストを送る,
 chat.send_failed,보내지 못했어요.,Couldn't send.,送信できませんでした。,
 chat.change_proposed,시간 변경 제안,Time change proposed,時間変更の提案,
-chat.with_student,수강생과의 대화,Chat with student,生徒とのチャット,
+chat.with_student,학생과의 대화,Chat with student,生徒とのチャット,
 chat.with_teacher,선생님과의 대화,Chat with teacher,先生とのチャット,
 chat.ask_other,다른 시간 요청,Request another time,別の時間をリクエスト,
 chat.propose_other,다른 시간 제안,Propose another time,別の時間を提案,
@@ -1132,8 +1132,8 @@ orders.003,도착,Delivered,到着,
 orders.004,지난 레슨,Past lessons,過去のレッスン,
 orders.005,보낸 코멘트,Sent comments,送ったコメント,
 orders.006,{buyerName} 님,{buyerName},{buyerName}さん,
-orders.007,수강생,Student,生徒,
-orders.008,수강생 요청,Student request,生徒のリクエスト,
+orders.007,학생,Student,生徒,
+orders.008,학생 요청,Student request,生徒のリクエスト,
 orders.009,대면,In person,対面,
 orders.010,온라인,Online,オンライン,
 orders.011,{starts} {mode} 레슨,{starts} {mode} lesson,{starts} {mode}レッスン,
@@ -1178,7 +1178,7 @@ orders.049, · 익명, · Anonymous,・匿名,
 orders.050, · 점수 요청, · Scores requested,・点数リクエスト,
 orders.051,질문: {note},Question: {note},質問：{note},
 orders.052,{seq}번째 제출 · {fileType},Submission #{seq} · {fileType},{seq}回目の提出・{fileType},
-orders.053,수락하면 수강생이 올린 영상 · 악보를 볼 수 있어요.,"Once you accept, you can see the student's video and score.",承諾すると、生徒がアップロードした動画・楽譜を見られます。,
+orders.053,수락하면 학생이 올린 영상 · 악보를 볼 수 있어요.,"Once you accept, you can see the student's video and score.",承諾すると、生徒がアップロードした動画・楽譜を見られます。,
 orders.054,아직 올린 자료가 없어요.,No materials uploaded yet.,まだアップロードした資料はありません。,
 orders.055,자료를 먼저 올리면 금액이 정해지고 결제할 수 있어요.,Upload your materials first to set the price and pay.,先に資料をアップロードすると金額が決まり、支払えるようになります。,
 orders.056,올린 자료가 없어요.,No uploaded materials.,アップロードした資料はありません。,
@@ -1204,12 +1204,12 @@ orders.075,취소 사유(선택),Reason for cancelling (optional),キャンセ�
 orders.076,취소하기,Cancel,キャンセルする,
 orders.077,신청을 취소했어요,Request cancelled,申し込みをキャンセルしました,
 orders.078,요청 수락하기,Accept request,リクエストを承諾する,
-orders.079,수락하면 이때부터 정해진 기간 안에 코멘트를 보내야 해요. 수락한 뒤에는 수강생이 직접 취소할 수 없어요.,"Once you accept, you must send comments within the set period. After you accept, the student can't cancel on their own.",承諾すると、この時点から決められた期間内にコメントを送る必要があります。承諾後は生徒が自分でキャンセルできません。,
+orders.079,수락하면 이때부터 정해진 기간 안에 코멘트를 보내야 해요. 수락한 뒤에는 학생이 직접 취소할 수 없어요.,"Once you accept, you must send comments within the set period. After you accept, the student can't cancel on their own.",承諾すると、この時点から決められた期間内にコメントを送る必要があります。承諾後は生徒が自分でキャンセルできません。,
 orders.080,수락하기,Accept,承諾する,
 orders.081,수락했어요. 완료 마감 안에 코멘트를 보내 주세요.,Accepted. Please send your comments before the completion deadline.,承諾しました。完了締切までにコメントを送ってください。,
 orders.082,코멘트를 하나 이상 남겨 주세요.,Please leave at least one comment.,コメントを1つ以上残してください。,
 orders.083,작성 완료하고 보내기,Finish and send,作成を完了して送る,
-orders.084,수강생에게 코멘트가 도착했다고 알려요. 보낸 뒤에는 수강생이 보완을 요청했을 때만 고칠 수 있어요.,"We'll let the student know their comments have arrived. After sending, you can only edit them if the student requests revisions.",生徒にコメントが届いたことを知らせます。送信後は、生徒が修正を依頼した場合のみ修正できます。,
+orders.084,학생에게 코멘트가 도착했다고 알려요. 보낸 뒤에는 학생이 보완을 요청했을 때만 고칠 수 있어요.,"We'll let the student know their comments have arrived. After sending, you can only edit them if the student requests revisions.",生徒にコメントが届いたことを知らせます。送信後は、生徒が修正を依頼した場合のみ修正できます。,
 orders.085,보내기,Send,送る,
 orders.086,코멘트를 보냈어요,Comments sent,コメントを送りました,
 orders.087,확정하기,Confirm,確定する,
@@ -1217,7 +1217,7 @@ orders.088,확정하면 선생님에게 정산돼요.,"Once you confirm, the tea
 orders.089,확정,Confirm,確定,
 orders.090,확정했어요,Confirmed,確定しました,
 orders.091,자료 보완 요청,Request material revision,資料の修正を依頼,
-orders.092,"수강생이 다시 올릴 때까지 마감이 멈추고, 다시 올리면 마감 기한이 이어져요.","The deadline pauses until the student re-uploads, and resumes once they do.",生徒が再アップロードするまで締切が止まり、再アップロードすると締切が再開します。,
+orders.092,"학생이 다시 올릴 때까지 마감이 멈추고, 다시 올리면 마감 기한이 이어져요.","The deadline pauses until the student re-uploads, and resumes once they do.",生徒が再アップロードするまで締切が止まり、再アップロードすると締切が再開します。,
 orders.093,자주 쓰는 사유,Common reasons,よく使う理由,
 orders.094,직접 쓰기,Write my own,自由記入,
 orders.095,무엇을 보완하면 될까요? (자주 쓰는 사유를 고르면 비워 둬도 돼요),What should be improved? (You can leave this blank if you pick a common reason),何を修正すればよいですか？（よく使う理由を選んだ場合は空欄でもかまいません）,
@@ -1225,7 +1225,7 @@ orders.096,보완 요청 보내기,Send revision request,修正依頼を送る,
 orders.097,보완할 내용을 적어 주세요,Please describe what to revise,修正内容を書いてください,
 orders.098,보완을 요청했어요,Revision requested,修正を依頼しました,
 orders.099,마감 미루기,Extend deadline,締切を延長,
-orders.100,"마감을 {deadlineExtendHours} 미뤄요. 주문마다 정해진 횟수만 미룰 수 있고, 수강생에게도 알려 드려요.","The deadline will be extended by {deadlineExtendHours}. Each order can be extended only a set number of times, and the student will be notified.",締切を{deadlineExtendHours}延長します。注文ごとに決められた回数だけ延長でき、生徒にも通知されます。,
+orders.100,"마감을 {deadlineExtendHours} 미뤄요. 주문마다 정해진 횟수만 미룰 수 있고, 학생에게도 알려 드려요.","The deadline will be extended by {deadlineExtendHours}. Each order can be extended only a set number of times, and the student will be notified.",締切を{deadlineExtendHours}延長します。注文ごとに決められた回数だけ延長でき、生徒にも通知されます。,
 orders.101,미루기,Extend,延長する,
 orders.102,마감을 미뤘어요,Deadline extended,締切を延長しました,
 orders.103,코멘트 보완 요청,Request comment revision,コメントの修正を依頼,
@@ -1247,7 +1247,7 @@ orders.118,‘자료 보고 코멘트 쓰기’에서 코멘트를 고친 뒤 �
 orders.119,다시 보내기,Resend,再送する,
 orders.120,고친 코멘트를 다시 보냈어요,Revised comments resent,修正したコメントを再送しました,
 orders.121,레슨 확정,Confirm lesson,レッスンを確定,
-orders.122,확정하면 수강생에게 결제 안내가 가요.,"Once you confirm, the student gets payment instructions.",確定すると生徒に支払い案内が届きます。,
+orders.122,확정하면 학생에게 결제 안내가 가요.,"Once you confirm, the student gets payment instructions.",確定すると生徒に支払い案内が届きます。,
 orders.123,레슨을 확정했어요,Lesson confirmed,レッスンを確定しました,
 orders.124,예약 거절,Decline booking,予約を断る,
 orders.125,다른 시간이 괜찮다면 사유에 적어 주세요.,"If another time works, mention it in the reason.",別の時間なら可能な場合は、理由に書いてください。,
@@ -1265,11 +1265,11 @@ orders.136,부탁 보내기,Send request,お願いを送る,
 orders.137,선생님께 남길 말,Message to the teacher,先生へのメッセージ,
 orders.138,선생님께 시간 변경을 부탁했어요,Asked the teacher to change the time,先生に時間変更をお願いしました,
 orders.139,시간 변경 제안,Propose a time change,時間変更を提案,
-orders.140,"내 가능 시간 중에서 골라 주세요. 수강생이 받아들이면 시간이 바뀌고, 거절하면 원래 시간 그대로예요.","Pick from your available times. If the student accepts, the time changes; if they decline, the original time stays.",自分の可能な時間から選んでください。生徒が承諾すると時間が変わり、断ると元の時間のままです。,
+orders.140,"내 가능 시간 중에서 골라 주세요. 학생이 받아들이면 시간이 바뀌고, 거절하면 원래 시간 그대로예요.","Pick from your available times. If the student accepts, the time changes; if they decline, the original time stays.",自分の可能な時間から選んでください。生徒が承諾すると時間が変わり、断ると元の時間のままです。,
 orders.141,제안 보내기,Send proposal,提案を送る,
-orders.142,수강생에게 새 시간을 제안했어요,Proposed a new time to the student,生徒に新しい時間を提案しました,
+orders.142,학생에게 새 시간을 제안했어요,Proposed a new time to the student,生徒に新しい時間を提案しました,
 orders.143,새 레슨 시간,New lesson time,新しいレッスン時間,
-orders.144,수강생이 부탁한 대로 바꿀 시간을 내 가능 시간 중에서 골라 주세요.,"Pick a new time from your available times, as the student asked.",生徒の依頼どおりに変更する時間を、自分の可能な時間から選んでください。,
+orders.144,학생이 부탁한 대로 바꿀 시간을 내 가능 시간 중에서 골라 주세요.,"Pick a new time from your available times, as the student asked.",生徒の依頼どおりに変更する時間を、自分の可能な時間から選んでください。,
 orders.145,이 시간으로 바꾸기,Change to this time,この時間に変更,
 orders.146,남길 말(선택),Message (optional),メッセージ（任意）,
 orders.147,시간 바꾸기,Change time,時間を変更,
@@ -1280,9 +1280,9 @@ orders.151,원래 시간 그대로 레슨해요.,The lesson stays at the origina
 orders.152,거절,Decline,断る,
 orders.153,거절했어요,Declined,断りました,
 orders.154,선생님 사정으로 취소,Cancel for teacher's reasons,先生の都合でキャンセル,
-orders.155,수강생에게 {amount} 전액 환불돼요. 수강생에게 알림이 가요.,The student will be fully refunded {amount} and notified.,生徒に{amount}が全額返金されます。生徒に通知が届きます。,
-orders.156,결제 전 예약이라 바로 취소돼요. 수강생에게 알림이 가요.,"This booking isn't paid yet, so it's cancelled right away. The student will be notified.",支払い前の予約のため、すぐにキャンセルされます。生徒に通知が届きます。,
-orders.157,수강생에게 전할 이유,Reason for the student,生徒に伝える理由,
+orders.155,학생에게 {amount} 전액 환불돼요. 학생에게 알림이 가요.,The student will be fully refunded {amount} and notified.,生徒に{amount}が全額返金されます。生徒に通知が届きます。,
+orders.156,결제 전 예약이라 바로 취소돼요. 학생에게 알림이 가요.,"This booking isn't paid yet, so it's cancelled right away. The student will be notified.",支払い前の予約のため、すぐにキャンセルされます。生徒に通知が届きます。,
+orders.157,학생에게 전할 이유,Reason for the student,生徒に伝える理由,
 orders.158,레슨을 취소했어요,Lesson cancelled,レッスンをキャンセルしました,
 orders.159,추가 질문하기,Ask a follow-up question,追加で質問する,
 orders.160,코멘트에 대해 한 번 더 물어볼 수 있어요. 질문은 한 번만 할 수 있어요.,You can ask one more question about the comments. Only one question is allowed.,コメントについてもう一度質問できます。質問は1回だけです。,
@@ -1327,7 +1327,7 @@ orders.198,보낸 코멘트 보기,View sent comments,送ったコメントを�
 orders.199,코멘트 보기,View comments,コメントを見る,
 orders.200,수락하면 올린 자료가 열려요. 수락 기한이 지나면 자동으로 취소 · 전액 환불돼요.,"Accepting opens the uploaded materials. If the acceptance deadline passes, it's automatically cancelled and fully refunded.",承諾するとアップロードされた資料が開きます。承諾期限を過ぎると自動でキャンセル・全額返金されます。,
 orders.201,코멘트를 하나 이상 남겨야 보낼 수 있어요.,You need at least one comment to send.,コメントを1つ以上残すと送信できます。,
-orders.202,수강생이 자료를 다시 올리면 마감 기한이 이어져요.,The deadline resumes once the student re-uploads.,生徒が資料を再アップロードすると締切が再開します。,
+orders.202,학생이 자료를 다시 올리면 마감 기한이 이어져요.,The deadline resumes once the student re-uploads.,生徒が資料を再アップロードすると締切が再開します。,
 orders.203,학생 보완 요청에 답해 주세요(왼쪽).,Please respond to the student's revision request (left).,生徒の修正依頼に回答してください（左）。,
 orders.204,지금 할 일이 없어요.,Nothing to do right now.,今やることはありません。,
 orders.205,자료,Materials,資料,
@@ -1368,7 +1368,7 @@ orders.239,하루,1 day,1日,
 orders.240,{h}일,{h} days,{h}日,
 orders.241,{h}시간,{h} hours,{h}時間,
 orders.242,마감 {deadlineExtendHours} 미루기,Extend deadline by {deadlineExtendHours},締切を{deadlineExtendHours}延長,
-orders.243,주문마다 정해진 횟수만 미룰 수 있어요 · 수강생에게도 알려 드려요.,Each order can be extended only a set number of times · the student will be notified.,注文ごとに決められた回数だけ延長できます・生徒にも通知されます。,
+orders.243,주문마다 정해진 횟수만 미룰 수 있어요 · 학생에게도 알려 드려요.,Each order can be extended only a set number of times · the student will be notified.,注文ごとに決められた回数だけ延長できます・生徒にも通知されます。,
 orders.244,· 새 마감 {due},· New deadline {due},・新しい締切 {due},
 orders.245,이미 마감을 미뤘어요,Deadline already extended,すでに締切を延長しました,
 orders.246,· 더 미룰 수 없어요.,· Can't extend further.,・これ以上延長できません。,
@@ -1422,7 +1422,7 @@ orders.293,운영,Admin,運営,
 orders.294,취소,Cancel,キャンセル,
 orders.295,새 시간을 제안했어요,You proposed a new time,新しい時間を提案しました,
 orders.296,시간 변경을 부탁했어요,You asked to change the time,時間変更をお願いしました,
-orders.297,수강생이 시간 변경을 부탁했어요,The student asked to change the time,生徒が時間変更をお願いしました,
+orders.297,학생이 시간 변경을 부탁했어요,The student asked to change the time,生徒が時間変更をお願いしました,
 orders.298,선생님이 새 시간을 제안했어요,The teacher proposed a new time,先生が新しい時間を提案しました,
 orders.299,원하는 시간은 선생님과 정해요,The new time will be arranged with the teacher,希望の時間は先生と決めます,
 orders.300,· {respondBy}까지 답해 주세요,· Please reply by {respondBy},・{respondBy}までに回答してください,
@@ -1438,12 +1438,12 @@ orders.309,{opens}부터 입장할 수 있어요.,You can enter from {opens}.,{o
 orders.310,화상 레슨 입장 시간이 지났어요.,The entry time for this video lesson has passed.,ビデオレッスンの入室時間が過ぎました。,
 orders.311,테스트 영상으로 입장({who}),Enter with test video ({who}),テスト動画で入室（{who}）,
 orders.312,테스트 중이라 결제 없이 바로 들어가요. 상대도 이 레슨 화면에서 같은 버튼으로 들어오면 만나요.,In test mode you enter without paying. You'll meet if the other person enters with the same button on this lesson screen.,テスト中のため、支払いなしですぐに入れます。相手もこのレッスン画面の同じボタンから入ると会えます。,
-orders.313,시간 변경 제안에 수강생이 답하면 확정할 수 있어요.,You can confirm once the student responds to your time change proposal.,時間変更の提案に生徒が回答すると確定できます。,
+orders.313,시간 변경 제안에 학생이 답하면 확정할 수 있어요.,You can confirm once the student responds to your time change proposal.,時間変更の提案に生徒が回答すると確定できます。,
 orders.314,레슨 시각이 지나 확정할 수 없어요. 거절하고 새 시간으로 다시 받아 주세요.,"The lesson time has passed, so it can't be confirmed. Decline and accept a new time.",レッスン時刻が過ぎたため確定できません。断って、新しい時間で受け付け直してください。,
-orders.315,수강생 결제를 기다리고 있어요.,Waiting for the student's payment.,生徒の支払いを待っています。,
-orders.316,제안한 시간에 수강생이 답하면 확정돼요.,It's confirmed once the student responds to the proposed time.,提案した時間に生徒が回答すると確定します。,
+orders.315,학생 결제를 기다리고 있어요.,Waiting for the student's payment.,生徒の支払いを待っています。,
+orders.316,제안한 시간에 학생이 답하면 확정돼요.,It's confirmed once the student responds to the proposed time.,提案した時間に生徒が回答すると確定します。,
 orders.317,레슨 시각이 지났어요. 거절하면 전액 환불돼요.,The lesson time has passed. Declining gives a full refund.,レッスン時刻が過ぎました。断ると全額返金されます。,
-orders.318,{respondBy}까지 답이 없으면 수강생에게 전액 환불돼요.,"If you don't reply by {respondBy}, the student is fully refunded.",{respondBy}までに回答がないと、生徒に全額返金されます。,
+orders.318,{respondBy}까지 답이 없으면 학생에게 전액 환불돼요.,"If you don't reply by {respondBy}, the student is fully refunded.",{respondBy}までに回答がないと、生徒に全額返金されます。,
 orders.319,채팅으로 시간 맞추기,Arrange the time in chat,チャットで時間を調整,
 orders.320,거절(전액 환불),Decline (full refund),断る（全額返金）,
 orders.321,레슨 시작 시각이 지난 뒤에 완료할 수 있어요.,You can complete the lesson after its start time.,レッスン開始時刻を過ぎてから完了できます。,
@@ -1481,7 +1481,7 @@ pro.014,레슨 예정,Upcoming lesson,レッスン予定,
 pro.015,예약 요청,Booking request,予約リクエスト,
 pro.016,레슨,Lesson,レッスン,
 pro.017,{buyerName} 님,{buyerName},{buyerName}さん,
-pro.018,수강생,Student,生徒,
+pro.018,학생,Student,生徒,
 pro.019,대면,In person,対面,
 pro.020,온라인,Online,オンライン,
 pro.021,{amount} · {created} 요청,{amount} · Requested {created},{amount}・{created}リクエスト,
@@ -1491,12 +1491,12 @@ pro.024,지급 대상,Payable,支払い対象,
 pro.025,지급 완료,Paid out,支払い済み,
 pro.026,정산 내역 보기,View payout history,精算履歴を見る,
 pro.027,받은 요청,Requests received,届いたリクエスト,
-pro.028,수강생이 올린 자료를 보고 코멘트를 남겨 보내 주세요.,Review the materials students uploaded and send your comments.,生徒がアップロードした資料を見てコメントを送ってください。,
+pro.028,학생이 올린 자료를 보고 코멘트를 남겨 보내 주세요.,Review the materials students uploaded and send your comments.,生徒がアップロードした資料を見てコメントを送ってください。,
 pro.029,판매 중,On sale,販売中,
 pro.030,판매 멈춤,Paused,販売停止中,
 pro.031,삭제됨,Deleted,削除済み,
 pro.032,상품 관리,Products,商品管理,
-pro.033,수강생이 신청하는 코멘트 상품이에요. 가격 정책이 정해지면 정책 범위 안에서만 정할 수 있게 바뀌어요.,"Comment products students can request. Once a pricing policy is set, prices can only be set within its range.",生徒が申し込むコメント商品です。価格ポリシーが決まると、その範囲内でのみ設定できるようになります。,
+pro.033,학생이 신청하는 코멘트 상품이에요. 가격 정책이 정해지면 정책 범위 안에서만 정할 수 있게 바뀌어요.,"Comment products students can request. Once a pricing policy is set, prices can only be set within its range.",生徒が申し込むコメント商品です。価格ポリシーが決まると、その範囲内でのみ設定できるようになります。,
 pro.034,+ 1:1 레슨 상품,+ 1:1 lesson product,+ 1:1レッスン商品,
 pro.035,+ 코멘트 상품,+ Comment product,+ コメント商品,
 pro.036,내 악보 판매,Sell my scores,自分の楽譜を販売,
@@ -1556,7 +1556,7 @@ pro.090,보류,On hold,保留,
 pro.091,취소,Cancelled,キャンセル,
 pro.092,1:1 레슨,1:1 lesson,1:1レッスン,
 pro.093,코멘트 노트,Comment note,コメントノート,
-pro.094,코멘트를 보내거나 레슨을 마치면 수수료를 뺀 금액이 정산돼요. 지급일이 지나면 토스페이먼츠를 통해 등록한 계좌로 보내 드려요.,"When you send comments or finish a lesson, the amount minus fees is added to your payouts. After the payout date, it's sent to your registered account via Toss Payments.",コメントを送るかレッスンを終えると、手数料を差し引いた金額が精算されます。支払日を過ぎると、Toss Paymentsを通じて登録した口座に送金します。,
+pro.094,학생이 코멘트를 확인하면 수수료를 뺀 금액이 정산 확정돼요. 지급일이 지나면 등록한 계좌로 보내 드려요.,"Settlement is confirmed, minus fees, when the student checks the comment. After the payout date we send it to your account.",生徒がコメントを確認すると手数料を引いた金額が精算確定します。支払日を過ぎると登録口座にお送りします。,
 pro.095,주문,Order,注文,
 pro.096,테스트,Test,テスト,
 pro.097,{payable} 예정,Due {payable},{payable}予定,
@@ -1652,7 +1652,7 @@ pro.186,한 줄 소개,One-line intro,ひとこと紹介,
 pro.187,40자,40 chars,40文字,
 pro.188,자기소개,About me,自己紹介,
 pro.189,800자,800 chars,800文字,
-pro.190,수강생에게 보이는 프로필,Profile visible to students,生徒に表示されるプロフィール,
+pro.190,학생에게 보이는 프로필,Profile visible to students,生徒に表示されるプロフィール,
 pro.191,선생님 정보,Teacher info,先生情報,
 pro.192,레슨 대상 · 학력 · 경력 · 소개,Who I teach · education · career · intro,レッスン対象・学歴・経歴・紹介,
 pro.193,대면 지역 · 커리큘럼 · 취미 카드,In-person areas · curriculum · hobby cards,対面エリア・カリキュラム・趣味カード,
@@ -1660,7 +1660,7 @@ pro.194,이름 가리기,Hide name,名前を隠す,
 pro.195,경력 · 인증 서류 · 소개 영상,Career · documents · intro video,経歴・認証書類・紹介動画,
 pro.196,접수 설정,Request settings,受付設定,
 pro.197,같은 곡 재신청 할인,Same-piece repeat discount,同じ曲の再申し込み割引,
-pro.198,수강생으로 전환,Switch to student,生徒に切り替え,
+pro.198,학생으로 전환,Switch to student,生徒に切り替え,
 pro.199,로그아웃,Log out,ログアウト,
 pro.200,활동 이름을 입력해 주세요.,Please enter a display name.,活動名を入力してください。,
 pro_lessons.002,예약 요청,Booking request,予約リクエスト,
@@ -1673,10 +1673,10 @@ pro_lessons.008,받은 레슨 요청 목록,Lesson requests received,届いた�
 pro_lessons.009,레슨 달력,Lesson calendar,レッスンカレンダー,
 pro_lessons.010,LessonLink 예약 ·,LessonLink booking ·,LessonLink予約・,
 pro_lessons.011,내 레슨 · 선생님만 봐요 · {KST_NOTE},My lessons · only you can see · {KST_NOTE},マイレッスン・先生のみ表示・{KST_NOTE},
-pro_lessons.012,확정된 레슨의 시간 변경은 수강생이 받아들여야 바뀌어요. 선생님 사정 취소는 늘 전액 환불돼요.,Time changes to confirmed lessons take effect only if the student accepts. Cancellations for the teacher's reasons are always fully refunded.,確定したレッスンの時間変更は、生徒が承諾すると変わります。先生の都合によるキャンセルは常に全額返金されます。,
+pro_lessons.012,확정된 레슨의 시간 변경은 학생이 받아들여야 바뀌어요. 선생님 사정 취소는 늘 전액 환불돼요.,Time changes to confirmed lessons take effect only if the student accepts. Cancellations for the teacher's reasons are always fully refunded.,確定したレッスンの時間変更は、生徒が承諾すると変わります。先生の都合によるキャンセルは常に全額返金されます。,
 pro_lessons.013,날짜를 눌러 보세요,Tap a date,日付を押してください,
 pro_lessons.014,레슨 가능 시간,Lesson availability,レッスン可能な時間,
-pro_lessons.016,수강생,Student,生徒,
+pro_lessons.016,학생,Student,生徒,
 pro_lessons.017,온라인,Online,オンライン,
 pro_lessons.018,대면,In person,対面,
 pro_lessons.019, · 시간 변경 답 기다림, · awaiting reply to time change,・時間変更の回答待ち,
@@ -1690,9 +1690,9 @@ pro_lessons.026,이날은 잡힌 레슨이 없어요,No lessons booked on this d
 pro_lessons.027,이 날 레슨 모두 옮기기,Move all lessons on this day,この日のレッスンをすべて移動,
 pro_lessons.028,이 날 레슨 모두 취소,Cancel all lessons on this day,この日のレッスンをすべてキャンセル,
 pro_lessons.029,＋ 내 레슨 넣기,＋ Add my lesson,＋ マイレッスンを追加,
-pro_lessons.030,수강생이 받아들이면 시간이 바뀌어요. 거절하면 원래 시간 그대로예요.,"If the student accepts, the time changes. If they decline, the original time stays.",生徒が承諾すると時間が変わります。断ると元の時間のままです。,
+pro_lessons.030,학생이 받아들이면 시간이 바뀌어요. 거절하면 원래 시간 그대로예요.,"If the student accepts, the time changes. If they decline, the original time stays.",生徒が承諾すると時間が変わります。断ると元の時間のままです。,
 pro_lessons.031,제안 보내기,Send proposal,提案を送る,
-pro_lessons.032,수강생에게 새 시간을 제안했어요,Proposed a new time to the student,生徒に新しい時間を提案しました,
+pro_lessons.032,학생에게 새 시간을 제안했어요,Proposed a new time to the student,生徒に新しい時間を提案しました,
 pro_lessons.033,내 레슨을 지울까요?,Delete this lesson?,このレッスンを削除しますか？,
 pro_lessons.034,그 시간이 다시 예약 가능한 시간으로 열려요.,That time opens up again for booking.,その時間は再び予約可能な時間として開きます。,
 pro_lessons.035,내 레슨을 지웠어요,Lesson deleted,レッスンを削除しました,
@@ -1793,7 +1793,7 @@ profile_v14.064,예: 이화경향 음악 콩쿠르 심사,"e.g. Judge, Ewha-Kyun
 profile_v14.065,연주 활동 · 소속,Performance · affiliations,演奏活動・所属,
 profile_v14.066,예: 서울시향 객원 수석,"e.g. Guest principal, Seoul Philharmonic",例：ソウル市立交響楽団 客演首席,
 profile_v14.067,매니지먼트,Management,マネジメント,
-profile_v14.068,수강생에게는 서류로 확인한 경력만 ‘확인됨’으로 보여요. 증빙은 아래 ‘경력 · 인증 서류’에 올려 주세요.,"Students only see career items verified with documents as ""Verified"". Upload proof under ""Career · documents"" below.",生徒には書類で確認した経歴だけが「確認済み」として表示されます。証明書類は下の「経歴・認証書類」にアップロードしてください。,
+profile_v14.068,학생에게는 서류로 확인한 경력만 ‘확인됨’으로 보여요. 증빙은 아래 ‘경력 · 인증 서류’에 올려 주세요.,"Students only see career items verified with documents as ""Verified"". Upload proof under ""Career · documents"" below.",生徒には書類で確認した経歴だけが「確認済み」として表示されます。証明書類は下の「経歴・認証書類」にアップロードしてください。,
 profile_v14.069,운영팀이 서류로 확인한 뒤에 학생 화면에 보여요.,Shown to students after our team verifies the documents.,運営チームが書類で確認した後に生徒画面に表示されます。,
 profile_v14.070,대표 경력 한 줄,Headline credential,代表経歴（1行）,
 profile_v14.071,16자 · 카드에 보여요,16 chars · shown on your card,16文字・カードに表示されます,
@@ -1815,10 +1815,10 @@ profile_v14.086,가르치는 나이를 한 가지는 골라 주세요.,Please ch
 profile_v14.087,저장했어요,Saved,保存しました,
 profile_v14.088,성OO,K***,金〇〇,
 profile_v14.089,심사 중,Under review,審査中,
-profile_v14.090,{requested} 신청했어요. 승인되면 수강생에게 ‘{maskedName}’으로 보이고 사진이 가려져요.,"Applied on {requested}. Once approved, students will see you as ""{maskedName}"" and your photo will be hidden.",{requested}に申請しました。承認されると生徒には「{maskedName}」と表示され、写真が隠されます。,
+profile_v14.090,{requested} 신청했어요. 승인되면 학생에게 ‘{maskedName}’으로 보이고 사진이 가려져요.,"Applied on {requested}. Once approved, students will see you as ""{maskedName}"" and your photo will be hidden.",{requested}に申請しました。承認されると生徒には「{maskedName}」と表示され、写真が隠されます。,
 profile_v14.091,신청 취소,Cancel application,申請を取り消す,
 profile_v14.092,이름 가리기 사용 중,Name hiding on,名前を隠す機能を使用中,
-profile_v14.093,수강생에게 ‘{maskedName}’으로 보이고 사진이 가려져요.,"Students see you as ""{maskedName}"" and your photo is hidden.",生徒には「{maskedName}」と表示され、写真が隠されます。,
+profile_v14.093,학생에게 ‘{maskedName}’으로 보이고 사진이 가려져요.,"Students see you as ""{maskedName}"" and your photo is hidden.",生徒には「{maskedName}」と表示され、写真が隠されます。,
 profile_v14.094,이름 다시 보이기,Show name again,名前を再表示する,
 profile_v14.095,운영팀이 실명으로 되돌렸어요,Our team restored your real name,運営チームが実名に戻しました,
 profile_v14.096,반려됐어요,Rejected,差し戻されました,
@@ -1954,7 +1954,7 @@ login.oauth_cancelled,로그인을 취소했어요.,Login was cancelled.,ログ�
 login.oauth_invalid,로그인 요청을 확인하지 못했어요. 다시 시도해 주세요.,We couldn't verify the login request. Please try again.,ログインリクエストを確認できませんでした。もう一度お試しください。,
 room.001,화상 레슨 프로그램을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.,Couldn't load the video lesson program. Check your internet connection and tap again.,ビデオレッスンのプログラムを読み込めませんでした。インターネット接続を確認して、もう一度押してください。,
 room.002,화상 레슨,Video lesson,ビデオレッスン,
-room.003,수강생과,with student,生徒と,
+room.003,학생과,with student,生徒と,
 room.004,{expertDisplayName}과,with {expertDisplayName},{expertDisplayName}と,
 room.005,레슨 상세,Lesson details,レッスン詳細,
 room.006,{starts} · {durationMin}분 · {expertDisplayName} 1:1,{starts} · {durationMin} min · 1:1 {expertDisplayName},{starts}・{durationMin}分・{expertDisplayName} 1:1,
@@ -2008,7 +2008,7 @@ room.053,주소창 왼쪽의 자물쇠(또는 설정) 아이콘을 눌러요,Tap
 room.054,카메라 · 마이크를,Change camera and mic to,カメラ・マイクを,
 room.055,으로 바꿔요, ,に変更します,
 room.056,아래 '다시 확인'을 눌러요(안 되면 새로고침),"Tap ""Check again"" below (refresh if it doesn't work)",下の「再確認」を押します（だめなら再読み込み）,
-room.057,수강생,the student,生徒,
+room.057,학생,the student,生徒,
 room.058,선생님,the teacher,先生,
 room.059,마이크 켜기,Turn mic on,マイクをオン,
 room.060,마이크 끄기,Turn mic off,マイクをオフ,
@@ -2349,7 +2349,7 @@ app.order.016,선생님이 기한 안에 수락하지 않아 전액 환불했어
 app.order.017,선생님이 마감 안에 코멘트를 보내지 못해 전액 환불했어요. 홈에서 같은 분야의 다른 선생님을 찾아보세요.,"The teacher couldn't send comments by the deadline, so you've been fully refunded. Find another teacher in the same field on the home screen.",先生が期限内にコメントを送れなかったため全額返金しました。ホームで同じ分野の別の先生を探してみてください。,
 app.order.018,새 요청이에요. 수락하면 자료를 볼 수 있어요. 수락 기한이 지나면 자동으로 취소 · 환불돼요.,"New request. Accept to see the material. If the deadline passes, it's canceled and refunded automatically.",新しいリクエストです。承諾すると資料を見られます。承諾期限を過ぎると自動的にキャンセル・返金されます。,
 app.order.019,작성 중이에요. 코멘트를 하나 이상 남겨야 보낼 수 있어요.,In progress. Leave at least one comment to send.,作成中です。コメントを1つ以上残すと送信できます。,
-app.order.020,수강생이 자료를 다시 올리기를 기다리고 있어요(그동안 마감이 멈춰요).,Waiting for the student to upload again (the deadline is paused meanwhile).,受講生の再アップロードを待っています（その間、締め切りは止まります）。,
+app.order.020,학생이 자료를 다시 올리기를 기다리고 있어요(그동안 마감이 멈춰요).,Waiting for the student to upload again (the deadline is paused meanwhile).,受講生の再アップロードを待っています（その間、締め切りは止まります）。,
 app.order.021,예약 요청이에요. 확정하거나 거절해 주세요.,Booking request. Please confirm or decline.,予約リクエストです。確定またはお断りしてください。,
 app.order.022,온라인(앱 안 화상),Online (in-app video),オンライン（アプリ内ビデオ）,
 app.order.023,{withTime} · {l}분,{withTime} · {l} min,{withTime} · {l}分,
@@ -2376,10 +2376,10 @@ app.order.043,바꿀 시간: {withTime},New time: {withTime},変更後の時間�
 app.order.044,답변 기한: {withTime},Respond by: {withTime},返答期限：{withTime},
 app.order.045,상대의 답을 기다리고 있어요.,Waiting for the other person's reply.,相手の返答を待っています。,
 app.order.046,변경 요청을 거절했어요,Change request declined,変更リクエストをお断りしました,
-app.order.047,수락하면 수강생이 올린 영상 · 악보가 열려요.,Accepting opens the student's video · sheet music.,承諾すると受講生がアップロードした動画・楽譜が開きます。,
-app.order.048,수강생에게 코멘트가 도착했다고 알려요. 보낸 뒤에는 고칠 수 없어요.,We'll let the student know their comments have arrived. You can't edit them after sending.,受講生にコメントが届いたことをお知らせします。送信後は修正できません。,
+app.order.047,수락하면 학생이 올린 영상 · 악보가 열려요.,Accepting opens the student's video · sheet music.,承諾すると受講生がアップロードした動画・楽譜が開きます。,
+app.order.048,학생에게 코멘트가 도착했다고 알려요. 보낸 뒤에는 고칠 수 없어요.,We'll let the student know their comments have arrived. You can't edit them after sending.,受講生にコメントが届いたことをお知らせします。送信後は修正できません。,
 app.order.049,마감 하루 미루기,Extend the deadline by a day,締め切りを1日延ばす,
-app.order.050,"한 번만 미룰 수 있고, 수강생에게 알림이 가요.","You can only extend once, and the student will be notified.",延長は1回だけで、受講生に通知が届きます。,
+app.order.050,"한 번만 미룰 수 있고, 학생에게 알림이 가요.","You can only extend once, and the student will be notified.",延長は1回だけで、受講生に通知が届きます。,
 app.order.051,{Map} 올리기,Upload {Map},{Map}をアップロード,
 app.order.052,{num} 결제하기,Pay {num},{num}を決済する,
 app.order.053,다른 자료로 바꾸기,Use different material,別の資料に変える,
@@ -2387,16 +2387,16 @@ app.order.054,자료를 올리기 전이라 {num} 전액 환불돼요.,"You have
 app.order.055,선생님이 수락하기 전이라 {num} 전액 환불돼요.,"The teacher hasn't accepted yet, so {num} will be fully refunded.",先生の承諾前なので{num}全額返金されます。,
 app.order.056,코멘트에 문제가 있어요(운영팀),There's a problem with the comments (our team),コメントに問題があります（運営チーム）,
 app.order.057,레슨 입장(대기),Enter lesson (waiting room),レッスンに入室（待機）,
-app.order.058,확정하면 수강생에게 알림이 가요.,The student will be notified once you confirm.,確定すると受講生に通知が届きます。,
+app.order.058,확정하면 학생에게 알림이 가요.,The student will be notified once you confirm.,確定すると受講生に通知が届きます。,
 app.order.059,레슨 거절,Decline lesson,レッスンをお断り,
-app.order.060,수강생에게 전액 환불돼요.,The student will get a full refund.,受講生に全額返金されます。,
+app.order.060,학생에게 전액 환불돼요.,The student will get a full refund.,受講生に全額返金されます。,
 app.order.061,거절하고 환불했어요,Declined and refunded,お断りして返金しました,
 app.order.062,선생님 확정 전이라 전액 환불돼요.,"The teacher hasn't confirmed yet, so you'll get a full refund.",先生の確定前なので全額返金されます。,
 app.order.063,완료하면 정산이 확정돼요. 레슨 시작 시각이 지난 뒤에 완료할 수 있어요.,Completing finalizes the payout. You can complete it after the lesson start time has passed.,完了すると精算が確定します。レッスン開始時刻を過ぎてから完了できます。,
 app.order.064,레슨 취소(선생님 사정),Cancel lesson (teacher's reasons),レッスンをキャンセル（先生の都合）,
 app.order.065,확정 전이라 바로 취소돼요.,"It hasn't been confirmed, so it's canceled right away.",確定前なのですぐにキャンセルされます。,
 app.order.066,무료 취소 기한 안이면 전액 환불돼요. 기한이 지났으면 취소할 수 없어요 — 선생님께 시간 변경을 부탁하거나 고객센터로 문의해 주세요.,"Within the free cancellation period you get a full refund. After it, you can't cancel — ask the teacher to change the time or contact support.",無料キャンセル期限内なら全額返金されます。期限を過ぎるとキャンセルできません — 先生に時間変更をお願いするか、カスタマーセンターにお問い合わせください。,
-app.order.067,수강생이 다시 올릴 때까지 마감이 멈춰요.,The deadline pauses until the student uploads again.,受講生が再アップロードするまで締め切りが止まります。,
+app.order.067,학생이 다시 올릴 때까지 마감이 멈춰요.,The deadline pauses until the student uploads again.,受講生が再アップロードするまで締め切りが止まります。,
 app.order.068,무엇을 보완하면 될까요?,What should be improved?,何を補足すればよいですか？,
 app.order.069,보완할 내용을 적어 주세요.,Please describe what to improve.,補足してほしい内容を書いてください。,
 app.order.070,필기 이미지도 보낼까요?,Send handwritten images too?,手書きの画像も送りますか？,
@@ -2471,9 +2471,9 @@ app.pro_profile.028,같은 곡 다시 신청 할인,Discount for re-requesting t
 app.pro_profile.029,준비 중이에요.,Coming soon.,準備中です。,
 app.pro_profile.030,같은 곡 할인 받기,Offer same-piece discount,同じ曲の割引を適用する,
 app.pro_profile.031,같은 곡 {rd}% 할인 받기,Offer {rd}% off for the same piece,同じ曲で{rd}%割引を適用する,
-app.pro_profile.032,코멘트를 받은 수강생이 같은 곡을 다시 신청하면 할인해요. 비율은 운영 정책을 따라요.,Students who got comments get a discount when they request the same piece again. The rate follows our operating policy.,コメントを受けた受講生が同じ曲を再度申し込むと割引します。割引率は運営ポリシーに従います。,
+app.pro_profile.032,코멘트를 받은 학생이 같은 곡을 다시 신청하면 할인해요. 비율은 운영 정책을 따라요.,Students who got comments get a discount when they request the same piece again. The rate follows our operating policy.,コメントを受けた受講生が同じ曲を再度申し込むと割引します。割引率は運営ポリシーに従います。,
 app.pro_profile.033,커리큘럼 제목을 넣어 주세요.,Please enter a curriculum title.,カリキュラムのタイトルを入力してください。,
-app.pro_profile.034,수강생 프로필에 보이는 수업 흐름이에요. 모두 비우고 저장하면 커리큘럼을 숨겨요.,This is the lesson flow shown on your profile to students. Clear everything and save to hide the curriculum.,受講生向けプロフィールに表示されるレッスンの流れです。すべて空にして保存するとカリキュラムを非表示にします。,
+app.pro_profile.034,학생 프로필에 보이는 수업 흐름이에요. 모두 비우고 저장하면 커리큘럼을 숨겨요.,This is the lesson flow shown on your profile to students. Clear everything and save to hide the curriculum.,受講生向けプロフィールに表示されるレッスンの流れです。すべて空にして保存するとカリキュラムを非表示にします。,
 app.pro_profile.035,예: 입시 6개월 완성,e.g. 6-month audition prep,例：受験6か月完成,
 app.pro_profile.036,어떻게 가르치나요 (선택),How do you teach? (optional),どのように教えますか（任意）,
 app.pro_profile.037,단계 {_steps}/{maxSteps},Step {_steps}/{maxSteps},ステップ {_steps}/{maxSteps},
@@ -2482,7 +2482,7 @@ app.pro_profile.039,1~2주,1–2 weeks,1〜2週間,
 app.pro_profile.040,무엇을 하나요,What happens,何をしますか,
 app.pro_profile.041,후기에서 많이 나온 말(자동),Common words in reviews (auto),レビューでよく出た言葉（自動）,
 app.pro_profile.042,카드에 보일 항목을 두 가지 골라 주세요.,Please choose two items to show on the card.,カードに表示する項目を2つ選んでください。,
-app.pro_profile.043,취미로 배우는 수강생에게 보이는 카드예요. 보일 항목을 두 가지 골라 주세요(모두 끄면 카드를 숨겨요).,This card is shown to hobby learners. Choose two items to show (turn all off to hide the card).,趣味で学ぶ受講生に表示されるカードです。表示する項目を2つ選んでください（すべてオフにするとカードを非表示にします）。,
+app.pro_profile.043,취미로 배우는 학생에게 보이는 카드예요. 보일 항목을 두 가지 골라 주세요(모두 끄면 카드를 숨겨요).,This card is shown to hobby learners. Choose two items to show (turn all off to hide the card).,趣味で学ぶ受講生に表示されるカードです。表示する項目を2つ選んでください（すべてオフにするとカードを非表示にします）。,
 app.pro_profile.044,한마디,A few words,ひとこと,
 app.pro_profile.045,예: 처음이어도 괜찮아요,e.g. Beginners welcome,例：初めてでも大丈夫です,
 app.pro_profile.046,카드에 보일 두 항목,Two items on the card,カードに表示する2項目,
@@ -2515,7 +2515,7 @@ app.pro.018,금,Fri,金,
 app.pro.019,토,Sat,土,
 app.pro.020,레슨 가능 시간을 저장했어요,Availability saved,レッスン可能時間を保存しました,
 app.pro.021,준비 중이에요,Coming soon,準備中です,
-app.pro.022,"한국 시간(KST) 기준 60분 칸이에요. 칸을 누르면 열리고, 다시 누르면 닫혀요. 수강생은 열린 칸 중 빈 시간만 예약할 수 있어요.","60-minute slots in Korea time (KST). Tap a slot to open it, tap again to close it. Students can only book free times among open slots.",韓国時間（KST）基準の60分枠です。枠をタップすると開き、もう一度タップすると閉じます。受講生は開いている枠のうち空いている時間だけ予約できます。,
+app.pro.022,"한국 시간(KST) 기준 60분 칸이에요. 칸을 누르면 열리고, 다시 누르면 닫혀요. 학생은 열린 칸 중 빈 시간만 예약할 수 있어요.","60-minute slots in Korea time (KST). Tap a slot to open it, tap again to close it. Students can only book free times among open slots.",韓国時間（KST）基準の60分枠です。枠をタップすると開き、もう一度タップすると閉じます。受講生は開いている枠のうち空いている時間だけ予約できます。,
 app.pro.023,새로 여는 칸,Newly opened slots,新しく開く枠,
 app.pro.024,레슨 기간 (선택),Lesson period (optional),レッスン期間（任意）,
 app.pro.025,시작일 없음,No start date,開始日なし,
@@ -2541,13 +2541,13 @@ app.profile_v14.006,대회 · 순위,Competitions · rankings,コンクール・
 app.profile_v14.007,심사 경력 (한 줄에 하나),Jury experience (one per line),審査経歴（1行に1つ）,
 app.profile_v14.008,연주 활동 · 소속 (한 줄에 하나),Performances · affiliations (one per line),演奏活動・所属（1行に1つ）,
 app.profile_v14.009,매니지먼트 (선택),Management (optional),マネジメント（任意）,
-app.profile_v14.010,수강생에게는 서류로 확인한 경력만 ‘확인됨’으로 보여요. 증빙은 ‘경력 · 인증 서류’에 올려 주세요.,"Students only see career items verified by documents as ""Verified"". Upload proof under ""Career · verification documents"".",受講生には書類で確認した経歴だけが「確認済み」と表示されます。証明書類は「経歴・認証書類」にアップロードしてください。,
+app.profile_v14.010,학생에게는 서류로 확인한 경력만 ‘확인됨’으로 보여요. 증빙은 ‘경력 · 인증 서류’에 올려 주세요.,"Students only see career items verified by documents as ""Verified"". Upload proof under ""Career · verification documents"".",受講生には書類で確認した経歴だけが「確認済み」と表示されます。証明書類は「経歴・認証書類」にアップロードしてください。,
 app.profile_v14.011,대표 경력 한 줄 (16자 · 카드에 보여요),Headline career (16 chars · shown on cards),代表経歴ひとこと（16文字・カードに表示）,
 app.profile_v14.012,예) 서울대 음대 교수,"e.g. Professor, SNU College of Music",例）ソウル大学音楽大学教授,
 app.profile_v14.013,전문 분야 (5개까지),Specialties (up to 5),専門分野（5個まで）,
 app.profile_v14.014,가르치는 방식 (400자),Teaching style (400 chars),指導スタイル（400文字）,
-app.profile_v14.015,{a} 신청했어요. 승인되면 수강생에게 ‘{a2}’으로 보이고 사진이 가려져요.,"You applied for {a}. Once approved, students will see you as ""{a2}"" and your photo will be hidden.",{a}を申請しました。承認されると受講生には「{a2}」と表示され、写真が隠されます。,
-app.profile_v14.016,수강생에게 ‘{a}’으로 보이고 사진이 가려져요.,"Students see you as ""{a}"" and your photo is hidden.",受講生には「{a}」と表示され、写真が隠されます。,
+app.profile_v14.015,{a} 신청했어요. 승인되면 학생에게 ‘{a2}’으로 보이고 사진이 가려져요.,"You applied for {a}. Once approved, students will see you as ""{a2}"" and your photo will be hidden.",{a}を申請しました。承認されると受講生には「{a2}」と表示され、写真が隠されます。,
+app.profile_v14.016,학생에게 ‘{a}’으로 보이고 사진이 가려져요.,"Students see you as ""{a}"" and your photo is hidden.",受講生には「{a}」と表示され、写真が隠されます。,
 app.profile_v14.017,"{st}{reviewNote}
 사정이 있으면 다시 신청할 수 있어요.","{st}{reviewNote}
 If you have a reason, you can apply again.","{st}{reviewNote}
@@ -2584,7 +2584,7 @@ app.result.011,코멘트 쓰기,Write comments,コメントを書く,
 app.result.012,코멘트 결과,Comment results,コメント結果,
 app.result.013,코멘트가 도착했어요. 확인한 뒤 신청 상세에서 확정해 주세요.,"Your comments have arrived. After reviewing, please confirm in the request details.",コメントが届きました。確認したら申し込みの詳細で確定してください。,
 app.result.014,{s}번째 제출 · {media},Submission #{s} · {media},{s}回目の提出 · {media},
-app.result.015,"수강생 질문
+app.result.015,"학생 질문
 {s}","Student's question
 {s}","受講生の質問
 {s}",
@@ -3093,7 +3093,7 @@ v15.sc_sub,"연주 영상과 악보를 올리면 선생님이 영상을 끝까�
 v15.sec_comment,코멘트,Comments,コメント,웹 v15
 v15.sec_notes,선생님 악보,Teacher's scores,先生の楽譜,웹 v15
 v15.see_all,모두 보기,See all,すべて見る,웹 v15
-v15.settle_sub,크리틱 완료를 누르는 순간 수수료를 뺀 금액이 정산돼요. 지급일이 지나면 등록한 계좌로 보내 드려요.,"When you mark a critique complete, the amount minus fees is settled. After the payout date, we send it to your registered account.",クリティーク完了を押すと、手数料を引いた金額が精算されます。支払日を過ぎると登録した口座に送金します。,웹 v15
+v15.settle_sub,학생이 코멘트를 확인하거나 도착 7일이 지나면 수수료를 뺀 금액이 정산 확정돼요. 지급일이 지나면 등록한 계좌로 보내 드려요.,"Settlement is confirmed, minus fees, when the student checks the comment or 7 days after delivery. After the payout date we send it to your account.",生徒がコメントを確認するか、到着から7日経つと手数料を引いた金額が精算確定します。支払日を過ぎると登録口座にお送りします。,웹 v15
 v15.step1,*연주와 *악보를 올리세요,Upload your *playing and *score,*演奏と*楽譜をアップしましょう,웹 v15
 v15.step1_sub,"연주 영상과 악보, 지금 고민을 적어 신청해요. 선생님께는 「익명 학생」으로 보여요.","Send your video, score and what's bothering you. The teacher sees you as “Anonymous student.”",演奏動画と楽譜、今の悩みを書いて申し込みます。先生には「匿名の生徒」と表示されます。,웹 v15
 v15.step2,*악보 *위에 코멘트가 와요,Comments arrive *on *your score,*楽譜の*上にコメントが届きます,웹 v15
@@ -3253,3 +3253,105 @@ tv.teaches,이런 학생을 가르쳐요,Who I teach,こんな生徒を教えま
 tv.teaching,재직 · 출강,Positions,在職・出講,웹 v15 12-20
 tv.verified,레슨링크가 학력 · 경력 증명 서류를 확인했어요,LessonLink checked this teacher's education and career documents,レッスンリンクが学歴・経歴の証明書類を確認しました,웹 v15 12-20
 ob.a_soon,정산 계좌 등록은 준비 중이에요 · 열리면 정산 화면에서 등록해요,Payout account registration is coming soon · register later in Settlement,精算口座の登録は準備中です・開いたら精算画面で登録します,웹 v15 12-20
+mk.agree,결제한 뒤에는 환불되지 않는다는 것을 확인했어요,I understand there are no refunds after payment,決済後は返金されないことを確認しました,웹 v15 12-20
+mk.buy_title,악보 구매,Buy score,楽譜の購入,웹 v15 12-20
+mk.methods,결제창에서 카드 · 카카오페이 · 네이버페이 등으로 결제해요. 결제하면 바로 PDF를 내려받을 수 있어요.,"Pay by card, KakaoPay, Naver Pay and more in the payment window. You can download the PDF right after.",決済画面でカード・カカオペイ・NAVERペイなどで決済します。決済後すぐPDFをダウンロードできます。,웹 v15 12-20
+mk.mine,내가 산 악보 {n},My scores {n},購入した楽譜 {n},웹 v15 12-20
+mk.need_agree,환불 안내에 동의해 주세요,Please agree to the refund notice,返金案内に同意してください,웹 v15 12-20
+mk.no_refund,디지털 악보라 구매한 뒤에는 환불되지 않아요,Digital scores can't be refunded after purchase,デジタル楽譜のため購入後の返金はできません,웹 v15 12-20
+mk.pay,{amount} 결제하기,Pay {amount},{amount} 決済する,웹 v15 12-20
+mk.preview_bars,맛보기는 1~8마디 · 나머지는 모자이크,Preview shows bars 1–8 · the rest is blurred,試し見は1〜8小節・残りはモザイク,웹 v15 12-20
+mk.results,검색 결과 {n}개,{n} results,検索結果 {n}件,웹 v15 12-20
+mk.search,곡명 · 작곡가 · 선생님으로 검색,"Search by title, composer or teacher",曲名・作曲家・先生で検索,웹 v15 12-20
+my.edit,수정,Edit,修正,웹 v15 12-20
+my.email_off,이메일을 숨겼어요,Email hidden,メールを非公開にしました,웹 v15 12-20
+my.email_on,이메일을 공개했어요,Email shown,メールを公開しました,웹 v15 12-20
+my.email_public,이메일 공개,Show email,メール公開,웹 v15 12-20
+my.email_public_hint,켜면 상세 화면에 이메일이 보여요. 휴대폰은 늘 가려요.,"When on, your email shows on your page. Your phone is always hidden.",オンにすると詳細画面にメールが表示されます。電話番号は常に非公開です。,웹 v15 12-20
+my.empty,아직 없어요,Not set,未設定,웹 v15 12-20
+my.proof_hint,바꾼 내용의 증명 서류,Proof for what you changed,変更した内容の証明書類,웹 v15 12-20
+my.proof_need,{kind}를 함께 올려 주세요,Please attach {kind},{kind}を一緒にアップしてください,웹 v15 12-20
+my.public,공개 설정,Visibility,公開設定,웹 v15 12-20
+my.public_sub,이름을 가리고 활동하려면 신청해 주세요. 운영팀이 확인한 뒤 바뀌어요.,Apply to work with your name hidden. It changes after our team checks it.,名前を隠して活動するには申請してください。運営チームの確認後に変わります。,웹 v15 12-20
+my.saved_recheck,저장했어요 · 운영팀이 서류를 보고 다시 확인해요,Saved · our team will recheck with your documents,保存しました・運営チームが書類で再確認します,웹 v15 12-20
+my.sub,가입할 때 적은 항목이에요. 섹션마다 수정할 수 있어요.,What you entered at sign-up. Edit each section.,登録時に入力した項目です。セクションごとに修正できます。,웹 v15 12-20
+my.view_file,파일 보기,View file,ファイルを見る,웹 v15 12-20
+ov.auto_refund_by,{at}까지 선생님이 수락하지 않으면 자동으로 전액 환불돼요. 수락 전에는 직접 취소해도 전액 환불돼요.,"If the teacher doesn't accept by {at}, you get a full refund automatically. Before acceptance you can also cancel for a full refund.",{at}までに先生が受諾しなければ自動で全額返金されます。受諾前は自分でキャンセルしても全額返金されます。,웹 v15 12-20
+ov.cancel_refund,취소하고 전액 환불,Cancel for full refund,キャンセルして全額返金,웹 v15 12-20
+ov.closed_fix,확인을 마쳐서 보완 요청은 닫혔어요 · 문제가 있으면,"You confirmed, so revision requests are closed · If something's wrong,",確認済みのため補足リクエストは締め切られました・問題があれば,웹 v15 12-20
+ov.confirm_body,"확인하면 선생님 정산이 확정되고, 보완 요청은 더 할 수 없어요.","Once you confirm, the teacher's settlement is final and you can't request revisions.",確認すると先生の精算が確定し、補足リクエストはできなくなります。,웹 v15 12-20
+ov.confirm_note,고칠 곳이 있으면 확인하기 전에 보완 요청을 해 주세요.,"If something needs fixing, request a revision before confirming.",直してほしい所があれば、確認する前に補足リクエストをしてください。,웹 v15 12-20
+ov.confirm_ok,코멘트 확인했어요,I've checked the comments,コメントを確認しました,웹 v15 12-20
+ov.confirm_title,코멘트를 확인했나요?,Have you checked the comments?,コメントを確認しましたか？,웹 v15 12-20
+ov.confirmed,확인 완료,Confirmed,確認完了,웹 v15 12-20
+ov.contact,문의하기,Contact us,お問い合わせ,웹 v15 12-20
+ov.review_confirm,리뷰 쓰고 확인하기,Write a review and confirm,レビューを書いて確認する,웹 v15 12-20
+ov.tab_done,확인 완료,Confirmed,確認完了,웹 v15 12-20
+ov.tab_fix,보완 요청,Revision,補足リクエスト,웹 v15 12-20
+ov.tab_wait,확인 기다림,Awaiting your check,確認待ち,웹 v15 12-20
+po.accept,수락하기,Accept,受諾する,웹 v15 12-20
+po.accept_by,{at}까지 수락,Accept by {at},{at}までに受諾,웹 v15 12-20
+po.accept_k_amount,정산 예정,Expected settlement,精算予定,웹 v15 12-20
+po.accept_k_by,수락 기한,Accept by,受諾期限,웹 v15 12-20
+po.accept_k_due,코멘트 마감,Comment deadline,コメント締切,웹 v15 12-20
+po.accept_note,수락한 때부터 코멘트 마감이 시작돼요. 기한 안에 수락하지 않으면 자동 취소 · 전액 환불돼요. 정산 예정 금액은 수수료를 빼기 전 결제 금액이에요.,"The comment deadline starts when you accept. If you don't accept in time, the order is cancelled and fully refunded. The amount shown is before fees.",受諾した時点からコメント締切が始まります。期限内に受諾しないと自動キャンセル・全額返金されます。精算予定額は手数料を引く前の決済額です。,웹 v15 12-20
+po.accept_only,수락만 하기,Accept only,受諾だけする,웹 v15 12-20
+po.accept_title,이 주문을 수락할까요?,Accept this order?,この注文を受諾しますか？,웹 v15 12-20
+po.accept_write,수락하고 코멘트 쓰기,Accept and write,受諾してコメントを書く,웹 v15 12-20
+po.accepted,수락했어요,Accepted,受諾しました,웹 v15 12-20
+po.all_products,전체 상품,All products,全商品,웹 v15 12-20
+po.csv_due,마감,Deadline,締切,웹 v15 12-20
+po.csv_id,주문 번호,Order ID,注文番号,웹 v15 12-20
+po.due,{at} 마감,Due {at},{at} 締切,웹 v15 12-20
+po.excel,엑셀,Excel,Excel,웹 v15 12-20
+po.intake,접수 설정,Intake,受付設定,웹 v15 12-20
+po.kp_basis,{m} 1일 ~ 오늘 결제 기준,Paid from the 1st of {m} to today,{m}1日〜今日の決済基準,웹 v15 12-20
+po.kp_fix,보완 요청,Revision requests,補足リクエスト,웹 v15 12-20
+po.kp_month,이번 달 정산 확정,Confirmed this month,今月の精算確定,웹 v15 12-20
+po.lb_student_fix,학생이 보완 요청,Student asked for revision,生徒が補足リクエスト,웹 v15 12-20
+po.lb_teacher_fix,선생님이 보완 요청,You asked for materials,先生が補足リクエスト,웹 v15 12-20
+po.market_sub,판매 중인 악보와 코멘트 노트 보관함이에요. 보관함의 노트는 악보마켓에 올릴 수 있어요.,Your scores on sale and comment-note archive. Notes in the archive can be listed in the shop.,販売中の楽譜とコメントノート保管庫です。保管庫のノートは楽譜マーケットに出品できます。,웹 v15 12-20
+po.note_empty,아직 팔린 악보가 없어요,No scores sold yet,まだ売れた楽譜はありません,웹 v15 12-20
+po.note_info,악보마켓은 결제하는 순간 정산이 확정돼요,Shop sales are settled the moment they're paid,楽譜マーケットは決済時点で精算確定します,웹 v15 12-20
+po.note_title,상품,Product,商品,웹 v15 12-20
+po.paid,결제일,Paid on,決済日,웹 v15 12-20
+po.paid_at,{at} 결제,Paid {at},{at} 決済,웹 v15 12-20
+po.paused,학생 자료 기다리는 중 · 마감 멈춤,Waiting for student materials · deadline paused,生徒の資料待ち・締切停止,웹 v15 12-20
+po.price_change,가격 바꾸기,Change price,価格を変更,웹 v15 12-20
+po.price_per,넘으면 1분마다 +{price},+{price} per extra minute,超過1分ごと +{price},웹 v15 12-20
+po.price_upto,{min}분까지 {price},{price} up to {min} min,{min}分まで {price},웹 v15 12-20
+po.search,검색,Search,検索,웹 v15 12-20
+po.sort_amount,금액 순,By amount,金額順,웹 v15 12-20
+po.sort_due,마감 순,By deadline,締切順,웹 v15 12-20
+po.sort_paid,최근 결제 순,Recently paid,最近の決済順,웹 v15 12-20
+po.st_accept,수락,Accept,受諾,웹 v15 12-20
+po.st_check,학생 확인,Student check,生徒確認,웹 v15 12-20
+po.st_done,정산 확정,Settled,精算確定,웹 v15 12-20
+po.st_paid,결제 완료,Paid,決済完了,웹 v15 12-20
+po.st_write,코멘트 쓰기,Write,コメント作成,웹 v15 12-20
+po.tab_accept,수락 대기,Awaiting acceptance,受諾待ち,웹 v15 12-20
+po.tab_all,전체,All,すべて,웹 v15 12-20
+po.tab_check,학생 확인 중,Student reviewing,生徒確認中,웹 v15 12-20
+po.tab_done,정산 확정,Settled,精算確定,웹 v15 12-20
+po.tab_fix,자료 보완 요청,Materials requested,資料補足リクエスト,웹 v15 12-20
+po.tab_ing,진행 중,In progress,進行中,웹 v15 12-20
+po.tab_soon,마감 임박,Due soon,締切間近,웹 v15 12-20
+st.after,그다음 지급,Following payout,その次の支払い,웹 v15 12-20
+st.all_status,전체 상태,All statuses,全ステータス,웹 v15 12-20
+st.m_day,일별,Daily,日別,웹 v15 12-20
+st.m_item,건별,Per order,件別,웹 v15 12-20
+st.m_month,월별,Monthly,月別,웹 v15 12-20
+st.month_suffix,월, mo,月,웹 v15 12-20
+st.monthly,월별 정산 확정,Settled by month,月別精算確定,웹 v15 12-20
+st.n_items,{n}건,{n} items,{n}件,웹 v15 12-20
+st.next,다음 지급,Next payout,次の支払い,웹 v15 12-20
+st.p_3m,최근 3개월,Last 3 months,直近3か月,웹 v15 12-20
+st.p_all,전체 기간,All time,全期間,웹 v15 12-20
+st.p_last,지난달,Last month,先月,웹 v15 12-20
+st.p_this,이번 달,This month,今月,웹 v15 12-20
+st.popup_blocked,팝업이 막혀 있어요. 팝업을 허용해 주세요.,Pop-ups are blocked. Please allow them.,ポップアップがブロックされています。許可してください。,웹 v15 12-20
+st.statement,지급명세서,Payment statement,支払明細書,웹 v15 12-20
+st.tax_note,개인은 3.3% 원천징수 · 지급일은 정책 확정 전(가정),3.3% withholding for individuals · payout dates not final,個人は3.3%源泉徴収・支払日はポリシー確定前（仮）,웹 v15 12-20
+step.v_accepted,선생님 수락,Teacher accepted,先生が受諾,웹 v15 12-20
+step.v_checked,확인,Checked,確認,웹 v15 12-20
+step.v_received,접수,Received,受付,웹 v15 12-20
