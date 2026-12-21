@@ -9,6 +9,7 @@ import { createTossClient } from './modules/payments/toss.js';
 import { createPaypleClient } from './modules/payments/payple.js';
 import { createTossPayoutClient } from './modules/payouts/toss.js';
 import { createPaypleHubClient } from './modules/payouts/payple.js';
+import { parseAccountKey } from './modules/payouts/bank.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -94,6 +95,12 @@ const paypleHub =
       }
     : undefined;
 
+// 자체 정산(회사 계좌에서 직접 이체, 정책 self_settlement_enabled). 선생님 계좌번호 암호화 키(32바이트 hex/base64, Secret Manager).
+// 비어 있으면 자체 정산 계좌 등록 · 대량이체 파일은 503
+const accountKey = parseAccountKey(env('SETTLEMENT_ACCOUNT_KEY'));
+if (env('SETTLEMENT_ACCOUNT_KEY') && !accountKey) console.error('SETTLEMENT_ACCOUNT_KEY must be 32 bytes (hex 64 or base64)');
+const bankPayout = accountKey ? { accountKey } : undefined;
+
 // LiveKit Cloud(화상 레슨). 비어 있으면 입장 API만 503 '준비 중'. 비밀은 Secret Manager에서
 const lkUrl = env('LIVEKIT_URL');
 const lkKey = env('LIVEKIT_API_KEY');
@@ -113,6 +120,7 @@ const app = createApp({
   payments,
   payouts,
   paypleHub,
+  bankPayout,
   liveKit,
   // 웹 푸시를 눌렀을 때 열 주소의 앞부분
   push: createFcmSender(projectId, env('WEB_BASE_URL') ?? `https://${projectId}.web.app/`),

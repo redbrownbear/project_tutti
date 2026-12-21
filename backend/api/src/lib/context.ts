@@ -6,6 +6,7 @@ import type { SocialLoginDeps } from '../modules/auth/social.js';
 import type { PaymentDeps } from '../modules/payments/service.js';
 import type { PayoutDeps } from '../modules/payouts/service.js';
 import type { PaypleHubDeps } from '../modules/payouts/payple-service.js';
+import type { BankPayoutDeps } from '../modules/payouts/bank.js';
 import type { PushSender } from '../modules/push/service.js';
 import type { LiveKitConfig } from '../modules/video/livekit.js';
 
@@ -38,6 +39,8 @@ export type AppDeps = {
   payouts?: PayoutDeps | undefined;
   /** 페이플 정산지급대행. 있으면 정산 계좌 · 지급은 페이플로(토스 지급대행보다 먼저) */
   paypleHub?: PaypleHubDeps | undefined;
+  /** 자체 정산 계좌번호 암호화 키. 없으면 자체 정산 계좌 등록 · 대량이체 파일은 503 */
+  bankPayout?: BankPayoutDeps | undefined;
   /** FCM 푸시 발송. 없으면 /jobs/push는 503(알림함에는 그대로 쌓인다) */
   push?: PushSender | undefined;
   /** LiveKit Cloud(화상 레슨). 없으면(키를 넣기 전) 입장 API는 503 '준비 중' */

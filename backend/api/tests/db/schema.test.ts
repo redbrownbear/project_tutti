@@ -146,6 +146,8 @@ describe('0001_init schema', () => {
       // 웹 v4 #21: 같은 곡 다시 신청 10%, 선생님 기본 꺼짐(0032)
       { key: 'repeat_discount_default_on', value: false },
       { key: 'repeat_request_discount_pct', value: 10 },
+      // 2026-12-21 자체 정산 기획서: 기본 꺼짐(0075, 법률 · 세무 확인 전)
+      { key: 'self_settlement_enabled', value: false },
       { key: 'service_price_range', value: { min: 1000, max: 5000000 } },
       { key: 'settlement_payout_day', value: 10 },
       // 2026-12-16 토스 입점 조건 · 선생님 사업자등록증 필수(0072, PG 보류로 기본 끔)

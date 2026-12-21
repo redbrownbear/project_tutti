@@ -4,6 +4,8 @@ import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
 import { kstDate } from '../../lib/kst.js';
 import { requireUser } from '../auth/middleware.js';
 import { getMyPayoutAccount, savePayoutAccount } from './accounts.js';
+import { getMyBankAccount, saveBankAccount } from './bank.js';
+import { selfSettlementEnabled } from '../settlements/tax.js';
 import { createPayouts, handlePayoutWebhook, listPayoutsForAdmin, syncPayout } from './service.js';
 import type { PayoutStatus } from './service.js';
 import {
@@ -45,6 +47,14 @@ const paypleAccountBody = z
   })
   .strict();
 
+const bankAccountBody = z
+  .object({
+    bankCode: z.string().regex(/^\d{3}$/),
+    accountNumber: z.string().regex(/^\d{6,16}$/),
+    holderName: z.string().trim().min(1).max(50),
+  })
+  .strict();
+
 const createBody = z
   .object({
     scheduleType: z.enum(['EXPRESS', 'SCHEDULED']),
@@ -77,11 +87,19 @@ export function registerPayoutRoutes(app: App, deps: AppDeps) {
 
   app.get('/payout-account', async (c) => {
     const uid = c.get('user').id;
+    // 자체 정산이 켜져 있으면 회사가 직접 이체할 계좌(지급대행보다 먼저)
+    if (await selfSettlementEnabled(deps.db))
+      return c.json({ account: await getMyBankAccount(deps.db, uid), available: !!deps.bankPayout, provider: 'bank' });
     if (deps.paypleHub) return c.json({ account: await getMyPaypleAccount(deps.db, uid), available: true, provider: 'payple' });
     return c.json({ account: await getMyPayoutAccount(deps.db, deps.payouts, uid), available: !!deps.payouts, provider: 'toss' });
   });
 
   app.put('/payout-account', async (c) => {
+    if (await selfSettlementEnabled(deps.db)) {
+      if (!deps.bankPayout) return fail(c, 503, 'payout.unavailable', '정산 계좌 등록은 준비 중이에요.');
+      const input = await readBody(c, bankAccountBody);
+      return c.json({ account: await saveBankAccount(deps.db, deps.bankPayout, c.get('user').id, input) });
+    }
     if (deps.paypleHub) {
       const input = await readBody(c, paypleAccountBody);
       return c.json({ account: await savePaypleAccount(deps.db, deps.paypleHub, c.get('user').id, input) });

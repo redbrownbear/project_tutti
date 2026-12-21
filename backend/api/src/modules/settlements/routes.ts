@@ -11,8 +11,9 @@ import {
   markSettlementPaid,
 } from './service.js';
 import type { SettlementStatus } from './service.js';
+import { registerBankSettlementRoutes } from '../payouts/bank-routes.js';
 
-const STATUSES = ['pending', 'payable', 'processing', 'paid', 'failed', 'held', 'cancelled'] as const;
+const STATUSES = ['pending', 'payable', 'processing', 'paid', 'adjusted', 'failed', 'held', 'cancelled'] as const;
 const paidBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
 const feeBody = z
   .object({
@@ -29,6 +30,7 @@ export function registerSettlementRoutes(app: App, deps: AppDeps) {
   app.use('/settlements/*', requireUser(deps));
 
   app.get('/settlements', async (c) => c.json(await listMySettlements(deps.db, c.get('user').id)));
+  registerBankSettlementRoutes(app, deps);
 
   app.get('/settlements/:id', async (c) => {
     const id = idParam(c, '정산이 없어요.');

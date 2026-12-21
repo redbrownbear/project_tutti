@@ -16,7 +16,7 @@ import type { PayoutDeps } from './service.js';
 export type PayoutAccount = {
   id: string;
   /** 지급대행 회사. 화면은 이 값으로 입력 칸을 고른다 */
-  provider: 'toss' | 'payple';
+  provider: 'toss' | 'payple' | 'bank';
   businessType: BusinessType;
   bankCode: string;
   accountMasked: string;

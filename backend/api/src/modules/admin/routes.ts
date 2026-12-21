@@ -11,6 +11,7 @@ import { registerAdminCompetitionRoutes } from '../competitions/routes.js';
 import { registerAdminSettingRoutes } from '../settings/admin.js';
 import { registerAdminSettlementRoutes } from '../settlements/routes.js';
 import { registerAdminPayoutRoutes } from '../payouts/routes.js';
+import { registerAdminBankPayoutRoutes } from '../payouts/bank-routes.js';
 import { registerAdminReferralRoutes } from '../referrals/routes.js';
 import { registerAdminOrderRoutes } from './orders.js';
 import { registerAdminLessonRoutes } from './lessons.js';
@@ -78,6 +79,7 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
   registerAdminSupportRoutes(app, deps);
   registerAdminSettlementRoutes(app, deps);
   registerAdminPayoutRoutes(app, deps);
+  registerAdminBankPayoutRoutes(app, deps);
   registerAdminReferralRoutes(app, deps);
   registerAdminNoteRoutes(app, deps);
   registerAdminSettingRoutes(app, deps);
