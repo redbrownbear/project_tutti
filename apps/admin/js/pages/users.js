@@ -17,7 +17,7 @@ const LOG_ACTION = {
   "admin.bootstrap_grant": "관리자 지정(첫 관리자)",
 };
 
-const ROLE_TABS = [["", "전체"], ["user", "수강생"], ["expert", "선생님"], ["admin", "관리자"]];
+const ROLE_TABS = [["", "전체"], ["user", "학생"], ["expert", "선생님"], ["admin", "관리자"]];
 
 export async function usersPage(el, { query }) {
   const role = ROLE[query.role] ? query.role : "";
@@ -116,7 +116,7 @@ async function openUser(id, redraw) {
     if (b.dataset.act === "revoke-expert") {
       const r = await confirmDialog({
         title: "선생님 자격 해제",
-        body: "선생님 자격을 내려 학생(일반 회원)으로 돌려요. 판매 중인 상품 · 코멘트 노트는 일시 중지되고, 수강생으로는 계속 이용할 수 있어요. 본인이 다시 심사를 신청할 수 있어요. 진행 중인 주문이 있으면 정지할 수 없어요. 사유는 본인에게 보여요.",
+        body: "선생님 자격을 내려 학생(일반 회원)으로 돌려요. 판매 중인 상품 · 코멘트 노트는 일시 중지되고, 학생으로는 계속 이용할 수 있어요. 본인이 다시 심사를 신청할 수 있어요. 진행 중인 주문이 있으면 정지할 수 없어요. 사유는 본인에게 보여요.",
         fields: [{ key: "reason", label: "사유", type: "textarea", required: true }],
         ok: "선생님 자격 해제",
         danger: true,

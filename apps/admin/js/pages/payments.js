@@ -30,7 +30,7 @@ export async function paymentsPage(el, { query }) {
   const draw = () => pagedTable(listEl, (cursor) => api.payments({ status: tab || undefined, cursor }), "payments", {
     empty: `${NAME[tab]} 결제가 없어요`,
     head: html`<colgroup><col><col style="width:14%"><col style="width:13%"><col style="width:12%"><col style="width:12%"><col style="width:14%"></colgroup>
-      <thead><tr><th>주문</th><th>수강생</th><th>결제 금액</th><th>결제</th><th>주문 상태</th><th>결제 시각</th></tr></thead>`,
+      <thead><tr><th>주문</th><th>학생</th><th>결제 금액</th><th>결제</th><th>주문 상태</th><th>결제 시각</th></tr></thead>`,
     row: (pm) => {
       const [pn, pc] = label(PAYMENT_STATUS, pm.status);
       const [on, oc] = label(ORDER_STATUS, pm.orderStatus);

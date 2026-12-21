@@ -12,6 +12,7 @@ import { lessonsPage } from "./pages/lessons.js";
 import { ordersPage } from "./pages/orders.js";
 import { paymentsPage } from "./pages/payments.js";
 import { policiesPage } from "./pages/policies.js";
+import { launchPage } from "./pages/launch.js";
 import { settlementsPage } from "./pages/settlements.js";
 import { readyPage } from "./pages/ready.js";
 import { referralsPage } from "./pages/referrals.js";
@@ -23,7 +24,7 @@ export const MENU = [
   {
     group: "회원",
     items: [
-      { path: "/users", label: "회원", title: "회원", ready: true, desc: "수강생 · 선생님 검색, 이용 정지, 관리자 지정", page: usersPage },
+      { path: "/users", label: "회원", title: "회원", ready: true, desc: "학생 · 선생님 검색, 이용 정지, 관리자 지정", page: usersPage },
       { path: "/experts", label: "선생님 심사", ready: true, title: "선생님 심사", desc: "프로필을 보고 승인하거나 반려해요", page: expertsPage },
       { path: "/anonymity", label: "이름 가리기", title: "이름 가리기 신청", ready: true, desc: "겸직 규정 등으로 실명을 가리려는 선생님의 신청 — 승인하면 공개 화면에 ‘김OO’로 보여요", page: anonymityPage },
       { path: "/videos", label: "경력 서류 · 소개 영상", title: "경력 서류 · 소개 영상", ready: true, desc: "서류를 확인하면 '경력 확인됨', 영상은 승인해야 프로필에 보여요", page: credentialsPage },
@@ -38,7 +39,7 @@ export const MENU = [
       { path: "/fix-requests", label: "코멘트 보완 요청", title: "코멘트 보완 요청", ready: true, desc: "학생이 요청한 코멘트 보완 — 선생님 답이 없거나 학생이 이견을 내면 운영팀이 확인해요", page: fixRequestsPage },
       { path: "/lessons", label: "레슨 예약", title: "레슨 예약", ready: true, desc: "다가오는 레슨 · 시간 변경 요청 · 취소 사유(KST)", page: lessonsPage },
       { path: "/payments", label: "결제 · 환불", title: "결제 · 환불", ready: true, desc: "결제 내역과 결제 취소가 안 된 환불 다시 시도", page: paymentsPage },
-      { path: "/settlements", label: "정산", title: "정산", ready: true, desc: "지급일이 된 정산을 토스페이먼츠 지급대행으로 선생님 계좌에 보내요", page: settlementsPage },
+      { path: "/settlements", label: "정산", title: "정산", ready: true, desc: "지급일이 된 정산을 정산지급대행(페이플)으로 선생님 계좌에 보내요", page: settlementsPage },
       { path: "/referrals", label: "추천 보상", title: "추천 보상", ready: true, desc: "선생님을 추천한 분에게 주는 보상 — 직접 보낸 뒤 지급 완료로 기록해요", page: referralsPage },
     ],
   },
@@ -55,6 +56,7 @@ export const MENU = [
   {
     group: "설정",
     items: [
+      { path: "/launch", label: "오픈 점검", title: "오픈 점검", ready: true, desc: "결제사 키만 넣으면 열 수 있는지 — 결제 · 정산 · 테스트 스위치 · 정책값", page: launchPage },
       { path: "/policies", label: "정책", title: "정책", ready: true, desc: "가격 범위 · 마감 · 보관 기간 · 수수료 — 정해지면 여기서 바꿔요", page: policiesPage },
       { path: "/categories", label: "분야 · 노출", title: "분야 · 노출", ready: true, desc: "장르 · 악기 추가와 노출 순서 · 오픈 예정", page: categoriesPage },
       { path: "/schools", label: "학교", title: "학교", ready: true, desc: "선생님 프로필에 고르는 출신 · 출강 학교 목록", page: schoolsPage },
