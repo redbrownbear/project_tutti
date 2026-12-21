@@ -1,0 +1,53 @@
+# 오픈 순서 (PG 연결 → LIVE 공개)
+
+2026-12-22 기준. 결제는 페이플(카드 · 카카오페이 · 네이버페이), 선생님 지급은 페이플 정산지급대행이다.
+코드는 결제사 키만 넣으면 그대로 돈다 — 환경 값으로만 켜고, 코드를 바꾸지 않는다.
+관리자 **설정 › 오픈 점검**(`GET /admin/launch-check`)이 아래 항목을 환경마다 보여 준다(할 일 · 확인 · 준비됨).
+
+## 0. 오픈 범위
+
+- 학생 웹: 악보 코멘트 + 악보마켓. 1:1 · 대면 레슨은 닫혀 있다(웹 v15, 코드는 남겨 둠).
+- 선생님: 가입 7단계 → 심사 → 시작 준비(코멘트 상품 · 정산 계좌, 악보마켓은 선택) → 선생님 메뉴.
+- 정산: 학생이 코멘트를 확인하거나 도착 뒤 `order_auto_confirm_days`가 지나면 정산 확정 → 지급일에 지급.
+  악보마켓은 결제 즉시 확정, 환불 없음.
+
+## 1. 페이플 계약 · 키를 받으면 (DEV에서 먼저)
+
+1. Secret Manager에 결제 키: `PAYPLE_CST_ID` · `PAYPLE_CUST_KEY` · `PAYPLE_CLIENT_KEY` · `PAYPLE_REFUND_KEY`.
+2. Cloud Run 환경 변수: `PAYPLE_ENV=test`, `PAYPLE_REFERER=https://dev.lesson-link.co`,
+   `PAYPLE_RESULT_URL=https://<DEV API>/payments/payple/result`, `PAYMENT_PROVIDER=payple`.
+   Windows PowerShell에서는 `--update-env-vars`를 변수마다 따로 준다(쉼표로 이으면 값이 붙는다).
+3. 페이플 관리자: 결제창 도메인 등록, 기본정보 › 웹훅 URL `https://<API>/payments/payple/webhook`.
+4. 정산지급대행: `scripts/setup-payple-nat.cmd`(고정 IP, GCP 비용 생김) → 나온 IP를 페이플 White IP에 등록 →
+   `PAYPLE_HUB_CST_ID` · `PAYPLE_HUB_CUST_KEY` · `PAYPLE_HUB_ENV=test` · `PAYPLE_HUB_WEBHOOK_URL`.
+5. 관리자 정책 `payment_test_mode` 끄기 → 오픈 점검이 결제 · 정산 줄에서 '할 일'이 없어야 한다.
+6. DEV에서 확인: 코멘트 결제(카드 · 카카오 · 네이버) → 선생님 수락 → 코멘트 → 학생 확인 → 정산 확정,
+   환불(수락 전 취소), 악보마켓 구매, 정산 계좌 등록, 관리자 지급 요청(테스트 서버는 1,000원 고정).
+
+## 2. LIVE 준비 (사용자 허락 뒤에만)
+
+1. main → `live` 병합(직접 커밋 금지). Actions가 LIVE에 배포한다.
+2. LIVE Cloud Run에 운영 키: 위 값과 같은 이름으로 `PAYPLE_ENV=live`, `PAYPLE_HUB_ENV=live`,
+   `PAYPLE_REFERER=https://lesson-link.co`, LIVE API 주소의 `PAYPLE_RESULT_URL`.
+   LIVE용 고정 IP는 `scripts/setup-payple-nat.cmd live`, 지급 알림 주소는 파트너관리자에 등록.
+3. 공용 데이터 복사: `GET /jobs/shared-data`(DEV) → `POST /jobs/shared-data`(LIVE). 분야 · FAQ · 정책값 · 수수료 정책 · 학교 · 일정.
+   사용자 · 주문 · 결제는 옮기지 않는다.
+4. LIVE 정책: `payment_test_mode` 끔, `lesson_room_test_mode` 끔, `teacher_preregistration_open` 끔(오픈 때),
+   `self_settlement_enabled` 끔(세무 · 법률 확인 전), 필수 정책값(오픈 점검 '정책' 줄) 모두 채움.
+5. 테스트 계정 닫기: PG 심사가 끝나면 `TEST_LOGIN_EMAILS`를 빈 값으로, `TEST_AUTO_APPROVE_EMAILS` 지우기. `DEV_ACCESS`는 LIVE에 넣지 않는다.
+6. 예약 작업(Cloud Scheduler, asia-northeast3 · Asia/Seoul, 헤더 `X-Jobs-Token`): DEV와 같게 `/jobs/orders` 5분, `/jobs/push` 1분, `/jobs/files` 1시간,
+   그리고 `/jobs/payouts` 30분(지급 결과 동기화). `/jobs/competitions`는 콩쿠르 출처를 쓸 때만.
+7. 웹 사업자 정보: `apps/web/js/config.js` `business.mailOrderNo`에 통신판매업 신고번호(지금 '신고 진행 중').
+8. 출시 전 비밀 바꾸기: LiveKit 키(대화에 한 번 붙여 넣은 적 있음), 쓰지 않는 토스 키 · 웹훅 지우기.
+
+## 3. 공개
+
+1. 오픈 점검(LIVE)에서 '할 일' 0개, '확인'은 하나씩 콘솔에서 확인.
+2. `scripts/hosting-env.mjs` LIVE: 페이플 심사 동안 `closedHosts`가 비어 있다(12-19 임시 공개). 심사 뒤 공개 전까지는 다시 닫고,
+   공개할 때 `closedHosts` · `closedOpenPaths`를 비우고 `index: true`로 → main 커밋 → `live` 병합 · 배포.
+3. 실제 카드로 소액 결제 → 관리자 환불까지 한 번.
+
+## 아직 정하지 않은 것
+
+- 원천징수 소득 구분(사업소득 3.3% · 기타소득 8.8%) — 세무사. 자체 정산은 그 전까지 끔.
+- 선생님 사업자등록증 필수 여부(`teacher_business_required`, 지금 끔) — 페이플 하위 판매자 조건 확인 뒤.
