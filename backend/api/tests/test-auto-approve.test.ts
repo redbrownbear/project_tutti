@@ -11,7 +11,8 @@ const verify: VerifyIdToken = async (t) => {
 };
 
 // LIVE PG 심사용 선생님(pg-teacher)은 심사 신청하면 바로 승인된다(관리자 테스트 계정을 LIVE에 두지 않으므로)
-describe('PG 심사용 테스트 선생님 자동 승인', () => {
+// 테스트마다 새 DB에 마이그레이션을 모두 돌려서 CI에서는 기본 5초를 넘길 때가 있다
+describe('PG 심사용 테스트 선생님 자동 승인', { timeout: 20_000 }, () => {
   async function setup() {
     const db = await freshDb();
     const app = createApp({
