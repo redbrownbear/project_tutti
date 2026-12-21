@@ -3,7 +3,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { listMarket, marketDetail, MARKET_SORTS, setMarketCopy } from './market.js';
 import { requireUser } from '../auth/middleware.js';
-import { adminNotePages, listNotesForAdmin, reviewNote } from './admin.js';
+import { adminNotePages, listNotesForAdmin, recentNotePurchases, reviewNote } from './admin.js';
 import { getNoteOnSale, listNotesOnSale, listPurchasedNotes, notePagesFor, purchaseNote } from './sales.js';
 import { createNote, deleteNotePage, listMyNotes, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
 import { NOTE_KINDS } from './service.js';
@@ -150,6 +150,10 @@ export function registerAdminNoteRoutes(app: App, deps: AppDeps) {
     const r = await adminNotePages(deps.db, deps.storage, nid);
     if (!r) return fail(c, 404, 'not_found', '노트가 없어요.');
     return c.json(r);
+  });
+  app.get('/admin/notes/:id/purchases', async (c) => {
+    const nid = idParam(c, '노트가 없어요.');
+    return c.json({ purchases: await recentNotePurchases(deps.db, nid) });
   });
   app.post('/admin/notes/:id/approve', async (c) => {
     const nid = idParam(c, '노트가 없어요.');

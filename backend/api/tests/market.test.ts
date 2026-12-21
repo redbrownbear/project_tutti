@@ -69,4 +69,15 @@ describe('악보마켓', () => {
     // 남의 노트 문구는 못 고친다
     expect((await w.call('PUT', `/notes/${a}/market`, 'm1', { tagline: 'x' })).status).toBe(404);
   });
+
+  it('관리자 악보 상세의 최근 구매', async () => {
+    const a = await onSale('최근 구매 곡', '작곡가', 12000);
+    await buy(a, 'pb1');
+    await buy(a, 'pb2');
+    const { purchases } = await w.json(await w.call('GET', `/admin/notes/${a}/purchases`, 'w-admin'));
+    expect(purchases).toHaveLength(2);
+    expect(purchases[0].amountKrw).toBe(12000);
+    expect(purchases[0].paidAt).toBeTruthy();
+    expect((await w.call('GET', `/admin/notes/${a}/purchases`, 'w-expert')).status).toBe(403);
+  });
 });
