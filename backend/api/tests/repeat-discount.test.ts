@@ -57,6 +57,7 @@ describe('같은 곡 다시 신청 할인', () => {
     expect((await w.call('POST', '/orders', B, { serviceId: w.services.audio, repeatOfOrderId: first })).status).toBe(409);
     expect(await pay(o.id)).toBe(27000);
     await deliver(o.id);
+    await w.call('POST', `/orders/${o.id}/complete`, B);
     const st = (await w.db.query<any>('select gross_krw, fee_krw, net_krw from settlements where order_id = $1', [o.id])).rows[0];
     expect(st).toEqual({ gross_krw: 27000, fee_krw: 10000, net_krw: 17000 });
   });

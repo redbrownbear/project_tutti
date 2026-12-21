@@ -148,7 +148,7 @@ export async function runSettlementJobs(
 ): Promise<{ created: number; madePayable: number; referralRewardsPayable: number }> {
   const missing = await db.query<{ id: string }>(
     `select o.id from orders o
-      where o.delivered_at is not null and o.status in ('feedback_completed', 'completed')
+      where o.status = 'completed'
         and not exists (select 1 from settlements s where s.order_id = o.id)
       order by o.delivered_at limit 100`,
   );

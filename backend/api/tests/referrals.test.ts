@@ -40,6 +40,8 @@ describe('추천 보상', () => {
     await w.call('POST', `/orders/${orderId}/review/start`, E);
     await w.call('POST', `/submissions/${submission.id}/comments`, E, { targetType: 'general', body: '좋아요' });
     expect((await w.call('POST', `/orders/${orderId}/review/finish`, E)).status).toBe(200);
+    // 정산은 학생이 확인(또는 자동 확정)할 때 생긴다(웹 v15 12.20)
+    expect((await w.call('POST', `/orders/${orderId}/complete`, B)).status).toBe(200);
     return orderId;
   }
   const rewards = async () =>

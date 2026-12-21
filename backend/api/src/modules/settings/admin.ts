@@ -15,10 +15,11 @@ export const POLICY_KEYS = {
   order_feedback_deadline_hours: { label: '코멘트 완료 마감(시간, 수락부터)', schema: pos },
   expert_no_response_warn_count: { label: '선생님 무응답 경고(누적 횟수)', schema: posInt },
   expert_no_response_pause_count: { label: '선생님 무응답 휴면 · 새 신청 멈춤(누적 횟수)', schema: posInt },
-  order_auto_confirm_days: { label: '코멘트 자동 확정(도착 후 일)', schema: pos },
+  order_auto_confirm_days: { label: '코멘트 자동 확정 · 정산 확정(도착 후 일, 학생 보완 요청 중 멈춤)', schema: pos },
   order_followup_days: { label: '추가 질문 기한(코멘트 도착 후 일)', schema: posInt },
   comment_fix_request_days: { label: '코멘트 보완 요청 기간(도착 후 일)', schema: posInt },
   comment_fix_reply_days: { label: '코멘트 보완 요청 선생님 답 기한(일)', schema: pos },
+  material_fix_reply_days: { label: '자료 보완 요청 응답 기한(일, 지나면 코멘트 없이 정산 확정)', schema: posInt },
   comment_fix_request_max: { label: '코멘트 보완 요청 횟수(주문당)', schema: posInt },
   order_deadline_extension: {
     label: '마감 미루기(주문당 횟수 · 한 번에 몇 시간)',

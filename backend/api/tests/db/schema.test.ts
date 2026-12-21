@@ -125,6 +125,8 @@ describe('0001_init schema', () => {
       // 앱 v14 악보마켓 임시값(0064): HOT 상위 5 · NEW 14일
       { key: 'market_hot_count', value: 5 },
       { key: 'market_new_days', value: 14 },
+      // 2026-12-20 웹 v15: 자료 보완 요청 3일 무응답 → 코멘트 없이 정산(0076, 가정)
+      { key: 'material_fix_reply_days', value: 3 },
       // 2026-12-10 회의: 원본 내려받기 약 5번(0045)
       { key: 'media_download_limit', value: 5 },
       // 2026-12-10 결정: 영상 · 녹음 90분, 영상 3GB(0021)

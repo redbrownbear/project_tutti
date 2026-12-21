@@ -23,6 +23,8 @@ export type OrderJobResult = {
   lessonRequestsExpired: number;
   lessonsAutoRefunded: number;
   fixRequestsEscalated: number;
+  /** 자료 보완 요청에 학생이 기한 안에 답하지 않아 코멘트 없이 확정된 주문 */
+  materialFixExpired: number;
   /** 답 기한이 지난 레슨 시간 변경 요청 · 그중 취소 · 전액 환불된 것(하루 옮기기) */
   lessonChangesExpired: number;
   lessonChangesRefunded: number;
@@ -59,6 +61,7 @@ export async function runOrderJobs(db: Db, pg: PaymentDeps | undefined): Promise
     lessonRequestsExpired: 0,
     lessonsAutoRefunded: 0,
     fixRequestsEscalated: 0,
+    materialFixExpired: 0,
     lessonChangesExpired: 0,
     lessonChangesRefunded: 0,
     errors: 0,
@@ -129,6 +132,32 @@ export async function runOrderJobs(db: Db, pg: PaymentDeps | undefined): Promise
         if (done) result.autoConfirmed++;
       } catch (err) {
         console.error('auto confirm failed', id, err);
+        result.errors++;
+      }
+    }
+  }
+
+  // 선생님이 자료 보완을 요청했는데 학생이 기한 안에 다시 올리지 않음 → 코멘트 없이 그대로 확정 · 정산(웹 v15 12.20, 가정)
+  const fixDays = await getSetting<number>(db, 'material_fix_reply_days');
+  if (typeof fixDays === 'number' && fixDays > 0) {
+    const STALE = `status = 'revision_requested'
+      and (select max(h.created_at) from order_status_history h where h.order_id = orders.id and h.to_status = 'revision_requested')
+          <= now() - make_interval(secs => $1)`;
+    const stale = await db.query<{ id: string }>(`select id from orders where ${STALE} order by updated_at limit ${BATCH}`, [
+      Math.round(fixDays * 86400),
+    ]);
+    for (const { id } of stale.rows) {
+      try {
+        const done = await db.transaction(async (tx) => {
+          const ok = (await tx.query<{ ok: boolean }>(`select (${STALE}) as ok from orders where id = $2 for update`, [Math.round(fixDays * 86400), id]))
+            .rows[0]?.ok;
+          if (!ok) return false;
+          await transitionOrder(tx, id, 'completed', { actor: 'system', userId: null, reason: '자료 보완 기한 지남 · 코멘트 없이 정산' });
+          return true;
+        });
+        if (done) result.materialFixExpired++;
+      } catch (err) {
+        console.error('material fix expire failed', id, err);
         result.errors++;
       }
     }

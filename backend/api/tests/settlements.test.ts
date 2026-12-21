@@ -13,7 +13,7 @@ describe('정산', () => {
   });
 
   /** 실제 결제 → 제출 → 작성 → 보내기까지 */
-  async function delivered(): Promise<string> {
+  async function delivered(confirm = true): Promise<string> {
     const orderId = (await w.json(await w.call('POST', '/orders', B, { serviceId: w.services.audio }))).order.id;
     const p = (await w.json(await w.call('POST', '/payments/prepare', B, { orderId }))).payment;
     await w.call('POST', '/payments/confirm', B, { paymentKey: `pk_${orderId}`, orderId: p.providerOrderId, amount: p.amountKrw });
@@ -23,6 +23,8 @@ describe('정산', () => {
     await w.call('POST', `/orders/${orderId}/review/start`, E);
     await w.call('POST', `/submissions/${submission.id}/comments`, E, { targetType: 'general', body: '좋아요' });
     expect((await w.call('POST', `/orders/${orderId}/review/finish`, E)).status).toBe(200);
+    // 정산은 학생이 확인(또는 자동 확정)할 때 생긴다(웹 v15 12.20)
+    if (confirm) expect((await w.call('POST', `/orders/${orderId}/complete`, B)).status).toBe(200);
     return orderId;
   }
   const mine = async (uid = E) => w.json(await w.call('GET', '/settlements', uid));
@@ -34,7 +36,7 @@ describe('정산', () => {
     expect(computeFee(5000, { rate_bp: 0, fixed_krw: 10000 })).toBe(5000);
   });
 
-  it('피드백을 보내는 순간 정산이 확정된다(크리틱 10,000원 고정, 다음 달 10일 지급 예정)', async () => {
+  it('학생이 확인하는 순간 정산이 확정된다(크리틱 10,000원 고정, 다음 달 10일 지급 예정)', async () => {
     const orderId = await delivered();
     const { settlements, totals } = await mine();
     expect(settlements).toHaveLength(1);
@@ -88,5 +90,28 @@ describe('정산', () => {
     const crit = policies.filter((p: any) => p.productType === 'crit');
     expect(crit).toHaveLength(2);
     expect(crit.filter((p: any) => p.effectiveTo === null).map((p: any) => p.rateBp)).toEqual([2000]);
+  });
+
+  it('코멘트를 보내기만 하면 정산 없음 → 도착 후 자동 확정 기간이 지나면 예약 작업이 확정 · 정산', async () => {
+    const orderId = await delivered(false);
+    expect((await mine()).settlements).toEqual([]);
+    await w.db.query(`update orders set delivered_at = now() - interval '8 days' where id = $1`, [orderId]);
+    expect(await w.json(await jobs())).toMatchObject({ autoConfirmed: 1 });
+    expect((await mine()).settlements).toMatchObject([{ orderId, netKrw: 20000, status: 'pending' }]);
+  });
+
+  it('자료 보완 요청에 학생이 기한(3일) 안에 답하지 않으면 코멘트 없이 확정 · 정산', async () => {
+    const orderId = (await w.json(await w.call('POST', '/orders', B, { serviceId: w.services.audio }))).order.id;
+    const p = (await w.json(await w.call('POST', '/payments/prepare', B, { orderId }))).payment;
+    await w.call('POST', '/payments/confirm', B, { paymentKey: `pk_${orderId}`, orderId: p.providerOrderId, amount: p.amountKrw });
+    await w.call('POST', `/orders/${orderId}/submissions`, B, { mediaId: await w.upload(B) });
+    await w.call('POST', `/orders/${orderId}/review/start`, E);
+    expect((await w.call('POST', `/orders/${orderId}/revision-request`, E, { reason: '악보가 흐려요' })).status).toBe(200);
+    expect(await w.json(await jobs())).toMatchObject({ materialFixExpired: 0 });
+    await w.db.query(`update order_status_history set created_at = now() - interval '4 days' where order_id = $1 and to_status = 'revision_requested'`, [orderId]);
+    expect(await w.json(await jobs())).toMatchObject({ materialFixExpired: 1 });
+    const o = (await w.db.query<any>('select status from orders where id = $1', [orderId])).rows[0];
+    expect(o.status).toBe('completed');
+    expect((await mine()).settlements).toMatchObject([{ orderId, netKrw: 20000 }]);
   });
 });

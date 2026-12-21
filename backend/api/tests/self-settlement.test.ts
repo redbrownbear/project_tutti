@@ -27,6 +27,8 @@ describe('자체 정산(원천징수 · 검토 · 승인 · 대량이체 · 차�
     await w.call('POST', `/orders/${orderId}/review/start`, E);
     await w.call('POST', `/submissions/${submission.id}/comments`, E, { targetType: 'general', body: '좋아요' });
     expect((await w.call('POST', `/orders/${orderId}/review/finish`, E)).status).toBe(200);
+    // 정산은 학생이 확인(또는 자동 확정)할 때 생긴다(웹 v15 12.20)
+    expect((await w.call('POST', `/orders/${orderId}/complete`, B)).status).toBe(200);
     await w.db.query(`update settlements set status = 'payable' where order_id = $1`, [orderId]);
     return orderId;
   }
