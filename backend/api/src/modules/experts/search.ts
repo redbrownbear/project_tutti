@@ -344,7 +344,6 @@ export const GUIDE_POLICY_KEYS = [
   'lesson_room_close_after_min',
   'crit_included_minutes',
   'crit_upload_before_pay',
-  'repeat_request_discount_pct',
 ] as const;
 
 export type ExpertDetail = ExpertCard & {

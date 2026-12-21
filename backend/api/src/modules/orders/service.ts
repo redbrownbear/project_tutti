@@ -13,7 +13,6 @@ import { readLessonBooking } from './lessons.js';
 import { assertBookable } from '../lessons/schedule.js';
 import type { LessonBooking } from './lessons.js';
 import type { OrderFeedback } from './feedback.js';
-import { checkRepeatOrder, repeatDiscountKrw } from './repeatDiscount.js';
 import { fixRequestOpenUntil, latestFixRequest } from './fixRequests.js';
 import type { FixRequest } from './fixRequests.js';
 import { critDraftSql, transitionOrder, type OrderStatus } from './orderStates.js';
@@ -184,9 +183,8 @@ export async function createOrder(
   serviceId: string,
   lesson?: LessonRequest | undefined,
   audience?: 'hobby' | undefined,
-  repeatOfOrderId?: string | undefined,
 ): Promise<Order> {
-  const id = await db.transaction((tx) => insertOrder(tx, buyerId, serviceId, lesson, audience, repeatOfOrderId));
+  const id = await db.transaction((tx) => insertOrder(tx, buyerId, serviceId, lesson, audience));
   return (await getOrderRow(db, id))!;
 }
 
@@ -197,7 +195,6 @@ export async function insertOrder(
   serviceId: string,
   lesson?: LessonRequest | undefined,
   audience?: 'hobby' | undefined,
-  repeatOfOrderId?: string | undefined,
 ): Promise<string> {
   const svc = (
     await tx.query<{
@@ -232,7 +229,6 @@ export async function insertOrder(
     throw new ApiError(400, 'validation', svc.kind === 'lesson' ? '레슨 예약 정보가 필요해요.' : '레슨 상품이 아니에요.');
   }
   if (svc.kind === 'crit') await assertAccepting(tx, svc.expert_id);
-  if (repeatOfOrderId && svc.kind !== 'crit') throw new ApiError(400, 'validation', '같은 곡 다시 신청은 코멘트 상품만 돼요.');
 
   // 레슨은 고른 방식(대면 · 온라인)의 가격, 그 밖에는 서비스 가격.
   // 취미 코멘트 별도 가격은 없앴다(2026-12-16 사용자: 상품마다 가격이 다른데 취미 가격은 모두 2만 원으로 같게 나왔다)
@@ -277,7 +273,7 @@ export async function insertOrder(
   if (svc.kind === 'crit' && (await getSetting<boolean>(tx, 'crit_upload_before_pay')) === false) snapshot.payBeforeUpload = true;
   // 결제 전 코멘트는 아직 주문이 아니라 목록에 없다 → 같은 상품을 다시 누르면 새로 만들지 않고 이어서 쓴다
   // (올려 둔 영상 · 금액 그대로). 가격 · 결제 방식이 그 사이 바뀌었으면 예전 것은 정리하고 새로 만든다.
-  if (svc.kind === 'crit' && !repeatOfOrderId) {
+  if (svc.kind === 'crit') {
     const drafts = (
       await tx.query<{ id: string; same: boolean }>(
         `select id, (service_snapshot->>'priceKrw')::int = $3
@@ -295,21 +291,15 @@ export async function insertOrder(
     }
     if (keep) return keep.id;
   }
-  // 같은 곡 다시 신청: 서버가 조건을 확인하고 할인한 금액으로 주문한다(정산도 이 금액 기준)
-  let discountKrw = 0;
-  if (repeatOfOrderId) {
-    const pct = await checkRepeatOrder(tx, buyerId, svc.expert_id, repeatOfOrderId, true);
-    discountKrw = repeatDiscountKrw(priceKrw, pct);
-    snapshot.discount = { kind: 'repeat', pct, krw: discountKrw, repeatOfOrderId };
-  }
+  // 같은 곡 다시 신청 할인은 없앴다(어드민 v8, 2026-12-21). discount_krw · repeat_of_order_id는 예전 주문 기록용으로만 남는다
   // 레슨: 먼저 결제 → 선생님 수락(lesson_pay_first, 2026-12-12 회의). 끄면 예전처럼 선생님 확정을 기다린 뒤 결제
   const payFirst = lesson ? (await getSetting<boolean>(tx, 'lesson_pay_first')) === true : false;
   const firstStatus: OrderStatus = lesson && !payFirst ? 'awaiting_confirmation' : 'pending_payment';
   const row = (
     await tx.query<{ id: string }>(
-      `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, discount_krw, repeat_of_order_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
-      [buyerId, svc.expert_id, serviceId, JSON.stringify(snapshot), priceKrw - discountKrw, firstStatus, discountKrw, repeatOfOrderId ?? null],
+      `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+      [buyerId, svc.expert_id, serviceId, JSON.stringify(snapshot), priceKrw, firstStatus],
     )
   ).rows[0]!;
   await tx.query(

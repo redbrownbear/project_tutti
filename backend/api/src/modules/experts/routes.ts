@@ -6,7 +6,6 @@ import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
 import { TEACH_AGES, profileFieldsBody } from './profileFields.js';
-import { repeatDiscountEnabled, repeatDiscountPct } from '../orders/repeatDiscount.js';
 import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
@@ -188,25 +187,6 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
     return c.json({ intake: await setIntake(deps.db, c.get('user').id, input) });
   });
 
-  // 같은 곡 다시 신청 할인: 켬 · 끔(비율은 정책값). 끄면 할인 없이 보통 신청만 받는다
-  const repeatState = async (uid: string) => ({
-    enabled: await repeatDiscountEnabled(deps.db, uid),
-    pct: await repeatDiscountPct(deps.db),
-  });
-  app.get('/experts/profile/repeat-discount', async (c) => {
-    if (!(await getOwnProfile(deps.db, c.get('user').id))) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
-    return c.json({ repeatDiscount: await repeatState(c.get('user').id) });
-  });
-  app.put('/experts/profile/repeat-discount', async (c) => {
-    const { enabled } = await readBody(c, z.object({ enabled: z.boolean() }).strict());
-    const r = await deps.db.query('update expert_profiles set repeat_discount_enabled = $2 where user_id = $1 returning user_id', [
-      c.get('user').id,
-      enabled,
-    ]);
-    if (!r.rows.length) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
-    return c.json({ repeatDiscount: await repeatState(c.get('user').id) });
-  });
-
   // 선생님 가입 v15: 연락처(학생에게 안 보임) · 임시저장
   app.get('/experts/profile/onboarding', async (c) => {
     const uid = c.get('user').id;
@@ -372,9 +352,7 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
     const id = idParam(c, '찾을 수 없어요.');
     if (!(await getPublicExpert(deps.db, id))) return fail(c, 404, 'not_found', '찾을 수 없어요.');
     const i = (await getIntake(deps.db, id))!;
-    // 같은 곡 다시 신청 할인 비율(선생님이 꺼 두었거나 정책이 없으면 null)
-    const repeatPct = (await repeatDiscountEnabled(deps.db, id)) ? await repeatDiscountPct(deps.db) : null;
-    return c.json({ accepting: i.accepting, paused: i.paused, repeatDiscountPct: repeatPct });
+    return c.json({ accepting: i.accepting, paused: i.paused });
   });
 
   // 공개 리뷰 · 평균 별점 · 받은 코멘트 수
