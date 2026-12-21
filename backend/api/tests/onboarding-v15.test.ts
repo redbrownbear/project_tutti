@@ -31,7 +31,7 @@ describe('선생님 가입 v15 — 연락처 · 임시저장', () => {
 
   it('승인된 선생님은 시작 준비 상태(상품 · 정산 계좌)를 받는다', async () => {
     const got = await w.json(await w.call('GET', '/experts/profile', 'w-expert'));
-    expect(got.setup).toEqual({ hasProduct: expect.any(Boolean), hasAccount: false, hasNote: expect.any(Boolean) });
+    expect(got.setup).toEqual({ hasProduct: true, hasAccount: false, hasNote: expect.any(Boolean), accountAvailable: false });
     await w.db.query(`insert into payout_accounts (expert_id, bank_code, account_masked, holder_name) values ('${w.expertId}', '004', '***1234', '김')`);
     expect((await w.json(await w.call('GET', '/experts/profile', 'w-expert'))).setup.hasAccount).toBe(true);
     // 승인 전이면 setup 없음
