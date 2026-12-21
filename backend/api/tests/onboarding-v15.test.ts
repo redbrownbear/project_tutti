@@ -29,6 +29,31 @@ describe('선생님 가입 v15 — 연락처 · 임시저장', () => {
     expect((await w.call('PUT', '/experts/profile/onboarding/draft', U, { step: 1, data: {} })).status).toBe(409);
   });
 
+  it('승인된 선생님은 시작 준비 상태(상품 · 정산 계좌)를 받는다', async () => {
+    const got = await w.json(await w.call('GET', '/experts/profile', 'w-expert'));
+    expect(got.setup).toEqual({ hasProduct: expect.any(Boolean), hasAccount: false, hasNote: expect.any(Boolean) });
+    await w.db.query(`insert into payout_accounts (expert_id, bank_code, account_masked, holder_name) values ('${w.expertId}', '004', '***1234', '김')`);
+    expect((await w.json(await w.call('GET', '/experts/profile', 'w-expert'))).setup.hasAccount).toBe(true);
+    // 승인 전이면 setup 없음
+    expect((await w.json(await w.call('GET', '/experts/profile', 'ob-none'))).setup).toBeUndefined();
+  });
+
+  it('프로필 사진: 내 profile 이미지만, 공개 주소는 승인된 선생님 · 이름 안 가렸을 때만', async () => {
+    const photo = await w.upload('w-expert', { purpose: 'profile', fileName: 'me.jpg', mimeType: 'image/jpeg' });
+    const other = await w.upload('w-admin', { purpose: 'profile', fileName: 'x.jpg', mimeType: 'image/jpeg' });
+    expect((await w.call('PUT', '/experts/profile/photo', 'w-expert', { fileId: other })).status).toBe(400);
+    expect((await w.json(await w.call('PUT', '/experts/profile/photo', 'w-expert', { fileId: photo }))).photoId).toBe(photo);
+    expect((await w.json(await w.call('GET', '/experts/profile', 'w-expert'))).profile.photoId).toBe(photo);
+    expect((await w.json(await w.app.request(`/experts/${w.expertId}`))).expert.photoId).toBe(photo);
+    const res = await w.app.request(`/experts/${w.expertId}/photo`);
+    expect(res.status).toBe(302);
+    await w.db.query(`update expert_profiles set anon_status = 'approved' where user_id = $1`, [w.expertId]);
+    expect((await w.app.request(`/experts/${w.expertId}/photo`)).status).toBe(404);
+    expect((await w.json(await w.app.request(`/experts/${w.expertId}`))).expert.photoId).toBeNull();
+    // 영상은 사진으로 못 올린다
+    expect((await w.call('POST', '/uploads/presign', 'w-expert', { purpose: 'profile', fileName: 'a.mp4', mimeType: 'video/mp4', sizeBytes: 10 })).status).toBe(400);
+  });
+
   it('로그인해야 하고, 형식이 틀리면 400', async () => {
     expect((await w.app.request('/experts/profile/onboarding')).status).toBe(401);
     expect((await w.call('PUT', '/experts/profile/onboarding/draft', 'ob-x', { step: 'a', data: {} })).status).toBe(400);

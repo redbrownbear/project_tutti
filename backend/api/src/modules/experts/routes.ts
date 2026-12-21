@@ -12,7 +12,7 @@ import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './caree
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { setBusiness } from './business.js';
 import { reviewExpert } from '../admin/service.js';
-import { deleteDraft, getContact, getDraft, saveDraft, setContact } from './onboarding.js';
+import { deleteDraft, getContact, getDraft, getSetupState, publicPhotoPath, saveDraft, setContact, setPhoto } from './onboarding.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
@@ -122,7 +122,11 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
   app.get('/experts/profile', async (c) => {
     const profile = await getOwnProfile(deps.db, c.get('user').id);
     // 선생님 가입 화면의 사전 등록 안내용(출시 전이면 true)
-    const extra = { preregistrationOpen: await preregistrationOpen(deps.db) };
+    const extra = {
+      preregistrationOpen: await preregistrationOpen(deps.db),
+      // 승인된 선생님만: 시작 준비(상품 · 정산 계좌)를 마쳤는지
+      ...(profile?.status === 'approved' ? { setup: await getSetupState(deps.db, c.get('user').id) } : {}),
+    };
     // 아직 선생님 가입 전이면 오류가 아니라 profile: null(모든 화면이 로그인할 때마다 부르므로)
     return c.json({ profile: profile ?? null, ...extra });
   });
@@ -192,6 +196,10 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
       z.object({ phone: z.string().trim().min(9).max(20), email: z.email().max(200), emailPublic: z.boolean().optional() }).strict(),
     );
     return c.json({ contact: await setContact(deps.db, c.get('user').id, body) });
+  });
+  app.put('/experts/profile/photo', async (c) => {
+    const { fileId } = await readBody(c, z.object({ fileId: z.string().regex(UUID).nullable() }).strict());
+    return c.json(await setPhoto(deps.db, c.get('user').id, fileId));
   });
   app.put('/experts/profile/onboarding/draft', async (c) => {
     const raw = await c.req.text();
@@ -316,6 +324,16 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
 
   // 대면 지역 필터 목록(선생님이 고른 시/도 · 구). /experts/:id 보다 먼저
   app.get('/experts/regions', async (c) => c.json({ regions: await listOfflineRegions(deps.db) }));
+
+  // 공개 프로필 사진: <img src>로 바로 쓰도록 잠깐 쓰는 주소로 넘긴다(승인 · 이름 안 가린 선생님만)
+  app.get('/experts/:id/photo', async (c) => {
+    const id = idParam(c, '사진이 없어요.');
+    const path = await publicPhotoPath(deps.db, id);
+    if (!path) return fail(c, 404, 'not_found', '사진이 없어요.');
+    if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    c.header('Cache-Control', 'public, max-age=240');
+    return c.redirect(await deps.storage.createDownloadUrl(path, { expiresInSec: 300 }), 302);
+  });
 
   // 공개 상세: 프로필 · 숫자 · 취미 카드 가격 · 서비스 안내 정책값
   app.get('/experts/:id', async (c) => {

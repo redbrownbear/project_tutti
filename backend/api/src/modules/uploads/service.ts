@@ -8,7 +8,7 @@ export const FILE_TYPES = ['audio', 'video', 'image', 'document', 'other'] as co
 export type FileType = (typeof FILE_TYPES)[number];
 
 /** 지금 받는 파일 용도. 증빙 · 프로필 사진은 그 화면을 만들 때 더한다. */
-export const UPLOAD_PURPOSES = ['submission', 'voice_feedback', 'feedback_page', 'note_page', 'verification', 'lesson_material'] as const;
+export const UPLOAD_PURPOSES = ['submission', 'voice_feedback', 'feedback_page', 'note_page', 'verification', 'lesson_material', 'profile'] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
 /** 파일 유형별 상한(app_settings `upload_limits`). 값은 정책이 정해지면 운영 설정으로 넣는다(기획서 19장 9번). */
@@ -127,10 +127,13 @@ function allowedTypesFor(purpose: UploadPurpose): FileType[] {
   if (purpose === 'voice_feedback') return ['audio'];
   if (purpose === 'feedback_page' || purpose === 'note_page') return ['image'];
   if (purpose === 'verification') return ['image', 'document'];
+  if (purpose === 'profile') return ['image'];
   return [...FILE_TYPES];
 }
 
 export async function retentionDays(db: SqlExecutor, purpose: string): Promise<number | null> {
+  // 프로필 사진은 선생님이 바꾸거나 탈퇴할 때까지 둔다
+  if (purpose === 'profile') return null;
   // 제출 파일은 기획서 5장의 보관 일수, 음성 피드백 보관 기간은 미정(19장 5번) — 정해지기 전에는 만료하지 않는다
   // 필기 피드백 이미지 보관 기간도 미정(시안: 확정 뒤 1년) — 정해지기 전에는 만료하지 않는다
   const key =

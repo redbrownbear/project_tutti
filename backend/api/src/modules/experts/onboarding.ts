@@ -58,3 +58,48 @@ export async function saveDraft(db: SqlExecutor, userId: string, step: number, d
 export async function deleteDraft(db: SqlExecutor, userId: string): Promise<void> {
   await db.query('delete from expert_onboarding_drafts where user_id = $1', [userId]);
 }
+
+export type SetupState = { hasProduct: boolean; hasAccount: boolean; hasNote: boolean };
+
+/**
+ * 승인 뒤 시작 준비(웹 v15 ⑤⑦): 악보 코멘트 상품 · 정산 계좌가 있어야 선생님 메뉴가 열린다. 악보마켓 악보는 선택.
+ */
+export async function getSetupState(db: SqlExecutor, userId: string): Promise<SetupState> {
+  const r = (
+    await db.query<{ product: boolean; account: boolean; note: boolean }>(
+      `select exists(select 1 from expert_services where expert_id = $1 and kind = 'crit' and status <> 'deleted') as product,
+              exists(select 1 from payout_accounts where expert_id = $1 and is_active) as account,
+              exists(select 1 from comment_notes where expert_id = $1 and status <> 'rejected') as note`,
+      [userId],
+    )
+  ).rows[0];
+  return { hasProduct: r?.product === true, hasAccount: r?.account === true, hasNote: r?.note === true };
+}
+
+/** 프로필 사진 바꾸기: 내가 올린 이미지(purpose 'profile', 올리기 끝남)만. null이면 뺀다 */
+export async function setPhoto(db: SqlExecutor, userId: string, fileId: string | null): Promise<{ photoId: string | null }> {
+  if (fileId) {
+    const m = (
+      await db.query<{ ok: boolean }>(
+        `select (owner_id = $2 and purpose = 'profile' and status = 'uploaded' and file_type = 'image') as ok from media_files where id = $1`,
+        [fileId, userId],
+      )
+    ).rows[0];
+    if (!m?.ok) throw new ApiError(400, 'validation', '사진 파일을 다시 올려 주세요.');
+  }
+  const r = await db.query('update expert_profiles set photo_file_id = $2 where user_id = $1 returning user_id', [userId, fileId]);
+  if (!r.rows.length) throw new ApiError(404, 'not_found', '선생님 가입을 먼저 시작해 주세요.');
+  return { photoId: fileId };
+}
+
+/** 공개 사진 주소: 승인된 선생님 · 이름을 가리지 않은 경우만. 없으면 null */
+export async function publicPhotoPath(db: SqlExecutor, expertId: string): Promise<string | null> {
+  const r = (
+    await db.query<{ storage_path: string }>(
+      `select m.storage_path from expert_profiles p join media_files m on m.id = p.photo_file_id
+        where p.user_id = $1 and p.status = 'approved' and p.anon_status <> 'approved' and m.status = 'uploaded'`,
+      [expertId],
+    )
+  ).rows[0];
+  return r?.storage_path ?? null;
+}

@@ -43,6 +43,8 @@ export type OwnExpertProfile = {
   birthYear: number | null;
   /** 이름 가리기 승인(공개 화면: 이름 "윤OO", 사진 숨김) */
   anonymous: boolean;
+  /** 프로필 사진(웹 v15 가입 1단계). 공개 화면은 GET /experts/:id/photo로 본다. 이름을 가렸으면 공개 화면에서 null */
+  photoId: string | null;
 };
 
 /** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다 */
@@ -116,12 +118,13 @@ export type ProfileRow = {
   gender: 'female' | 'male' | null;
   birth_year: number | null;
   anon_status: string;
+  photo_file_id: string | null;
 };
 
 export const PROFILE_COLS = `
          p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
          p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card,
-         p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.career_line_status, p.career_line_note, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status,
+         p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.career_line_status, p.career_line_note, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status, p.photo_file_id,
          coalesce((
            select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                            order by pc.sort_order, c.sort_order, c.name)
@@ -163,6 +166,7 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
     gender: r.gender,
     birthYear: r.birth_year,
     anonymous: r.anon_status === 'approved',
+    photoId: r.photo_file_id ?? null,
   };
 }
 
@@ -174,6 +178,7 @@ export function toPublic(r: ProfileRow): PublicExpert {
   if (rest.anonymous) {
     rest.displayName = maskName(rest.displayName);
     rest.englishName = null;
+    rest.photoId = null;
   }
   return rest;
 }
