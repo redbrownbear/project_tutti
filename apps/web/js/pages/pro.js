@@ -1,127 +1,231 @@
-// 선생님 모드 — 주문 관리(대시보드 · 받은 요청) · 마이페이지. 웹 v15: 레슨 예약 요청 칸은 뺐다(첫 출시는 코멘트 + 악보만). 상품 관리는 pro-services.js, 정산은 pro-settle.js. 승인된 선생님만 들어온다.
+// 선생님 마이페이지 — 웹 v15 ⑧(2026-12-20 시안): 가입 항목 그대로(기본 · 연락처 · 분야 · 가르치는 학생 · 학력 · 경력 · 수상 · 내 소개 · 증명 서류 · 공개 설정).
+// 섹션마다 「수정」 = 가운데 팝업(가입의 그 단계 칸). 학력 · 경력 · 수상을 바꾸면 그 증명 서류를 함께 올려야 저장된다(운영팀이 서류로 다시 확인).
+// 주문 관리는 pro-orders.js, 상품 관리(접수 설정 포함)는 pro-services.js, 정산은 pro-settle.js. 승인된 선생님만 들어온다.
 import { api } from "../api.js";
-import { MEDIA_TYPE, teacherName } from "../labels.js";
-import { logout, refreshMe, session } from "../session.js";
-import { t as tr, td } from "../shared/i18n.js";
-import { busy, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { renderCredentialEditor } from "./credentials.js";
-import { renderOrderList } from "./order-list.js";
-import { renderProfileFields } from "./profile-fields.js";
-import { renderAnonymity, renderV14Editor } from "./profile-v14.js";
-import { tutorialDialog } from "../onboarding.js";
+import { refreshMe } from "../session.js";
+import { t, td } from "../shared/i18n.js";
+import { busy, html, raw, toast, view } from "../shared/ui.js";
+import { uploadOne } from "../upload.js";
+import { DOC_KIND, youtubeId } from "./credentials.js";
+import { bindV14, collectV14, renderAnonymity, v14Sections } from "./profile-v14.js";
+import { careerHtml, targetTable } from "./teacher-view.js";
+import { pic } from "./v6-parts.js";
 
-export async function proHomePage(el) {
-  const name = session.expert?.displayName || session.me?.displayName || "";
-  el.innerHTML = String(html`<section class="tdash"><div class="wrap"><div><div class="eyebrow">Teacher</div><h1>${teacherName(name)},<br>${tr("pro.001")}</h1></div>
-    <div class="kpi" id="kpi"></div></div></section>
-    <div class="wrap"><div class="cols" style="padding-top:34px"><div class="pn"><h3>${tr("pro.002")}</h3><div id="todo"></div><p style="margin-top:14px"><a class="lnk" href="/pro/requests">${tr("pro.003")}</a></p></div>
-    <div><div class="pn"><h3>${tr("pro.006")}</h3><div id="st"></div></div></div></div></div>`);
-  // 승인 뒤 처음 온 선생님: 이용 안내(앱 v14 선생님 5장)를 한 번 보여 준다
-  api.myProfile().then(({ profile }) => profile && !profile.tutorial?.teacher && tutorialDialog("teacher")).catch(() => {});
-  const kpi = el.querySelector("#kpi");
-  await view(el.querySelector("#todo"), () => api.orders({ role: "expert", kind: "crit", limit: 50 }), ({ orders }) => {
-    const n = (s) => orders.filter((o) => o.status === s).length;
-    kpi.innerHTML = String(html`<div>${tr("pro.007")}<b>${n("submitted")}</b></div><div>${tr("pro.008")}<b>${n("in_review")}</b></div><div>${tr("pro.009")}<b>${n("feedback_completed") + n("completed")}</b></div>`);
-    // 새 요청 · 작성 중 · 학생 보완 요청(답 기한이 있다) · 자료 보완 도착
-    const todo = orders.filter((o) => o.status === "submitted" || o.status === "in_review" || o.fixRequestOpen);
-    const tag = (o) => (o.fixRequestOpen ? ["r", tr("pro.010")] : o.status === "submitted" ? ["k", o.resubmittedAfterRevision ? tr("pro.011") : tr("pro.007")] : ["y", tr("pro.008")]);
-    return todo.length
-      ? html`<div class="lst">${todo.map((o) => html`<a href="/orders/${o.id}"><span class="st ${tag(o)[0]}">${tag(o)[1]}</span><div class="gr"><b>${o.service?.title ?? tr("pro.012")}</b><small>${td(o.service?.category?.name) ?? ""} · ${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></div><span class="chev"></span></a>`)}</div>`
-      : state.empty(tr("pro.013"));
+const DOC_ST = { pending: [t("credentials.013"), "y"], verified: [t("credentials.014"), "g"], rejected: [t("credentials.015"), "r"] };
+const mask = (s, keep = 4) => (s ? `${"•".repeat(Math.max(0, s.length - keep))}${s.slice(-keep)}` : "");
+const maskMail = (m) => (m ? m.replace(/^(.)(.*)(@.*)$/, (_, a, b, c) => `${a}${"•".repeat(b.length)}${c}`) : "");
+
+/** 가운데 팝업: body html + 저장(onSave가 오류를 던지면 창을 닫지 않고 안내) */
+function editModal(title, body, onSave, bind = () => {}) {
+  const ov = document.createElement("div");
+  ov.className = "dialog-ov";
+  ov.innerHTML = String(html`<div class="dialog wide" role="dialog" aria-modal="true" aria-label="${title}"><h3>${title}</h3><div class="mb">${body}</div><p class="err" data-err></p>
+    <div class="acts"><button type="button" class="b" data-x>${t("common.close")}</button><button type="button" class="b dk" data-ok>${t("pro.086")}</button></div></div>`);
+  const onKey = (e) => e.key === "Escape" && close();
+  const close = () => (document.removeEventListener("keydown", onKey), ov.remove());
+  document.addEventListener("keydown", onKey);
+  ov.addEventListener("click", async (e) => {
+    if (e.target === ov || e.target.closest("[data-x]")) return close();
+    const ok = e.target.closest("[data-ok]");
+    if (!ok || ok.disabled) return;
+    ok.disabled = true;
+    ov.querySelector("[data-err]").textContent = "";
+    try {
+      await onSave(ov);
+      close();
+    } catch (err) {
+      ov.querySelector("[data-err]").textContent = err?.message ?? t("common.failed");
+    } finally {
+      ok.disabled = false;
+    }
   });
-  view(el.querySelector("#st"), () => api.settlements(), ({ totals }) =>
-    html`<dl class="kv"><dt>${tr("pro.023")}</dt><dd>${won(totals.pendingKrw)}</dd><dt>${tr("pro.024")}</dt><dd>${won(totals.payableKrw)}</dd><dt>${tr("pro.025")}</dt><dd>${won(totals.paidKrw)}</dd></dl><p style="margin-top:12px"><a class="lnk" href="/pro/settle">${tr("pro.026")}</a></p>`,
-  );
+  document.body.append(ov);
+  bind(ov);
 }
 
-export async function proRequestsPage(el, { query }) {
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Requests</div><h1>${tr("pro.027")}</h1><p>${tr("pro.028")}</p></div><div id="list"></div></div>`);
-  await renderOrderList(el.querySelector("#list"), { role: "expert", tab: query.tab, base: "/pro/requests", kind: "crit" });
-}
-
-/** 같은 곡 재신청 할인 켬 · 끔(비율은 운영 정책, 웹 v4 #21) */
-function renderRepeatDiscount(box) {
-  const draw = () =>
-    view(box, () => api.repeatDiscount(), ({ repeatDiscount: r }) => {
-      if (!r.pct) return html`<p class="note">${tr("pro.162")}</p>`;
-      return html`<p style="margin-bottom:10px">${raw(`<span class="st ${r.enabled ? "g" : "m"}">${r.enabled ? tr("pro.163") : tr("pro.164")}</span>`)} <small class="note">${tr("pro.167", { pct: r.pct })}</small></p>
-        <p class="note" style="margin-bottom:12px">${tr("pro.168", { pct: r.pct })}</p>
-        <button type="button" class="b w ${r.enabled ? "" : "dk"}" id="rpToggle" data-to="${r.enabled ? "0" : "1"}">${r.enabled ? tr("pro.165") : tr("pro.166")}</button>`;
-    });
-  draw();
-  box.addEventListener("click", (e) => {
-    const b = e.target.closest("#rpToggle");
-    if (!b) return;
-    busy(b, async () => {
-      await api.setRepeatDiscount(b.dataset.to === "1");
-      toast(b.dataset.to === "1" ? tr("pro.169") : tr("pro.170"));
-      draw();
-    });
-  });
-}
-
-/** 접수 설정 — 주간 한도 · 잠시 멈춤 */
-function renderIntake(box) {
-  const draw = () =>
-    view(box, () => api.acceptQuota(), ({ intake: i }) => {
-      const tag = i.paused ? [tr("pro.171"), "r"] : i.accepting ? [tr("pro.172"), "g"] : [tr("pro.173"), "y"];
-      return html`<p style="margin-bottom:12px">${raw(`<span class="st ${tag[1]}">${tag[0]}</span>`)} <small class="note">${tr("pro.177", { thisWeekCount: i.thisWeekCount })}${i.weeklyLimit ? ` ${tr("pro.174", { weeklyLimit: i.weeklyLimit })}` : ""}</small></p>
-        <label class="lab">${tr("pro.178")}</label><input class="inp" id="wl" type="number" min="1" max="1000" value="${i.weeklyLimit ?? ""}">
-        <p class="note" style="margin:6px 0 12px">${tr("pro.179")}</p>
-        <div style="display:grid;gap:8px"><button type="button" class="b w" id="wlSave">${tr("pro.180")}</button>
-        <button type="button" class="b w ${i.paused ? "dk" : ""}" id="pause" data-to="${i.paused ? "0" : "1"}">${i.paused ? tr("pro.175") : tr("pro.176")}</button></div>`;
-    });
-  draw();
-  box.addEventListener("click", (e) => {
-    const save = e.target.closest("#wlSave");
-    const pause = e.target.closest("#pause");
-    if (save)
-      busy(save, async () => {
-        const raw = box.querySelector("#wl").value.trim();
-        await api.setAcceptQuota({ weeklyLimit: raw === "" ? null : Number(raw) });
-        toast(tr("pro.087"));
-        draw();
-      });
-    if (pause)
-      busy(pause, async () => {
-        await api.setAcceptQuota({ paused: pause.dataset.to === "1" });
-        toast(pause.dataset.to === "1" ? tr("pro.181") : tr("pro.182"));
-        draw();
-      });
-  });
+const proofField = (kind) => html`<div class="pn" style="margin:14px 0 0;padding:14px"><b>${DOC_KIND[kind]}</b> <small class="note">${t("my.proof_hint")}</small><input class="inp" type="file" data-proof="${kind}" accept="image/*,application/pdf" style="margin-top:8px"></div>`;
+async function uploadProof(ov, kind, required) {
+  const f = ov.querySelector(`[data-proof="${kind}"]`)?.files?.[0];
+  if (!f) {
+    if (required) throw new Error(t("my.proof_need", { kind: DOC_KIND[kind] }));
+    return;
+  }
+  const fileId = await uploadOne(f, undefined, undefined, "verification");
+  await api.addExpertDocument({ kind, title: `${DOC_KIND[kind]} · ${f.name}`.slice(0, 100), fileId });
 }
 
 export async function proProfilePage(el) {
-  const p = session.expert ?? {};
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Teacher Profile</div><h1>${p.displayName ?? tr("pro.183")}</h1><p>${(p.categories ?? []).map((c) => td(c.name)).join(" · ")}</p></div>
-    <div class="cols"><div>
-      <div class="pn"><h3>${tr("pro.184")}</h3>
-        <label class="lab">${tr("pro.185")}</label><input class="inp" id="dn" maxlength="30" value="${p.displayName ?? ""}">
-        <label class="lab">${tr("pro.186")} <small class="note">${tr("pro.187")}</small></label><input class="inp" id="hl" maxlength="40" value="${p.headline ?? ""}">
-        <label class="lab">${tr("pro.188")} <small class="note">${tr("pro.189")}</small></label><textarea class="inp" id="bio" maxlength="800">${p.bio ?? ""}</textarea>
-        <p class="row" style="margin-top:16px;justify-content:flex-end"><a class="b" href="/teachers/${p.id}">${tr("pro.190")}</a><button type="button" class="b dk" id="save">${tr("pro.086")}</button></p></div>
-      <div class="pn"><h3>${tr("pro.191")} <small>${tr("pro.192")}</small></h3><div id="v14"></div></div>
-      <div class="pn"><h3>${tr("pro.193")}</h3><div id="fields"></div></div>
-      <div class="pn"><h3>${tr("pro.194")}</h3><div id="anon"></div></div>
-      <div class="pn"><h3>${tr("pro.195")}</h3><div id="docs"></div></div>
-    </div><aside><div class="pn"><h3>${tr("pro.196")}</h3><div id="quota"></div></div>
-      <div class="pn"><h3>${tr("pro.197")}</h3><div id="repeat"></div></div>
-      <a class="b w" href="/">${tr("pro.198")}</a><button type="button" class="b w" id="logout" style="margin-top:8px">${tr("pro.199")}</button></aside></div></div>`);
-  el.querySelector("#logout").addEventListener("click", (e) => busy(e.currentTarget, logout));
-  renderCredentialEditor(el.querySelector("#docs"));
-  renderProfileFields(el.querySelector("#fields"));
-  renderV14Editor(el.querySelector("#v14"));
+  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${t("hd.mypage")}</h1><p>${t("my.sub")}</p></div><div id="mp" style="padding-bottom:80px"></div></div>`);
+  const box = el.querySelector("#mp");
+  let cur = null;
+  const draw = () =>
+    view(box, async () => {
+      const [{ profile }, ob, creds, { categories }] = await Promise.all([api.myExpertProfile(), api.expertOnboarding(), api.expertDocuments(), api.categories()]);
+      return { p: profile, contact: ob.contact ?? {}, creds, categories };
+    }, (d) => {
+      cur = d;
+      const { p, contact, creds } = d;
+      const sec = (key, title, body, edit = true) => html`<section class="obc mps"><div class="mph"><h3>${title}</h3>${edit ? html`<button type="button" class="b sm" data-edit="${key}">${t("my.edit")}</button>` : ""}</div>${body}</section>`;
+      const row = (k, v) => html`<dt>${k}</dt><dd>${v || html`<span class="note">${t("my.empty")}</span>`}</dd>`;
+      const c = p.career ?? {};
+      return html`<div class="mpw">
+        ${sec("basic", t("ob.s_basic"), html`<div class="obph"><span class="obpic" id="mpph">${pic({ displayName: p.displayName })}</span><dl class="kv tvt" style="flex:1">${row(t("join.name"), p.displayName)}${row(t("profile_v14.045"), p.englishName)}${row(t("credentials.032"), p.gender === "female" ? t("credentials.034") : p.gender === "male" ? t("credentials.035") : "")}${row(t("credentials.031"), p.birthYear ? String(p.birthYear) : "")}</dl></div>`)}
+        ${sec("contact", t("ob.contact"), html`<dl class="kv tvt">${row(t("ob.phone"), mask(contact.phone ?? ""))}${row(t("ob.email"), maskMail(contact.email ?? ""))}</dl>
+          <label class="mptg"><input type="checkbox" class="tgl" id="emailPub"${contact.emailPublic ? raw(" checked") : ""}${contact.email ? "" : raw(" disabled")}><span><b>${t("my.email_public")}</b><small class="note">${t("my.email_public_hint")}</small></span></label>`)}
+        ${sec("field", t("join.s_field"), html`<div class="chips">${(p.categories ?? []).map((x) => html`<span class="chip">${td(x.name)}</span>`)}</div>`)}
+        ${sec("target", t("v15.target"), targetTable(p) || html`<p class="note">${t("my.empty")}</p>`)}
+        ${sec("edu", t("teacher.education"), careerHtml({ career: { degree: c.degree, education: c.education ?? [] } }, { verified: false, schools: [] }))}
+        ${sec("career", t("join.s_career"), careerHtml({ career: { teaching: c.teaching, awards: c.awards, judging: c.judging, performing: c.performing, management: c.management } }, { verified: false, schools: [] }))}
+        ${sec("intro", t("ob.s_intro"), html`<dl class="kv tvt">${row(t("join.headline"), p.headline)}${row(t("profile_v14.070"), p.careerLine)}${row(t("profile_v14.073"), (p.specialties ?? []).map((x) => `#${td(x)}`).join(" "))}${row(t("join.bio"), p.bio)}${row(t("tv.style"), p.teachingStyle)}${row(t("tv.intro_video"), (creds.media ?? []).map((m) => m.url).join(" · "))}</dl>`)}
+        ${sec("docs", t("ob.s_docs"), creds.documents.length
+          ? html`<div class="lst">${creds.documents.map((x) => html`<div><span class="st ${DOC_ST[x.status]?.[1] ?? "m"}">${DOC_ST[x.status]?.[0] ?? x.status}</span><div class="gr"><b>${DOC_KIND[x.kind]} · ${x.title}</b>${x.reviewNote ? html`<small>${x.reviewNote}</small>` : ""}</div><button type="button" class="b sm" data-file="${x.fileId}">${t("my.view_file")}</button></div>`)}</div>`
+          : html`<p class="note">${t("credentials.025")}</p>`, false)}
+        <section class="obc mps"><div class="mph"><h3>${t("my.public")}</h3></div><p class="note" style="margin:-4px 0 12px">${t("my.public_sub")}</p><div id="anon"></div></section>
+        <p style="margin-top:8px"><a class="lnk" href="/teachers/${p.id}">${t("pro.190")}</a></p></div>`;
+    });
+  await draw();
+  if (!cur) return;
   renderAnonymity(el.querySelector("#anon"));
-  renderIntake(el.querySelector("#quota"));
-  renderRepeatDiscount(el.querySelector("#repeat"));
-  el.querySelector("#save").addEventListener("click", (e) =>
-    busy(e.currentTarget, async () => {
-      const v = (id) => el.querySelector(id).value.trim();
-      // 이름을 비우면 저장되지 않으니 성공처럼 보이지 않게 막는다(QA M-3)
-      if (!v("#dn")) return toast(tr("pro.200"));
-      await api.updateExpertProfile({ displayName: v("#dn"), headline: v("#hl"), bio: v("#bio") });
-      await refreshMe();
-      toast(tr("pro.087"));
-    }),
-  );
+  if (cur.p.photoId) api.mediaAccess(cur.p.photoId).then((r) => (el.querySelector("#mpph").innerHTML = String(html`<span class="w5pic ph"><img src="${r.url}" alt=""></span>`))).catch(() => {});
+
+  const redraw = async () => {
+    await refreshMe();
+    await draw();
+    renderAnonymity(el.querySelector("#anon"));
+  };
+  el.addEventListener("change", (e) => {
+    if (e.target.id !== "emailPub") return;
+    const on = e.target.checked;
+    busy(null, async () => {
+      await api.setExpertContact({ phone: cur.contact.phone, email: cur.contact.email, emailPublic: on });
+      cur.contact.emailPublic = on;
+      toast(on ? t("my.email_on") : t("my.email_off"));
+    });
+  });
+  el.addEventListener("click", async (e) => {
+    const f = e.target.closest("[data-file]");
+    if (f) return busy(f, async () => window.open((await api.mediaAccess(f.dataset.file)).url, "_blank", "noopener"));
+    const ed = e.target.closest("[data-edit]");
+    if (!ed) return;
+    const p = cur.p;
+    const v14 = v14Sections(p, true);
+    const c = p.career ?? {};
+    const k = ed.dataset.edit;
+    if (k === "basic") {
+      let photoId = null;
+      return editModal(t("ob.s_basic"), html`<label class="lab">${t("ob.photo")}</label><input class="inp" type="file" id="mph" accept="image/*">
+        <label class="lab">${t("join.name")}</label><input class="inp" id="dn" maxlength="30" value="${p.displayName ?? ""}">
+        <label class="lab">${t("profile_v14.045")}</label><input class="inp" id="en" maxlength="50" value="${p.englishName ?? ""}">
+        <label class="lab">${t("credentials.032")}</label><div class="chips">${[["female", t("credentials.034")], ["male", t("credentials.035")]].map(([g, n]) => html`<label class="chip"><input type="radio" name="gd" value="${g}"${p.gender === g ? raw(" checked") : ""}> ${n}</label>`)}</div>
+        <label class="lab">${t("credentials.031")}</label><input class="inp" id="by" inputmode="numeric" maxlength="4" value="${p.birthYear ?? ""}">`, async (ov) => {
+        const v = (id) => ov.querySelector(id).value.trim();
+        if (!v("#dn")) throw new Error(t("join.need_name"));
+        if (!/^\d{4}$/.test(v("#by"))) throw new Error(t("ob.need_birth"));
+        const file = ov.querySelector("#mph").files?.[0];
+        if (file) photoId = await uploadOne(file, undefined, undefined, "profile");
+        await api.updateExpertProfile({ displayName: v("#dn"), englishName: v("#en") || null, gender: ov.querySelector('input[name="gd"]:checked')?.value ?? null, birthYear: Number(v("#by")) });
+        if (photoId) await api.setExpertPhoto(photoId);
+        toast(t("pro.087"));
+        await redraw();
+      });
+    }
+    if (k === "contact")
+      return editModal(t("ob.contact"), html`<p class="note">${t("ob.contact_hidden")}</p><label class="lab">${t("ob.phone")}</label><input class="inp" id="ph" value="${cur.contact.phone ?? ""}"><label class="lab">${t("ob.email")}</label><input class="inp" id="em" type="email" value="${cur.contact.email ?? ""}">`, async (ov) => {
+        const ph = ov.querySelector("#ph").value.trim();
+        const em = ov.querySelector("#em").value.trim();
+        if (!/^0\d{9,10}$/.test(ph.replace(/-/g, ""))) throw new Error(t("ob.need_phone"));
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new Error(t("ob.need_email"));
+        await api.setExpertContact({ phone: ph, email: em });
+        toast(t("pro.087"));
+        await redraw();
+      });
+    if (k === "field") {
+      const picked = new Set((p.categories ?? []).map((x) => x.id));
+      const leaves = cur.categories.filter((x) => x.parentId || !cur.categories.some((y) => y.parentId === x.id));
+      return editModal(t("join.s_field"), html`<div class="chips">${leaves.map((x) => html`<button type="button" class="chip${picked.has(x.id) ? " on" : ""}" data-cat="${x.id}">${td(x.name)}</button>`)}</div>`, async () => {
+        if (!picked.size) throw new Error(t("join.need_field"));
+        await api.updateExpertProfile({ categoryIds: [...picked] });
+        toast(t("pro.087"));
+        await redraw();
+      }, (ov) => ov.addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-cat]");
+        if (!b) return;
+        if (picked.has(b.dataset.cat)) picked.delete(b.dataset.cat);
+        else if (picked.size >= 10) return toast(t("join.max_fields"));
+        else picked.add(b.dataset.cat);
+        b.classList.toggle("on");
+      }));
+    }
+    if (k === "target")
+      return editModal(t("v15.target"), v14.target, async (ov) => {
+        const x = collectV14(ov);
+        if (!x.lessonGoals.length) throw new Error(t("join.need_target"));
+        if (!x.teachAges?.length) throw new Error(t("join.need_age"));
+        await api.updateExpertProfile({ lessonGoals: x.lessonGoals, lessonLevels: x.lessonLevels, teachAges: x.teachAges });
+        toast(t("pro.087"));
+        await redraw();
+      }, bindV14);
+    if (k === "edu")
+      return editModal(t("teacher.education"), html`${v14.edu}${proofField("education")}`, async (ov) => {
+        const x = collectV14(ov).career;
+        if (!x.degree) throw new Error(t("ob.need_degree"));
+        const changed = JSON.stringify([x.degree, x.education]) !== JSON.stringify([c.degree ?? null, c.education ?? []]);
+        await uploadProof(ov, "education", changed);
+        await api.updateExpertProfile({ career: { ...c, degree: x.degree, education: x.education } });
+        toast(changed ? t("my.saved_recheck") : t("pro.087"));
+        await redraw();
+      }, bindV14);
+    if (k === "career")
+      return editModal(t("join.s_career"), html`${v14.career}${proofField("employment")}${proofField("award")}`, async (ov) => {
+        const x = collectV14(ov).career;
+        if (!x.teaching.length && !x.awards.length && !x.judging.length && !x.performing.length && !x.management) throw new Error(t("ob.need_career"));
+        const workChanged = JSON.stringify([x.teaching, x.judging, x.performing]) !== JSON.stringify([c.teaching ?? [], c.judging ?? [], c.performing ?? []]);
+        const awardChanged = JSON.stringify(x.awards) !== JSON.stringify(c.awards ?? []);
+        await uploadProof(ov, "employment", workChanged && (x.teaching.length || x.judging.length || x.performing.length));
+        await uploadProof(ov, "award", awardChanged && x.awards.length > 0);
+        await api.updateExpertProfile({ career: { ...c, teaching: x.teaching, awards: x.awards, judging: x.judging, performing: x.performing, management: x.management } });
+        toast(workChanged || awardChanged ? t("my.saved_recheck") : t("pro.087"));
+        await redraw();
+      }, bindV14);
+    if (k === "intro")
+      return editModal(t("ob.s_intro"), html`<label class="lab">${t("join.headline")} <small class="note">${t("ob.headline_hint")}</small></label><input class="inp" id="hl" maxlength="40" value="${p.headline ?? ""}">${v14.intro}
+        <label class="lab">${t("join.bio")} <small class="note">${t("ob.bio_hint")}</small></label><textarea class="inp" id="bio" maxlength="800" rows="6">${p.bio ?? ""}</textarea>
+        <label class="lab">${t("tv.intro_video")} <small class="note">${t("ob.video_hint")}</small></label><input class="inp" id="yt" maxlength="300" placeholder="https://youtu.be/…">`, async (ov) => {
+        const v = (id) => ov.querySelector(id).value.trim();
+        const x = collectV14(ov);
+        if (!v("#hl")) throw new Error(t("ob.need_headline"));
+        if (!x.careerLine) throw new Error(t("ob.need_line"));
+        if (x.specialties.length < 1 || x.specialties.length > 5) throw new Error(t("ob.need_spec"));
+        if (v("#bio").length < 30) throw new Error(t("ob.need_bio"));
+        if (!x.teachingStyle) throw new Error(t("ob.need_style"));
+        if (v("#yt") && !youtubeId(v("#yt"))) throw new Error(t("credentials.072"));
+        await api.updateExpertProfile({ headline: v("#hl"), bio: v("#bio"), careerLine: x.careerLine, specialties: x.specialties, teachingStyle: x.teachingStyle });
+        if (v("#yt")) await api.addExpertMedia({ url: v("#yt"), title: t("tv.intro_video") });
+        toast(t("pro.087"));
+        await redraw();
+      }, bindV14);
+  });
 }
+
+/** 접수 설정(상품 관리 › 악보 코멘트): 받기 스위치 · 한 주에 받을 개수 */
+export function renderIntake(box) {
+  const draw = () =>
+    view(box, () => api.acceptQuota(), ({ intake: i }) => html`<label class="mptg" style="margin-top:0"><input type="checkbox" class="tgl" id="intakeOn"${i.paused ? "" : raw(" checked")}><span><b>${i.paused ? t("pro.171") : t("pro.172")}</b><small class="note">${t("pro.177", { thisWeekCount: i.thisWeekCount })}${i.weeklyLimit ? ` ${t("pro.174", { weeklyLimit: i.weeklyLimit })}` : ""}</small></span></label>
+      <label class="lab">${t("ob.p_week")}</label><div class="chips">${[["", t("ob.p_unlimited")], ["3", "3"], ["5", "5"], ["10", "10"]].map(([k, n]) => html`<label class="chip"><input type="radio" name="wl" value="${k}"${String(i.weeklyLimit ?? "") === k ? raw(" checked") : ""}> ${k ? t("ob.p_week_n", { n }) : n}</label>`)}</div>`);
+  draw();
+  box.addEventListener("change", (e) => {
+    if (e.target.id === "intakeOn")
+      busy(null, async () => {
+        await api.setAcceptQuota({ paused: !e.target.checked });
+        toast(e.target.checked ? t("pro.182") : t("pro.181"));
+        draw();
+      });
+    if (e.target.name === "wl")
+      busy(null, async () => {
+        await api.setAcceptQuota({ weeklyLimit: e.target.value ? Number(e.target.value) : null });
+        toast(t("pro.087"));
+        draw();
+      });
+  });
+}
+

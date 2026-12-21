@@ -10,7 +10,8 @@ import { myPage } from "./pages/my.js";
 import { notePage, proNotePage } from "./pages/notes.js";
 import { orderPage } from "./pages/orders.js";
 import { ordersPage } from "./pages/order-list.js";
-import { proHomePage, proProfilePage, proRequestsPage } from "./pages/pro.js";
+import { proProfilePage } from "./pages/pro.js";
+import { proOrdersPage } from "./pages/pro-orders.js";
 import { proServicesPage } from "./pages/pro-services.js";
 import { proSettlePage } from "./pages/pro-settle.js";
 import { requestPage } from "./pages/request.js";
@@ -53,8 +54,9 @@ export const routes = [
   { path: "/my/settings", page: myPage("settings"), auth: true },
   { path: "/help", page: myPage("help") },
   { path: "/join", page: joinPage, auth: true },
-  { path: "/pro", page: proHomePage, teacher: true },
-  { path: "/pro/requests", page: proRequestsPage, teacher: true },
+  { path: "/pro", page: proOrdersPage, teacher: true },
+  // 받은 요청은 주문 관리로 합쳤다(웹 v15 ⑧)
+  { path: "/pro/requests", redirect: () => "/pro" },
   { path: "/pro/lessons", redirect: () => "/pro" },
   { path: "/pro/services", page: proServicesPage, teacher: true },
   { path: "/pro/settle", page: proSettlePage, teacher: true },

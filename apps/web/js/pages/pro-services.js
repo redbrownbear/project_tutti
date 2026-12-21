@@ -5,30 +5,76 @@ import { refreshMe, session } from "../session.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, confirmDialog, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { renderMyNotes } from "./notes.js";
+import { renderIntake } from "./pro.js";
 
 const STATUS = { active: [tr("pro.029"), "g"], paused: [tr("pro.030"), "m"], deleted: [tr("pro.031"), "m"] };
 
-export async function proServicesPage(el) {
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><div class="eyebrow">Products</div><h1>${tr("pro.032")}</h1><p>${tr("pro.033")}</p></div>
-    <div style="padding-bottom:80px"><p style="text-align:right;margin-bottom:12px"><button type="button" class="b dk" id="add">${tr("pro.035")}</button></p><div id="list"></div>
-    <div class="pn" style="margin-top:16px"><h3>${tr("pro.036")} <small class="note">${tr("pro.037")}</small></h3><div id="more"></div></div></div></div>`);
+export async function proServicesPage(el, { query = {} } = {}) {
+  // 웹 v15 ⑧: 탭 2개 — 악보 코멘트(상품 · 가격 · 접수 설정 · 상품 구성 · 진행 안내) / 악보마켓(판매 목록 · 코멘트 노트 보관함)
+  let tab = query.tab === "market" ? "market" : "comment";
+  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${tr("pro.032")}</h1></div>
+    <div class="gtabs" id="ptabs"></div>
+    <div id="pt-comment" style="padding-bottom:80px"><p style="text-align:right;margin-bottom:12px"><button type="button" class="b sm" id="add">${tr("pro.035")}</button></p><div id="list"></div>
+      <div class="cols" style="margin-top:16px"><div class="pn"><h3>${tr("po.intake")}</h3><div id="intake"></div></div>
+        <div class="pn"><h3>${tr("ob.p_items")}</h3><ul class="obol"><li>${tr("tv.get_note")}</li><li>${tr("tv.get_answers")}</li><li>${tr("tv.get_fix")}</li><li>${tr("tv.get_scores")}</li></ul>
+          <h3 style="margin-top:18px">${tr("ob.p_how")}</h3><ol class="obol"><li>${tr("ob.p_how1")}</li><li>${tr("ob.p_how2")}</li><li>${tr("ob.p_how3")}</li></ol></div></div></div>
+    <div id="pt-market" style="padding-bottom:80px"><p class="note" style="margin-bottom:12px">${tr("po.market_sub")}</p><div id="more"></div></div></div>`);
+  const tabs = () => {
+    el.querySelector("#ptabs").innerHTML = String(html`<button type="button" data-ptab="comment" class="${tab === "comment" ? "on" : ""}">${tr("v15.sec_comment")}</button><button type="button" data-ptab="market" class="${tab === "market" ? "on" : ""}">${tr("nav.market")}</button>`);
+    el.querySelector("#pt-comment").hidden = tab !== "comment";
+    el.querySelector("#pt-market").hidden = tab !== "market";
+  };
+  tabs();
+  el.querySelector("#ptabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ptab]");
+    if (!b) return;
+    tab = b.dataset.ptab;
+    history.replaceState(null, "", `/pro/services${tab === "market" ? "?tab=market" : ""}`);
+    tabs();
+  });
+  renderIntake(el.querySelector("#intake"));
   const listEl = el.querySelector("#list");
   let categories = session.expert?.categories ?? [];
   let mine = [];
+  let incl = null;
+  if (session.expert?.id) api.expert(session.expert.id).then((r) => (incl = r.expert?.policies?.crit_included_minutes ?? null)).catch(() => {});
+  const priceLines = (s) => html`<b>${typeof incl === "number" && s.perMinuteKrw ? tr("po.price_upto", { min: incl, price: won(s.priceKrw) }) : won(s.priceKrw)}</b>${s.perMinuteKrw ? html`<small class="note">${tr("po.price_per", { price: won(s.perMinuteKrw) })}</small>` : ""}`;
   const draw = () =>
     view(listEl, () => api.myServices(), ({ services }) => {
       mine = services;
       // 웹 v15: 첫 출시는 코멘트 · 악보 판매만 — 레슨 상품은 목록에서도 뺀다
-      const shown = services.filter((s) => s.status !== "deleted" && s.kind !== "lesson");
+      const shown = services.filter((s) => s.status !== "deleted" && s.kind === "crit");
       return shown.length
-        ? html`<div class="tblw"><table class="tbl stk"><thead><tr><th>${tr("pro.047")}</th><th>${tr("pro.041")}</th><th>${tr("pro.042")}</th><th>${tr("pro.043")}</th><th class="r">${tr("pro.044")}</th><th></th></tr></thead><tbody>${shown.map(
-            (s) => html`<tr><td class="ttl"><b>${s.title}</b></td><td data-l="${tr("pro.041")}">${td(s.category?.name) ?? ""}</td><td data-l="${tr("pro.042")}">${s.kind === "lesson" ? lessonText(s.lessonOptions) : tr("pro.038", { mediaType: MEDIA_TYPE[s.mediaType] ?? s.mediaType })}</td><td data-l="${tr("pro.043")}">${raw(`<span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span>`)}</td><td class="r" data-l="${tr("pro.044")}">${won(s.priceKrw)}${s.perMinuteKrw ? html`<br><small class="note">${tr("pro.039", { perMinute: won(s.perMinuteKrw) })}</small>` : ""}</td>
-              <td class="r acts" style="white-space:nowrap"><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-per-min="${s.perMinuteKrw ?? ""}" data-media="${s.mediaType}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">${tr("pro.045")}</button> <button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? tr("pro.030") : tr("pro.040")}</button> <button type="button" class="b sm rd" data-del="${s.id}" data-title="${s.title}">${tr("pro.046")}</button></td></tr>`,
-          )}</tbody></table></div>`
+        ? html`${shown.map((s) => html`<div class="pn psvc"><div class="pst"><span class="st ${STATUS[s.status][1]}">${STATUS[s.status][0]}</span><b>${s.title}</b><small class="note">${td(s.category?.name) ?? ""} · ${tr("pro.038", { mediaType: MEDIA_TYPE[s.mediaType] ?? s.mediaType })}</small></div>
+            <div class="psp">${priceLines(s)}</div>
+            <div class="acts"><button type="button" class="b sm" data-price="${s.id}">${tr("po.price_change")}</button><button type="button" class="b sm" data-edit="${s.id}" data-title="${s.title}" data-price="${s.priceKrw}" data-per-min="${s.perMinuteKrw ?? ""}" data-media="${s.mediaType}" data-desc="${s.description ?? ""}" data-kind="${s.kind}">${tr("pro.045")}</button><button type="button" class="b sm" data-toggle="${s.id}" data-to="${s.status === "active" ? "paused" : "active"}">${s.status === "active" ? tr("pro.030") : tr("pro.040")}</button><button type="button" class="b sm rd" data-del="${s.id}" data-title="${s.title}">${tr("pro.046")}</button></div></div>`)}`
         : state.empty(tr("pro.048"), tr("pro.049"));
     });
   draw();
   renderMyNotes(el.querySelector("#more"));
+  // 가격 바꾸기: 작은 팝업 + 5 · 8 · 12분 예시
+  listEl.addEventListener("click", async (e) => {
+    const pb = e.target.closest("[data-price]:not([data-edit])");
+    if (!pb) return;
+    const s = mine.find((x) => x.id === pb.dataset.price);
+    const ex = (b, m) => (typeof incl === "number" ? [5, 8, 12].map((x) => `${tr("ob.p_min", { n: x })} ${won(b + Math.max(0, x - incl) * (m || 0))}`).join(" · ") : "");
+    const v = await confirmDialog({
+      title: tr("po.price_change"),
+      body: esc(ex(s.priceKrw, s.perMinuteKrw)),
+      fields: [
+        { key: "priceKrw", label: typeof incl === "number" ? tr("ob.p_base", { min: incl }) : tr("ob.p_base_plain"), type: "number", value: s.priceKrw },
+        { key: "perMinuteKrw", label: tr("ob.p_per"), type: "number", value: s.perMinuteKrw ?? "" },
+      ],
+      ok: tr("pro.086"),
+      validate: (x) => (!(Number(x.priceKrw) >= 1000) || Number(x.priceKrw) % 1000 || (x.perMinuteKrw && Number(x.perMinuteKrw) % 1000) ? tr("ob.p_unit") : null),
+    });
+    if (!v) return;
+    busy(pb, async () => {
+      await api.updateService(s.id, { priceKrw: Number(v.priceKrw), perMinuteKrw: v.perMinuteKrw ? Number(v.perMinuteKrw) : null });
+      toast(tr("pro.087"));
+      draw();
+    });
+  });
   el.querySelector("#add").addEventListener("click", async () => {
     if (!categories.length) {
       await refreshMe();
