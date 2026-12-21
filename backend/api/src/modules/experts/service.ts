@@ -47,8 +47,8 @@ export type OwnExpertProfile = {
   photoId: string | null;
 };
 
-/** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다 */
-export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'birthYear' | 'careerLineStatus' | 'careerLineNote'>;
+/** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다. 이메일은 선생님이 공개를 켠 때만(웹 v15 마이페이지) */
+export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'birthYear' | 'careerLineStatus' | 'careerLineNote'> & { publicEmail: string | null };
 
 export type CareerLineStatus = 'none' | 'pending' | 'verified' | 'fix_requested';
 
@@ -119,12 +119,14 @@ export type ProfileRow = {
   birth_year: number | null;
   anon_status: string;
   photo_file_id: string | null;
+  public_email: string | null;
 };
 
 export const PROFILE_COLS = `
          p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
          p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card,
          p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.career_line_status, p.career_line_note, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status, p.photo_file_id,
+         case when p.contact_email_public then p.contact_email end as public_email,
          coalesce((
            select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                            order by pc.sort_order, c.sort_order, c.name)
@@ -175,12 +177,14 @@ export function toPublic(r: ProfileRow): PublicExpert {
   const { status: _s, reviewNote: _n, birthYear: _b, careerLineStatus: cls, careerLineNote: _cn, ...rest } = toOwn(r);
   // 대표 경력 한 줄은 운영팀이 확인한 것만 공개(admin v7)
   if (cls !== 'verified') rest.careerLine = null;
-  if (rest.anonymous) {
-    rest.displayName = maskName(rest.displayName);
-    rest.englishName = null;
-    rest.photoId = null;
+  const pub: PublicExpert = { ...rest, publicEmail: r.public_email ?? null };
+  if (pub.anonymous) {
+    pub.displayName = maskName(pub.displayName);
+    pub.englishName = null;
+    pub.photoId = null;
+    pub.publicEmail = null;
   }
-  return rest;
+  return pub;
 }
 
 export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<MyExpertProfile | null> {

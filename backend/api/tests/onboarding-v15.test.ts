@@ -23,6 +23,11 @@ describe('선생님 가입 v15 — 연락처 · 임시저장', () => {
     const c = await w.call('PUT', '/experts/profile/contact', U, { phone: '010-1234-5678', email: 'A@B.co' });
     expect((await w.json(c)).contact).toEqual({ phone: '01012345678', email: 'a@b.co', emailPublic: false });
     expect((await w.call('PUT', '/experts/profile/contact', U, { phone: '1234-5678', email: 'a@b.co' })).status).toBe(400);
+    // 이메일 공개는 승인된 선생님 공개 화면에서만, 켰을 때만
+    await w.call('PUT', '/experts/profile/contact', 'w-expert', { phone: '01011112222', email: 'kim@coach.kr' });
+    expect((await w.json(await w.app.request(`/experts/${w.expertId}`))).expert.publicEmail).toBeNull();
+    await w.call('PUT', '/experts/profile/contact', 'w-expert', { phone: '01011112222', email: 'kim@coach.kr', emailPublic: true });
+    expect((await w.json(await w.app.request(`/experts/${w.expertId}`))).expert.publicEmail).toBe('kim@coach.kr');
     expect((await w.call('POST', '/experts/profile/submit', U)).status).toBe(200);
     expect((await w.json(await w.call('GET', '/experts/profile/onboarding', U))).draft).toBeNull();
     // 심사 중에는 임시저장 안 함
