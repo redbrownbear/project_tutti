@@ -130,32 +130,6 @@ export function collectV14(root) {
   };
 }
 
-/** 선생님 프로필(pro)의 v14 항목 편집 상자: 저장 버튼까지 */
-export function renderV14Editor(el) {
-  const draw = () =>
-    view(el, () => api.myExpertProfile(), ({ profile: p }) => {
-      const s = v14Sections(p, true);
-      return html`<h4 style="margin:0 0 8px">${tr("profile_v14.081")}</h4>${s.basic}
-        <h4 style="margin:22px 0 8px">${tr("v15.target")}</h4>${s.target}
-        <h4 style="margin:22px 0 8px">${tr("profile_v14.082")}</h4>${s.edu}
-        <h4 style="margin:22px 0 8px">${tr("profile_v14.083")}</h4>${s.career}
-        <h4 style="margin:22px 0 8px">${tr("profile_v14.084")}</h4>${s.intro}
-        <p class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="b dk" data-save-v14>${tr("profile_v14.085")}</button></p>`;
-    });
-  bindV14(el);
-  el.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-save-v14]");
-    if (!b) return;
-    busy(b, async () => {
-      if (!el.querySelector('input[name="v14age"]:checked')) throw new Error(tr("profile_v14.086"));
-      await api.updateExpertProfile(collectV14(el));
-      toast(tr("profile_v14.087"));
-      draw();
-    });
-  });
-  draw();
-}
-
 /** 이름 가리기 신청(앱 v14): 없음 → 신청(사유 · 설명 10~300자 · 증빙 선택 · 동의) → 심사 중 → 승인/반려 */
 export function renderAnonymity(el) {
   const draw = () =>

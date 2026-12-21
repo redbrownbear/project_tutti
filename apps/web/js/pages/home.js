@@ -8,7 +8,7 @@ import { go } from "../router.js";
 import { maybeOnboard } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
 import { landingPage } from "./landing.js";
-import { IC, bindCards, isProfessor, teacherCard } from "./v6-parts.js";
+import { IC, bindCards, teacherCard } from "./v6-parts.js";
 import { AGE_NAMES } from "./teacher-view.js";
 
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];

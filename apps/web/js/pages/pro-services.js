@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { refreshMe, session } from "../session.js";
 import { t as tr, td } from "../shared/i18n.js";
-import { busy, confirmDialog, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, esc, html, state, toast, view, won } from "../shared/ui.js";
 import { renderMyNotes } from "./notes.js";
 import { renderIntake } from "./pro.js";
 

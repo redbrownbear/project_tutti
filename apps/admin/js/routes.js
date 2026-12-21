@@ -17,7 +17,6 @@ import { readyPage } from "./pages/ready.js";
 import { referralsPage } from "./pages/referrals.js";
 import { inquiriesPage, reportsPage } from "./pages/support.js";
 import { usersPage } from "./pages/users.js";
-import { api } from "./api.js";
 
 export const MENU = [
   { items: [{ path: "/", label: "대시보드", ready: true, title: "대시보드", desc: "지금 처리할 일", page: dashboardPage }] },
