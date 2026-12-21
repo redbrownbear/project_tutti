@@ -12,6 +12,7 @@ import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './caree
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { setBusiness } from './business.js';
 import { reviewExpert } from '../admin/service.js';
+import { deleteDraft, getContact, getDraft, saveDraft, setContact } from './onboarding.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
@@ -178,6 +179,36 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
     ]);
     if (!r.rows.length) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
     return c.json({ repeatDiscount: await repeatState(c.get('user').id) });
+  });
+
+  // 선생님 가입 v15: 연락처(학생에게 안 보임) · 임시저장
+  app.get('/experts/profile/onboarding', async (c) => {
+    const uid = c.get('user').id;
+    return c.json({ contact: await getContact(deps.db, uid), draft: await getDraft(deps.db, uid) });
+  });
+  app.put('/experts/profile/contact', async (c) => {
+    const body = await readBody(
+      c,
+      z.object({ phone: z.string().trim().min(9).max(20), email: z.email().max(200), emailPublic: z.boolean().optional() }).strict(),
+    );
+    return c.json({ contact: await setContact(deps.db, c.get('user').id, body) });
+  });
+  app.put('/experts/profile/onboarding/draft', async (c) => {
+    const raw = await c.req.text();
+    if (raw.length > 100_000) throw new BadRequest('임시저장 내용이 너무 길어요.');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new BadRequest('형식이 올바르지 않아요.');
+    }
+    const body = z.object({ step: z.number().int().min(0).max(20), data: z.record(z.string(), z.unknown()) }).strict().safeParse(parsed);
+    if (!body.success) throw new BadRequest('형식이 올바르지 않아요.');
+    return c.json({ draft: await saveDraft(deps.db, c.get('user').id, body.data.step, body.data.data) });
+  });
+  app.delete('/experts/profile/onboarding/draft', async (c) => {
+    await deleteDraft(deps.db, c.get('user').id);
+    return c.json({ ok: true });
   });
 
   app.post('/experts/profile/submit', async (c) => {

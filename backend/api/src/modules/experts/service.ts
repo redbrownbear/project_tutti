@@ -352,6 +352,8 @@ export async function submitProfile(db: Db, userId: string): Promise<MyExpertPro
         where user_id = $1`,
       [userId, open],
     );
+    // 가입 임시저장은 제출하면 지운다(웹 v15)
+    await tx.query('delete from expert_onboarding_drafts where user_id = $1', [userId]);
   });
   return (await getOwnProfile(db, userId))!;
 }
