@@ -142,10 +142,10 @@ export async function listMarket(
     where.push(`(category_id = ${ph} or exists (select 1 from categories pc where pc.id = category_id and pc.parent_id = ${ph}))`);
   }
   if (f.expertId) where.push(`expert_id = ${add(f.expertId)}`);
-  // 곡명 · 작곡가 · 선생님 이름(이름 가리기면 가린 이름), 띄어 쓴 말은 모두
+  // 곡명 · 작곡가 · 선생님 이름(이름 가리기면 가린 이름), 띄어 쓴 말은 모두. 띄어쓰기는 무시한다(웹 v15: "월광소나타" = "월광 소나타")
   for (const t of (f.q ?? '').split(/\s+/).filter(Boolean).slice(0, 5)) {
     const ph = add(`%${t.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
-    where.push(`concat_ws(' ', title, composer, expert_name) ilike ${ph}`);
+    where.push(`replace(concat_ws(' ', title, composer, expert_name), ' ', '') ilike ${ph}`);
   }
   const sql = `select * from (${BASE}) m where ${where.join(' and ')} order by ${ORDER[f.sort ?? 'popular']} limit 200`;
   return (await db.query<Row>(sql, params)).rows.map((r) => toMarket(r, p.hot));

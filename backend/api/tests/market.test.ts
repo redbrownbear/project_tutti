@@ -56,6 +56,9 @@ describe('악보마켓', () => {
     expect(price).toEqual([c, a, b]);
     const q = (await w.json(await w.call('GET', `/market/notes?q=${encodeURIComponent('헨델 김코치')}`))).notes.map((n: any) => n.id).sort();
     expect(q).toEqual([a, b].sort());
+    // 띄어쓰기 무시(웹 v15): "울게하소서" · "아베 마 리아"
+    expect((await w.json(await w.call('GET', `/market/notes?q=${encodeURIComponent('울게하소서')}`))).notes.map((n: any) => n.id).sort()).toEqual([a, b].sort());
+    expect((await w.json(await w.call('GET', `/market/notes?q=${encodeURIComponent('아베마리아')}`))).notes.map((n: any) => n.id)).toEqual([c]);
     expect((await w.call('GET', '/market/notes?sort=cheap')).status).toBe(400);
 
     const d = await w.json(await w.call('GET', `/market/notes/${a}`));
