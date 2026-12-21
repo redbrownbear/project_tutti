@@ -5,7 +5,7 @@ import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } fr
 import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
-import { profileFieldsBody } from './profileFields.js';
+import { TEACH_AGES, profileFieldsBody } from './profileFields.js';
 import { repeatDiscountEnabled, repeatDiscountPct } from '../orders/repeatDiscount.js';
 import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
@@ -246,6 +246,7 @@ const filtersQuery = z
     sort: z.enum(EXPERT_SORTS).optional(),
     genre: z.enum(['classical', 'popular', 'gugak']).optional(),
     goal: z.enum(['major', 'hobby', 'hadv']).optional(),
+    teachAge: z.enum(TEACH_AGES).optional(),
     // 앱 v14 필터 시트(모두 기본 무관): 최종 학위(이상) · 경력(쉼표, 모두 만족) · 레슨 방식(쉼표, 모두 가능) · 코멘트 가격대
     degree: z.enum(['un', 'ms', 'dr']).optional(),
     career: z
@@ -277,7 +278,7 @@ const filtersQuery = z
 const FILTER_KEYS = [
   'q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort', 'genre',
   'goal', 'segment', 'sido', 'sigungu', 'favorites', 'level', 'piece', 'modes',
-  'degree', 'career', 'method', 'priceMin', 'priceMax',
+  'degree', 'career', 'method', 'priceMin', 'priceMax', 'teachAge',
 ] as const;
 function filtersFrom(get: (k: string) => string | undefined, userId: string | undefined): ExpertFilters {
   const raw = Object.fromEntries(FILTER_KEYS.map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined));
@@ -295,6 +296,7 @@ function filtersFrom(get: (k: string) => string | undefined, userId: string | un
     sort: f.sort,
     genre: f.genre,
     goal: f.goal,
+    teachAge: f.teachAge,
     segment: f.segment,
     sido: f.sido,
     sigungu: f.sido ? f.sigungu : undefined,

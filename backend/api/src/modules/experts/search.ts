@@ -6,6 +6,7 @@ import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
 import { PROFILE_COLS, PROFILE_FROM, PUBLIC_WHERE, toPublic } from './service.js';
 import type { ProfileRow, PublicExpert } from './service.js';
+import type { TEACH_AGES } from './profileFields.js';
 
 export const EXPERT_SORTS = ['recent', 'rating', 'reviews', 'comments', 'price', 'price_desc', 'reply_fast'] as const;
 export const SEGMENTS = ['major', 'new', 'offline', 'loved', 'beginner'] as const;
@@ -36,6 +37,8 @@ export type ExpertFilters = {
   genre?: 'classical' | 'popular' | 'gugak' | undefined;
   /** 수업 목표 태그 */
   goal?: 'major' | 'hobby' | 'hadv' | undefined;
+  /** 수업하는 나이(웹 v15 필터): 이 나이를 가르친다고 고른 선생님 */
+  teachAge?: (typeof TEACH_AGES)[number] | undefined;
   /** 최종 학위 이상(학사 · 석사 · 박사) */
   degree?: 'un' | 'ms' | 'dr' | undefined;
   career?: (typeof CAREER_FLAGS)[number][] | undefined;
@@ -241,6 +244,7 @@ export async function listPublicExperts(
     })`);
   }
   if (opts.gender) where.push(`p.gender = ${add(opts.gender)}`);
+  if (opts.teachAge) where.push(`${add(opts.teachAge)} = any(p.teach_ages)`);
   if (opts.ageBand) {
     // 나이대(20 = 20대): 올해 기준 출생연도 범위
     const y = new Date().getFullYear();
