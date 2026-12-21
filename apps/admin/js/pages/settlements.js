@@ -2,6 +2,7 @@
 // 지급 가능 정산은 '지급 요청'으로 선생님별로 묶어 보낸다. 페이플은 바로 이체, 토스는 상점관리자 승인 뒤 이체.
 // 지급대행 계약 전 · 예외 상황에는 직접 이체 뒤 '수동 지급 완료'로 기록할 수 있다.
 import { api } from "../api.js";
+import { bankPayoutsList, taxRulesList } from "./bank-payouts.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 
 const TABS = [
@@ -12,9 +13,12 @@ const TABS = [
   ["held", "보류"],
   ["failed", "실패"],
   ["cancelled", "취소(환불)"],
+  ["adjusted", "지급 뒤 환불(차감)"],
   ["payouts", "지급 요청 내역"],
+  ["bank", "자체 정산 지급"],
+  ["tax", "원천징수 세율"],
 ];
-const CHIP = { payable: "a", processing: "k", pending: "", paid: "g", held: "k", failed: "r", cancelled: "" };
+const CHIP = { payable: "a", processing: "k", pending: "", paid: "g", adjusted: "r", held: "k", failed: "r", cancelled: "" };
 const NAME = Object.fromEntries(TABS);
 const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노트" };
 const PAYOUT = {
@@ -41,6 +45,8 @@ export async function settlementsPage(el, { query }) {
   });
   const listEl = el.querySelector("#list");
   if (tab === "payouts") return payoutsList(listEl);
+  if (tab === "bank") return bankPayoutsList(listEl);
+  if (tab === "tax") return taxRulesList(listEl);
 
   let rows = [];
   const draw = () =>

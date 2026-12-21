@@ -72,6 +72,14 @@ export const api = {
   payouts: (status) => client.get("/admin/payouts", { query: status ? { status } : {} }),
   createPayouts: (body) => client.post("/admin/payouts", body),
   syncPayout: (id) => client.post(`/admin/payouts/${id}/sync`, {}),
+  bankPayouts: (status) => client.get("/admin/bank-payouts", { query: status ? { status } : {} }),
+  createBankPayouts: () => client.post("/admin/bank-payouts", {}),
+  bankPayoutAction: (id, action, body = {}) => client.post(`/admin/bank-payouts/${id}/${action}`, body),
+  exportBankPayouts: (ids) => client.post("/admin/bank-payouts/export", { ids }),
+  bankPayoutEvents: (id) => client.get(`/admin/bank-payouts/${id}/events`),
+  settlementAdjustments: (status) => client.get("/admin/settlement-adjustments", { query: status ? { status } : {} }),
+  taxRules: () => client.get("/admin/tax-rules"),
+  createTaxRule: (body) => client.post("/admin/tax-rules", body),
 
   // 운영
   reports: (status = "open") => client.get("/admin/reports", { query: { status } }),
