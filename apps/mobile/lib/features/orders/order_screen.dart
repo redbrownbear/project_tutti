@@ -13,7 +13,6 @@ import '../lesson/lesson_room_screen.dart';
 import '../my/my_sub_screens.dart';
 import '../notes/note_screen.dart';
 import '../pay/pay_screens.dart';
-import '../request/request_screen.dart';
 import '../request/submit_screen.dart';
 import 'result_screen.dart';
 import 'review_sheet.dart';
@@ -480,7 +479,6 @@ class _OrderScreenState extends State<OrderScreen> {
           ?viewBtn,
           if (o['review'] == null) gap(BusyButton(tr('orders.168'), onPressed: () => _review(id))),
           ?askBtn,
-          gap(BusyButton(tr('request.repeat'), kind: BtnKind.secondary, onPressed: () => _reRequest(o))),
         ],
       _ => [?viewBtn],
     };
@@ -643,30 +641,6 @@ class _OrderScreenState extends State<OrderScreen> {
       return;
     }
     await _do(() => Api.fixRequest(id, reasonCode: v['code']!, body: v['body']), tr('app.order.076'));
-  }
-
-  Future<void> _reRequest(Json o) async {
-    final s = (o['service'] as Map?)?.cast<String, dynamic>() ?? const {};
-    final serviceId = o['serviceId'] as String?;
-    if (serviceId == null) {
-      toast(context, tr('app.order.077'));
-      return;
-    }
-    final svc = await Api.expertServices('${o['expertId']}');
-    final cur = (svc['services'] as List? ?? const []).cast<Map>().where((x) => x['id'] == serviceId).firstOrNull;
-    if (!mounted) return;
-    if (cur == null) {
-      toast(context, tr('app.order.077'));
-      return;
-    }
-    await push(
-        context,
-        RequestScreen(
-          expert: {'id': o['expertId'], 'displayName': s['expertDisplayName']},
-          service: cur.cast<String, dynamic>(),
-          repeatOfOrderId: '${o['id']}',
-          pieceTitle: '${s['title'] ?? ''}',
-        ));
   }
 
   /// 시간 변경 제안(선생님) · 부탁(수강생). 서버가 기한 · 빈 시간을 다시 확인한다

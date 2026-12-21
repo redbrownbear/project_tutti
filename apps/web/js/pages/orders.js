@@ -7,7 +7,7 @@ import { go } from "../router.js";
 import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STEPS_EXPERT, awaitingAccept, isCritDraft, statusChip, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
-import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, repeatPanel, followUp, lessonPanel } from "./order-panels.js";
+import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, followUp, lessonPanel } from "./order-panels.js";
 
 
 /** 리뷰 창(별점 · 태그 · 글). 리뷰 쓰고 확인하기에서 쓴다 */
@@ -36,13 +36,9 @@ export async function orderPage(el, { params }) {
       const subs = ["paid", "waiting_submission"].includes(order.status) || ["lesson", "note"].includes(order.service?.kind)
         ? []
         : ((await api.submissions(order.id)).submissions ?? []);
-      // 같은 곡 다시 신청(선생님이 할인을 켜 두었을 때만 서버가 금액을 준다)
-      const repeat = order.myRole === "buyer" && order.deliveredAt && ["feedback_completed", "completed"].includes(order.status)
-        ? await api.repeatOffer(order.id).then((r) => r.offer).catch(() => null)
-        : null;
-      return { order, subs, repeat };
+      return { order, subs };
     },
-    ({ order: o, subs, repeat }) => {
+    ({ order: o, subs }) => {
       const role = o.myRole;
       window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role, lesson: o.service?.kind === "lesson" } }));
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : role === "expert" ? ORDER_STEPS_EXPERT : ORDER_STEPS;
@@ -78,7 +74,6 @@ export async function orderPage(el, { params }) {
               : html`<p class="sub">${o.myRole === "expert" && !o.reviewStartedAt && ["submitted", "revision_requested"].includes(o.status) ? tr("orders.053") : o.status === "waiting_submission" ? tr("orders.054") : o.status === "pending_payment" ? tr("orders.055") : tr("orders.056")}</p>`
           }</div>`}
           ${fixPanel(o)}
-          ${repeatPanel(o, repeat)}
           ${followUp(o)}
           <div class="pn"><h3>${tr("orders.070")}</h3><div class="tl">${timeline(o, role).map(
             (h) => html`<div><b>${h.label}</b><small>${dateText(h.at, true)}${h.byMe ? tr("orders.058") : ""}${h.reason ? ` · ${h.reason}` : ""}</small></div>`,

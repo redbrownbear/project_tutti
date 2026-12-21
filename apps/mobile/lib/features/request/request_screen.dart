@@ -12,13 +12,12 @@ import '../../core/i18n/i18n.dart';
 /// 서버 흐름: 주문(pending_payment) → 결제 전 제출(금액 다시 계산) → 결제 확인(바로 submitted).
 /// 2026-12-10 회의: 영상 길이로 금액을 정하고, 선생님에게는 결제 뒤에 넘어간다.
 class RequestScreen extends StatelessWidget {
-  const RequestScreen({super.key, required this.expert, required this.service, this.repeatOfOrderId, this.pieceTitle});
+  const RequestScreen({super.key, required this.expert, required this.service, this.pieceTitle});
 
   final Json expert;
   final Json service;
 
   /// 같은 곡 다시 신청(v12) — 할인 여부와 금액은 서버가 정한다
-  final String? repeatOfOrderId;
   final String? pieceTitle;
 
   @override
@@ -26,7 +25,7 @@ class RequestScreen extends StatelessWidget {
     final name = (expert['displayName'] as String?) ?? tr('common.teacher');
     final s = service;
     return Scaffold(
-      appBar: AppBar(title: Text(repeatOfOrderId == null ? tr('app.request.001') : tr('request.repeat'))),
+      appBar: AppBar(title: Text(tr('app.request.001'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(22, 8, 22, 40), children: [
         Row(children: [
           Avatar(name: name, url: expert['photoUrl'] as String?, size: 48, radius: Radii.card),
@@ -55,7 +54,7 @@ class RequestScreen extends StatelessWidget {
       ]),
       bottomNavigationBar: BottomCta(
         child: BusyButton(tr('app.request.010'), onPressed: () async {
-          final r = await Api.createOrder('${s['id']}', repeatOfOrderId: repeatOfOrderId);
+          final r = await Api.createOrder('${s['id']}');
           final order = (r['order'] as Map).cast<String, dynamic>();
           // 영상 없이 먼저 결제하는 주문이면 바로 결제(올리기는 결제 뒤 주문 화면에서)
           final payFirst = (order['service'] as Map?)?['payBeforeUpload'] == true;

@@ -16,15 +16,10 @@ export async function requestPage(el, { params, query }) {
   const data = await view(
     el,
     async () => {
-      const [{ expert }, { services }, repeat] = await Promise.all([
-        api.expert(query.t),
-        api.expertServices(query.t),
-        // 같은 곡 다시 신청: 금액은 서버가 계산한다(조건이 안 맞으면 보통 신청으로)
-        query.repeat ? api.repeatOffer(query.repeat, params.serviceId).then((r) => r.offer).catch(() => null) : null,
-      ]);
-      return { expert, service: services.find((s) => s.id === params.serviceId), repeat };
+      const [{ expert }, { services }] = await Promise.all([api.expert(query.t), api.expertServices(query.t)]);
+      return { expert, service: services.find((s) => s.id === params.serviceId) };
     },
-    ({ expert: t, service: s, repeat }) => {
+    ({ expert: t, service: s }) => {
       if (!s) return html`<div class="wrap pgh">${state.empty(tr("request.unavailable"), tr("request.unavailable_sub"), html`<a class="b" href="/teachers/${query.t}">${tr("request.teacher_profile")}</a>`)}</div>`;
       const name = t.displayName || tr("common.teacher");
       // 코멘트 금액은 상품 가격 하나(취미 코멘트 별도 가격은 2026-12-16에 없앰)
@@ -41,7 +36,6 @@ export async function requestPage(el, { params, query }) {
         <div class="eyebrow">Request</div><h1>${tr("request.confirm_title")}</h1>
         <p>${tr("request.intro", { kind: MEDIA_TYPE[s.mediaType] ?? tr("request.material") })}</p></div>
         <div class="cols"><div>
-          ${repeat ? html`<div class="alert gd" style="margin-bottom:16px"><b>${tr("request.repeat")}</b><p style="margin-top:6px">${tr("request.repeat_body", { pct: repeat.pct })}</p></div>` : query.repeat ? html`<div class="alert" style="margin-bottom:16px">${tr("request.no_repeat")}</div>` : ""}
           <div class="pn"><h3>${tr("request.product")}</h3><dl class="kv"><dt>${tr("common.teacher")}</dt><dd>${name}</dd><dt>${tr("request.product")}</dt><dd>${title}</dd><dt>${tr("request.field")}</dt><dd>${td(s.category?.name) ?? "—"}</dd><dt>${tr("request.upload_kind")}</dt><dd>${MEDIA_TYPE[s.mediaType] ?? s.mediaType}</dd></dl>
           ${s.description ? html`<p class="sub" style="margin-top:16px;white-space:pre-line">${s.description}</p>` : ""}
           ${s.mediaType === "video" || s.mediaType === "audio" ? html`<p class="note" style="margin-top:16px"><b>${s.mediaType === "audio" ? tr("request.one_piece_audio") : tr("request.one_piece_video")}</b> ${tr("request.one_piece_body")}</p>` : ""}</div>
@@ -50,9 +44,9 @@ export async function requestPage(el, { params, query }) {
               ? html`<li>${tr("request.step_pay_first")}</li><li>${tr("request.step_upload_after", { kind: s.mediaType === "video" ? tr("request.perf_video") : s.mediaType === "audio" ? tr("request.perf_audio") : kind })}</li>`
               : html`<li>${tr("request.step_upload", { kind: s.mediaType === "video" ? tr("request.perf_video") : s.mediaType === "audio" ? tr("request.perf_audio") : kind })}</li><li>${byLength ? tr("request.step_pay_length") : tr("request.step_pay")}</li>`}<li>${tr("request.step_accept")}</li><li>${tr("request.step_confirm")}</li></ol></div>
         </div><aside class="stick"><div class="pn">
-          <dl class="kv"><dt>${title}</dt><dd>${won(repeat ? repeat.priceKrw : price)}</dd>${repeat ? html`<dt>${tr("request.repeat_discount", { pct: repeat.pct })}</dt><dd>−${won(repeat.discountKrw)}</dd>` : ""}<dt class="tot">${byLength ? tr("request.base_amount") : tr("request.pay_amount")}</dt><dd class="tot">${won(repeat ? repeat.amountKrw : price)}</dd></dl>
+          <dl class="kv"><dt>${title}</dt><dd>${won(price)}</dd><dt class="tot">${byLength ? tr("request.base_amount") : tr("request.pay_amount")}</dt><dd class="tot">${won(price)}</dd></dl>
           ${byLength ? html`<p class="note" style="margin-top:8px">${tr("request.length_rule", { min: inc, price: won(per) })}</p>` : ""}
-          <button type="button" class="b dk w" style="margin-top:20px" id="go">${payFirst ? tr("orders.208", { amount: won(repeat ? repeat.amountKrw : price) }) : tr("request.next_upload", { kind })}</button>
+          <button type="button" class="b dk w" style="margin-top:20px" id="go">${payFirst ? tr("orders.208", { amount: won(price) }) : tr("request.next_upload", { kind })}</button>
           <p class="note" style="margin-top:12px">${payFirst ? tr("request.after_pay_upload") : tr("request.after_upload")}</p>
         </div></aside></div></div>`;
     },
@@ -60,7 +54,7 @@ export async function requestPage(el, { params, query }) {
   el.querySelector("#go")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
       if (!(await ensureAge())) return;
-      const { order } = await api.createOrder(data.service.id, { repeatOfOrderId: data.repeat ? query.repeat : undefined });
+      const { order } = await api.createOrder(data.service.id);
       // 서버가 주문 때 정한 흐름을 따른다(영상 없이 먼저 결제하는 주문이면 바로 결제창)
       if (order.service?.payBeforeUpload) return void (await startPayment(order.id));
       go(`/orders/${order.id}/submit`);

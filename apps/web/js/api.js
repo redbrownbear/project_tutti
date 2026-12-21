@@ -51,10 +51,7 @@ export const api = {
   notifyOpen: (categoryId, phone) => client.post(`/categories/${categoryId}/notify-open`, { phone }),
 
   // 주문(크리틱)
-  // opts: { repeatOfOrderId } (값이 있는 것만 보냄)
-  createOrder: (serviceId, opts = {}) => client.post("/orders", { serviceId, ...Object.fromEntries(Object.entries(opts).filter(([, v]) => v)) }),
-  // 같은 곡 다시 신청 금액 미리 보기(서버가 계산)
-  repeatOffer: (orderId, serviceId) => client.get(`/orders/${orderId}/repeat-offer${serviceId ? `?serviceId=${encodeURIComponent(serviceId)}` : ""}`),
+  createOrder: (serviceId) => client.post("/orders", { serviceId }),
   // 학생 → 선생님 코멘트 보완 요청 · 선생님 다시 보내기 · 답장 · 운영팀에 넘기기
   fixRequest: (id, body) => client.post(`/orders/${id}/fix-request`, body),
   fixResend: (id) => client.post(`/orders/${id}/fix-request/resend`, {}),
@@ -117,8 +114,6 @@ export const api = {
   savePayoutAccount: (body) => client.put("/payout-account", body),
   acceptQuota: () => client.get("/experts/profile/intake"),
   setAcceptQuota: (body) => client.put("/experts/profile/intake", body),
-  repeatDiscount: () => client.get("/experts/profile/repeat-discount"),
-  setRepeatDiscount: (enabled) => client.put("/experts/profile/repeat-discount", { enabled }),
   expertIntake: (id) => client.get(`/experts/${id}/intake`, pub),
 
   // 레슨 · 노트 · 결제

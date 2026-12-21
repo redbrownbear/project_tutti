@@ -154,15 +154,6 @@ export function fixPanel(o) {
 const FIX_STATUS_TEXT = { resent: tr("orders.261"), replied: tr("orders.262"), escalated: tr("orders.263"), closed: tr("orders.264") };
 const FIX_STATUS_BUYER = { resent: tr("orders.265"), replied: tr("orders.266"), escalated: tr("orders.267"), closed: tr("orders.264") };
 
-/** 같은 곡 다시 받기(선생님이 할인을 켜 두었을 때, 웹 v4 #21) */
-export function repeatPanel(o, offer) {
-  if (!offer) return "";
-  return html`<div class="pn"><h3>${tr("orders.268")} <small>${tr("orders.269")}</small></h3>
-    <p class="sub">${tr("orders.270")} <b>${tr("orders.271", { pct: offer.pct })}</b>${tr("orders.272")}</p>
-    <p style="margin-top:8px"><s class="note">${won(offer.priceKrw)}</s> <b>${won(offer.amountKrw)}</b></p>
-    <a class="b w" style="margin-top:12px" href="/request/${offer.serviceId}?t=${o.expertId}&repeat=${o.id}">${tr("orders.273")}</a></div>`;
-}
-
 /** 가장 최근 보완 요청 사유 */
 function fixReason(o) {
   return [...(o.history ?? [])].reverse().find((h) => h.to === "revision_requested")?.reason ?? "";
