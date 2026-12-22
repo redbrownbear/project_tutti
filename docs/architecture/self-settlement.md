@@ -5,7 +5,7 @@
 **법률(PG 등록 여부) · 세무(소득 구분 · 세율 · 신고) 확인 전에는 LIVE에서 켜지 않는다.**
 
 ## 켜는 법(DEV)
-1. Secret Manager에 `settlement-account-key`(32바이트, `openssl rand -hex 32`)를 만들고 Cloud Run에 `SETTLEMENT_ACCOUNT_KEY`로 연결한다. 키를 잃으면 저장된 계좌번호를 풀 수 없다(선생님이 다시 등록).
+1. PC에서 `scripts\set-settlement-key.cmd`(DEV)를 실행한다 — Secret `settlement-account-key`를 만들고 Cloud Run `SETTLEMENT_ACCOUNT_KEY`로 연결한다. 키를 잃으면 저장된 계좌번호를 풀 수 없다(선생님이 다시 등록).
 2. 관리자 → 정책 → `self_settlement_enabled`(자체 정산 사용) 켬.
    - 켜지면 선생님 정산 계좌는 '회사 직접 이체' 계좌(provider `bank`), 정산 화면에 세무 정보 · 지급 내역이 보인다.
    - 정산 하나씩 '수동 지급 완료'는 막힌다(원천세가 빠지므로).
