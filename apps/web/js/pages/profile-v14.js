@@ -1,6 +1,5 @@
-// 앱 v14 선생님 프로필 항목: 영문 이름(성별 · 출생연도는 경력 · 인증 서류 칸에 이미 있다) / 레슨 대상 · 레벨 · 나이 · 방식 / 학력 / 재직 · 출강 · 수상 · 심사 · 연주 · 매니지먼트 /
-// 대표 경력 한 줄 · 전문 분야 태그 · 가르치는 방식. 선생님 가입(join)과 선생님 프로필(pro)이 같이 쓴다.
-// 값 검사(글자 수 · 개수 · 보기)는 서버가 다시 한다(experts/profileFields.ts).
+// 선생님 공개 설정(이름 가리기 신청) — 선생님 마이페이지(pro)가 쓴다.
+// 가입 · 수정 칸은 ob-form.js(웹 v16)로 옮겼다. 값 검사는 서버가 다시 한다(experts/profileFields.ts).
 import { api } from "../api.js";
 import { pop, popClose, popHead } from "./tv16.js";
 import { LEVELS, TYPES, levelName, levelValues } from "../onboarding.js";
@@ -8,25 +7,6 @@ import { t as tr } from "../shared/i18n.js";
 import { busy, html, raw, toast, view } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
 
-// 대표 경력 한 줄 확인 상태(admin v7)
-const LINE_STATUS = { pending: tr("profile_v14.001"), verified: tr("profile_v14.002"), fix_requested: tr("profile_v14.003") };
-
-const AGES = [["kid", tr("profile_v14.004")], ["ele", tr("profile_v14.005")], ["teen", tr("profile_v14.006")], ["univ", tr("profile_v14.007")], ["adult", tr("profile_v14.008")], ["senior", tr("profile_v14.009")]];
-const DEGREES = [["hs", tr("profile_v14.013")], ["un", tr("profile_v14.014")], ["ms", tr("profile_v14.015")], ["dr", tr("profile_v14.016")]];
-const DEG_PICK = [["un", tr("profile_v14.014")], ["ms", tr("profile_v14.015")], ["dr", tr("profile_v14.016")]];
-/** 저장된 최종 학위(없으면 적힌 학교 중 가장 높은 것) */
-const degOf = (c) => {
-  if (c?.degree && c.degree !== "hs") return c.degree;
-  const lv = (c?.education ?? []).map((x) => x.level);
-  return lv.includes("dr") ? "dr" : lv.includes("ms") ? "ms" : lv.includes("un") ? "un" : null;
-};
-const slotsOf = (deg) => ({ un: 2, ms: 3, dr: 4 })[deg] ?? 2;
-const EDU_STATUS = [["graduated", tr("profile_v14.017")], ["completed", tr("profile_v14.018")], ["enrolled", tr("profile_v14.019")]];
-const ROLES = [["full", tr("profile_v14.020")], ["assoc", tr("profile_v14.021")], ["adjunct", tr("profile_v14.022")], ["lecturer", tr("profile_v14.023")], ["arts_school", tr("profile_v14.024")]];
-// 전문 분야 값은 서버에 한국어 그대로 저장한다. 화면 글자만 specName()으로 바꾼다
-const SPECIALTIES = ["입시", "콩쿠르", "기초", "테크닉", "음악 해석", "초견", "이론 · 화성", "앙상블", "반주", "무대 · 오디션", "유학 준비", "취미 · 성인"];
-const SPEC_LABEL = { "입시": tr("profile_v14.025"), "콩쿠르": tr("profile_v14.026"), "기초": tr("profile_v14.027"), "테크닉": tr("profile_v14.028"), "음악 해석": tr("profile_v14.029"), "초견": tr("profile_v14.030"), "이론 · 화성": tr("profile_v14.031"), "앙상블": tr("profile_v14.032"), "반주": tr("profile_v14.033"), "무대 · 오디션": tr("profile_v14.034"), "유학 준비": tr("profile_v14.035"), "취미 · 성인": tr("profile_v14.036") };
-const specName = (s) => SPEC_LABEL[s] ?? s;
 const ANON_REASONS = [["dual_job", tr("profile_v14.037")], ["org_rule", tr("profile_v14.038")], ["safety", tr("profile_v14.039")], ["other", tr("profile_v14.040")]];
 
 const chk = (on) => (on ? raw(" checked") : "");
@@ -195,6 +175,3 @@ export function renderAnonymity(el) {
 }
 
 const dateNote = (iso) => (iso ? new Date(iso).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" }) : "");
-
-/** 소개(랜딩) 화면에 내 사진을 쓰는 동의(선택). 가입 「내 소개」와 마이페이지 「내 소개」 고치기에서 같이 쓴다 */
-export const landingPhotoField = (on) => html`<label class="mptg" style="margin-top:0"><input type="checkbox" id="lph"${on ? raw(" checked") : ""}><span><b>${tr("ob.landing_agree")}</b><small class="note">${tr("ob.landing_note")}</small></span></label>`;

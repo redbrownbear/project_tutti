@@ -5,9 +5,9 @@ import { api } from "../api.js";
 import { refreshMe } from "../session.js";
 import { t, td } from "../shared/i18n.js";
 import { busy, html, raw, toast, view } from "../shared/ui.js";
-import { PHOTO_ACCEPT, checkPhoto, uploadOne } from "../upload.js";
-import { DOC_KIND, youtubeId } from "./credentials.js";
-import { bindV14, collectV14, landingPhotoField, renderAnonymity, v14Sections } from "./profile-v14.js";
+import { DOC_KIND } from "./credentials.js";
+import { editStep } from "./ob-edit.js";
+import { renderAnonymity } from "./profile-v14.js";
 import { LEVELS, TYPES, levelName } from "../onboarding.js";
 import { AGE_NAMES } from "./teacher-view.js";
 
@@ -15,45 +15,6 @@ const DOC_ST = { pending: [t("credentials.013"), "y"], verified: [t("credentials
 const mask = (s, keep = 4) => (s ? `${"•".repeat(Math.max(0, s.length - keep))}${s.slice(-keep)}` : "");
 // 휴대폰은 가운데를 가린다(시안 v16: 010-****-5678)
 const maskPhone = (s) => { const d = String(s ?? "").replace(/\D/g, ""); return d.length >= 9 ? `${d.slice(0, 3)}-****-${d.slice(-4)}` : mask(d); };
-
-/** 가운데 팝업: body html + 저장(onSave가 오류를 던지면 창을 닫지 않고 안내) */
-function editModal(title, body, onSave, bind = () => {}) {
-  const ov = document.createElement("div");
-  ov.className = "dialog-ov";
-  ov.innerHTML = String(html`<div class="dialog wide" role="dialog" aria-modal="true" aria-label="${title}"><h3>${title}</h3><div class="mb">${body}</div><p class="err" data-err></p>
-    <div class="acts"><button type="button" class="b" data-x>${t("common.close")}</button><button type="button" class="b dk" data-ok>${t("pro.086")}</button></div></div>`);
-  const onKey = (e) => e.key === "Escape" && close();
-  const close = () => (document.removeEventListener("keydown", onKey), ov.remove());
-  document.addEventListener("keydown", onKey);
-  ov.addEventListener("click", async (e) => {
-    if (e.target === ov || e.target.closest("[data-x]")) return close();
-    const ok = e.target.closest("[data-ok]");
-    if (!ok || ok.disabled) return;
-    ok.disabled = true;
-    ov.querySelector("[data-err]").textContent = "";
-    try {
-      await onSave(ov);
-      close();
-    } catch (err) {
-      ov.querySelector("[data-err]").textContent = err?.message ?? t("common.failed");
-    } finally {
-      ok.disabled = false;
-    }
-  });
-  document.body.append(ov);
-  bind(ov);
-}
-
-const proofField = (kind) => html`<div class="pn" style="margin:14px 0 0;padding:14px"><b>${DOC_KIND[kind]}</b> <small class="note">${t("my.proof_hint")}</small><input class="inp" type="file" data-proof="${kind}" accept="image/*,application/pdf" style="margin-top:8px"></div>`;
-async function uploadProof(ov, kind, required) {
-  const f = ov.querySelector(`[data-proof="${kind}"]`)?.files?.[0];
-  if (!f) {
-    if (required) throw new Error(t("my.proof_need", { kind: DOC_KIND[kind] }));
-    return;
-  }
-  const fileId = await uploadOne(f, undefined, undefined, "verification");
-  await api.addExpertDocument({ kind, title: `${DOC_KIND[kind]} · ${f.name}`.slice(0, 100), fileId });
-}
 
 const KST_MD = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { timeZone: "Asia/Seoul", month: "long", day: "numeric" }) : "");
 const DEGREE = { hs: t("degree.hs"), un: t("degree.un"), ms: t("degree.ms"), dr: t("degree.dr") };
@@ -170,105 +131,8 @@ export async function proProfilePage(el) {
     if (f) return busy(f, async () => window.open((await api.mediaAccess(f.dataset.file)).url, "_blank", "noopener"));
     const ed = e.target.closest("[data-edit]");
     if (!ed) return;
-    const p = cur.p;
-    const v14 = v14Sections(p, true);
-    const c = p.career ?? {};
-    const k = ed.dataset.edit;
-    if (k === "basic") {
-      let photoId = null;
-      return editModal(t("ob.s_basic"), html`<label class="lab">${t("ob.photo")}</label><input class="inp" type="file" id="mph" accept="${PHOTO_ACCEPT}">
-        <label class="lab">${t("join.name")}</label><input class="inp" id="dn" maxlength="30" value="${p.displayName ?? ""}">
-        <label class="lab">${t("profile_v14.045")}</label><input class="inp" id="en" maxlength="50" value="${p.englishName ?? ""}">
-        <label class="lab">${t("credentials.032")}</label><div class="chips">${[["female", t("credentials.034")], ["male", t("credentials.035")]].map(([g, n]) => html`<label class="chip"><input type="radio" name="gd" value="${g}"${p.gender === g ? raw(" checked") : ""}> ${n}</label>`)}</div>
-        <label class="lab">${t("credentials.031")}</label><input class="inp" id="by" inputmode="numeric" maxlength="4" value="${p.birthYear ?? ""}">`, async (ov) => {
-        const v = (id) => ov.querySelector(id).value.trim();
-        if (!v("#dn")) throw new Error(t("join.need_name"));
-        if (!/^\d{4}$/.test(v("#by"))) throw new Error(t("ob.need_birth"));
-        const file = ov.querySelector("#mph").files?.[0];
-        if (file) checkPhoto(file);
-        if (file) photoId = await uploadOne(file, undefined, undefined, "profile");
-        await api.updateExpertProfile({ displayName: v("#dn"), englishName: v("#en") || null, gender: ov.querySelector('input[name="gd"]:checked')?.value ?? null, birthYear: Number(v("#by")) });
-        if (photoId) await api.setExpertPhoto(photoId);
-        toast(t("pro.087"));
-        await redraw();
-      });
-    }
-    if (k === "contact")
-      return editModal(t("ob.contact"), html`<p class="note">${t("ob.contact_hidden")}</p><label class="lab">${t("ob.phone")}</label><input class="inp" id="ph" value="${cur.contact.phone ?? ""}"><label class="lab">${t("ob.email")}</label><input class="inp" id="em" type="email" value="${cur.contact.email ?? ""}">`, async (ov) => {
-        const ph = ov.querySelector("#ph").value.trim();
-        const em = ov.querySelector("#em").value.trim();
-        if (!/^0\d{9,10}$/.test(ph.replace(/-/g, ""))) throw new Error(t("ob.need_phone"));
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new Error(t("ob.need_email"));
-        await api.setExpertContact({ phone: ph, email: em });
-        toast(t("pro.087"));
-        await redraw();
-      });
-    if (k === "field") {
-      const picked = new Set((p.categories ?? []).map((x) => x.id));
-      const leaves = cur.categories.filter((x) => x.parentId || !cur.categories.some((y) => y.parentId === x.id));
-      return editModal(t("join.s_field"), html`<div class="chips">${leaves.map((x) => html`<button type="button" class="chip${picked.has(x.id) ? " on" : ""}" data-cat="${x.id}">${td(x.name)}</button>`)}</div>`, async () => {
-        if (!picked.size) throw new Error(t("join.need_field"));
-        await api.updateExpertProfile({ categoryIds: [...picked] });
-        toast(t("pro.087"));
-        await redraw();
-      }, (ov) => ov.addEventListener("click", (ev) => {
-        const b = ev.target.closest("[data-cat]");
-        if (!b) return;
-        if (picked.has(b.dataset.cat)) picked.delete(b.dataset.cat);
-        else if (picked.size >= 10) return toast(t("join.max_fields"));
-        else picked.add(b.dataset.cat);
-        b.classList.toggle("on");
-      }));
-    }
-    if (k === "target")
-      return editModal(t("v15.target"), v14.target, async (ov) => {
-        const x = collectV14(ov);
-        if (!x.lessonGoals.length) throw new Error(t("join.need_target"));
-        if (!x.teachAges?.length) throw new Error(t("join.need_age"));
-        await api.updateExpertProfile({ lessonGoals: x.lessonGoals, lessonLevels: x.lessonLevels, teachAges: x.teachAges });
-        toast(t("pro.087"));
-        await redraw();
-      }, bindV14);
-    if (k === "edu")
-      return editModal(t("teacher.education"), html`${v14.edu}${proofField("education")}`, async (ov) => {
-        const x = collectV14(ov).career;
-        if (!x.degree) throw new Error(t("ob.need_degree"));
-        const changed = JSON.stringify([x.degree, x.education]) !== JSON.stringify([c.degree ?? null, c.education ?? []]);
-        await uploadProof(ov, "education", changed);
-        await api.updateExpertProfile({ career: { ...c, degree: x.degree, education: x.education } });
-        toast(changed ? t("my.saved_recheck") : t("pro.087"));
-        await redraw();
-      }, bindV14);
-    if (k === "career")
-      return editModal(t("join.s_career"), html`${v14.career}${proofField("employment")}${proofField("award")}`, async (ov) => {
-        const x = collectV14(ov).career;
-        if (!x.teaching.length && !x.awards.length && !x.judging.length && !x.performing.length && !x.management) throw new Error(t("ob.need_career"));
-        const workChanged = JSON.stringify([x.teaching, x.judging, x.performing]) !== JSON.stringify([c.teaching ?? [], c.judging ?? [], c.performing ?? []]);
-        const awardChanged = JSON.stringify(x.awards) !== JSON.stringify(c.awards ?? []);
-        await uploadProof(ov, "employment", workChanged && (x.teaching.length || x.judging.length || x.performing.length));
-        await uploadProof(ov, "award", awardChanged && x.awards.length > 0);
-        await api.updateExpertProfile({ career: { ...c, teaching: x.teaching, awards: x.awards, judging: x.judging, performing: x.performing, management: x.management } });
-        toast(workChanged || awardChanged ? t("my.saved_recheck") : t("pro.087"));
-        await redraw();
-      }, bindV14);
-    if (k === "intro")
-      return editModal(t("ob.s_intro"), html`<label class="lab">${t("join.headline")} <small class="note">${t("ob.headline_hint")}</small></label><input class="inp" id="hl" maxlength="40" value="${p.headline ?? ""}">${v14.intro}
-        <label class="lab">${t("join.bio")} <small class="note">${t("ob.bio_hint")}</small></label><textarea class="inp" id="bio" maxlength="800" rows="6">${p.bio ?? ""}</textarea>
-        <label class="lab">${t("tv.intro_video")} <small class="note">${t("ob.video_hint")}</small></label><input class="inp" id="yt" maxlength="300" placeholder="https://youtu.be/…">
-        <div style="margin-top:16px">${landingPhotoField(p.landingPhoto)}</div>`, async (ov) => {
-        const v = (id) => ov.querySelector(id).value.trim();
-        const x = collectV14(ov);
-        if (!v("#hl")) throw new Error(t("ob.need_headline"));
-        if (!x.careerLine) throw new Error(t("ob.need_line"));
-        if (x.specialties.length < 1 || x.specialties.length > 5) throw new Error(t("ob.need_spec"));
-        if (v("#bio").length < 30) throw new Error(t("ob.need_bio"));
-        if (!x.teachingStyle) throw new Error(t("ob.need_style"));
-        if (v("#yt") && !youtubeId(v("#yt"))) throw new Error(t("credentials.072"));
-        await api.updateExpertProfile({ headline: v("#hl"), bio: v("#bio"), careerLine: x.careerLine, specialties: x.specialties, teachingStyle: x.teachingStyle, landingPhoto: ov.querySelector("#lph").checked });
-        if (v("#yt")) await api.addExpertMedia({ url: v("#yt"), title: t("tv.intro_video") });
-        toast(t("pro.087"));
-        await redraw();
-      }, bindV14);
+    // 「수정」: 가입의 그 단계 칸을 팝업으로 연다(ob-edit.js — 학력 · 경력을 바꾸면 증명 서류를 함께 올린다)
+    editStep(ed.dataset.edit, cur, redraw);
   });
 }
 
