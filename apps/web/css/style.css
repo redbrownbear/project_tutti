@@ -236,6 +236,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 html:not([lang="ko"]) .lg-kk, html:not([lang="ko"]) .lg-nv { background-image: none; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 html:not([lang="ko"]) .lg-kk { color: #000000d9; }
 html:not([lang="ko"]) .lg-nv { color: #fff; }
+.lg-gg { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 48px; margin-top: 10px; border: 1px solid #747775; border-radius: 8px;
+  background: #fff; color: #1f1f1f; font-family: Roboto, var(--sans); font-size: 15px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; }
+.lg-gg:hover { background: #f8f9fa; box-shadow: 0 1px 3px #3c40434d; }
+.lg-gg:disabled { opacity: .6; cursor: default; }
 .lg-kk:disabled, .lg-nv:disabled { opacity: .6; cursor: default; }
 .kpi { display: flex; gap: 40px; }
 .kpi div { font-size: 13px; color: #94948d; }

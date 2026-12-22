@@ -3125,3 +3125,6 @@ my.invite_code,내 초대코드,My invite code,招待コード,웹 12-22
 my.code_desc,"친구 선생님이 선생님으로 가입할 때 기본 정보 맨 아래에 내 초대코드를 넣으면, 그 선생님이 판매한 결제 금액의 {pct}%를 보상으로 드려요. 보상은 플랫폼 수수료에서 드려서 선생님이 받는 돈은 줄지 않아요. 내가 직접 초대한 선생님만 해당돼요.","When a teacher enters your invite code at the bottom of Basic info while signing up, you get {pct}% of the payments they earn as a reward. Rewards come out of the platform fee, so the teacher's earnings don't go down. Only teachers you invited directly count.",先生が登録時に基本情報の一番下であなたの招待コードを入力すると、その先生の販売額の{pct}%を報酬としてお渡しします。報酬はプラットフォーム手数料から支払われるため、先生の受取額は減りません。あなたが直接招待した先生のみ対象です。,웹 12-22
 my.code_copied,초대코드를 복사했어요,Invite code copied,招待コードをコピーしました,웹 12-22
 my.code_manual,코드를 길게 눌러 복사해 주세요,Press and hold the code to copy it,コードを長押ししてコピーしてください,웹 12-22
+login.google,Google로 시작하기,Start with Google,Googleで始める,웹 12-22
+login.google_failed,구글로 로그인하지 못했어요. 잠시 후 다시 해 주세요.,Couldn't sign in with Google. Please try again in a moment.,Googleでログインできませんでした。しばらくしてからもう一度お試しください。,웹 12-22
+login.popup_blocked,팝업이 막혔어요. 브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요.,Your browser blocked the popup. Allow popups and try again.,ポップアップがブロックされました。許可してからもう一度押してください。,웹 12-22
