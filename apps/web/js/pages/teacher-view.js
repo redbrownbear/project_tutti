@@ -1,7 +1,7 @@
 // 선생님 상세 · 카드 조각(웹 v15 ④ — 가입 항목 그대로 보여 준다). 공개 상세(teacher.js)와 가입 7단계 미리보기(join.js)가 같이 쓴다.
-//  - 히어로: 이름(+영문) · 큰 줄 = 한 줄 소개 · 작은 줄 = 분야 · 나이대 · 라벨 최대 4개(가장 높은 학위 학교 먼저)
-//  - 선생님 소개: 자기소개 · 이런 학생을 가르쳐요(표) · 가르치는 방식 · 소개 영상
-//  - 학력 · 경력: 확인 안내 · 학위 · 학교 · 재직 · 출강 · 입상(국제) · 심사 · 연주 활동 · 소속사
+//  - 히어로(웹 v16): 이름 · 큰 줄 = 한 줄 소개 · 작은 줄 = 장르 악기 · 나이대 · 라벨 최대 4개(재직 · 학위 학교 · 심사)
+//  - 선생님 소개: 자기소개 · 이런 학생을 가르쳐요(표 + 알약) · 가르치는 방식(칸) · 소개 영상(카드) · 전문 분야
+//  - 학력 · 경력: 확인 안내 · 최종 학위 · 출신 학교 · 재직 · 출강 · 입상(국제) · 심사 · 연주 활동 · 소속
 import { LEVELS, TYPES, levelName, levelValues } from "../onboarding.js";
 import { html, raw } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
@@ -11,6 +11,9 @@ export const AGE_NAMES = { kid: t("profile_v14.004"), ele: t("profile_v14.005"),
 const DEGREE = { hs: t("degree.hs"), un: t("degree.un"), ms: t("degree.ms"), dr: t("degree.dr") };
 const ROLE = { full: t("role.full"), assoc: t("role.assoc"), adjunct: t("role.adjunct"), lecturer: t("role.lecturer"), arts_school: t("role.arts_school") };
 const DEG_ORDER = { hs: 0, un: 1, ms: 2, dr: 3 };
+// 학력 · 경력 표에 쓰는 긴 이름(프로필 입력 화면과 같은 말)
+const DEGREE_FULL = { hs: t("profile_v14.013"), un: t("v16.deg_un"), ms: t("v16.deg_ms"), dr: t("profile_v14.016") };
+const GENRE = { classical: t("genre.classical"), popular: t("genre.popular"), gugak: t("genre.gugak") };
 
 /** 출생연도 → "40대"(공개 화면은 서버가 계산한 ageBand를 쓴다) */
 export function ageBandOf(birthYear) {
@@ -50,22 +53,25 @@ export function specHtml(tc) {
   return xs.length ? html`<small class="spc3">${raw(xs.map((x) => String(html`<span>${x}</span>`)).join(" "))}</small>` : "";
 }
 
-/** 히어로 라벨(최대 4개): 가장 높은 학위 학교 → 교수 → 연주자 → 심사 → 전문 분야 */
+/** 히어로 라벨(웹 v16, 최대 4개): 재직 · 출강 한 곳 → 높은 학위 학교 둘 → 심사(없으면 가장 센 입상) */
 export function heroChips(tc) {
   const c = tc.career ?? {};
-  const top = topEducation(tc);
   const chips = [];
-  if (top && top.level !== "hs") chips.push(`${top.school} ${DEGREE[top.level]}`);
-  if (isProf(tc)) chips.push(t("teacher.chip_professor"));
-  if ((c.performing ?? []).length) chips.push(t("filter.career_performer"));
-  if ((c.judging ?? []).length) chips.push(t("teacher.chip_judge"));
-  for (const sp of tc.specialties ?? []) chips.push(`#${td(sp)}`);
-  return chips.length ? html`<p class="chips" style="margin-top:10px">${chips.slice(0, 4).map((x) => html`<span class="chip">${x}</span>`)}</p>` : "";
+  const teach = (c.teaching ?? [])[0];
+  if (teach) chips.push(`${teach.school} ${ROLE[teach.role] ?? ""}`.trim());
+  const edu = [...(c.education ?? [])].filter((e) => e.level !== "hs").sort((a, b) => DEG_ORDER[b.level] - DEG_ORDER[a.level]);
+  for (const e of edu.slice(0, 2).reverse()) chips.push(`${e.school} ${DEGREE[e.level] ?? ""}`.trim());
+  const awards = [...(c.awards ?? [])].sort((a, b) => Number(!!b.intl) - Number(!!a.intl));
+  const extra = (c.judging ?? [])[0] ?? awards[0]?.title;
+  if (extra) chips.push(extra);
+  return chips.length ? html`<div class="crd">${chips.slice(0, 4).map((x) => html`<span>${x}</span>`)}</div>` : "";
 }
 
-/** 히어로 작은 줄: 분야 · 나이대(성별 · 지역은 보이지 않는다) */
+/** 히어로 작은 줄: 장르 악기 · 나이대(성별 · 지역은 보이지 않는다) */
 export function heroSub(tc, ageBand) {
-  return [(tc.categories ?? []).map((c) => td(c.name)).join(" · "), ageBand].filter(Boolean).join(" · ");
+  const cats = tc.categories ?? [];
+  const genre = GENRE[cats[0]?.genre] ?? "";
+  return [[genre, cats.map((c) => td(c.name)).join(" · ")].filter(Boolean).join(" "), ageBand].filter(Boolean).join(" · ");
 }
 
 /** 이런 학생을 가르쳐요: 레슨 대상 · 잘 가르치는 단계 · 수업하는 나이 */
@@ -74,45 +80,70 @@ export function targetTable(tc) {
   const levels = tc.lessonLevels ?? {};
   const lv = TYPES.filter(([k]) => goals.includes(k)).flatMap(([k]) => levelValues(k, levels[k]).filter((l) => LEVELS[k].includes(l)).map((l) => levelName(k, l)));
   const rows = [
-    [t("tv.target_type"), TYPES.filter(([k]) => goals.includes(k)).map(([, n]) => n).join(" · ")],
-    [t("tv.target_level"), lv.join(" · ")],
-    [t("tv.target_age"), (tc.teachAges ?? []).map((a) => AGE_NAMES[a] ?? a).join(" · ")],
-  ].filter(([, v]) => v);
-  return rows.length ? html`<h6>${t("tv.teaches")}</h6><dl class="kv tvt">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : "";
+    [t("tv.target_type"), TYPES.filter(([k]) => goals.includes(k)).map(([, n]) => n)],
+    [t("tv.target_level"), lv],
+    [t("tv.target_age"), (tc.teachAges ?? []).map((a) => AGE_NAMES[a] ?? a)],
+  ].filter(([, v]) => v.length);
+  return rows.length ? html`<h6>${t("tv.teaches")}</h6><dl class="w15dl sm">${rows.map(([k, v]) => html`<dt>${k}</dt><dd><div class="w15ch">${v.map((x) => html`<span>${x}</span>`)}</div></dd>`)}</dl>` : "";
 }
 
-/** 소개 영상(유튜브) */
-export function introVideo(media) {
+/** 소개 영상(유튜브): 시안처럼 카드 한 줄로 두고, 누르면 그 자리에서 재생한다(teacher.js · join.js가 data-yt를 연다) */
+export function introVideo(media, name = "") {
   const m = (media ?? []).find((x) => youtubeId(x.url));
   if (!m) return "";
-  return html`<h6>${t("tv.intro_video")}</h6><div style="position:relative;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden"><iframe src="https://www.youtube-nocookie.com/embed/${youtubeId(m.url)}" title="${m.title ?? t("tv.intro_video")}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>`;
+  return html`<h6>${t("tv.intro_video")}</h6><button type="button" class="w15yt" data-yt="${youtubeId(m.url)}"><span class="pl">▶</span><span><b>${m.title || (name ? t("v16.tp_video_of", { name }) : t("tv.intro_video"))}</b><small>${m.url}</small></span></button>`;
 }
 
-/** 선생님 소개 칸 본문 */
+/** 소개 영상 카드(data-yt)를 누르면 그 자리에서 플레이어로 바꾼다 */
+export function bindIntroVideo(root) {
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-yt]");
+    if (!b) return;
+    const box = document.createElement("div");
+    box.className = "w15ytp";
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(b.dataset.yt)}?autoplay=1`;
+    f.title = b.querySelector("b")?.textContent ?? "";
+    f.allow = "autoplay; encrypted-media; picture-in-picture";
+    f.allowFullscreen = true;
+    box.append(f);
+    b.replaceWith(box);
+  });
+}
+
+/** 선생님 소개 칸 본문: 자기소개 → 이런 학생을 가르쳐요 → 가르치는 방식 → 소개 영상 → 전문 분야 */
 export function aboutHtml(tc, media) {
   const bio = (tc.bio ?? "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const spec = [...(tc.specialties ?? []).map((x) => td(x)), ...(tc.categories ?? []).map((c) => td(c.name))];
   return html`${bio.length ? html`<div class="abt x">${bio.map((p) => html`<p style="white-space:pre-line">${p}</p>`)}</div>` : html`<p class="sub">${t("teacher.no_bio")}</p>`}
     ${targetTable(tc)}
-    ${tc.teachingStyle ? html`<h6>${t("tv.style")}</h6><p style="white-space:pre-line">${tc.teachingStyle}</p>` : ""}
-    ${introVideo(media)}`;
+    ${tc.teachingStyle ? html`<h6>${t("tv.style")}</h6><p class="w15how" style="white-space:pre-line">${tc.teachingStyle}</p>` : ""}
+    ${introVideo(media, tc.anonymous ? "" : tc.displayName ?? "")}
+    ${spec.length ? html`<h6>${t("profile_v14.073")}</h6><div class="spc">${[...new Set(spec)].map((x) => html`<span>${x}</span>`)}</div>` : ""}`;
 }
 
-/** 학력 · 경력 칸 본문. creds = 공개 경력(학교 · 확인 여부) — 없으면 프로필 값만 */
+/** 학력 · 경력 칸 본문(웹 v16 표). creds = 공개 경력(학교 · 확인 여부) — 없으면 프로필 값만 */
 export function careerHtml(tc, creds = null) {
   const c = tc.career ?? {};
-  const edu = [...(c.education ?? [])].sort((a, b) => DEG_ORDER[b.level] - DEG_ORDER[a.level]);
+  const edu = [...(c.education ?? [])].sort((a, b) => DEG_ORDER[a.level] - DEG_ORDER[b.level]);
+  const list = (xs) => html`<ul>${xs.map((x) => html`<li>${x}</li>`)}</ul>`;
   const rows = [];
-  if (edu.length) rows.push([t("teacher.education"), edu.map((e) => html`<div>${e.school}${e.major ? ` · ${e.major}` : ""} <small class="note">${DEGREE[e.level]}${e.status === "enrolled" ? ` ${t("teacher.enrolled")}` : e.status === "completed" ? ` ${t("teacher.completed_course")}` : ""}</small></div>`)]);
-  const alumni = (creds?.schools ?? []).filter((s) => s.relation === "alumni");
-  if (alumni.length) rows.push([t("home.row_school"), alumni.map((s) => html`<div>${s.name}${s.detail ? html` <small class="note">${s.detail}</small>` : ""}</div>`)]);
+  const degree = c.degree ?? edu.at(-1)?.level;
+  if (DEGREE_FULL[degree]) rows.push([t("profile_v14.057"), DEGREE_FULL[degree]]);
+  const known = new Set(edu.map((e) => e.school));
+  const alumni = (creds?.schools ?? []).filter((s) => s.relation === "alumni" && !known.has(s.name));
+  const schools = [
+    ...edu.map((e) => html`<small>${DEGREE_FULL[e.level] ?? ""}</small>${e.school}${e.major ? ` · ${e.major}` : ""}${e.status === "enrolled" ? html` <span class="w15r">${t("teacher.enrolled")}</span>` : e.status === "completed" ? html` <span class="w15r">${t("teacher.completed_course")}</span>` : ""}`),
+    ...alumni.map((s) => html`<small>${s.detail ?? ""}</small>${s.name}`),
+  ];
+  if (schools.length) rows.push([t("credentials.077"), list(schools)]);
   const teaching = [...(c.teaching ?? []).map((x) => [x.school, ROLE[x.role] ?? ""]), ...(creds?.schools ?? []).filter((s) => s.relation === "teaching").map((s) => [s.name, s.detail ?? ""])];
-  if (teaching.length) rows.push([t("tv.teaching"), teaching.map(([s, r]) => html`<div>${s} <small class="note">${r}</small></div>`)]);
-  if ((c.awards ?? []).length) rows.push([t("home.row_awards"), c.awards.map((x) => html`<div>${x.title}${x.year ? html` <small class="note">${x.year}</small>` : ""}${x.intl ? html` <span class="st k">${t("teacher.intl")}</span>` : ""}</div>`)]);
-  if ((c.judging ?? []).length) rows.push([t("teacher.judging"), c.judging.map((x) => html`<div>${x}</div>`)]);
-  if ((c.performing ?? []).length) rows.push([t("teacher.performing"), c.performing.map((x) => html`<div>${x}</div>`)]);
-  if (c.management) rows.push([t("tv.agency"), c.management]);
+  if (teaching.length) rows.push([t("tv.teaching"), list(teaching.map(([s, r]) => html`${s} <span class="w15r">${r}</span>`))]);
+  if ((c.awards ?? []).length) rows.push([t("v16.tp_awards"), list(c.awards.map((x) => html`${x.title}${x.year ? html` <span class="w15r">${x.year}</span>` : ""}${x.intl ? html`<i class="w15b ln">${t("teacher.intl")}</i>` : ""}`))]);
+  if ((c.judging ?? []).length) rows.push([t("teacher.judging"), list(c.judging)]);
+  const stage = [...(c.performing ?? []), c.management].filter(Boolean);
+  if (stage.length) rows.push([t("profile_v14.065"), stage.join(", ")]);
   const verified = creds ? creds.verified : tc.verified;
-  return html`${verified ? html`<p class="tvok">✓ ${t("tv.verified")}</p>` : ""}
-    ${isProf(tc) ? html`<p style="margin-bottom:10px"><span class="chip">${t("teacher.chip_professor")}</span></p>` : ""}
-    ${rows.length ? html`<dl class="kv tvt">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : html`<p class="sub">${t("credentials.080")}</p>`}`;
+  return html`${verified ? html`<p class="w15ok">✓ ${t("tv.verified")}</p>` : ""}
+    ${rows.length ? html`<dl class="w15dl">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : html`<p class="sub">${t("credentials.080")}</p>`}`;
 }

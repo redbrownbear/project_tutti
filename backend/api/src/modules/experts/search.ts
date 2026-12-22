@@ -340,6 +340,7 @@ export const GUIDE_POLICY_KEYS = [
   'order_feedback_deadline_hours',
   'order_auto_confirm_days',
   'order_followup_days',
+  'comment_fix_request_days',
   'lesson_free_cancel_hours',
   'lesson_room_open_before_min',
   'lesson_room_close_after_min',

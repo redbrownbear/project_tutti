@@ -3219,3 +3219,19 @@ qw.lv_hadv_2,수준급 곡 도전,Taking on advanced pieces,上級曲に挑戦,�
 qw.lv_hadv_3,발표회 · 연주회,Recitals · concerts,発表会・演奏会,웹 v16 가입 질문 · 가르치는 학생
 find.level_pill,배우는 목적 · 단계,Goal · stage,学ぶ目的・段階,웹 v16 선생님 찾기
 find.level_hint,가입할 때 고른 조건,What you chose when signing up,登録時に選んだ条件,웹 v16 선생님 찾기
+v16.tp_products,코멘트 상품,Comment products,コメント商品,웹 v16 선생님 프로필
+v16.tp_ready,바로 시작하기,Start right away,すぐに始める,웹 v16 선생님 프로필
+v16.tp_arrive,{period} 안에 도착,Arrives within {period},{period}以内に届きます,웹 v16 선생님 프로필
+v16.tp_get_note,코멘트 노트 · 내 악보 위에 마디마다 직접 적어요,Comment note · written bar by bar on your own score,コメントノート・あなたの楽譜に小節ごとに直接書きます,웹 v16 선생님 프로필
+v16.tp_get_answers,질문 답 · 신청할 때 남긴 질문에 하나씩,Answers · one for each question you leave when you apply,質問への回答・申込時の質問に一つずつ,웹 v16 선생님 프로필
+v16.tp_get_fix,보완 요청 · 빠지거나 잘못된 곳이 있을 때만 · 받은 뒤 {n}일 안,Revision request · only if something is missing or wrong · within {n} days of delivery,補足リクエスト・抜けや誤りがあるときのみ・受け取りから{n}日以内,웹 v16 선생님 프로필
+v16.tp_get_fix0,보완 요청 · 빠지거나 잘못된 곳이 있을 때만,Revision request · only if something is missing or wrong,補足リクエスト・抜けや誤りがあるときのみ,웹 v16 선생님 프로필
+v16.tp_get_scores,점수 · 한마디 · 신청할 때 고르면 (추가 금액 없음),Scores and a short note · if you choose them when applying (no extra charge),点数・ひとこと・申込時に選んだ場合（追加料金なし）,웹 v16 선생님 프로필
+v16.tp_per_min,영상 {min}분까지 · 넘으면 1분마다 +{price},Videos up to {min} min · +{price} per extra minute,動画{min}分まで・超えると1分ごとに+{price},웹 v16 선생님 프로필
+v16.tp_apply,신청하기,Apply,申し込む,웹 v16 선생님 프로필
+v16.tp_notes_sub,{name} 선생님이 운지 · 페달 · 프레이징을 직접 필기한 해설 악보예요. 곡 단위로 사요.,"Annotated scores with fingering, pedaling and phrasing written by {name}. Buy them piece by piece.",{name}先生が運指・ペダル・フレージングを直接書き込んだ解説楽譜です。曲単位で購入できます。,웹 v16 선생님 프로필
+v16.tp_video_of,{name} 선생님 소개 영상,Intro video of {name},{name}先生の紹介動画,웹 v16 선생님 프로필
+v16.tp_awards,입상 경력,Awards,入賞歴,웹 v16 선생님 프로필
+v16.deg_un,대학교 (학사),University (Bachelor's),大学（学士）,웹 v16 선생님 프로필
+v16.deg_ms,대학원 (석사),Graduate school (Master's),大学院（修士）,웹 v16 선생님 프로필
+v16.tp_notes_sub2,{name} 선생님이 악보마켓에 올린 악보예요. 곡 단위로 사요.,Scores {name} has put on the market. Buy them piece by piece.,{name}先生が楽譜マーケットに出した楽譜です。曲単位で購入できます。,웹 v16 선생님 프로필

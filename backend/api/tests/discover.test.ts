@@ -78,6 +78,9 @@ describe('선생님 프로필 항목', () => {
     const { expert } = await json(await call('GET', `/experts/${id}`));
     expect(expert.curriculum.steps).toHaveLength(1);
     expect(expert.hobbyCard.songs).toBe('쇼팽 녹턴');
+    // 프로필 작은 줄("클래식 피아노")에 쓰는 장르 · 코멘트 상품 줄에 쓰는 보완 요청 기간(정책값 그대로)
+    expect(expert.categories).toMatchObject([{ slug: 'music-piano', genre: 'classical' }]);
+    expect(expert.policies).toHaveProperty('comment_fix_request_days');
     expect(expert).not.toHaveProperty('hobbyPriceKrw');
     // 비우기
     await call('PATCH', '/experts/profile', 'pf-1', { curriculum: null, offlineRegion: null });
