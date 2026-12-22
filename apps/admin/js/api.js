@@ -81,6 +81,10 @@ export const api = {
   exportBankPayouts: (ids) => client.post("/admin/bank-payouts/export", { ids }),
   bankPayoutEvents: (id) => client.get(`/admin/bank-payouts/${id}/events`),
   settlementAdjustments: (status) => client.get("/admin/settlement-adjustments", { query: status ? { status } : {} }),
+  syncBankPayouts: () => client.post("/admin/bank-payouts/sync", {}),
+  taxReport: (month) => client.get(`/admin/tax-reports/${month}`),
+  exportTaxReport: (month, reason) => client.post(`/admin/tax-reports/${month}/export`, { reason }),
+  setTaxFiling: (month, kind, body) => client.put(`/admin/tax-reports/${month}/filings/${kind}`, body),
   taxRules: () => client.get("/admin/tax-rules"),
   createTaxRule: (body) => client.post("/admin/tax-rules", body),
 

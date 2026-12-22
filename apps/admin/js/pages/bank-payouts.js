@@ -1,5 +1,6 @@
 // 자체 정산 지급(2026-12-21 기획서 v1.0) — 회사 계좌에서 선생님 계좌로 직접 이체.
 // 지급 묶음 만들기 → 검토 → 승인 → 대량이체 파일 내려받기(기업뱅킹에 올림) → 은행 결과 입력(성공 · 실패 · 모름).
+// 자동 송금이 켜져 있으면(정책 bank_auto_transfer_enabled + 송금 업체 연결) 승인하는 즉시 이체하고 결과도 자동으로 들어온다.
 // 결과를 모르면 '모름'으로 두고 은행 내역을 확인한 뒤 성공 · 실패를 넣는다. 정책 self_settlement_enabled가 켜져 있어야 묶음을 만든다.
 import { api } from "../api.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
@@ -26,11 +27,13 @@ function download(name, text) {
 
 export function bankPayoutsList(listEl) {
   let rows = [];
+  let auto = false;
   const draw = () =>
-    view(listEl, () => api.bankPayouts(), ({ enabled, fileReady, payouts }) => {
+    view(listEl, () => api.bankPayouts(), ({ enabled, fileReady, autoTransfer, transferProvider, payouts }) => {
       rows = payouts;
+      auto = autoTransfer === true;
       const warn = !enabled
-        ? html`<p class="cnt" style="margin-bottom:10px">자체 정산이 꺼져 있어요(정책 '자체 정산 사용'). 법률 · 세무 확인 전에는 LIVE에서 켜지 마세요.</p>`
+        ? html`<p class="cnt" style="margin-bottom:10px">자체 정산이 꺼져 있어요(정책 '자체 정산 사용').</p>`
         : !fileReady
           ? html`<p class="cnt" style="margin-bottom:10px">계좌 암호화 키(SETTLEMENT_ACCOUNT_KEY)가 서버에 없어 선생님 계좌 등록 · 파일 내보내기가 막혀 있어요.</p>`
           : "";
@@ -38,14 +41,16 @@ export function bankPayoutsList(listEl) {
       const approved = payouts.filter((p) => p.status === "approved");
       const bar = html`<div class="bar"><span class="cnt">${payouts.length}건${unknown ? ` · 결과 모름 ${unknown}건` : ""}</span>
         ${enabled ? html`<button type="button" class="btn p" data-create>지급 묶음 만들기</button>` : ""}
-        ${approved.length ? html`<button type="button" class="btn" data-export>승인된 ${approved.length}건 대량이체 파일</button>` : ""}</div>`;
+        ${enabled ? html`<span class="chip ${auto ? "g" : ""}">${transferProvider === "test" ? "연습용 송금(돈이 나가지 않음) " : "자동 송금 "}${auto ? "켜짐" : transferProvider ? "꺼짐" : "업체 연결 전"}</span>` : ""}
+        ${payouts.some((p) => p.transferProvider && ["processing", "unknown"].includes(p.status)) ? html`<button type="button" class="btn" data-sync>송금 결과 확인</button>` : ""}
+        ${approved.length && !auto ? html`<button type="button" class="btn" data-export>승인된 ${approved.length}건 대량이체 파일</button>` : ""}</div>`;
       if (!payouts.length) return html`${warn}${bar}${state.empty("자체 정산 지급이 없어요")}`;
       return html`${warn}${bar}<div class="tw"><table class="t"><colgroup><col><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:16%"></colgroup>
         <thead><tr><th>선생님 · 계좌</th><th>정산 합</th><th>차감</th><th>원천세</th><th>이체 금액</th><th>상태</th><th></th></tr></thead>
         <tbody>${payouts.map((p) => {
-          const st = ST[p.status] ?? [p.status, ""];
-          return html`<tr><td><b>${p.expertName ?? "-"}</b> <span class="cnt">실명 ${p.legalName ?? "없음"} · ${INCOME[p.incomeType] ?? "-"}</span><br>
-              <span class="cnt">${p.bankCode} ${p.accountMasked} · 예금주 ${p.holderName}${p.legalName && p.legalName !== p.holderName ? " (실명과 다름)" : ""} · 정산 ${p.settlementCount}건${p.adjustmentCount ? ` · 조정 ${p.adjustmentCount}건` : ""} · ${dateText(p.createdAt)}${p.failureReason ? ` · ${p.failureReason}` : ""}</span></td>
+          const st = p.status === "processing" && p.transferProvider ? ["송금 중(결과 자동 반영)", "k"] : ST[p.status] ?? [p.status, ""];
+          return html`<tr><td style="white-space:normal"><b>${p.expertName ?? "-"}</b> <span class="cnt">실명 ${p.legalName ?? "없음"} · ${p.taxpayerKind === "business" ? "사업자" : INCOME[p.incomeType] ?? "-"}</span><br>
+              <span class="cnt">${p.bankCode} ${p.accountMasked} · 예금주 ${p.holderName}${p.holderMatches ? (p.holderVerifiedAt ? " (은행 확인됨)" : "") : " (실명과 다름 · 승인 안 됨)"} · 정산 ${p.settlementCount}건${p.adjustmentCount ? ` · 조정 ${p.adjustmentCount}건` : ""} · ${dateText(p.createdAt)}${p.failureReason ? ` · ${p.failureReason}` : ""}</span></td>
             <td>${won(p.grossKrw)}</td><td>${p.adjustmentKrw ? won(p.adjustmentKrw) : "-"}</td><td>${won(p.withholdingIncomeKrw + p.withholdingLocalKrw)}<br><span class="cnt">소득 ${won(p.withholdingIncomeKrw)} · 지방 ${won(p.withholdingLocalKrw)}</span></td>
             <td><b>${won(p.amountKrw)}</b></td><td><span class="chip ${st[1]}">${st[0]}</span></td><td>${actions(p)}</td></tr>`;
         })}</tbody></table></div>`;
@@ -55,7 +60,8 @@ export function bankPayoutsList(listEl) {
     const log = b("events", "이력");
     if (p.status === "pending") return html`${b("review", "검토 시작")} ${b("cancel", "취소")} ${log}`;
     if (p.status === "reviewing") return html`${b("approve", "승인")} ${b("cancel", "취소")} ${log}`;
-    if (p.status === "approved") return html`${b("cancel", "취소")} ${log}`;
+    if (p.status === "approved") return html`${auto ? b("send", "송금") : ""} ${b("cancel", "취소")} ${log}`;
+    if (p.status === "processing" && p.transferProvider) return log;
     if (p.status === "processing" || p.status === "unknown") return html`${b("result", "결과 입력")} ${log}`;
     return log ?? raw("");
   };
@@ -76,6 +82,15 @@ export function bankPayoutsList(listEl) {
           ...r.skipped.map((s) => `건너뜀: ${esc(s.expertName ?? "선생님")} ${won(s.amountKrw)} — ${esc(s.reason)}`),
         ];
         await confirmDialog({ title: "지급 묶음 결과", body: lines.join("<br>"), ok: "확인", cancel: "닫기" });
+        draw();
+      });
+      return;
+    }
+    const sy = e.target.closest("[data-sync]");
+    if (sy) {
+      await busy(sy, async () => {
+        const r = await api.syncBankPayouts();
+        toast(r.errors ? `${r.checked}건 중 ${r.errors}건은 확인하지 못했어요` : `${r.checked}건을 확인했어요`);
         draw();
       });
       return;
@@ -116,11 +131,11 @@ export function bankPayoutsList(listEl) {
       const v = await confirmDialog({ title: "지급 취소", body: "묶인 정산과 차감은 다시 지급 대상으로 돌아가요.", fields: [{ key: "reason", label: "사유", type: "textarea" }], ok: "취소하기", danger: true });
       if (!v || !v.reason?.trim()) return;
       body = { reason: v.reason.trim() };
-    } else if (a === "approve") {
+    } else if (a === "approve" || a === "send") {
       const ok = await confirmDialog({
-        title: "지급 승인",
-        body: `${esc(p.expertName ?? "선생님")} · ${won(p.amountKrw)}<br>예금주 ${esc(p.holderName)} / 실명 ${esc(p.legalName ?? "-")} · ${p.bankCode} ${p.accountMasked}<br>계좌 · 금액 · 원천세를 확인했나요?`,
-        ok: "승인",
+        title: auto ? "승인하고 바로 송금" : "지급 승인",
+        body: `${esc(p.expertName ?? "선생님")} · ${won(p.amountKrw)}<br>예금주 ${esc(p.holderName)} / 실명 ${esc(p.legalName ?? "-")} · ${p.bankCode} ${p.accountMasked}<br>계좌 · 금액 · 원천세를 확인했나요?${auto ? "<br><b>누르면 회사 계좌에서 바로 나가고 되돌릴 수 없어요.</b>" : ""}`,
+        ok: auto ? "송금하기" : "승인",
       });
       if (!ok) return;
     } else if (a === "result") {
