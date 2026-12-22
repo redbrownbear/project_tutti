@@ -1363,3 +1363,18 @@ body.onb #toast.on { transform: translate(-50%, 0); }
   .w15dl li small{display:block;min-width:0}
   .w15yt .pl{width:72px;height:44px}
 }
+
+/* 악보마켓 목록 머리(웹 v16): 검색을 머리 띠 안에(지우기 ×), 내가 산 악보 알약 */
+.mkh .fin { position: relative; }
+.mkh .mks:has(+ .mksr) { margin-bottom: 0; }
+.mkownb { float: right; margin-top: 44px; position: relative; z-index: 2; border: 1px solid #191917; background: #fff; color: #191917; border-radius: 999px; height: 38px; padding: 0 16px; font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; text-decoration: none; }
+.mkownb[hidden] { display: none; }
+.mkownb i { font-style: normal; color: #fff; background: #FB4913; border-radius: 999px; min-width: 20px; height: 20px; font-size: 11.5px; display: grid; place-items: center; padding: 0 5px; }
+.mksr { display: flex; align-items: center; gap: 10px; width: 560px; max-width: 100%; height: 50px; border-radius: 12px; background: #F4F3EF; padding: 0 16px; margin: 24px 0 22px; color: #8A8A83; box-sizing: border-box; }
+.mksr svg { width: 18px; height: 18px; flex: none; }
+.mksr input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; font: inherit; font-size: 15px; color: #191917; }
+.mksr input::-webkit-search-cancel-button { display: none; }
+.mksr:focus-within { background: #fff; box-shadow: inset 0 0 0 1.5px #191917; }
+.mksx { border: 0; background: #D9D8D2; color: #fff; width: 20px; height: 20px; border-radius: 50%; font-size: 14px; line-height: 20px; padding: 0; cursor: pointer; flex: none; }
+.mksx[hidden] { display: none; }
+@media (max-width: 560px) { .mkownb { float: none; margin: 0 0 14px; width: max-content; } }

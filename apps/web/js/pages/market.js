@@ -31,46 +31,65 @@ function row(n) {
 export async function marketPage(el, ctx) {
   const q = ctx.query;
   const f = { q: q.q ?? "", kind: SEG.some(([k]) => k === q.kind) ? q.kind : "annotated", categoryId: q.cat ?? "", sort: SORTS.some(([k]) => k === q.sort) ? q.sort : "popular" };
-  const cats = ((await api.categories().catch(() => ({ categories: [] }))).categories ?? []).filter((c) => c.parentId);
-  el.innerHTML = String(html`<div class="w5 w5F"><div class="w5fh mkh"><div class="fin"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div><h1>${tr("nav.market")}</h1><p class="mks">${tr("market.intro")}</p></div><a class="b sm" id="mine" href="/my/notes" hidden></a></div>
+  // 웹 v16: 검색은 머리 띠 안(지우기 ×), 탭마다 개수, 악기는 지금 탭에 악보가 있는 것만 고른다
+  el.innerHTML = String(html`<div class="w5 w5F"><div class="w5fh mkh"><div class="fin"><a class="mkownb" id="mine" href="/my/notes" hidden></a><h1>${tr("nav.market")}</h1><p class="mks">${tr("market.intro")}</p>
+      <form id="mq" class="mksr" role="search">${searchIc}<input type="search" name="q" value="${f.q}" placeholder="${tr("market.search")}" autocomplete="off" aria-label="${tr("mk.search")}"><button type="button" class="mksx" data-qx aria-label="${tr("mk.search_clear")}"${f.q ? "" : raw(" hidden")}>×</button></form>
       <div class="mktab" role="tablist">${SEG.map(([k, n]) => html`<button type="button" role="tab" data-seg="${k}" class="${f.kind === k ? "act" : ""}" aria-selected="${f.kind === k}">${n}<i data-segn="${k}" hidden></i></button>`)}</div></div></div>
     <div class="fin"><form id="mf" class="mklh"><h2 id="cnt"></h2><span id="tools"></span></form>
     <div id="ml"></div><p class="mkn">${tr("market.personal_use")}</p></div><div class="fsp"></div></div>`);
   const listEl = el.querySelector("#ml");
   const form = el.querySelector("#mf");
+  const search = el.querySelector("#mq");
   const toolsEl = el.querySelector("#tools");
-  const drawTools = () => {
-    toolsEl.innerHTML = String(html`${html`<label class="w5q mkq">${searchIc}<input type="search" name="q" value="${f.q}" placeholder="${tr("mk.search")}" autocomplete="off" aria-label="${tr("market.search")}"></label>`}
-      ${sel("categoryId", [["", tr("market.all_instruments")], ...cats.map((c) => [c.id, td(c.name)])], f.categoryId, tr("home.instrument"))}${sel("sort", SORTS, f.sort, tr("find.sort"))}`);
-  };
+  // 두 탭을 함께 받아 탭마다 개수를 보여 준다. 악기는 받은 목록 안에서 고른다(서버 정렬은 그대로)
+  const load = () => Promise.all(SEG.map(([k]) => api.market({ ...(f.q ? { q: f.q } : {}), kind: k, sort: f.sort }).then((r) => [k, r.notes]))).then(Object.fromEntries);
   const draw = () =>
-    view(listEl, () => api.market({ ...(f.q ? { q: f.q } : {}), kind: f.kind, ...(f.categoryId ? { categoryId: f.categoryId } : {}), sort: f.sort }), ({ notes }) => {
-      el.querySelector("#cnt").innerHTML = String(f.q ? html`${tr("mk.results", { n: notes.length })}` : html`${SEG.find(([k]) => k === f.kind)[1]} <em>${notes.length}</em>`);
-      const pill = el.querySelector(`[data-segn="${f.kind}"]`);
-      for (const i of el.querySelectorAll("[data-segn]")) i.hidden = i !== pill;
-      if (pill) pill.textContent = notes.length;
+    view(listEl, load, (byKind) => {
+      for (const i of el.querySelectorAll("[data-segn]")) {
+        i.textContent = byKind[i.dataset.segn].length;
+        i.hidden = false;
+      }
+      const all = byKind[f.kind];
+      const insts = [...new Map(all.map((n) => [n.category.id, td(n.category.name)])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+      if (f.categoryId && !insts.some(([id]) => id === f.categoryId)) f.categoryId = "";
+      const notes = f.categoryId ? all.filter((n) => n.category.id === f.categoryId) : all;
+      toolsEl.innerHTML = String(html`${sel("categoryId", [["", tr("market.all_instruments")], ...insts], f.categoryId, tr("home.instrument"))}${sel("sort", SORTS, f.sort, tr("find.sort"))}`);
+      el.querySelector("#cnt").innerHTML = String(html`${f.q ? tr("mk.results_h") : tr(f.kind === "annotated" ? "mk.h_annotated" : "mk.h_arrangement")} ${raw(tr("mk.count_n", { n: `<em>${notes.length}</em>` }))}`);
       return notes.length
         ? html`<div class="mkl"><div class="mklt"><span>${tr("market.score")}</span><span>${tr("common.teacher")}</span><span>${tr("market.price")}</span></div>${notes.map(row)}</div>`
-        : html`<div class="w5e"><b>${tr("market.no_match")}</b><span>${tr("market.no_match_sub")}</span></div>`;
+        : html`<div class="w5e"><b>${tr("mk.no_match")}</b><span>${f.q ? `“${f.q}” · ` : ""}${tr("mk.no_match_sub")}</span></div>`;
     });
   const sync = () => history.replaceState(null, "", `/market?kind=${f.kind}${f.q ? `&q=${encodeURIComponent(f.q)}` : ""}${f.categoryId ? `&cat=${f.categoryId}` : ""}${f.sort !== "popular" ? `&sort=${f.sort}` : ""}`);
   let t;
+  const setQ = (v) => {
+    f.q = v.trim();
+    search.querySelector("[data-qx]").hidden = !v;
+    sync();
+    draw();
+  };
   form.addEventListener("submit", (e) => e.preventDefault());
-  form.addEventListener("input", (e) => {
-    if (e.target.name !== "q") return;
+  search.addEventListener("submit", (e) => e.preventDefault());
+  search.addEventListener("input", (e) => {
     clearTimeout(t);
-    t = setTimeout(() => ((f.q = e.target.value.trim()), sync(), draw()), 350);
+    search.querySelector("[data-qx]").hidden = !e.target.value;
+    t = setTimeout(() => setQ(e.target.value), 350);
+  });
+  search.querySelector("[data-qx]").addEventListener("click", () => {
+    clearTimeout(t);
+    search.elements.q.value = "";
+    setQ("");
+    search.elements.q.focus();
   });
   form.addEventListener("change", (e) => {
-    if (e.target.name === "q") return;
     f[e.target.name] = e.target.value;
     sync();
     draw();
   });
-  // 내가 산 악보 N
+  // 내가 산 악보 N(산 것이 있을 때만)
   whenReady().then(() => session.user && api.purchasedNotes().then(({ notes }) => {
+    if (!notes.length) return;
     const a = el.querySelector("#mine");
-    a.textContent = tr("mk.mine", { n: notes.length });
+    a.innerHTML = String(html`${tr("mk.mine_btn")} <i>${notes.length}</i>`);
     a.hidden = false;
   })).catch(() => {});
   el.querySelector(".mktab").addEventListener("click", (e) => {
@@ -84,7 +103,6 @@ export async function marketPage(el, ctx) {
     sync();
     draw();
   });
-  drawTools();
   draw();
 }
 
