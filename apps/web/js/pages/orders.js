@@ -7,6 +7,7 @@ import { go } from "../router.js";
 import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STEPS_EXPERT, awaitingAccept, isCritDraft, statusChip, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
+import { proOrderPage } from "./pro-order.js";
 import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, followUp, lessonPanel } from "./order-panels.js";
 
 
@@ -27,12 +28,17 @@ async function reviewDialog() {
   return { stars: Number(v.stars), tags, ...(v.body?.trim() ? { body: v.body.trim() } : {}) };
 }
 
-export async function orderPage(el, { params }) {
+export async function orderPage(el, ctx) {
+  const { params } = ctx;
+  // 선생님이 보는 코멘트 주문은 시안 v16 화면(pro-order.js)으로 넘긴다
+  let pre = await api.order(params.id).then((r) => r.order).catch(() => null);
+  if (pre?.myRole === "expert" && (pre.service?.kind ?? "crit") === "crit") return proOrderPage(el, ctx, pre);
   const reload = () => orderPage(el, { params });
   const data = await view(
     el,
     async () => {
-      const { order } = await api.order(params.id);
+      const order = pre ?? (await api.order(params.id)).order;
+      pre = null;
       const subs = ["paid", "waiting_submission"].includes(order.status) || ["lesson", "note"].includes(order.service?.kind)
         ? []
         : ((await api.submissions(order.id)).submissions ?? []);

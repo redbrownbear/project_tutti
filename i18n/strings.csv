@@ -3171,6 +3171,96 @@ po.csv_net,정산 금액,Payout,精算金額,웹 v16 12-22
 od.f_sent,코멘트 보냄,Comments sent,コメント送信,웹 v16 12-22
 od.f_sfix,학생 보완 요청,Student revision request,生徒の補足リクエスト,웹 v16 12-22
 od.f_thandle,선생님 처리,Teacher handles,先生の対応,웹 v16 12-22
+od.f_tfix,선생님 보완 요청,Teacher asked for files,先生の補足リクエスト,웹 v16 12-22
+od.f_reup,학생 다시 올림,Student re-upload,生徒の再提出,웹 v16 12-22
+od.f_waiting,기다리는 중,Waiting,待機中,웹 v16 12-22
+od.f_check_now,지금 확인해 주세요,Please check now,今確認してください,웹 v16 12-22
+od.done,완료,Done,完了,웹 v16 12-22
+od.handled,처리 완료,Handled,対応完了,웹 v16 12-22
+od.rr_score,악보가 잘렸거나 빠진 쪽이 있어요,The score is cut off or pages are missing,楽譜が切れている、または抜けているページがあります,웹 v16 12-22
+od.rr_cut,연주가 끝까지 담기지 않았어요,The recording doesn't go to the end,演奏が最後まで入っていません,웹 v16 12-22
+od.rr_mixed,한 영상에 다른 곡이 섞여 있어요,Another piece is mixed into the video,1つの動画に別の曲が混ざっています,웹 v16 12-22
+od.rr_sound,소리가 너무 작거나 들리지 않아요,The sound is too quiet or inaudible,音が小さすぎるか聞こえません,웹 v16 12-22
+od.rr_title,자료 보완 요청하기,Request files again,資料の補足をリクエスト,웹 v16 12-22
+od.rr_note,학생이 다시 올릴 때까지 마감이 멈춰요. 다시 올리면 주문 관리에 「새 자료 도착」으로 보여요.,"The deadline pauses until the student uploads again. When they do, the order shows “New files arrived”.",生徒が再提出するまで締切が止まります。再提出されると注文管理に「新しい資料が到着」と表示されます。,웹 v16 12-22
+od.rr_go,보완 요청 보내기,Send request,補足リクエストを送る,웹 v16 12-22
+od.rr_done,자료 보완을 요청했어요 · 마감이 멈췄어요,Requested files again · the deadline is paused,資料の補足をリクエストしました・締切が止まりました,웹 v16 12-22
+od.rr_again_title,다시 보완 요청하기,Request again,もう一度補足をリクエスト,웹 v16 12-22
+od.rr_again_note,무엇이 아직 부족한지 골라 주세요. 학생이 다시 올릴 때까지 마감은 계속 멈춰요.,Choose what is still missing. The deadline stays paused until the student uploads again.,まだ足りないものを選んでください。生徒が再提出するまで締切は止まったままです。,웹 v16 12-22
+od.rr_again_go,다시 요청 보내기,Send again,もう一度リクエスト,웹 v16 12-22
+od.rr_again_done,다시 보완을 요청했어요 · 마감은 계속 멈춰요,Requested again · the deadline stays paused,もう一度補足をリクエストしました・締切は止まったままです,웹 v16 12-22
+od.perf,연주,Performance,演奏,웹 v16 12-22
+od.perf_note,내려받은 파일을 열어 재생해요,Download the file and open it to play,ダウンロードしたファイルを開いて再生します,웹 v16 12-22
+od.perf_yt,유튜브 링크로 받았어요,Shared as a YouTube link,YouTubeリンクで受け取りました,웹 v16 12-22
+od.score_file,학생 원본 악보,Student's original score,生徒の原本楽譜,웹 v16 12-22
+od.score_sub,내려받아 코멘트를 적어 주세요,Download it and write your comments on it,ダウンロードしてコメントを書き込んでください,웹 v16 12-22
+od.dl,내려받기,Download,ダウンロード,웹 v16 12-22
+od.my_note,내가 보낸 코멘트 노트,Comment notes I sent,送ったコメントノート,웹 v16 12-22
+od.n_pages,{n}장,{n} pages,{n}枚,웹 v16 12-22
+od.no_pages,보낸 코멘트 노트 이미지가 없어요.,No comment note images were sent.,送ったコメントノート画像がありません。,웹 v16 12-22
+od.not_sent,아직 보내지 않았어요. 보내면 여기에서 다시 볼 수 있어요.,"Not sent yet. Once sent, you can see it here again.",まだ送っていません。送るとここでもう一度確認できます。,웹 v16 12-22
+od.sent_answers,보낸 질문 답,Answers I sent,送った質問の回答,웹 v16 12-22
+od.no_answer,답을 보내지 않았어요,No answer sent,回答を送っていません,웹 v16 12-22
+od.fx_resent,고쳐서 다시 보냄,Fixed and re-sent,修正して再送,웹 v16 12-22
+od.fx_replied,답장 보냄,Replied,返信済み,웹 v16 12-22
+od.fx_escalated,운영팀 확인 중,With the support team,運営チーム確認中,웹 v16 12-22
+od.fx_closed,운영팀 처리 완료,Closed by support,運営チーム対応完了,웹 v16 12-22
+od.fx_waiting,처리 전,Not handled yet,未対応,웹 v16 12-22
+od.res_resent,고친 코멘트 노트를 다시 보냈어요,You re-sent the fixed comment notes,修正したコメントノートを再送しました,웹 v16 12-22
+od.res_replied,학생에게 답장을 보냈어요,You replied to the student,生徒に返信しました,웹 v16 12-22
+od.res_resent_sub,학생 결과 화면이 새 코멘트 노트로 바뀌고 알림이 가요.,The student's result screen now shows the new notes and they've been notified.,生徒の結果画面が新しいコメントノートに変わり、通知が届きます。,웹 v16 12-22
+od.res_replied_sub,학생이 답장에 동의하지 않으면 운영팀이 확인해요.,"If the student disagrees with your reply, the support team will check.",生徒が返信に同意しない場合は運営チームが確認します。,웹 v16 12-22
+od.res_auto,"학생이 확인하면 정산이 확정되고, {d}까지 확인하지 않으면 자동으로 확정돼요.","Settlement is confirmed when the student confirms, or automatically if they don't by {d}.",生徒が確認すると精算が確定し、{d}までに確認がなければ自動で確定します。,웹 v16 12-22
+od.open_detail,주문 상세 · 정산 보기,Order details · settlement,注文詳細・精算を見る,웹 v16 12-22
+od.how,어떻게 처리할까요?,How would you like to handle it?,どのように対応しますか？,웹 v16 12-22
+od.fix_resend,코멘트 고쳐서 다시 보내기,Fix the comments and re-send,コメントを修正して再送,웹 v16 12-22
+od.fix_resend_sub,보낸 코멘트 노트를 불러와 고칠 쪽만 바꿔요. 질문 답도 더할 수 있어요.,Load the notes you sent and replace only the pages to fix. You can add answers too.,送ったコメントノートを読み込み、直すページだけ差し替えます。質問の回答も追加できます。,웹 v16 12-22
+od.fix_reply,답장만 보내기,Just reply,返信だけ送る,웹 v16 12-22
+od.fix_reply_sub,고칠 필요가 없을 때 이유를 적어 보내요.,Explain why no fix is needed.,修正の必要がない場合、理由を書いて送ります。,웹 v16 12-22
+od.reply_ph,예: 3번은 2쪽 31마디 첫 박이에요. 영상 1:42부터예요.,"e.g. No. 3 is the first beat of bar 31 on page 2, from 1:42 in the video.",例：3番は2ページ31小節の1拍目です。動画の1:42からです。,웹 v16 12-22
+od.reply_go,답장 보내기,Send reply,返信を送る,웹 v16 12-22
+od.reply_due,답 기한 {d}까지 ({dd}),Reply by {d} ({dd}),返信期限 {d}まで ({dd}),웹 v16 12-22
+od.reply_short,답장을 5자 이상 적어 주세요,Please write at least 5 characters,返信を5文字以上で入力してください,웹 v16 12-22
+od.reply_sent,답장을 보냈어요 · 학생에게 알림이 가요,Reply sent · the student has been notified,返信を送りました・生徒に通知が届きます,웹 v16 12-22
+od.rv_sub,{sent}에 보낸 코멘트 · {at} 보완 요청,Comments sent {sent} · revision requested {at},{sent}に送ったコメント・{at} 補足リクエスト,웹 v16 12-22
+od.student_req,학생이 보낸 요청,Student's request,生徒からのリクエスト,웹 v16 12-22
+od.fx_check,보완 결과를 확인해요,Check the new files,補足結果を確認します,웹 v16 12-22
+od.fx_check_sub,요청한 내용이 고쳐졌는지 보고 골라 주세요.,"See whether what you asked for was fixed, then choose.",リクエストした内容が直っているか確認して選んでください。,웹 v16 12-22
+od.fx_ok,확인했어요 · 코멘트 쓰기,Looks good · write comments,確認しました・コメントを書く,웹 v16 12-22
+od.fx_ok_sub,마감이 다시 이어져요 ({d}까지),The deadline resumes (by {d}),締切が再開します({d}まで),웹 v16 12-22
+od.fx_again,아직 부족해요 · 다시 요청,Still missing · request again,まだ足りません・もう一度リクエスト,웹 v16 12-22
+od.fx_again_sub,무엇이 부족한지 골라 다시 보내요. 마감은 다시 멈춰요.,Choose what's missing and send again. The deadline pauses again.,足りないものを選んで再度送ります。締切はまた止まります。,웹 v16 12-22
+od.fx_wait,학생이 다시 올리기를 기다려요,Waiting for the student to upload again,生徒の再提出を待っています,웹 v16 12-22
+od.fx_wait_sub,"다시 올리면 알림이 오고, 이 화면에서 바로 보완 결과를 확인해요. 학생이 다시 올릴 때까지 마감이 멈춰요.",You'll be notified when they upload again and can check the result right here. The deadline is paused until then.,再提出されると通知が届き、この画面ですぐ補足結果を確認できます。生徒が再提出するまで締切が止まります。,웹 v16 12-22
+od.fx_arrived,보완 자료 도착 · 확인 전,New files arrived · not checked yet,補足資料が到着・未確認,웹 v16 12-22
+od.fx_paused,마감 멈춤 · 다시 올리면 이어져요,Deadline paused · resumes when they upload again,締切停止中・再提出されると再開します,웹 v16 12-22
+od.fx_at,{d} 자료 보완 요청,Files requested {d},{d} 資料補足リクエスト,웹 v16 12-22
+od.my_req,내가 보낸 보완 요청,My request,送った補足リクエスト,웹 v16 12-22
+od.req_at,{d} 요청,Requested {d},{d} リクエスト,웹 v16 12-22
+od.req_paused,학생이 다시 올릴 때까지 마감이 멈춰요,The deadline is paused until the student uploads again,生徒が再提出するまで締切が止まります,웹 v16 12-22
+od.reup_files,학생이 다시 올린 자료,Files the student uploaded again,生徒が再提出した資料,웹 v16 12-22
+od.first_files,처음 받은 자료,Files first received,最初に受け取った資料,웹 v16 12-22
+od.student_said,학생이 남긴 말,Student's message,生徒からのメッセージ,웹 v16 12-22
+od.materials,학생이 보낸 자료,Files from the student,生徒が送った資料,웹 v16 12-22
+od.no_material,아직 받은 자료가 없어요.,No files received yet.,まだ受け取った資料がありません。,웹 v16 12-22
+od.score_line,점수 · 한마디,Score · one-line note,点数・ひとこと,웹 v16 12-22
+od.points,{n}점 / {max},{n} / {max},{n}点 / {max},웹 v16 12-22
+od.paid_out,{d} 지급 완료,Paid out {d},{d} 支払い済み,웹 v16 12-22
+od.pay_at,{d} 지급,Payout on {d},{d} 支払い,웹 v16 12-22
+od.pay_after_check,학생 확인 뒤 확정,Confirmed after the student checks,生徒の確認後に確定,웹 v16 12-22
+od.pay_paused,보완 요청 처리 중이라 자동 확정 멈춤,auto-confirm paused while the revision request is open,補足リクエスト対応中のため自動確定は停止中,웹 v16 12-22
+od.pay_auto,늦어도 {d} 자동,automatically by {d} at the latest,遅くとも {d} に自動,웹 v16 12-22
+od.pay_after_send,보낸 뒤 학생이 확인하면 확정,Confirmed once you send and the student checks,送信後、生徒が確認すると確定,웹 v16 12-22
+od.fee,수수료,Fee,手数料,웹 v16 12-22
+od.fix_hist,보완 요청 이력,Revision request history,補足リクエスト履歴,웹 v16 12-22
+od.not_handled,처리 전,Not handled yet,未対応,웹 v16 12-22
+od.fix_handle,보완 요청 처리하기,Handle the request,補足リクエストに対応する,웹 v16 12-22
+od.wait_check,학생 확인을 기다려요,Waiting for the student to confirm,生徒の確認を待っています,웹 v16 12-22
+od.wait_check_sub,학생이 「확인」을 누르면 정산이 확정돼요. 누르지 않아도 {d}에 자동으로 확정돼요.,"Settlement is confirmed when the student taps “Confirm”. If they don't, it's confirmed automatically on {d}.",生徒が「確認」を押すと精算が確定します。押さなくても {d}に自動で確定します。,웹 v16 12-22
+od.wait_check_plain,학생이 「확인」을 누르면 정산이 확정돼요.,Settlement is confirmed when the student taps “Confirm”.,生徒が「確認」を押すと精算が確定します。,웹 v16 12-22
+od.accept_please,수락해 주세요,Please accept,受諾してください,웹 v16 12-22
+od.accept_sub,"자료를 보고 수락하면 학생은 취소할 수 없고, 수락한 날부터 {n}일 안에(오늘 수락하면 {d}까지) 코멘트를 보내야 해요. 기한 안에 수락하지 않으면 자동으로 취소되고 학생에게 전액 환불돼요.","Once you accept, the student can't cancel and you must send your comments within {n} days of accepting (by {d} if you accept today). If you don't accept in time, the request is cancelled automatically and the student is fully refunded.",受諾すると生徒はキャンセルできず、受諾日から{n}日以内(今日受諾すると {d}まで)にコメントを送る必要があります。期限内に受諾しないと自動でキャンセルされ、生徒に全額返金されます。,웹 v16 12-22
+od.c_fixing,보완 요청 처리 중,Handling revision request,補足リクエスト対応中,웹 v16 12-22
 st.after,그다음 지급,Following payout,その次の支払い,웹 v15 12-20
 st.all_status,전체 상태,All statuses,全ステータス,웹 v15 12-20
 st.m_day,일별,Daily,日別,웹 v15 12-20

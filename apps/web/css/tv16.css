@@ -489,3 +489,10 @@
 .fnav.tch .fme.hme i { border-radius: 0; width: 32px; height: 32px; background: #fb4913; color: #fff; display: grid; place-items: center; font-size: 15px; font-weight: 400; }
 @media (max-width: 960px) { .fnav.tch .fme.hme span { display: none; } }
 @media (max-width: 640px) { .fnav.tch .mn > a.on::after { bottom: 2px; } }
+
+/* ── 실제 파일 표시(시안은 그림 예시) ── */
+.oppg img { display: block; width: 100%; height: auto; background: #fff; border-radius: 4px; }
+.cwpl span.pl { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #191917; color: #fff; display: grid; place-items: center; font-size: 13px; }
+.cwdl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cwdl label.b { cursor: pointer; }
+.rvtg { flex-wrap: wrap; }

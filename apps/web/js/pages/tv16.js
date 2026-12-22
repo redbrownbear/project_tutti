@@ -83,3 +83,92 @@ export const flow = (steps) => html`<ol class="opflow">${steps.map(([n, c, s]) =
 export const pieceTitle = (o, sub) => sub?.piece?.title || o.service?.title || "";
 export const whoText = (sub) => (sub?.anonymous ? t("po.anon") : "");
 export { raw };
+
+const PURPOSE = { univ_exam: "purpose.univ_exam", arts_school_exam: "purpose.arts_school_exam", competition: "schedule.competition", recital: "purpose.recital", hobby: "purpose.hobby", other: "media.other" };
+export const purposeText = (sub) => (sub?.piece?.purpose ? t(PURPOSE[sub.piece.purpose] ?? "media.other") : "");
+
+/** 자료 보완 요청 사유(시안 v16 네 가지). 서버에는 글로 보낸다 */
+export const REVISION_REASONS = ["od.rr_score", "od.rr_cut", "od.rr_mixed", "od.rr_sound"];
+/** 「자료 보완 요청」 · 「다시 보완 요청」 팝업. 사유를 고르면 요청을 보내고 true */
+export function revisionPop(orderId, { again = false } = {}) {
+  return new Promise((resolve) => {
+    let sent = false;
+    const box = pop(String(html`${popHead(again ? t("od.rr_again_title") : t("od.rr_title"))}<div class="bd"><p class="nt">${again ? t("od.rr_again_note") : t("od.rr_note")}</p>${REVISION_REASONS.map((k, i) => html`<button type="button" class="rd" data-rr="${i}"><i></i>${t(k)}</button>`)}</div>
+      <div class="ft"><button type="button" class="b" data-opx>${t("common.cancel")}</button><button type="button" class="b dk" data-rr-go disabled>${again ? t("od.rr_again_go") : t("od.rr_go")}</button></div>`), { small: true, onClose: () => resolve(sent) });
+    let pick = -1;
+    box.addEventListener("click", async (e) => {
+      const r = e.target.closest("[data-rr]");
+      if (r) {
+        pick = Number(r.dataset.rr);
+        box.querySelectorAll("[data-rr]").forEach((x) => x.classList.toggle("on", x === r));
+        box.querySelector("[data-rr-go]").disabled = false;
+        return;
+      }
+      const g = e.target.closest("[data-rr-go]");
+      if (!g || pick < 0 || g.disabled) return;
+      g.disabled = true;
+      try {
+        await api.requestFix(orderId, t(REVISION_REASONS[pick]));
+        sent = true;
+        popClose();
+      } catch (err) {
+        g.disabled = false;
+        box.querySelector(".nt").textContent = err?.message ?? t("common.failed");
+      }
+    });
+  });
+}
+
+/** 학생이 보낸 연주 · 악보 상자. 연주는 내려받은 파일을 열어 듣는다(서버가 흘려 보내지 않음, 2026-12-11 결정) */
+export function materialBox(s) {
+  const m = s.media;
+  const sec = m?.durationMs ? m.durationMs / 1000 : 0;
+  const yt = s.youtube;
+  return html`<div class="cwpl"><span class="pl" aria-hidden="true">▶</span><div><b>${t("od.perf")} ${sec ? mediaText(m.fileType, sec) : ""}</b><small>${yt ? t("od.perf_yt") : m?.expired ? t("viewer.expired") : t("od.perf_note")}</small></div></div>
+    ${yt ? html`<p style="margin-top:10px"><a class="b sm" href="${yt.url}" target="_blank" rel="noopener">${t("viewer.open_youtube")}</a></p>` : m && !m.expired && ["video", "audio"].includes(m.fileType) ? html`<div class="cwdl"><button type="button" class="b sm" data-media-dl="${m.id}">${t("viewer.download")}</button><label class="b sm">${t("viewer.open_downloaded")}<input type="file" data-media-open accept="${m.fileType === "video" ? "video/*" : "audio/*"}" hidden></label></div><div data-media-play></div>` : ""}
+    ${s.score ? html`<div class="cwfile" style="margin-top:12px"><span>${s.score.mimeType === "application/pdf" ? "PDF" : "IMG"}</span><div><b>${t("od.score_file")}</b><small>${s.score.expired ? t("viewer.score_expired") : t("od.score_sub")}</small></div>${s.score.expired ? "" : html`<button type="button" class="b sm" data-score-dl="${s.score.id}">${t("od.dl")}</button>`}</div>` : ""}`;
+}
+/** materialBox 안 버튼 동작(내려받기 · 내려받은 파일 열기 · 악보 내려받기). root에 한 번만 건다 */
+export function bindMaterial(root) {
+  root.addEventListener("click", async (e) => {
+    const dl = e.target.closest("[data-media-dl]");
+    const sc = e.target.closest("[data-score-dl]");
+    if (!dl && !sc) return;
+    const b = dl ?? sc;
+    if (b.disabled) return;
+    b.disabled = true;
+    try {
+      const a = await api.mediaAccess(dl ? dl.dataset.mediaDl : sc.dataset.scoreDl, !!dl);
+      if (dl) {
+        const left = a.downloads?.remaining ?? null;
+        dl.textContent = left === null ? t("viewer.download") : left > 0 ? t("viewer.download_left", { n: left }) : t("viewer.download_used");
+        location.href = a.url;
+        if (left === 0) return;
+      } else window.open(a.url, "_blank", "noopener");
+    } catch (err) {
+      const { toast } = await import("../shared/ui.js");
+      toast(err?.message ?? t("common.failed"));
+    }
+    b.disabled = false;
+  });
+  root.addEventListener("change", (e) => {
+    const inp = e.target.closest("[data-media-open]");
+    const f = inp?.files?.[0];
+    if (!f) return;
+    const box = inp.closest(".pn, .cwref, body").querySelector("[data-media-play]");
+    const old = box.querySelector("video, audio");
+    if (old?.src?.startsWith("blob:")) URL.revokeObjectURL(old.src);
+    const m = document.createElement(f.type.startsWith("audio") ? "audio" : "video");
+    m.controls = true;
+    m.preload = "metadata";
+    m.src = URL.createObjectURL(f);
+    m.style.cssText = "width:100%;margin-top:12px;border-radius:8px";
+    box.replaceChildren(m);
+  });
+}
+
+/** 코멘트 노트 쪽 그림(작은 그림). hit = 강조할 쪽 번호 */
+export async function pageThumbs(pages) {
+  const urls = await Promise.all(pages.map((c) => api.mediaAccess(c.attachment.mediaId).then((a) => a.url).catch(() => null)));
+  return html`<div class="oppgs">${pages.map((c, i) => html`<div class="oppg">${urls[i] ? html`<a href="${urls[i]}" target="_blank" rel="noopener"><img src="${urls[i]}" alt="p.${c.pageNo}" loading="lazy"></a>` : ""}<small>p.${c.pageNo}</small></div>`)}</div>`;
+}
