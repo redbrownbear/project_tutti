@@ -59,6 +59,29 @@ describe('선생님 가입 v15 — 연락처 · 임시저장', () => {
     expect((await w.call('POST', '/uploads/presign', 'w-expert', { purpose: 'profile', fileName: 'a.mp4', mimeType: 'video/mp4', sizeBytes: 10 })).status).toBe(400);
   });
 
+  it('랜딩에 내 사진: 기본은 동의 안 함, 켜고 끌 수 있고, 사진이 없거나 이름을 가리면 공개 화면에서 꺼진다', async () => {
+    const pub = async () => (await w.json(await w.app.request(`/experts/${w.expertId}`))).expert;
+    const own = async () => (await w.json(await w.call('GET', '/experts/profile', 'w-expert'))).profile;
+    const photo = await w.upload('w-expert', { purpose: 'profile', fileName: 'me.jpg', mimeType: 'image/jpeg' });
+    await w.call('PUT', '/experts/profile/photo', 'w-expert', { fileId: photo });
+    expect((await own()).landingPhoto).toBe(false);
+    expect(await pub()).toMatchObject({ photoId: photo, landingPhoto: false });
+    expect((await w.call('PATCH', '/experts/profile', 'w-expert', { landingPhoto: true })).status).toBe(200);
+    // 다른 항목만 고치면 동의는 그대로
+    await w.call('PATCH', '/experts/profile', 'w-expert', { headline: '보컬 코치' });
+    expect((await pub()).landingPhoto).toBe(true);
+    const list = (await w.json(await w.app.request('/experts'))).experts.find((x: { id: string }) => x.id === w.expertId);
+    expect(list.landingPhoto).toBe(true);
+    const admin = (await w.json(await w.call('GET', '/admin/experts?status=approved', 'w-admin'))).experts.find((x: { id: string }) => x.id === w.expertId);
+    expect(admin.onboarding.landingPhoto).toBe(true);
+    await w.db.query(`update expert_profiles set anon_status = 'approved' where user_id = $1`, [w.expertId]);
+    expect((await pub()).landingPhoto).toBe(false);
+    await w.db.query(`update expert_profiles set anon_status = 'none' where user_id = $1`, [w.expertId]);
+    await w.call('PATCH', '/experts/profile', 'w-expert', { landingPhoto: false });
+    expect((await own()).landingPhoto).toBe(false);
+    expect((await pub()).landingPhoto).toBe(false);
+  });
+
   it('관리자 심사 목록에 가입 항목 · 연락처 · 시작 준비가 오고, 사진은 관리자만 본다', async () => {
     await w.call('PUT', '/experts/profile/contact', 'w-expert', { phone: '010-1234-5678', email: 't@x.co', emailPublic: false });
     const photo = await w.upload('w-expert', { purpose: 'profile', fileName: 'me.jpg', mimeType: 'image/jpeg' });

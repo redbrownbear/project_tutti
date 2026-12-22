@@ -43,6 +43,7 @@ export type ReviewItem = {
     specialties: string[];
     career: unknown;
     hasPhoto: boolean;
+    landingPhoto: boolean;
     contact: { phone: string | null; email: string | null; emailPublic: boolean };
     setup: { hasProduct: boolean; hasAccount: boolean; hasNote: boolean };
   };
@@ -84,6 +85,7 @@ type ReviewRow = {
   specialties: string[] | null;
   career: unknown;
   has_photo: boolean;
+  landing_photo: boolean;
   contact_phone: string | null;
   contact_email: string | null;
   contact_email_public: boolean;
@@ -122,7 +124,7 @@ export async function listExpertsForReview(
                         from expert_schools es join schools s on s.id = es.school_id
                        where es.expert_id = p.user_id), '[]') as schools,
             p.english_name, p.gender, p.birth_year, p.lesson_levels, p.teaching_style, p.specialties, p.career,
-            p.photo_file_id is not null as has_photo, p.contact_phone, p.contact_email, p.contact_email_public,
+            p.photo_file_id is not null as has_photo, p.landing_photo_agreed_at is not null as landing_photo, p.contact_phone, p.contact_email, p.contact_email_public,
             exists(select 1 from expert_services es2 where es2.expert_id = p.user_id and es2.kind = 'crit' and es2.status <> 'deleted') as has_product,
             exists(select 1 from payout_accounts pa where pa.expert_id = p.user_id and pa.is_active) as has_account,
             exists(select 1 from comment_notes cn where cn.expert_id = p.user_id and cn.status <> 'rejected') as has_note
@@ -166,6 +168,7 @@ export async function listExpertsForReview(
         specialties: r.specialties ?? [],
         career: r.career,
         hasPhoto: r.has_photo,
+        landingPhoto: r.landing_photo,
         contact: { phone: r.contact_phone, email: r.contact_email, emailPublic: r.contact_email_public },
         setup: { hasProduct: r.has_product, hasAccount: r.has_account, hasNote: r.has_note },
       },

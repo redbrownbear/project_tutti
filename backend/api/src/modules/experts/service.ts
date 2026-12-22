@@ -45,6 +45,8 @@ export type OwnExpertProfile = {
   anonymous: boolean;
   /** 프로필 사진(웹 v15 가입 1단계). 공개 화면은 GET /experts/:id/photo로 본다. 이름을 가렸으면 공개 화면에서 null */
   photoId: string | null;
+  /** 소개(랜딩) 화면에 프로필 사진을 쓰는 데 동의했는지(선택). 공개 화면에서는 사진이 있고 이름을 안 가렸을 때만 true */
+  landingPhoto: boolean;
 };
 
 /** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다. 이메일은 선생님이 공개를 켠 때만(웹 v15 마이페이지) */
@@ -72,7 +74,8 @@ export type ProfileInput = {
   teachingStyle?: string | null | undefined;
   gender?: 'female' | 'male' | null | undefined;
   birthYear?: number | null | undefined;
-  /** 추천 코드(선생님을 추천한 분). 심사 신청 전에만, 한 번 정하면 바꾸지 않는다 */
+  landingPhoto?: boolean | undefined;
+  /** 초대코드(선생님을 추천한 분). 심사 신청 전에만, 한 번 정하면 바꾸지 않는다 */
   referralCode?: string | undefined;
 };
 
@@ -119,6 +122,7 @@ export type ProfileRow = {
   birth_year: number | null;
   anon_status: string;
   photo_file_id: string | null;
+  landing_photo: boolean;
   public_email: string | null;
 };
 
@@ -126,6 +130,7 @@ export const PROFILE_COLS = `
          p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
          p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card,
          p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.career_line_status, p.career_line_note, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status, p.photo_file_id,
+         p.landing_photo_agreed_at is not null as landing_photo,
          case when p.contact_email_public then p.contact_email end as public_email,
          coalesce((
            select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
@@ -169,6 +174,7 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
     birthYear: r.birth_year,
     anonymous: r.anon_status === 'approved',
     photoId: r.photo_file_id ?? null,
+    landingPhoto: r.landing_photo,
   };
 }
 
@@ -184,6 +190,7 @@ export function toPublic(r: ProfileRow): PublicExpert {
     pub.photoId = null;
     pub.publicEmail = null;
   }
+  if (!pub.photoId) pub.landingPhoto = false;
   return pub;
 }
 
@@ -279,6 +286,13 @@ async function applyInput(tx: SqlExecutor, userId: string, input: ProfileInput) 
   if (input.offlineRegion !== undefined) {
     cols.push(['offline_sido', input.offlineRegion?.sido ?? null]);
     cols.push(['offline_sigungu', input.offlineRegion?.sigungu ?? null]);
+  }
+  if (input.landingPhoto !== undefined) {
+    // 동의한 때를 남긴다. 이미 동의한 상태로 다시 저장하면 처음 시각 그대로
+    await tx.query(
+      'update expert_profiles set landing_photo_agreed_at = case when $2 then coalesce(landing_photo_agreed_at, now()) end where user_id = $1',
+      [userId, input.landingPhoto],
+    );
   }
   if (cols.length) {
     await tx.query(

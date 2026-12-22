@@ -26,6 +26,7 @@ const profileBody = z
     referralCode: z.string().trim().min(1).max(32).optional(),
     gender: z.enum(['female', 'male']).nullable().optional(),
     birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
+    landingPhoto: z.boolean().optional(),
     ...profileFieldsBody,
   })
   .strict();
