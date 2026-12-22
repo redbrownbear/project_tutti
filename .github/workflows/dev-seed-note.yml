@@ -1,0 +1,37 @@
+# DEV 전용 1회성 작업: 테스트 선생님 계정으로 악보마켓에 테스트 악보 한 편을 올리고(scripts/dev-seed-note.mjs),
+# 같은 비밀번호의 DEV 관리자 테스트 계정(admin001)으로 검수 승인까지 한다. 비밀번호는 실행할 때 입력한다(저장소에 두지 않음).
+name: dev-seed-note
+
+on:
+  workflow_dispatch:
+    inputs:
+      password:
+        description: "테스트 계정 비밀번호"
+        required: true
+      teacher:
+        description: "악보를 올릴 테스트 선생님 아이디"
+        required: false
+        default: teacher001
+
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: 테스트 악보 올리기
+        env:
+          SEED_PASSWORD: ${{ inputs.password }}
+          TEACHER_ID: ${{ inputs.teacher }}
+          API_BASE: https://lessonnote-api-280254626815.asia-northeast3.run.app
+          # DEV 관리자 테스트 계정으로 바로 검수 승인(deploy.yml dev_admin_accounts)
+          ADMIN_ID: admin001
+        run: |
+          echo "::add-mask::$SEED_PASSWORD"
+          export FIREBASE_API_KEY=$(grep -o 'apiKey: "[^"]*"' apps/web/js/config.js | cut -d'"' -f2)
+          node scripts/dev-seed-note.mjs
