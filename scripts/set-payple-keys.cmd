@@ -20,6 +20,7 @@ set SA=lessonnote-api@%PROJECT%.iam.gserviceaccount.com
 
 call gcloud.cmd auth print-access-token >nul 2>&1
 if errorlevel 1 ( echo gcloud 로그인이 만료됐어요. gcloud auth login 후 다시 실행해 주세요. & goto :fail )
+for /f "delims=" %%a in ('gcloud.cmd config get-value account 2^>nul') do echo gcloud 계정: %%a  ^(%PROJECT% 권한이 있는 회사 계정이어야 해요^)
 
 echo.
 echo %PROJECT% 에 페이플 키를 넣어요(PAYPLE_ENV=%PENV%). 파트너관리자 기본정보의 값을 붙여 넣어 주세요.
@@ -31,7 +32,8 @@ if "!CST!"=="" ( echo 파트너 ID가 비었어요. & goto :fail )
 if "!CUST!"=="" ( echo 파트너 키가 비었어요. & goto :fail )
 if "!CLIENT!"=="" ( echo 클라이언트 키가 비었어요. & goto :fail )
 
-call gcloud.cmd services enable secretmanager.googleapis.com --project %PROJECT% || goto :fail
+rem Secret Manager는 보통 이미 켜져 있다(LiveKit 비밀). 켜는 권한이 없어도 계속한다
+call gcloud.cmd services enable secretmanager.googleapis.com --project %PROJECT% >nul 2>&1
 call :secret payple-cst-id "!CST!" || goto :fail
 call :secret payple-cust-key "!CUST!" || goto :fail
 call :secret payple-client-key "!CLIENT!" || goto :fail
