@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, readBody } from '../../lib/http.js';
+import { tradeForcedOpen } from '../../lib/trade.js';
 
 /**
  * 관리자 정책값(app_settings). 고칠 수 있는 값만 여기 적는다 — 미정 정책은 코드에 두지 않고 여기서 넣고 뺀다.
@@ -111,7 +112,9 @@ export function registerAdminSettingRoutes(app: App, deps: AppDeps) {
     return c.json({
       settings: Object.entries(POLICY_KEYS).map(([key, def]) => {
         const row = rows.find((r) => r.key === key);
-        return { key, label: def.label, value: row?.value ?? null, updatedAt: row?.updated_at ?? null };
+        // 이 환경이 거래를 늘 열어 두면(TRADE_OPEN=1, DEV) 정책값을 바꿔도 그대로라는 것을 이름 옆에 알린다
+        const label = key === 'trade_open' && tradeForcedOpen() ? `${def.label} · 이 환경은 늘 켜져 있어요(TRADE_OPEN=1)` : def.label;
+        return { key, label, value: row?.value ?? null, updatedAt: row?.updated_at ?? null };
       }),
     });
   });

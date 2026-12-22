@@ -10,6 +10,7 @@ import { createPaypleClient } from './modules/payments/payple.js';
 import { createTossPayoutClient } from './modules/payouts/toss.js';
 import { createPaypleHubClient } from './modules/payouts/payple.js';
 import { parseAccountKey } from './modules/payouts/bank.js';
+import { setTradeForcedOpen } from './lib/trade.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -27,6 +28,8 @@ const db = createPool(databaseUrl);
 
 // 카카오 · 네이버 키. 비어 있으면 그 회사 로그인만 503 '준비 중'이고 나머지는 그대로 돈다
 const env = (name: string) => process.env[name]?.trim() || undefined;
+// 거래를 늘 열어 두는 환경(DEV 전용). 정책 trade_open과 상관없이 주문 · 결제를 받는다
+setTradeForcedOpen(env('TRADE_OPEN') === '1');
 const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
 const kakaoKey = env('KAKAO_REST_API_KEY');
 const naverId = env('NAVER_CLIENT_ID');

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeToss, makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';
+import { setTradeForcedOpen } from '../src/lib/trade.js';
 
 describe('거래 닫기(정책 trade_open)', () => {
   let w: World;
@@ -27,6 +28,15 @@ describe('거래 닫기(정책 trade_open)', () => {
       expect(JSON.stringify(await res.json())).toContain('trade.closed');
     }
     expect((await w.db.query<{ n: number }>('select count(*)::int as n from orders')).rows[0]!.n).toBe(1);
+    // 환경이 거래를 늘 열어 두면(TRADE_OPEN=1, DEV) 정책이 꺼져 있어도 열린다
+    setTradeForcedOpen(true);
+    try {
+      expect(await w.json(await w.call('GET', '/trade/status'))).toEqual({ open: true });
+      expect((await w.call('POST', '/notes/00000000-0000-4000-8000-000000000000/purchase', B, { agreed: true })).status).toBe(404);
+    } finally {
+      setTradeForcedOpen(false);
+    }
+    expect(await w.json(await w.call('GET', '/trade/status'))).toEqual({ open: false });
     await setOpen(true);
     expect(await w.json(await w.call('GET', '/trade/status'))).toEqual({ open: true });
     expect((await w.call('POST', '/orders', B, { serviceId: w.services.video })).status).toBe(201);

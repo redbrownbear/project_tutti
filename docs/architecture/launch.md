@@ -21,7 +21,7 @@
 4. 자체 정산: Secret `settlement-account-key`(32바이트, 선생님 계좌번호 암호화) → env `SETTLEMENT_ACCOUNT_KEY`,
    관리자 정책 `self_settlement_enabled` 켜기. 정산지급대행(`PAYPLE_HUB_*`, 고정 IP 스크립트)은 쓰지 않는다.
 5. 관리자 정책 `payment_test_mode` 끄기 → 오픈 점검이 결제 · 정산 줄에서 '할 일'이 없어야 한다.
-6. DEV에서 확인(먼저 DEV 관리자 정책 `trade_open` 켜기): 코멘트 결제(카드 · 카카오 · 네이버) → 선생님 수락 → 코멘트 → 학생 확인 → 정산 확정,
+6. DEV에서 확인(DEV는 Cloud Run `TRADE_OPEN=1`로 거래가 늘 열려 있다 — deploy.yml `trade_open`, 2026-12-22): 코멘트 결제(카드 · 카카오 · 네이버) → 선생님 수락 → 코멘트 → 학생 확인 → 정산 확정,
    환불(수락 전 취소), 악보마켓 구매, 정산 계좌 등록, 관리자 지급 요청(테스트 서버는 1,000원 고정).
 
 ## 2. LIVE 준비 (사용자 허락 뒤에만)
@@ -32,7 +32,7 @@
    자체 정산 키 `SETTLEMENT_ACCOUNT_KEY`(DEV와 다른 값).
 3. 공용 데이터 복사: `GET /jobs/shared-data`(DEV) → `POST /jobs/shared-data`(LIVE). 분야 · FAQ · 정책값 · 수수료 정책 · 학교 · 일정.
    사용자 · 주문 · 결제는 옮기지 않는다.
-4. LIVE 정책: PG를 연결하면 `trade_open` 켬(지금은 DEV · LIVE 모두 꺼 둠, 0082 — 주문 · 악보 구매 · 결제를 서버가 막는다), `payment_test_mode` 끔, `lesson_room_test_mode` 끔, `teacher_preregistration_open` 끔(오픈 때),
+4. LIVE 정책: PG를 연결하면 `trade_open` 켬(정책값은 DEV · LIVE 모두 꺼 둠, 0082 — 주문 · 악보 구매 · 결제를 서버가 막는다. DEV만 환경 변수 `TRADE_OPEN=1`로 열어 둠. LIVE에는 이 변수를 넣지 않는다), `payment_test_mode` 끔, `lesson_room_test_mode` 끔, `teacher_preregistration_open` 끔(오픈 때),
    `payout_account_open`(정산 계좌 등록 받기) 켬 — 새 처리방침 시행일(2026-12-30) 뒤에,
    `self_settlement_enabled`는 켜져 있음(0081) — 실제 이체는 세무사(소득 구분) · 변호사(PG 등록 의무) 확인을 마친 뒤 시작, 필수 정책값(오픈 점검 '정책' 줄) 모두 채움.
 5. 테스트 계정 닫기: PG 심사가 끝나면 `TEST_LOGIN_EMAILS`를 빈 값으로, `TEST_AUTO_APPROVE_EMAILS` 지우기. `DEV_ACCESS`는 LIVE에 넣지 않는다.

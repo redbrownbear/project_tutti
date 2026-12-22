@@ -1,6 +1,7 @@
 // 오픈 점검(2026-12-22 사용자: "PG 연결하면 바로 오픈 스펙"). 이 환경의 설정 · 정책값 · 데이터를 보고
 // 결제사 키만 넣으면 열 수 있는지 항목별로 알려 준다. 값을 바꾸지는 않는다(읽기 전용).
 import type { AppDeps } from '../../lib/context.js';
+import { tradeForcedOpen } from '../../lib/trade.js';
 import { getSettings } from '../../lib/settings.js';
 
 export type LaunchStatus = 'ok' | 'warn' | 'todo';
@@ -42,7 +43,8 @@ export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   } else {
     add('결제', 'pay.provider', '결제사', 'todo', '결제 키가 없어 결제 API가 준비 중이에요', 'PAYPLE_CST_ID · PAYPLE_CUST_KEY · PAYPLE_CLIENT_KEY · PAYPLE_REFERER · PAYPLE_RESULT_URL');
   }
-  add('결제', 'policy.trade_open', '거래 열기', s.trade_open === false ? 'todo' : 'ok', s.trade_open === false ? '꺼짐 — 주문 · 결제를 막아 뒀어요' : '켜짐', s.trade_open === false ? 'PG 연결 뒤 관리자 정책에서 켜기' : null);
+  if (tradeForcedOpen()) add('결제', 'policy.trade_open', '거래 열기', 'warn', '환경 변수(TRADE_OPEN=1)로 늘 켜짐 — 정책값과 상관없어요(DEV 전용)', 'LIVE에는 TRADE_OPEN을 넣지 않기');
+  else add('결제', 'policy.trade_open', '거래 열기', s.trade_open === false ? 'todo' : 'ok', s.trade_open === false ? '꺼짐 — 주문 · 결제를 막아 뒀어요' : '켜짐', s.trade_open === false ? 'PG 연결 뒤 관리자 정책에서 켜기' : null);
   add('결제', 'policy.payment_test_mode', '테스트 결제', s.payment_test_mode === true ? 'todo' : 'ok', s.payment_test_mode === true ? '켜짐 — 결제창 없이 결제 완료돼요' : '꺼짐', s.payment_test_mode === true ? '관리자 정책에서 끄기' : null);
   const fees = (
     await deps.db.query<{ product_type: string | null }>(
