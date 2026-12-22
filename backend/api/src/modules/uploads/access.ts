@@ -37,12 +37,12 @@ export async function mediaAccess(
                -- 추가 질문 답변 이미지: 그 주문의 수강생
                or exists (select 1 from order_questions q join orders o on o.id = q.order_id
                            where q.answer_file_id = m.id and o.buyer_id = $2)
-               -- 코멘트 노트 쪽: 판매 중 노트의 맛보기 쪽, 또는 산 사람
-               or exists (select 1 from comment_note_pages p join comment_notes n on n.id = p.note_id
-                           where p.file_id = m.id
-                             and ((n.status = 'on_sale' and p.page_no = any(n.preview_pages))
-                                  or exists (select 1 from orders o where o.note_id = n.id and o.buyer_id = $2
-                                               and o.status in ('paid', 'completed'))))) as allowed,
+               -- 코멘트 노트 쪽 원본: 산 사람만(올린 선생님은 위의 owner). 사기 전에는 원본을 내보내지 않는다
+               or exists (select 1 from comment_note_pages p join orders o on o.note_id = p.note_id
+                           where p.file_id = m.id and o.buyer_id = $2 and o.status in ('paid', 'completed'))
+               -- 맛보기 이미지(서버가 만든 모자이크본): 판매 중이면 로그인한 누구나
+               or exists (select 1 from comment_notes n
+                           where n.preview_file_id = m.id and n.status = 'on_sale')) as allowed,
               (m.expires_at is not null and m.expires_at <= now()) as expired
          from media_files m where m.id = $1`,
       [mediaId, userId],

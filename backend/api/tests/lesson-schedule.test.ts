@@ -306,4 +306,9 @@ describe('QA H-7', () => {
     expect(r.status).toBe(200);
     expect(await w.json(r)).toMatchObject({ lessonFreeCancelHours: 72 });
   });
+  it('소개 화면이 쓰는 코멘트 보완 요청 기간도 정책값 그대로 준다', async () => {
+    const w = await makeWorld();
+    await w.db.query(`update app_settings set value = '5' where key = 'comment_fix_request_days'`);
+    expect(await w.json(await w.call('GET', '/policies/refund'))).toMatchObject({ commentFixRequestDays: 5 });
+  });
 });

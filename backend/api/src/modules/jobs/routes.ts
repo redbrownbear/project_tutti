@@ -4,7 +4,9 @@ import { fail } from '../../lib/http.js';
 import { dispatchPush } from '../push/service.js';
 import { collectCompetitions } from '../competitions/collect.js';
 import { runFileJobs } from './files.js';
+import { purgeRrn } from '../settlements/rrn.js';
 import { runOrderJobs } from './service.js';
+import { syncBankTransfers } from '../payouts/bankTransfer.js';
 import { syncOpenPayouts } from '../payouts/service.js';
 import { syncOpenPayplePayouts } from '../payouts/payple-service.js';
 import { exportSharedData, importSharedData } from './sharedData.js';
@@ -16,7 +18,7 @@ import type { SharedData } from './sharedData.js';
  *  - /jobs/orders: 몇 분마다(마감 환불 · 자동 확정 · 환불 재시도 · 정산 · 레슨 요청 만료)
  *  - /jobs/push:   1분마다(알림 푸시 발송)
  *  - /jobs/files:  하루 몇 번(파일 만료 · 원본 삭제)
- *  - /jobs/payouts: 30분~1시간마다(지급대행 상태 확인 — 페이플 실행 · 결과 재확인, 토스 승인 반려 · 만료)
+ *  - /jobs/payouts: 30분~1시간마다(자동 송금 결과 · 지급대행 상태 확인 — 페이플 실행 · 결과 재확인, 토스 승인 반려 · 만료)
  *  - /jobs/competitions: 하루 한 번(콩쿠르 공식 페이지 → 일정 후보)
  *  - /jobs/shared-data: 사람이 한 번씩(DEV 공용 데이터 내보내기 GET → LIVE 가져오기 POST, sharedData.ts)
  */
@@ -39,16 +41,18 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
   });
 
   app.post('/jobs/payouts', async (c) => {
-    if (!deps.payouts && !deps.paypleHub) return fail(c, 503, 'payout.unavailable', '지급대행이 설정되지 않았어요.');
+    if (!deps.payouts && !deps.paypleHub && !deps.bankPayout?.transfer) return fail(c, 503, 'payout.unavailable', '지급대행이 설정되지 않았어요.');
     // 페이플(지금) · 토스(예전 지급이 남아 있으면) 둘 다 확인한다
     const payple = deps.paypleHub ? await syncOpenPayplePayouts(deps.db, deps.paypleHub) : { checked: 0, errors: 0 };
     const toss = deps.payouts ? await syncOpenPayouts(deps.db, deps.payouts) : { checked: 0, errors: 0 };
-    return c.json({ checked: payple.checked + toss.checked, errors: payple.errors + toss.errors });
+    const bank = await syncBankTransfers(deps.db, deps.bankPayout);
+    return c.json({ checked: payple.checked + toss.checked + bank.checked, errors: payple.errors + toss.errors + bank.errors });
   });
 
   app.post('/jobs/files', async (c) => {
     if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
-    return c.json(await runFileJobs(deps.db, deps.storage));
+    // 보관 기간이 지난 주민등록번호도 같이 지운다
+    return c.json({ ...(await runFileJobs(deps.db, deps.storage)), rrnPurged: await purgeRrn(deps.db) });
   });
 
   app.post('/jobs/competitions', async (c) => c.json(await collectCompetitions(deps.db, deps.fetchPage, { force: c.req.query('force') === '1' })));

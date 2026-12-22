@@ -106,7 +106,8 @@ export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]
   /** presign → 저장소에 올린 것처럼 → complete. 업로드된 media id. */
   async function upload(
     uid: string,
-    file: { purpose?: string; fileName?: string; mimeType?: string; sizeBytes?: number } = {},
+    /** data: 저장소에 넣을 실제 내용. 악보 쪽(note_page)은 서버가 내용을 읽으므로 주지 않으면 악보 모양 그림을 넣는다 */
+    file: { purpose?: string; fileName?: string; mimeType?: string; sizeBytes?: number; data?: Buffer } = {},
   ): Promise<string> {
     const body = {
       purpose: file.purpose ?? 'submission',
@@ -119,13 +120,30 @@ export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]
     const { mediaId } = await json<{ mediaId: string }>(pres);
     const path = (await db.query<{ storage_path: string }>('select storage_path from media_files where id = $1', [mediaId]))
       .rows[0]!.storage_path;
-    storage.put(path, body.sizeBytes, body.mimeType);
+    const data = file.data ?? (body.purpose === 'note_page' ? await sampleScore(body.mimeType) : undefined);
+    storage.put(path, body.sizeBytes, body.mimeType, data);
     const done = await call('POST', '/uploads/complete', uid, { mediaId });
     if (done.status !== 200) throw new Error(`complete ${done.status} ${await done.text()}`);
     return mediaId;
   }
 
   return { db, app, storage, call, json, userId, expertId, adminId, services, orderReady, upload };
+}
+
+const samples = new Map<string, Buffer>();
+/** 악보 모양 그림(오선 6단, 600×800). 위아래가 다르게 생겨 맛보기(위쪽만 선명)를 확인할 수 있다 */
+export async function sampleScore(mimeType = 'image/png'): Promise<Buffer> {
+  const hit = samples.get(mimeType);
+  if (hit) return hit;
+  const { default: sharp } = await import('sharp');
+  const lines = Array.from({ length: 6 }, (_, s) =>
+    Array.from({ length: 5 }, (_, l) => `<path d="M30 ${90 + s * 115 + l * 9}H570" stroke="#111" stroke-width="1.5"/>`).join('') +
+    Array.from({ length: 12 }, (_, n) => `<ellipse cx="${60 + n * 42}" cy="${95 + s * 115 + ((n * 7 + s * 3) % 5) * 9}" rx="7" ry="5" fill="#111"/>`).join(''),
+  ).join('');
+  const img = sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#fff"/>${lines}</svg>`));
+  const out = await (mimeType === 'image/jpeg' ? img.jpeg() : img.png()).toBuffer();
+  samples.set(mimeType, out);
+  return out;
 }
 
 /** 토스 흉내: 승인한 결제를 기억하고, 같은 멱등 키로 다시 오면 같은 결과를 준다 */

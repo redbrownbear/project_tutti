@@ -3,14 +3,17 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { listMarket, marketDetail, MARKET_SORTS, setMarketCopy } from './market.js';
 import { requireUser } from '../auth/middleware.js';
+import { notePdfDownload } from './pdf.js';
 import { adminNotePages, listNotesForAdmin, recentNotePurchases, reviewNote } from './admin.js';
 import { getNoteOnSale, listNotesOnSale, listPurchasedNotes, notePagesFor, purchaseNote } from './sales.js';
-import { createNote, deleteNotePage, listMyNotes, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
-import { NOTE_KINDS } from './service.js';
+import { createNote, deleteNotePage, listMyNotes, notePricePolicy, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
+import { NOTE_KINDS, PREVIEW_BARS } from './service.js';
 import type { NoteKind, NoteStatus } from './service.js';
 
 const price = z.number().int().min(1).max(10_000_000);
 const pages = z.array(z.number().int().min(1).max(500)).max(100);
+// 맛보기 구절: 1~4 · 1~6 · 1~8마디
+const bars = z.union(PREVIEW_BARS.map((b) => z.literal(b)) as [z.ZodLiteral<4>, z.ZodLiteral<6>, z.ZodLiteral<8>]);
 const createBody = z
   .object({
     categoryId: z.string().regex(UUID),
@@ -19,6 +22,7 @@ const createBody = z
     description: z.string().trim().max(2000).optional(),
     priceKrw: price,
     previewPages: pages.optional(),
+    previewBars: bars.optional(),
     copyrightConfirmed: z.boolean().optional(),
     kind: z.enum(NOTE_KINDS).optional(),
   })
@@ -30,6 +34,7 @@ const patchBody = z
     description: z.string().trim().max(2000).nullable().optional(),
     priceKrw: price.optional(),
     previewPages: pages.optional(),
+    previewBars: bars.optional(),
     copyrightConfirmed: z.boolean().optional(),
     kind: z.enum(NOTE_KINDS).optional(),
   })
@@ -52,6 +57,8 @@ const marketCopyBody = z
 const pageBody = z.object({ fileId: z.string().regex(UUID) }).strict();
 const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 const noteBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
+// 구매 창의 동의. 빠져 있으면 서비스가 note.agree_required로 돌려준다
+const purchaseBody = z.object({ agreed: z.boolean().optional() }).strict();
 const STATUSES = ['draft', 'pending', 'on_sale', 'paused', 'rejected', 'suspended'] as const;
 
 const pageNo = (raw: string | undefined) => {
@@ -67,6 +74,9 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
   app.use('/notes/purchased', requireUser(deps));
   app.get('/notes/mine', async (c) => c.json({ notes: await listMyNotes(deps.db, c.get('user').id) }));
   app.get('/notes/purchased', async (c) => c.json({ notes: await listPurchasedNotes(deps.db, c.get('user').id) }));
+
+  // 악보 올리기 화면이 실제 규칙과 같은 가격 범위 · 단위를 보여 주도록 공개하는 정책값
+  app.get('/policies/notes', async (c) => c.json(await notePricePolicy(deps.db)));
 
   app.get('/notes', async (c) => {
     const categoryId = c.req.query('categoryId');
@@ -118,6 +128,11 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
     if (!r) return fail(c, 404, 'not_found', '노트가 없어요.');
     return c.json(r);
   });
+  // 산 악보 PDF(쪽 이미지를 묶은 것). 주소를 만드는 요청이라 POST — 처음 받은 시각을 주문에 남긴다
+  app.post('/notes/:id/pdf', async (c) => {
+    const nid = idParam(c, '악보가 없어요.');
+    return c.json(await notePdfDownload(deps.db, deps.storage, c.get('user').id, nid));
+  });
   app.put('/notes/:id/pages/:pageNo', async (c) => {
     const nid = idParam(c, '노트가 없어요.');
     const { fileId } = await readBody(c, pageBody);
@@ -127,15 +142,21 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
     const nid = idParam(c, '노트가 없어요.');
     return c.json({ note: await deleteNotePage(deps.db, c.get('user').id, nid, pageNo(c.req.param('pageNo'))) });
   });
-  const step = (path: string, fn: (uid: string, nid: string) => Promise<unknown>, key = 'note', status = 200 as 200 | 201) =>
+  const step = (path: string, fn: (uid: string, nid: string) => Promise<unknown>) =>
     app.post(path, async (c) => {
       const nid = idParam(c, '노트가 없어요.');
-      return c.json({ [key]: await fn(c.get('user').id, nid) }, status);
+      return c.json({ note: await fn(c.get('user').id, nid) });
     });
-  step('/notes/:id/submit', (uid, nid) => submitNote(deps.db, uid, nid));
+  step('/notes/:id/submit', (uid, nid) => submitNote(deps.db, deps.storage, uid, nid));
   step('/notes/:id/pause', (uid, nid) => setNoteSelling(deps.db, uid, nid, false));
   step('/notes/:id/resume', (uid, nid) => setNoteSelling(deps.db, uid, nid, true));
-  step('/notes/:id/purchase', (uid, nid) => purchaseNote(deps.db, uid, nid), 'order', 201);
+  app.post('/notes/:id/purchase', async (c) => {
+    const nid = idParam(c, '노트가 없어요.');
+    // 본문 없이 온 요청도 '동의 안 함'으로 읽어 같은 안내를 돌려준다
+    const body = purchaseBody.safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success) throw new BadRequest('요청이 올바르지 않아요.');
+    return c.json({ order: await purchaseNote(deps.db, c.get('user').id, nid, { agreed: body.data.agreed === true }) }, 201);
+  });
 }
 
 /** 관리자 노트 검수. /admin/* 미들웨어 뒤에서 등록한다. */
@@ -158,13 +179,13 @@ export function registerAdminNoteRoutes(app: App, deps: AppDeps) {
   app.post('/admin/notes/:id/approve', async (c) => {
     const nid = idParam(c, '노트가 없어요.');
     const { note } = await readBody(c, noteBody);
-    return c.json({ note: await reviewNote(deps.db, c.get('user').id, nid, 'approve', note) });
+    return c.json({ note: await reviewNote(deps.db, deps.storage, c.get('user').id, nid, 'approve', note) });
   });
   for (const action of ['reject', 'suspend'] as const) {
     app.post(`/admin/notes/:id/${action}`, async (c) => {
       const nid = idParam(c, '노트가 없어요.');
       const { reason } = await readBody(c, reasonBody);
-      return c.json({ note: await reviewNote(deps.db, c.get('user').id, nid, action, reason) });
+      return c.json({ note: await reviewNote(deps.db, deps.storage, c.get('user').id, nid, action, reason) });
     });
   }
 }

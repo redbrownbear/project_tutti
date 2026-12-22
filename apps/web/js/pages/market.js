@@ -3,11 +3,12 @@
 import { closedButton, tradeOpen } from "../trade.js";
 import { api } from "../api.js";
 import { teacherName } from "../labels.js";
-import { busy, confirmDialog, dateText, esc, html, raw, view, won } from "../shared/ui.js";
+import { busy, dateText, html, raw, toast, view, won } from "../shared/ui.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
 import { go } from "../router.js";
+import { bindNotePdf } from "../note-pdf.js";
 
 const SEG = [["annotated", tr("market.annotated")], ["arrangement", tr("market.arrangement")]];
 const SORTS = [["popular", tr("market.popular")], ["rating", tr("sort.rating")], ["reviews", tr("sort.reviews")], ["recent", tr("market.recent")], ["price", tr("sort.price")], ["price_desc", tr("sort.price_desc")]];
@@ -30,46 +31,65 @@ function row(n) {
 export async function marketPage(el, ctx) {
   const q = ctx.query;
   const f = { q: q.q ?? "", kind: SEG.some(([k]) => k === q.kind) ? q.kind : "annotated", categoryId: q.cat ?? "", sort: SORTS.some(([k]) => k === q.sort) ? q.sort : "popular" };
-  const cats = ((await api.categories().catch(() => ({ categories: [] }))).categories ?? []).filter((c) => c.parentId);
-  el.innerHTML = String(html`<div class="w5 w5F"><div class="w5fh mkh"><div class="fin"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div><h1>${tr("nav.market")}</h1><p class="mks">${tr("market.intro")}</p></div><a class="b sm" id="mine" href="/my/notes" hidden></a></div>
+  // 웹 v16: 검색은 머리 띠 안(지우기 ×), 탭마다 개수, 악기는 지금 탭에 악보가 있는 것만 고른다
+  el.innerHTML = String(html`<div class="w5 w5F"><div class="w5fh mkh"><div class="fin"><a class="mkownb" id="mine" href="/my/notes" hidden></a><h1>${tr("nav.market")}</h1><p class="mks">${tr("market.intro")}</p>
+      <form id="mq" class="mksr" role="search">${searchIc}<input type="search" name="q" value="${f.q}" placeholder="${tr("market.search")}" autocomplete="off" aria-label="${tr("mk.search")}"><button type="button" class="mksx" data-qx aria-label="${tr("mk.search_clear")}"${f.q ? "" : raw(" hidden")}>×</button></form>
       <div class="mktab" role="tablist">${SEG.map(([k, n]) => html`<button type="button" role="tab" data-seg="${k}" class="${f.kind === k ? "act" : ""}" aria-selected="${f.kind === k}">${n}<i data-segn="${k}" hidden></i></button>`)}</div></div></div>
     <div class="fin"><form id="mf" class="mklh"><h2 id="cnt"></h2><span id="tools"></span></form>
     <div id="ml"></div><p class="mkn">${tr("market.personal_use")}</p></div><div class="fsp"></div></div>`);
   const listEl = el.querySelector("#ml");
   const form = el.querySelector("#mf");
+  const search = el.querySelector("#mq");
   const toolsEl = el.querySelector("#tools");
-  const drawTools = () => {
-    toolsEl.innerHTML = String(html`${html`<label class="w5q mkq">${searchIc}<input type="search" name="q" value="${f.q}" placeholder="${tr("mk.search")}" autocomplete="off" aria-label="${tr("market.search")}"></label>`}
-      ${sel("categoryId", [["", tr("market.all_instruments")], ...cats.map((c) => [c.id, td(c.name)])], f.categoryId, tr("home.instrument"))}${sel("sort", SORTS, f.sort, tr("find.sort"))}`);
-  };
+  // 두 탭을 함께 받아 탭마다 개수를 보여 준다. 악기는 받은 목록 안에서 고른다(서버 정렬은 그대로)
+  const load = () => Promise.all(SEG.map(([k]) => api.market({ ...(f.q ? { q: f.q } : {}), kind: k, sort: f.sort }).then((r) => [k, r.notes]))).then(Object.fromEntries);
   const draw = () =>
-    view(listEl, () => api.market({ ...(f.q ? { q: f.q } : {}), kind: f.kind, ...(f.categoryId ? { categoryId: f.categoryId } : {}), sort: f.sort }), ({ notes }) => {
-      el.querySelector("#cnt").innerHTML = String(f.q ? html`${tr("mk.results", { n: notes.length })}` : html`${SEG.find(([k]) => k === f.kind)[1]} <em>${notes.length}</em>`);
-      const pill = el.querySelector(`[data-segn="${f.kind}"]`);
-      for (const i of el.querySelectorAll("[data-segn]")) i.hidden = i !== pill;
-      if (pill) pill.textContent = notes.length;
+    view(listEl, load, (byKind) => {
+      for (const i of el.querySelectorAll("[data-segn]")) {
+        i.textContent = byKind[i.dataset.segn].length;
+        i.hidden = false;
+      }
+      const all = byKind[f.kind];
+      const insts = [...new Map(all.map((n) => [n.category.id, td(n.category.name)])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+      if (f.categoryId && !insts.some(([id]) => id === f.categoryId)) f.categoryId = "";
+      const notes = f.categoryId ? all.filter((n) => n.category.id === f.categoryId) : all;
+      toolsEl.innerHTML = String(html`${sel("categoryId", [["", tr("market.all_instruments")], ...insts], f.categoryId, tr("home.instrument"))}${sel("sort", SORTS, f.sort, tr("find.sort"))}`);
+      el.querySelector("#cnt").innerHTML = String(html`${f.q ? tr("mk.results_h") : tr(f.kind === "annotated" ? "mk.h_annotated" : "mk.h_arrangement")} ${raw(tr("mk.count_n", { n: `<em>${notes.length}</em>` }))}`);
       return notes.length
         ? html`<div class="mkl"><div class="mklt"><span>${tr("market.score")}</span><span>${tr("common.teacher")}</span><span>${tr("market.price")}</span></div>${notes.map(row)}</div>`
-        : html`<div class="w5e"><b>${tr("market.no_match")}</b><span>${tr("market.no_match_sub")}</span></div>`;
+        : html`<div class="w5e"><b>${tr("mk.no_match")}</b><span>${f.q ? `“${f.q}” · ` : ""}${tr("mk.no_match_sub")}</span></div>`;
     });
   const sync = () => history.replaceState(null, "", `/market?kind=${f.kind}${f.q ? `&q=${encodeURIComponent(f.q)}` : ""}${f.categoryId ? `&cat=${f.categoryId}` : ""}${f.sort !== "popular" ? `&sort=${f.sort}` : ""}`);
   let t;
+  const setQ = (v) => {
+    f.q = v.trim();
+    search.querySelector("[data-qx]").hidden = !v;
+    sync();
+    draw();
+  };
   form.addEventListener("submit", (e) => e.preventDefault());
-  form.addEventListener("input", (e) => {
-    if (e.target.name !== "q") return;
+  search.addEventListener("submit", (e) => e.preventDefault());
+  search.addEventListener("input", (e) => {
     clearTimeout(t);
-    t = setTimeout(() => ((f.q = e.target.value.trim()), sync(), draw()), 350);
+    search.querySelector("[data-qx]").hidden = !e.target.value;
+    t = setTimeout(() => setQ(e.target.value), 350);
+  });
+  search.querySelector("[data-qx]").addEventListener("click", () => {
+    clearTimeout(t);
+    search.elements.q.value = "";
+    setQ("");
+    search.elements.q.focus();
   });
   form.addEventListener("change", (e) => {
-    if (e.target.name === "q") return;
     f[e.target.name] = e.target.value;
     sync();
     draw();
   });
-  // 내가 산 악보 N
+  // 내가 산 악보 N(산 것이 있을 때만)
   whenReady().then(() => session.user && api.purchasedNotes().then(({ notes }) => {
+    if (!notes.length) return;
     const a = el.querySelector("#mine");
-    a.textContent = tr("mk.mine", { n: notes.length });
+    a.innerHTML = String(html`${tr("mk.mine_btn")} <i>${notes.length}</i>`);
     a.hidden = false;
   })).catch(() => {});
   el.querySelector(".mktab").addEventListener("click", (e) => {
@@ -83,15 +103,21 @@ export async function marketPage(el, ctx) {
     sync();
     draw();
   });
-  drawTools();
   draw();
 }
 
 export async function marketDetailPage(el, { params, query }) {
   let tab = ["info", "teacher", "review"].includes(query.tab) ? query.tab : "info";
-  const data = await view(el, () => Promise.all([api.marketNote(params.id), tradeOpen()]).then(([d, open]) => ({ ...d, open })), (d) => render(d));
+  // 산 악보인지(구매 정보) · 내가 올린 악보인지에 따라 구매 상자가 달라진다
+  const owned = () => whenReady().then(() => (session.user ? api.purchasedNotes().then(({ notes }) => notes.find((x) => x.id === params.id)?.purchase ?? null, () => null) : null));
+  const data = await view(el, () => Promise.all([api.marketNote(params.id), tradeOpen(), owned()]).then(([d, open, own]) => ({ ...d, open, own, mine: d.note.expert.id === session.me?.id })), (d) => render(d));
   if (!data) return;
-  function render({ note: n, samePiece, teacher, reviews, open }) {
+  function buyBox(n, { open, own, mine }) {
+    if (own) return html`<button type="button" class="fbt or" data-pdf="${n.id}">${tr("mk.dl_pdf")}</button><a class="fbt ol" href="/notes/${n.id}">${tr("mk.view_score")}</a><p class="mkn mkown1">${tr("mk.bought_on", { date: dateText(own.paidAt) })}</p>`;
+    if (mine) return html`<a class="fbt ol" href="/pro/notes/${n.id}">${tr("mk.manage_mine")}</a>`;
+    return open ? html`<button type="button" class="fbt or" data-buy>${tr("market.buy")}</button>` : closedButton("fbt or");
+  }
+  function render({ note: n, samePiece, teacher, reviews, open, own, mine }) {
     const kind = SEG.find(([k]) => k === n.kind)?.[1] ?? "";
     return html`<div class="w5 w5F"><div class="fin mkd w6md"><a class="bk" href="/market">‹ ${tr("nav.market")}</a><div class="w6mg"><div class="w6mc">
       <div class="bgs"><span>${kind} · ${td(n.category?.name) ?? ""}</span>${badges(n)}</div><h1>${n.title}</h1>${n.composer ? html`<p class="cp">${n.composer}</p>` : ""}
@@ -99,8 +125,8 @@ export async function marketDetailPage(el, { params, query }) {
       <a class="w6by" href="/teachers/${n.expert.id}">${avatar(n.expert)}<span><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<em>(${n.expert.careerLine})</em>` : ""}</span><i aria-hidden="true">›</i></a>
       <div class="w6tabs" role="tablist">${[["info", tr("market.tab_info")], ["teacher", tr("common.teacher")], ["review", html`${tr("market.review")} <i>${reviews.length}</i>`]].map(([k, l]) => html`<button type="button" role="tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${l}</button>`)}</div>
       <section class="w6p">${tab === "info" ? info(n, samePiece) : tab === "teacher" ? teacherTab(n, teacher) : reviewTab(reviews)}</section>
-      </div><aside class="w6buy"><small>${tr("market.one_piece")}</small><b>${won(n.priceKrw)}</b>${open ? html`<button type="button" class="fbt or" data-buy>${tr("market.buy")}</button>` : closedButton("fbt or")}<button type="button" class="fbt ol" data-pv>${tr("market.preview_btn")}</button>
-        <dl class="kv"><dt>${tr("market.amount")}</dt><dd>${tr("market.pages_pdf", { n: n.pageCount })}</dd><dt>${tr("market.how_get")}</dt><dd>${tr("market.after_pay")}</dd></dl><p class="mkn">${tr("market.pay_opens")}</p><p class="mkn"><b>${tr("mk.no_refund")}</b></p></aside></div></div><div class="fsp"></div></div>`;
+      </div><aside class="w6buy"><small>${tr("market.one_piece")}</small><b>${won(n.priceKrw)}</b>${buyBox(n, { open, own, mine })}${own ? "" : html`<button type="button" class="fbt ol" data-pv>${tr("mk.preview_btn", { bars: bars(n) })}</button>`}
+        <dl class="kv"><dt>${tr("market.amount")}</dt><dd>${tr("market.pages_pdf", { n: n.pageCount })}</dd><dt>${tr("market.preview")}</dt><dd>${tr("mk.preview_kv", { bars: bars(n) })}</dd><dt>${tr("market.how_get")}</dt><dd>${tr("market.after_pay")}</dd></dl><p class="mkn">${tr("mk.notice_use")} <b>${tr("mk.notice_refund")}</b></p></aside></div></div><div class="fsp"></div></div>`;
   }
   function info(n, samePiece) {
     return html`${n.tagline ? html`<blockquote>“${n.tagline}”</blockquote>` : ""}
@@ -117,6 +143,7 @@ export async function marketDetailPage(el, { params, query }) {
     return html`<div class="ms"><div class="mh"><h2>${tr("market.review")} <em>${reviews.length}</em></h2>${avg ? html`<span class="mrv lg"><i>★</i>${avg}</span>` : ""}</div>
       ${reviews.length ? reviews.map((r) => html`<div class="rr"><span class="fst">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= r.stars ? "on" : ""}">★</i>`)}</span>${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}<div class="who"><span><small>${dateText(r.createdAt)}</small></span></div></div>`) : html`<p class="nr">${tr("teacher.no_reviews")}</p>`}</div>`;
   }
+  bindNotePdf(el);
   el.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-tab]");
     if (t) {
@@ -136,38 +163,87 @@ export async function marketDetailPage(el, { params, query }) {
     if (!b) return;
     await whenReady();
     if (!session.user) return void go(`/login?next=${encodeURIComponent(`/market/${params.id}`)}`);
-    // 구매 창: 결제 수단 안내 · 환불 없음 동의 → 결제창
-    const ok = await confirmDialog({
-      title: tr("mk.buy_title"),
-      body: esc(`${data.note.title} · ${won(data.note.priceKrw)}`) + "<br>" + esc(tr("mk.methods")),
-      fields: [{ key: "agree", type: "checkbox", text: tr("mk.agree") }],
-      ok: tr("mk.pay", { amount: won(data.note.priceKrw) }),
-      validate: (v) => (v.agree ? null : tr("mk.need_agree")),
-    });
-    if (!ok) return;
-    busy(b, async () => {
-      const { order } = await api.purchaseNote(params.id);
-      await startPayment(order.id);
-    });
+    if (data.own) return void toast(tr("mk.already"));
+    openBuy(data.note);
   });
+  // 결제를 마치고 돌아왔으면(주문 화면이 ?paid=주문으로 보낸다) 완료 창을 띄운다
+  if (query.paid && data.own?.orderId === query.paid) {
+    history.replaceState(null, "", `/market/${params.id}`);
+    openDone(data.note, data.own);
+  }
 }
 
-/** 첫 쪽 맛보기(웹 v6): 첫 맛보기 쪽을 화면 가운데 크게 열고 워터마크를 얹는다. 닫기 · 바깥 · Esc로 닫힌다 */
-async function openPreview(n) {
-  const { pages } = await api.notePages(n.id);
-  const first = pages.find((p) => p.preview && p.mediaId) ?? pages.find((p) => p.mediaId);
-  const url = first ? (await api.mediaAccess(first.mediaId)).url : null;
+/** 시안 .w16mb: 가운데 뜨는 창(결제 · 결제 완료). 닫기 · 바깥 · Esc로 닫힌다 */
+function box(inner) {
   const ov = document.createElement("div");
-  ov.className = "mk-pvw";
-  ov.innerHTML = String(html`<div class="pn" role="dialog" aria-modal="true" aria-label="${tr("market.preview_first")}"><div class="mk-pvh"><b>${n.title}</b><small>${first ? tr("market.page_preview", { n: first.pageNo }) : tr("market.preview")} · ${tr("market.total_pages", { n: n.pageCount })}</small><button type="button" data-x aria-label="${tr("common.close")}">✕</button></div>
-    <div class="pg">${url ? html`<img src="${url}" alt="${tr("market.page_preview", { n: first.pageNo })}">` : html`<p class="sub" style="padding:40px;text-align:center">${tr("market.no_preview")}</p>`}<span class="wm" aria-hidden="true">${tr("market.wm")}</span></div>
-    <p class="nt">${tr("mk.preview_bars")} · ${tr("market.buy_clean")}</p></div>`);
+  ov.className = "w16mb";
+  ov.innerHTML = String(html`<div class="pn" role="dialog" aria-modal="true"><button type="button" class="x" data-x aria-label="${tr("common.close")}">✕</button>${inner}</div>`);
   const close = () => {
     document.removeEventListener("keydown", onKey);
     ov.remove();
   };
   const onKey = (e) => e.key === "Escape" && close();
   ov.addEventListener("click", (e) => (e.target === ov || e.target.closest("[data-x]")) && close());
+  document.addEventListener("keydown", onKey);
+  document.body.append(ov);
+  return { ov, close };
+}
+/** 맛보기 구절 말: 1~8마디 */
+const bars = (n) => tr("mk.bars", { n: n.previewBars ?? 8 });
+const kindWord = (n) => tr(n.kind === "arrangement" ? "mk.kind_arr" : "mk.kind_ann");
+
+/** 구매 창(웹 v16): 받는 것 · 받는 법 · 결제 금액 · 결제 수단 → 개인 연습용 · 환불 없음 동의 → 결제창. 동의는 서버가 주문에 남긴다 */
+function openBuy(n) {
+  const { ov } = box(html`<div class="eb">${tr("mk.buy_eyebrow")}</div><h3>${n.title}</h3><p class="by">${teacherName(n.expert.displayName)} · ${kindWord(n)} · ${tr("market.pages_n", { n: n.pageCount })}</p>
+    <dl class="kv"><dt>${tr("mk.get")}</dt><dd>${tr(n.kind === "arrangement" ? "mk.get_arr" : "mk.get_ann", { n: n.pageCount })}</dd><dt>${tr("market.how_get")}</dt><dd>${tr("mk.get_how")}</dd><dt>${tr("mk.pay_amount")}</dt><dd><b>${won(n.priceKrw)}</b></dd><dt>${tr("mk.pay_method")}</dt><dd>${tr("mk.pay_method_v")}</dd></dl>
+    <button type="button" class="ag" role="checkbox" aria-checked="false" data-ag><i aria-hidden="true"></i><span>${tr("mk.agree_use")} <b>${tr("mk.agree_refund")}</b></span></button>
+    <button type="button" class="fbt dk pay" data-pay disabled>${tr("mk.pay", { amount: won(n.priceKrw) })}</button><p class="nt">${tr("mk.pay_note")}</p>`);
+  const pay = ov.querySelector("[data-pay]");
+  ov.addEventListener("click", (e) => {
+    const ag = e.target.closest("[data-ag]");
+    if (ag) {
+      const on = ag.classList.toggle("on");
+      ag.setAttribute("aria-checked", String(on));
+      pay.disabled = !on;
+      return;
+    }
+    if (!e.target.closest("[data-pay]")) return;
+    // 실패하면 창은 그대로 두고 안내만 띄운다(다시 누를 수 있게)
+    busy(pay, async () => {
+      const { order } = await api.purchaseNote(n.id, { agreed: ov.querySelector("[data-ag]").classList.contains("on") });
+      await startPayment(order.id);
+    });
+  });
+}
+
+/** 결제 완료 창(웹 v16): 주문번호 · 결제 금액 · 받기 → PDF 내려받기 · 악보 보기 · 내가 산 악보 */
+function openDone(n, own) {
+  const { ov } = box(html`<div class="ok" aria-hidden="true">✓</div><h3 class="c">${tr("mk.done_title")}</h3><p class="by c">「${n.title}」 · ${teacherName(n.expert.displayName)}</p>
+    <dl class="kv"><dt>${tr("orders.071")}</dt><dd>${own.orderId.slice(0, 8)}</dd><dt>${tr("mk.paid")}</dt><dd>${won(own.amountKrw)}</dd><dt>${tr("mk.receive")}</dt><dd>${tr("mk.receive_v")}</dd></dl>
+    <button type="button" class="fbt dk pay" data-pdf="${n.id}">${tr("mk.dl_pdf_n", { n: n.pageCount })}</button><a class="fbt ol pay" href="/notes/${n.id}" data-x style="margin-top:8px">${tr("mk.view_score")}</a><a class="fbt ol pay" href="/my/notes" data-x style="margin-top:8px">${tr("mk.view_mine")}</a><p class="nt">${tr("mk.done_note")}</p>`);
+  bindNotePdf(ov);
+}
+
+/**
+ * 맛보기(웹 v16): 서버가 만든 맛보기 이미지를 화면 가운데 크게 연다 — 첫 쪽의 위쪽(선생님이 고른 구절)만 선명하고
+ * 나머지는 모자이크, 워터마크도 이미지 안에 들어 있다. 원본은 사기 전에는 받지 않는다. 닫기 · 바깥 · Esc로 닫힌다
+ */
+async function openPreview(n) {
+  const { pages } = await api.notePages(n.id);
+  const first = pages.find((p) => p.preview && p.mediaId);
+  const url = first ? (await api.mediaAccess(first.mediaId)).url : null;
+  const ov = document.createElement("div");
+  ov.className = "mk-pvw";
+  ov.innerHTML = String(html`<div class="pn" role="dialog" aria-modal="true" aria-label="${tr("market.preview")}"><div class="mk-pvh"><b>${tr("market.preview")} · ${bars(n)}</b><small>${n.title} · ${teacherName(n.expert.displayName)}</small><button type="button" data-x aria-label="${tr("common.close")}">✕</button></div>
+    <div class="pg">${url ? html`<img src="${url}" alt="${tr("market.preview")}" draggable="false">` : html`<p class="sub" style="padding:40px;text-align:center">${tr("market.no_preview")}</p>`}</div>
+    <p class="nt">${tr("mk.preview_note", { bars: bars(n), n: n.pageCount })}</p></div>`);
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    ov.remove();
+  };
+  const onKey = (e) => e.key === "Escape" && close();
+  ov.addEventListener("click", (e) => (e.target === ov || e.target.closest("[data-x]")) && close());
+  ov.addEventListener("contextmenu", (e) => e.target.closest("img") && e.preventDefault());
   document.addEventListener("keydown", onKey);
   document.body.append(ov);
 }

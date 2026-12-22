@@ -7,6 +7,8 @@ import { go } from "../router.js";
 import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STEPS_EXPERT, awaitingAccept, isCritDraft, statusChip, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
+import { proOrderPage } from "./pro-order.js";
+import { buyerCritDetail, mountTeacherPhoto } from "./order-buyer.js";
 import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, followUp, lessonPanel } from "./order-panels.js";
 
 
@@ -27,20 +29,32 @@ async function reviewDialog() {
   return { stars: Number(v.stars), tags, ...(v.body?.trim() ? { body: v.body.trim() } : {}) };
 }
 
-export async function orderPage(el, { params }) {
+export async function orderPage(el, ctx) {
+  const { params } = ctx;
+  // 선생님이 보는 코멘트 주문은 시안 v16 화면(pro-order.js)으로 넘긴다
+  let pre = await api.order(params.id).then((r) => r.order).catch(() => null);
+  if (pre?.myRole === "expert" && (pre.service?.kind ?? "crit") === "crit") return proOrderPage(el, ctx, pre);
   const reload = () => orderPage(el, { params });
   const data = await view(
     el,
     async () => {
-      const { order } = await api.order(params.id);
+      const order = pre ?? (await api.order(params.id)).order;
+      pre = null;
+      // 산 악보는 주문 화면 대신 악보마켓의 결제 완료 창으로 보낸다(코멘트 주문 화면의 단계 · 문구가 맞지 않는다)
+      if (order.noteId && order.myRole === "buyer" && ["paid", "completed"].includes(order.status)) return { order, toMarket: true };
       const subs = ["paid", "waiting_submission"].includes(order.status) || ["lesson", "note"].includes(order.service?.kind)
         ? []
         : ((await api.submissions(order.id)).submissions ?? []);
-      return { order, subs };
+      // 학생 쪽 악보 코멘트(웹 v16): 선생님 카드 · 정책 일수를 같이 읽는다(없어도 화면은 그린다)
+      const buyerCrit = order.myRole !== "expert" && (order.service?.kind ?? "crit") === "crit" && !isCritDraft(order);
+      const [expert, policy] = buyerCrit ? await Promise.all([api.expert(order.expertId).then((r) => r.expert).catch(() => null), api.refundPolicy().catch(() => null)]) : [null, null];
+      return { order, subs, buyerCrit, expert, policy };
     },
-    ({ order: o, subs }) => {
+    ({ order: o, subs, toMarket, buyerCrit, expert, policy }) => {
+      if (toMarket) return "";
       const role = o.myRole;
       window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role, lesson: o.service?.kind === "lesson" } }));
+      if (buyerCrit) return buyerCritDetail(o, subs, { expert, policy });
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : role === "expert" ? ORDER_STEPS_EXPERT : ORDER_STEPS;
       let idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
       // 먼저 결제한 레슨: 결제(1) → 선생님 확정(2) → 레슨 완료(3)
@@ -64,7 +78,11 @@ export async function orderPage(el, { params }) {
           <div class="pn"><h3>${tr("orders.069")}</h3><div class="steps">${STEPS.map((s, i) => html`<div class="${i <= idx ? "on" : ""}${i === idx ? " cur" : ""}">${s[0]}</div>`)}</div></div>
           ${o.lesson ? lessonPanel(o) : ""}
           ${o.lesson ? html`<div class="pn"><h3>${tr("orders.042")} <small>${tr("orders.043")}</small></h3><div id="mats"></div></div>` : ""}
-          ${o.service?.kind === "note" ? html`<div class="pn"><h3>${tr("orders.046")}</h3>${["paid", "completed"].includes(o.status) ? html`<a class="b dk" href="/notes/${o.noteId}">${tr("orders.044")}</a>` : html`<p class="sub">${tr("orders.045")}</p>`}</div>` : ""}
+          ${o.service?.kind === "note" && role !== "expert" && ["paid", "completed"].includes(o.status)
+            ? html`<div class="mkdone"><div class="w16mb"><div class="pn"><div class="ok">✓</div><h3 class="c">${tr("w16c.mk_done_h")}</h3><p class="by c">「${o.service?.title ?? ""}」 · ${teacherName(o.service?.expertDisplayName)}</p>
+                <dl class="kv"><dt>${tr("orders.071")}</dt><dd>${o.id.slice(0, 8).toUpperCase()}</dd><dt>${tr("w16c.k_pay")}</dt><dd>${won(o.amountKrw)}</dd><dt>${tr("w16c.mk_done_get")}</dt><dd>${tr("w16c.mk_done_get_v")}</dd></dl>
+                <a class="b dk w pay" href="/notes/${o.noteId}">${tr("w16c.mk_owned_btn")}</a><a class="b w" style="margin-top:8px" href="/market?mine=1">${tr("w16c.mk_done_own")}</a><p class="nt">${tr("w16c.mk_done_nt")}</p></div></div></div>`
+            : o.service?.kind === "note" ? html`<div class="pn"><h3>${tr("orders.046")}</h3>${["paid", "completed"].includes(o.status) ? html`<a class="b dk" href="/notes/${o.noteId}">${tr("orders.044")}</a>` : html`<p class="sub">${tr("orders.045")}</p>`}</div>` : ""}
           ${o.service?.kind === "lesson" || o.service?.kind === "note" ? "" : html`<div class="pn"><h3>${tr("orders.057")} <small>${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></h3>${
             subs.length
               ? html`<div>${subs.map(
@@ -85,9 +103,11 @@ export async function orderPage(el, { params }) {
     },
   );
   if (!data) return;
+  if (data.toMarket) return go(`/market/${data.order.noteId}?paid=${data.order.id}`, { replace: true });
   const o = data.order;
   if (o.lesson) renderMaterials(el.querySelector("#mats"), o);
   if (o.noResponse && o.myRole !== "expert") renderSimilar(el.querySelector("#similar .sim-list"), o);
+  if (data.buyerCrit) mountTeacherPhoto(el);
 
   el.querySelector("[data-img]")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
@@ -100,6 +120,12 @@ export async function orderPage(el, { params }) {
     if (!b) return;
     const run = {
       pay: () => startPayment(o.id),
+      cancelask: async () => {
+        if (!(await confirmDialog({ title: tr("w16c.cancel_title"), body: tr("w16c.cancel_body"), cancel: tr("w16c.cancel_keep"), ok: tr("w16c.cancel_ok") }))) return;
+        await api.cancelOrder(o.id);
+        toast(tr("orders.186"));
+        reload();
+      },
       cancel: async () => {
         const v = await confirmDialog({ title: tr("orders.073"), body: tr("orders.074"), fields: [{ key: "reason", label: tr("orders.075"), type: "textarea" }], ok: tr("orders.076"), danger: true });
         if (!v) return;

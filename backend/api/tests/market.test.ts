@@ -25,7 +25,7 @@ describe('악보마켓', () => {
     return id;
   }
   async function buy(id: string, uid: string, daysAgo = 0) {
-    const res = await w.json(await w.call('POST', `/notes/${id}/purchase`, uid));
+    const res = await w.json(await w.call('POST', `/notes/${id}/purchase`, uid, { agreed: true }));
     if (!res.order) throw new Error(JSON.stringify(res));
     const order = res.order;
     const p = (await w.json(await w.call('POST', '/payments/prepare', uid, { orderId: order.id }))).payment;
@@ -78,6 +78,7 @@ describe('악보마켓', () => {
     expect(purchases).toHaveLength(2);
     expect(purchases[0].amountKrw).toBe(12000);
     expect(purchases[0].paidAt).toBeTruthy();
+    expect(purchases[0].agreedAt).toBeTruthy();
     expect((await w.call('GET', `/admin/notes/${a}/purchases`, 'w-expert')).status).toBe(403);
   });
 });

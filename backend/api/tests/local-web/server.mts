@@ -6,13 +6,15 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fakeToss, makeWorld } from '../fixtures.js';
+import { seedRich } from './seed.mjs';
 
 const PORT = Number(process.argv[2] ?? 5173);
 const ROOT = resolve(import.meta.dirname, '../../../../apps');
 const t = fakeToss();
 const w = await makeWorld({
   payments: { toss: t.toss, clientKey: 'test_ck_local' },
-  bankPayout: { accountKey: Buffer.alloc(32, 7) },
+  // 가짜 은행: 접수만 하고, 조회하면 성공
+  bankPayout: { accountKey: Buffer.alloc(32, 7), transfer: { name: 'local', send: async () => ({ state: 'pending' as const }), lookup: async () => ({ state: 'success' as const, bankRef: 'LOCAL' }) } },
   jobsToken: 'local-jobs',
   liveKit: { url: 'ws://127.0.0.1:7880', apiKey: 'devkey', apiSecret: 'secret-secret-secret-secret-secret' },
 });
@@ -64,6 +66,18 @@ const CONFIG = (adminWeb: boolean) => `window.APP_CONFIG = {
 };`;
 
 const stored = new Map<string, { body: Buffer; type: string }>();
+// 선생님 여럿 · 상태별 주문(seed.mts). 화면 확인용이라 실패해도 서버는 뜬다
+await seedRich(w, stored).catch((err) => console.warn('[seed] 멈춤', err));
+
+// 자체 정산 지급 화면용: 지급 대상 정산 두 건(w-expert)
+for (const [i, net] of [20000, 34000].entries()) {
+  const { order } = await w.json(await w.call('POST', '/orders', `w-payout${i}`, { serviceId: w.services.audio }));
+  if (order)
+    await w.db.query(
+      `insert into settlements (order_id, expert_id, gross_krw, fee_krw, net_krw, status, payable_at) select id, expert_id, $2, 10000, $3, 'payable', now() from orders where id = $1`,
+      [order.id, net + 10000, net],
+    );
+}
 
 async function file(path: string): Promise<Buffer | null> {
   try {
@@ -102,17 +116,20 @@ createServer(async (req, res) => {
         for await (const c of req) chunks.push(c as Buffer);
         const body = Buffer.concat(chunks);
         const type = String(req.headers['content-type'] ?? 'application/octet-stream');
-        w.storage.put(path, body.length, type);
+        w.storage.put(path, body.length, type, body);
         stored.set(path, { body, type });
         res.writeHead(200).end();
         return;
       }
-      const f = stored.get(path);
+      // 서버가 직접 만든 파일(악보 맛보기 이미지 · 묶은 PDF)은 메모리 저장소에서 읽는다
+      const made = stored.has(path) ? null : await w.storage.read(path).then((body) => ({ body, type: path.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg' }), () => null);
+      const f = stored.get(path) ?? made;
       if (!f) {
         res.writeHead(404).end('not found');
         return;
       }
-      res.writeHead(200, { 'content-type': f.type });
+      // 실제 저장소의 내려받기 주소처럼 PDF는 파일로 저장하게 한다
+      res.writeHead(200, { 'content-type': f.type, ...(f.type === 'application/pdf' ? { 'content-disposition': 'attachment; filename="score.pdf"' } : {}) });
       res.end(f.body);
       return;
     }

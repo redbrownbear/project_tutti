@@ -7,7 +7,8 @@ import { landingPage } from "./pages/landing.js";
 import { joinPage } from "./pages/join.js";
 import { loginPage, testLoginPage } from "./pages/login.js";
 import { myPage } from "./pages/my.js";
-import { notePage, proNotePage } from "./pages/notes.js";
+import { notePage } from "./pages/notes.js";
+import { proNotePage } from "./pages/pro-note.js";
 import { orderPage } from "./pages/orders.js";
 import { ordersPage } from "./pages/order-list.js";
 import { proProfilePage } from "./pages/pro.js";
@@ -50,6 +51,7 @@ export const routes = [
   { path: "/my/payments", page: myPage("payments"), auth: true },
   { path: "/my/favorites", page: myPage("favorites"), auth: true },
   { path: "/my/notes", page: myPage("notes"), auth: true },
+  { path: "/my/notifications", page: myPage("notifications"), auth: true },
   { path: "/my/files", page: myPage("files"), auth: true },
   { path: "/my/settings", page: myPage("settings"), auth: true },
   { path: "/help", page: myPage("help") },

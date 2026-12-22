@@ -3,6 +3,7 @@
 // 지급대행 계약 전 · 예외 상황에는 직접 이체 뒤 '수동 지급 완료'로 기록할 수 있다.
 import { api } from "../api.js";
 import { bankPayoutsList, taxRulesList } from "./bank-payouts.js";
+import { taxReportPage } from "./tax-report.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 
 const TABS = [
@@ -16,6 +17,7 @@ const TABS = [
   ["adjusted", "지급 뒤 환불(차감)"],
   ["payouts", "지급 요청 내역"],
   ["bank", "자체 정산 지급"],
+  ["taxreport", "세금 신고"],
   ["tax", "원천징수 세율"],
 ];
 const CHIP = { payable: "a", processing: "k", pending: "", paid: "g", adjusted: "r", held: "k", failed: "r", cancelled: "" };
@@ -46,6 +48,7 @@ export async function settlementsPage(el, { query }) {
   const listEl = el.querySelector("#list");
   if (tab === "payouts") return payoutsList(listEl);
   if (tab === "bank") return bankPayoutsList(listEl);
+  if (tab === "taxreport") return taxReportPage(listEl);
   if (tab === "tax") return taxRulesList(listEl);
 
   let rows = [];

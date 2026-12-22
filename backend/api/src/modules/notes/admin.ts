@@ -3,8 +3,9 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import type { FileStorage } from '../../lib/storage.js';
+import { notify } from '../me/notify.js';
 import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
-import { SELECT, getNote, toNote } from './service.js';
+import { SELECT, getNote, makeNotePreview, toNote } from './service.js';
 import type { CommentNote, NoteStatus, Row } from './service.js';
 
 export async function listNotesForAdmin(db: SqlExecutor, status: NoteStatus): Promise<CommentNote[]> {
@@ -14,13 +15,14 @@ export async function listNotesForAdmin(db: SqlExecutor, status: NoteStatus): Pr
 /** 관리자 검수: 승인(판매 시작) · 반려(사유) · 판매 중지(사유). 감사 로그를 남긴다. */
 export async function reviewNote(
   db: Db,
+  storage: FileStorage | undefined,
   adminId: string,
   id: string,
   action: 'approve' | 'reject' | 'suspend',
   note?: string,
 ): Promise<CommentNote> {
   await db.transaction(async (tx) => {
-    const cur = (await tx.query<{ status: NoteStatus }>('select status from comment_notes where id = $1 for update', [id])).rows[0];
+    const cur = (await tx.query<{ status: NoteStatus; expert_id: string; title: string }>('select status, expert_id, title from comment_notes where id = $1 for update', [id])).rows[0];
     if (!cur) throw new ApiError(404, 'not_found', '노트가 없어요.');
     const allowed: Record<typeof action, NoteStatus[]> = {
       approve: ['pending'],
@@ -29,6 +31,14 @@ export async function reviewNote(
     };
     if (!allowed[action].includes(cur.status)) throw new ApiError(409, 'note.invalid_state', '지금 상태에서는 할 수 없어요.');
     const to: NoteStatus = action === 'approve' ? 'on_sale' : action === 'reject' ? 'rejected' : 'suspended';
+    // 맛보기 이미지를 만들기 전에 판매 신청한 노트는 승인할 때 만든다(맛보기 없이 판매되지 않게)
+    if (action === 'approve') {
+      const has = (await tx.query<{ preview_file_id: string | null }>('select preview_file_id from comment_notes where id = $1', [id])).rows[0]!;
+      if (!has.preview_file_id) {
+        const preview = await makeNotePreview(tx, storage, id);
+        await tx.query('update comment_notes set preview_file_id = $2, preview_pages = $3 where id = $1', [id, preview.fileId, [preview.pageNo]]);
+      }
+    }
     await tx.query(
       `update comment_notes set status = $2, review_note = $3, reviewed_by = $4, reviewed_at = now() where id = $1`,
       [id, to, note ?? null, adminId],
@@ -37,16 +47,23 @@ export async function reviewNote(
       `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, 'comment_note', $3, $4)`,
       [adminId, `note.${action}`, id, JSON.stringify({ note: note ?? null })],
     );
+    // 올린 선생님에게 검수 결과를 알린다(반려 · 중단은 사유를 함께)
+    await notify(tx, cur.expert_id, {
+      kind: 'notice',
+      title: { approve: '악보가 검수를 통과해 판매를 시작했어요', reject: '악보가 반려됐어요. 사유를 확인하고 다시 신청해 주세요', suspend: '운영팀이 악보 판매를 중단했어요' }[action],
+      body: action === 'approve' || !note ? cur.title : `${cur.title} · ${note}`,
+      link: `#/pro/notes/${id}`,
+    });
   });
   return (await getNote(db, id))!;
 }
 
-/** 관리자 검수용: 모든 쪽을 잠금 없이 보기 주소와 함께 돌려준다(검수 화면 전용). */
+/** 관리자 검수용: 모든 쪽을 잠금 없이 보기 주소와 함께 돌려준다(검수 화면 전용). 사기 전 사람에게 보이는 맛보기 이미지도 같이. */
 export async function adminNotePages(
   db: SqlExecutor,
   storage: FileStorage | undefined,
   id: string,
-): Promise<{ note: CommentNote; pages: { pageNo: number; preview: boolean; url: string | null }[] } | null> {
+): Promise<{ note: CommentNote; pages: { pageNo: number; preview: boolean; url: string | null }[]; previewUrl: string | null } | null> {
   const note = await getNote(db, id);
   if (!note) return null;
   const rows = (
@@ -64,19 +81,27 @@ export async function adminNotePages(
         : null;
     pages.push({ pageNo: r.page_no, preview: note.previewPages.includes(r.page_no), url });
   }
-  return { note, pages };
+  const pv = (
+    await db.query<{ storage_path: string }>(
+      `select m.storage_path from comment_notes n join media_files m on m.id = n.preview_file_id where n.id = $1 and m.status = 'uploaded'`,
+      [id],
+    )
+  ).rows[0];
+  const previewUrl = storage && pv ? await storage.createDownloadUrl(pv.storage_path, { expiresInSec: DOWNLOAD_URL_TTL_SEC }) : null;
+  return { note, pages, previewUrl };
 }
 
-export type NotePurchase = { orderId: string; buyerName: string | null; amountKrw: number; paidAt: string | null; status: string };
+export type NotePurchase = { orderId: string; buyerName: string | null; amountKrw: number; paidAt: string | null; status: string; agreedAt: string | null };
 
 /** 악보마켓 상세 '최근 구매'(어드민 v8): 결제된 구매 최근 50건 */
 export async function recentNotePurchases(db: SqlExecutor, noteId: string): Promise<NotePurchase[]> {
-  const { rows } = await db.query<{ id: string; buyer_name: string | null; amount_krw: number; paid_at: string | null; status: string }>(
-    `select o.id, u.display_name as buyer_name, o.amount_krw::int as amount_krw, o.paid_at::text as paid_at, o.status
+  const { rows } = await db.query<{ id: string; buyer_name: string | null; amount_krw: number; paid_at: string | null; status: string; agreed_at: string | null }>(
+    `select o.id, u.display_name as buyer_name, o.amount_krw::int as amount_krw, o.paid_at::text as paid_at, o.status,
+            o.note_agreed_at::text as agreed_at
        from orders o join users u on u.id = o.buyer_id
       where o.note_id = $1 and o.paid_at is not null
       order by o.paid_at desc limit 50`,
     [noteId],
   );
-  return rows.map((r) => ({ orderId: r.id, buyerName: r.buyer_name, amountKrw: r.amount_krw, paidAt: r.paid_at, status: r.status }));
+  return rows.map((r) => ({ orderId: r.id, buyerName: r.buyer_name, amountKrw: r.amount_krw, paidAt: r.paid_at, status: r.status, agreedAt: r.agreed_at }));
 }

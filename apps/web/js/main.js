@@ -75,18 +75,19 @@ function drawHeader() {
   const on = (prefixes) => prefixes.some((p) => (p === "/" ? cur === "/" : p.startsWith("=") ? cur === p.slice(1) : cur === p || cur.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
   const right = [langPicker()];
-  if (teacherMode) right.push(html`<a class="ftx" href="/">${t("hd.to_student")}</a>`);
-  else if (session.user) right.push(html`<a class="ftx" href="${isTeacher() && !locked ? "/pro" : "/join"}">${t("hd.to_teacher")}</a>`);
+  // 웹 v16: 전환 버튼은 검정 테두리 버튼 + 꺾쇠
+  if (teacherMode) right.push(html`<a class="fsw" href="/">${t("hd.to_student")}<i aria-hidden="true"></i></a>`);
+  else if (session.user) right.push(html`<a class="fsw" href="${isTeacher() && !locked ? "/pro" : "/join"}">${t("hd.to_teacher")}<i aria-hidden="true"></i></a>`);
   else right.push(html`<a class="ftx" href="/join">${t("header.become_teacher")}</a>`);
   const meHref = teacherMode ? "/pro/profile" : "/my";
   // 프로필을 누르면 펼침: 이름 · 학생/선생님 · 로그인 방식 + 마이페이지 · 로그아웃(잠긴 동안은 로그아웃만)
   right.push(session.user
-    ? html`<details class="pmenu"><summary class="fme${on([meHref, "/help"]) ? " on" : ""}" title="${name ? t("header.user_name", { name }) : t("header.my_info")}" aria-label="${t("header.my_info")}"><i>${(name || "나")[0]}</i></summary>
-        <div class="lang-menu pm" role="menu"><div class="pmh"><b>${name}</b><small>${teacherMode ? t("common.teacher") : t("hd.student")} · ${loginMethod()}</small></div>
+    ? html`<details class="pmenu"><summary class="fme${teacherMode ? " hme" : ""}${on([meHref, "/help"]) ? " on" : ""}" title="${name ? t("header.user_name", { name }) : t("header.my_info")}" aria-label="${t("header.my_info")}"><i>${((teacherMode && session.expert?.displayName) || name || "나")[0]}</i>${teacherMode && session.expert?.displayName ? html`<span>${t("hd.teacher_name", { name: session.expert.displayName })}</span>` : ""}</summary>
+        <div class="lang-menu pm" role="menu"><div class="pmh"><b>${teacherMode && session.expert?.displayName ? t("hd.teacher_name", { name: session.expert.displayName }) : name}</b><small>${teacherMode ? t("common.teacher") : t("hd.student")} · ${loginMethod()}</small></div>
           ${teacherMode && locked ? "" : html`<a role="menuitem" href="${meHref}">${t("hd.mypage")}</a>`}<button type="button" role="menuitem" data-logout>${t("hd.logout")}</button></div></details>`
     : html`<a class="fbt ln" href="/login">${t("header.login")}</a>`);
   const lockedMenu = teacherMode && locked;
-  document.getElementById("hd").innerHTML = String(html`<nav class="fnav" aria-label="${t("header.main_menu")}"><div class="fin">
+  document.getElementById("hd").innerHTML = String(html`<nav class="fnav${teacherMode ? " tch" : ""}" aria-label="${t("header.main_menu")}"><div class="fin">
     <a class="flogo" href="${teacherMode ? (lockedMenu ? "/join" : "/pro") : "/"}"><img src="/img/logo.png" alt="LessonLink" width="155" height="26">${teacherMode ? html`<small>${t("common.teacher")}</small>` : ""}</a>
     <div class="mn">${menu.map((m) => (lockedMenu ? html`<a href="${m[0]}" class="lock" data-locked aria-disabled="true">${m[1]}</a>` : html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`))}</div>
     <div class="rt${session.ready || headerTimedOut ? "" : " wait"}">${right}</div></div></nav>`);

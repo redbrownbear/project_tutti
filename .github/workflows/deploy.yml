@@ -37,6 +37,8 @@ jobs:
       # 그 밖의 허가 계정: 이메일 또는 Firebase uid(카카오 kakao:<번호>, 네이버 naver:<id>)를 쉼표로 더한다
       # DEV 전용 관리자 테스트 계정(2026-12-14 사용자). 관리자 로그인 화면에 이메일 · 비밀번호 칸이 DEV에서만 나온다
       dev_admin_accounts: admin001@lesson-link.co
+      # 2026-12-22 사용자: DEV에서는 정상 작동하게 — 테스트 PG 키로 주문 · 악보 구매 · 결제까지 해 본다. LIVE는 정책(trade_open)으로만 연다
+      trade_open: "1"
       # 2026-12-15 사용자: DEV는 카카오 · 네이버 · Google 로그인 없이 테스트 계정(아이디 · 비밀번호)만
       dev_access_domains: none
       dev_access_accounts: pg-review@lesson-link.co,pg-teacher@lesson-link.co,student001@lesson-link.co,student002@lesson-link.co,student003@lesson-link.co,student004@lesson-link.co,student005@lesson-link.co,student006@lesson-link.co,student007@lesson-link.co,student008@lesson-link.co,student009@lesson-link.co,student010@lesson-link.co,teacher001@lesson-link.co,teacher002@lesson-link.co,teacher003@lesson-link.co,teacher004@lesson-link.co,teacher005@lesson-link.co,teacher006@lesson-link.co,teacher007@lesson-link.co,teacher008@lesson-link.co,teacher009@lesson-link.co,teacher010@lesson-link.co

@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { session } from "../session.js";
+import { kym, kymd, md } from "./tv16.js";
 
 const SETTLE = {
   pending: [tr("pro.023"), "y"],
@@ -16,104 +17,165 @@ const SETTLE = {
 };
 const PRODUCT = { crit: tr("pro.012"), lesson: tr("pro.092"), note: tr("pro.093") };
 
-// 웹 v15 ⑧ 정산 화면: 다음 지급 · 그다음 지급 · 받는 계좌 / 월별 막대 / 기간 · 상품 · 상태 · 검색 / 합계 4칸 / 건별 · 일별 · 월별(펼침) / 엑셀 · 지급명세서
-// 「정산 예정」 = 학생 확인 전(서버에 아직 정산 줄이 없다), 이 화면의 줄은 정산이 확정된 것부터. 3.3% 원천징수 · 지급일은 가정(정책 확정 전)
-const KST = (iso) => new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
-const ym = (iso) => KST(iso).toISOString().slice(0, 7);
-const ymd = (iso) => KST(iso).toISOString().slice(0, 10);
+// 웹 시안 v16 정산 화면: 다음 지급 · 그다음 지급 · 받는 계좌 / 월별 막대(누르면 그달만) / 기간 · 상품 · 상태 · 검색 / 합계 4칸 / 건별(펼침) · 일별 합계 · 월별 합계 / 엑셀 · 지급명세서
+// 이 화면의 줄은 정산이 확정된 것부터다(서버에 그 전 정산 줄이 없다). 「정산 예정」 칸은 진행 중 주문의 결제 금액만 보여 준다(확정 전 수수료는 서버가 주지 않음).
+const sumOf = (xs, k) => xs.reduce((a, x) => a + (x[k] ?? 0), 0);
+const OK = ["pending", "payable"]; // 시안의 「정산 확정」 = 확정됐고 아직 안 보낸 것
+const stOf = (s) => (OK.includes(s.status) ? [tr("st.confirmed"), "g"] : s.status === "paid" ? [tr("pro.025"), "m"] : (SETTLE[s.status] ?? [s.status, "m"]));
 export async function proSettlePage(el) {
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${tr("pro.006")}</h1><p>${tr("v15.settle_sub")}</p></div>
-    <div class="stop" id="stop"></div><div class="pn" id="pa" style="margin-bottom:16px"></div><div id="self"></div><div style="padding-bottom:80px" id="st"></div></div>`);
-  renderPayoutAccount(el.querySelector("#pa"));
+  el.className = "tv";
+  el.innerHTML = String(html`<div class="wrap opw"><div class="pgh"><h1>${tr("pro.006")}</h1><p>${tr("v15.settle_sub")}</p></div>
+    <div class="oppay"><div class="nx" id="pnx"></div><div id="pn2"></div><div class="ac" id="pa"></div></div><div id="st"></div><div id="self" style="margin-top:18px"></div>
+    <p class="note" style="margin:14px 0 80px">${tr("st.foot")} · ${tr("st.tax_note")}</p></div>`);
+  let acct = null;
+  renderPayoutAccount(el.querySelector("#pa"), { card: true, onData: (a) => (acct = a) });
   renderSelfSettlement(el.querySelector("#self"));
-  const data = await view(el.querySelector("#st"), () => api.settlements(), () => "");
-  if (!data) return;
-  const all = data.settlements;
-  const sum = (xs) => xs.reduce((a, x) => a + x.netKrw, 0);
-  const payable = all.filter((x) => x.status === "payable" || x.status === "processing");
-  const pending = all.filter((x) => x.status === "pending");
-  const firstDate = (xs) => xs.map((x) => x.payableAt).filter(Boolean).sort()[0];
-  el.querySelector("#stop").innerHTML = String(html`<div class="pn sum"><small class="note">${tr("st.next")}</small><b>${won(sum(payable))}</b>${firstDate(payable) ? html`<small class="note">${tr("pro.097", { payable: dateText(firstDate(payable)) })}</small>` : ""}</div>
-    <div class="pn sum"><small class="note">${tr("st.after")}</small><b>${won(sum(pending))}</b>${firstDate(pending) ? html`<small class="note">${tr("pro.097", { payable: dateText(firstDate(pending)) })}</small>` : ""}</div>
-    <div class="pn sum"><small class="note">${tr("pro.025")}</small><b>${won(sum(all.filter((x) => x.status === "paid")))}</b><small class="note">${tr("st.tax_note")}</small></div>`);
-  const f = { period: "all", product: "", status: "", q: "", mode: "item" };
-  const now = new Date().toISOString();
-  const months = [...Array(6)].map((_, i) => {
-    const d = KST(now);
-    d.setUTCDate(1);
-    d.setUTCMonth(d.getUTCMonth() - (5 - i));
-    return d.toISOString().slice(0, 7);
-  });
-  const inPeriod = (x) => {
-    const m = ym(x.confirmedAt);
-    if (f.period === "this") return m === months[5];
-    if (f.period === "last") return m === months[4];
-    if (f.period === "3m") return months.slice(3).includes(m);
-    return true;
-  };
-  const shown = () => {
-    const w = f.q.replace(/\s+/g, "").toLowerCase();
-    return all.filter((x) => x.status !== "cancelled" && inPeriod(x) && (!f.product || x.productType === f.product) && (!f.status || x.status === f.status) && (!w || (x.orderTitle ?? "").replace(/\s+/g, "").toLowerCase().includes(w)));
-  };
   const box = el.querySelector("#st");
+  const data = await view(box, async () => {
+    const [st, od] = await Promise.all([api.settlements(), api.orders({ role: "expert", kind: "crit", limit: 50 }).catch(() => ({ orders: [] }))]);
+    return { all: st.settlements ?? [], running: (od.orders ?? []).filter((o) => o.paidAt && ["accepted", "revision_requested", "in_review", "feedback_completed"].includes(o.status)) };
+  }, () => "");
+  if (!data) return;
+  const { all, running } = data;
+  const live = all.filter((x) => x.status !== "cancelled");
+  // 지급 카드: 아직 안 보낸 확정분을 지급일별로 묶어 가장 가까운 두 번
+  const due = [...live.filter((x) => [...OK, "processing"].includes(x.status) && x.payableAt).reduce((m, x) => m.set(kymd(x.payableAt), [...(m.get(kymd(x.payableAt)) ?? []), x]), new Map())].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const card = (lab, g) => html`<span>${lab}${g ? ` · ${md(g[1][0].payableAt)}` : ""}</span><b>${won(g ? sumOf(g[1], "netKrw") : 0)}</b><small>${g ? tr("st.due_sub", { n: g[1].length, gross: won(sumOf(g[1], "grossKrw")), fee: won(sumOf(g[1], "feeKrw")) }) : tr("st.due_none")}</small>`;
+  el.querySelector("#pnx").innerHTML = String(card(tr("st.next"), due[0]));
+  el.querySelector("#pn2").innerHTML = String(card(tr("st.after"), due[1]));
+
+  const today = kymd(new Date().toISOString());
+  const y = Number(today.slice(0, 4));
+  const mo = Number(today.slice(5, 7));
+  const ymOf = (back) => {
+    const d = new Date(Date.UTC(y, mo - 1 - back, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  };
+  const last = (m) => `${m}-${String(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`;
+  const PER = { m0: [tr("st.p_this"), `${ymOf(0)}-01`, last(ymOf(0))], m1: [tr("st.p_last"), `${ymOf(1)}-01`, last(ymOf(1))], q: [tr("st.p_3m"), `${ymOf(2)}-01`, last(ymOf(0))], y: [tr("st.p_year"), `${y}-01-01`, `${y}-12-31`] };
+  const f = { per: "m0", from: PER.m0[1], to: PER.m0[2], typ: "", st: "", g: "row", q: "", open: "" };
+  const rng = () => (f.per === "c" ? [f.from, f.to] : [PER[f.per][1], PER[f.per][2]]);
+  const stKey = (x) => (OK.includes(x.status) ? "ok" : x.status);
+  const shown = () => {
+    const r = rng();
+    const w = f.q.replace(/\s+/g, "").toLowerCase();
+    return live.filter((x) => kymd(x.confirmedAt) >= r[0] && kymd(x.confirmedAt) <= r[1] && (!f.typ || x.productType === f.typ) && (!f.st || stKey(x) === f.st) && (!w || (x.orderTitle ?? "").replace(/\s+/g, "").toLowerCase().includes(w)))
+      .sort((a, b) => (a.confirmedAt < b.confirmedAt ? 1 : -1));
+  };
+  const months = [5, 4, 3, 2, 1, 0].map(ymOf);
+  const man = (v) => (v ? tr("st.man", { n: (v / 10000).toFixed(v % 10000 ? 1 : 0) }) : "0");
+  const chart = () => {
+    const V = months.map((m) => sumOf(live.filter((x) => kym(x.confirmedAt) === m), "netKrw"));
+    const mx = Math.max(1, ...V);
+    const r = rng();
+    return html`<div class="pn opch2"><div class="phd"><h3>${tr("st.monthly_amt")} <small>${tr("st.bar_hint")}</small></h3></div><div class="opbars">${months.map((m, i) => html`<button type="button" class="${r[0] === `${m}-01` && r[1] === last(m) ? "on" : ""}" data-os-m="${m}"><em>${man(V[i])}</em><i style="height:${Math.max(4, Math.round((V[i] / mx) * 120))}px"></i><span>${Number(m.slice(5))}${tr("st.month_suffix")}</span></button>`)}</div></div>`;
+  };
+  const sums = () => {
+    const L = shown();
+    const r = rng();
+    return html`<div class="opsum"><div><span>${tr("st.sum_net", { from: md(`${r[0]}T03:00:00Z`), to: md(`${r[1]}T03:00:00Z`) })}</span><b>${won(sumOf(L, "netKrw"))}</b><small>${tr("st.sum_net_sub")}</small></div>
+      <div><span>${tr("st.sum_wait")}</span><b>${won(sumOf(running, "amountKrw"))}</b><small>${tr("st.sum_wait_sub", { n: running.length })}</small></div>
+      <div><span>${tr("po.acc_paid")}</span><b>${won(sumOf(L, "grossKrw"))}</b><small>${tr("st.n_items", { n: L.length })}</small></div>
+      <div><span>${tr("pro.100")}</span><b>${won(sumOf(L, "feeKrw"))}</b><small>${tr("st.sum_fee_sub")}</small></div></div>`;
+  };
+  const payDay = (s) => (s.paidAt ? md(s.paidAt) : s.payableAt ? md(s.payableAt) : "—");
+  const det = (s) => {
+    const st = stOf(s);
+    const acc = acct ? ` · ${BANK_NAME[acct.bankCode] ?? acct.bankCode} ${acct.accountMasked}` : "";
+    const L = [[tr("po.acc_paid"), won(s.grossKrw)], [tr("pro.100"), `−${won(s.feeKrw)}`], [tr("st.net"), html`<b>${won(s.netKrw)}</b>`], [tr("st.confirmed"), `${md(s.confirmedAt)} · ${tr(s.productType === "note" ? "st.conf_note" : "st.conf_crit")}`]];
+    if (s.status === "paid") L.push([tr("pro.025"), `${md(s.paidAt)}${acc}`]);
+    else if ([...OK, "processing"].includes(s.status)) L.push([tr("pro.023"), `${payDay(s)}${acc}`]);
+    else L.push([tr("pro.043"), `${st[0]}${s.failureReason ? ` · ${s.failureReason}` : ""}`]);
+    return html`<tr class="opdet"><td colspan="8"><dl>${L.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl><a class="b sm" href="/orders/${s.orderId}">${tr("st.go_order")}</a></td></tr>`;
+  };
+  const table = () => {
+    const L = shown();
+    if (!L.length) return html`<div class="w15em"><b>${live.length ? tr("st.empty") : tr("pro.103")}</b><span>${live.length ? tr("st.empty_sub") : tr("pro.104")}</span></div>`;
+    let head;
+    let body;
+    if (f.g === "row") {
+      head = html`<tr><th>${tr("st.date")}</th><th>${tr("po.note_title")}</th><th>${tr("pro.095")}</th><th class="r">${tr("po.acc_paid")}</th><th class="r">${tr("pro.100")}</th><th class="r">${tr("st.net")}</th><th>${tr("pro.043")}</th><th>${tr("pro.102")}</th></tr>`;
+      body = L.map((s) => html`<tr class="opr${f.open === s.id ? " on" : ""}" data-os-r="${s.id}"><td>${md(s.confirmedAt)}</td><td><span class="st ${s.productType === "note" ? "g" : "y"}">${s.productType === "note" ? tr("nav.market") : (s.productType === "crit" ? tr("po.crit") : (PRODUCT[s.productType] ?? s.productType))}</span></td><td><b>${s.orderTitle ?? tr("pro.095")}</b>${s.isTest ? html`<small>${tr("pro.096")}</small>` : ""}</td><td class="r">${won(s.grossKrw)}</td><td class="r">−${won(s.feeKrw)}</td><td class="r"><b>${won(s.netKrw)}</b></td><td><span class="st ${stOf(s)[1]}">${stOf(s)[0]}</span></td><td>${payDay(s)}<span class="opcv"></span></td></tr>${f.open === s.id ? det(s) : ""}`);
+    } else {
+      const G = new Map();
+      for (const x of L) {
+        const k = f.g === "day" ? kymd(x.confirmedAt) : kym(x.confirmedAt);
+        G.set(k, [...(G.get(k) ?? []), x]);
+      }
+      head = html`<tr><th>${f.g === "day" ? tr("st.date") : tr("st.month")}</th><th class="r">${tr("st.count")}</th><th class="r">${tr("po.acc_paid")}</th><th class="r">${tr("pro.100")}</th><th class="r">${tr("st.net")}</th><th class="r">${tr("st.paid_of")}</th></tr>`;
+      body = [...G].map(([k, A]) => html`<tr><td><b>${f.g === "day" ? md(`${k}T03:00:00Z`) : `${Number(k.slice(5))}${tr("st.month_suffix")}`}</b></td><td class="r">${tr("st.n_items", { n: A.length })}</td><td class="r">${won(sumOf(A, "grossKrw"))}</td><td class="r">−${won(sumOf(A, "feeKrw"))}</td><td class="r"><b>${won(sumOf(A, "netKrw"))}</b></td><td class="r">${won(sumOf(A.filter((x) => x.status === "paid"), "netKrw"))}</td></tr>`);
+    }
+    const row = f.g === "row";
+    return html`<div class="tblw"><table class="tbl opst"><thead>${head}</thead><tbody>${body}</tbody><tfoot><tr><td>${tr("st.total")}</td><td${row ? raw(' colspan="2"') : raw(' class="r"')}>${tr("st.n_items", { n: L.length })}</td><td class="r">${won(sumOf(L, "grossKrw"))}</td><td class="r">−${won(sumOf(L, "feeKrw"))}</td><td class="r"><b>${won(sumOf(L, "netKrw"))}</b></td><td colspan="${row ? 2 : 1}"></td></tr></tfoot></table></div>`;
+  };
+  const sts = [["", tr("st.all_status2")], ["ok", tr("st.confirmed")], ["paid", tr("pro.025")], ...["processing", "held", "failed", "adjusted"].filter((k) => live.some((x) => x.status === k)).map((k) => [k, SETTLE[k][0]])];
   const draw = () => {
-    const xs = shown();
-    const byMonth = months.map((m) => [m, sum(all.filter((x) => x.status !== "cancelled" && ym(x.confirmedAt) === m))]);
-    const max = Math.max(1, ...byMonth.map(([, v]) => v));
-    const groups = f.mode === "item" ? null : [...xs.reduce((mp, x) => {
-      const k = f.mode === "day" ? ymd(x.confirmedAt) : ym(x.confirmedAt);
-      mp.set(k, [...(mp.get(k) ?? []), x]);
-      return mp;
-    }, new Map())];
-    const row = (s) => html`<tr><td data-l="${tr("pro.098")}">${dateText(s.confirmedAt)}</td><td class="ttl"><a href="/orders/${s.orderId}">${s.orderTitle ?? tr("pro.095")}</a>${s.isTest ? html` <span class="pill">${tr("pro.096")}</span>` : ""}</td><td data-l="${tr("pro.042")}">${PRODUCT[s.productType] ?? s.productType}</td><td class="r" data-l="${tr("pro.099")}">${won(s.grossKrw)}</td><td class="r" data-l="${tr("pro.100")}">${won(s.feeKrw)}</td><td class="r" data-l="${tr("pro.101")}"><b>${won(s.netKrw)}</b></td>
-      <td data-l="${tr("pro.043")}">${raw(`<span class="st ${SETTLE[s.status]?.[1] ?? "m"}">${SETTLE[s.status]?.[0] ?? s.status}</span>`)}</td><td data-l="${tr("pro.102")}">${s.paidAt ? dateText(s.paidAt) : s.payableAt ? tr("pro.097", { payable: dateText(s.payableAt) }) : ""}</td></tr>`;
-    const head = html`<thead><tr><th>${tr("pro.098")}</th><th>${tr("pro.095")}</th><th>${tr("pro.042")}</th><th class="r">${tr("pro.099")}</th><th class="r">${tr("pro.100")}</th><th class="r">${tr("pro.101")}</th><th>${tr("pro.043")}</th><th>${tr("pro.102")}</th></tr></thead>`;
-    const sel = (k, opts) => html`<select class="inp" data-f="${k}">${opts.map(([v, n]) => html`<option value="${v}"${f[k] === v ? raw(" selected") : ""}>${n}</option>`)}</select>`;
-    box.innerHTML = String(html`<div class="pn"><h3>${tr("st.monthly")}</h3><div class="stbars">${byMonth.map(([m, v]) => html`<div><i style="height:${Math.round((v / max) * 100)}%"></i><b>${v ? won(v) : ""}</b><small>${Number(m.slice(5))}${tr("st.month_suffix")}</small></div>`)}</div></div>
-      <div class="stfl">${sel("period", [["all", tr("st.p_all")], ["this", tr("st.p_this")], ["last", tr("st.p_last")], ["3m", tr("st.p_3m")]])}${sel("product", [["", tr("po.all_products")], ["crit", PRODUCT.crit], ["note", PRODUCT.note]])}${sel("status", [["", tr("st.all_status")], ...["pending", "payable", "processing", "paid", "held", "failed"].map((k) => [k, SETTLE[k][0]])])}
-        <input class="inp" data-q placeholder="${tr("po.search")}" value="${f.q}"></div>
-      <div class="sums">${[[tr("pro.099"), xs.reduce((a, x) => a + x.grossKrw, 0)], [tr("pro.100"), xs.reduce((a, x) => a + x.feeKrw, 0)], [tr("pro.101"), sum(xs)], [tr("pro.025"), sum(xs.filter((x) => x.status === "paid"))]].map(([k, v]) => html`<div class="pn sum"><small class="note">${k}</small><b>${won(v)}</b></div>`)}</div>
-      <div class="row" style="justify-content:space-between;margin:6px 0 10px;flex-wrap:wrap;gap:8px"><div class="gtabs" style="margin:0">${[["item", tr("st.m_item")], ["day", tr("st.m_day")], ["month", tr("st.m_month")]].map(([k, n]) => html`<button type="button" data-mode="${k}" class="${f.mode === k ? "on" : ""}">${n}</button>`)}</div>
-        <span class="row" style="gap:8px"><button type="button" class="b sm" data-csv>${tr("po.excel")}</button><button type="button" class="b sm" data-stmt>${tr("st.statement")}</button></span></div>
-      ${!xs.length ? state.empty(tr("pro.103"), tr("pro.104")) : groups
-        ? html`${groups.map(([k, g]) => html`<details class="pn stg"><summary><b>${k}</b><span>${tr("st.n_items", { n: g.length })}</span><b>${won(sum(g))}</b></summary><div class="tblw"><table class="tbl stk">${head}<tbody>${g.map(row)}</tbody></table></div></details>`)}`
-        : html`<div class="tblw"><table class="tbl stk">${head}<tbody>${xs.map(row)}</tbody></table></div>`}`);
+    box.innerHTML = String(html`${chart()}<div class="pn opfl"><div class="opper">${Object.entries(PER).map(([k, v]) => html`<button type="button" class="${f.per === k ? "on" : ""}" data-os-per="${k}">${v[0]}</button>`)}<button type="button" class="${f.per === "c" ? "on" : ""}" data-os-per="c">${tr("st.p_custom")}</button>${f.per === "c" ? html`<span class="opdt"><input type="date" id="osf" value="${f.from}" max="${today}"> ~ <input type="date" id="ost" value="${f.to}"></span>` : ""}</div>
+      <div class="opsel"><select id="ostyp" aria-label="${tr("po.note_title")}">${[["", tr("po.all_products")], ["crit", tr("po.crit")], ["note", tr("nav.market")]].map(([v, n]) => html`<option value="${v}"${f.typ === v ? raw(" selected") : ""}>${n}</option>`)}</select><select id="osst" aria-label="${tr("pro.043")}">${sts.map(([v, n]) => html`<option value="${v}"${f.st === v ? raw(" selected") : ""}>${n}</option>`)}</select><label class="opq"><span>⌕</span><input id="osq" value="${f.q}" placeholder="${tr("st.q_ph")}"></label></div></div>
+      <div id="ossum">${sums()}</div>
+      <div class="ophd"><div class="opg">${[["row", tr("st.m_item")], ["day", tr("st.g_day")], ["mon", tr("st.g_month")]].map(([k, n]) => html`<button type="button" class="${f.g === k ? "on" : ""}" data-os-g="${k}">${n}</button>`)}</div><div class="optools"><button type="button" class="b sm" data-csv>${tr("po.excel_dl")}</button><button type="button" class="b sm" data-stmt>${tr("st.statement")}</button></div></div>
+      <div id="ostbl">${table()}</div>`);
+  };
+  const part = () => {
+    box.querySelector("#ossum").innerHTML = String(sums());
+    box.querySelector("#ostbl").innerHTML = String(table());
   };
   draw();
   box.addEventListener("change", (e) => {
-    const k = e.target.dataset.f;
-    if (k) ((f[k] = e.target.value), draw());
+    const id = e.target.id;
+    if (id === "ostyp") ((f.typ = e.target.value), part());
+    if (id === "osst") ((f.st = e.target.value), part());
+    if ((id === "osf" || id === "ost") && e.target.value) {
+      f[id === "osf" ? "from" : "to"] = e.target.value;
+      if (f.from > f.to) [f.from, f.to] = [f.to, f.from];
+      draw();
+    }
   });
   box.addEventListener("input", (e) => {
-    if (!e.target.matches("[data-q]")) return;
-    clearTimeout(box._t);
-    box._t = setTimeout(() => {
-      f.q = e.target.value;
-      draw();
-      const i = box.querySelector("[data-q]");
-      i.focus();
-      i.setSelectionRange(i.value.length, i.value.length);
-    }, 300);
+    if (e.target.id !== "osq") return;
+    f.q = e.target.value;
+    part();
   });
   box.addEventListener("click", (e) => {
-    const m = e.target.closest("[data-mode]");
-    if (m) return ((f.mode = m.dataset.mode), draw());
-    const rows = () => [[tr("pro.098"), tr("pro.095"), tr("pro.042"), tr("pro.099"), tr("pro.100"), tr("pro.101"), tr("pro.043"), tr("pro.102")], ...shown().map((s) => [ymd(s.confirmedAt), s.orderTitle ?? "", PRODUCT[s.productType] ?? s.productType, s.grossKrw, s.feeKrw, s.netKrw, SETTLE[s.status]?.[0] ?? s.status, s.paidAt ? ymd(s.paidAt) : s.payableAt ? ymd(s.payableAt) : ""])];
+    const per = e.target.closest("[data-os-per]");
+    if (per) {
+      if (per.dataset.osPer === "c") [f.from, f.to] = rng();
+      f.per = per.dataset.osPer;
+      return draw();
+    }
+    const bm = e.target.closest("[data-os-m]");
+    if (bm) {
+      const m = bm.dataset.osM;
+      const k = Object.keys(PER).find((p) => PER[p][1] === `${m}-01` && PER[p][2] === last(m));
+      f.per = k ?? "c";
+      f.from = `${m}-01`;
+      f.to = last(m);
+      return draw();
+    }
+    const g = e.target.closest("[data-os-g]");
+    if (g) return ((f.g = g.dataset.osG), draw());
+    const r = e.target.closest("[data-os-r]");
+    if (r && !e.target.closest("a")) {
+      f.open = f.open === r.dataset.osR ? "" : r.dataset.osR;
+      return part();
+    }
+    const rows = () => [[tr("st.date"), tr("po.note_title"), tr("pro.095"), tr("po.acc_paid"), tr("pro.100"), tr("st.net"), tr("pro.043"), tr("pro.102")], ...shown().map((s) => [kymd(s.confirmedAt), s.productType === "note" ? tr("nav.market") : (s.productType === "crit" ? tr("po.crit") : (PRODUCT[s.productType] ?? s.productType)), s.orderTitle ?? "", s.grossKrw, s.feeKrw, s.netKrw, stOf(s)[0], s.paidAt ? kymd(s.paidAt) : s.payableAt ? kymd(s.payableAt) : ""])];
     if (e.target.closest("[data-csv]")) {
-      const csv = rows().map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const csv = rows().map((r2) => r2.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\r\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
-      a.download = `lessonlink-settlements-${ymd(now)}.csv`;
+      a.download = `lessonlink-settlements-${rng().join("_")}.csv`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast(tr("st.csv_done", { n: shown().length }));
     }
     // 지급명세서: 고른 조건의 정산 내역을 인쇄용 창으로(PDF로 저장 가능)
     if (e.target.closest("[data-stmt]")) {
       const w = window.open("", "_blank");
       if (!w) return toast(tr("st.popup_blocked"));
-      const r = rows();
+      const r2 = rows();
       w.document.write(String(html`<!doctype html><meta charset="utf-8"><title>${tr("st.statement")}</title><style>body{font:13px sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;text-align:left}</style>
-        <h2>${tr("st.statement")}</h2><p>${session.expert?.displayName ?? ""} · ${ymd(now)}</p><p>${tr("st.tax_note")}</p><table><tr>${r[0].map((x) => html`<th>${x}</th>`)}</tr>${r.slice(1).map((x) => html`<tr>${x.map((y) => html`<td>${typeof y === "number" ? won(y) : y}</td>`)}</tr>`)}</table>`));
+        <h2>${tr("st.statement")}</h2><p>${session.expert?.displayName ?? ""} · ${rng().join(" ~ ")}</p><p>${tr("st.tax_note")}</p><table><tr>${r2[0].map((x) => html`<th>${x}</th>`)}</tr>${r2.slice(1).map((x) => html`<tr>${x.map((v) => html`<td>${typeof v === "number" ? won(v) : v}</td>`)}</tr>`)}</table>`));
       w.document.close();
       w.print();
     }
@@ -142,12 +204,18 @@ const SELLER = {
 };
 
 /** 정산 계좌 — 페이플(실명조회) 또는 토스 셀러로 등록. 계좌번호는 지급대행 회사에만 보내고 화면에는 끝 4자리만 */
-export function renderPayoutAccount(box) {
+export function renderPayoutAccount(box, { card = false, onData } = {}) {
   let provider = "toss";
   const draw = () =>
     view(box, () => api.payoutAccount(), ({ account: a, available, provider: pv }) => {
       provider = pv ?? "toss";
       const st = a?.status ? SELLER[a.status] : null;
+      onData?.(a ?? null);
+      // 정산 화면(시안 v16): 「받는 계좌」 카드 — 은행 · 가린 계좌번호 · 예금주 · 변경
+      if (card)
+        return html`<span>${tr("st.account")}</span>${a
+          ? html`<b class="sm">${BANK_NAME[a.bankCode] ?? a.bankCode} ${a.accountMasked}</b><small>${tr("st.holder", { name: a.holderName })} · ${tr(a.businessType === "INDIVIDUAL" || !a.businessType ? "st.biz_ind" : "st.biz_biz")}${st && st[1] !== "g" ? ` · ${st[0]}` : ""}</small>${st?.[2] ? html`<small>${st[2]}</small>` : ""}`
+          : html`<b class="sm">${tr("st.no_account")}</b><small>${available ? tr("pro.141") : tr("pro.142")}</small>`}${available ? html`<button type="button" class="b sm" data-acct>${a ? tr("st.change") : tr("pro.144")}</button>` : ""}`;
       return html`<h3>${tr("pro.145")}</h3>
         ${a
           ? html`<dl class="kv"><dt>${tr("pro.140")}</dt><dd>${BANK_NAME[a.bankCode] ?? a.bankCode} ${a.accountMasked} · ${a.holderName}</dd>
@@ -234,25 +302,27 @@ async function savePayple(b, draw) {
   });
 }
 
-/** 자체 정산: 은행 · 계좌번호 · 예금주만(관리자가 지급 승인 때 세무 정보의 실명과 함께 확인) */
+/** 자체 정산: 은행 · 계좌번호 · 예금주 + 수집 안내 동의. 창 안에서 저장해서 예금주가 달라도 적은 값이 남는다 */
 async function saveBank(b, draw) {
   const v = await confirmDialog({
     title: tr("pro.145"),
-    body: tr("pro.self_bank_body"),
+    body: `${tr("pro.self_bank_body")}<br><br>${tr("pro.self_bank_notice")}`,
     fields: [
       { key: "bankCode", label: tr("pro.148"), type: "select", options: BANKS, value: "004" },
       { key: "accountNumber", label: tr("pro.149"), required: true },
       { key: "holderName", label: tr("pro.150"), required: true },
+      { key: "consent", type: "checkbox", text: tr("pro.self_bank_consent") },
     ],
     ok: tr("pro.156"),
+    validate: async (x) => {
+      if (!x.consent) return tr("pro.self_consent_required");
+      await api.savePayoutAccount({ bankCode: x.bankCode, accountNumber: String(x.accountNumber ?? "").replace(/\D/g, ""), holderName: x.holderName.trim(), consent: true });
+      return null;
+    },
   });
   if (!v) return;
-  const body = { bankCode: v.bankCode, accountNumber: String(v.accountNumber ?? "").replace(/\D/g, ""), holderName: v.holderName.trim() };
-  await busy(b, async () => {
-    await api.savePayoutAccount(body);
-    toast(tr("pro.158"));
-    draw();
-  });
+  toast(tr("pro.158"));
+  draw();
 }
 
 const PAYOUT_ST = {
@@ -266,18 +336,25 @@ const PAYOUT_ST = {
   canceled: [tr("pro.091"), "m"],
 };
 
-/** 자체 정산(정책이 켜져 있을 때만): 세무 정보(소득 구분 · 실명 · 원천징수 동의)와 지급 내역(원천세 · 차감 포함) */
+/** 자체 정산(정책이 켜져 있을 때만): 세무 정보(소득 구분 · 실명 · 주민 또는 사업자등록번호 · 원천징수 동의)와 지급 내역(원천세 · 차감 포함) */
 function renderSelfSettlement(box) {
   let profile = null;
+  let rrnOpen = false;
   const draw = () =>
-    view(box, () => api.selfSettlement(), ({ enabled, registrationOpen, taxProfile, payouts, adjustments }) => {
+    view(box, () => api.selfSettlement(), ({ enabled, registrationOpen, rrnOpen: ro, taxProfile, payouts, adjustments }) => {
       profile = taxProfile;
+      rrnOpen = ro === true;
       if (!enabled) return raw("");
       const open = adjustments.filter((a) => a.status === "open").reduce((s, a) => s + a.amountKrw, 0);
       return html`<div class="pn" style="margin-bottom:16px"><h3>${tr("pro.self_tax_title")}</h3>
           ${taxProfile
             ? html`<dl class="kv"><dt>${tr("pro.self_income_type")}</dt><dd>${tr(taxProfile.incomeType === "business" ? "pro.self_income_business" : "pro.self_income_other")}</dd>
-                <dt>${tr("pro.self_legal_name")}</dt><dd>${taxProfile.legalName}</dd></dl>`
+                <dt>${tr("pro.self_legal_name")}</dt><dd>${taxProfile.legalName}</dd>
+                ${taxProfile.taxpayerKind === "business"
+                  ? html`<dt>${tr("pro.155")}</dt><dd>${taxProfile.bizNumber} · ${taxProfile.bizName}</dd>`
+                  : rrnOpen || taxProfile.rrnMasked
+                    ? html`<dt>${tr("pro.tax_rrn")}</dt><dd>${taxProfile.rrnMasked ?? tr("pro.tax_rrn_need")}</dd>`
+                    : ""}</dl>`
             : html`<p class="note">${registrationOpen === false ? tr("pro.self_tax_closed") : tr("pro.self_tax_none")}</p>`}
           ${registrationOpen === false ? "" : html`<p style="margin-top:12px"><button type="button" class="b dk" data-tax>${taxProfile ? tr("pro.self_tax_edit") : tr("pro.self_tax_register")}</button></p>`}</div>
         <div class="pn" style="margin-bottom:16px"><h3>${tr("pro.self_payouts")}</h3>
@@ -294,22 +371,43 @@ function renderSelfSettlement(box) {
   box.onclick = async (e) => {
     const b = e.target.closest("[data-tax]");
     if (!b) return;
-    const v = await confirmDialog({
+    // 먼저 사업자 여부를 고르고, 그에 맞는 칸만 보여 준다
+    const k = await confirmDialog({
       title: tr("pro.self_tax_title"),
       body: tr("pro.self_tax_body"),
+      fields: [{ key: "kind", label: tr("pro.tax_kind"), type: "select", options: [["individual", tr("pro.tax_kind_ind")], ["business", tr("pro.tax_kind_biz")]], value: profile?.taxpayerKind ?? "individual" }],
+      ok: tr("pro.tax_next"),
+    });
+    if (!k) return;
+    const biz = k.kind === "business";
+    const v = await confirmDialog({
+      title: tr("pro.self_tax_title"),
+      body: !biz && rrnOpen ? tr("pro.tax_rrn_notice") : "",
       fields: [
         { key: "incomeType", label: tr("pro.self_income_type"), type: "select", options: [["business", tr("pro.self_income_business")], ["other", tr("pro.self_income_other")]], value: profile?.incomeType ?? "business" },
-        { key: "legalName", label: tr("pro.self_legal_name"), required: true, value: profile?.legalName ?? "" },
+        { key: "legalName", label: tr(biz ? "pro.154" : "pro.self_legal_name"), required: true, value: profile?.legalName ?? "" },
+        ...(biz
+          ? [{ key: "bizNumber", label: tr("pro.155"), required: true, value: profile?.bizNumber ?? "" }, { key: "bizName", label: tr("pro.tax_biz_name"), required: true, value: profile?.bizName ?? "" }]
+          : rrnOpen
+            ? [{ key: "rrn", label: tr("pro.tax_rrn"), type: "password", required: !profile?.rrnMasked, placeholder: profile?.rrnMasked ? tr("pro.tax_rrn_keep", { no: profile.rrnMasked }) : "" }]
+            : []),
         { key: "consent", type: "checkbox", text: tr("pro.self_consent") },
       ],
       ok: tr("pro.156"),
+      validate: async (x) => {
+        if (!x.consent) return tr("pro.self_consent_required");
+        await api.saveTaxProfile({
+          incomeType: x.incomeType,
+          legalName: x.legalName.trim(),
+          consent: true,
+          taxpayerKind: k.kind,
+          ...(biz ? { bizNumber: x.bizNumber, bizName: x.bizName.trim() } : x.rrn ? { rrn: x.rrn } : {}),
+        });
+        return null;
+      },
     });
     if (!v) return;
-    if (!v.consent) return toast(tr("pro.self_consent_required"));
-    await busy(b, async () => {
-      await api.saveTaxProfile({ incomeType: v.incomeType, legalName: v.legalName.trim(), consent: true });
-      toast(tr("pro.158"));
-      draw();
-    });
+    toast(tr("pro.158"));
+    draw();
   };
 }

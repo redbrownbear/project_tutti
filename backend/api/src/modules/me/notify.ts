@@ -10,7 +10,13 @@ function messagesFor(from: OrderStatus, to: OrderStatus, kind: string, pendingAc
   const lesson = kind === 'lesson';
   switch (to) {
     case 'paid':
-      return [{ to: 'buyer', title: '결제가 완료됐어요' }];
+      // 악보마켓: 결제되면 바로 판매가 끝나므로 올린 선생님에게도 알린다
+      return kind === 'note'
+        ? [
+            { to: 'buyer', title: '결제가 완료됐어요' },
+            { to: 'expert', title: '악보가 판매됐어요' },
+          ]
+        : [{ to: 'buyer', title: '결제가 완료됐어요' }];
     case 'pending_payment':
       return from === 'awaiting_confirmation' ? [{ to: 'buyer', title: '선생님이 레슨 예약을 수락했어요. 결제해 주세요' }] : [];
     case 'scheduled':

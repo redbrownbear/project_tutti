@@ -7,6 +7,9 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import { validBusinessNumber } from '../experts/business.js';
+import { encryptAccount } from '../payouts/crypto.js';
+import { parseRrn, rrnOpen } from './rrn.js';
 
 export type IncomeType = 'business' | 'other';
 
@@ -162,31 +165,104 @@ export function computeWithholding(taxableKrw: number, rule: { incomeRateBp: num
 
 // --- 선생님 세무 정보 -----------------------------------------------------------------------------
 
-export type TaxProfile = { incomeType: IncomeType; legalName: string; consentAt: string; updatedAt: string };
+export type TaxpayerKind = 'individual' | 'business';
+export type TaxProfile = {
+  incomeType: IncomeType;
+  legalName: string;
+  /** 사업자등록이 없는 개인 · 사업자 */
+  taxpayerKind: TaxpayerKind;
+  /** 900101-*******. 등록하지 않았으면 null */
+  rrnMasked: string | null;
+  bizNumber: string | null;
+  bizName: string | null;
+  consentAt: string;
+  updatedAt: string;
+};
+type TaxProfileRow = {
+  income_type: IncomeType;
+  legal_name: string;
+  taxpayer_kind: TaxpayerKind;
+  rrn_masked: string | null;
+  biz_number: string | null;
+  biz_name: string | null;
+  consent_at: string;
+  updated_at: string;
+};
 
 export async function getTaxProfile(db: SqlExecutor, userId: string): Promise<TaxProfile | null> {
   const row = (
-    await db.query<{ income_type: IncomeType; legal_name: string; consent_at: string; updated_at: string }>(
-      `select income_type, legal_name, consent_at::text, updated_at::text from expert_tax_profiles where user_id = $1`,
+    await db.query<TaxProfileRow>(
+      `select income_type, legal_name, taxpayer_kind, rrn_masked, biz_number, biz_name, consent_at::text, updated_at::text from expert_tax_profiles where user_id = $1`,
       [userId],
     )
   ).rows[0];
-  return row ? { incomeType: row.income_type, legalName: row.legal_name, consentAt: row.consent_at, updatedAt: row.updated_at } : null;
+  if (!row) return null;
+  return {
+    incomeType: row.income_type,
+    legalName: row.legal_name,
+    taxpayerKind: row.taxpayer_kind,
+    rrnMasked: row.rrn_masked,
+    bizNumber: row.biz_number,
+    bizName: row.biz_name,
+    consentAt: row.consent_at,
+    updatedAt: row.updated_at,
+  };
 }
 
-/** 소득 구분 · 실명 · 원천징수 동의를 저장한다. 승인된 선생님만 */
-export async function saveTaxProfile(
-  db: Db,
-  userId: string,
-  input: { incomeType: IncomeType; legalName: string; consent: true },
-): Promise<TaxProfile> {
+export type TaxProfileInput = {
+  incomeType: IncomeType;
+  legalName: string;
+  consent: true;
+  taxpayerKind?: TaxpayerKind | undefined;
+  /** 개인만. 비우면 이미 등록한 번호를 그대로 둔다 */
+  rrn?: string | undefined;
+  bizNumber?: string | undefined;
+  bizName?: string | undefined;
+};
+
+/**
+ * 소득 구분 · 실명 · 원천징수 동의와 신고에 쓸 번호를 저장한다. 승인된 선생님만.
+ * 개인은 주민등록번호(정책 tax_rrn_open이 켜져 있을 때만), 사업자는 사업자등록번호 · 상호. 사업자로 바꾸면 주민등록번호는 지운다.
+ */
+export async function saveTaxProfile(db: Db, accountKey: Buffer | undefined, userId: string, input: TaxProfileInput): Promise<TaxProfile> {
   const st = (await db.query<{ status: string }>('select status from expert_profiles where user_id = $1', [userId])).rows[0];
   if (st?.status !== 'approved') throw new ApiError(403, 'expert.not_approved', '승인된 선생님만 세무 정보를 등록할 수 있어요.');
-  await db.query(
-    `insert into expert_tax_profiles (user_id, income_type, legal_name, consent_at) values ($1, $2, $3, now())
-     on conflict (user_id) do update set income_type = excluded.income_type, legal_name = excluded.legal_name, consent_at = now()`,
-    [userId, input.incomeType, input.legalName],
-  );
+  // 예전 앱은 구분을 보내지 않는다 → 이미 등록한 구분 · 사업자 정보를 그대로 둔다
+  const before = input.taxpayerKind ? null : await getTaxProfile(db, userId);
+  const kind = input.taxpayerKind ?? before?.taxpayerKind ?? 'individual';
+  let biz: { number: string; name: string } | null = null;
+  let rrn: ReturnType<typeof parseRrn> = null;
+  if (kind === 'business') {
+    const number = (input.bizNumber ?? before?.bizNumber ?? '').replace(/-/g, '');
+    if (!validBusinessNumber(number)) throw new ApiError(400, 'business.invalid_number', '사업자등록번호를 다시 확인해 주세요.');
+    const name = input.bizName ?? before?.bizName;
+    if (!name) throw new ApiError(400, 'validation', '상호를 넣어 주세요.');
+    biz = { number, name };
+  } else if (input.rrn) {
+    if (!(await rrnOpen(db))) throw new ApiError(503, 'tax.rrn_closed', '주민등록번호는 아직 받지 않아요. 열리면 정산 화면에서 등록할 수 있어요.');
+    if (!accountKey) throw new ApiError(503, 'payout.unavailable', '세무 정보 등록은 준비 중이에요.');
+    rrn = parseRrn(input.rrn);
+    if (!rrn) throw new ApiError(400, 'tax.invalid_rrn', '주민등록번호를 다시 확인해 주세요.');
+  }
+  const enc = rrn && accountKey ? encryptAccount(accountKey, rrn.digits) : null;
+  await db.transaction(async (tx) => {
+    await tx.query(
+      `insert into expert_tax_profiles (user_id, income_type, legal_name, consent_at, taxpayer_kind, biz_number, biz_name, rrn_enc, rrn_masked, is_foreigner, rrn_collected_at)
+       values ($1, $2, $3, now(), $4, $5, $6, $7, $8, $9, case when $7::text is null then null else now() end)
+       on conflict (user_id) do update set income_type = excluded.income_type, legal_name = excluded.legal_name, consent_at = now(),
+         taxpayer_kind = excluded.taxpayer_kind, biz_number = excluded.biz_number, biz_name = excluded.biz_name`,
+      [userId, input.incomeType, input.legalName, kind, biz?.number ?? null, biz?.name ?? null, enc, rrn?.masked ?? null, rrn?.foreigner ?? null],
+    );
+    if (kind === 'business')
+      await tx.query(`update expert_tax_profiles set rrn_enc = null, rrn_masked = null, is_foreigner = null, rrn_collected_at = null where user_id = $1`, [userId]);
+    else if (rrn)
+      await tx.query(`update expert_tax_profiles set rrn_enc = $2, rrn_masked = $3, is_foreigner = $4, rrn_collected_at = now() where user_id = $1`, [
+        userId,
+        enc,
+        rrn.masked,
+        rrn.foreigner,
+      ]);
+  });
   return (await getTaxProfile(db, userId))!;
 }
 

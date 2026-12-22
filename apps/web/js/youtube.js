@@ -78,3 +78,44 @@ export async function mountYoutube(box, id) {
 export function youtubeEmbed(id, title = t("youtube.video")) {
   return `<div style="position:relative;aspect-ratio:16/9;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${title.replace(/"/g, "&quot;")}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>`;
 }
+
+/**
+ * 유튜브 영상 길이(초)를 재생기로 잰다(시안 v16 — 링크를 넣으면 길이를 재서 금액을 계산).
+ * 화면 밖에 재생기를 잠깐 만들고 지운다. 못 재면(차단 · 비공개 · 시간 초과) null.
+ */
+export async function youtubeDuration(id) {
+  const holder = document.createElement("div");
+  holder.style.cssText = "position:absolute;left:-9999px;top:0;width:200px;height:120px;overflow:hidden";
+  holder.innerHTML = "<div></div>";
+  document.body.append(holder);
+  let player = null;
+  try {
+    const YT = await loadApi();
+    const ok = await new Promise((resolve) => {
+      player = new YT.Player(holder.firstElementChild, {
+        host: "https://www.youtube-nocookie.com",
+        videoId: id,
+        width: "200",
+        height: "120",
+        events: { onReady: () => resolve(true), onError: () => resolve(false) },
+      });
+      setTimeout(() => resolve(false), 8000);
+    });
+    if (!ok) return null;
+    for (let i = 0; i < 20; i++) {
+      const sec = Math.round(player.getDuration?.() ?? 0);
+      if (sec > 0) return sec;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    try {
+      player?.destroy?.();
+    } catch {
+      /* 이미 지워졌으면 그대로 둔다 */
+    }
+    holder.remove();
+  }
+}

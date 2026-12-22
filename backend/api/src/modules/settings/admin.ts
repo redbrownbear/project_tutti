@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, readBody } from '../../lib/http.js';
+import { tradeForcedOpen } from '../../lib/trade.js';
 
 /**
  * 관리자 정책값(app_settings). 고칠 수 있는 값만 여기 적는다 — 미정 정책은 코드에 두지 않고 여기서 넣고 뺀다.
@@ -9,6 +10,7 @@ import { BadRequest, fail, readBody } from '../../lib/http.js';
 const pos = z.number().positive().max(100000);
 const posInt = z.number().int().positive().max(100000);
 const isoTime = z.iso.datetime({ offset: true });
+const ratio = z.number().min(0.05).max(0.9);
 export const POLICY_KEYS = {
   order_accept_hours: { label: '코멘트 수락 기한(시간, 접수부터 · 지나면 자동 취소 · 환불)', schema: pos },
   crit_included_minutes: { label: '코멘트 기본가에 포함된 영상 길이(분, 넘으면 선생님이 정한 1분당 금액 추가)', schema: posInt },
@@ -62,6 +64,10 @@ export const POLICY_KEYS = {
       .strict()
       .refine((v) => v.min <= v.max),
   },
+  note_preview_clear_ratio: {
+    label: '악보 맛보기: 구절(4 · 6 · 8마디)별로 첫 쪽을 위에서 선명하게 두는 비율(0~1, 나머지는 모자이크)',
+    schema: z.object({ '4': ratio, '6': ratio, '8': ratio }).strict(),
+  },
   crit_price_unit_krw: { label: '코멘트 가격 단위(원, 기본가 · 1분당 금액)', schema: posInt },
   note_price_unit_krw: { label: '선생님 악보(노트 · 편곡 · 작곡) 가격 단위(원)', schema: posInt },
   settlement_payout_day: { label: '정산 지급일(다음 달 N일)', schema: z.number().int().min(1).max(28) },
@@ -77,9 +83,17 @@ export const POLICY_KEYS = {
   // 2026-12-22 사용자 결정: 처리방침 · 약관을 고치는 동안 닫음(0083). 새 처리방침 시행일 뒤에 켠다
   payout_account_open: { label: '정산 계좌 등록 받기(계좌 · 세무 정보 — 새 처리방침 시행 뒤 켜기)', schema: z.boolean() },
   self_settlement_enabled: { label: '자체 정산 사용(회사 계좌 직접 이체 · 원천징수)', schema: z.boolean() },
+  // 2026-12-22 사용자 요청: 승인하면 송금 업체 API로 바로 이체한다. 업체 연결 전에는 켜도 동작하지 않는다
+  bank_auto_transfer_enabled: { label: '자동 송금(지급 승인하면 회사 계좌에서 바로 이체 — 송금 업체 연결 뒤 켜기)', schema: z.boolean() },
+  // 주민등록번호는 동의만으로 받을 수 없고 법적 근거(원천징수 · 지급명세서)가 있어야 한다. 세무사 확인 · 처리방침 시행 뒤 켠다
+  tax_rrn_open: { label: '주민등록번호 받기(사업자 없는 선생님 — 켜면 등록해야 지급돼요. 세무사 확인 · 처리방침 시행 뒤 켜기)', schema: z.boolean() },
+  business_teacher_withholding: { label: '사업자 선생님도 원천징수(정하지 않으면 사업자 선생님 지급은 만들지 않아요 — 세무사 확인)', schema: z.boolean() },
+  tax_business_code: { label: '간이지급명세서 업종코드(6자리 숫자, 세무사 확인)', schema: z.number().int().min(100000).max(999999) },
+  rrn_retention_years: { label: '주민등록번호 보관(년, 그만둔 선생님의 마지막 지급분 신고 뒤부터)', schema: posInt },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   video_compress_max_short_px: { label: '올린 제출 영상 자동 압축(짧은 변 최대 화소, 720 = 720p · 비우면 압축 안 함)', schema: posInt },
-  face_blur_auto_enabled: { label: '올리기 화면 얼굴 모자이크 버튼(켬: 학생이 고르면 서버가 자동으로 가림 · 끔: 버튼을 눌러도 막고 편집 앱 안내)', schema: z.boolean() },
+  // 2026-12-22 사용자 결정(웹 v16): 끔 — 학생이 직접 가린 영상을 올린다(0088). 켜면 faceBlur를 함께 보낸 올리기 요청을 서버가 다시 받는다
+  face_blur_auto_enabled: { label: '얼굴 자동 모자이크(켬: 올릴 때 맡기면 서버가 자동으로 가림 · 끔: 자동 가리기 요청을 막음 — 학생이 직접 가린 영상을 올림)', schema: z.boolean() },
   media_download_limit: { label: '원본 영상 내려받기 횟수(파일 · 사람마다, 재생은 세지 않음)', schema: posInt },
   media_max_duration_sec: { label: '영상 · 녹음 최대 길이(초)', schema: posInt },
   voice_feedback_retention_days: { label: '음성 피드백 보관(일)', schema: posInt },
@@ -105,7 +119,9 @@ export function registerAdminSettingRoutes(app: App, deps: AppDeps) {
     return c.json({
       settings: Object.entries(POLICY_KEYS).map(([key, def]) => {
         const row = rows.find((r) => r.key === key);
-        return { key, label: def.label, value: row?.value ?? null, updatedAt: row?.updated_at ?? null };
+        // 이 환경이 거래를 늘 열어 두면(TRADE_OPEN=1, DEV) 정책값을 바꿔도 그대로라는 것을 이름 옆에 알린다
+        const label = key === 'trade_open' && tradeForcedOpen() ? `${def.label} · 이 환경은 늘 켜져 있어요(TRADE_OPEN=1)` : def.label;
+        return { key, label, value: row?.value ?? null, updatedAt: row?.updated_at ?? null };
       }),
     });
   });
