@@ -3084,6 +3084,258 @@ ov.review_confirm,리뷰 쓰고 확인하기,Write a review and confirm,レビ�
 ov.tab_done,확인 완료,Confirmed,確認完了,웹 v15 12-20
 ov.tab_fix,보완 요청,Revision,補足リクエスト,웹 v15 12-20
 ov.tab_wait,확인 기다림,Awaiting your check,確認待ち,웹 v15 12-20
+w16c.md,{m}월 {d}일,{m}/{d},{m}月{d}日,웹 v16 학생 내 코멘트
+w16c.kind,악보 코멘트,Score comment,楽譜コメント,웹 v16 학생 내 코멘트
+w16c.lb_teacher_fix,선생님이 보완 요청,Teacher asked for materials,先生から補足依頼,웹 v16 학생 내 코멘트
+w16c.lb_my_fix,내가 보완 요청,I asked for a revision,自分が補足依頼,웹 v16 학생 내 코멘트
+w16c.f_reup,다시 올리기,Re-upload,再アップロード,웹 v16 학생 내 코멘트
+w16c.f_myfix,내 보완 요청,My revision request,自分の補足依頼,웹 v16 학생 내 코멘트
+w16c.f_tproc,선생님 처리,Teacher's turn,先生の対応,웹 v16 학생 내 코멘트
+w16c.f_autocancel,자동 취소,Auto-cancelled,自動キャンセル,웹 v16 학생 내 코멘트
+w16c.f_cancel,취소,Cancelled,キャンセル,웹 v16 학생 내 코멘트
+w16c.f_paid_on,{d} 결제,Paid {d},{d} 支払い,웹 v16 학생 내 코멘트
+w16c.f_acc_on,{d} 수락,Accepted {d},{d} 承諾,웹 v16 학생 내 코멘트
+w16c.f_until,{d}까지,By {d},{d}まで,웹 v16 학생 내 코멘트
+w16c.f_auto,{d} 자동,Auto on {d},{d} 自動,웹 v16 학생 내 코멘트
+w16c.f_auto_paused,자동 확인 멈춤,Auto-confirm paused,自動確認は停止中,웹 v16 학생 내 코멘트
+w16c.f_no_accept,{n}일 안 수락 없음,Not accepted in {n} days,{n}日以内に承諾なし,웹 v16 학생 내 코멘트
+w16c.f_no_accept0,기한 안 수락 없음,Not accepted in time,期限内に承諾なし,웹 v16 학생 내 코멘트
+w16c.f_no_deliver,기한 안 도착 없음,Not delivered in time,期限内に届かず,웹 v16 학생 내 코멘트
+w16c.f_refunded_on,{d} · 전액 환불,{d} · full refund,{d}・全額返金,웹 v16 학생 내 코멘트
+w16c.f_refund,전액 환불,Full refund,全額返金,웹 v16 학생 내 코멘트
+w16c.s_view,코멘트 보기,View comments,コメントを見る,웹 v16 학생 내 코멘트
+w16c.s_writing,선생님 작성 중,Teacher is writing,先生が作成中,웹 v16 학생 내 코멘트
+w16c.s_wait_accept,수락 기다림,Awaiting acceptance,承諾待ち,웹 v16 학생 내 코멘트
+w16c.s_auto_refund,자동 환불,Auto-refunded,自動返金,웹 v16 학생 내 코멘트
+w16c.s_wait_reply,선생님 답 기다림,Awaiting teacher's reply,先生の返事待ち,웹 v16 학생 내 코멘트
+w16c.s_cancelled,취소 · 환불,Cancelled · refunded,キャンセル・返金,웹 v16 학생 내 코멘트
+w16c.s_check,확인해 주세요,Please confirm,確認してください,웹 v16 학생 내 코멘트
+w16c.s_reup_please,다시 올려 주세요,Please re-upload,再アップロードしてください,웹 v16 학생 내 코멘트
+w16c.n_accept_by,{d}까지 선생님이 수락하지 않으면 자동 전액 환불,Full refund automatically if the teacher doesn't accept by {d},{d}までに先生が承諾しなければ自動で全額返金,웹 v16 학생 내 코멘트
+w16c.n_auto_cancel,선생님이 {n}일 안에 수락하지 않아 자동 취소 · 전액 환불,Teacher didn't accept within {n} days · auto-cancelled with a full refund,先生が{n}日以内に承諾せず自動キャンセル・全額返金,웹 v16 학생 내 코멘트
+w16c.n_auto_cancel0,선생님이 기한 안에 수락하지 않아 자동 취소 · 전액 환불,Teacher didn't accept in time · auto-cancelled with a full refund,先生が期限内に承諾せず自動キャンセル・全額返金,웹 v16 학생 내 코멘트
+w16c.n_auto_deliver,선생님이 기한 안에 코멘트를 보내지 않아 자동 취소 · 전액 환불,Teacher didn't deliver in time · auto-cancelled with a full refund,先生が期限内にコメントを送らず自動キャンセル・全額返金,웹 v16 학생 내 코멘트
+w16c.n_fix_pause,선생님 답을 기다려요 · 그동안 자동 확인은 멈춰요,Waiting for the teacher · auto-confirm is paused meanwhile,先生の返事待ち・その間自動確認は止まります,웹 v16 학생 내 코멘트
+w16c.n_reup,기한 안에 다시 올리지 않으면 코멘트 없이 그대로 정산 · 환불 없음,"If you don't re-upload in time, it settles without comments · no refund",期限内に再アップロードしないとコメントなしで精算・返金なし,웹 v16 학생 내 코멘트
+w16c.list_sub,신청한 순서대로 보여요. 카드를 누르면 진행 상황과 코멘트를 볼 수 있어요.,Shown in the order you requested. Tap a card to see progress and comments.,申し込んだ順に表示します。カードを押すと進行状況とコメントが見られます。,웹 v16 학생 내 코멘트
+w16c.list_none,이 상태의 코멘트가 없어요.,No comments in this state.,この状態のコメントはありません。,웹 v16 학생 내 코멘트
+w16c.list_note_accept,선생님은 결제 후 {n}일 안에 신청을 수락해요 · 수락이 없으면 자동으로 전액 환불돼요.,Teachers accept within {n} days of payment · otherwise you get a full refund automatically.,先生は支払い後{n}日以内に申し込みを承諾します・承諾がなければ自動で全額返金されます。,웹 v16 학생 내 코멘트
+w16c.list_note_confirm,코멘트가 도착하면 {n}일 안에 「확인」을 눌러 주세요. 누르지 않으면 {n}일 뒤 자동으로 확인되고 선생님에게 정산돼요.,"When comments arrive, press Confirm within {n} days. Otherwise it is confirmed automatically after {n} days and the teacher is paid.",コメントが届いたら{n}日以内に「確認」を押してください。押さないと{n}日後に自動で確認され、先生に精算されます。,웹 v16 학생 내 코멘트
+w16c.list_note_fix,보완 요청은 코멘트가 도착한 뒤 기한 안에 보낼 수 있어요.,You can request a revision within the deadline after the comments arrive.,補足依頼はコメントが届いてから期限内に送れます。,웹 v16 학생 내 코멘트
+w16c.det_sub,{teacher} · 악보 코멘트 · {d} 신청,{teacher} · Score comment · requested {d},{teacher}・楽譜コメント・{d} 申し込み,웹 v16 학생 내 코멘트
+w16c.now_title,지금 상황,Where things stand,いまの状況,웹 v16 학생 내 코멘트
+w16c.now_wait,선생님 수락을 기다리고 있어요. {d}까지 수락하지 않으면 자동으로 취소되고 전액 환불돼요. 수락 전에는 언제든 취소할 수 있어요.,"Waiting for the teacher to accept. If not accepted by {d}, it is cancelled automatically with a full refund. You can cancel any time before acceptance.",先生の承諾を待っています。{d}までに承諾されなければ自動でキャンセルされ全額返金されます。承諾前ならいつでもキャンセルできます。,웹 v16 학생 내 코멘트
+w16c.now_wait0,선생님 수락을 기다리고 있어요. 수락 전에는 언제든 취소할 수 있어요.,Waiting for the teacher to accept. You can cancel any time before acceptance.,先生の承諾を待っています。承諾前ならいつでもキャンセルできます。,웹 v16 학생 내 코멘트
+w16c.now_writing,선생님이 {a}에 수락하고 코멘트를 쓰고 있어요 · {d}까지 도착해요. 기한 안에 오지 않으면 자동으로 전액 환불돼요.,"The teacher accepted on {a} and is writing · it arrives by {d}. If it doesn't arrive in time, you get a full refund automatically.",先生が{a}に承諾しコメントを書いています・{d}までに届きます。期限内に届かなければ自動で全額返金されます。,웹 v16 학생 내 코멘트
+w16c.now_writing0,선생님이 수락하고 코멘트를 쓰고 있어요. 기한 안에 오지 않으면 자동으로 전액 환불돼요.,"The teacher accepted and is writing. If it doesn't arrive in time, you get a full refund automatically.",先生が承諾しコメントを書いています。期限内に届かなければ自動で全額返金されます。,웹 v16 학생 내 코멘트
+w16c.now_revision,선생님이 자료를 다시 요청해 기한이 멈춰 있어요.,"The teacher asked for the materials again, so the deadline is paused.",先生が資料を再度依頼したため、期限は止まっています。,웹 v16 학생 내 코멘트
+w16c.now_arrived,코멘트가 도착했어요. {d}까지 「확인」을 누르지 않으면 자동으로 확인되고 선생님에게 정산돼요.,"Your comments have arrived. If you don't press Confirm by {d}, it is confirmed automatically and the teacher is paid.",コメントが届きました。{d}までに「確認」を押さないと自動で確認され、先生に精算されます。,웹 v16 학생 내 코멘트
+w16c.now_arrived0,코멘트가 도착했어요. 확인한 뒤 「확인」을 눌러 주세요.,Your comments have arrived. Check them and press Confirm.,コメントが届きました。内容を見て「確認」を押してください。,웹 v16 학생 내 코멘트
+w16c.now_fix,보낸 보완 요청({reason})을 선생님이 {d}까지 고쳐 보내거나 답해요. 그동안 자동 확인은 멈춰요.,The teacher will fix or answer your revision request ({reason}) by {d}. Auto-confirm is paused meanwhile.,送った補足依頼（{reason}）に、先生が{d}までに直して送るか返事をします。その間自動確認は止まります。,웹 v16 학생 내 코멘트
+w16c.now_done,확인을 마쳤어요 · 선생님에게 정산됐어요.,You confirmed · the teacher has been paid.,確認が済みました・先生に精算されました。,웹 v16 학생 내 코멘트
+w16c.now_done_nofb,자료 보완 기한이 지나 코멘트 없이 마무리됐어요.,"The re-upload deadline passed, so this ended without comments.",資料の補足期限が過ぎ、コメントなしで終了しました。,웹 v16 학생 내 코멘트
+w16c.now_auto,선생님이 {n}일 안에 수락하지 않아 자동으로 취소됐어요 · 결제 금액은 전액 환불돼요.,"The teacher didn't accept within {n} days, so it was cancelled automatically · you get a full refund.",先生が{n}日以内に承諾しなかったため自動でキャンセルされました・支払い額は全額返金されます。,웹 v16 학생 내 코멘트
+w16c.now_auto0,선생님이 기한 안에 수락하지 않아 자동으로 취소됐어요 · 결제 금액은 전액 환불돼요.,"The teacher didn't accept in time, so it was cancelled automatically · you get a full refund.",先生が期限内に承諾しなかったため自動でキャンセルされました・支払い額は全額返金されます。,웹 v16 학생 내 코멘트
+w16c.now_auto_deliver,선생님이 기한 안에 코멘트를 보내지 않아 자동으로 취소됐어요 · 결제 금액은 전액 환불돼요.,"The teacher didn't deliver in time, so it was cancelled automatically · you get a full refund.",先生が期限内にコメントを送らなかったため自動でキャンセルされました・支払い額は全額返金されます。,웹 v16 학생 내 코멘트
+w16c.now_cancelled,취소한 신청이에요 · 결제 금액은 환불돼요.,You cancelled this request · your payment is refunded.,キャンセルした申し込みです・支払い額は返金されます。,웹 v16 학생 내 코멘트
+w16c.now_upload,결제를 마쳤어요. 연주와 악보를 올리면 선생님에게 접수돼요.,Payment is done. Upload your performance and score to send it to the teacher.,支払いが済みました。演奏と楽譜をアップロードすると先生に届きます。,웹 v16 학생 내 코멘트
+w16c.al_rev_title,선생님이 자료를 다시 요청했어요 · {d},The teacher asked for your materials again · {d},先生が資料を再度依頼しました・{d},웹 v16 학생 내 코멘트
+w16c.al_rev_note,다시 올리면 남은 기한이 이어져요.,"When you re-upload, the remaining time continues.",再アップロードすると残りの期限が続きます。,웹 v16 학생 내 코멘트
+w16c.al_rev_warn,기한 안에 다시 올리지 않으면 코멘트 없이 그대로 정산돼요 · 환불되지 않아요.,"If you don't re-upload in time, it settles without comments · no refund.",期限内に再アップロードしないとコメントなしで精算されます・返金されません。,웹 v16 학생 내 코멘트
+w16c.b_reup_score,악보 다시 올리기,Re-upload score,楽譜を再アップロード,웹 v16 학생 내 코멘트
+w16c.b_reup_play,연주 다시 올리기,Re-upload performance,演奏を再アップロード,웹 v16 학생 내 코멘트
+w16c.al_auto_title,선생님이 {n}일 안에 수락하지 않아 자동으로 취소됐어요 · {d},"The teacher didn't accept within {n} days, so it was cancelled automatically · {d}",先生が{n}日以内に承諾しなかったため自動でキャンセルされました・{d},웹 v16 학생 내 코멘트
+w16c.al_auto_title0,선생님이 기한 안에 응답하지 않아 자동으로 취소됐어요 · {d},"The teacher didn't respond in time, so it was cancelled automatically · {d}",先生が期限内に応じなかったため自動でキャンセルされました・{d},웹 v16 학생 내 코멘트
+w16c.al_auto_body,결제한 {amount}은 전액 환불돼요. 카드사에 따라 영업일 3~5일이 걸릴 수 있어요.,Your {amount} payment is fully refunded. It may take 3–5 business days depending on your card company.,支払った{amount}は全額返金されます。カード会社によって3〜5営業日かかることがあります。,웹 v16 학생 내 코멘트
+w16c.gets_k,받는 것,You get,受け取るもの,웹 v16 학생 내 코멘트
+w16c.gets_v,코멘트 노트 + 질문 답 + 보완 요청 (빠지거나 잘못된 곳이 있을 때),Comment notes + answers to your questions + a revision request (if something is missing or wrong),コメントノート + 質問への回答 + 補足依頼（抜けや間違いがあるとき）,웹 v16 학생 내 코멘트
+w16c.gets_scores, + 점수 · 한마디, + score · one-line remark, + 点数・ひとこと,웹 v16 학생 내 코멘트
+w16c.up_video,연주 영상,Performance video,演奏動画,웹 v16 학생 내 코멘트
+w16c.up_audio,연주 녹음,Performance recording,演奏録音,웹 v16 학생 내 코멘트
+w16c.up_youtube,유튜브 링크,YouTube link,YouTubeリンク,웹 v16 학생 내 코멘트
+w16c.up_file,올린 파일,Uploaded file,アップロードしたファイル,웹 v16 학생 내 코멘트
+w16c.up_score,악보,Score,楽譜,웹 v16 학생 내 코멘트
+w16c.up_none,아직 올린 자료가 없어요.,Nothing uploaded yet.,まだアップロードした資料はありません。,웹 v16 학생 내 코멘트
+w16c.t_reply,평균 {n}일 회신,Replies in {n} days on average,平均{n}日で返信,웹 v16 학생 내 코멘트
+w16c.k_pay,결제,Payment,支払い,웹 v16 학생 내 코멘트
+w16c.k_state,상태,Status,状態,웹 v16 학생 내 코멘트
+w16c.b_note,코멘트 노트 보기,View comment notes,コメントノートを見る,웹 v16 학생 내 코멘트
+w16c.b_fixview,보완 요청 · 코멘트 보기,Revision request · view comments,補足依頼・コメントを見る,웹 v16 학생 내 코멘트
+w16c.b_cancel,신청 취소 · 전액 환불,Cancel request · full refund,申し込みキャンセル・全額返金,웹 v16 학생 내 코멘트
+w16c.nt_wait,선생님이 수락하기 전이라 전액 환불돼요. {d}까지 수락하지 않으면 자동으로 취소 · 환불돼요.,"The teacher hasn't accepted yet, so you get a full refund. If not accepted by {d}, it is cancelled and refunded automatically.",先生の承諾前なので全額返金されます。{d}までに承諾されなければ自動でキャンセル・返金されます。,웹 v16 학생 내 코멘트
+w16c.nt_wait0,선생님이 수락하기 전이라 전액 환불돼요.,"The teacher hasn't accepted yet, so you get a full refund.",先生の承諾前なので全額返金されます。,웹 v16 학생 내 코멘트
+w16c.nt_writing,선생님이 수락해 지금은 취소할 수 없어요. 기한 안에 도착하지 않으면 자동으로 전액 환불돼요.,"The teacher has accepted, so you can't cancel now. If it doesn't arrive in time, you get a full refund automatically.",先生が承諾したため今はキャンセルできません。期限内に届かなければ自動で全額返金されます。,웹 v16 학생 내 코멘트
+w16c.nt_rev,선생님이 이미 살펴본 신청이라 취소할 수 없어요. 자료를 다시 올리면 기한이 이어져요.,"The teacher has already looked at this request, so it can't be cancelled. Re-upload your materials and the deadline continues.",先生がすでに確認した申し込みのためキャンセルできません。資料を再アップロードすると期限が続きます。,웹 v16 학생 내 코멘트
+w16c.cancel_title,신청을 취소할까요?,Cancel this request?,申し込みをキャンセルしますか？,웹 v16 학생 내 코멘트
+w16c.cancel_body,선생님이 수락하기 전이라 결제 금액이 전액 환불돼요. 취소한 신청은 되돌릴 수 없어요.,"The teacher hasn't accepted yet, so your payment is fully refunded. A cancelled request can't be restored.",先生の承諾前なので支払い額は全額返金されます。キャンセルした申し込みは元に戻せません。,웹 v16 학생 내 코멘트
+w16c.cancel_keep,계속 둘게요,Keep it,そのままにする,웹 v16 학생 내 코멘트
+w16c.cancel_ok,취소하고 환불받기,Cancel and refund,キャンセルして返金を受ける,웹 v16 학생 내 코멘트
+w16c.vw_head,선생님의 코멘트 노트 · 이미지 {n}장,Teacher's comment notes · {n} images,先生のコメントノート・画像{n}枚,웹 v16 학생 내 코멘트
+w16c.vw_smaller,작게,Zoom out,縮小,웹 v16 학생 내 코멘트
+w16c.vw_bigger,크게,Zoom in,拡大,웹 v16 학생 내 코멘트
+w16c.vw_save,이 쪽 저장,Save this page,このページを保存,웹 v16 학생 내 코멘트
+w16c.vw_prev,이전 쪽,Previous page,前のページ,웹 v16 학생 내 코멘트
+w16c.vw_next,다음 쪽,Next page,次のページ,웹 v16 학생 내 코멘트
+w16c.vw_note,선생님이 내 악보 위에 펜으로 직접 쓴 이미지예요. 내 질문의 답은 오른쪽에 따로 있어요.,These are images the teacher wrote on your score by pen. Answers to your questions are on the right.,先生があなたの楽譜にペンで直接書いた画像です。質問への回答は右側に別にあります。,웹 v16 학생 내 코멘트
+w16c.vw_empty,필기한 악보가 없어요.,No annotated score pages.,書き込み楽譜はありません。,웹 v16 학생 내 코멘트
+w16c.arrive,의 코멘트 노트가 도착했어요 · 신청 후 {n}일,'s comment notes have arrived · {n} days after your request,のコメントノートが届きました・申し込みから{n}日,웹 v16 학생 내 코멘트
+w16c.rate_title,점수 · 한마디,Score · one-line remark,点数・ひとこと,웹 v16 학생 내 코멘트
+w16c.rate_small,신청할 때 고른 경우에만,Only if you chose it when requesting,申し込み時に選んだ場合のみ,웹 v16 학생 내 코멘트
+w16c.rate_none,"이 신청에서는 점수를 고르지 않아, 코멘트 노트만 도착했어요.","You didn't choose a score for this request, so only the comment notes arrived.",この申し込みでは点数を選ばなかったため、コメントノートのみ届きました。,웹 v16 학생 내 코멘트
+w16c.rate_note,{max}점 만점 · 한마디는 선생님이 한 줄로 남겨요.,Out of {max} · the remark is one line from the teacher.,{max}点満点・ひとことは先生が一行で残します。,웹 v16 학생 내 코멘트
+w16c.mine_title,내가 올린 원본,My original uploads,自分がアップロードした原本,웹 v16 학생 내 코멘트
+w16c.mine_video,내 연주 영상 · {d},My performance video · {d},自分の演奏動画・{d},웹 v16 학생 내 코멘트
+w16c.mine_audio,내 연주 녹음 · {d},My performance recording · {d},自分の演奏録音・{d},웹 v16 학생 내 코멘트
+w16c.mine_sub,내가 올린 연주,The performance I uploaded,自分がアップロードした演奏,웹 v16 학생 내 코멘트
+w16c.mine_score_sub,내가 올린 원본,My original upload,自分がアップロードした原本,웹 v16 학생 내 코멘트
+w16c.mine_view,보기,View,見る,웹 v16 학생 내 코멘트
+w16c.mine_save_all,이미지 모두 저장,Save all images,画像をすべて保存,웹 v16 학생 내 코멘트
+w16c.qa_title,내 질문 · 선생님 답,My question · teacher's answer,自分の質問・先生の回答,웹 v16 학생 내 코멘트
+w16c.qa_none,글로 남긴 답은 없어요. 악보 위 필기를 봐 주세요.,No written answers. See the notes on the score.,文章での回答はありません。楽譜の書き込みを見てください。,웹 v16 학생 내 코멘트
+w16c.after_title,코멘트를 받은 뒤,After receiving comments,コメントを受け取ったら,웹 v16 학생 내 코멘트
+w16c.after_note,확인을 누르면 선생님에게 정산돼요. 도착 후 {n}일이 지나면 자동으로 확인돼요. 더 궁금한 점이나 고칠 곳은 아래 「코멘트 보완 요청」으로 보낼 수 있어요.,"Pressing Confirm pays the teacher. It is confirmed automatically {n} days after arrival. For questions or fixes, use Request comment revision below.",確認を押すと先生に精算されます。到着から{n}日が過ぎると自動で確認されます。気になる点や直してほしい所は下の「コメントの修正を依頼」で送れます。,웹 v16 학생 내 코멘트
+w16c.after_note0,확인을 누르면 선생님에게 정산돼요. 더 궁금한 점이나 고칠 곳은 아래 「코멘트 보완 요청」으로 보낼 수 있어요.,"Pressing Confirm pays the teacher. For questions or fixes, use Request comment revision below.",確認を押すと先生に精算されます。気になる点や直してほしい所は下の「コメントの修正を依頼」で送れます。,웹 v16 학생 내 코멘트
+w16c.after_wait_btn,보완 답을 받은 뒤 확인할 수 있어요,You can confirm after the teacher replies,補足の返事を受けてから確認できます,웹 v16 학생 내 코멘트
+w16c.after_wait_note,확인을 누르면 선생님에게 정산돼요. 보낸 보완 요청에 선생님이 답하면 다시 확인할 수 있어요. 그동안 자동 확인은 멈춰요.,"Pressing Confirm pays the teacher. Once the teacher answers your revision request, you can confirm again. Auto-confirm is paused meanwhile.",確認を押すと先生に精算されます。送った補足依頼に先生が答えると、また確認できます。その間自動確認は止まります。,웹 v16 학생 내 코멘트
+w16c.after_done,확인을 마쳤어요 · 선생님에게 정산돼요.,You confirmed · the teacher gets paid.,確認が済みました・先生に精算されます。,웹 v16 학생 내 코멘트
+w16c.after_done_review,"확인을 마쳤고, 리뷰도 남겨 주셔서 고마워요.","You confirmed, and thank you for the review.",確認が済みました。レビューもありがとうございます。,웹 v16 학생 내 코멘트
+w16c.fix_title,코멘트가 이상한가요?,Something off with the comments?,コメントがおかしいですか？,웹 v16 학생 내 코멘트
+w16c.fix_small,{d}까지 · 선생님이 기한 안에 보완하거나 답해요,Until {d} · the teacher fixes or answers within the deadline,{d}まで・先生が期限内に直すか返事をします,웹 v16 학생 내 코멘트
+w16c.fix_body,마디 표시가 안 맞거나 질문 답이 빠졌다면 선생님께 고쳐 달라고 할 수 있어요. 답이 없거나 의견이 다르면 운영팀이 확인해요.,"If bar markings are off or an answer is missing, you can ask the teacher to fix it. If there's no answer or you disagree, our team steps in.",小節の表示がずれていたり質問の回答が抜けていたら、先生に直してもらえます。返事がない・意見が違う場合は運営チームが確認します。,웹 v16 학생 내 코멘트
+w16c.fix_waiting,보완을 요청했어요 · {reason} · 선생님 답을 기다려요 · 그동안 자동 확인은 멈춰요,Revision requested · {reason} · waiting for the teacher · auto-confirm is paused meanwhile,補足を依頼しました・{reason}・先生の返事待ち・その間自動確認は止まります,웹 v16 학생 내 코멘트
+w16c.fix_closed,확인을 마쳐서 보완 요청은 닫혔어요. 문제가 있으면 문의하기로 알려 주세요.,"You confirmed, so revision requests are closed. If something's wrong, let us know via Contact us.",確認済みのため補足依頼は締め切られました。問題があればお問い合わせからお知らせください。,웹 v16 학생 내 코멘트
+w16c.fix_over,보완 요청 기간이 끝났어요. 문제가 있으면 문의하기로 알려 주세요.,"The revision request period is over. If something's wrong, let us know via Contact us.",補足依頼の期間が終わりました。問題があればお問い合わせからお知らせください。,웹 v16 학생 내 코멘트
+w16c.fix_detail,보완 요청 내용 보기,See the revision request,補足依頼の内容を見る,웹 v16 학생 내 코멘트
+w16c.fixdlg_body,어떤 점을 고쳐 달라고 할까요? 선생님은 기한 안에 고쳐 다시 보내거나 이유를 답해요.,"What should be fixed? The teacher will fix and resend it, or explain why, within the deadline.",どこを直してほしいですか？先生は期限内に直して送り直すか、理由を返事します。,웹 v16 학생 내 코멘트
+w16c.fixdlg_ph,예: 3번 코멘트가 악보 어느 마디인지 표시가 없어요,e.g. Comment 3 doesn't show which bar it refers to,例：3番のコメントが楽譜のどの小節か表示がありません,웹 v16 학생 내 코멘트
+w16c.fixdlg_ok,보완 요청 보내기,Send revision request,補足依頼を送る,웹 v16 학생 내 코멘트
+w16c.fixdlg_pick,고쳐 달라고 할 점을 골라 주세요.,Choose what should be fixed.,直してほしい点を選んでください。,웹 v16 학생 내 코멘트
+w16c.issue_title,코멘트에 문제가 있나요?,Is there a problem with the comments?,コメントに問題がありますか？,웹 v16 학생 내 코멘트
+w16c.issue_body,아래에서 골라 주시면 운영팀이 확인해요. 확인하는 동안 자동 확정은 멈춰요.,Pick one below and our team will check. Auto-confirmation pauses while we check.,下から選ぶと運営チームが確認します。確認中は自動確定が止まります。,웹 v16 학생 내 코멘트
+w16c.issue_1,다른 곡의 악보가 왔어요,I got the score of a different piece,別の曲の楽譜が届きました,웹 v16 학생 내 코멘트
+w16c.issue_2,글씨를 알아볼 수 없어요,The handwriting is unreadable,字が読めません,웹 v16 학생 내 코멘트
+w16c.issue_3,이미지가 빠졌어요,Images are missing,画像が抜けています,웹 v16 학생 내 코멘트
+w16c.issue_4,점수 · 한마디가 안 왔어요,The score · remark didn't come,点数・ひとことが届いていません,웹 v16 학생 내 코멘트
+w16c.rv_title,{name}의 코멘트는 어땠나요?,How were {name}'s comments?,{name}のコメントはいかがでしたか？,웹 v16 학생 내 코멘트
+w16c.rv_body_pre,확인하면 선생님에게 정산돼요. 리뷰는 다른 학생이 선생님을 고를 때 큰 도움이 돼요.,Confirming pays the teacher. Reviews help other students choose a teacher.,確認すると先生に精算されます。レビューは他の生徒が先生を選ぶときに大きな助けになります。,웹 v16 학생 내 코멘트
+w16c.rv_body_post,이미 확인을 마쳤어요. 리뷰는 다른 학생이 선생님을 고를 때 큰 도움이 돼요.,You've already confirmed. Reviews help other students choose a teacher.,すでに確認済みです。レビューは他の生徒が先生を選ぶときに大きな助けになります。,웹 v16 학생 내 코멘트
+w16c.rv_star_n,{n}점,{n} stars,{n}点,웹 v16 학생 내 코멘트
+w16c.rv_text,리뷰,Review,レビュー,웹 v16 학생 내 코멘트
+w16c.rv_optional,선택,optional,任意,웹 v16 학생 내 코멘트
+w16c.rv_ph,다른 수강생에게 도움이 될 이야기를 적어 주세요,Write something that would help other students,他の受講生の役に立つ話を書いてください,웹 v16 학생 내 코멘트
+w16c.rv_note,리뷰는 선생님 프로필에 이름 일부를 가리고 보여요. 연주 영상과 악보는 공개되지 않아요.,Your review appears on the teacher's profile with part of your name hidden. Your video and score are never public.,レビューは先生のプロフィールに名前の一部を隠して表示されます。演奏動画と楽譜は公開されません。,웹 v16 학생 내 코멘트
+w16c.rv_later,나중에 할게요,Maybe later,あとでします,웹 v16 학생 내 코멘트
+w16c.rv_ok_pre,확인하고 리뷰 올리기,Confirm and post review,確認してレビューを投稿,웹 v16 학생 내 코멘트
+w16c.rv_ok_post,리뷰 올리기,Post review,レビューを投稿,웹 v16 학생 내 코멘트
+w16c.n_fix_pause_tail,그동안 자동 확인은 멈춰요,auto-confirm is paused meanwhile,その間自動確認は止まります,웹 v16 학생 마이 · 알림
+w16c.my_role,학생,Student,生徒,웹 v16 학생 마이 · 알림
+w16c.my_menu_market,악보마켓,Score market,楽譜マーケット,웹 v16 학생 마이 · 알림
+w16c.my_menu_noti,알림,Notifications,お知らせ,웹 v16 학생 마이 · 알림
+w16c.my_stat_orders,내 코멘트,My comments,マイコメント,웹 v16 학생 마이 · 알림
+w16c.my_stat_n,건,requests,件,웹 v16 학생 마이 · 알림
+w16c.my_stat_favs,찜한 선생님,Favorite teachers,お気に入りの先生,웹 v16 학생 마이 · 알림
+w16c.my_stat_p,명,saved,人,웹 v16 학생 마이 · 알림
+w16c.my_teach_sub,"LessonLink에서 바로 가입하고, 코멘트와 악보마켓 판매로 수익을 만들 수 있어요.",Join right on LessonLink and earn from comments and score market sales.,LessonLinkですぐに登録して、コメントと楽譜マーケットの販売で収益を得られます。,웹 v16 학생 마이 · 알림
+w16c.my_go_market_sub,선생님의 코멘트 노트 · 곡 단위,Teachers' comment notes · by piece,先生のコメントノート・曲単位,웹 v16 학생 마이 · 알림
+w16c.my_go_sched,일정,Schedule,日程,웹 v16 학생 마이 · 알림
+w16c.my_go_sched_sub,내 목표 D-day · 마감 알림,D-day to my goals · deadline alerts,目標までのD-day・締切のお知らせ,웹 v16 학생 마이 · 알림
+w16c.my_recent_rev,자료 다시 요청,Materials requested again,資料の再依頼,웹 v16 학생 마이 · 알림
+w16c.my_leave_short,탈퇴하기,Delete account,退会する,웹 v16 학생 마이 · 알림
+w16c.prof_note,"선생님이 필기할 때 참고해요. 이름은 선생님에게만 보이고, 리뷰에는 가려져서 보여요.",Teachers refer to this when writing notes. Your name is shown only to the teacher and is partly hidden in reviews.,先生が書き込むときの参考にします。名前は先生にだけ表示され、レビューでは一部が隠されます。,웹 v16 학생 마이 · 알림
+w16c.pay_h_date,결제일,Paid on,支払い日,웹 v16 학생 마이 · 알림
+w16c.pay_h_what,내용,Details,内容,웹 v16 학생 마이 · 알림
+w16c.pay_h_state,상태,Status,状態,웹 v16 학생 마이 · 알림
+w16c.pay_h_amount,금액,Amount,金額,웹 v16 학생 마이 · 알림
+w16c.pay_ok,승인,Approved,承認,웹 v16 학생 마이 · 알림
+w16c.pay_refund,환불,Refunded,返金,웹 v16 학생 마이 · 알림
+w16c.pay_note,카드 번호는 LessonLink에 저장되지 않아요.,Your card number is never stored on LessonLink.,カード番号はLessonLinkに保存されません。,웹 v16 학생 마이 · 알림
+w16c.noti_new,새 알림 {n}건,{n} new notifications,新しいお知らせ{n}件,웹 v16 학생 마이 · 알림
+w16c.noti_none_new,새 알림이 없어요,No new notifications,新しいお知らせはありません,웹 v16 학생 마이 · 알림
+w16c.noti_read_all,모두 읽음,Mark all read,すべて既読,웹 v16 학생 마이 · 알림
+w16c.noti_empty,알림이 없어요,No notifications,お知らせはありません,웹 v16 학생 마이 · 알림
+w16c.noti_note,코멘트 도착 · 자료 요청 · 결제 알림은 꺼도 알림함에는 남아요.,"Comment arrival, material request and payment alerts stay in this inbox even when turned off.",コメント到着・資料依頼・支払いのお知らせは、オフにしてもここに残ります。,웹 v16 학생 마이 · 알림
+w16c.noti_k_order,코멘트,Comment,コメント,웹 v16 학생 마이 · 알림
+w16c.noti_k_pay,결제,Payment,支払い,웹 v16 학생 마이 · 알림
+w16c.noti_k_notice,공지,Notice,お知らせ,웹 v16 학생 마이 · 알림
+w16c.noti_k_note,악보,Score,楽譜,웹 v16 학생 마이 · 알림
+w16c.noti_k_etc,알림,Alert,通知,웹 v16 학생 마이 · 알림
+w16c.set_noti,알림,Notifications,お知らせ,웹 v16 학생 마이 · 알림
+w16c.set_core,코멘트 · 결제 알림,Comment · payment alerts,コメント・支払いのお知らせ,웹 v16 학생 마이 · 알림
+w16c.set_core_sub,도착 · 자료 요청 · 환불,Arrival · material requests · refunds,到着・資料依頼・返金,웹 v16 학생 마이 · 알림
+w16c.set_always,항상 받음,Always on,常に受け取る,웹 v16 학생 마이 · 알림
+w16c.set_browser,브라우저 알림,Browser notifications,ブラウザ通知,웹 v16 학생 마이 · 알림
+w16c.set_browser_sub,끄면 알림함에만 쌓여요,"When off, alerts only go to your inbox",オフにするとお知らせ一覧にだけ溜まります,웹 v16 학생 마이 · 알림
+w16c.set_alimtalk,카카오톡 알림톡으로도 받기,Also get KakaoTalk alerts,カカオトークのお知らせでも受け取る,웹 v16 학생 마이 · 알림
+w16c.set_alimtalk_sub,간편로그인한 계정으로 함께 보내요,Also sent to your social login account,かんたんログインのアカウントにも送ります,웹 v16 학생 마이 · 알림
+w16c.set_marketing,이벤트 · 혜택 알림,Events · offers,イベント・特典のお知らせ,웹 v16 학생 마이 · 알림
+w16c.set_marketing_sub,선택 동의 · 언제든 끌 수 있어요,Optional consent · turn off any time,任意の同意・いつでもオフにできます,웹 v16 학생 마이 · 알림
+w16c.set_night,밤 9시~아침 8시에도 받기,Also receive 9pm–8am,夜9時〜朝8時にも受け取る,웹 v16 학생 마이 · 알림
+w16c.set_night_sub,야간 알림은 따로 동의한 분께만 보내요,Night alerts go only to those who agreed separately,夜間のお知らせは別途同意した方にだけ送ります,웹 v16 학생 마이 · 알림
+w16c.set_changed,알림 설정을 바꿨어요,Notification settings updated,お知らせ設定を変更しました,웹 v16 학생 마이 · 알림
+w16c.set_login_account,로그인 계정,Login account,ログインアカウント,웹 v16 학생 마이 · 알림
+w16c.set_login_with,{provider} 간편로그인,{provider} login,{provider}かんたんログイン,웹 v16 학생 마이 · 알림
+w16c.help_ask,문의 남기기,Leave an inquiry,問い合わせを残す,웹 v16 학생 마이 · 알림
+w16c.help_ask_note,답변은 알림과 간편로그인 계정으로 보내 드려요.,We'll send the answer by notification and to your login account.,回答はお知らせとかんたんログインのアカウントにお送りします。,웹 v16 학생 마이 · 알림
+w16c.help_rep_teacher,선생님 신고하기,Report a teacher,先生を通報する,웹 v16 학생 마이 · 알림
+w16c.help_rep_teacher_sub,서비스 밖 결제 유도 · 부적절한 말 · 허위 경력,Off-platform payment requests · inappropriate words · false credentials,サービス外決済への誘導・不適切な発言・虚偽の経歴,웹 v16 학생 마이 · 알림
+w16c.help_rep_content,리뷰 · 소개 영상 신고하기,Report a review or intro video,レビュー・紹介動画を通報する,웹 v16 학생 마이 · 알림
+w16c.help_rep_content_sub,저작권 침해 · 사실과 다른 내용,Copyright infringement · untrue content,著作権侵害・事実と異なる内容,웹 v16 학생 마이 · 알림
+w16c.files_note,올린 영상과 악보는 신청한 선생님만 볼 수 있어요. 필요 없는 파일은 직접 지울 수 있어요.,Only the teacher you requested can see your videos and scores. You can delete files you no longer need.,アップロードした動画と楽譜は申し込んだ先生だけが見られます。不要なファイルは自分で削除できます。,웹 v16 학생 마이 · 알림
+w16c.files_foot,진행 중인 신청에 쓰이는 파일은 끝난 뒤에 지울 수 있어요. 지운 파일은 되돌릴 수 없어요.,Files used by a request in progress can be deleted after it ends. Deleted files can't be restored.,進行中の申し込みで使われているファイルは終了後に削除できます。削除したファイルは元に戻せません。,웹 v16 학생 마이 · 알림
+w16c.files_in_use,사용 중,In use,使用中,웹 v16 학생 마이 · 알림
+w16c.files_in_use_sub,진행 중인 신청에 쓰이고 있어요,Used by a request in progress,進行中の申し込みで使われています,웹 v16 학생 마이 · 알림
+w16c.mk_intro,어떤 선생님이 해석하고 편곡했는지 보고 고르세요,See which teacher interpreted and arranged each score,どの先生が解釈・編曲したかを見て選べます,웹 v16 악보마켓
+w16c.mk_tab_cl,클래식,Classical,クラシック,웹 v16 악보마켓
+w16c.mk_tab_ar,편곡,Arrangements,編曲,웹 v16 악보마켓
+w16c.mk_h_cl,클래식 해석 악보,Classical annotated scores,クラシック解釈楽譜,웹 v16 악보마켓
+w16c.mk_h_ar,편곡 악보,Arranged scores,編曲楽譜,웹 v16 악보마켓
+w16c.mk_unit,개,items,件,웹 v16 악보마켓
+w16c.mk_all_inst,모든 악기,All instruments,すべての楽器,웹 v16 악보마켓
+w16c.mk_s_pop,인기순,Most popular,人気順,웹 v16 악보마켓
+w16c.mk_s_rev,리뷰 많은 순,Most reviews,レビューが多い順,웹 v16 악보마켓
+w16c.mk_s_new,최신순,Newest,新着順,웹 v16 악보마켓
+w16c.mk_crit_reviews,코멘트 후기,comment reviews,コメントのレビュー,웹 v16 악보마켓
+w16c.mk_buyers_n,구매 {n}명,{n} buyers,購入 {n}人,웹 v16 악보마켓
+w16c.mk_reviews_n,리뷰 {n}개,{n} reviews,レビュー {n}件,웹 v16 악보마켓
+w16c.mk_hot_rank,HOT {n}위,HOT #{n},HOT {n}位,웹 v16 악보마켓
+w16c.mk_mine,내가 산 악보,My scores,購入した楽譜,웹 v16 악보마켓
+w16c.mk_includes,이 악보에 담긴 것,What's in this score,この楽譜に含まれるもの,웹 v16 악보마켓
+w16c.mk_same,"같은 곡, 다른 해석","Same piece, other interpretations",同じ曲、別の解釈,웹 v16 악보마켓
+w16c.mk_same_sub,{title} · 선생님마다 달라요,{title} · each teacher reads it differently,{title}・先生ごとに違います,웹 v16 악보마켓
+w16c.mk_others,{name}의 다른 악보,More scores by {name},{name}のほかの楽譜,웹 v16 악보마켓
+w16c.mk_total_buyers,누적 구매 {n}명,{n} buyers in total,累計購入 {n}人,웹 v16 악보마켓
+w16c.mk_crit_too,이 선생님에게 내 연주 악보 코멘트도 받을 수 있어요.,You can also get this teacher's comments on your own playing.,この先生から自分の演奏へのコメントも受けられます。,웹 v16 악보마켓
+w16c.mk_rv_kind,구매 후기,Buyer review,購入レビュー,웹 v16 악보마켓
+w16c.mk_pv_btn,맛보기 · {n}쪽,Preview · {n} page(s),試し見・{n}ページ,웹 v16 악보마켓
+w16c.mk_kv_pv,맛보기,Preview,試し見,웹 v16 악보마켓
+w16c.mk_kv_pv_v,{n}쪽 · 나머지는 사면 보여요,{n} page(s) · the rest unlocks on purchase,{n}ページ・残りは購入後に表示,웹 v16 악보마켓
+w16c.mk_pv_nt,선생님이 고른 맛보기 쪽만 보여요 · 구매하면 {n}쪽 전체를 볼 수 있어요,Only the preview pages the teacher chose are shown · buy to see all {n} pages,先生が選んだ試し見ページだけ表示・購入すると全{n}ページを見られます,웹 v16 악보마켓
+w16c.mk_note_a,개인 연습용이에요 · 복제 · 공유 · 재판매는 할 수 없어요. 결제하면 바로 받을 수 있어,"For personal practice only · no copying, sharing or reselling. Because you get it right after paying,",個人練習用です・複製・共有・再販売はできません。決済後すぐ受け取れるため,웹 v16 악보마켓
+w16c.mk_note_b,구매 후 환불되지 않아요.,purchases can't be refunded.,購入後の返金はできません。,웹 v16 악보마켓
+w16c.mk_owned_btn,악보 보기,View score,楽譜を見る,웹 v16 악보마켓
+w16c.mk_owned_note,이미 산 악보예요 · 언제든 다시 볼 수 있어요,You own this score · view it again any time,購入済みの楽譜です・いつでも見られます,웹 v16 악보마켓
+w16c.mk_pay_eb,악보마켓 · 결제,Score market · Payment,楽譜マーケット・決済,웹 v16 악보마켓
+w16c.mk_k_annotated,해석,Annotated,解釈,웹 v16 악보마켓
+w16c.mk_k_arrangement,편곡,Arrangement,編曲,웹 v16 악보마켓
+w16c.mk_get,받는 것,You get,受け取るもの,웹 v16 악보마켓
+w16c.mk_get_annotated,선생님이 직접 필기한 악보 {n}쪽,{n} pages annotated by the teacher,先生が直接書き込んだ楽譜 {n}ページ,웹 v16 악보마켓
+w16c.mk_get_arrangement,선생님이 편곡한 악보 {n}쪽,{n} pages arranged by the teacher,先生が編曲した楽譜 {n}ページ,웹 v16 악보마켓
+w16c.mk_how_v,결제하면 바로 보기 · 언제든 다시 보기,View right after paying · any time again,決済後すぐ表示・いつでも再表示,웹 v16 악보마켓
+w16c.mk_amount,결제 금액,Amount,お支払い金額,웹 v16 악보마켓
+w16c.mk_method,결제 수단,Payment method,お支払い方法,웹 v16 악보마켓
+w16c.mk_method_v,결제사 창에서 카드 · 간편결제 중에 골라요,Choose card or easy pay in the payment window,決済会社の画面でカード・かんたん決済から選びます,웹 v16 악보마켓
+w16c.mk_agree_a,개인 연습용으로만 쓰고 복제 · 공유 · 재판매하지 않아요. 결제하면 바로 받을 수 있어,"I'll use it for personal practice only and won't copy, share or resell it. Because I get it right after paying, I confirm that",個人練習用にのみ使い、複製・共有・再販売しません。決済後すぐ受け取れるため,웹 v16 악보마켓
+w16c.mk_agree_b,구매 후에는 환불되지 않는 것,it can't be refunded after purchase,購入後は返金されないこと,웹 v16 악보마켓
+w16c.mk_agree_c,을 확인했어요,.,を確認しました,웹 v16 악보마켓
+w16c.mk_pay_nt,카드 번호는 이 화면에서 받지 않아요 · 결제사 창에서 진행돼요,We don't take card numbers here · payment continues in the provider's window,カード番号はこの画面では受け取りません・決済会社の画面で進みます,웹 v16 악보마켓
+w16c.mk_view,보기,View,見る,웹 v16 악보마켓
+w16c.mk_own_nt,악보마켓 악보는 구매 후 환불되지 않아요 · 언제든 다시 볼 수 있어요,Score market purchases can't be refunded · view them again any time,楽譜マーケットの楽譜は購入後返金されません・いつでも見られます,웹 v16 악보마켓
+w16c.mk_own_none,아직 산 악보가 없어요,No purchased scores yet,購入した楽譜はまだありません,웹 v16 악보마켓
+w16c.mk_done_h,결제를 마쳤어요,Payment complete,決済が完了しました,웹 v16 악보마켓
+w16c.mk_done_get,받기,Access,受け取り,웹 v16 악보마켓
+w16c.mk_done_get_v,지금 바로 · 언제든 다시 보기,Right now · any time again,今すぐ・いつでも再表示,웹 v16 악보마켓
+w16c.mk_done_own,내가 산 악보 보기,See my scores,購入した楽譜を見る,웹 v16 악보마켓
+w16c.mk_done_nt,구매 내역은 악보마켓 「내가 산 악보」에 남아요.,Your purchase stays under “My scores” in the score market.,購入履歴は楽譜マーケットの「購入した楽譜」に残ります。,웹 v16 악보마켓
 po.accept,수락하기,Accept,受諾する,웹 v15 12-20
 po.accept_by,{at}까지 수락,Accept by {at},{at}までに受諾,웹 v15 12-20
 po.accept_k_amount,정산 예정,Expected settlement,精算予定,웹 v15 12-20

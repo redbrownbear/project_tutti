@@ -9,6 +9,7 @@ import { uploadOne } from "../upload.js";
 import { mountYoutube } from "../youtube.js";
 import { go } from "../router.js";
 import { proWritePage } from "./pro-write.js";
+import { buyerResultHtml, isBuyerResult, mountBuyerResult } from "./result-buyer.js";
 
 /** 선생님이 코멘트를 쓸 수 있는 때: 작성 중, 또는 보낸 뒤 학생 보완 요청에 답하는 동안 */
 const SCORE_KEYS = ["accuracy", "rhythm", "tone", "pedal", "interpretation"].map((k) => [k, tr(`score.${k}`)]);
@@ -33,9 +34,12 @@ export async function viewerPage(el, { params }) {
     async () => {
       const s = pre?.s ?? (await api.submission(params.id)).submission;
       const [{ comments }, order] = await Promise.all([api.comments(s.id), pre?.order ?? api.order(s.orderId).then((r) => r.order)]);
-      return { s, comments, order };
+      // 코멘트가 도착한 학생은 결과 화면(웹 v16, result-buyer.js) — 자동 확인 일수는 선생님 정보에 실려 온다
+      const autoDays = isBuyerResult(order) ? await api.expert(order.expertId).then((r) => r.expert?.policies?.order_auto_confirm_days ?? null).catch(() => null) : null;
+      return { s, comments, order, autoDays };
     },
     ({ s, order }) => {
+      if (isBuyerResult(order)) return buyerResultHtml({ s, order });
       const expert = order.myRole === "expert";
       const canWrite = writable(order);
       return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="/orders/${s.orderId}">${tr("submit.order_detail")}</a>
@@ -59,6 +63,10 @@ export async function viewerPage(el, { params }) {
     },
   );
   if (!data) return;
+  if (isBuyerResult(data.order)) {
+    window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: data.order.myRole }));
+    return mountBuyerResult(el, data, () => viewerPage(el, { params }));
+  }
   const { s } = data;
   let comments = data.comments ?? [];
   const canWrite = writable(data.order);
