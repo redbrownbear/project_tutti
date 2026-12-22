@@ -27,6 +27,13 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # 실행할 때 넣은 비밀 값을 먼저 가린다. 뒤 단계의 env 줄은 단계가 시작될 때 로그에 그대로 찍히므로, 그 전에 가려 둬야 한다
+      - name: 입력값 가리기
+        run: |
+          for k in passphrase; do
+            v=$(jq -r --arg k "$k" '.inputs[$k] // ""' "$GITHUB_EVENT_PATH")
+            if [ -n "$v" ]; then echo "::add-mask::$v"; fi
+          done
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: projects/280254626815/locations/global/workloadIdentityPools/github/providers/github
@@ -60,6 +67,13 @@ jobs:
       id-token: write
       actions: write
     steps:
+      # 실행할 때 넣은 비밀 값을 먼저 가린다. 뒤 단계의 env 줄은 단계가 시작될 때 로그에 그대로 찍히므로, 그 전에 가려 둬야 한다
+      - name: 입력값 가리기
+        run: |
+          for k in passphrase; do
+            v=$(jq -r --arg k "$k" '.inputs[$k] // ""' "$GITHUB_EVENT_PATH")
+            if [ -n "$v" ]; then echo "::add-mask::$v"; fi
+          done
       - name: 산출물 받기
         env:
           GH_TOKEN: ${{ github.token }}
