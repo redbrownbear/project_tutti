@@ -22,6 +22,7 @@ on:
       dev_admin_accounts: { type: string, required: false }   # DEV 전용 관리자 테스트 계정(이메일 · 비밀번호). LIVE는 비운다
       test_login_emails: { type: string, required: false }    # 숨은 테스트 로그인(/login/test)으로 받는 이메일(PG 심사용). 비면 서버 기본값
       test_auto_approve_emails: { type: string, required: false }  # 심사 신청하면 바로 승인하는 테스트 선생님(PG 심사용)
+      admin_bootstrap_emails: { type: string, required: false }  # 관리자 역할을 처음 받을 회사 Google 이메일(쉼표 구분). 관리자 웹에 들어올 때 준다
       target: { type: string, default: "" }            # 수동 실행: all | api | web. 비면 바뀐 파일로 판단
 
 jobs:
@@ -104,6 +105,7 @@ jobs:
           DEV_ADMINS: ${{ inputs.dev_admin_accounts }}
           TEST_LOGINS: ${{ inputs.test_login_emails }}
           TEST_APPROVES: ${{ inputs.test_auto_approve_emails }}
+          ADMIN_BOOTSTRAP: ${{ inputs.admin_bootstrap_emails }}
         run: |
           # 쉼표가 든 값이 있어서 구분자를 |로 바꾼다(^|^)
           vars="^|^CORS_ORIGINS=$CORS|WEB_BASE_URL=$WEB_BASE"
@@ -111,6 +113,7 @@ jobs:
           if [ -n "$DEV_DOMAINS" ]; then vars="$vars|DEV_ACCESS_DOMAINS=$DEV_DOMAINS"; fi
           if [ -n "$TEST_LOGINS" ]; then vars="$vars|TEST_LOGIN_EMAILS=$TEST_LOGINS"; fi
           if [ -n "$TEST_APPROVES" ]; then vars="$vars|TEST_AUTO_APPROVE_EMAILS=$TEST_APPROVES"; fi
+          if [ -n "$ADMIN_BOOTSTRAP" ]; then vars="$vars|ADMIN_BOOTSTRAP_EMAILS=$ADMIN_BOOTSTRAP"; fi
           gcloud run deploy lessonnote-api --source . --region "$REGION" --project "$PROJECT" --quiet \
             --update-env-vars "$vars"
           gcloud run services describe lessonnote-api --region "$REGION" --project "$PROJECT" \
