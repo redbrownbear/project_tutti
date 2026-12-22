@@ -1,5 +1,6 @@
-// 소개(랜딩) — 웹 v15 시안(2026-12-19, 웹 v6 "랜딩 F" 복사본): 첫 출시 범위인 악보 코멘트 + 악보마켓에 집중.
+// 소개(랜딩) — 웹 v16 시안(2026-12-22 맞춤, 웹 v6 "랜딩 F" 바탕): 첫 출시 범위인 악보 코멘트 + 악보마켓에 집중.
 // 히어로 → 칸 3개(손필기 · 악보마켓 · 익명) → 올리기 / 코멘트 → 고민 → 특징 → 선생님 → 비교 → 질문 → 마지막 버튼.
+// 얼굴은 학생이 직접 가린 영상을 올린다(2026-12-22 결정) — 자동 모자이크 문구는 쓰지 않는다.
 // 섹션 라벨 · Step 번호 · 숫자 섹션 · 온라인 · 대면 · 메시지 칸은 뺐다. 선생님 카드 · 악보 표지는 실제 목록에서만 만든다.
 // 시안의 예시 후기 칸은 실제가 아니라서 넣지 않았다.
 import { api } from "../api.js";
@@ -21,20 +22,25 @@ const FEAT_IC = [
   "M4 5h16v11H8l-4 4V5z",
   "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5v4l3 2",
   "M12 3a9 9 0 1 0 9 9h-9V3z",
-  "M5 12l4 4L19 6",
+  "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z",
 ];
 // 고민 쪽지가 흩어져 있을 때의 위치 [x, y, 기울기]
 const PAIN_POS = [[-34, 46, -8], [18, -30, 6], [-12, 58, -4], [40, 22, 9], [-44, -26, 7], [10, 52, -9], [36, -18, 5]];
 // 비교표: [학원 글, 학원 O/X, 유튜브 글, 유튜브 O/X, 레슨링크 글, O/X]. @N · @P는 실제 숫자로 바꾼다
 const CMP = [
-  ["cmp_a1", 1, "cmp_b1", 0, "cmp_c1", 1],
+  ["cmp_a1", 1, "cmp_b1", 0, "v16.cmp_c1", 1],
   ["cmp_a2", 0, "cmp_b2", 1, "cmp_c2", 1],
+  ["v15.cmp_a8", 0, "v15.cmp_b8", 0, "v15.cmp_c8", 1],
   ["cmp_a3", 0, "cmp_b3", 0, "@N", 1],
   ["cmp_a4", 1, "cmp_b4", 0, "cmp_c4", 1],
-  ["cmp_a5", 0, "cmp_b5", 0, "v15.cmp_c5", 1],
-  ["v15.cmp_a8", 0, "v15.cmp_b8", 0, "v15.cmp_c8", 1],
-  ["cmp_a6", 0, "cmp_b6", 0, "cmp_c6", 1],
+  ["cmp_a6", 0, "cmp_b5", 0, "v16.cmp_c6", 1],
   ["cmp_a7", 0, "cmp_b7", 0, "@P", 1],
+];
+// 악보마켓 칸의 악보 표지(꾸밈 그림): [빠르기말, 음표 높이, 동그라미 x, 셈여림, 셈여림 x]
+const COVERS = [
+  ["Moderato", [49, 56, 47, 54, 61, 52], 83, "pp", 18],
+  ["Largo – Moderato", [52, 59, 50, 57, 48, 55], 96, "dim.", 108],
+  ["Allegro", [55, 46, 53, 60, 51, 58], 109, "p", 18],
 ];
 
 /** "글 {em} 글" 꼴 문장에서 {em} 자리에 주황 글자를 넣는다 */
@@ -42,6 +48,8 @@ const hl = (key, emKey, vars) => {
   const [a, b = ""] = t(key, vars).split("{em}");
   return html`${a}<span class="o">${t(emKey)}</span>${b}`;
 };
+/** "글 [주황] 글" 꼴 문장에서 [ ] 안을 주황 글자로 */
+const mark = (s) => raw(s.split(/\[([^\]]*)\]/).map((x, i) => String(i % 2 ? html`<span class="o">${x}</span>` : html`${x}`)).join(""));
 /** 한 단어씩 떠오르는 제목. *로 시작하는 단어는 주황 */
 function words(s) {
   let k = 0;
@@ -78,6 +86,22 @@ function scoreCard() {
     <path class="d d3" pathLength="1" d="M262 272c8-8 15 8 23 0s15 8 23 0 15 8 23 0 15 8 23 0 15 8 23 0 15 8 23 0 15 8 23 0"/>
     <text class="hw h3" x="276" y="304" transform="rotate(-2 276 304)">${String(html`${t("landing.pen3")}`)}</text>
     <path class="d d4" pathLength="1" d="M432 170l9 10 18-24"/></g></svg>`);
+}
+function cover(i) {
+  const [tempo, ys, cx, dyn, dx] = COVERS[i];
+  const ink = 'stroke="#191917" stroke-width=".5"';
+  const pen = 'stroke="#FB4913" stroke-width="1.2" fill="none"';
+  const music = 'fill="#191917" font-family="Noto Music,Segoe UI Symbol,Apple Symbols,serif"';
+  let h = "";
+  for (let l = 0; l < 5; l++) h += `<path d="M8 ${44 + l * 5}H146" ${ink}/><path d="M8 ${78 + l * 5}H146" ${ink}/>`;
+  h += `<path d="M8 44V98" stroke="#191917" stroke-width=".7"/><text x="10" y="61" font-size="22" ${music}>\u{1D11E}</text><text x="11" y="90" font-size="15" ${music}>\u{1D122}</text>`;
+  ys.forEach((y, k) => {
+    const x = 42 + k * 17;
+    h += `<ellipse cx="${x}" cy="${y}" rx="2.8" ry="2" fill="#191917" transform="rotate(-20 ${x} ${y})"/>`;
+  });
+  h += `<path d="M50 40Q92 28 134 40" ${pen}/><ellipse cx="${cx}" cy="86" rx="11" ry="6" ${pen}/>`;
+  h += `<text x="14" y="32" font-size="7.5" font-weight="600" fill="#FB4913">${tempo}</text><text x="${dx}" y="112" font-size="9" font-style="italic" font-weight="700" fill="#FB4913" font-family="Georgia,serif">${dyn}</text>`;
+  return raw(`<svg viewBox="0 0 154 118" aria-hidden="true">${h}</svg>`);
 }
 // 악보 한 장 (SVG) + 주황 펜 필기 — data-a ~ data-b 구간(스크롤 진행도)에서 그려진다
 function sheet() {
@@ -202,12 +226,12 @@ function landingHtml(data, notes) {
   top.slice(0, 28).forEach((x, i) => (i % 2 ? r2 : r1).push(x));
   const tName = t("landing.teacher");
   const tAv = html`<span class="w5pic av ini" aria-hidden="true">${tName[0]}</span>`;
-  const pains = [1, 2, 3, 5, 6, 7].map((i) => t(`landing.pain${i}`));
-  pains.splice(3, 0, t("v15.pain4"));
+  const pains = ["landing.pain1", "landing.pain2", "v16.pain3", "v16.pain4", "v16.pain5", "v16.pain6", "landing.pain7"].map((k) => t(k));
   const cols = [[t("landing.cmp_h1"), 0], [t("landing.cmp_h2"), 2], [t("landing.cmp_h3"), 4]];
-  const cmpText = (v) => (v === "@N" ? t("landing.cmp_n", { n: S.n || "" }) : v === "@P" ? (S.minP ? t("landing.cmp_p", { p: won(S.minP) }) : t("landing.cmp_p0")) : v.startsWith("v15.") ? t(v) : t(`landing.${v}`));
+  const cmpText = (v) => (v === "@N" ? t("v16.cmp_n", { n: S.n || "" }) : v === "@P" ? (S.minP ? t("landing.cmp_p", { p: won(S.minP) }) : t("landing.cmp_p0")) : /^v1\d\./.test(v) ? t(v) : t(`landing.${v}`));
   // 코멘트 기한(일)은 정책값(order_feedback_deadline_hours)에서만 — 값이 없으면 숫자 없이 쓴다
   const days = data.deadlineHours ? Math.max(1, Math.round(data.deadlineHours / 24)) : null;
+  const fixDays = data.fixDays || null;
   const feats = [
     ["landing.f1", "landing.f1_sub"],
     ["landing.f2", "landing.f2_sub"],
@@ -219,60 +243,55 @@ function landingHtml(data, notes) {
   const faqs = [
     [t("landing.q1"), t("v15.a1")],
     [t("v15.q_anon"), t("v15.a_anon")],
-    [t("v15.q_market"), t("v15.a_market")],
     [t("landing.q3"), t("v15.a3")],
     ...(S.minP ? [[t("landing.q4"), t("v15.a4", { p: won(S.minP) })]] : []),
     [t("landing.q5"), t("v15.a5")],
-    [t("landing.q6"), t("landing.a6")],
+    [t("landing.q6"), days && fixDays ? t("v16.a6_days", { n: days, m: fixDays }) : t("landing.a6")],
+    [t("v15.q_market"), t("v15.a_market")],
     [t("landing.q8"), t("v15.a8")],
   ];
-  const covers = notes.slice(0, 3);
 
   return html`<div class="w5 w5F ld ldF v15"><div class="lf">
   <section class="lf-hero"><div class="lf-in lf-hg"><div class="lf-ht">
     <h1><span>${t("v15.h1a")}</span> <span>${t("v15.h1b")}</span> <span class="o">${t("v15.h1c")}</span></h1>
-    <p class="hs"><span>${t("v15.hero_l1")}</span> <span>${t("v15.hero_l2")}</span></p>
+    <p class="w15hp">${t("v15.hero_l1")} <br><b>${t("v16.hero_b")}</b> ${t("v16.hero_c")}</p>
     <div class="lf-cta"><a class="lf-bt or" href="/find">${t("landing.start")}${svg(I.ar, 2)}</a><a class="lf-bt gh" href="/join">${t("header.become_teacher")}</a></div>
   </div>${hero.length ? html`<div class="lf-hc"><div class="lf-car"><div class="hcar" id="fhcar">${hero.map((x, i) => heroCard(x, i, hero.length))}</div></div>
     <div class="hdots"><button type="button" data-fhm="-1" aria-label="${t("find.prev")}">‹</button>${hero.map((_, i) => html`<i data-fhi="${i}"></i>`)}<button type="button" data-fhm="1" aria-label="${t("find.next")}">›</button></div></div>` : ""}</div></section>
 
-  <section class="lf-sec"><div class="lf-in">${head("", t("v15.one_title"))}
+  <section class="lf-sec"><div class="lf-in">${head("", mark(t("v15.one_title")))}
     <div class="lf-bento">
-    <article class="bx b-sc" data-lfr data-lfv="sc"><div class="tp"><h3>${t("landing.sc_title")}</h3><p>${t("v15.sc_sub")}</p><ul class="gets">${["v15.sc_get1", "v15.sc_get2", "v15.sc_get3", "landing.sc_get4"].map((k) => html`<li>${svg(I.ck, 2.6)}${t(k)}</li>`)}</ul></div>
+    <article class="bx b-sc" data-lfr data-lfv="sc"><div class="tp"><h3>${t("landing.sc_title")}</h3><p>${t("v15.sc_sub")}</p><ul class="gets">${["v15.sc_get1", "v15.sc_get2", "v15.sc_get3", "v16.sc_get4"].map((k) => html`<li>${svg(I.ck, 2.6)}${t(k)}</li>`)}</ul></div>
       <div class="paper"><div class="who">${tAv}<span><b>${tName}</b><small>${t("landing.writing")}<i class="dots"><u></u><u></u><u></u></i></small></span></div>${scoreCard()}</div></article>
-    <article class="bx b-on b-mk" data-lfr><div class="tp"><h3>${t("v15.mk_title")}</h3><p>${t("v15.mk_sub")}</p></div>
-      <div class="cvs" aria-hidden="true">${[0, 1, 2].map((i) => {
-        const n = covers[i];
-        return html`<span class="cv k${i}">${n ? html`<b>${n.title}</b><small>${n.composer ?? ""}</small>` : html`<i></i><i></i><i></i>`}</span>`;
-      })}</div>
-      <a class="lf-bt dk sm" href="/market">${t("v15.mk_go")}${svg(I.ar, 2)}</a></article>
-    <article class="bx b-ms b-an" data-lfr><div class="tp"><h3>${t("v15.an_title")}</h3><p>${t("v15.an_sub")}</p></div>
-      <div class="vid" aria-hidden="true"><span class="fc"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="pl"></span><span class="nm">${t("v15.anon_student")}</span><span class="mo">${t("v15.mosaic")}</span></div></article>
+    <article class="bx b-on w15mk" data-lfr><div class="w15cv">${[0, 1, 2].map((i) => html`<a class="c c${i}" href="${notes[i] ? `/market/${notes[i].id}` : "/market"}" aria-label="${notes[i]?.title || t("v16.mk_cover")}">${cover(i)}</a>`)}</div>
+      <div class="tp"><h3>${t("v15.mk_title")}</h3><p>${t("v15.mk_sub")}</p><a class="lf-bt dk w15go" href="/market">${t("v15.mk_go")}${svg(I.ar, 2)}</a></div></article>
+    <article class="bx b-ms w15an" data-lfr><div class="w15vd" aria-hidden="true"><span class="ph"><i class="w15sil"></i><i class="w15key"></i><i class="w15mz"></i></span><span class="w15tg">${t("v16.vd_tag")}</span><span class="w15pl">▶</span><span class="w15tm">${t("v16.vd_time")}</span></div>
+      <div class="tp"><h3>${t("v15.an_title")}</h3><p>${t("v15.an_sub")}</p></div></article>
     </div></div></section>
 
   <section class="lf-sec lf-cm"><div class="lf-in lf-cg"><div class="lf-cl"><div class="lf-cp" data-lfsp>${sheet()}</div></div><div class="lf-cr">
     <div class="lf-cst"><h2 class="lf-ctt" data-lfr aria-label="${t("v15.step1").replace(/\*/g, "")}"><span aria-hidden="true">${words(t("v15.step1"))}</span></h2><p class="lf-csub" data-lfr>${t("v15.step1_sub")}</p>
-      <div class="lf-fm" data-lfr><h4>${t("v15.form_title")}</h4><dl>
-        <dt>${t("v15.form_video")}</dt><dd>${t("v15.form_video_v")}</dd>
-        <dt>${t("v15.form_score")}</dt><dd>${t("v15.form_score_v")}</dd>
-        <dt>${t("v15.form_worry")}</dt><dd>${t("v15.form_worry_v")}</dd>
-        <dt>${t("v15.form_name")}</dt><dd><b>${t("v15.anon_student")}</b></dd></dl></div></div>
+      <div class="w15up" data-lfr>
+        <div class="r"><i>▶</i><span><b>${t("v15.form_video")}</b><small>${t("v16.up_video_v")}</small></span><em>${t("v16.up_video_tag")}</em></div>
+        <div class="r"><i>♪</i><span><b>${t("v15.form_score")}</b><small>${t("v16.up_score_v")}</small></span></div>
+        <div class="r"><i>?</i><span><b>${t("v15.form_worry")}</b><small>${t("v16.up_worry_v")}</small></span></div>
+        <div class="r an"><i>◐</i><span><b>${t("v15.form_name")}</b><small>${t("v16.up_name_v")}</small></span></div></div></div>
     <div class="lf-cst"><h2 class="lf-ctt" data-lfr aria-label="${t("v15.step2").replace(/\*/g, "")}"><span aria-hidden="true">${words(t("v15.step2"))}</span></h2><p class="lf-csub" data-lfr>${t("v15.step2_sub")}</p>
-      <div class="lf-fm" data-lfr><h4>${t("v15.res_title")}</h4><ol>${[1, 2, 3].map((i) => html`<li>${t(`v15.res_line${i}`)}</li>`)}</ol>
-        <div class="pgs">${[1, 2, 3].map((i) => html`<span>${i}</span>`)}</div>
-        <p class="ft"><span>${t("v15.res_pdf")}</span><span>${t("landing.sc_get4")}</span></p></div></div>
+      <div class="w15cm" data-lfr><div class="hd">${tAv}<span><b>${t("v16.cm_arrived")}</b><small>${t("v16.cm_meta")}</small></span></div>
+        <ol>${[1, 2, 3].map((i) => html`<li>${t(`v15.res_line${i}`)}</li>`)}</ol>
+        <div class="ft"><span>${fixDays ? t("v16.cm_fix_days", { n: fixDays }) : t("v16.cm_fix")}</span><b>${t("v15.res_pdf")}</b></div></div></div>
   </div></div></section>
 
-  <section class="lf-sec gy"><div class="lf-in">${head("", t("v15.pain_title"), t("v15.pain_sub"))}
+  <section class="lf-sec gy"><div class="lf-in">${head("", mark(t("v15.pain_title")), t("v15.pain_sub"))}
     <div class="lf-pain" data-lfpain>${pains.map((p, i) => {
       const s = PAIN_POS[i % PAIN_POS.length];
-      return html`<div class="pn k${i % 4}" style="--x:${s[0]}px;--y:${s[1]}px;--r:${s[2]}deg"><p>${p}</p></div>`;
+      return html`<div class="pn k${i % 4}" style="--x:${s[0]}px;--y:${s[1]}px;--r:${s[2]}deg"><p>${raw(p.split("|").map((x) => String(html`${x}`)).join("<br>"))}</p></div>`;
     })}</div></div></section>
 
-  <section class="lf-sec"><div class="lf-in">${head("", t("v15.way_title"))}
-    <div class="lf-feat">${feats.map(([h, sub], i) => html`<article data-lfr style="--d:${(i % 3) * 70}ms"><span class="ic">${svg(FEAT_IC[i], 1.7)}</span><h3>${t(h)}</h3><p>${t(sub, { n: days })}</p></article>`)}</div></div></section>
+  <section class="lf-sec"><div class="lf-in">${head("", mark(t("v15.way_title")))}
+    <div class="lf-feat">${feats.map(([h, sub], i) => html`<article data-lfr style="--d:${(i % 3) * 70}ms"><span class="ic">${svg(FEAT_IC[i], 1.7)}</span><em>${String(i + 1).padStart(2, "0")}</em><h3>${t(h)}</h3><p>${t(sub, { n: days })}</p></article>`)}</div></div></section>
 
-  ${r1.length >= 2 ? html`<section class="lf-sec gy tch"><div class="lf-in">${head("", hl("landing.tch_title", "landing.tch_em"), t("landing.tch_sub"))}</div>
+  ${r1.length >= 2 ? html`<section class="lf-sec gy tch"><div class="lf-in">${head("", hl("landing.tch_title", "landing.tch_em"), t("v16.tch_sub"))}</div>
     <div class="lf-mq" data-lfr><div class="tr">${r1.map((x) => teacherChip(x))}${r1.map((x) => teacherChip(x, true))}</div></div>
     ${r2.length >= 2 ? html`<div class="lf-mq rv" data-lfr><div class="tr">${r2.map((x) => teacherChip(x))}${r2.map((x) => teacherChip(x, true))}</div></div>` : ""}
     <div class="lf-in ctr" data-lfr><a class="lf-bt dk" href="/find">${t("landing.see_all")}${svg(I.ar, 2)}</a></div></section>` : ""}
@@ -282,7 +301,7 @@ function landingHtml(data, notes) {
 
   <section class="lf-sec gy"><div class="lf-in lf-fq"><div class="l">${head("", t("landing.faq_title"))}</div><div class="r" data-lfr>${faqs.map(([q, a], i) => html`<div class="qa${i ? "" : " op"}"><button type="button" data-lfq aria-expanded="${i ? "false" : "true"}"><span>${q}</span><i></i></button><div class="an"><div><p>${a}</p></div></div></div>`)}</div></div></section>
 
-  <section class="lf-sec end"><div class="lf-in"><div class="lf-end" data-lfr><h2>${t("landing.end1")} <span>${t("landing.end2")}</span></h2><p>${t("v15.end_sub")}</p><div class="bts"><a class="lf-bt wh" href="/find">${t("landing.start")}${svg(I.ar, 2)}</a><a class="lf-bt ln" href="/market">${t("v15.mk_go")}</a></div></div></div></section>
+  <section class="lf-sec end"><div class="lf-in"><div class="lf-end" data-lfr><h2>${t("landing.end1")} <span>${t("landing.end2")}</span></h2><p>${t("landing.end_sub")}</p><div class="bts"><a class="lf-bt wh" href="/find">${t("landing.start")}${svg(I.ar, 2)}</a><a class="lf-bt ln" href="/market">${t("v15.mk_go")}</a></div></div></div></section>
   </div></div>`;
 }
 
@@ -426,6 +445,7 @@ export async function landingPage(el) {
     api.refundPolicy().catch(() => null),
   ]);
   data.deadlineHours = pol?.orderFeedbackDeadlineHours ?? null;
+  data.fixDays = pol?.commentFixRequestDays ?? null;
   el.innerHTML = String(landingHtml(data, notes));
   animate(el.querySelector(".ldF"));
 }
