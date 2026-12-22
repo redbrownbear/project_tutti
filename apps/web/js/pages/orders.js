@@ -7,6 +7,7 @@ import { go } from "../router.js";
 import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STEPS_EXPERT, awaitingAccept, isCritDraft, statusChip, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
+import { buyerCritDetail, mountTeacherPhoto } from "./order-buyer.js";
 import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, followUp, lessonPanel } from "./order-panels.js";
 
 
@@ -36,11 +37,15 @@ export async function orderPage(el, { params }) {
       const subs = ["paid", "waiting_submission"].includes(order.status) || ["lesson", "note"].includes(order.service?.kind)
         ? []
         : ((await api.submissions(order.id)).submissions ?? []);
-      return { order, subs };
+      // 학생 쪽 악보 코멘트(웹 v16): 선생님 카드 · 정책 일수를 같이 읽는다(없어도 화면은 그린다)
+      const buyerCrit = order.myRole !== "expert" && (order.service?.kind ?? "crit") === "crit" && !isCritDraft(order);
+      const [expert, policy] = buyerCrit ? await Promise.all([api.expert(order.expertId).then((r) => r.expert).catch(() => null), api.refundPolicy().catch(() => null)]) : [null, null];
+      return { order, subs, buyerCrit, expert, policy };
     },
-    ({ order: o, subs }) => {
+    ({ order: o, subs, buyerCrit, expert, policy }) => {
       const role = o.myRole;
       window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role, lesson: o.service?.kind === "lesson" } }));
+      if (buyerCrit) return buyerCritDetail(o, subs, { expert, policy });
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : role === "expert" ? ORDER_STEPS_EXPERT : ORDER_STEPS;
       let idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
       // 먼저 결제한 레슨: 결제(1) → 선생님 확정(2) → 레슨 완료(3)
@@ -88,6 +93,7 @@ export async function orderPage(el, { params }) {
   const o = data.order;
   if (o.lesson) renderMaterials(el.querySelector("#mats"), o);
   if (o.noResponse && o.myRole !== "expert") renderSimilar(el.querySelector("#similar .sim-list"), o);
+  if (data.buyerCrit) mountTeacherPhoto(el);
 
   el.querySelector("[data-img]")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
@@ -100,6 +106,12 @@ export async function orderPage(el, { params }) {
     if (!b) return;
     const run = {
       pay: () => startPayment(o.id),
+      cancelask: async () => {
+        if (!(await confirmDialog({ title: tr("w16c.cancel_title"), body: tr("w16c.cancel_body"), cancel: tr("w16c.cancel_keep"), ok: tr("w16c.cancel_ok") }))) return;
+        await api.cancelOrder(o.id);
+        toast(tr("orders.186"));
+        reload();
+      },
       cancel: async () => {
         const v = await confirmDialog({ title: tr("orders.073"), body: tr("orders.074"), fields: [{ key: "reason", label: tr("orders.075"), type: "textarea" }], ok: tr("orders.076"), danger: true });
         if (!v) return;
