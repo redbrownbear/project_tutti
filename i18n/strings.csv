@@ -3189,6 +3189,63 @@ w16c.rv_note,리뷰는 선생님 프로필에 이름 일부를 가리고 보여�
 w16c.rv_later,나중에 할게요,Maybe later,あとでします,웹 v16 학생 내 코멘트
 w16c.rv_ok_pre,확인하고 리뷰 올리기,Confirm and post review,確認してレビューを投稿,웹 v16 학생 내 코멘트
 w16c.rv_ok_post,리뷰 올리기,Post review,レビューを投稿,웹 v16 학생 내 코멘트
+w16c.n_fix_pause_tail,그동안 자동 확인은 멈춰요,auto-confirm is paused meanwhile,その間自動確認は止まります,웹 v16 학생 마이 · 알림
+w16c.my_role,학생,Student,生徒,웹 v16 학생 마이 · 알림
+w16c.my_menu_market,악보마켓,Score market,楽譜マーケット,웹 v16 학생 마이 · 알림
+w16c.my_menu_noti,알림,Notifications,お知らせ,웹 v16 학생 마이 · 알림
+w16c.my_stat_orders,내 코멘트,My comments,マイコメント,웹 v16 학생 마이 · 알림
+w16c.my_stat_n,건,,件,웹 v16 학생 마이 · 알림
+w16c.my_stat_favs,찜한 선생님,Favorite teachers,お気に入りの先生,웹 v16 학생 마이 · 알림
+w16c.my_stat_p,명,,人,웹 v16 학생 마이 · 알림
+w16c.my_teach_sub,"LessonLink에서 바로 가입하고, 코멘트와 악보마켓 판매로 수익을 만들 수 있어요.",Join right on LessonLink and earn from comments and score market sales.,LessonLinkですぐに登録して、コメントと楽譜マーケットの販売で収益を得られます。,웹 v16 학생 마이 · 알림
+w16c.my_go_market_sub,선생님의 코멘트 노트 · 곡 단위,Teachers' comment notes · by piece,先生のコメントノート・曲単位,웹 v16 학생 마이 · 알림
+w16c.my_go_sched,일정,Schedule,日程,웹 v16 학생 마이 · 알림
+w16c.my_go_sched_sub,내 목표 D-day · 마감 알림,D-day to my goals · deadline alerts,目標までのD-day・締切のお知らせ,웹 v16 학생 마이 · 알림
+w16c.my_recent_rev,자료 다시 요청,Materials requested again,資料の再依頼,웹 v16 학생 마이 · 알림
+w16c.my_leave_short,탈퇴하기,Delete account,退会する,웹 v16 학생 마이 · 알림
+w16c.prof_note,"선생님이 필기할 때 참고해요. 이름은 선생님에게만 보이고, 리뷰에는 가려져서 보여요.",Teachers refer to this when writing notes. Your name is shown only to the teacher and is partly hidden in reviews.,先生が書き込むときの参考にします。名前は先生にだけ表示され、レビューでは一部が隠されます。,웹 v16 학생 마이 · 알림
+w16c.pay_h_date,결제일,Paid on,支払い日,웹 v16 학생 마이 · 알림
+w16c.pay_h_what,내용,Details,内容,웹 v16 학생 마이 · 알림
+w16c.pay_h_state,상태,Status,状態,웹 v16 학생 마이 · 알림
+w16c.pay_h_amount,금액,Amount,金額,웹 v16 학생 마이 · 알림
+w16c.pay_ok,승인,Approved,承認,웹 v16 학생 마이 · 알림
+w16c.pay_refund,환불,Refunded,返金,웹 v16 학생 마이 · 알림
+w16c.pay_note,카드 번호는 LessonLink에 저장되지 않아요.,Your card number is never stored on LessonLink.,カード番号はLessonLinkに保存されません。,웹 v16 학생 마이 · 알림
+w16c.noti_new,새 알림 {n}건,{n} new notifications,新しいお知らせ{n}件,웹 v16 학생 마이 · 알림
+w16c.noti_none_new,새 알림이 없어요,No new notifications,新しいお知らせはありません,웹 v16 학생 마이 · 알림
+w16c.noti_read_all,모두 읽음,Mark all read,すべて既読,웹 v16 학생 마이 · 알림
+w16c.noti_empty,알림이 없어요,No notifications,お知らせはありません,웹 v16 학생 마이 · 알림
+w16c.noti_note,코멘트 도착 · 자료 요청 · 결제 알림은 꺼도 알림함에는 남아요.,"Comment arrival, material request and payment alerts stay in this inbox even when turned off.",コメント到着・資料依頼・支払いのお知らせは、オフにしてもここに残ります。,웹 v16 학생 마이 · 알림
+w16c.noti_k_order,코멘트,Comment,コメント,웹 v16 학생 마이 · 알림
+w16c.noti_k_pay,결제,Payment,支払い,웹 v16 학생 마이 · 알림
+w16c.noti_k_notice,공지,Notice,お知らせ,웹 v16 학생 마이 · 알림
+w16c.noti_k_note,악보,Score,楽譜,웹 v16 학생 마이 · 알림
+w16c.noti_k_etc,알림,Alert,通知,웹 v16 학생 마이 · 알림
+w16c.set_noti,알림,Notifications,お知らせ,웹 v16 학생 마이 · 알림
+w16c.set_core,코멘트 · 결제 알림,Comment · payment alerts,コメント・支払いのお知らせ,웹 v16 학생 마이 · 알림
+w16c.set_core_sub,도착 · 자료 요청 · 환불,Arrival · material requests · refunds,到着・資料依頼・返金,웹 v16 학생 마이 · 알림
+w16c.set_always,항상 받음,Always on,常に受け取る,웹 v16 학생 마이 · 알림
+w16c.set_browser,브라우저 알림,Browser notifications,ブラウザ通知,웹 v16 학생 마이 · 알림
+w16c.set_browser_sub,끄면 알림함에만 쌓여요,"When off, alerts only go to your inbox",オフにするとお知らせ一覧にだけ溜まります,웹 v16 학생 마이 · 알림
+w16c.set_alimtalk,카카오톡 알림톡으로도 받기,Also get KakaoTalk alerts,カカオトークのお知らせでも受け取る,웹 v16 학생 마이 · 알림
+w16c.set_alimtalk_sub,간편로그인한 계정으로 함께 보내요,Also sent to your social login account,かんたんログインのアカウントにも送ります,웹 v16 학생 마이 · 알림
+w16c.set_marketing,이벤트 · 혜택 알림,Events · offers,イベント・特典のお知らせ,웹 v16 학생 마이 · 알림
+w16c.set_marketing_sub,선택 동의 · 언제든 끌 수 있어요,Optional consent · turn off any time,任意の同意・いつでもオフにできます,웹 v16 학생 마이 · 알림
+w16c.set_night,밤 9시~아침 8시에도 받기,Also receive 9pm–8am,夜9時〜朝8時にも受け取る,웹 v16 학생 마이 · 알림
+w16c.set_night_sub,야간 알림은 따로 동의한 분께만 보내요,Night alerts go only to those who agreed separately,夜間のお知らせは別途同意した方にだけ送ります,웹 v16 학생 마이 · 알림
+w16c.set_changed,알림 설정을 바꿨어요,Notification settings updated,お知らせ設定を変更しました,웹 v16 학생 마이 · 알림
+w16c.set_login_account,로그인 계정,Login account,ログインアカウント,웹 v16 학생 마이 · 알림
+w16c.set_login_with,{provider} 간편로그인,{provider} login,{provider}かんたんログイン,웹 v16 학생 마이 · 알림
+w16c.help_ask,문의 남기기,Leave an inquiry,問い合わせを残す,웹 v16 학생 마이 · 알림
+w16c.help_ask_note,답변은 알림과 간편로그인 계정으로 보내 드려요.,We'll send the answer by notification and to your login account.,回答はお知らせとかんたんログインのアカウントにお送りします。,웹 v16 학생 마이 · 알림
+w16c.help_rep_teacher,선생님 신고하기,Report a teacher,先生を通報する,웹 v16 학생 마이 · 알림
+w16c.help_rep_teacher_sub,서비스 밖 결제 유도 · 부적절한 말 · 허위 경력,Off-platform payment requests · inappropriate words · false credentials,サービス外決済への誘導・不適切な発言・虚偽の経歴,웹 v16 학생 마이 · 알림
+w16c.help_rep_content,리뷰 · 소개 영상 신고하기,Report a review or intro video,レビュー・紹介動画を通報する,웹 v16 학생 마이 · 알림
+w16c.help_rep_content_sub,저작권 침해 · 사실과 다른 내용,Copyright infringement · untrue content,著作権侵害・事実と異なる内容,웹 v16 학생 마이 · 알림
+w16c.files_note,올린 영상과 악보는 신청한 선생님만 볼 수 있어요. 필요 없는 파일은 직접 지울 수 있어요.,Only the teacher you requested can see your videos and scores. You can delete files you no longer need.,アップロードした動画と楽譜は申し込んだ先生だけが見られます。不要なファイルは自分で削除できます。,웹 v16 학생 마이 · 알림
+w16c.files_foot,진행 중인 신청에 쓰이는 파일은 끝난 뒤에 지울 수 있어요. 지운 파일은 되돌릴 수 없어요.,Files used by a request in progress can be deleted after it ends. Deleted files can't be restored.,進行中の申し込みで使われているファイルは終了後に削除できます。削除したファイルは元に戻せません。,웹 v16 학생 마이 · 알림
+w16c.files_in_use,사용 중,In use,使用中,웹 v16 학생 마이 · 알림
+w16c.files_in_use_sub,진행 중인 신청에 쓰이고 있어요,Used by a request in progress,進行中の申し込みで使われています,웹 v16 학생 마이 · 알림
 po.accept,수락하기,Accept,受諾する,웹 v15 12-20
 po.accept_by,{at}까지 수락,Accept by {at},{at}までに受諾,웹 v15 12-20
 po.accept_k_amount,정산 예정,Expected settlement,精算予定,웹 v15 12-20

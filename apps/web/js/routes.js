@@ -50,6 +50,7 @@ export const routes = [
   { path: "/my/payments", page: myPage("payments"), auth: true },
   { path: "/my/favorites", page: myPage("favorites"), auth: true },
   { path: "/my/notes", page: myPage("notes"), auth: true },
+  { path: "/my/notifications", page: myPage("notifications"), auth: true },
   { path: "/my/files", page: myPage("files"), auth: true },
   { path: "/my/settings", page: myPage("settings"), auth: true },
   { path: "/help", page: myPage("help") },

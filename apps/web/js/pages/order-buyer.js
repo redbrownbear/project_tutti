@@ -91,7 +91,7 @@ export function critState(o, x = {}) {
             { l: tr("w16c.f_tproc"), s: f?.respondBy ? tr("w16c.f_until", { d: md(f.respondBy) }) : "", c: "cur" },
             { l: tr("step.v_checked"), s: tr("w16c.f_auto_paused"), c: "" },
           ],
-          note: reason ? `${reason} · ${tr("w16c.n_fix_pause").split(" · ").pop()}` : tr("w16c.n_fix_pause"),
+          note: reason ? `${reason} · ${tr("w16c.n_fix_pause_tail")}` : tr("w16c.n_fix_pause"),
           now: f?.respondBy ? tr("w16c.now_fix", { reason, d: md(f.respondBy) }) : tr("w16c.n_fix_pause"),
         };
       }
