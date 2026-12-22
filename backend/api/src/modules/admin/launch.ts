@@ -21,7 +21,7 @@ export const REQUIRED_POLICIES = [
   'file_retention_days',
 ] as const;
 
-const SWITCHES = ['trade_open', 'payment_test_mode', 'lesson_room_test_mode', 'teacher_preregistration_open', 'self_settlement_enabled', 'teacher_business_required'] as const;
+const SWITCHES = ['trade_open', 'payment_test_mode', 'lesson_room_test_mode', 'teacher_preregistration_open', 'self_settlement_enabled', 'payout_account_open', 'teacher_business_required'] as const;
 
 export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   const s = await getSettings(deps.db, [...REQUIRED_POLICIES, ...SWITCHES]);
@@ -54,6 +54,7 @@ export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   add('결제', 'fee', '수수료 정책', noFee.length ? 'todo' : 'ok', noFee.length ? `없음: ${noFee.join(', ')}` : '코멘트 · 악보마켓 있음', noFee.length ? '관리자 수수료 정책 추가' : null);
 
   // ── 정산 지급
+  add('정산', 'policy.payout_account_open', '정산 계좌 등록', s.payout_account_open === false ? 'todo' : 'ok', s.payout_account_open === false ? '꺼짐 — 선생님이 계좌를 등록할 수 없어요' : '켜짐', s.payout_account_open === false ? '새 개인정보 처리방침 시행 뒤 관리자 정책에서 켜기' : null);
   const hub = deps.paypleHub;
   if (s.self_settlement_enabled === true) {
     add('정산', 'payout.provider', '선생님 지급', deps.bankPayout ? 'warn' : 'todo', deps.bankPayout ? '자체 정산(회사 계좌 이체) — 실제 이체는 세무 · 법률 확인 뒤' : '자체 정산이 켜졌는데 계좌 암호화 키가 없어요', deps.bankPayout ? null : 'Secret SETTLEMENT_ACCOUNT_KEY');

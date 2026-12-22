@@ -10,7 +10,7 @@ import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, req
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { setBusiness } from './business.js';
-import { selfSettlementEnabled } from '../settlements/tax.js';
+import { payoutAccountOpen, selfSettlementEnabled } from '../settlements/tax.js';
 import { reviewExpert } from '../admin/service.js';
 import { deleteDraft, getContact, getDraft, getSetupState, publicPhotoPath, saveDraft, setContact, setPhoto } from './onboarding.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
@@ -139,12 +139,14 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
     const extra = {
       preregistrationOpen: await preregistrationOpen(deps.db),
       // 승인된 선생님만: 시작 준비(상품 · 정산 계좌)를 마쳤는지
-      // 정산 계좌 등록 창구가 없는 환경(지급대행 키 없음)에서는 계좌 없이도 열린다(accountAvailable false)
+      // 정산 계좌 등록 창구가 없는 환경(지급대행 키 없음 · 정책 payout_account_open 꺼짐)에서는 계좌 없이도 열린다(accountAvailable false)
       ...(profile?.status === 'approved'
         ? {
             setup: {
               ...(await getSetupState(deps.db, c.get('user').id)),
-              accountAvailable: (await selfSettlementEnabled(deps.db)) ? !!deps.bankPayout : !!(deps.paypleHub || deps.payouts),
+              accountAvailable:
+                (await payoutAccountOpen(deps.db)) &&
+                ((await selfSettlementEnabled(deps.db)) ? !!deps.bankPayout : !!(deps.paypleHub || deps.payouts)),
             },
           }
         : {}),

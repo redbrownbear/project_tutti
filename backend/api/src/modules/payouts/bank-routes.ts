@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
-import { createTaxRule, getTaxProfile, listSettlementEvents, listTaxRules, saveTaxProfile, selfSettlementEnabled } from '../settlements/tax.js';
+import { createTaxRule, getTaxProfile, listSettlementEvents, listTaxRules, payoutAccountOpen, saveTaxProfile, selfSettlementEnabled } from '../settlements/tax.js';
 import {
   approveBankPayout,
   cancelBankPayout,
@@ -43,6 +43,7 @@ export function registerBankSettlementRoutes(app: App, deps: AppDeps) {
     const uid = c.get('user').id;
     return c.json({
       enabled: await selfSettlementEnabled(deps.db),
+      registrationOpen: await payoutAccountOpen(deps.db),
       taxProfile: await getTaxProfile(deps.db, uid),
       payouts: await listMyBankPayouts(deps.db, uid),
       adjustments: await listAdjustments(deps.db, { expertId: uid }),
@@ -50,6 +51,7 @@ export function registerBankSettlementRoutes(app: App, deps: AppDeps) {
   });
 
   app.put('/settlements/tax-profile', async (c) => {
+    if (!(await payoutAccountOpen(deps.db))) return fail(c, 503, 'payout.account_closed', '세무 정보 등록은 준비 중이에요. 열리면 정산 화면에서 등록할 수 있어요.');
     const input = await readBody(c, taxProfileBody);
     return c.json({ taxProfile: await saveTaxProfile(deps.db, c.get('user').id, input) });
   });

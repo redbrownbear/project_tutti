@@ -5,7 +5,7 @@ import { kstDate } from '../../lib/kst.js';
 import { requireUser } from '../auth/middleware.js';
 import { getMyPayoutAccount, savePayoutAccount } from './accounts.js';
 import { getMyBankAccount, saveBankAccount } from './bank.js';
-import { selfSettlementEnabled } from '../settlements/tax.js';
+import { payoutAccountOpen, selfSettlementEnabled } from '../settlements/tax.js';
 import { createPayouts, handlePayoutWebhook, listPayoutsForAdmin, syncPayout } from './service.js';
 import type { PayoutStatus } from './service.js';
 import {
@@ -87,14 +87,16 @@ export function registerPayoutRoutes(app: App, deps: AppDeps) {
 
   app.get('/payout-account', async (c) => {
     const uid = c.get('user').id;
+    const open = await payoutAccountOpen(deps.db);
     // 자체 정산이 켜져 있으면 회사가 직접 이체할 계좌(지급대행보다 먼저)
     if (await selfSettlementEnabled(deps.db))
-      return c.json({ account: await getMyBankAccount(deps.db, uid), available: !!deps.bankPayout, provider: 'bank' });
-    if (deps.paypleHub) return c.json({ account: await getMyPaypleAccount(deps.db, uid), available: true, provider: 'payple' });
-    return c.json({ account: await getMyPayoutAccount(deps.db, deps.payouts, uid), available: !!deps.payouts, provider: 'toss' });
+      return c.json({ account: await getMyBankAccount(deps.db, uid), available: open && !!deps.bankPayout, provider: 'bank' });
+    if (deps.paypleHub) return c.json({ account: await getMyPaypleAccount(deps.db, uid), available: open, provider: 'payple' });
+    return c.json({ account: await getMyPayoutAccount(deps.db, deps.payouts, uid), available: open && !!deps.payouts, provider: 'toss' });
   });
 
   app.put('/payout-account', async (c) => {
+    if (!(await payoutAccountOpen(deps.db))) return fail(c, 503, 'payout.account_closed', '정산 계좌 등록은 준비 중이에요. 열리면 정산 화면에서 등록할 수 있어요.');
     if (await selfSettlementEnabled(deps.db)) {
       if (!deps.bankPayout) return fail(c, 503, 'payout.unavailable', '정산 계좌 등록은 준비 중이에요.');
       const input = await readBody(c, bankAccountBody);

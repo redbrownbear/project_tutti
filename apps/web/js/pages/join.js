@@ -452,7 +452,7 @@ function submittedView(el, data) {
   el.innerHTML = String(html`<div class="obdone"><div class="obdi">
     <i class="obck">✓</i><h1>${t("ob.done_title")}</h1><p class="sub">${t("ob.done_body")}</p>
     <div class="obc" style="text-align:left;margin-top:24px"><h3>${t("ob.done_next")}</h3>
-      <ol class="obol"><li>${t("ob.setup1")}</li><li>${t("ob.setup2")}</li><li>${t("ob.setup3")} <small class="note">${t("join.optional")}</small></li></ol></div>
+      <ol class="obol"><li>${t("ob.setup1")}</li>${data.acct?.available === false ? "" : html`<li>${t("ob.setup2")}</li>`}<li>${t("ob.setup3")} <small class="note">${t("join.optional")}</small></li></ol></div>
     ${canAccount(data) ? html`<div style="text-align:left;margin-top:14px">${accountCard(data)}</div>` : ""}
     <p class="note" style="margin-top:16px">${t("ob.done_every_login")}</p></div></div>`);
   const acctBox = el.querySelector("#pa");

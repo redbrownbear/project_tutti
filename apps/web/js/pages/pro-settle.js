@@ -270,7 +270,7 @@ const PAYOUT_ST = {
 function renderSelfSettlement(box) {
   let profile = null;
   const draw = () =>
-    view(box, () => api.selfSettlement(), ({ enabled, taxProfile, payouts, adjustments }) => {
+    view(box, () => api.selfSettlement(), ({ enabled, registrationOpen, taxProfile, payouts, adjustments }) => {
       profile = taxProfile;
       if (!enabled) return raw("");
       const open = adjustments.filter((a) => a.status === "open").reduce((s, a) => s + a.amountKrw, 0);
@@ -278,8 +278,8 @@ function renderSelfSettlement(box) {
           ${taxProfile
             ? html`<dl class="kv"><dt>${tr("pro.self_income_type")}</dt><dd>${tr(taxProfile.incomeType === "business" ? "pro.self_income_business" : "pro.self_income_other")}</dd>
                 <dt>${tr("pro.self_legal_name")}</dt><dd>${taxProfile.legalName}</dd></dl>`
-            : html`<p class="note">${tr("pro.self_tax_none")}</p>`}
-          <p style="margin-top:12px"><button type="button" class="b dk" data-tax>${taxProfile ? tr("pro.self_tax_edit") : tr("pro.self_tax_register")}</button></p></div>
+            : html`<p class="note">${registrationOpen === false ? tr("pro.self_tax_closed") : tr("pro.self_tax_none")}</p>`}
+          ${registrationOpen === false ? "" : html`<p style="margin-top:12px"><button type="button" class="b dk" data-tax>${taxProfile ? tr("pro.self_tax_edit") : tr("pro.self_tax_register")}</button></p>`}</div>
         <div class="pn" style="margin-bottom:16px"><h3>${tr("pro.self_payouts")}</h3>
           ${open < 0 ? html`<p class="note" style="margin-bottom:8px">${tr("pro.self_open_adjust", { amount: won(-open) })}</p>` : ""}
           ${payouts.length
