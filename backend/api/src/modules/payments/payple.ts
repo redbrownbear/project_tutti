@@ -66,7 +66,8 @@ export type PaypleClient = {
   /** 결제 취소 키가 있는지(없으면 환불이 실패한다). 오픈 점검에서 본다 */
   readonly canRefund?: boolean;
   /** 결제창 인증 결과(PCD_AUTH_KEY · PCD_PAY_REQKEY)로 승인한다. 인증 후 10분 안에 불러야 한다 */
-  confirm(input: { authKey: string; reqKey: string }): Promise<PaypleFields>;
+  /** cofUrl = 인증 결과의 PCD_PAY_COFURL(승인 요청 주소). 페이플 도메인일 때만 쓰고, 없으면 문서의 고정 주소 */
+  confirm(input: { authKey: string; reqKey: string; cofUrl?: string | undefined }): Promise<PaypleFields>;
   /** 승인 취소(전액 또는 부분). payDate = 원거래 결제일 YYYYMMDD */
   cancel(input: { oid: string; payDate: string; amount: number }): Promise<PaypleFields>;
   /** 주문번호로 결제 현재 상태를 찾는다(다건 결과조회, payDate 하루). 없으면 null */
@@ -117,8 +118,11 @@ export function createPaypleClient(cfg: PaypleConfig, opts: { fetch?: typeof fet
     clientKey: cfg.clientKey,
     canRefund: !!cfg.refundKey,
 
-    async confirm({ authKey, reqKey }) {
-      return (await post(`${hosts.api}/api/v1/payments/cards/approval/confirm`, {
+    async confirm({ authKey, reqKey, cofUrl }) {
+      // 결제수단(앱카드 · 카카오페이 · 네이버페이)마다 승인 주소가 다를 수 있어 결제창이 준 주소를 먼저 쓴다(2026-12-22 테스트 계정:
+      // 고정 주소로 보내니 '승인 요청 주소를 다시 확인해주세요'). 엉뚱한 곳으로 키를 보내지 않게 페이플 도메인만
+      const url = cofUrl && /^https:\/\/[a-z0-9.-]+\.payple\.kr\//.test(cofUrl) ? cofUrl : `${hosts.api}/api/v1/payments/cards/approval/confirm`;
+      return (await post(url, {
         PCD_CST_ID: cfg.cstId,
         PCD_CUST_KEY: cfg.custKey,
         PCD_AUTH_KEY: authKey,

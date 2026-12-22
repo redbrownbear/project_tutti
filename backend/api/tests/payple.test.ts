@@ -241,6 +241,11 @@ describe('페이플 클라이언트', () => {
     expect(seen[0]!.url).toBe('https://demo-api-v2.payple.kr/api/v1/payments/cards/approval/confirm');
     expect((seen[0]!.init.headers as Record<string, string>).Referer).toBe('https://dev.lesson-link.co');
     expect(JSON.parse(String(seen[0]!.init.body))).toEqual({ PCD_CST_ID: 'test', PCD_CUST_KEY: 'ck', PCD_AUTH_KEY: 'a', PCD_PAY_REQKEY: 'r' });
+    // 결제창이 준 승인 주소(PCD_PAY_COFURL)가 페이플 도메인이면 그곳으로, 아니면 고정 주소로
+    await client.confirm({ authKey: 'a', reqKey: 'r', cofUrl: 'https://demo-api.payple.kr/php/kakao/confirm' });
+    expect(seen[1]!.url).toBe('https://demo-api.payple.kr/php/kakao/confirm');
+    await client.confirm({ authKey: 'a', reqKey: 'r', cofUrl: 'https://evil.example/payple.kr/x' });
+    expect(seen[2]!.url).toBe('https://demo-api-v2.payple.kr/api/v1/payments/cards/approval/confirm');
   });
 
   it('취소: 파트너 인증 → 돌려받은 주소로 취소, 페이플 도메인이 아니면 거부', async () => {

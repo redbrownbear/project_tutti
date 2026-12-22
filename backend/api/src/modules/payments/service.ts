@@ -406,13 +406,15 @@ export async function handlePaypleResult(db: Db, deps: PaymentDeps, body: Record
 
   let r: PaypleFields;
   try {
-    r = await client.confirm({ authKey: str(body.PCD_AUTH_KEY), reqKey: str(body.PCD_PAY_REQKEY) });
+    r = await client.confirm({ authKey: str(body.PCD_AUTH_KEY), reqKey: str(body.PCD_PAY_REQKEY), cofUrl: str(body.PCD_PAY_COFURL) || undefined });
   } catch (err) {
     console.error('payple confirm failed', oid, err);
     // 승인 여부를 모른다 — 웹훅 · 결과조회가 바로잡는다
     return fail('결제사와 연결하지 못했어요. 잠시 후 주문 화면에서 결제 상태를 확인해 주세요.');
   }
   if (r.PCD_PAY_RST !== 'success') {
+    // 원인을 찾을 수 있게 코드 · 메시지 · 승인 주소(키 없음)만 남긴다
+    console.error('payple confirm rejected', oid, r.PCD_PAY_CODE, r.PCD_PAY_MSG, str(body.PCD_PAY_COFURL) || '(no cofurl)', str(body.PCD_PAY_TYPE));
     await db.query(`update payments set raw = $2 where id = $1 and status = 'ready'`, [
       pay.id,
       JSON.stringify({ lastError: { code: r.PCD_PAY_CODE ?? null, message: r.PCD_PAY_MSG ?? null } }),
