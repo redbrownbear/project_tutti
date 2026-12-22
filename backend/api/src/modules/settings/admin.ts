@@ -9,6 +9,7 @@ import { BadRequest, fail, readBody } from '../../lib/http.js';
 const pos = z.number().positive().max(100000);
 const posInt = z.number().int().positive().max(100000);
 const isoTime = z.iso.datetime({ offset: true });
+const ratio = z.number().min(0.05).max(0.9);
 export const POLICY_KEYS = {
   order_accept_hours: { label: '코멘트 수락 기한(시간, 접수부터 · 지나면 자동 취소 · 환불)', schema: pos },
   crit_included_minutes: { label: '코멘트 기본가에 포함된 영상 길이(분, 넘으면 선생님이 정한 1분당 금액 추가)', schema: posInt },
@@ -61,6 +62,10 @@ export const POLICY_KEYS = {
       .object({ min: z.number().int().min(1), max: z.number().int().min(1) })
       .strict()
       .refine((v) => v.min <= v.max),
+  },
+  note_preview_clear_ratio: {
+    label: '악보 맛보기: 구절(4 · 6 · 8마디)별로 첫 쪽을 위에서 선명하게 두는 비율(0~1, 나머지는 모자이크)',
+    schema: z.object({ '4': ratio, '6': ratio, '8': ratio }).strict(),
   },
   crit_price_unit_krw: { label: '코멘트 가격 단위(원, 기본가 · 1분당 금액)', schema: posInt },
   note_price_unit_krw: { label: '선생님 악보(노트 · 편곡 · 작곡) 가격 단위(원)', schema: posInt },

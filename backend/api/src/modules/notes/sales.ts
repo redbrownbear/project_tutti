@@ -47,7 +47,10 @@ async function purchased(db: SqlExecutor, userId: string, noteId: string): Promi
   return r.rows.length > 0;
 }
 
-/** 쪽 목록. 선생님 본인 · 구매자는 전부, 그 밖에는 판매 중일 때 맛보기 쪽만 열림. */
+/**
+ * 쪽 목록. 선생님 본인 · 구매자는 모든 쪽의 원본.
+ * 그 밖에는(판매 중일 때) 맛보기 쪽 하나만 열리고, 그것도 원본이 아니라 서버가 만든 맛보기 이미지(위쪽 구절만 선명 · 나머지 모자이크)다.
+ */
 export async function notePagesFor(db: SqlExecutor, userId: string, id: string): Promise<{ note: CommentNote; purchased: boolean; pages: NotePage[] } | null> {
   const note = await getNote(db, id);
   if (!note) return null;
@@ -60,13 +63,18 @@ export async function notePagesFor(db: SqlExecutor, userId: string, id: string):
       [id],
     )
   ).rows;
+  const full = isOwner || bought;
+  const previewFileId = full
+    ? null
+    : ((await db.query<{ preview_file_id: string | null }>('select preview_file_id from comment_notes where id = $1', [id])).rows[0]?.preview_file_id ?? null);
   return {
     note,
     purchased: bought,
     pages: rows.map((r) => {
       const preview = note.previewPages.includes(r.page_no);
-      const open = isOwner || bought || preview;
-      return { pageNo: r.page_no, preview, locked: !open, mediaId: open ? r.file_id : null };
+      if (full) return { pageNo: r.page_no, preview, locked: false, mediaId: r.file_id };
+      const open = preview && previewFileId !== null;
+      return { pageNo: r.page_no, preview, locked: !open, mediaId: open ? previewFileId : null };
     }),
   };
 }

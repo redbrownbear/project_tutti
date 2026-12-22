@@ -1,8 +1,12 @@
 // 코멘트 노트(악보 마켓) — 선생님이 만들고 고치고 판매 신청하는 쪽. 판매 · 구매는 sales.ts, 심사는 admin.ts, 목록 정렬은 market.ts.
+import { randomUUID } from 'node:crypto';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { buildNotePreview } from '../../lib/images.js';
 import { getSetting } from '../../lib/settings.js';
+import type { FileStorage } from '../../lib/storage.js';
+import { requireStorage } from '../uploads/service.js';
 import { publicNameSql } from '../experts/publicName.js';
 
 export type NoteStatus = 'draft' | 'pending' | 'on_sale' | 'paused' | 'rejected' | 'suspended';
@@ -28,7 +32,12 @@ export type CommentNote = {
   composer: string | null;
   description: string | null;
   priceKrw: number;
+  /** 맛보기로 쓰는 쪽(첫 쪽 하나). 그 쪽도 위쪽 구절만 선명하고 나머지는 모자이크다 */
   previewPages: number[];
+  /** 맛보기 구절: 1~N마디(4 · 6 · 8) */
+  previewBars: PreviewBars;
+  /** 맛보기 이미지가 만들어졌는지(판매 신청 때 만든다) */
+  hasPreview: boolean;
   pageCount: number;
   kind: NoteKind;
   copyrightConfirmed: boolean;
@@ -40,6 +49,9 @@ export type CommentNote = {
   includes: string[];
   createdAt: string;
 };
+
+export const PREVIEW_BARS = [4, 6, 8] as const;
+export type PreviewBars = (typeof PREVIEW_BARS)[number];
 
 /** 쪽: 볼 수 있으면 mediaId(보기 주소는 /media/:id/access), 아니면 잠김 — 화면은 모자이크로 그린다 */
 export type NotePage = { pageNo: number; locked: boolean; mediaId: string | null; preview: boolean };
@@ -56,6 +68,8 @@ export type Row = {
   description: string | null;
   price_krw: string | number;
   preview_pages: number[];
+  preview_bars: PreviewBars;
+  preview_file_id: string | null;
   page_count: number;
   kind: NoteKind;
   copyright_confirmed: boolean;
@@ -69,7 +83,7 @@ export type Row = {
 
 export const SELECT = `
   select n.id, n.expert_id, ${publicNameSql('ep')} as display_name, n.category_id, c.slug as category_slug, c.name as category_name,
-         n.title, n.composer, n.description, n.price_krw, n.preview_pages,
+         n.title, n.composer, n.description, n.price_krw, n.preview_pages, n.preview_bars, n.preview_file_id,
          (select count(*)::int from comment_note_pages p where p.note_id = n.id) as page_count,
          n.kind, n.copyright_confirmed, n.copyright_basis, n.status, n.review_note, n.tagline, n.includes, n.created_at::text
     from comment_notes n
@@ -88,6 +102,8 @@ export function toNote(r: Row): CommentNote {
     description: r.description,
     priceKrw: Number(r.price_krw),
     previewPages: r.preview_pages ?? [],
+    previewBars: r.preview_bars,
+    hasPreview: r.preview_file_id !== null,
     pageCount: r.page_count,
     kind: r.kind,
     copyrightConfirmed: r.copyright_confirmed,
@@ -112,6 +128,7 @@ export type NoteInput = {
   description?: string | null | undefined;
   priceKrw?: number | undefined;
   previewPages?: number[] | undefined;
+  previewBars?: PreviewBars | undefined;
   copyrightConfirmed?: boolean | undefined;
   kind?: NoteKind | undefined;
 };
@@ -151,8 +168,8 @@ export async function createNote(
     await checkPrice(tx, input.priceKrw);
     return (
       await tx.query<{ id: string }>(
-        `insert into comment_notes (expert_id, category_id, title, composer, description, price_krw, preview_pages, copyright_confirmed, kind, copyright_basis)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
+        `insert into comment_notes (expert_id, category_id, title, composer, description, price_krw, preview_pages, copyright_confirmed, kind, copyright_basis, preview_bars)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
         [
           expertId,
           input.categoryId,
@@ -164,6 +181,7 @@ export async function createNote(
           input.copyrightConfirmed ?? false,
           input.kind ?? 'annotated',
           input.copyrightConfirmed ? COPYRIGHT_BASIS[input.kind ?? 'annotated'] : null,
+          input.previewBars ?? 8,
         ],
       )
     ).rows[0]!.id;
@@ -203,6 +221,7 @@ export async function updateNote(db: Db, expertId: string, id: string, input: No
           description = case when $5 then $6 else description end,
           price_krw = coalesce($7, price_krw),
           preview_pages = coalesce($8, preview_pages),
+          preview_bars = coalesce($10, preview_bars),
           copyright_confirmed = coalesce($9, copyright_confirmed),
           copyright_basis = case when $9 is null then copyright_basis
                                  when $9 then case kind when 'composition' then 'own_work' else 'licensed_or_expired' end
@@ -218,6 +237,7 @@ export async function updateNote(db: Db, expertId: string, id: string, input: No
         input.priceKrw ?? null,
         input.previewPages ?? null,
         input.copyrightConfirmed ?? null,
+        input.previewBars ?? null,
       ],
     );
   });
@@ -257,24 +277,71 @@ export async function deleteNotePage(db: Db, expertId: string, id: string, pageN
   return (await getNote(db, id))!;
 }
 
-/** 검수 요청. 저작권 확인 · 쪽 1개 이상 · 맛보기 쪽은 있는 쪽 중에서 · 가격 범위. */
-export async function submitNote(db: Db, expertId: string, id: string): Promise<CommentNote> {
+/** 구절(1~N마디)별로 첫 쪽을 위에서 얼마나 선명하게 둘지. 정책값 note_preview_clear_ratio, 없으면 시안 값 */
+async function clearRatio(db: SqlExecutor, bars: PreviewBars): Promise<number> {
+  const table = await getSetting<Record<string, number>>(db, 'note_preview_clear_ratio');
+  const v = table?.[String(bars)];
+  return typeof v === 'number' && v > 0 && v < 1 ? v : { 4: 0.3, 6: 0.36, 8: 0.42 }[bars];
+}
+
+/**
+ * 맛보기 이미지를 만들어 저장소에 넣고 파일 id를 돌려준다. 첫 쪽의 위쪽(고른 구절)만 선명하고 나머지는 모자이크.
+ * 사기 전 화면에는 이 이미지만 나간다 — 원본 쪽은 구매자 · 올린 선생님 · 관리자만 본다.
+ */
+export async function makeNotePreview(db: SqlExecutor, storage: FileStorage | undefined, id: string): Promise<{ fileId: string; pageNo: number }> {
+  const store = requireStorage(storage);
+  const first = (
+    await db.query<{ page_no: number; storage_path: string; owner_id: string; preview_bars: PreviewBars }>(
+      `select p.page_no, m.storage_path, m.owner_id, n.preview_bars
+         from comment_note_pages p join media_files m on m.id = p.file_id join comment_notes n on n.id = p.note_id
+        where p.note_id = $1 order by p.page_no limit 1`,
+      [id],
+    )
+  ).rows[0];
+  if (!first) throw new ApiError(400, 'note.no_pages', '쪽 이미지를 한 장 이상 올려 주세요.');
+  let made;
+  try {
+    made = await buildNotePreview(await store.read(first.storage_path), await clearRatio(db, first.preview_bars));
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(400, 'note.preview_failed', '첫 쪽으로 맛보기를 만들지 못했어요. 첫 쪽 이미지를 다시 올려 주세요.');
+  }
+  const fileId = randomUUID();
+  const path = `notes/${id}/preview-${fileId}.jpg`;
+  await store.write(path, made.data, 'image/jpeg');
+  await db.query(
+    `insert into media_files (id, owner_id, purpose, storage_path, file_type, mime_type, file_size, status, uploaded_at, width, height)
+     values ($1, $2, 'note_preview', $3, 'image', 'image/jpeg', $4, 'uploaded', now(), $5, $6)`,
+    [fileId, first.owner_id, path, made.data.length, made.width, made.height],
+  );
+  return { fileId, pageNo: first.page_no };
+}
+
+/** 예전 맛보기 이미지를 지운다(다시 만들었을 때). 저장소에서 못 지워도 기록은 지움으로 남긴다 */
+export async function dropNotePreview(db: SqlExecutor, storage: FileStorage | undefined, fileId: string | null) {
+  if (!fileId) return;
+  const row = (await db.query<{ storage_path: string }>(`select storage_path from media_files where id = $1 and purpose = 'note_preview'`, [fileId])).rows[0];
+  if (!row) return;
+  await storage?.delete(row.storage_path).catch(() => {});
+  await db.query(`update media_files set status = 'deleted', deleted_at = now() where id = $1`, [fileId]);
+}
+
+/** 검수 요청. 저작권 확인 · 쪽 1개 이상 · 가격 범위를 보고, 첫 쪽으로 맛보기 이미지를 만든다. */
+export async function submitNote(db: Db, storage: FileStorage | undefined, expertId: string, id: string): Promise<CommentNote> {
   await db.transaction(async (tx) => {
     await lockOwn(tx, expertId, id);
     const n = (await getNote(tx, id))!;
     if (!n.copyrightConfirmed) throw new ApiError(400, 'note.copyright_required', '저작권 확인에 동의해 주세요.');
     if (n.pageCount === 0) throw new ApiError(400, 'note.no_pages', '쪽 이미지를 한 장 이상 올려 주세요.');
-    const pages = (await tx.query<{ page_no: number }>('select page_no from comment_note_pages where note_id = $1', [id])).rows.map(
-      (r) => r.page_no,
-    );
-    if (n.previewPages.some((p) => !pages.includes(p))) {
-      throw new ApiError(400, 'note.preview_invalid', '맛보기 쪽은 올린 쪽 중에서 골라 주세요.');
-    }
-    if (n.previewPages.length >= pages.length) {
-      throw new ApiError(400, 'note.preview_invalid', '맛보기는 전체 쪽보다 적어야 해요.');
-    }
     await checkPrice(tx, n.priceKrw);
-    await tx.query(`update comment_notes set status = 'pending', review_note = null where id = $1`, [id]);
+    const old = (await tx.query<{ preview_file_id: string | null }>('select preview_file_id from comment_notes where id = $1', [id])).rows[0]!.preview_file_id;
+    const preview = await makeNotePreview(tx, storage, id);
+    await tx.query(`update comment_notes set status = 'pending', review_note = null, preview_file_id = $2, preview_pages = $3 where id = $1`, [
+      id,
+      preview.fileId,
+      [preview.pageNo],
+    ]);
+    await dropNotePreview(tx, storage, old);
   });
   return (await getNote(db, id))!;
 }

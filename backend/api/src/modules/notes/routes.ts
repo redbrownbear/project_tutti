@@ -6,11 +6,13 @@ import { requireUser } from '../auth/middleware.js';
 import { adminNotePages, listNotesForAdmin, recentNotePurchases, reviewNote } from './admin.js';
 import { getNoteOnSale, listNotesOnSale, listPurchasedNotes, notePagesFor, purchaseNote } from './sales.js';
 import { createNote, deleteNotePage, listMyNotes, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
-import { NOTE_KINDS } from './service.js';
+import { NOTE_KINDS, PREVIEW_BARS } from './service.js';
 import type { NoteKind, NoteStatus } from './service.js';
 
 const price = z.number().int().min(1).max(10_000_000);
 const pages = z.array(z.number().int().min(1).max(500)).max(100);
+// 맛보기 구절: 1~4 · 1~6 · 1~8마디
+const bars = z.union(PREVIEW_BARS.map((b) => z.literal(b)) as [z.ZodLiteral<4>, z.ZodLiteral<6>, z.ZodLiteral<8>]);
 const createBody = z
   .object({
     categoryId: z.string().regex(UUID),
@@ -19,6 +21,7 @@ const createBody = z
     description: z.string().trim().max(2000).optional(),
     priceKrw: price,
     previewPages: pages.optional(),
+    previewBars: bars.optional(),
     copyrightConfirmed: z.boolean().optional(),
     kind: z.enum(NOTE_KINDS).optional(),
   })
@@ -30,6 +33,7 @@ const patchBody = z
     description: z.string().trim().max(2000).nullable().optional(),
     priceKrw: price.optional(),
     previewPages: pages.optional(),
+    previewBars: bars.optional(),
     copyrightConfirmed: z.boolean().optional(),
     kind: z.enum(NOTE_KINDS).optional(),
   })
@@ -134,7 +138,7 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
       const nid = idParam(c, '노트가 없어요.');
       return c.json({ note: await fn(c.get('user').id, nid) });
     });
-  step('/notes/:id/submit', (uid, nid) => submitNote(deps.db, uid, nid));
+  step('/notes/:id/submit', (uid, nid) => submitNote(deps.db, deps.storage, uid, nid));
   step('/notes/:id/pause', (uid, nid) => setNoteSelling(deps.db, uid, nid, false));
   step('/notes/:id/resume', (uid, nid) => setNoteSelling(deps.db, uid, nid, true));
   app.post('/notes/:id/purchase', async (c) => {
@@ -166,13 +170,13 @@ export function registerAdminNoteRoutes(app: App, deps: AppDeps) {
   app.post('/admin/notes/:id/approve', async (c) => {
     const nid = idParam(c, '노트가 없어요.');
     const { note } = await readBody(c, noteBody);
-    return c.json({ note: await reviewNote(deps.db, c.get('user').id, nid, 'approve', note) });
+    return c.json({ note: await reviewNote(deps.db, deps.storage, c.get('user').id, nid, 'approve', note) });
   });
   for (const action of ['reject', 'suspend'] as const) {
     app.post(`/admin/notes/:id/${action}`, async (c) => {
       const nid = idParam(c, '노트가 없어요.');
       const { reason } = await readBody(c, reasonBody);
-      return c.json({ note: await reviewNote(deps.db, c.get('user').id, nid, action, reason) });
+      return c.json({ note: await reviewNote(deps.db, deps.storage, c.get('user').id, nid, action, reason) });
     });
   }
 }

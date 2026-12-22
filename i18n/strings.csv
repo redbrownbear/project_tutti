@@ -3159,3 +3159,9 @@ mk.done_note,구매 내역은 악보마켓 「내가 산 악보」에 남아요.
 mk.bought_date,{date} 구매,Bought {date},{date} 購入,웹 v16 악보마켓 구매
 mk.view,보기,View,見る,웹 v16 악보마켓 구매
 mk.mine_note,악보마켓 악보는 구매 후 환불되지 않아요 · 언제든 다시 볼 수 있어요,Score Market purchases can't be refunded · you can view them again anytime,楽譜マーケットの楽譜は購入後の返金ができません・いつでもまた見られます,웹 v16 악보마켓 구매
+mk.bars,1~{n}마디,Bars 1–{n},1〜{n}小節,웹 v16 악보마켓 맛보기
+mk.preview_btn,맛보기 · {bars},Preview · {bars},お試し・{bars},웹 v16 악보마켓 맛보기
+mk.preview_kv,{bars} · 나머지는 모자이크,{bars} · the rest is blurred,{bars}・残りはモザイク,웹 v16 악보마켓 맛보기
+mk.preview_note,선생님이 고른 {bars}만 선명해요 · 나머지는 모자이크 · 구매하면 {n}쪽 전체를 볼 수 있어요,Only {bars} chosen by the teacher are clear · the rest is blurred · buy to see all {n} pages,先生が選んだ{bars}だけ鮮明です・残りはモザイク・購入すると全{n}ページを見られます,웹 v16 악보마켓 맛보기
+mk.preview_pick,맛보기 구절 · 나머지는 모자이크,Preview bars · the rest is blurred,お試し小節・残りはモザイク,웹 v16 악보마켓 맛보기
+mk.preview_pick_hint,첫 쪽 위쪽만 선명하게 보여요. 판매 신청하면 맛보기 그림을 만들어요.,Only the top of the first page stays clear. The preview image is made when you submit for review.,1ページ目の上部だけ鮮明に表示されます。販売申請時にお試し画像を作成します。,웹 v16 악보마켓 맛보기

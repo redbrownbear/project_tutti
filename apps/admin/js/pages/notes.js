@@ -48,12 +48,13 @@ function openPanel(n, redraw) {
     <div class="pb">
       <div class="sec"><h4>노트</h4><dl class="kv"><dt>종류</dt><dd>${KIND[n.kind] ?? "코멘트 악보"}</dd><dt>선생님</dt><dd>${n.expertDisplayName ?? "-"}</dd><dt>작곡가</dt><dd>${n.composer || "-"}</dd>
         <dt>분야</dt><dd>${n.category?.name ?? "-"}</dd><dt>가격</dt><dd>${won(n.priceKrw)}</dd>
-        <dt>맛보기 쪽</dt><dd>${n.previewPages?.length ? n.previewPages.join(", ") : "없음"}</dd>
+        <dt>맛보기</dt><dd>첫 쪽 1~${n.previewBars ?? 8}마디 · 나머지는 모자이크</dd>
         <dt>저작권 확인</dt><dd>${n.copyrightConfirmed ? `선생님이 확인함${n.copyrightBasis ? ` · ${BASIS[n.copyrightBasis]}` : ""}` : "확인 안 함"}</dd><dt>등록일</dt><dd>${dateText(n.createdAt, true)}</dd></dl></div>
       ${n.description ? html`<div class="sec"><h4>소개</h4><div class="note">${n.description}</div></div>` : ""}
       ${n.reviewNote ? html`<div class="sec"><h4>검수 메모</h4><div class="note">${n.reviewNote}</div></div>` : ""}
       ${n.status === "on_sale" || n.status === "paused" || n.status === "suspended" ? html`<div class="sec"><h4>최근 구매</h4><div id="buys"></div></div>` : ""}
-      <div class="sec"><h4>필기 쪽</h4><div id="pages"></div></div>
+      <div class="sec"><h4>사기 전에 보이는 맛보기</h4><div class="note" style="margin-bottom:8px">구매 전 회원에게는 이 그림만 나가요. 선명한 부분이 너무 많거나 모자이크 아래로 내용이 읽히면 반려해 주세요.</div><div id="pv"></div></div>
+      <div class="sec"><h4>필기 쪽(원본)</h4><div id="pages"></div></div>
     </div>
     <div class="pf"><span class="sp"></span>
       ${n.status === "pending" ? html`<button type="button" class="btn d" data-act="reject">반려</button><button type="button" class="btn p" data-act="approve">승인</button>` : raw("")}
@@ -67,11 +68,12 @@ function openPanel(n, redraw) {
         ? html`<div class="tw"><table class="t"><thead><tr><th>구매일</th><th>구매자</th><th>금액</th><th>구매 안내 동의</th></tr></thead><tbody>${purchases.map((b) => html`<tr><td>${dateText(b.paidAt, true)}</td><td>${b.buyerName ?? "-"}</td><td>${won(b.amountKrw)}${b.status === "refunded" ? " (환불)" : ""}</td><td>${b.agreedAt ? dateText(b.agreedAt, true) : "기록 없음"}</td></tr>`)}</tbody></table></div><div class="note">결제 즉시 수수료(수수료 정책)를 떼고 정산 확정돼요 · 환불 없음</div>`
         : state.empty("아직 산 사람이 없어요"),
     );
-  view(p.querySelector("#pages"), () => api.notePages(n.id), ({ pages }) =>
-    pages.length
+  view(p.querySelector("#pages"), () => api.notePages(n.id), ({ pages, previewUrl }) => {
+    p.querySelector("#pv").innerHTML = String(previewUrl ? html`<img src="${previewUrl}" alt="맛보기 이미지" style="width:100%;border:1px solid var(--line)">` : html`<div class="note">맛보기 이미지가 아직 없어요. 승인하면 첫 쪽으로 만들어요.</div>`);
+    return pages.length
       ? html`${pages.map((pg) => html`<figure style="margin:0 0 12px"><figcaption class="cnt">${pg.pageNo}쪽${pg.preview ? " · 맛보기" : ""}</figcaption>${pg.url ? html`<img src="${pg.url}" alt="${pg.pageNo}쪽" style="width:100%;border:1px solid var(--line)">` : html`<div class="note">파일을 볼 수 없어요</div>`}</figure>`)}`
-      : state.empty("올린 쪽이 없어요"),
-  );
+      : state.empty("올린 쪽이 없어요");
+  });
   p.querySelector(".x").addEventListener("click", () => p.classList.remove("on"));
   p.querySelector(".pf").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-act]");

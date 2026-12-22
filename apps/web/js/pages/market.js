@@ -106,8 +106,8 @@ export async function marketDetailPage(el, { params, query }) {
       <a class="w6by" href="/teachers/${n.expert.id}">${avatar(n.expert)}<span><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<em>(${n.expert.careerLine})</em>` : ""}</span><i aria-hidden="true">›</i></a>
       <div class="w6tabs" role="tablist">${[["info", tr("market.tab_info")], ["teacher", tr("common.teacher")], ["review", html`${tr("market.review")} <i>${reviews.length}</i>`]].map(([k, l]) => html`<button type="button" role="tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${l}</button>`)}</div>
       <section class="w6p">${tab === "info" ? info(n, samePiece) : tab === "teacher" ? teacherTab(n, teacher) : reviewTab(reviews)}</section>
-      </div><aside class="w6buy"><small>${tr("market.one_piece")}</small><b>${won(n.priceKrw)}</b>${buyBox(n, { open, own, mine })}${own ? "" : html`<button type="button" class="fbt ol" data-pv>${tr("market.preview_btn")}</button>`}
-        <dl class="kv"><dt>${tr("market.amount")}</dt><dd>${tr("market.pages_pdf", { n: n.pageCount })}</dd><dt>${tr("market.how_get")}</dt><dd>${tr("market.after_pay")}</dd></dl><p class="mkn">${tr("mk.notice_use")} <b>${tr("mk.notice_refund")}</b></p></aside></div></div><div class="fsp"></div></div>`;
+      </div><aside class="w6buy"><small>${tr("market.one_piece")}</small><b>${won(n.priceKrw)}</b>${buyBox(n, { open, own, mine })}${own ? "" : html`<button type="button" class="fbt ol" data-pv>${tr("mk.preview_btn", { bars: bars(n) })}</button>`}
+        <dl class="kv"><dt>${tr("market.amount")}</dt><dd>${tr("market.pages_pdf", { n: n.pageCount })}</dd><dt>${tr("market.preview")}</dt><dd>${tr("mk.preview_kv", { bars: bars(n) })}</dd><dt>${tr("market.how_get")}</dt><dd>${tr("market.after_pay")}</dd></dl><p class="mkn">${tr("mk.notice_use")} <b>${tr("mk.notice_refund")}</b></p></aside></div></div><div class="fsp"></div></div>`;
   }
   function info(n, samePiece) {
     return html`${n.tagline ? html`<blockquote>“${n.tagline}”</blockquote>` : ""}
@@ -168,6 +168,8 @@ function box(inner) {
   document.body.append(ov);
   return { ov, close };
 }
+/** 맛보기 구절 말: 1~8마디 */
+const bars = (n) => tr("mk.bars", { n: n.previewBars ?? 8 });
 const kindWord = (n) => tr(n.kind === "arrangement" ? "mk.kind_arr" : "mk.kind_ann");
 
 /** 구매 창(웹 v16): 받는 것 · 받는 법 · 결제 금액 · 결제 수단 → 개인 연습용 · 환불 없음 동의 → 결제창. 동의는 서버가 주문에 남긴다 */
@@ -201,22 +203,26 @@ function openDone(n, own) {
     <a class="fbt dk pay" href="/notes/${n.id}" data-x>${tr("mk.view_score")}</a><a class="fbt ol pay" href="/my/notes" data-x style="margin-top:8px">${tr("mk.view_mine")}</a><p class="nt">${tr("mk.done_note")}</p>`);
 }
 
-/** 첫 쪽 맛보기(웹 v6): 첫 맛보기 쪽을 화면 가운데 크게 열고 워터마크를 얹는다. 닫기 · 바깥 · Esc로 닫힌다 */
+/**
+ * 맛보기(웹 v16): 서버가 만든 맛보기 이미지를 화면 가운데 크게 연다 — 첫 쪽의 위쪽(선생님이 고른 구절)만 선명하고
+ * 나머지는 모자이크, 워터마크도 이미지 안에 들어 있다. 원본은 사기 전에는 받지 않는다. 닫기 · 바깥 · Esc로 닫힌다
+ */
 async function openPreview(n) {
   const { pages } = await api.notePages(n.id);
-  const first = pages.find((p) => p.preview && p.mediaId) ?? pages.find((p) => p.mediaId);
+  const first = pages.find((p) => p.preview && p.mediaId);
   const url = first ? (await api.mediaAccess(first.mediaId)).url : null;
   const ov = document.createElement("div");
   ov.className = "mk-pvw";
-  ov.innerHTML = String(html`<div class="pn" role="dialog" aria-modal="true" aria-label="${tr("market.preview_first")}"><div class="mk-pvh"><b>${n.title}</b><small>${first ? tr("market.page_preview", { n: first.pageNo }) : tr("market.preview")} · ${tr("market.total_pages", { n: n.pageCount })}</small><button type="button" data-x aria-label="${tr("common.close")}">✕</button></div>
-    <div class="pg">${url ? html`<img src="${url}" alt="${tr("market.page_preview", { n: first.pageNo })}">` : html`<p class="sub" style="padding:40px;text-align:center">${tr("market.no_preview")}</p>`}<span class="wm" aria-hidden="true">${tr("market.wm")}</span></div>
-    <p class="nt">${tr("mk.preview_bars")} · ${tr("market.buy_clean")}</p></div>`);
+  ov.innerHTML = String(html`<div class="pn" role="dialog" aria-modal="true" aria-label="${tr("market.preview")}"><div class="mk-pvh"><b>${tr("market.preview")} · ${bars(n)}</b><small>${n.title} · ${teacherName(n.expert.displayName)}</small><button type="button" data-x aria-label="${tr("common.close")}">✕</button></div>
+    <div class="pg">${url ? html`<img src="${url}" alt="${tr("market.preview")}" draggable="false">` : html`<p class="sub" style="padding:40px;text-align:center">${tr("market.no_preview")}</p>`}</div>
+    <p class="nt">${tr("mk.preview_note", { bars: bars(n), n: n.pageCount })}</p></div>`);
   const close = () => {
     document.removeEventListener("keydown", onKey);
     ov.remove();
   };
   const onKey = (e) => e.key === "Escape" && close();
   ov.addEventListener("click", (e) => (e.target === ov || e.target.closest("[data-x]")) && close());
+  ov.addEventListener("contextmenu", (e) => e.target.closest("img") && e.preventDefault());
   document.addEventListener("keydown", onKey);
   document.body.append(ov);
 }

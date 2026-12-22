@@ -4,7 +4,7 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import type { FileStorage } from '../../lib/storage.js';
 import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
-import { SELECT, getNote, toNote } from './service.js';
+import { SELECT, getNote, makeNotePreview, toNote } from './service.js';
 import type { CommentNote, NoteStatus, Row } from './service.js';
 
 export async function listNotesForAdmin(db: SqlExecutor, status: NoteStatus): Promise<CommentNote[]> {
@@ -14,6 +14,7 @@ export async function listNotesForAdmin(db: SqlExecutor, status: NoteStatus): Pr
 /** 관리자 검수: 승인(판매 시작) · 반려(사유) · 판매 중지(사유). 감사 로그를 남긴다. */
 export async function reviewNote(
   db: Db,
+  storage: FileStorage | undefined,
   adminId: string,
   id: string,
   action: 'approve' | 'reject' | 'suspend',
@@ -29,6 +30,14 @@ export async function reviewNote(
     };
     if (!allowed[action].includes(cur.status)) throw new ApiError(409, 'note.invalid_state', '지금 상태에서는 할 수 없어요.');
     const to: NoteStatus = action === 'approve' ? 'on_sale' : action === 'reject' ? 'rejected' : 'suspended';
+    // 맛보기 이미지를 만들기 전에 판매 신청한 노트는 승인할 때 만든다(맛보기 없이 판매되지 않게)
+    if (action === 'approve') {
+      const has = (await tx.query<{ preview_file_id: string | null }>('select preview_file_id from comment_notes where id = $1', [id])).rows[0]!;
+      if (!has.preview_file_id) {
+        const preview = await makeNotePreview(tx, storage, id);
+        await tx.query('update comment_notes set preview_file_id = $2, preview_pages = $3 where id = $1', [id, preview.fileId, [preview.pageNo]]);
+      }
+    }
     await tx.query(
       `update comment_notes set status = $2, review_note = $3, reviewed_by = $4, reviewed_at = now() where id = $1`,
       [id, to, note ?? null, adminId],
@@ -41,12 +50,12 @@ export async function reviewNote(
   return (await getNote(db, id))!;
 }
 
-/** 관리자 검수용: 모든 쪽을 잠금 없이 보기 주소와 함께 돌려준다(검수 화면 전용). */
+/** 관리자 검수용: 모든 쪽을 잠금 없이 보기 주소와 함께 돌려준다(검수 화면 전용). 사기 전 사람에게 보이는 맛보기 이미지도 같이. */
 export async function adminNotePages(
   db: SqlExecutor,
   storage: FileStorage | undefined,
   id: string,
-): Promise<{ note: CommentNote; pages: { pageNo: number; preview: boolean; url: string | null }[] } | null> {
+): Promise<{ note: CommentNote; pages: { pageNo: number; preview: boolean; url: string | null }[]; previewUrl: string | null } | null> {
   const note = await getNote(db, id);
   if (!note) return null;
   const rows = (
@@ -64,7 +73,14 @@ export async function adminNotePages(
         : null;
     pages.push({ pageNo: r.page_no, preview: note.previewPages.includes(r.page_no), url });
   }
-  return { note, pages };
+  const pv = (
+    await db.query<{ storage_path: string }>(
+      `select m.storage_path from comment_notes n join media_files m on m.id = n.preview_file_id where n.id = $1 and m.status = 'uploaded'`,
+      [id],
+    )
+  ).rows[0];
+  const previewUrl = storage && pv ? await storage.createDownloadUrl(pv.storage_path, { expiresInSec: DOWNLOAD_URL_TTL_SEC }) : null;
+  return { note, pages, previewUrl };
 }
 
 export type NotePurchase = { orderId: string; buyerName: string | null; amountKrw: number; paidAt: string | null; status: string; agreedAt: string | null };

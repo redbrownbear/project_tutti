@@ -17,6 +17,8 @@ export type MarketNote = {
   priceKrw: number;
   pageCount: number;
   previewPages: number[];
+  /** 맛보기 구절: 1~N마디 */
+  previewBars: number;
   tagline: string | null;
   includes: string[];
   category: { id: string; name: string };
@@ -40,6 +42,7 @@ type Row = {
   price_krw: string;
   page_count: number;
   preview_pages: number[];
+  preview_bars: number;
   tagline: string | null;
   includes: string[];
   category_id: string;
@@ -72,7 +75,7 @@ const BASE = `
            case when s.prev_wk > 0 then rank() over (order by s.prev_wk desc) end as prev_rank_raw
       from sale s
   )
-  select r.id, r.title, r.composer, r.kind, r.price_krw::text, r.preview_pages, r.tagline, r.includes, r.created_at::text,
+  select r.id, r.title, r.composer, r.kind, r.price_krw::text, r.preview_pages, r.preview_bars, r.tagline, r.includes, r.created_at::text,
          (select count(*) from comment_note_pages p where p.note_id = r.id)::int as page_count,
          c.id as category_id, c.name as category_name, r.expert_id,
          ${publicNameSql('ep')} as expert_name,
@@ -104,6 +107,7 @@ function toMarket(r: Row, hotCount: number): MarketNote {
     priceKrw: Number(r.price_krw),
     pageCount: r.page_count,
     previewPages: r.preview_pages,
+    previewBars: r.preview_bars,
     tagline: r.tagline,
     includes: r.includes ?? [],
     category: { id: r.category_id, name: r.category_name },

@@ -2,7 +2,7 @@
 import { teacherName } from "../labels.js";
 import { api } from "../api.js";
 import { session, whenReady } from "../session.js";
-import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
 import { uploadOne } from "../upload.js";
 import { go } from "../router.js";
@@ -115,7 +115,7 @@ export async function proNotePage(el, { params }) {
           ${editable ? html`<p style="margin-bottom:12px"><label class="b sm" style="cursor:pointer">${t("notes.upload_pages")}<input type="file" id="up" accept="image/jpeg,image/png" multiple hidden></label> <small class="note">${t("notes.order_hint")}</small></p>` : ""}
           <div id="pages"></div></div></div>
         <aside class="stick"><div class="pn">
-          <label class="lab">${t("notes.preview_pages")}</label><input class="inp" id="pv" value="${n.previewPages.join(", ")}" ${editable ? "" : "disabled"}>
+          <label class="lab">${t("mk.preview_pick")}</label><select class="inp" id="pv" ${editable ? "" : "disabled"}>${[4, 6, 8].map((b) => html`<option value="${b}"${n.previewBars === b ? raw(" selected") : ""}>${t("mk.bars", { n: b })}</option>`)}</select><small class="note">${t("mk.preview_pick_hint")}</small>
           <label class="lab">${t("notes.tagline")} <small class="note">${t("notes.tagline_hint")}</small></label><input class="inp" id="tg" maxlength="60" value="${n.tagline ?? ""}" placeholder="${t("notes.tagline_ph")}" ${editable ? "" : "disabled"}>
           <label class="lab">${t("notes.includes")}</label><input class="inp" id="inc" value="${(n.includes ?? []).join(", ")}" placeholder="${t("notes.includes_ph")}" ${editable ? "" : "disabled"}>
           <label class="lab" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cr" ${n.copyrightConfirmed ? "checked" : ""} ${editable ? "" : "disabled"}> ${COPYRIGHT_TEXT[n.kind] ?? COPYRIGHT_TEXT.annotated}</label>
@@ -151,7 +151,7 @@ export async function proNotePage(el, { params }) {
     reload();
   });
   const noteForm = () => ({
-    previewPages: [...new Set(el.querySelector("#pv").value.split(",").map((x) => Number(x.trim())).filter((x) => Number.isInteger(x) && x > 0))],
+    previewBars: Number(el.querySelector("#pv").value),
     copyrightConfirmed: el.querySelector("#cr").checked,
   });
   const marketForm = () => ({

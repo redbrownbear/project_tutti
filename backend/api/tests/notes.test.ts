@@ -54,20 +54,36 @@ describe('코멘트 노트', () => {
     expect((await w.call('GET', `/notes/${sale.id}`)).status).toBe(200);
   });
 
-  it('검수 요청 조건: 저작권 확인 · 쪽 1개 이상 · 맛보기는 있는 쪽 중 전체보다 적게', async () => {
+  it('검수 요청 조건: 저작권 확인 · 쪽 1개 이상. 한 쪽짜리도 되고, 맛보기는 늘 첫 쪽으로 만든다', async () => {
     const id = (await w.json(await w.call('POST', '/notes', E, { categoryId: vocal, title: 'x', priceKrw: 5000, previewPages: [2] }))).note.id;
     const submit = async () => (await w.json(await w.call('POST', `/notes/${id}/submit`, E))).error?.code;
     expect(await submit()).toBe('note.copyright_required');
     await w.call('PATCH', `/notes/${id}`, E, { copyrightConfirmed: true });
     expect(await submit()).toBe('note.no_pages');
+    // 맛보기 구절은 1~4 · 1~6 · 1~8마디만
+    expect((await w.call('PATCH', `/notes/${id}`, E, { previewBars: 16 })).status).toBe(400);
+    expect((await w.json(await w.call('PATCH', `/notes/${id}`, E, { previewBars: 4 }))).note.previewBars).toBe(4);
     await w.call('PUT', `/notes/${id}/pages/1`, E, { fileId: await pageFile() });
-    expect(await submit()).toBe('note.preview_invalid');
-    await w.call('PATCH', `/notes/${id}`, E, { previewPages: [1] });
-    expect(await submit()).toBe('note.preview_invalid');
-    await w.call('PUT', `/notes/${id}/pages/2`, E, { fileId: await pageFile() });
     expect(await submit()).toBeUndefined();
+    const mine = (await w.json(await w.call('GET', '/notes/mine', E))).notes.find((n: any) => n.id === id);
+    expect(mine).toMatchObject({ status: 'pending', previewPages: [1], previewBars: 4, hasPreview: true });
     // 검수 중에는 고칠 수 없다
     expect((await w.call('PATCH', `/notes/${id}`, E, { title: 'y' })).status).toBe(409);
+  });
+
+  it('악보 쪽은 내용이 진짜 이미지일 때만 올라간다', async () => {
+    // 이름 · 형식만 이미지인 글자 파일
+    const fake = await w.call('POST', '/uploads/presign', E, { purpose: 'note_page', fileName: 'p.png', mimeType: 'image/png', sizeBytes: 20 });
+    const { mediaId } = await w.json(fake);
+    const path = (await w.db.query<{ storage_path: string }>('select storage_path from media_files where id = $1', [mediaId])).rows[0]!.storage_path;
+    w.storage.put(path, 20, 'image/png', Buffer.from('this is not an image'));
+    const done = await w.call('POST', '/uploads/complete', E, { mediaId });
+    expect(done.status).toBe(400);
+    expect((await w.json(done)).error.code).toBe('upload.not_image');
+    expect(await w.storage.stat(path)).toBeNull();
+    // 진짜 이미지는 크기까지 서버가 읽어 둔다
+    const ok = await pageFile();
+    expect((await w.db.query<{ width: number; height: number }>('select width, height from media_files where id = $1', [ok])).rows[0]).toEqual({ width: 600, height: 800 });
   });
 
   it('가격 범위 정책값이 있으면 지킨다', async () => {
@@ -82,8 +98,24 @@ describe('코멘트 노트', () => {
     expect(r.purchased).toBe(false);
     expect(r.pages.map((p: any) => [p.pageNo, p.locked])).toEqual([[1, false], [2, true], [3, true]]);
     expect(r.pages[1].mediaId).toBeNull();
-    expect((await w.call('GET', `/media/${files[0]}/access`, B)).status).toBe(200);
+    // 맛보기 쪽으로 받는 것은 원본이 아니라 서버가 만든 맛보기 이미지다. 원본은 첫 쪽도 못 받는다
+    const pv = r.pages[0].mediaId as string;
+    expect(pv).not.toBe(files[0]);
+    expect((await w.call('GET', `/media/${pv}/access`, B)).status).toBe(200);
+    expect((await w.call('GET', `/media/${files[0]}/access`, B)).status).toBe(404);
     expect((await w.call('GET', `/media/${files[1]}/access`, B)).status).toBe(404);
+    // 맛보기 이미지: 위쪽(1~8마디 = 42%)은 원본 그대로 선명하고, 그 아래는 모자이크라 오선이 사라진다
+    const pvPath = (await w.db.query<{ storage_path: string }>(`select storage_path from media_files where id = $1 and purpose = 'note_preview'`, [pv])).rows[0]!.storage_path;
+    const { default: sharp } = await import('sharp');
+    const img = sharp(await w.storage.read(pvPath));
+    expect(await img.metadata()).toMatchObject({ format: 'jpeg', width: 600, height: 800 });
+    // 가는 선(1.5px)이 남아 있으면 세로로 훑을 때 밝기 차이가 크다
+    const contrast = async (top: number) => {
+      const col = await sharp(await w.storage.read(pvPath)).extract({ left: 300, top, width: 1, height: 60 }).greyscale().raw().toBuffer();
+      return Math.max(...col) - Math.min(...col);
+    };
+    expect(await contrast(80)).toBeGreaterThan(120); // 첫 단 오선(선명)
+    expect(await contrast(540)).toBeLessThan(60); // 다섯째 단(모자이크)
 
     // 구매 안내(개인 연습용 · 환불)에 동의하지 않으면 주문이 생기지 않는다
     for (const body of [undefined, {}, { agreed: false }]) {
