@@ -11,6 +11,7 @@ import { busy, confirmDialog, html, raw, state, toast, view, won } from "../shar
 import { t, td } from "../shared/i18n.js";
 import { PHOTO_ACCEPT, checkPhoto, uploadOne } from "../upload.js";
 import { youtubeId } from "./credentials.js";
+import { proNotePage } from "./pro-note.js";
 import { renderPayoutAccount } from "./pro-settle.js";
 import { bindV14, collectV14, landingPhotoField, v14Sections } from "./profile-v14.js";
 import { aboutHtml, ageBandOf, careerHtml, heroChips, heroSub } from "./teacher-view.js";
@@ -546,15 +547,26 @@ async function setupView(host, data, n) {
       }),
     );
   } else {
-    el.innerHTML = String(frame(html`<section class="obc"><h3>${t("ob.setup3")} <i class="op">${t("join.optional")}</i></h3><p class="obs">${t("ob.m_body")}</p><ul class="obol"><li>${t("ob.m_1")}</li><li>${t("ob.m_2")}</li><li>${t("ob.m_3")}</li></ul></section>`,
+    // 웹 v16: 이 자리에서 바로 악보를 올린다(상품 관리 › 악보 올리기와 같은 양식). 건너뛰어도 된다
+    el.innerHTML = String(frame(html`<section class="obc"><h3>${t("ob.setup3")} <i class="op">${t("join.optional")}</i></h3><p class="obs">${t("ob.m_body")}</p><ul class="obol" id="mtips" hidden><li>${t("ob.m_1")}</li><li>${t("ob.m_2")}</li><li>${t("ob.m_3")}</li></ul></section><div id="nf"></div>`,
       html`<button type="button" class="b obtmp" id="skip">${t("ob.m_skip")}</button><button type="button" class="obnext" id="go">${t("ob.m_go")}</button>`));
-    const finish = (to) => {
+    const finish = (to, msg = t("ob.ready")) => {
       document.body.classList.remove("onb");
-      toast(t("ob.ready"));
+      toast(msg);
       go(to);
     };
+    const form = await proNotePage(el.querySelector("#nf"), { params: { id: "new" }, embed: true }).catch(() => null);
+    // 양식을 띄울 수 없으면(분야 없음 등) 안내만 보이고 올리기 화면으로 보낸다
+    if (!form) el.querySelector("#mtips").hidden = false;
     el.querySelector("#skip").addEventListener("click", () => finish("/pro"));
-    el.querySelector("#go").addEventListener("click", () => finish("/pro/notes/new"));
+    el.querySelector("#go").addEventListener("click", (e) =>
+      form
+        ? busy(e.currentTarget, async () => {
+            await form.submit();
+            finish("/pro/services?tab=market", t("mk.up_submitted"));
+          })
+        : finish("/pro/notes/new"),
+    );
   }
   el.querySelector("[data-back]").addEventListener("click", () => (n > 1 ? setupView(host, data, n - 1) : back()));
 }

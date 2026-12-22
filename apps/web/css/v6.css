@@ -1378,3 +1378,7 @@ body.onb #toast.on { transform: translate(-50%, 0); }
 .mksx { border: 0; background: #D9D8D2; color: #fff; width: 20px; height: 20px; border-radius: 50%; font-size: 14px; line-height: 20px; padding: 0; cursor: pointer; flex: none; }
 .mksx[hidden] { display: none; }
 @media (max-width: 560px) { .mkownb { float: none; margin: 0 0 14px; width: max-content; } }
+
+/* 시작 준비 ③ 안에 넣은 악보 올리기 양식(웹 v16): 카드 틀은 시작 준비 화면에 맞춘다 */
+.mkup.emb .pn { border: 0; border-radius: 14px; margin-bottom: 14px; }
+.mkup .mkup-ft[hidden] { display: none; }
