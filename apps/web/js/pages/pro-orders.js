@@ -240,7 +240,8 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     if (sw) {
       return busy(sw, async () => {
         const paused = !data.intake.paused;
-        data.intake = (await api.setAcceptQuota({ paused })).intake ?? { ...data.intake, paused };
+        await api.setAcceptQuota({ paused });
+        data.intake = (await api.acceptQuota()).intake;
         draw();
       });
     }

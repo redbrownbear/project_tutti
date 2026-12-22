@@ -3333,6 +3333,54 @@ cw.done_ans_only,질문 답만,Answers only,質問の回答のみ,웹 v16 12-22
 cw.done_auto,학생 확인 뒤 · 늦어도 {d} 자동,After the student confirms · automatically by {d},生徒の確認後・遅くとも {d} に自動,웹 v16 12-22
 cw.next,다음 요청 쓰기 · {title} ({d}),Write the next one · {title} ({d}),次のリクエストを書く・{title} ({d}),웹 v16 12-22
 cw.to_orders,주문 관리로,Back to orders,注文管理へ,웹 v16 12-22
+ps.sub,학생이 내 프로필에서 사는 상품이에요. 바꾼 가격은 새 주문부터 적용돼요.,These are the products students buy from your profile. Price changes apply to new orders.,生徒があなたのプロフィールから購入する商品です。変更した価格は新しい注文から適用されます。,웹 v16 12-22
+ps.p_base,연주 영상 {min}분까지,Up to {min} min of video,演奏動画 {min}分まで,웹 v16 12-22
+ps.p_per,{min}분이 넘으면 1분마다,Each minute over {min} min,{min}分を超えると1分ごとに,웹 v16 12-22
+ps.kit_same,모든 선생님 같음,Same for all teachers,すべての先生共通,웹 v16 12-22
+ps.kit_answers,학생 질문에 대한 답 (질문이 있을 때),Answers to the student's questions (if any),生徒の質問への回答(質問がある場合),웹 v16 12-22
+ps.kit_fix,보완 요청 (코멘트에 빠지거나 잘못된 곳이 있을 때만),Revision request (only when something is missing or wrong in the comments),補足リクエスト(コメントに抜けや誤りがある場合のみ),웹 v16 12-22
+ps.rcv,코멘트 접수 받기,Take comment requests,コメント受付,웹 v16 12-22
+ps.rcv_sub,끄면 학생에게 「접수 마감」으로 보여요 · 받은 주문은 그대로 진행돼요,"When off, students see “Closed” · orders you already have continue",オフにすると生徒には「受付終了」と表示されます・受けた注文はそのまま進みます,웹 v16 12-22
+ps.week,한 주에 받을 코멘트,Comments per week,週に受けるコメント数,웹 v16 12-22
+ps.week_sub,넘으면 그 주는 접수가 자동으로 닫혀요,"Once reached, requests close automatically for that week",超えるとその週は受付が自動で終了します,웹 v16 12-22
+ps.how,코멘트는 이렇게 진행돼요,How comments work,コメントの進め方,웹 v16 12-22
+ps.how1,학생이 악보와 연주 영상을 올려요,The student uploads the score and a recording,生徒が楽譜と演奏動画をアップロードします,웹 v16 12-22
+ps.how1_sub,결제할 때 궁금한 점을 질문으로 남기기도 해요.,They may also leave a question when paying.,決済時に質問を残すこともあります。,웹 v16 12-22
+ps.how2,선생님이 악보에 코멘트를 달아요,You write comments on the score,先生が楽譜にコメントを書き込みます,웹 v16 12-22
+ps.how2_sub,고칠 곳과 연습 방법을 마디마다 적어요. 종이 · 태블릿 다 괜찮아요.,"Note what to fix and how to practise, bar by bar. Paper or tablet both work.",直す箇所と練習方法を小節ごとに書きます。紙でもタブレットでも構いません。,웹 v16 12-22
+ps.how3,코멘트 노트를 올리면 끝,Upload the comment notes and you're done,コメントノートをアップロードすれば完了,웹 v16 12-22
+ps.how3_sub,사진 · 스캔 이미지를 올리고 「코멘트 보내기」를 눌러요.,Upload photos or scans and tap “Send comments”.,写真・スキャン画像をアップロードして「コメントを送る」を押します。,웹 v16 12-22
+ps.required,필수,Required,必須,웹 v16 12-22
+ps.no_product,아직 만든 상품이 없어요,No product yet,まだ商品がありません,웹 v16 12-22
+ps.no_product_sub,가격과 한 주에 받을 개수만 정하면 돼요,Just set the price and how many you'll take per week,価格と週に受ける件数を決めるだけです,웹 v16 12-22
+ps.selling,판매 중인 악보,Scores on sale,販売中の楽譜,웹 v16 12-22
+ps.n_pieces,{n}곡,{n},{n}曲,웹 v16 12-22
+ps.n_pages,{n}쪽,{n} pages,{n}ページ,웹 v16 12-22
+ps.n_sold,{n}건 판매,{n} sold,{n}件販売,웹 v16 12-22
+ps.reviewing,운영팀 확인 중,Under review,運営チーム確認中,웹 v16 12-22
+ps.note_new,악보 올리기,Upload a score,楽譜をアップロード,웹 v16 12-22
+ps.market_sub,코멘트 노트나 직접 필기한 해설 악보를 곡 단위로 팔아요 · 운영팀 확인 뒤 판매 · 결제되면 바로 정산 확정,Sell comment notes or your own annotated scores per piece · on sale after review · settled as soon as it's paid,コメントノートや自分で書き込んだ解説楽譜を曲単位で販売します・運営チーム確認後に販売・決済と同時に精算確定,웹 v16 12-22
+ps.no_notes,아직 올린 악보가 없어요,No scores uploaded yet,まだアップロードした楽譜がありません,웹 v16 12-22
+ps.no_notes_sub,「＋ 악보 올리기」로 직접 필기한 해설 악보를 팔 수 있어요,Use “＋ Upload a score” to sell your annotated scores,「＋ 楽譜をアップロード」で自分で書き込んだ解説楽譜を販売できます,웹 v16 12-22
+ps.price_title,코멘트 가격 바꾸기,Change comment price,コメント価格を変更,웹 v16 12-22
+ps.won,원,KRW,ウォン,웹 v16 12-22
+ps.ex_title,학생이 내는 금액 예시,What the student pays (examples),生徒が支払う金額の例,웹 v16 12-22
+ps.ex_min,{n}분 영상,{n}-min video,{n}分の動画,웹 v16 12-22
+ps.price_note,바꾼 가격은 새 주문부터 적용돼요. 이미 받은 주문은 그대로예요.,The new price applies to new orders. Orders you already have stay the same.,変更した価格は新しい注文から適用されます。すでに受けた注文はそのままです。,웹 v16 12-22
+ps.price_saved,가격을 바꿨어요 · 새 주문부터 적용돼요,Price changed · applies to new orders,価格を変更しました・新しい注文から適用されます,웹 v16 12-22
+ps.note_title,악보마켓에 악보 올리기,Upload a score to the shop,楽譜マーケットに楽譜をアップロード,웹 v16 12-22
+ps.note_sub,직접 필기한 해설 악보를 곡 단위로 팔아요. 운영팀 확인 뒤 악보마켓에 올라가요.,Sell your own annotated scores per piece. They go on sale after our team reviews them.,自分で書き込んだ解説楽譜を曲単位で販売します。運営チームの確認後、楽譜マーケットに掲載されます。,웹 v16 12-22
+ps.note_file,악보 파일,Score files,楽譜ファイル,웹 v16 12-22
+ps.note_file_sub,사진 · 스캔 이미지 여러 장 (JPG · PNG),Several photos or scans (JPG · PNG),写真・スキャン画像を複数枚 (JPG・PNG),웹 v16 12-22
+ps.note_files_n,악보 이미지 {n}장,{n} score images,楽譜画像 {n}枚,웹 v16 12-22
+ps.note_preview,"첫 쪽이 맛보기로 보이고, 나머지는 결제 뒤 열려요",The first page is shown as a preview; the rest unlock after payment,最初のページがプレビューとして表示され、残りは決済後に開きます,웹 v16 12-22
+ps.note_piece_ph,"예) Ballade No.1 in G minor, Op.23","e.g. Ballade No.1 in G minor, Op.23","例) Ballade No.1 in G minor, Op.23",웹 v16 12-22
+ps.note_composer_ph,예) F. Chopin,e.g. F. Chopin,例) F. Chopin,웹 v16 12-22
+ps.note_price,가격 (원),Price (KRW),価格 (ウォン),웹 v16 12-22
+ps.note_cr,"저작권이 끝난 곡이거나, 제가 직접 필기한 해설 악보예요","The piece is out of copyright, or this is a score I annotated myself",著作権が切れた曲、または自分で書き込んだ解説楽譜です,웹 v16 12-22
+ps.note_submit,판매 신청하기,Submit for sale,販売を申請する,웹 v16 12-22
+ps.note_done,판매를 신청했어요 · 운영팀 확인 뒤 악보마켓에 올라가요,Submitted · it goes on sale after our team reviews it,販売を申請しました・運営チームの確認後に掲載されます,웹 v16 12-22
+ps.note_kept,쓰던 내용은 「작성 중」으로 남겼어요.,Your draft was kept as “Draft”.,入力内容は「作成中」として残しました。,웹 v16 12-22
 st.after,그다음 지급,Following payout,その次の支払い,웹 v15 12-20
 st.all_status,전체 상태,All statuses,全ステータス,웹 v15 12-20
 st.m_day,일별,Daily,日別,웹 v15 12-20
