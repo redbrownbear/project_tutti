@@ -8,6 +8,7 @@ import { t as tr, td } from "../shared/i18n.js";
 import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
 import { go } from "../router.js";
+import { bindNotePdf } from "../note-pdf.js";
 
 const SEG = [["annotated", tr("market.annotated")], ["arrangement", tr("market.arrangement")]];
 const SORTS = [["popular", tr("market.popular")], ["rating", tr("sort.rating")], ["reviews", tr("sort.reviews")], ["recent", tr("market.recent")], ["price", tr("sort.price")], ["price_desc", tr("sort.price_desc")]];
@@ -94,7 +95,7 @@ export async function marketDetailPage(el, { params, query }) {
   const data = await view(el, () => Promise.all([api.marketNote(params.id), tradeOpen(), owned()]).then(([d, open, own]) => ({ ...d, open, own, mine: d.note.expert.id === session.me?.id })), (d) => render(d));
   if (!data) return;
   function buyBox(n, { open, own, mine }) {
-    if (own) return html`<a class="fbt or" href="/notes/${n.id}">${tr("mk.view_score")}</a><p class="mkn mkown1">${tr("mk.bought_on", { date: dateText(own.paidAt) })}</p>`;
+    if (own) return html`<button type="button" class="fbt or" data-pdf="${n.id}">${tr("mk.dl_pdf")}</button><a class="fbt ol" href="/notes/${n.id}">${tr("mk.view_score")}</a><p class="mkn mkown1">${tr("mk.bought_on", { date: dateText(own.paidAt) })}</p>`;
     if (mine) return html`<a class="fbt ol" href="/pro/notes/${n.id}">${tr("mk.manage_mine")}</a>`;
     return open ? html`<button type="button" class="fbt or" data-buy>${tr("market.buy")}</button>` : closedButton("fbt or");
   }
@@ -124,6 +125,7 @@ export async function marketDetailPage(el, { params, query }) {
     return html`<div class="ms"><div class="mh"><h2>${tr("market.review")} <em>${reviews.length}</em></h2>${avg ? html`<span class="mrv lg"><i>★</i>${avg}</span>` : ""}</div>
       ${reviews.length ? reviews.map((r) => html`<div class="rr"><span class="fst">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= r.stars ? "on" : ""}">★</i>`)}</span>${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}<div class="who"><span><small>${dateText(r.createdAt)}</small></span></div></div>`) : html`<p class="nr">${tr("teacher.no_reviews")}</p>`}</div>`;
   }
+  bindNotePdf(el);
   el.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-tab]");
     if (t) {
@@ -196,11 +198,12 @@ function openBuy(n) {
   });
 }
 
-/** 결제 완료 창(웹 v16): 주문번호 · 결제 금액 · 받기 → 악보 보기 · 내가 산 악보 */
+/** 결제 완료 창(웹 v16): 주문번호 · 결제 금액 · 받기 → PDF 내려받기 · 악보 보기 · 내가 산 악보 */
 function openDone(n, own) {
-  box(html`<div class="ok" aria-hidden="true">✓</div><h3 class="c">${tr("mk.done_title")}</h3><p class="by c">「${n.title}」 · ${teacherName(n.expert.displayName)}</p>
+  const { ov } = box(html`<div class="ok" aria-hidden="true">✓</div><h3 class="c">${tr("mk.done_title")}</h3><p class="by c">「${n.title}」 · ${teacherName(n.expert.displayName)}</p>
     <dl class="kv"><dt>${tr("orders.071")}</dt><dd>${own.orderId.slice(0, 8)}</dd><dt>${tr("mk.paid")}</dt><dd>${won(own.amountKrw)}</dd><dt>${tr("mk.receive")}</dt><dd>${tr("mk.receive_v")}</dd></dl>
-    <a class="fbt dk pay" href="/notes/${n.id}" data-x>${tr("mk.view_score")}</a><a class="fbt ol pay" href="/my/notes" data-x style="margin-top:8px">${tr("mk.view_mine")}</a><p class="nt">${tr("mk.done_note")}</p>`);
+    <button type="button" class="fbt dk pay" data-pdf="${n.id}">${tr("mk.dl_pdf_n", { n: n.pageCount })}</button><a class="fbt ol pay" href="/notes/${n.id}" data-x style="margin-top:8px">${tr("mk.view_score")}</a><a class="fbt ol pay" href="/my/notes" data-x style="margin-top:8px">${tr("mk.view_mine")}</a><p class="nt">${tr("mk.done_note")}</p>`);
+  bindNotePdf(ov);
 }
 
 /**

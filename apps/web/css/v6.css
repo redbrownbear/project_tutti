@@ -1283,3 +1283,8 @@ body.onb #toast.on { transform: translate(-50%, 0); }
 .w15ls .w15pr { font-weight: 700; font-size: 14px; }
 .w15ls .w15sc { font-size: 13px; color: #66665F; min-width: 64px; text-align: right; }
 @media (max-width: 560px) { .mkup .mkup-g2, .w15up2 { grid-template-columns: 1fr; } .w15ls .li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; } .mkup-ft .b { flex: 1; justify-content: center; } }
+
+/* 내가 산 악보(웹 v16): 곡 정보는 보기로 가는 링크, 오른쪽에 보기 · 내려받기 */
+.lst.mkown > div { flex-wrap: wrap; }
+.lst.mkown a.gr { text-decoration: none; color: inherit; flex: 1 1 220px; }
+.lst.mkown .b { flex: none; }

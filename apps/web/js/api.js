@@ -154,6 +154,7 @@ export const api = {
   deleteNotePage: (id, pageNo) => client.delete(`/notes/${id}/pages/${pageNo}`),
   noteStep: (id, step) => client.post(`/notes/${id}/${step}`, {}),
   purchaseNote: (id, body) => client.post(`/notes/${id}/purchase`, body),
+  notePdf: (id) => client.post(`/notes/${id}/pdf`),
   tradeStatus: () => client.get("/trade/status", pub),
   preparePayment: (orderId) => client.post("/payments/prepare", { orderId }),
   confirmPayment: (body) => client.post("/payments/confirm", body),

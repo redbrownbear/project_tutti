@@ -6,6 +6,7 @@ import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { EXPERT_STATUS, MEDIA_TYPE, statusChip, teacherName } from "../labels.js";
 import { onboardingDialog, tutorialDialog } from "../onboarding.js";
+import { bindNotePdf } from "../note-pdf.js";
 
 const MENU = [
   ["home", "/my", tr("my.menu.home")],
@@ -197,12 +198,17 @@ const BODY = {
   // 산 코멘트 노트(주문 목록에서는 빠져 있어 여기서 모아 본다)
   async notes(el) {
     el.innerHTML = '<div class="pn"><div id="nl"></div></div>';
-    await view(el.querySelector("#nl"), () => api.purchasedNotes(), ({ notes }) =>
-      notes.length
-        ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${[teacherName(n.expertDisplayName), tr("viewer.page_n", { n: n.pageCount }), n.purchase?.paidAt ? tr("mk.bought_date", { date: dateText(n.purchase.paidAt) }) : "", n.purchase ? won(n.purchase.amountKrw) : ""].filter(Boolean).join(" · ")}</small></div><span class="b sm">${tr("mk.view")}</span></a>`)}</div><p class="note" style="margin-top:12px">${tr("mk.mine_note")}</p>`
-        : state.empty(tr("my.no_notes"), tr("my.no_notes_sub"), html`<a class="b" href="/market">${tr("my.market")}</a>`),
-    );
+    const box = el.querySelector("#nl");
+    const draw = () =>
+      view(box, () => api.purchasedNotes(), ({ notes }) =>
+        notes.length
+          ? html`<div class="lst mkown">${notes.map((n) => html`<div><a class="gr" href="/notes/${n.id}"><b>${n.title}</b><small>${[teacherName(n.expertDisplayName), tr("viewer.page_n", { n: n.pageCount }), n.purchase?.paidAt ? tr("mk.bought_date", { date: dateText(n.purchase.paidAt) }) : "", n.purchase ? won(n.purchase.amountKrw) : "", n.purchase ? tr(n.purchase.downloadedAt ? "mk.dl_done" : "mk.dl_not_yet") : ""].filter(Boolean).join(" · ")}</small></a><a class="b sm" href="/notes/${n.id}">${tr("mk.view")}</a><button type="button" class="b sm dk" data-pdf="${n.id}">${tr("mk.dl")}</button></div>`)}</div><p class="note" style="margin-top:12px">${tr("mk.mine_note")}</p>`
+          : state.empty(tr("my.no_notes"), tr("my.no_notes_sub"), html`<a class="b" href="/market">${tr("my.market")}</a>`),
+      );
+    bindNotePdf(box, draw);
+    await draw();
   },
+
 
   async files(el) {
     el.innerHTML = '<div class="pn"><p class="note" style="margin-bottom:8px">${tr("my.files_note")}</p><div id="fl"></div></div>';

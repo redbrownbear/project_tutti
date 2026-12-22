@@ -5,6 +5,7 @@ import { session, whenReady } from "../session.js";
 import { html, state, view, won } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
 import { go } from "../router.js";
+import { bindNotePdf } from "../note-pdf.js";
 
 export const NOTE_STATUS = {
   draft: [t("note_status.draft"), "m"],
@@ -47,7 +48,8 @@ export async function notePage(el, { params }) {
   if (!r.purchased && !mine) return toMarket();
   el.innerHTML = String(html`<div class="wrap"><div class="pgh">${mine ? html`<a class="back" href="/pro/notes/${n.id}">${t("notes.manage")}</a>` : html`<a class="back" href="/my/notes">${t("my.menu.notes")}</a>`}
     <h1>${n.title}</h1><p>${[n.composer, td(n.category.name), teacherName(n.expertDisplayName), t("notes.pages", { n: n.pageCount })].filter(Boolean).join(" · ")}</p></div>
-    <div class="pn"><div id="pages"></div><p class="note" style="margin-top:14px">${t("market.personal_use")}</p></div></div>`);
+    <div class="pn"><div class="row" style="justify-content:flex-end;margin-bottom:12px"><button type="button" class="b sm dk" data-pdf="${n.id}">${t("mk.dl_pdf_n", { n: n.pageCount })}</button></div><div id="pages"></div><p class="note" style="margin-top:14px">${t("market.personal_use")}</p></div></div>`);
+  bindNotePdf(el.querySelector(".pn"));
   await drawPages(el.querySelector("#pages"), r.pages);
 }
 
