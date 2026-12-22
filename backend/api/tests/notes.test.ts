@@ -166,6 +166,9 @@ describe('코멘트 노트', () => {
     expect(mine[0].purchase).toMatchObject({ orderId: again.id, amountKrw: 16000 });
     expect(mine[0].purchase.paidAt).toBeTruthy();
     expect((await w.call('POST', `/notes/${id}/purchase`, B, { agreed: true })).status).toBe(409);
+    // 올린 선생님 알림함: 검수 통과 · 판매 알림
+    const told = (await w.json(await w.call('GET', '/me/notifications', E))).notifications.map((n: any) => n.title);
+    expect(told).toEqual(expect.arrayContaining(['악보가 판매됐어요', '악보가 검수를 통과해 판매를 시작했어요']));
     // 산 악보는 쪽 이미지를 묶은 PDF로 내려받는다. 처음 받은 시각이 구매 정보에 남고, 파일은 한 번만 만든다
     expect(mine[0].purchase.downloadedAt).toBeNull();
     const pdf = await w.json(await w.call('POST', `/notes/${id}/pdf`, B));
@@ -213,6 +216,10 @@ describe('코멘트 노트', () => {
     await w.call('POST', `/notes/${id}/submit`, E);
     const rej = await w.call('POST', `/admin/notes/${id}/reject`, 'w-admin', { reason: '이미지가 흐려요' });
     expect((await w.json(rej)).note).toMatchObject({ status: 'rejected', reviewNote: '이미지가 흐려요' });
+    // 올린 선생님 알림함에 검수 결과와 사유가 남는다
+    const told = (await w.json(await w.call('GET', '/me/notifications', E))).notifications[0];
+    expect(told.title).toContain('반려');
+    expect(told.body).toContain('이미지가 흐려요');
     expect((await w.call('PUT', `/notes/${id}/pages/2`, E, { fileId: await pageFile() })).status).toBe(200);
     expect((await w.json(await w.call('POST', `/notes/${id}/submit`, E))).note.status).toBe('pending');
     expect((await w.json(await w.call('GET', '/notes/mine', E))).notes[0].status).toBe('pending');

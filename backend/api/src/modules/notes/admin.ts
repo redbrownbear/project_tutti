@@ -3,6 +3,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import type { FileStorage } from '../../lib/storage.js';
+import { notify } from '../me/notify.js';
 import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
 import { SELECT, getNote, makeNotePreview, toNote } from './service.js';
 import type { CommentNote, NoteStatus, Row } from './service.js';
@@ -21,7 +22,7 @@ export async function reviewNote(
   note?: string,
 ): Promise<CommentNote> {
   await db.transaction(async (tx) => {
-    const cur = (await tx.query<{ status: NoteStatus }>('select status from comment_notes where id = $1 for update', [id])).rows[0];
+    const cur = (await tx.query<{ status: NoteStatus; expert_id: string; title: string }>('select status, expert_id, title from comment_notes where id = $1 for update', [id])).rows[0];
     if (!cur) throw new ApiError(404, 'not_found', '노트가 없어요.');
     const allowed: Record<typeof action, NoteStatus[]> = {
       approve: ['pending'],
@@ -46,6 +47,13 @@ export async function reviewNote(
       `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, 'comment_note', $3, $4)`,
       [adminId, `note.${action}`, id, JSON.stringify({ note: note ?? null })],
     );
+    // 올린 선생님에게 검수 결과를 알린다(반려 · 중단은 사유를 함께)
+    await notify(tx, cur.expert_id, {
+      kind: 'notice',
+      title: { approve: '악보가 검수를 통과해 판매를 시작했어요', reject: '악보가 반려됐어요. 사유를 확인하고 다시 신청해 주세요', suspend: '운영팀이 악보 판매를 중단했어요' }[action],
+      body: action === 'approve' || !note ? cur.title : `${cur.title} · ${note}`,
+      link: `#/pro/notes/${id}`,
+    });
   });
   return (await getNote(db, id))!;
 }
