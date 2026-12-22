@@ -1,54 +1,42 @@
-// 선생님 주문 관리 — 웹 v15 ⑧(2026-12-20 시안). 「받은 요청」 화면을 여기로 합쳤다.
-//  - 위: 흰 히어로 + 숫자 카드 4개(진행 중 · 마감 임박 · 보완 요청 · 이번 달 정산 확정). 누르면 아래 목록이 그 탭으로.
-//  - 탭: 전체 · 수락 대기 · 진행 중 · 마감 임박 · 자료 보완 요청 · 학생 확인 중 · 정산 확정 + 상품 칩 · 검색 · 정렬 · 엑셀(CSV)
-//  - 카드 진행 막대: 결제 완료 → 수락 → 코멘트 쓰기 → 학생 확인 → 정산 확정. 수락 대기 카드에는 「수락하기」.
-//  - 악보마켓 판매는 결제 즉시 정산 확정이라 한 줄 목록으로만.
-// 상태 판단은 서버 값(status · reviewStartedAt · dueAt · fixRequestOpen)만 쓴다.
+// 선생님 주문 관리 — 웹 시안 v16(2026-12-22).
+//  - 위: 인사말 + 숫자 카드 4개(진행 중 · 마감 임박 · 자료 보완 요청 · 이번 달 정산 확정). 누르면 아래 목록이 그 탭으로.
+//  - 새 코멘트 접수 켜고 끄기 → 주문 목록(검색 · 엑셀) → 탭 7개 → 상품 칩 + 정렬 버튼 → 주문 카드.
+//  - 카드: D-day 배지 · 「악보 코멘트」 · 보완 요청 라벨 · 진행 막대(결제 완료 → 수락 → 코멘트 쓰기 → 학생 확인 → 정산 확정) · 금액 · 할 일 버튼.
+//  - 악보마켓 판매는 결제 즉시 정산 확정이라 한 줄 카드.
+// 상태 판단은 서버 값(status · reviewStartedAt · dueAt · fixRequestOpen · resubmittedAfterRevision)만 쓴다.
+// 정산 금액은 정산 내역이 생긴 주문만 보여 준다(수수료 규칙을 화면에서 계산하지 않는다).
 import { api } from "../api.js";
 import { go } from "../router.js";
 import { session } from "../session.js";
-import { t, td } from "../shared/i18n.js";
-import { busy, dateText, html, state, toast, view, won } from "../shared/ui.js";
+import { t } from "../shared/i18n.js";
+import { busy, html, raw, toast, view, won } from "../shared/ui.js";
 import { tutorialDialog } from "../onboarding.js";
+import { FIX_REASONS } from "./order-panels.js";
+import { addDays, dday, dleft, kmonth, kym, latestSubmission, md, mediaText, pieceTitle, pool, pop, popClose, popHead, sd, splitComments, whoText } from "./tv16.js";
 
-const SOON_MS = 24 * 3600 * 1000;
-const awaitingAccept = (o) => o.status === "submitted" && !o.reviewStartedAt;
-const running = (o) => ["waiting_submission", "in_review"].includes(o.status) || (o.status === "submitted" && !!o.reviewStartedAt) || o.fixRequestOpen;
-const dueSoon = (o) => (awaitingAccept(o) || o.status === "in_review" || (o.status === "submitted" && o.reviewStartedAt)) && o.dueAt && new Date(o.dueAt).getTime() - Date.now() < SOON_MS;
-const TABS = [
-  ["all", t("po.tab_all"), (o) => !["cancelled", "refunded"].includes(o.status) || !!o.paidAt],
-  ["accept", t("po.tab_accept"), awaitingAccept],
-  ["ing", t("po.tab_ing"), running],
-  ["soon", t("po.tab_soon"), dueSoon],
-  ["fix", t("po.tab_fix"), (o) => o.status === "revision_requested"],
-  ["check", t("po.tab_check"), (o) => o.status === "feedback_completed"],
-  ["done", t("po.tab_done"), (o) => o.status === "completed"],
-];
-const STEPS = [t("po.st_paid"), t("po.st_accept"), t("po.st_write"), t("po.st_check"), t("po.st_done")];
-/** 진행 막대에서 지금 단계(0~4, 5 = 모두 끝) */
-function stepOf(o) {
-  if (o.status === "completed") return 5;
-  if (o.status === "feedback_completed") return 3;
-  if (o.status === "in_review" || o.status === "revision_requested" || (o.status === "submitted" && o.reviewStartedAt)) return 2;
-  return 1;
+const TABS = ["all", "acc", "run", "soon", "rv", "ck", "done"];
+const SORTS = ["due", "amt", "amtl", "pg", "pgl"];
+const FIX_LABEL = Object.fromEntries(FIX_REASONS);
+
+/** 주문 → 화면 상태. NEW 수락 대기 · ACC 수락함 · ING 쓰는 중 · FIX 자료 요청함 · BACK 보완 자료 도착 · SENT 보냄 · DONE 정산 확정 · X 취소 · 환불 */
+export function stateOf(o, draft) {
+  if (o.status === "completed") return "DONE";
+  if (o.status === "feedback_completed") return "SENT";
+  if (o.status === "revision_requested") return "FIX";
+  if (o.status === "submitted" && !o.reviewStartedAt) return "NEW";
+  if (o.status === "in_review" || o.status === "submitted") return o.resubmittedAfterRevision && !draft ? "BACK" : draft ? "ING" : "ACC";
+  if (["paid", "waiting_submission"].includes(o.status)) return "WAIT";
+  return "X";
 }
-const SORTS = [["due", t("po.sort_due")], ["paid", t("po.sort_paid")], ["amount", t("po.sort_amount")]];
-const when = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "");
 
 export async function proOrdersPage(el, { query = {} } = {}) {
-  let tab = TABS.some(([k]) => k === query.tab) ? query.tab : "all";
-  let kind = query.kind === "note" ? "note" : "crit";
-  let product = "";
-  let q = "";
-  let sort = "due";
-  const now = new Date();
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 9 * 3600 * 1000);
-  el.innerHTML = String(html`<section class="pohero"><div class="wrap"><div class="pgh" style="padding-bottom:6px"><h1>${t("nav.pro_orders")}</h1></div><div class="pokp" id="kpi"></div><p class="note" id="kpin"></p></div></section>
-    <div class="wrap" style="padding-bottom:80px"><div class="gtabs" id="kind"></div><div id="body"></div></div>`);
-  const body = el.querySelector("#body");
-  // 승인 뒤 처음 온 선생님: 이용 안내(앱 v14 선생님 5장)를 한 번 보여 준다
+  const f = { tab: TABS.includes(query.tab) ? query.tab : "all", typ: "all", sort: "due", q: "" };
+  el.className = "tv";
+  el.innerHTML = `<div id="opv"></div>`;
+  const root = el.querySelector("#opv");
+  // 승인 뒤 처음 온 선생님: 이용 안내를 한 번 보여 준다
   api.myProfile().then(({ profile }) => profile && !profile.tutorial?.teacher && tutorialDialog("teacher")).catch(() => {});
-  const data = await view(body, async () => {
+  const data = await view(root, async () => {
     const all = async (k) => {
       let out = [];
       let cursor;
@@ -57,132 +45,233 @@ export async function proOrdersPage(el, { query = {} } = {}) {
         out = out.concat(r.orders ?? []);
         cursor = r.nextCursor ?? undefined;
       } while (cursor && out.length < 500);
-      return out;
+      return out.filter((o) => o.paidAt);
     };
-    const [crit, notes, st] = await Promise.all([all("crit"), all("note"), api.settlements().catch(() => ({ settlements: [] }))]);
-    return { crit: crit.filter((o) => o.paidAt), notes: notes.filter((o) => o.paidAt), settlements: st.settlements ?? [] };
+    const [crit, notes, st, intake, pol, svc] = await Promise.all([
+      all("crit"),
+      all("note"),
+      api.settlements().catch(() => ({ settlements: [] })),
+      api.acceptQuota().then((r) => r.intake).catch(() => null),
+      session.expert?.id ? api.expert(session.expert.id).then((r) => r.expert?.policies ?? {}).catch(() => ({})) : {},
+      api.myServices().then((r) => (r.services ?? []).find((s) => s.kind === "crit" && s.status !== "deleted") ?? null).catch(() => null),
+    ]);
+    // 수락한 주문은 곡 · 익명 · 점수 요청을 제출에서, 쓰는 중이면 임시 저장 수를, 학생 보완 요청이 있으면 그 내용을 받는다
+    const need = crit.filter((o) => o.reviewStartedAt && !["cancelled", "refunded"].includes(o.status)).slice(0, 80);
+    const extra = new Map();
+    await pool(need, 6, async (o) => {
+      const sub = await latestSubmission(o.id);
+      const x = { sub };
+      if (sub && o.status === "in_review") x.draft = splitComments((await api.comments(sub.id)).comments);
+      if (o.fixRequestOpen) x.fix = (await api.order(o.id)).order?.fixRequest ?? null;
+      extra.set(o.id, x);
+    });
+    return { crit, notes, settlements: st.settlements ?? [], intake, pol, svc, extra };
   }, () => "");
   if (!data) return;
-  const policy = session.expert?.id ? await api.expert(session.expert.id).then((r) => r.expert?.policies ?? {}).catch(() => ({})) : {};
-  // 이번 달 1일 ~ 오늘 결제한 주문의 정산 확정 금액(수수료 뺀 값)
-  const paidAt = new Map([...data.crit, ...data.notes].map((o) => [o.id, o.paidAt]));
-  const monthNet = data.settlements.filter((s) => s.status !== "cancelled" && paidAt.get(s.orderId) && new Date(paidAt.get(s.orderId)) >= monthStart).reduce((a, s) => a + s.netKrw, 0);
-  const kpis = [
-    ["ing", t("po.tab_ing"), data.crit.filter(running).length],
-    ["soon", t("po.tab_soon"), data.crit.filter(dueSoon).length],
-    ["fixreq", t("po.kp_fix"), data.crit.filter((o) => o.fixRequestOpen).length],
-    ["done", t("po.kp_month"), won(monthNet)],
+  const net = new Map(data.settlements.filter((s) => s.status !== "cancelled").map((s) => [s.orderId, s]));
+  const autoDays = data.pol.order_auto_confirm_days;
+  const L = [
+    ...data.crit.map((o) => {
+      const x = data.extra.get(o.id) ?? {};
+      const draft = x.draft && (x.draft.pages.length || x.draft.answers.length) ? x.draft : null;
+      const st = stateOf(o, draft);
+      const sec = o.service?.length?.durationSec ?? (x.sub?.media?.durationMs ? x.sub.media.durationMs / 1000 : 0);
+      return { o, id: o.id, type: "crit", st, sub: x.sub, draft, fix: o.fixRequestOpen ? x.fix ?? {} : null, ti: pieceTitle(o, x.sub), who: whoText(x.sub), sec, amt: o.amountKrw, share: net.get(o.id)?.netKrw ?? null };
+    }),
+    ...data.notes.map((o) => ({ o, id: o.id, type: "mk", st: ["cancelled", "refunded"].includes(o.status) ? "X" : "DONE", ti: o.service?.title ?? "", who: "", sec: 0, amt: o.amountKrw, share: net.get(o.id)?.netKrw ?? null })),
   ];
-  el.querySelector("#kpi").innerHTML = String(html`${kpis.map(([k, n, v]) => html`<button type="button" data-kp="${k}"><small>${n}</small><b>${v}</b></button>`)}`);
-  el.querySelector("#kpin").textContent = t("po.kp_basis", { m: now.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric" }) });
+  const done = (x) => x.st === "DONE";
+  const run = (x) => !done(x) && x.st !== "X";
+  const soon = (x) => ["ACC", "ING", "BACK"].includes(x.st) && x.o.dueAt && dleft(x.o.dueAt) <= 1;
+  const ck = (x) => x.st === "SENT" && !x.fix;
+  const rvT = (x) => x.st === "FIX" || x.st === "BACK" || !!x.fix;
+  const IN = { all: () => true, acc: (x) => x.st === "NEW", run, soon, rv: rvT, ck, done };
+  const ddD = (x) => x.o.dueAt;
+  const metaOf = (x) => [x.who, mediaText(x.o.service?.mediaType, x.sec), x.sub?.wantScores ? t("po.want_scores") : ""].filter(Boolean).join(" · ");
 
-  const card = (o) => {
-    const cur = stepOf(o);
-    const labels = [html`<span class="pol">${t("v15.sec_comment")}</span>`];
-    if (o.fixRequestOpen) labels.push(html`<span class="pol or">${t("po.lb_student_fix")}</span>`);
-    if (o.status === "revision_requested") labels.push(html`<span class="pol bl">${t("po.lb_teacher_fix")}</span>`);
-    const due = awaitingAccept(o) ? t("po.accept_by", { at: when(o.dueAt) }) : o.dueAt && cur === 2 ? t("po.due", { at: when(o.dueAt) }) : o.status === "revision_requested" ? t("po.paused") : "";
-    return html`<div class="pord${dueSoon(o) ? " soon" : ""}"><a href="/orders/${o.id}" class="pom">
-        <div class="l1">${labels}<b>${o.service?.title ?? ""}</b></div>
-        <div class="pbar">${STEPS.map((n, i) => html`<span class="${i < cur ? "dn" : i === cur ? "on" : ""}"><i></i>${n}</span>`)}</div>
-        <div class="l3"><span>${t("po.paid_at", { at: dateText(o.paidAt) })}</span>${due ? html`<span class="${dueSoon(o) ? "rd" : ""}">${due}</span>` : ""}<span>${td(o.service?.category?.name) ?? ""}</span><b>${won(o.amountKrw)}</b></div></a>
-      ${awaitingAccept(o) ? html`<button type="button" class="b dk sm" data-accept="${o.id}">${t("po.accept")}</button>` : ""}</div>`;
+  const act = (x) => {
+    if (x.st === "X") return html`<span class="st m">${t("po.cancelled")}</span>`;
+    if (x.type === "mk") return html`<span class="st g">${t("po.tab_done")}</span>`;
+    if (x.fix) return html`<a class="b sm opred" href="/orders/${x.id}?v=rv">${t("po.fix_view")}</a>`;
+    if (x.st === "SENT") return html`<span class="st y">${t("po.tab_check")}</span>`;
+    if (x.st === "DONE") return html`<span class="st g">${t("po.tab_done")}</span>`;
+    if (x.st === "FIX") return html`<a class="b sm" href="/orders/${x.id}?v=fx">${t("po.req_view")}</a>`;
+    if (x.st === "BACK") return html`<a class="b sm dk" href="/orders/${x.id}?v=fx">${t("po.back_check")}</a>`;
+    if (x.st === "NEW") return html`<button type="button" class="b sm dk" data-op-acc="${x.id}">${t("po.accept")}</button>`;
+    if (x.st === "WAIT") return html`<span class="st m">${t("po.wait_material")}</span>`;
+    return html`<a class="b sm dk" href="/submissions/${x.sub?.id ?? ""}" data-op-w="${x.id}">${x.st === "ING" ? t("po.write_more") : t("po.st_write")}</a>`;
   };
-  const shown = () => {
-    const f = TABS.find(([k]) => k === tab)[2];
-    const words = q.replace(/\s+/g, "").toLowerCase();
-    const list = data.crit
-      .filter(f)
-      .filter((o) => !product || o.service?.title === product)
-      .filter((o) => !words || `${o.service?.title ?? ""}${td(o.service?.category?.name) ?? ""}${o.id}`.replace(/\s+/g, "").toLowerCase().includes(words));
-    const key = { due: (o) => (o.dueAt ? new Date(o.dueAt).getTime() : Infinity), paid: (o) => -new Date(o.paidAt).getTime(), amount: (o) => -o.amountKrw }[sort];
-    return [...list].sort((a, b) => key(a) - key(b));
+  const bar = (x) => {
+    const o = x.o;
+    const sent = x.st === "SENT";
+    const cf = x.st === "DONE";
+    const nw = x.st === "NEW" || x.st === "WAIT";
+    const s = cf ? 5 : sent ? 3 : nw ? 1 : 2;
+    const auto = sent && !x.fix && o.deliveredAt && typeof autoDays === "number" ? addDays(o.deliveredAt, autoDays) : null;
+    const subs = [
+      sd(o.paidAt),
+      nw ? (o.dueAt ? t("po.until", { d: sd(o.dueAt) }) : "—") : sd(o.reviewStartedAt ?? o.paidAt),
+      nw ? "—" : x.st === "FIX" ? t("po.b_wait") : x.st === "BACK" ? t("po.b_back") : sent || cf ? (o.deliveredAt ? t("po.b_sent", { d: sd(o.deliveredAt) }) : "—") : o.dueAt ? t("po.until", { d: sd(o.dueAt) }) : "—",
+      cf ? t("po.b_checked", { d: sd(o.completedAt) }) : sent ? (auto ? t("po.b_auto", { d: sd(auto) }) : x.fix ? t("po.b_paused") : "—") : "—",
+      x.share != null ? won(x.share) : "—",
+    ];
+    const N = [t("po.st_paid"), t("po.st_accept"), t("po.st_write"), t("po.st_check"), t("po.st_done")];
+    return html`<ol class="opbar">${N.map((n, i) => html`<li class="${i < s ? "dn" : i === s ? "cur" : ""}${i === 2 && x.st === "FIX" ? " wt" : ""}"><i></i><b>${n}</b><small>${subs[i]}</small></li>`)}</ol>`;
   };
-  const draw = () => {
-    el.querySelector("#kind").innerHTML = String(html`<button type="button" data-kind="crit" class="${kind === "crit" ? "on" : ""}">${t("v15.sec_comment")} ${data.crit.length}</button><button type="button" data-kind="note" class="${kind === "note" ? "on" : ""}">${t("nav.market")} ${data.notes.length}</button>`);
-    if (kind === "note") {
-      body.innerHTML = String(data.notes.length
-        ? html`<p class="note" style="margin-bottom:10px">${t("po.note_info")}</p><div class="tblw"><table class="tbl stk"><thead><tr><th>${t("po.note_title")}</th><th>${t("po.paid")}</th><th class="r">${t("pro.099")}</th><th>${t("pro.043")}</th></tr></thead><tbody>${data.notes.map((o) => html`<tr><td class="ttl"><a href="/orders/${o.id}">${o.service?.title ?? ""}</a></td><td data-l="${t("po.paid")}">${dateText(o.paidAt)}</td><td class="r" data-l="${t("pro.099")}">${won(o.amountKrw)}</td><td data-l="${t("pro.043")}"><span class="st g">${t("status.completed.expert")}</span></td></tr>`)}</tbody></table></div>`
-        : state.empty(t("po.note_empty")));
-      return;
+  const ddB = (x) => {
+    if (x.type === "mk" || !["NEW", "ACC", "ING"].includes(x.st) || !x.o.dueAt) return "";
+    return html`<span class="opdd${dleft(x.o.dueAt) <= 1 ? " hot" : ""}">${x.st === "NEW" ? `${t("po.st_accept")} ` : ""}${dday(x.o.dueAt)}</span>`;
+  };
+  const amount = (x) => html`<span class="am">${won(x.amt)}${x.share != null ? html`<small>${t("po.net", { amount: won(x.share) })}</small>` : ""}</span>`;
+  const row = (x) => {
+    if (x.type === "mk") return html`<div class="oprow mk"><span class="st g">${t("nav.market")}</span><div class="t"><b>${x.ti}</b><small>${t("po.mk_sub", { d: md(x.o.paidAt) })}</small></div>${amount(x)}${act(x)}</div>`;
+    const o = x.o;
+    const lb = x.st === "FIX" || x.st === "BACK" ? html`<span class="oplb t">${t("po.lb_t")}</span>` : x.fix ? html`<span class="oplb s">${t("po.lb_s")}</span>` : "";
+    const marks = [
+      o.resubmittedAfterRevision && x.st === "ING" ? html`<em class="opdr g">${t("po.m_new")}</em>` : "",
+      x.st === "BACK" ? html`<em class="opdr g">${t("po.m_back")}</em>` : "",
+      x.st === "FIX" ? html`<em class="opdr">${t("po.m_wait")}</em>` : "",
+      x.st === "NEW" && o.dueAt ? html`<em class="opdr">${t("po.m_cancel", { d: md(o.dueAt) })}</em>` : "",
+      x.st === "ING" && x.draft ? html`<em class="opdr">${t("po.m_draft", { n: x.draft.pages.length })}${x.sub?.note ? ` · ${t("po.m_ans", { a: x.draft.answers.length ? 1 : 0, b: 1 })}` : ""}</em>` : "",
+    ];
+    return html`<div class="oprow odk${done(x) ? "" : " run"}" data-od="${x.id}" title="${t("po.row_tip")}"><div class="t">${ddB(x)}<span class="st y">${t("po.crit")}</span>${lb}<b>${x.ti}</b><small>${metaOf(x)}</small>${marks}</div>${bar(x)}${amount(x)}${act(x)}</div>`;
+  };
+  const rvRow = (x) => {
+    const v = x.fix;
+    const l = v.respondBy ? dleft(v.respondBy) : 9;
+    const steps = [
+      [t("od.f_sent"), "dn", md(x.o.deliveredAt)],
+      [t("od.f_sfix"), "dn", md(v.createdAt)],
+      [t("od.f_thandle"), "cur", v.respondBy ? t("po.until", { d: md(v.respondBy) }) : ""],
+      [t("po.st_check"), "", "—"],
+      [t("po.st_done"), "", "—"],
+    ];
+    return html`<div class="oprow rvr run"><div class="t">${v.respondBy ? html`<span class="opdd${l <= 1 ? " hot" : ""}">${t("po.reply_d", { d: dday(v.respondBy) })}</span>` : ""}<span class="st y">${t("po.crit")}</span><span class="oplb s">${t("po.lb_s")}</span><b>${x.ti}</b><small>${[x.who, FIX_LABEL[v.reasonCode] ?? ""].filter(Boolean).join(" · ")}</small>${v.body ? html`<p class="rvm">“${v.body}”</p>` : ""}</div>
+      <ol class="opbar">${steps.map(([n, c, s]) => html`<li class="${c}"><i></i><b>${n}</b><small>${s}</small></li>`)}</ol>
+      <span class="dl${l <= 1 ? " hot" : ""}">${v.respondBy ? raw(`${t("po.reply_by", { d: md(v.respondBy) })}<br>${dday(v.respondBy)}`) : ""}</span><a class="b sm dk" href="/orders/${x.id}?v=rv">${t("po.handle")}</a></div>`;
+  };
+  const matches = (x) => !f.q.trim() || `${x.ti} ${x.who}`.toLowerCase().includes(f.q.trim().toLowerCase());
+  const listed = () => {
+    const by = {
+      due: (a, b) => done(a) - done(b) || (a.st === "X") - (b.st === "X") || Date.parse(ddD(a) ?? a.o.paidAt) - Date.parse(ddD(b) ?? b.o.paidAt),
+      amt: (a, b) => b.amt - a.amt,
+      amtl: (a, b) => a.amt - b.amt,
+      pg: (a, b) => (b.sec || -1) - (a.sec || -1),
+      pgl: (a, b) => (a.sec || 1e9) - (b.sec || 1e9),
+    }[f.sort];
+    return L.filter((x) => (f.typ === "all" || x.type === f.typ) && IN[f.tab](x) && matches(x)).sort(by);
+  };
+  const days = typeof data.pol.order_feedback_deadline_hours === "number" ? Math.round(data.pol.order_feedback_deadline_hours / 24) : null;
+  const listHtml = () => {
+    if (f.tab === "rv") {
+      const A = L.filter((x) => rvT(x) && matches(x));
+      const open = A.filter((x) => x.fix).sort((a, b) => Date.parse(a.fix.respondBy ?? 0) - Date.parse(b.fix.respondBy ?? 0));
+      return html`${A.length ? [A.filter((x) => x.st === "BACK").map(row), open.map(rvRow), A.filter((x) => x.st === "FIX").map(row)] : html`<div class="w15em"><b>${t("po.rv_empty")}</b></div>`}<p class="note" style="margin-top:12px">${raw(t("po.rv_note"))}</p>`;
     }
-    const products = [...new Set(data.crit.map((o) => o.service?.title).filter(Boolean))];
-    const list = shown();
-    body.innerHTML = String(html`<div class="potabs">${TABS.map(([k, n, f]) => html`<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${n} <em>${data.crit.filter(f).length}</em></button>`)}</div>
-      <div class="pofl">${products.length > 1 ? html`<div class="chips">${["", ...products].map((p) => html`<button type="button" class="chip${p === product ? " on" : ""}" data-prod="${p}">${p || t("po.all_products")}</button>`)}</div>` : ""}
-        <input class="inp" id="poq" placeholder="${t("po.search")}" value="${q}"><select class="inp" id="pos">${SORTS.map(([k, n]) => html`<option value="${k}"${k === sort ? " selected" : ""}>${n}</option>`)}</select><button type="button" class="b sm" id="csv">${t("po.excel")}</button></div>
-      ${list.length ? list.map(card) : state.empty(t("pro.013"))}`);
-    const qi = body.querySelector("#poq");
-    qi.addEventListener("input", () => {
-      clearTimeout(qi._t);
-      qi._t = setTimeout(() => {
-        q = qi.value;
-        draw();
-        const again = body.querySelector("#poq");
-        again.focus();
-        again.setSelectionRange(again.value.length, again.value.length);
-      }, 300);
-    });
-    body.querySelector("#pos").addEventListener("change", (e) => ((sort = e.target.value), draw()));
+    const list = listed();
+    const fx = f.tab === "acc" ? html`<p class="note" style="margin-top:12px">${days ? t("po.acc_note", { n: days }) : t("po.acc_note_plain")}</p>` : "";
+    return html`${list.length ? list.map(row) : html`<div class="w15em"><b>${t("po.empty")}</b><span>${t("po.empty_sub")}</span></div>`}${fx}`;
+  };
+
+  const now = new Date();
+  const ym = kym(now);
+  const monthL = L.filter((x) => kym(x.o.paidAt) === ym);
+  const draw = () => {
+    const runL = L.filter(run);
+    const dn = L.filter(done);
+    const soonL = L.filter(soon);
+    const O = L.filter((x) => x.fix);
+    const nFX = L.filter((x) => x.st === "FIX" || x.st === "BACK").length;
+    const nBK = L.filter((x) => x.st === "BACK").length;
+    const minRv = O.map((x) => x.fix.respondBy).filter(Boolean).sort()[0];
+    const dnM = dn.filter((x) => net.get(x.id)?.confirmedAt && kym(net.get(x.id).confirmedAt) === ym);
+    const sa = dnM.reduce((a, x) => a + (x.share ?? 0), 0);
+    const payAt = dnM.map((x) => net.get(x.id)?.payableAt).filter(Boolean).sort()[0];
+    const on = data.intake ? !data.intake.paused : true;
+    const nc = monthL.filter((x) => x.type === "crit").length;
+    const m = kmonth(now);
+    const card = (k, lb, big, sub, cls = "") => html`<button type="button" class="opk${f.tab === k ? " on" : ""}${cls ? ` ${cls}` : ""}" data-op-tab="${k}" data-jump><span>${lb}</span><b>${raw(big)}</b><small>${sub}</small></button>`;
+    const cnt = (n) => `${n}<small>${t("po.unit")}</small>`;
+    const tab = (k, n, c) => html`<button type="button" class="${f.tab === k ? "on" : ""}" data-op-tab="${k}">${n}<em>${c}</em></button>`;
+    const name = session.expert?.displayName ?? "";
+    root.innerHTML = String(html`<section class="ophero"><div class="wrap"><div class="h"><h1>${raw(t("po.hero", { name: html`${name}`, m, n: monthL.length }))}</h1><p>${t("po.hero_sub", { m, d: now.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", day: "numeric" }).replace(/\D/g, ""), c: nc, k: monthL.length - nc })}</p></div>
+      <div class="opks">${card("run", t("po.tab_ing"), cnt(runL.length), t("po.k_run_sub", { amount: won(runL.reduce((a, x) => a + x.amt, 0)) }))}${card("soon", t("po.tab_soon"), cnt(soonL.length), t("po.k_soon_sub"), soonL.length ? "hot" : "")}${card("rv", t("po.tab_fix"), cnt(O.length + nFX), O.length ? (minRv ? t("po.k_rv_due", { d: dday(minRv) }) : t("po.k_rv_open")) : nFX ? t("po.k_rv_wait") : t("po.k_rv_none"), O.length || nBK ? "hot" : "")}${card("done", t("po.k_done", { m }), won(sa), payAt ? t("po.k_done_sub", { n: dnM.length, d: md(payAt) }) : t("st.n_items", { n: dnM.length }), "dk")}</div></div></section>
+      <div class="wrap opw">
+      ${data.intake ? html`<div class="pn oprcv"><div><b>${on ? t("po.rcv_on") : t("po.rcv_off")}</b><small>${on ? t("po.rcv_on_sub") : t("po.rcv_off_sub")}</small></div><button type="button" class="opsw${on ? " on" : ""}" data-op-on role="switch" aria-checked="${on}" aria-label="${t("po.rcv_label")}"><i></i></button></div>` : ""}
+      <div class="ophd" id="opls"><h2>${t("po.list")}</h2><div class="optools"><label class="opq"><span>⌕</span><input id="opq" value="${f.q}" placeholder="${t("po.search_ph")}"></label><button type="button" class="b sm" data-op-xl>${t("po.excel_dl")}</button></div></div>
+      <div class="tabs optabs">${tab("all", t("po.tab_all"), L.length)}${tab("acc", t("po.tab_accept"), L.filter(IN.acc).length)}${tab("run", t("po.tab_ing"), runL.length)}${tab("soon", t("po.tab_soon"), soonL.length)}${tab("rv", t("po.tab_fix"), O.length + nFX)}${tab("ck", t("po.tab_check"), L.filter(ck).length)}${tab("done", t("po.tab_done"), dn.length)}</div>
+      ${f.tab === "rv" ? "" : html`<div class="opfrow"><div class="tkc">${[["all", t("po.all_products")], ["crit", t("po.crit")], ["mk", t("nav.market")]].map(([k, n]) => html`<button type="button" class="${f.typ === k ? "on" : ""}" data-op-typ="${k}">${n}</button>`)}</div><div class="opsrt" role="group" aria-label="${t("po.sort")}"><span>${t("po.sort")}</span>${SORTS.map((k) => html`<button type="button" class="${f.sort === k ? "on" : ""}" data-op-sort="${k}">${t(`po.sort_${k}`)}</button>`)}</div></div>`}
+      <div id="oplist">${listHtml()}</div>
+      ${data.svc?.perMinuteKrw && typeof data.pol.crit_included_minutes === "number" ? html`<p class="note" style="margin-top:14px">${t("po.price_note", { min: data.pol.crit_included_minutes, base: won(data.svc.priceKrw), per: won(data.svc.perMinuteKrw) })}</p>` : ""}</div>`);
   };
   draw();
 
-  const acceptDialog = (o) =>
-    new Promise((resolve) => {
-      const hours = policy.order_feedback_deadline_hours;
-      const deadline = typeof hours === "number" ? when(new Date(Date.now() + hours * 3600 * 1000).toISOString()) : null;
-      const ov = document.createElement("div");
-      ov.className = "dialog-ov";
-      ov.innerHTML = String(html`<div class="dialog" role="dialog" aria-modal="true"><h3>${t("po.accept_title")}</h3>
-        <dl class="kv" style="margin-top:14px"><dt>${t("po.accept_k_by")}</dt><dd>${when(o.dueAt)}</dd>${deadline ? html`<dt>${t("po.accept_k_due")}</dt><dd>${deadline}</dd>` : ""}<dt>${t("po.accept_k_amount")}</dt><dd>${won(o.amountKrw)}</dd></dl>
-        <p class="note" style="margin-top:10px">${t("po.accept_note")}</p>
-        <div class="acts" style="flex-wrap:wrap"><button type="button" class="b" data-x>${t("common.close")}</button><button type="button" class="b" data-v="only">${t("po.accept_only")}</button><button type="button" class="b dk" data-v="write">${t("po.accept_write")}</button></div></div>`);
-      const close = (v) => (ov.remove(), resolve(v));
-      ov.addEventListener("click", (e) => {
-        if (e.target === ov || e.target.closest("[data-x]")) close(null);
-        const b = e.target.closest("[data-v]");
-        if (b) close(b.dataset.v);
-      });
-      document.body.append(ov);
-    });
-
-  el.addEventListener("click", async (e) => {
-    const kp = e.target.closest("[data-kp]");
-    if (kp) {
-      kind = "crit";
-      tab = kp.dataset.kp === "fixreq" ? "ing" : kp.dataset.kp;
-      draw();
-      return el.querySelector("#body").scrollIntoView({ behavior: "smooth" });
-    }
-    const k = e.target.closest("[data-kind]");
-    if (k) return ((kind = k.dataset.kind), draw());
-    const tb = e.target.closest("[data-tab]");
-    if (tb) {
-      tab = tb.dataset.tab;
-      history.replaceState(null, "", `/pro?tab=${tab}`);
-      return draw();
-    }
-    const pr = e.target.closest("[data-prod]");
-    if (pr) return ((product = pr.dataset.prod), draw());
-    if (e.target.closest("#csv")) return downloadCsv(shown());
-    const ac = e.target.closest("[data-accept]");
-    if (ac) {
-      const o = data.crit.find((x) => x.id === ac.dataset.accept);
-      const pick = await acceptDialog(o);
-      if (!pick) return;
-      busy(ac, async () => {
+  const acceptPop = (x) => {
+    const o = x.o;
+    const due = days ? addDays(new Date().toISOString(), days) : null;
+    const box = pop(String(html`${popHead(t("po.accept_title"))}<div class="bd"><dl class="oddl"><dt>${t("po.acc_piece")}</dt><dd>${x.ti}</dd><dt>${t("po.acc_student")}</dt><dd>${metaOf(x)}</dd>
+      ${o.dueAt ? html`<dt>${t("po.accept_k_by")}</dt><dd>${md(o.dueAt)} · ${dday(o.dueAt)}</dd>` : ""}
+      ${days ? html`<dt>${t("po.accept_k_due")}</dt><dd>${t("po.acc_days", { n: days })}<br><small>${t("po.acc_if_today", { d: md(due) })}</small></dd>` : ""}
+      <dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd></dl><p class="nt">${t("po.acc_note2")}</p>
+      <button type="button" class="b dk w" data-acc2="w">${t("po.accept_write")}</button><button type="button" class="b w" data-acc2="">${t("po.accept_only")}</button></div>`));
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-acc2]");
+      if (!b) return;
+      busy(b, async () => {
         await api.startReview(o.id);
-        toast(t("po.accepted"));
-        if (pick === "write") return go(`/orders/${o.id}`);
-        proOrdersPage(el, { query: { tab } });
+        popClose();
+        toast(t("po.accepted_toast"));
+        if (b.dataset.acc2 === "w") {
+          const sub = await latestSubmission(o.id).catch(() => null);
+          return go(sub ? `/submissions/${sub.id}` : `/orders/${o.id}`);
+        }
+        proOrdersPage(el, { query: { tab: f.tab } });
+      });
+    });
+  };
+
+  el.addEventListener("input", (e) => {
+    if (e.target.id !== "opq") return;
+    f.q = e.target.value;
+    el.querySelector("#oplist").innerHTML = String(listHtml());
+  });
+  el.addEventListener("click", async (e) => {
+    const sw = e.target.closest("[data-op-on]");
+    if (sw) {
+      return busy(sw, async () => {
+        const paused = !data.intake.paused;
+        await api.setAcceptQuota({ paused });
+        data.intake = (await api.acceptQuota()).intake;
+        draw();
       });
     }
+    const tb = e.target.closest("[data-op-tab]");
+    if (tb) {
+      f.tab = tb.dataset.opTab;
+      history.replaceState(null, "", f.tab === "all" ? "/pro" : `/pro?tab=${f.tab}`);
+      draw();
+      if (tb.hasAttribute("data-jump")) el.querySelector("#opls").scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    const ty = e.target.closest("[data-op-typ]");
+    if (ty) return ((f.typ = ty.dataset.opTyp), draw());
+    const so = e.target.closest("[data-op-sort]");
+    if (so) return ((f.sort = so.dataset.opSort), draw());
+    if (e.target.closest("[data-op-xl]")) return downloadCsv(f.tab === "rv" ? L.filter(rvT) : listed());
+    const ac = e.target.closest("[data-op-acc]");
+    if (ac) return acceptPop(L.find((x) => x.id === ac.dataset.opAcc));
+    if (e.target.closest("a, button")) return;
+    const od = e.target.closest("[data-od]");
+    if (od) go(`/orders/${od.dataset.od}`);
   });
 }
 
 function downloadCsv(list) {
-  const rows = [[t("po.csv_id"), t("po.note_title"), t("pro.043"), t("po.paid"), t("po.csv_due"), t("pro.099")], ...list.map((o) => [o.id, o.service?.title ?? "", o.status, o.paidAt ?? "", o.dueAt ?? "", o.amountKrw])];
-  const csv = rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const rows = [
+    [t("po.csv_id"), t("po.note_title"), t("po.acc_piece"), t("pro.043"), t("po.paid"), t("po.csv_due"), t("pro.099"), t("po.csv_net")],
+    ...list.map((x) => [x.id, x.type === "mk" ? t("nav.market") : t("po.crit"), x.ti, x.o.status, x.o.paidAt ?? "", x.o.dueAt ?? "", x.amt, x.share ?? ""]),
+  ];
+  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
   a.download = `lessonlink-orders-${new Date().toISOString().slice(0, 10)}.csv`;

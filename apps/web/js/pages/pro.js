@@ -1,4 +1,4 @@
-// 선생님 마이페이지 — 웹 v15 ⑧(2026-12-20 시안): 가입 항목 그대로(기본 · 연락처 · 분야 · 가르치는 학생 · 학력 · 경력 · 수상 · 내 소개 · 증명 서류 · 공개 설정).
+// 선생님 마이페이지 — 웹 시안 v16(2026-12-22): 왼쪽 섹션 메뉴 + 섹션 카드(항목 · 값 표): 가입 항목 그대로(기본 · 연락처 · 분야 · 가르치는 학생 · 학력 · 경력 · 수상 · 내 소개 · 증명 서류 · 공개 설정).
 // 섹션마다 「수정」 = 가운데 팝업(가입의 그 단계 칸). 학력 · 경력 · 수상을 바꾸면 그 증명 서류를 함께 올려야 저장된다(운영팀이 서류로 다시 확인).
 // 주문 관리는 pro-orders.js, 상품 관리(접수 설정 포함)는 pro-services.js, 정산은 pro-settle.js. 승인된 선생님만 들어온다.
 import { api } from "../api.js";
@@ -8,12 +8,13 @@ import { busy, html, raw, toast, view } from "../shared/ui.js";
 import { PHOTO_ACCEPT, checkPhoto, uploadOne } from "../upload.js";
 import { DOC_KIND, youtubeId } from "./credentials.js";
 import { bindV14, collectV14, landingPhotoField, renderAnonymity, v14Sections } from "./profile-v14.js";
-import { careerHtml, targetTable } from "./teacher-view.js";
-import { pic } from "./v6-parts.js";
+import { LEVELS, TYPES, levelName } from "../onboarding.js";
+import { AGE_NAMES } from "./teacher-view.js";
 
 const DOC_ST = { pending: [t("credentials.013"), "y"], verified: [t("credentials.014"), "g"], rejected: [t("credentials.015"), "r"] };
 const mask = (s, keep = 4) => (s ? `${"•".repeat(Math.max(0, s.length - keep))}${s.slice(-keep)}` : "");
-const maskMail = (m) => (m ? m.replace(/^(.)(.*)(@.*)$/, (_, a, b, c) => `${a}${"•".repeat(b.length)}${c}`) : "");
+// 휴대폰은 가운데를 가린다(시안 v16: 010-****-5678)
+const maskPhone = (s) => { const d = String(s ?? "").replace(/\D/g, ""); return d.length >= 9 ? `${d.slice(0, 3)}-****-${d.slice(-4)}` : mask(d); };
 
 /** 가운데 팝업: body html + 저장(onSave가 오류를 던지면 창을 닫지 않고 안내) */
 function editModal(title, body, onSave, bind = () => {}) {
@@ -54,8 +55,16 @@ async function uploadProof(ov, kind, required) {
   await api.addExpertDocument({ kind, title: `${DOC_KIND[kind]} · ${f.name}`.slice(0, 100), fileId });
 }
 
+const KST_MD = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { timeZone: "Asia/Seoul", month: "long", day: "numeric" }) : "");
+const DEGREE = { hs: t("degree.hs"), un: t("degree.un"), ms: t("degree.ms"), dr: t("degree.dr") };
+const ROLE = { full: t("role.full"), assoc: t("role.assoc"), adjunct: t("role.adjunct"), lecturer: t("role.lecturer"), arts_school: t("role.arts_school") };
+const DEG_ORDER = { hs: 0, un: 1, ms: 2, dr: 3 };
+const NAV = [["base", "ob.s_basic"], ["ct", "ob.contact"], ["field", "join.s_field"], ["who", "v15.target"], ["edu", "teacher.education"], ["car", "join.s_career"], ["me", "ob.s_intro"], ["doc", "ob.s_docs"], ["set", "my.public"]];
+
 export async function proProfilePage(el) {
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${t("hd.mypage")}</h1><p>${t("my.sub")}</p></div><div id="mp" style="padding-bottom:80px"></div></div>`);
+  el.className = "tv";
+  el.innerHTML = String(html`<div class="wrap w15nt"><div class="pgh"><div class="eyebrow">My Page</div><h1>${t("hd.mypage")}</h1><p>${t("mp.sub")}</p><a class="b dk" id="mpview" style="margin-top:16px;display:inline-flex" hidden>${t("mp.view_public")}</a></div>
+    <div class="w15mp"><nav class="w15mn">${NAV.map(([k, n]) => html`<a href="#w15m-${k}" data-mn="${k}">${t(n)}</a>`)}</nav><div class="w15mc" id="mp"></div></div></div>`);
   const box = el.querySelector("#mp");
   let cur = null;
   const draw = () =>
@@ -65,46 +74,98 @@ export async function proProfilePage(el) {
     }, (d) => {
       cur = d;
       const { p, contact, creds } = d;
-      const sec = (key, title, body, edit = true) => html`<section class="obc mps"><div class="mph"><h3>${title}</h3>${edit ? html`<button type="button" class="b sm" data-edit="${key}">${t("my.edit")}</button>` : ""}</div>${body}</section>`;
-      const row = (k, v) => html`<dt>${k}</dt><dd>${v || html`<span class="note">${t("my.empty")}</span>`}</dd>`;
+      const no = (s = t("mp.none")) => html`<span class="w15no">${s}</span>`;
+      const sec = (id, key, title, sub, rows) => html`<section class="pn w15ms" id="w15m-${id}"><div class="phd"><h3>${title}${sub ? html` <small>${sub}</small>` : ""}</h3>${key ? html`<button type="button" class="b sm" data-edit="${key}">${t("my.edit")}</button>` : ""}</div><dl class="w15kv">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v || no()}</dd>`)}</dl></section>`;
+      const chs = (xs) => (xs.length ? html`<div class="w15chs">${xs.map((x) => html`<span>${x}</span>`)}</div>` : "");
+      const lines = (xs) => (xs.length ? xs.map((x, i) => html`${i ? raw("<br>") : ""}${x}`) : "");
       const c = p.career ?? {};
-      return html`<div class="mpw">
-        ${sec("basic", t("ob.s_basic"), html`<div class="obph"><span class="obpic" id="mpph">${pic({ displayName: p.displayName })}</span><dl class="kv tvt" style="flex:1">${row(t("join.name"), p.displayName)}${row(t("profile_v14.045"), p.englishName)}${row(t("credentials.032"), p.gender === "female" ? t("credentials.034") : p.gender === "male" ? t("credentials.035") : "")}${row(t("credentials.031"), p.birthYear ? String(p.birthYear) : "")}</dl></div>`)}
-        ${sec("contact", t("ob.contact"), html`<dl class="kv tvt">${row(t("ob.phone"), mask(contact.phone ?? ""))}${row(t("ob.email"), maskMail(contact.email ?? ""))}</dl>
-          <label class="mptg"><input type="checkbox" class="tgl" id="emailPub"${contact.emailPublic ? raw(" checked") : ""}${contact.email ? "" : raw(" disabled")}><span><b>${t("my.email_public")}</b><small class="note">${t("my.email_public_hint")}</small></span></label>`)}
-        ${sec("field", t("join.s_field"), html`<div class="chips">${(p.categories ?? []).map((x) => html`<span class="chip">${td(x.name)}</span>`)}</div>`)}
-        ${sec("target", t("v15.target"), targetTable(p) || html`<p class="note">${t("my.empty")}</p>`)}
-        ${sec("edu", t("teacher.education"), careerHtml({ career: { degree: c.degree, education: c.education ?? [] } }, { verified: false, schools: [] }))}
-        ${sec("career", t("join.s_career"), careerHtml({ career: { teaching: c.teaching, awards: c.awards, judging: c.judging, performing: c.performing, management: c.management } }, { verified: false, schools: [] }))}
-        ${sec("intro", t("ob.s_intro"), html`<dl class="kv tvt">${row(t("join.headline"), p.headline)}${row(t("profile_v14.070"), p.careerLine)}${row(t("profile_v14.073"), (p.specialties ?? []).map((x) => `#${td(x)}`).join(" "))}${row(t("join.bio"), p.bio)}${row(t("tv.style"), p.teachingStyle)}${row(t("tv.intro_video"), (creds.media ?? []).map((m) => m.url).join(" · "))}${row(t("ob.landing_title"), p.landingPhoto ? t("ob.landing_on") : t("ob.landing_off"))}</dl>`)}
-        ${sec("docs", t("ob.s_docs"), creds.documents.length
-          ? html`<div class="lst">${creds.documents.map((x) => html`<div><span class="st ${DOC_ST[x.status]?.[1] ?? "m"}">${DOC_ST[x.status]?.[0] ?? x.status}</span><div class="gr"><b>${DOC_KIND[x.kind]} · ${x.title}</b>${x.reviewNote ? html`<small>${x.reviewNote}</small>` : ""}</div><button type="button" class="b sm" data-file="${x.fileId}">${t("my.view_file")}</button></div>`)}</div>`
-          : html`<p class="note">${t("credentials.025")}</p>`, false)}
-        <section class="obc mps"><div class="mph"><h3>${t("my.public")}</h3></div><p class="note" style="margin:-4px 0 12px">${t("my.public_sub")}</p><div id="anon"></div></section>
-        <p style="margin-top:8px"><a class="lnk" href="/teachers/${p.id}">${t("pro.190")}</a></p></div>`;
+      const goals = p.lessonGoals ?? [];
+      const levels = p.lessonLevels ?? {};
+      const edu = [...(c.education ?? [])].sort((a, b) => DEG_ORDER[a.level] - DEG_ORDER[b.level]);
+      const age = p.birthYear ? Math.floor((new Date().getFullYear() - p.birthYear) / 10) * 10 : 0;
+      const docsOf = (kind) => creds.documents.filter((x) => x.kind === kind);
+      const docRow = (xs) => (xs.length ? xs.map((x) => html`<div class="w15df"><button type="button" class="w15dfile" data-file="${x.fileId}"><i>${/\.(jpe?g|png|heic|webp)$/i.test(x.title ?? "") ? "IMG" : "PDF"}</i><span><b>${x.title}</b><small>${[x.createdAt ? t("mp.doc_sent", { date: KST_MD(x.createdAt) }) : "", x.reviewNote, t("mp.doc_open")].filter(Boolean).join(" · ")}</small></span></button><span class="st ${DOC_ST[x.status]?.[1] ?? "m"}">${DOC_ST[x.status]?.[0] ?? x.status}</span></div>`) : no(t("mp.doc_none")));
+      const otherDocs = creds.documents.filter((x) => !["education", "employment", "award"].includes(x.kind));
+      return html`
+        ${sec("base", "basic", t("ob.s_basic"), "", [
+          [t("ob.photo"), html`<span id="mpph"><span class="w15mph ini">${(p.displayName ?? "").slice(0, 1)}</span></span>`],
+          [t("join.name"), html`${p.displayName}${p.englishName ? html` <span class="w15no">· ${p.englishName}</span>` : ""}`],
+          [t("credentials.032"), p.gender === "female" ? t("credentials.034") : p.gender === "male" ? t("credentials.035") : ""],
+          [t("mp.birth"), p.birthYear ? html`${p.birthYear}${age >= 10 ? html` <span class="w15no">· ${t("mp.age_shown", { n: age })}</span>` : ""}` : ""],
+        ])}
+        ${sec("ct", "contact", t("ob.contact"), t("mp.contact_hidden"), [
+          [t("mp.phone"), maskPhone(contact.phone ?? "")],
+          [t("ob.email"), contact.email ?? ""],
+          [t("my.email_public"), html`<div class="trow"><span><small>${t("my.email_public_hint")}</small></span><button type="button" class="tsw${contact.emailPublic ? " on" : ""}" role="switch" aria-checked="${Boolean(contact.emailPublic)}" aria-label="${t("my.email_public")}" data-mail${contact.email ? "" : raw(" disabled")}></button></div>`],
+        ])}
+        ${sec("field", "field", t("join.s_field"), "", [[t("mp.instrument"), chs((p.categories ?? []).map((x) => td(x.name)))]])}
+        ${sec("who", "target", t("v15.target"), "", [
+          [t("tv.target_type"), chs(TYPES.filter(([k]) => goals.includes(k)).map(([, n]) => n))],
+          [t("tv.target_level"), chs(TYPES.filter(([k]) => goals.includes(k)).flatMap(([k]) => (levels[k] ?? []).filter((l) => LEVELS[k].includes(l)).map((l) => levelName(k, l))))],
+          [t("tv.target_age"), chs((p.teachAges ?? []).map((a) => AGE_NAMES[a] ?? a))],
+        ])}
+        ${sec("edu", "edu", t("teacher.education"), t("mp.recheck"), [
+          [t("mp.degree"), c.degree ? (DEGREE[c.degree] ?? c.degree) : ""],
+          [t("mp.schools"), edu.length ? html`<div class="w15sls">${edu.map((e) => html`<span class="w15sl"><small>${DEGREE[e.level] ?? ""}</small>${e.school}${e.major ? ` · ${e.major}` : ""}${e.status === "enrolled" ? ` ${t("teacher.enrolled")}` : e.status === "completed" ? ` ${t("teacher.completed_course")}` : ""}</span>`)}</div>` : ""],
+        ])}
+        ${sec("car", "career", t("join.s_career"), t("mp.recheck"), [
+          [t("mp.teaching"), lines((c.teaching ?? []).map((x) => html`${x.school}${ROLE[x.role] ? ` ${ROLE[x.role]}` : ""}${["full", "assoc", "adjunct"].includes(x.role) ? html` <em class="w15b">${t("mp.prof")}</em>` : ""}`))],
+          [t("mp.awards"), lines((c.awards ?? []).map((x) => html`${x.title}${x.year ? ` (${x.year})` : ""}${x.intl ? html` <em class="w15b ln">${t("teacher.intl")}</em>` : ""}`))],
+          [t("mp.judging"), lines(c.judging ?? [])],
+          [t("mp.performing"), [...(c.performing ?? []), c.management].filter(Boolean).join(", ")],
+        ])}
+        ${sec("me", "intro", t("ob.s_intro"), "", [
+          [t("join.headline"), p.headline],
+          [t("profile_v14.070"), p.careerLine ? html`${p.careerLine} <span class="w15no">· ${t("mp.line_note")}</span>` : ""],
+          [t("profile_v14.073"), chs((p.specialties ?? []).map((x) => td(x)))],
+          [t("join.bio"), p.bio ? html`<p class="w15pre">${p.bio}</p>` : ""],
+          [t("tv.style"), p.teachingStyle ? html`<p class="w15pre">${p.teachingStyle}</p>` : ""],
+          [t("tv.intro_video"), (creds.media ?? []).length ? html`<span class="w15no">${(creds.media ?? []).map((m) => m.url).join(" · ")}</span>` : ""],
+          [t("ob.landing_title"), p.landingPhoto ? t("ob.landing_on") : t("ob.landing_off")],
+        ])}
+        ${sec("doc", "", t("ob.s_docs"), t("mp.docs_sub"), [
+          [t("mp.doc_edu"), docRow(docsOf("education"))],
+          [t("mp.doc_car"), docRow(docsOf("employment"))],
+          [t("mp.doc_aw"), docRow(docsOf("award"))],
+          ...(otherDocs.length ? [[t("mp.doc_other"), docRow(otherDocs)]] : []),
+          [t("mp.student_view"), p.verified ? `「✓ ${t("tv.verified")}」` : no(t("mp.not_verified"))],
+        ])}
+        ${sec("set", "", t("my.public"), "", [[t("mp.name_public"), html`<div id="anon"></div>`]])}
+        <p class="note" style="margin:6px 0 80px">${t("mp.foot")}</p>`;
     });
   await draw();
   if (!cur) return;
-  renderAnonymity(el.querySelector("#anon"));
-  const drawPhoto = () => cur.p.photoId && api.mediaAccess(cur.p.photoId).then((r) => (el.querySelector("#mpph").innerHTML = String(html`<span class="w5pic ph"><img src="${r.url}" alt=""></span>`))).catch(() => {});
-  drawPhoto();
+  const after = () => {
+    renderAnonymity(el.querySelector("#anon"));
+    const a = el.querySelector("#mpview");
+    a.href = `/teachers/${cur.p.id}`;
+    a.hidden = false;
+    if (cur.p.photoId) api.mediaAccess(cur.p.photoId).then((r) => (el.querySelector("#mpph").innerHTML = String(html`<img class="w15mph" src="${r.url}" alt="">`))).catch(() => {});
+  };
+  after();
 
   const redraw = async () => {
     await refreshMe();
     await draw();
-    renderAnonymity(el.querySelector("#anon"));
-    drawPhoto();
+    after();
   };
-  el.addEventListener("change", (e) => {
-    if (e.target.id !== "emailPub") return;
-    const on = e.target.checked;
-    busy(null, async () => {
-      await api.setExpertContact({ phone: cur.contact.phone, email: cur.contact.email, emailPublic: on });
-      cur.contact.emailPublic = on;
-      toast(on ? t("my.email_on") : t("my.email_off"));
-    });
-  });
   el.addEventListener("click", async (e) => {
+    const mn = e.target.closest("[data-mn]");
+    if (mn) {
+      e.preventDefault();
+      return el.querySelector(`#w15m-${mn.dataset.mn}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    const ml = e.target.closest("[data-mail]");
+    if (ml) {
+      const on = !cur.contact.emailPublic;
+      return busy(ml, async () => {
+        await api.setExpertContact({ phone: cur.contact.phone, email: cur.contact.email, emailPublic: on });
+        cur.contact.emailPublic = on;
+        ml.classList.toggle("on", on);
+        ml.setAttribute("aria-checked", String(on));
+        toast(on ? t("my.email_on") : t("my.email_off"));
+      });
+    }
     const f = e.target.closest("[data-file]");
     if (f) return busy(f, async () => window.open((await api.mediaAccess(f.dataset.file)).url, "_blank", "noopener"));
     const ed = e.target.closest("[data-edit]");

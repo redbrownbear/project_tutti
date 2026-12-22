@@ -2,6 +2,7 @@
 // 대표 경력 한 줄 · 전문 분야 태그 · 가르치는 방식. 선생님 가입(join)과 선생님 프로필(pro)이 같이 쓴다.
 // 값 검사(글자 수 · 개수 · 보기)는 서버가 다시 한다(experts/profileFields.ts).
 import { api } from "../api.js";
+import { pop, popClose, popHead } from "./tv16.js";
 import { LEVELS, TYPES, levelName, levelValues } from "../onboarding.js";
 import { t as tr } from "../shared/i18n.js";
 import { busy, html, raw, toast, view } from "../shared/ui.js";
@@ -130,24 +131,56 @@ export function collectV14(root) {
   };
 }
 
-/** 이름 가리기 신청(앱 v14): 없음 → 신청(사유 · 설명 10~300자 · 증빙 선택 · 동의) → 심사 중 → 승인/반려 */
+/** 이름 가리기(웹 시안 v16): 공개 설정 칸에 상태 한 줄 + 버튼. 신청은 팝업(사유 · 자세한 사유 10~300자 · 증빙 선택 · 동의) → 심사 중 → 승인/반려 */
 export function renderAnonymity(el) {
+  if (!el) return;
   const draw = () =>
     view(el, () => api.anonymity(), ({ anonymity: a }) => {
       if (a.status === "pending")
-        return html`<p><span class="st y">${tr("profile_v14.089")}</span></p><p class="note" style="margin-top:8px">${tr("profile_v14.090", { requested: dateNote(a.requestedAt), maskedName: a.maskedName ?? tr("profile_v14.088") })}</p>
-          <p style="margin-top:10px"><button type="button" class="b sm" data-anon-cancel>${tr("profile_v14.091")}</button></p>`;
+        return html`<div class="trow"><span><b>${tr("an.pending")} <span class="st y">${tr("ps.reviewing")}</span></b><small>${tr("profile_v14.090", { requested: dateNote(a.requestedAt), maskedName: a.maskedName ?? tr("profile_v14.088") })} ${tr("an.until")}</small></span><button type="button" class="b sm" data-anon-cancel>${tr("profile_v14.091")}</button></div>`;
       if (a.status === "approved")
-        return html`<p><span class="st g">${tr("profile_v14.092")}</span></p><p class="note" style="margin-top:8px">${tr("profile_v14.093", { maskedName: a.maskedName ?? "" })} </p>
-          <p style="margin-top:10px"><button type="button" class="b sm" data-anon-cancel>${tr("profile_v14.094")}</button></p>`;
-      return html`${a.status === "rejected" || a.status === "revoked" ? html`<div class="alert" style="margin-bottom:10px"><b>${a.status === "revoked" ? tr("profile_v14.095") : tr("profile_v14.096")}</b>${a.reviewNote ? html`<p style="margin-top:4px">${a.reviewNote}</p>` : ""}<p style="margin-top:4px">${tr("profile_v14.097")}</p></div>` : ""}
-        <p class="note">${tr("profile_v14.098")}</p>
-        <h4 style="margin:12px 0 6px">${tr("profile_v14.099")}</h4><div class="chips">${ANON_REASONS.map(([k, n], i) => html`<label class="chip"><input type="radio" name="anonReason" value="${k}"${chk(i === 0)}> ${n}</label>`)}</div>
-        <label class="lab">${tr("profile_v14.100")} <small class="note">${tr("profile_v14.101")}</small></label><textarea class="inp" id="anonDetail" maxlength="300"></textarea>
-        <label class="lab">${tr("profile_v14.102")} <small class="note">${tr("profile_v14.103")}</small></label><input type="file" id="anonFile" accept="application/pdf,image/*">
-        <label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="anonAgree" style="margin-top:3px"><span>${tr("profile_v14.104")}</span></label>
-        <p style="margin-top:10px"><button type="button" class="b dk sm" data-anon-send>${tr("profile_v14.105")}</button></p>`;
+        return html`<div class="trow"><span><b>${tr("an.on")} <span class="st g">${tr("an.approved")}</span></b><small>${tr("profile_v14.093", { maskedName: a.maskedName ?? "" })} · ${tr("an.keep")}</small></span><button type="button" class="b sm" data-anon-cancel>${tr("an.back")}</button></div>`;
+      if (a.status === "rejected" || a.status === "revoked")
+        return html`<div class="trow"><span><b>${tr("an.real")} <span class="st r">${a.status === "revoked" ? tr("profile_v14.095") : tr("an.rejected")}</span></b><small>${a.reviewNote ? `${tr("an.reason_was", { note: a.reviewNote })} · ` : ""}${tr("profile_v14.097")}</small></span><button type="button" class="b sm" data-anon-open>${tr("an.again")}</button></div>`;
+      return html`<div class="trow"><span><b>${tr("an.real")}</b><small>${tr("an.real_sub")}</small></span><button type="button" class="b sm" data-anon-open>${tr("profile_v14.105")}</button></div>`;
     });
+  const openForm = () => {
+    const box = pop(String(html`${popHead(tr("profile_v14.105"))}<div class="bd"><p class="nt" style="margin-top:0">${tr("profile_v14.098")}</p>
+      <span class="lb">${tr("an.reason")} <em class="rq">${tr("ps.required")}</em></span>${ANON_REASONS.map(([k, n], i) => html`<button type="button" class="rd${i === 0 ? " on" : ""}" data-anr="${k}"><i></i>${n}</button>`)}
+      <label class="lb" for="anonDetail">${tr("an.detail")} <em class="rq">${tr("an.detail_req")}</em></label><textarea class="inp" id="anonDetail" style="width:100%" rows="4" maxlength="300" placeholder="${tr("an.detail_ph")}"></textarea><small class="note" id="anonCnt" style="display:block;text-align:right;font-size:12px">0 / 300</small>
+      <label class="lb" for="anonFile">${tr("an.file")} <small class="note" style="font-weight:400">${tr("an.file_sub")}</small></label><input type="file" id="anonFile" accept="application/pdf,image/*">
+      <label class="w15ok"><input type="checkbox" id="anonAgree"><span>${tr("an.agree")}</span></label><p class="er" id="anonErr"></p></div>
+      <div class="ft"><button type="button" class="b" data-opx>${tr("common.cancel")}</button><button type="button" class="b dk" data-anon-send disabled>${tr("an.submit")}</button></div>`));
+    const send = box.querySelector("[data-anon-send]");
+    const sync = () => {
+      const n = box.querySelector("#anonDetail").value.trim().length;
+      box.querySelector("#anonCnt").textContent = `${box.querySelector("#anonDetail").value.length} / 300`;
+      send.disabled = !(n >= 10 && box.querySelector("#anonAgree").checked);
+    };
+    let reason = ANON_REASONS[0][0];
+    box.addEventListener("click", (e) => {
+      const r = e.target.closest("[data-anr]");
+      if (!r) return;
+      reason = r.dataset.anr;
+      box.querySelectorAll("[data-anr]").forEach((x) => x.classList.toggle("on", x === r));
+    });
+    box.addEventListener("input", sync);
+    box.addEventListener("change", sync);
+    send.addEventListener("click", async () => {
+      send.disabled = true;
+      try {
+        const f = box.querySelector("#anonFile").files?.[0];
+        const fileId = f ? await uploadOne(f, undefined, undefined, "verification") : null;
+        await api.requestAnonymity({ reason, detail: box.querySelector("#anonDetail").value.trim(), agree: true, ...(fileId ? { fileId } : {}) });
+        popClose();
+        toast(tr("profile_v14.109"));
+        draw();
+      } catch (err) {
+        box.querySelector("#anonErr").textContent = err?.message ?? tr("common.failed");
+        send.disabled = false;
+      }
+    });
+  };
   el.addEventListener("click", (e) => {
     const cancel = e.target.closest("[data-anon-cancel]");
     if (cancel)
@@ -156,18 +189,7 @@ export function renderAnonymity(el) {
         toast(tr("profile_v14.106"));
         draw();
       });
-    const send = e.target.closest("[data-anon-send]");
-    if (!send) return;
-    busy(send, async () => {
-      const detail = el.querySelector("#anonDetail").value.trim();
-      if (detail.length < 10) throw new Error(tr("profile_v14.107"));
-      if (!el.querySelector("#anonAgree").checked) throw new Error(tr("profile_v14.108"));
-      const f = el.querySelector("#anonFile").files?.[0];
-      const fileId = f ? await uploadOne(f, undefined, undefined, "verification") : null;
-      await api.requestAnonymity({ reason: el.querySelector('input[name="anonReason"]:checked').value, detail, agree: true, ...(fileId ? { fileId } : {}) });
-      toast(tr("profile_v14.109"));
-      draw();
-    });
+    if (e.target.closest("[data-anon-open]")) openForm();
   });
   draw();
 }

@@ -7,6 +7,8 @@ import { t as tr } from "../shared/i18n.js";
 import { busy, confirmDialog, dateText, html, msText, raw, state, toast, view } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
 import { mountYoutube } from "../youtube.js";
+import { go } from "../router.js";
+import { proWritePage } from "./pro-write.js";
 
 /** 선생님이 코멘트를 쓸 수 있는 때: 작성 중, 또는 보낸 뒤 학생 보완 요청에 답하는 동안 */
 const SCORE_KEYS = ["accuracy", "rhythm", "tone", "pedal", "interpretation"].map((k) => [k, tr(`score.${k}`)]);
@@ -20,11 +22,17 @@ function requestInfo(s) {
 const writable = (o) => o.myRole === "expert" && (o.status === "in_review" || (o.status === "feedback_completed" && o.fixRequestOpen));
 
 export async function viewerPage(el, { params }) {
+  // 선생님: 쓸 수 있으면 시안 v16 코멘트 쓰기 화면(pro-write.js), 아니면 주문 상세에서 본다
+  const pre = await api.submission(params.id).then(async ({ submission: s }) => ({ s, order: (await api.order(s.orderId)).order })).catch(() => null);
+  if (pre?.order?.myRole === "expert" && (pre.order.service?.kind ?? "crit") === "crit") {
+    if (!writable(pre.order)) return go(`/orders/${pre.order.id}`, { replace: true });
+    return proWritePage(el, { ...pre, comments: (await api.comments(pre.s.id).catch(() => ({ comments: [] }))).comments ?? [] });
+  }
   const data = await view(
     el,
     async () => {
-      const { submission: s } = await api.submission(params.id);
-      const [{ comments }, { order }] = await Promise.all([api.comments(s.id), api.order(s.orderId)]);
+      const s = pre?.s ?? (await api.submission(params.id)).submission;
+      const [{ comments }, order] = await Promise.all([api.comments(s.id), pre?.order ?? api.order(s.orderId).then((r) => r.order)]);
       return { s, comments, order };
     },
     ({ s, order }) => {
