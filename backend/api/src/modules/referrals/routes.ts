@@ -7,13 +7,13 @@ import type { ReferralRewardStatus } from './service.js';
 
 const paidBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
 
-/** 추천 코드 확인(선생님 가입 화면에서 추천한 분 이름을 보여 줄 때). 내 추천 정보는 /me/referral. */
+/** 초대코드 확인(선생님 가입 화면에서 추천한 분 이름을 보여 줄 때). 내 추천 정보는 /me/referral. */
 export function registerReferralRoutes(app: App, deps: AppDeps) {
   app.use('/referral-codes/*', requireUser(deps));
   app.get('/referral-codes/:code', async (c) => {
     const referrer = await findReferrer(deps.db, c.req.param('code'));
-    if (!referrer) return fail(c, 404, 'not_found', '추천 코드를 찾을 수 없어요.');
-    if (referrer.id === c.get('user').id) return fail(c, 400, 'referral.self', '내 추천 코드는 넣을 수 없어요.');
+    if (!referrer) return fail(c, 404, 'not_found', '초대코드를 찾을 수 없어요.');
+    if (referrer.id === c.get('user').id) return fail(c, 400, 'referral.self', '내 초대코드는 넣을 수 없어요.');
     return c.json({ referrer: { displayName: referrer.displayName } });
   });
 }
