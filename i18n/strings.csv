@@ -4232,3 +4232,14 @@ mk.count_n,{n}개,{n},{n}件,웹 v16 악보마켓 목록
 mk.no_match,맞는 악보가 없어요,No matching scores,合う楽譜がありません,웹 v16 악보마켓 목록
 mk.no_match_sub,다른 악기나 검색어로 찾아보세요.,Try another instrument or search.,別の楽器や検索語で探してみてください。,웹 v16 악보마켓 목록
 mk.mine_btn,내가 산 악보,My scores,購入した楽譜,웹 v16 악보마켓 목록
+pro.self_bank_notice,"<b>받는 정보</b> 은행 · 계좌번호 · 예금주<br><b>쓰는 곳</b> 예금주 확인과 정산금 지급<br><b>보관</b> 계좌를 바꾸거나 탈퇴하면 계좌번호를 바로 지워요. 지급 기록은 법에서 정한 기간 동안 보관해요.<br>동의하지 않아도 되지만, 그러면 정산금을 보내 드릴 수 없어요.","<b>What we collect</b> Bank, account number, account holder<br><b>Why</b> To verify the account holder and pay your earnings<br><b>Retention</b> The account number is deleted as soon as you change the account or leave. Payout records are kept for the period required by law.<br>You may decline, but then we can't pay you.",<b>取得する情報</b> 銀行・口座番号・口座名義<br><b>利用目的</b> 名義の確認と精算金の支払い<br><b>保管</b> 口座の変更または退会時に口座番号をすぐ削除します。支払記録は法令で定められた期間保管します。<br>同意しないこともできますが、その場合は精算金をお支払いできません。,정산 · 세금 12-22
+pro.self_bank_consent,계좌 정보를 받고 쓰는 데 동의해요,I agree to the collection and use of my account information,口座情報の取得と利用に同意します,정산 · 세금 12-22
+pro.tax_kind,사업자등록,Business registration,事業者登録,정산 · 세금 12-22
+pro.tax_kind_ind,없어요(개인),None (individual),なし（個人）,정산 · 세금 12-22
+pro.tax_kind_biz,있어요(사업자),Registered business,あり（事業者）,정산 · 세금 12-22
+pro.tax_next,다음,Next,次へ,정산 · 세금 12-22
+pro.tax_biz_name,상호,Business name,商号,정산 · 세금 12-22
+pro.tax_rrn,주민등록번호(외국인등록번호),Resident registration number,住民登録番号（外国人登録番号）,정산 · 세금 12-22
+pro.tax_rrn_need,등록해 주세요. 있어야 정산금을 받을 수 있어요.,Please register it. It's required for payouts.,登録してください。精算金の受け取りに必要です。,정산 · 세금 12-22
+pro.tax_rrn_keep,바꿀 때만 입력(지금 {no}),Enter only to change (now {no}),変更時のみ入力（現在 {no}）,정산 · 세금 12-22
+pro.tax_rrn_notice,"주민등록번호는 소득세법에 따른 원천징수 신고와 지급명세서 제출에만 써요. 암호화해 보관하고, 법에서 정한 보관 기간이 지나면 지워요.",Your registration number is used only for withholding tax returns and payment statements under the Income Tax Act. It is stored encrypted and deleted after the legally required retention period.,住民登録番号は所得税法に基づく源泉徴収の申告と支払調書の提出にのみ使用します。暗号化して保管し、法定の保管期間が過ぎると削除します。,정산 · 세금 12-22
