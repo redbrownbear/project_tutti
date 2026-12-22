@@ -170,7 +170,7 @@ function onboardingFields(x) {
   const levels = o.lessonLevels && typeof o.lessonLevels === "object" ? Object.entries(o.lessonLevels).map(([g, v]) => `${GOAL[g] ?? g}: ${(v ?? []).join(" · ")}`).join(" / ") : "";
   const ok = (v) => html`<span class="chip ${v ? "g" : "a"}">${v ? "완료" : "아직"}</span>`;
   return html`<div class="sec"><h4>가입 항목</h4><dl class="kv">
-      <dt>사진</dt><dd>${o.hasPhoto ? html`<button type="button" class="btn" id="photo">사진 보기</button>` : "없음"}</dd>
+      <dt>사진</dt><dd>${o.hasPhoto ? html`<button type="button" class="btn" id="photo">사진 보기</button>` : "없음"} · 랜딩 사용 ${o.landingPhoto ? "동의" : "동의 안 함"}</dd>
       <dt>영문 이름</dt><dd>${o.englishName || "-"}</dd>
       <dt>성별 · 출생연도</dt><dd>${GENDER[o.gender] ?? o.gender ?? "-"} · ${o.birthYear ?? "-"}</dd>
       <dt>연락처</dt><dd>${o.contact.phone || "-"} · ${o.contact.email || "-"}${o.contact.email ? (o.contact.emailPublic ? " (이메일 공개)" : " (비공개)") : ""}</dd>

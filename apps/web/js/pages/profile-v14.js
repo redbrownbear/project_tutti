@@ -173,3 +173,6 @@ export function renderAnonymity(el) {
 }
 
 const dateNote = (iso) => (iso ? new Date(iso).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" }) : "");
+
+/** 소개(랜딩) 화면에 내 사진을 쓰는 동의(선택). 가입 「내 소개」와 마이페이지 「내 소개」 고치기에서 같이 쓴다 */
+export const landingPhotoField = (on) => html`<label class="mptg" style="margin-top:0"><input type="checkbox" id="lph"${on ? raw(" checked") : ""}><span><b>${tr("ob.landing_agree")}</b><small class="note">${tr("ob.landing_note")}</small></span></label>`;

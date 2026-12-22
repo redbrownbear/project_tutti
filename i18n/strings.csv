@@ -3214,7 +3214,6 @@ ob.p_week_n,{n}개,{n},{n}件,웹 v15 12-20
 ob.phone,휴대폰,Mobile,携帯電話,웹 v15 12-20
 ob.photo,프로필 사진,Profile photo,プロフィール写真,웹 v15 12-20
 ob.photo_hint,얼굴이 잘 보이는 정면 사진이 좋아요,A clear front-facing photo works best,顔がよく見える正面写真がおすすめ,웹 v15 12-20
-ob.photo_image_only,사진 파일만 올릴 수 있어요,Images only,画像ファイルのみ,웹 v15 12-20
 ob.photo_pick,사진 고르기,Choose photo,写真を選ぶ,웹 v15 12-20
 ob.preview,미리보기,Preview,プレビュー,웹 v15 12-20
 ob.preview_big,실제 크기로 크게 보기,View at full size,実際のサイズで見る,웹 v15 12-20
@@ -3355,3 +3354,18 @@ st.tax_note,개인은 3.3% 원천징수 · 지급일은 정책 확정 전(가정
 step.v_accepted,선생님 수락,Teacher accepted,先生が受諾,웹 v15 12-20
 step.v_checked,확인,Checked,確認,웹 v15 12-20
 step.v_received,접수,Received,受付,웹 v15 12-20
+ob.photo_format,JPG · PNG · WEBP 사진만 올릴 수 있어요. 아이폰 HEIC 사진은 JPG로 바꿔서 올려 주세요.,"Only JPG, PNG or WEBP photos work. Please convert iPhone HEIC photos to JPG.",JPG・PNG・WEBPの写真のみアップできます。iPhoneのHEIC写真はJPGに変換してください。,웹 12-22
+ob.invite_code,초대코드,Invite code,招待コード,웹 12-22
+ob.invite_placeholder,초대코드가 있으면 적어 주세요,Enter an invite code if you have one,招待コードがあれば入力してください,웹 12-22
+ob.invite_note,초대한 분은 한 번 정하면 바꿀 수 없어요. 심사 신청 전까지만 넣을 수 있어요.,"The person who invited you can't be changed once set, and can only be added before you apply.",招待者は一度設定すると変更できません。審査申請前までのみ入力できます。,웹 12-22
+ob.invite_own,내 초대코드는 넣을 수 없어요.,You can't use your own invite code.,自分の招待コードは入力できません。,웹 12-22
+ob.invite_not_found,초대코드를 찾을 수 없어요. 다시 확인해 주세요.,Invite code not found. Please check it again.,招待コードが見つかりません。もう一度確認してください。,웹 12-22
+ob.landing_title,첫 화면에 내 사진,My photo on the home page,トップページに写真を掲載,웹 12-22
+ob.landing_agree,레슨링크 첫 화면(소개)에 내 프로필 사진을 쓰는 데 동의해요,I agree to my profile photo being shown on the LessonLink home page,LessonLinkのトップページにプロフィール写真を掲載することに同意します,웹 12-22
+ob.landing_note,선생님 소개 칸에 사진이 나와요. 동의하지 않아도 가입 · 심사에는 영향이 없고 마이페이지 › 내 소개에서 언제든 바꿀 수 있어요.,"Your photo appears in the teacher section. Saying no doesn't affect sign-up or review, and you can change this anytime in My page › About me.",先生紹介欄に写真が表示されます。同意しなくても登録・審査に影響はなく、マイページ › 自己紹介でいつでも変更できます。,웹 12-22
+ob.landing_on,동의함,Agreed,同意済み,웹 12-22
+ob.landing_off,동의 안 함,Not agreed,同意しない,웹 12-22
+my.invite_code,내 초대코드,My invite code,招待コード,웹 12-22
+my.code_desc,"친구 선생님이 선생님으로 가입할 때 기본 정보 맨 아래에 내 초대코드를 넣으면, 그 선생님이 판매한 결제 금액의 {pct}%를 보상으로 드려요. 보상은 플랫폼 수수료에서 드려서 선생님이 받는 돈은 줄지 않아요. 내가 직접 초대한 선생님만 해당돼요.","When a teacher enters your invite code at the bottom of Basic info while signing up, you get {pct}% of the payments they earn as a reward. Rewards come out of the platform fee, so the teacher's earnings don't go down. Only teachers you invited directly count.",先生が登録時に基本情報の一番下であなたの招待コードを入力すると、その先生の販売額の{pct}%を報酬としてお渡しします。報酬はプラットフォーム手数料から支払われるため、先生の受取額は減りません。あなたが直接招待した先生のみ対象です。,웹 12-22
+my.code_copied,초대코드를 복사했어요,Invite code copied,招待コードをコピーしました,웹 12-22
+my.code_manual,코드를 길게 눌러 복사해 주세요,Press and hold the code to copy it,コードを長押ししてコピーしてください,웹 12-22

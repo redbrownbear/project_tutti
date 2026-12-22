@@ -2,6 +2,12 @@
 import { api } from "./api.js";
 import { t } from "./shared/i18n.js";
 
+// 프로필 사진: 브라우저가 바로 보여 줄 수 있는 형식만(HEIC는 대부분의 브라우저에서 안 보인다)
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+export function checkPhoto(file) {
+  if (!PHOTO_ACCEPT.split(",").includes(file.type)) throw new Error(t("ob.photo_format"));
+}
+
 /** presign → 저장소에 올리기 → complete. 올린 파일의 media id를 돌려준다. */
 export async function uploadOne(f, onLoaded = () => {}, msg = { textContent: "" }, purpose = "submission") {
   return (await uploadMedia(f, { onLoaded, msg, purpose })).id;

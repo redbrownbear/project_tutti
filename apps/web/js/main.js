@@ -8,7 +8,7 @@ import { isTeacher, landingAfterLogin, logout, onSession, refreshMe, session, te
 import { html, raw, toast } from "./shared/ui.js";
 import { applyStatic, lang, LANGS, setLang, t } from "./shared/i18n.js";
 
-// 친구 초대 링크로 들어왔으면 추천 코드를 저장해 둔다(선생님 가입 때 씀)
+// 예전 초대 링크로 들어왔으면 초대코드를 저장해 둔다(선생님 가입 때 씀)
 captureRef();
 
 if (!window.APP_CONFIG?.firebase?.apiKey) {

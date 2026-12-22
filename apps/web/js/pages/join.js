@@ -9,10 +9,10 @@ import { go } from "../router.js";
 import { refreshMe, session } from "../session.js";
 import { busy, confirmDialog, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
-import { uploadOne } from "../upload.js";
+import { PHOTO_ACCEPT, checkPhoto, uploadOne } from "../upload.js";
 import { youtubeId } from "./credentials.js";
 import { renderPayoutAccount } from "./pro-settle.js";
-import { bindV14, collectV14, v14Sections } from "./profile-v14.js";
+import { bindV14, collectV14, landingPhotoField, v14Sections } from "./profile-v14.js";
 import { aboutHtml, ageBandOf, careerHtml, heroChips, heroSub } from "./teacher-view.js";
 import { pic, teacherCard } from "./v6-parts.js";
 
@@ -94,8 +94,8 @@ function onboardingView(host, data, opts) {
   const panels = [
     // 1 기본 정보 · 연락처
     html`${card(t("ob.s_basic"), html`
-        <div class="obph"><span class="obpic" id="phv">${pic({ displayName: p.displayName ?? "" }, "w5pic")}</span><div><b>${t("ob.photo")} <i class="rq">${t("join.required")}</i></b><p class="note">${t("ob.photo_hint")}</p>
-          <label class="b sm" style="margin-top:8px">${t("ob.photo_pick")}<input type="file" id="phf" accept="image/*" hidden></label></div></div>
+        <div class="obph"><span class="obpic" id="phv">${pic({ displayName: p.displayName ?? "" }, "w5pic")}</span><div><b>${t("ob.photo")} <i class="rq">${t("join.required")}</i></b><p class="note" id="phm">${t("ob.photo_hint")}</p>
+          <label class="b sm" style="margin-top:8px">${t("ob.photo_pick")}<input type="file" id="phf" accept="${PHOTO_ACCEPT}" hidden></label></div></div>
         ${lab(t("join.name"), { req: true })}<input class="inp" id="dn" maxlength="30" value="${p.displayName ?? ""}">
         ${lab(t("profile_v14.045"), { hint: t("join.optional") })}<input class="inp" id="v14en" maxlength="50" placeholder="${t("profile_v14.047")}" value="${p.englishName ?? ""}">
         <div class="row" style="gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:180px">${lab(t("credentials.032"), { req: true })}<div class="chips">${[["female", t("credentials.034")], ["male", t("credentials.035")]].map(([k, n]) => html`<label class="chip"><input type="radio" name="gd" value="${k}"${chk(p.gender === k)}> ${n}</label>`)}</div></div>
@@ -107,7 +107,7 @@ function onboardingView(host, data, opts) {
       ${prof?.referrer
         ? card(t("join.referrer"), html`<p class="note">${t("join.referred_by", { name: prof.referrer.displayName || t("join.unnamed") })}</p>`)
         : refEditable
-          ? card(t("join.ref_code"), html`<input class="inp" id="ref" maxlength="16" placeholder="${t("join.ref_placeholder")}" value="${f.referralCode ?? storedRef()}" autocapitalize="characters"><p class="note" id="refInfo" style="margin-top:6px">${t("join.ref_note")}</p>`, { opt: true })
+          ? card(t("ob.invite_code"), html`<input class="inp" id="ref" maxlength="16" placeholder="${t("ob.invite_placeholder")}" value="${f.referralCode ?? storedRef()}" autocapitalize="characters"><p class="note" id="refInfo" style="margin-top:6px">${t("ob.invite_note")}</p>`, { opt: true })
           : ""}`,
     // 2 분야
     card(t("join.s_field"), genres.length
@@ -131,6 +131,7 @@ function onboardingView(host, data, opts) {
         ${lab(t("join.headline"), { req: true, hint: t("ob.headline_hint") })}<input class="inp" id="hl" maxlength="40" placeholder="${t("ob.headline_ex")}" value="${p.headline ?? ""}">
         ${v14.intro}
         ${lab(t("join.bio"), { req: true, hint: t("ob.bio_hint") })}<textarea class="inp" id="bio" maxlength="800" rows="6" placeholder="${t("join.bio_placeholder")}">${p.bio ?? ""}</textarea><p class="note" id="bion" style="text-align:right"></p>`)}
+      ${card(t("ob.landing_title"), landingPhotoField(p.landingPhoto === true), { opt: true })}
       ${card(t("tv.intro_video"), html`<input class="inp" id="yt" maxlength="300" placeholder="https://youtu.be/…" value="${video}"><p class="note" style="margin-top:6px">${t("ob.video_hint")}</p>`, { opt: true })}`,
     // 7 증명 서류 · 미리보기 · 제출
     html`<section class="obc"><h3>${t("ob.s_docs")} <i class="rq">${t("join.required")}</i></h3><p class="obs">🔒 ${t("ob.docs_private")}</p><div id="docs"></div></section>
@@ -157,12 +158,17 @@ function onboardingView(host, data, opts) {
   el.querySelector("#phf").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) return toast(t("ob.photo_image_only"));
-    await busy(null, async () => {
-      photo = { id: await uploadOne(file, undefined, undefined, "profile"), url: URL.createObjectURL(file) };
-      if (profile) await api.setExpertPhoto(photo.id);
+    const input = e.target;
+    const msg = el.querySelector("#phm");
+    await busy(input, async () => {
+      checkPhoto(file);
+      const id = await uploadOne(file, undefined, msg, "profile");
+      if (profile) await api.setExpertPhoto(id);
+      photo = { id, url: URL.createObjectURL(file) };
       drawPhoto();
     });
+    msg.textContent = t("ob.photo_hint");
+    input.value = ""; // 실패한 뒤 같은 사진을 다시 골라도 올라가게
   });
 
   // ── 분야 칩 ──
@@ -180,7 +186,7 @@ function onboardingView(host, data, opts) {
   bioEl.addEventListener("input", bioCount);
   bioCount();
 
-  // ── 추천 코드 ──
+  // ── 초대코드 ──
   const refEl = el.querySelector("#ref");
   if (refEl) {
     const refInfo = el.querySelector("#refInfo");
@@ -192,7 +198,7 @@ function onboardingView(host, data, opts) {
         refInfo.textContent = t("join.ref_found", { name: referrer.displayName || t("join.unnamed") });
       } catch (err) {
         if (err.status !== 404 && err.status !== 400) return;
-        refInfo.textContent = err.status === 400 ? t("join.own_code") : t("join.ref_not_found");
+        refInfo.textContent = err.status === 400 ? t("ob.invite_own") : t("ob.invite_not_found");
         if (code.toUpperCase() === storedRef()) clearRef();
       }
     };
@@ -209,6 +215,7 @@ function onboardingView(host, data, opts) {
     b.bio = v("#bio");
     const gd = el.querySelector('input[name="gd"]:checked')?.value;
     if (gd) b.gender = gd;
+    b.landingPhoto = el.querySelector("#lph").checked;
     if (/^\d{4}$/.test(v("#by"))) b.birthYear = Number(v("#by"));
     if (refEl?.value.trim()) b.referralCode = refEl.value.trim();
     return b;

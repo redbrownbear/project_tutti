@@ -5,7 +5,6 @@ import { isTeacher, logout, refreshMe, session, whenReady } from "../session.js"
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { EXPERT_STATUS, MEDIA_TYPE, statusChip, teacherName } from "../labels.js";
-import { inviteLink } from "../referral.js";
 import { onboardingDialog, tutorialDialog } from "../onboarding.js";
 
 const MENU = [
@@ -69,7 +68,7 @@ async function paged(el, load, key, render, empty) {
   return () => items;
 }
 
-/** 친구 초대 · 추천 보상: 내 링크(복사) · 추천한 선생님 수 · 보상 합계. 보상 받는 방법(계좌 등록)은 아직 정하지 않았다 */
+/** 친구 초대 · 추천 보상: 내 초대코드(복사) · 추천한 선생님 수 · 보상 합계. 보상 받는 방법(계좌 등록)은 아직 정하지 않았다 */
 function inviteSection(el) {
   const when = (ev) => {
     if (ev.active) return ev.endsAt ? tr("my.event_running", { from: dateText(ev.startsAt), to: dateText(ev.endsAt) }) : tr("my.event_running_open", { from: dateText(ev.startsAt) });
@@ -79,23 +78,23 @@ function inviteSection(el) {
   };
   view(el, () => api.myReferral(), ({ referral: r }) => {
     const t = r.totals;
-    return html`<p class="note">${tr("my.ref_desc", { pct: r.event.rewardPct ?? "-" })}</p>
+    return html`<p class="note">${tr("my.code_desc", { pct: r.event.rewardPct ?? "-" })}</p>
       <p class="note" style="margin-top:6px">${when(r.event)} ${tr("my.event_same")} </p>
-      <label class="lab">${tr("my.invite_link")}</label>
-      <div style="display:flex;gap:8px"><input class="inp" id="invLink" readonly value="${inviteLink(r.code)}"><button type="button" class="b" id="invCopy">${tr("my.copy")}</button></div>
+      <label class="lab">${tr("my.invite_code")}</label>
+      <div style="display:flex;gap:8px"><input class="inp" id="invCode" readonly value="${r.code}"><button type="button" class="b" id="invCopy">${tr("my.copy")}</button></div>
       <dl class="kv" style="margin-top:12px"><dt>${tr("my.referred")}</dt><dd>${tr("my.n_people", { n: r.referredTeachers })}${r.referredTeachers ? ` (${tr("my.approved_n", { n: r.approvedTeachers })})` : ""}</dd>
         <dt>${tr("my.reward_pending")}</dt><dd>${won(t.pendingKrw + t.payableKrw)}</dd><dt>${tr("my.reward_paid")}</dt><dd>${won(t.paidKrw)}</dd></dl>
       <p class="note" style="margin-top:6px">${tr("my.reward_cancel_note")}</p>`;
   });
   el.onclick = async (e) => {
     if (!e.target.closest("#invCopy")) return;
-    const input = el.querySelector("#invLink");
+    const input = el.querySelector("#invCode");
     try {
       await navigator.clipboard.writeText(input.value);
-      toast(tr("my.copied"));
+      toast(tr("my.code_copied"));
     } catch {
       input.select();
-      toast(tr("my.copy_manual"));
+      toast(tr("my.code_manual"));
     }
   };
 }

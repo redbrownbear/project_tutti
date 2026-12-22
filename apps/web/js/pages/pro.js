@@ -5,9 +5,9 @@ import { api } from "../api.js";
 import { refreshMe } from "../session.js";
 import { t, td } from "../shared/i18n.js";
 import { busy, html, raw, toast, view } from "../shared/ui.js";
-import { uploadOne } from "../upload.js";
+import { PHOTO_ACCEPT, checkPhoto, uploadOne } from "../upload.js";
 import { DOC_KIND, youtubeId } from "./credentials.js";
-import { bindV14, collectV14, renderAnonymity, v14Sections } from "./profile-v14.js";
+import { bindV14, collectV14, landingPhotoField, renderAnonymity, v14Sections } from "./profile-v14.js";
 import { careerHtml, targetTable } from "./teacher-view.js";
 import { pic } from "./v6-parts.js";
 
@@ -76,7 +76,7 @@ export async function proProfilePage(el) {
         ${sec("target", t("v15.target"), targetTable(p) || html`<p class="note">${t("my.empty")}</p>`)}
         ${sec("edu", t("teacher.education"), careerHtml({ career: { degree: c.degree, education: c.education ?? [] } }, { verified: false, schools: [] }))}
         ${sec("career", t("join.s_career"), careerHtml({ career: { teaching: c.teaching, awards: c.awards, judging: c.judging, performing: c.performing, management: c.management } }, { verified: false, schools: [] }))}
-        ${sec("intro", t("ob.s_intro"), html`<dl class="kv tvt">${row(t("join.headline"), p.headline)}${row(t("profile_v14.070"), p.careerLine)}${row(t("profile_v14.073"), (p.specialties ?? []).map((x) => `#${td(x)}`).join(" "))}${row(t("join.bio"), p.bio)}${row(t("tv.style"), p.teachingStyle)}${row(t("tv.intro_video"), (creds.media ?? []).map((m) => m.url).join(" · "))}</dl>`)}
+        ${sec("intro", t("ob.s_intro"), html`<dl class="kv tvt">${row(t("join.headline"), p.headline)}${row(t("profile_v14.070"), p.careerLine)}${row(t("profile_v14.073"), (p.specialties ?? []).map((x) => `#${td(x)}`).join(" "))}${row(t("join.bio"), p.bio)}${row(t("tv.style"), p.teachingStyle)}${row(t("tv.intro_video"), (creds.media ?? []).map((m) => m.url).join(" · "))}${row(t("ob.landing_title"), p.landingPhoto ? t("ob.landing_on") : t("ob.landing_off"))}</dl>`)}
         ${sec("docs", t("ob.s_docs"), creds.documents.length
           ? html`<div class="lst">${creds.documents.map((x) => html`<div><span class="st ${DOC_ST[x.status]?.[1] ?? "m"}">${DOC_ST[x.status]?.[0] ?? x.status}</span><div class="gr"><b>${DOC_KIND[x.kind]} · ${x.title}</b>${x.reviewNote ? html`<small>${x.reviewNote}</small>` : ""}</div><button type="button" class="b sm" data-file="${x.fileId}">${t("my.view_file")}</button></div>`)}</div>`
           : html`<p class="note">${t("credentials.025")}</p>`, false)}
@@ -86,12 +86,14 @@ export async function proProfilePage(el) {
   await draw();
   if (!cur) return;
   renderAnonymity(el.querySelector("#anon"));
-  if (cur.p.photoId) api.mediaAccess(cur.p.photoId).then((r) => (el.querySelector("#mpph").innerHTML = String(html`<span class="w5pic ph"><img src="${r.url}" alt=""></span>`))).catch(() => {});
+  const drawPhoto = () => cur.p.photoId && api.mediaAccess(cur.p.photoId).then((r) => (el.querySelector("#mpph").innerHTML = String(html`<span class="w5pic ph"><img src="${r.url}" alt=""></span>`))).catch(() => {});
+  drawPhoto();
 
   const redraw = async () => {
     await refreshMe();
     await draw();
     renderAnonymity(el.querySelector("#anon"));
+    drawPhoto();
   };
   el.addEventListener("change", (e) => {
     if (e.target.id !== "emailPub") return;
@@ -113,7 +115,7 @@ export async function proProfilePage(el) {
     const k = ed.dataset.edit;
     if (k === "basic") {
       let photoId = null;
-      return editModal(t("ob.s_basic"), html`<label class="lab">${t("ob.photo")}</label><input class="inp" type="file" id="mph" accept="image/*">
+      return editModal(t("ob.s_basic"), html`<label class="lab">${t("ob.photo")}</label><input class="inp" type="file" id="mph" accept="${PHOTO_ACCEPT}">
         <label class="lab">${t("join.name")}</label><input class="inp" id="dn" maxlength="30" value="${p.displayName ?? ""}">
         <label class="lab">${t("profile_v14.045")}</label><input class="inp" id="en" maxlength="50" value="${p.englishName ?? ""}">
         <label class="lab">${t("credentials.032")}</label><div class="chips">${[["female", t("credentials.034")], ["male", t("credentials.035")]].map(([g, n]) => html`<label class="chip"><input type="radio" name="gd" value="${g}"${p.gender === g ? raw(" checked") : ""}> ${n}</label>`)}</div>
@@ -122,6 +124,7 @@ export async function proProfilePage(el) {
         if (!v("#dn")) throw new Error(t("join.need_name"));
         if (!/^\d{4}$/.test(v("#by"))) throw new Error(t("ob.need_birth"));
         const file = ov.querySelector("#mph").files?.[0];
+        if (file) checkPhoto(file);
         if (file) photoId = await uploadOne(file, undefined, undefined, "profile");
         await api.updateExpertProfile({ displayName: v("#dn"), englishName: v("#en") || null, gender: ov.querySelector('input[name="gd"]:checked')?.value ?? null, birthYear: Number(v("#by")) });
         if (photoId) await api.setExpertPhoto(photoId);
@@ -190,7 +193,8 @@ export async function proProfilePage(el) {
     if (k === "intro")
       return editModal(t("ob.s_intro"), html`<label class="lab">${t("join.headline")} <small class="note">${t("ob.headline_hint")}</small></label><input class="inp" id="hl" maxlength="40" value="${p.headline ?? ""}">${v14.intro}
         <label class="lab">${t("join.bio")} <small class="note">${t("ob.bio_hint")}</small></label><textarea class="inp" id="bio" maxlength="800" rows="6">${p.bio ?? ""}</textarea>
-        <label class="lab">${t("tv.intro_video")} <small class="note">${t("ob.video_hint")}</small></label><input class="inp" id="yt" maxlength="300" placeholder="https://youtu.be/…">`, async (ov) => {
+        <label class="lab">${t("tv.intro_video")} <small class="note">${t("ob.video_hint")}</small></label><input class="inp" id="yt" maxlength="300" placeholder="https://youtu.be/…">
+        <div style="margin-top:16px">${landingPhotoField(p.landingPhoto)}</div>`, async (ov) => {
         const v = (id) => ov.querySelector(id).value.trim();
         const x = collectV14(ov);
         if (!v("#hl")) throw new Error(t("ob.need_headline"));
@@ -199,7 +203,7 @@ export async function proProfilePage(el) {
         if (v("#bio").length < 30) throw new Error(t("ob.need_bio"));
         if (!x.teachingStyle) throw new Error(t("ob.need_style"));
         if (v("#yt") && !youtubeId(v("#yt"))) throw new Error(t("credentials.072"));
-        await api.updateExpertProfile({ headline: v("#hl"), bio: v("#bio"), careerLine: x.careerLine, specialties: x.specialties, teachingStyle: x.teachingStyle });
+        await api.updateExpertProfile({ headline: v("#hl"), bio: v("#bio"), careerLine: x.careerLine, specialties: x.specialties, teachingStyle: x.teachingStyle, landingPhoto: ov.querySelector("#lph").checked });
         if (v("#yt")) await api.addExpertMedia({ url: v("#yt"), title: t("tv.intro_video") });
         toast(t("pro.087"));
         await redraw();

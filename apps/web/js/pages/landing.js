@@ -6,16 +6,13 @@ import { api } from "../api.js";
 import { html, raw } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
 import { go } from "../router.js";
-import { isProfessor, pic } from "./v6-parts.js";
+import { isProfessor, photoSrc, pic } from "./v6-parts.js";
 
 const won = (n) => Number(n || 0).toLocaleString("ko-KR");
 const I = {
   ar: "M5 12h14M13 6l6 6-6 6",
   ck: "M5 12.5l4.5 4.5L19 7",
   x: "M7 7l10 10M17 7L7 17",
-  mic: "M12 4a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0v-5A2.5 2.5 0 0 0 12 4zM6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3",
-  cam: "M4 7.5h11v9H4zM15 11l5-3v8l-5-3",
-  pin: "M12 21s6.5-5.6 6.5-10.5a6.5 6.5 0 0 0-13 0C5.5 15.4 12 21 12 21zM12 8.2a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6z",
 };
 const svg = (d, sw = 1.8) => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`);
 const FEAT_IC = [
@@ -185,13 +182,16 @@ function statsOf({ list, more }) {
 const rank = (a, b) => (isProfessor(b) ? 2 : 0) - (isProfessor(a) ? 2 : 0) || (b.stats?.reviewCount ?? 0) - (a.stats?.reviewCount ?? 0);
 const instOf = (x) => td((x.categories ?? [])[0]?.name) || "";
 const lineOf = (x) => x.careerLine || x.headline || x.teachingSchool || "";
+// 사진은 「랜딩에 내 사진」에 동의한 선생님만(landingPhoto). 아니면 이름 첫 글자
+const forLanding = (x) => (x.landingPhoto ? x : { ...x, photoId: null });
 const labelOf = (x) => (isProfessor(x) ? t("landing.lb_prof") : x.isNew ? t("landing.lb_new") : t("landing.lb_teacher"));
 
 function heroCard(x, i, n) {
   const lines = [lineOf(x), x.teachingSchool && x.teachingSchool !== lineOf(x) ? x.teachingSchool : ""].filter(Boolean);
-  return html`<div class="hcd" data-href="/teachers/${x.id}"><div class="hph ini"><span>${instOf(x)}</span><b aria-hidden="true">${x.anonymous ? "?" : (x.displayName || "")[0] ?? ""}</b></div><div class="in"><em>${String(i + 1).padStart(2, "0")} / ${String(n).padStart(2, "0")}</em><b>${x.displayName}</b><small>${labelOf(x)}</small><ul>${lines.map((l) => html`<li>${l}</li>`)}</ul></div></div>`;
+  const src = photoSrc(forLanding(x));
+  return html`<div class="hcd" data-href="/teachers/${x.id}"><div class="hph${src ? "" : " ini"}">${src ? html`<img src="${src}" alt="">` : ""}<span>${instOf(x)}</span>${src ? "" : html`<b aria-hidden="true">${x.anonymous ? "?" : (x.displayName || "")[0] ?? ""}</b>`}</div><div class="in"><em>${String(i + 1).padStart(2, "0")} / ${String(n).padStart(2, "0")}</em><b>${x.displayName}</b><small>${labelOf(x)}</small><ul>${lines.map((l) => html`<li>${l}</li>`)}</ul></div></div>`;
 }
-const teacherChip = (x, hidden) => html`<a class="lf-tc" href="/teachers/${x.id}"${hidden ? raw(' tabindex="-1" aria-hidden="true"') : ""}>${pic(x, "w5pic ph")}<span class="tx"><b>${x.displayName}</b><small>${labelOf(x)}${instOf(x) ? ` · ${instOf(x)}` : ""}</small></span><span class="rt">${x.stats?.reviewCount ? html`<i>★</i>${Number(x.stats.averageStars ?? 0).toFixed(1)}` : t("landing.lb_new")}</span></a>`;
+const teacherChip = (x, hidden) => html`<a class="lf-tc" href="/teachers/${x.id}"${hidden ? raw(' tabindex="-1" aria-hidden="true"') : ""}>${pic(forLanding(x), "w5pic ph")}<span class="tx"><b>${x.displayName}</b><small>${labelOf(x)}${instOf(x) ? ` · ${instOf(x)}` : ""}</small></span><span class="rt">${x.stats?.reviewCount ? html`<i>★</i>${Number(x.stats.averageStars ?? 0).toFixed(1)}` : t("landing.lb_new")}</span></a>`;
 
 function landingHtml(data, notes) {
   const S = statsOf(data);
@@ -347,54 +347,6 @@ function animate(root) {
   }
   every(3000, () => !hover && !document.hidden && heroGo(1));
   root.classList.add("js");
-  function count(b) {
-    if (b._c) return;
-    b._c = 1;
-    const to = Number(b.dataset.lfn);
-    const dec = b.dataset.lfd === "1";
-    let t0 = 0;
-    b.textContent = dec ? "0.0" : "0";
-    const fr = (ts) => {
-      if (!live()) return;
-      if (!t0) t0 = ts;
-      const p = Math.min(1, (ts - t0) / 1500);
-      const v = to * (1 - Math.pow(1 - p, 4));
-      b.textContent = dec ? v.toFixed(1) : won(Math.round(v));
-      if (p < 1) requestAnimationFrame(fr);
-      else b.textContent = dec ? to.toFixed(1) : won(to);
-    };
-    requestAnimationFrame(fr);
-  }
-  // 초대형 외곽선 마키: 보이는 동안만 돌고, 스크롤 속도 · 방향에 반응
-  const nm = root.querySelector("[data-lfv=mq]");
-  const MR = nm ? [...nm.querySelectorAll("[data-lfq]")] : [];
-  let mOn = 0;
-  let mY = 0;
-  let mV = 0;
-  MR.forEach((e) => ((e._x = 0), (e._dir = Number(e.dataset.lfq))));
-  const mSize = () => MR.forEach((e) => (e._w = e.firstElementChild.offsetWidth));
-  function mTick() {
-    if (!live() || !nm._v || document.hidden) return void (mOn = 0);
-    const y = scrollY;
-    mV += (y - mY - mV) * 0.14;
-    mY = y;
-    if (Math.abs(mV) < 0.01) mV = 0;
-    for (const e of MR) {
-      const w = e._w || 1;
-      e._x += (0.7 + Math.min(40, Math.abs(mV)) * 0.55) * (mV < -0.5 ? -1 : 1) * e._dir;
-      e._x = ((e._x % w) + w) % w;
-      e.style.transform = `translate3d(${(-e._x).toFixed(1)}px,0,0)`;
-    }
-    requestAnimationFrame(mTick);
-  }
-  function mGo() {
-    if (mOn || !MR.length) return;
-    mOn = 1;
-    mY = scrollY;
-    mV = 0;
-    mSize();
-    requestAnimationFrame(mTick);
-  }
   const io = new IntersectionObserver((es) => es.forEach((en) => {
     const el = en.target;
     if (el.hasAttribute("data-lfr") && en.isIntersecting) {
@@ -402,8 +354,6 @@ function animate(root) {
       if (!el.hasAttribute("data-lfv")) io.unobserve(el);
     }
     el._v = en.isIntersecting ? 1 : 0;
-    if (en.isIntersecting && el.dataset.lfv === "st") el.querySelectorAll("[data-lfn]").forEach(count);
-    if (en.isIntersecting && el === nm) mGo();
   }), { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
   each("[data-lfr],[data-lfv]", (e) => io.observe(e));
   // 악보 필기: 그리고 → 잠깐 두고 → 지우고 → 다시
@@ -416,26 +366,6 @@ function animate(root) {
     if (st === 0) svgSc.classList.remove("out"), svgSc.classList.add("go");
     else if (st === 17) svgSc.classList.add("out");
     else if (st >= 19) svgSc.classList.remove("go", "out"), (st = -1);
-  });
-  // 메시지 말풍선 차례로
-  const ms = root.querySelector("[data-lfv=ms]");
-  const MB = ms ? [...ms.querySelectorAll(".m")] : [];
-  let mi = 0;
-  if (ms) every(1300, () => {
-    if (!ms._v) return;
-    if (mi < MB.length) MB[mi++].classList.add("in");
-    else if (mi < MB.length + 3) mi++;
-    else MB.forEach((b) => b.classList.remove("in")), (mi = 0);
-  });
-  // 지역 칩 돌아가며 강조
-  const of = root.querySelector("[data-lfv=of]");
-  const RB = of ? [...of.querySelectorAll(".regs a")] : [];
-  let ri = 0;
-  if (RB.length > 1) every(1700, () => {
-    if (!of._v || of.matches(":hover")) return;
-    RB[ri].classList.remove("on");
-    ri = (ri + 1) % RB.length;
-    RB[ri].classList.add("on");
   });
   // 고민 쪽지 정돈 · 큰 악보 필기(스크롤 진행도만큼)
   const pnEl = root.querySelector("[data-lfpain]");
