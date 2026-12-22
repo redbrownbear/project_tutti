@@ -64,7 +64,7 @@ function openPanel(n, redraw) {
   if (buys)
     view(buys, () => api.notePurchases(n.id), ({ purchases }) =>
       purchases.length
-        ? html`<div class="tw"><table class="t"><thead><tr><th>구매일</th><th>구매자</th><th>금액</th></tr></thead><tbody>${purchases.map((b) => html`<tr><td>${dateText(b.paidAt, true)}</td><td>${b.buyerName ?? "-"}</td><td>${won(b.amountKrw)}${b.status === "refunded" ? " (환불)" : ""}</td></tr>`)}</tbody></table></div><div class="note">결제 즉시 수수료(수수료 정책)를 떼고 정산 확정돼요 · 환불 없음</div>`
+        ? html`<div class="tw"><table class="t"><thead><tr><th>구매일</th><th>구매자</th><th>금액</th><th>구매 안내 동의</th></tr></thead><tbody>${purchases.map((b) => html`<tr><td>${dateText(b.paidAt, true)}</td><td>${b.buyerName ?? "-"}</td><td>${won(b.amountKrw)}${b.status === "refunded" ? " (환불)" : ""}</td><td>${b.agreedAt ? dateText(b.agreedAt, true) : "기록 없음"}</td></tr>`)}</tbody></table></div><div class="note">결제 즉시 수수료(수수료 정책)를 떼고 정산 확정돼요 · 환불 없음</div>`
         : state.empty("아직 산 사람이 없어요"),
     );
   view(p.querySelector("#pages"), () => api.notePages(n.id), ({ pages }) =>

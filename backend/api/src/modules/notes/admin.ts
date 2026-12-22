@@ -67,16 +67,17 @@ export async function adminNotePages(
   return { note, pages };
 }
 
-export type NotePurchase = { orderId: string; buyerName: string | null; amountKrw: number; paidAt: string | null; status: string };
+export type NotePurchase = { orderId: string; buyerName: string | null; amountKrw: number; paidAt: string | null; status: string; agreedAt: string | null };
 
 /** 악보마켓 상세 '최근 구매'(어드민 v8): 결제된 구매 최근 50건 */
 export async function recentNotePurchases(db: SqlExecutor, noteId: string): Promise<NotePurchase[]> {
-  const { rows } = await db.query<{ id: string; buyer_name: string | null; amount_krw: number; paid_at: string | null; status: string }>(
-    `select o.id, u.display_name as buyer_name, o.amount_krw::int as amount_krw, o.paid_at::text as paid_at, o.status
+  const { rows } = await db.query<{ id: string; buyer_name: string | null; amount_krw: number; paid_at: string | null; status: string; agreed_at: string | null }>(
+    `select o.id, u.display_name as buyer_name, o.amount_krw::int as amount_krw, o.paid_at::text as paid_at, o.status,
+            o.note_agreed_at::text as agreed_at
        from orders o join users u on u.id = o.buyer_id
       where o.note_id = $1 and o.paid_at is not null
       order by o.paid_at desc limit 50`,
     [noteId],
   );
-  return rows.map((r) => ({ orderId: r.id, buyerName: r.buyer_name, amountKrw: r.amount_krw, paidAt: r.paid_at, status: r.status }));
+  return rows.map((r) => ({ orderId: r.id, buyerName: r.buyer_name, amountKrw: r.amount_krw, paidAt: r.paid_at, status: r.status, agreedAt: r.agreed_at }));
 }

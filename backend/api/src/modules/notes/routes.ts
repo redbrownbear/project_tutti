@@ -52,6 +52,8 @@ const marketCopyBody = z
 const pageBody = z.object({ fileId: z.string().regex(UUID) }).strict();
 const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 const noteBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
+// 구매 창의 동의. 빠져 있으면 서비스가 note.agree_required로 돌려준다
+const purchaseBody = z.object({ agreed: z.boolean().optional() }).strict();
 const STATUSES = ['draft', 'pending', 'on_sale', 'paused', 'rejected', 'suspended'] as const;
 
 const pageNo = (raw: string | undefined) => {
@@ -127,15 +129,21 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
     const nid = idParam(c, '노트가 없어요.');
     return c.json({ note: await deleteNotePage(deps.db, c.get('user').id, nid, pageNo(c.req.param('pageNo'))) });
   });
-  const step = (path: string, fn: (uid: string, nid: string) => Promise<unknown>, key = 'note', status = 200 as 200 | 201) =>
+  const step = (path: string, fn: (uid: string, nid: string) => Promise<unknown>) =>
     app.post(path, async (c) => {
       const nid = idParam(c, '노트가 없어요.');
-      return c.json({ [key]: await fn(c.get('user').id, nid) }, status);
+      return c.json({ note: await fn(c.get('user').id, nid) });
     });
   step('/notes/:id/submit', (uid, nid) => submitNote(deps.db, uid, nid));
   step('/notes/:id/pause', (uid, nid) => setNoteSelling(deps.db, uid, nid, false));
   step('/notes/:id/resume', (uid, nid) => setNoteSelling(deps.db, uid, nid, true));
-  step('/notes/:id/purchase', (uid, nid) => purchaseNote(deps.db, uid, nid), 'order', 201);
+  app.post('/notes/:id/purchase', async (c) => {
+    const nid = idParam(c, '노트가 없어요.');
+    // 본문 없이 온 요청도 '동의 안 함'으로 읽어 같은 안내를 돌려준다
+    const body = purchaseBody.safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success) throw new BadRequest('요청이 올바르지 않아요.');
+    return c.json({ order: await purchaseNote(deps.db, c.get('user').id, nid, { agreed: body.data.agreed === true }) }, 201);
+  });
 }
 
 /** 관리자 노트 검수. /admin/* 미들웨어 뒤에서 등록한다. */

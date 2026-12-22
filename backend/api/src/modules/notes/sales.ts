@@ -71,10 +71,14 @@ export async function notePagesFor(db: SqlExecutor, userId: string, id: string):
   };
 }
 
-/** 노트를 산다 → 결제 대기 주문. 결제가 끝나면 바로 모든 쪽이 열린다. */
-export async function purchaseNote(db: Db, buyerId: string, id: string): Promise<Order> {
+/**
+ * 노트를 산다 → 결제 대기 주문. 결제가 끝나면 바로 모든 쪽이 열린다.
+ * 구매 창의 안내(개인 연습용 · 구매 후 환불)에 동의해야 하고, 동의한 시각을 주문에 남긴다.
+ */
+export async function purchaseNote(db: Db, buyerId: string, id: string, input: { agreed: boolean }): Promise<Order> {
   const orderId = await db.transaction(async (tx) => {
     await assertTradeOpen(tx);
+    if (input.agreed !== true) throw new ApiError(400, 'note.agree_required', '구매 안내에 동의해 주세요.');
     const n = (await tx.query<Row>(`${SELECT} where n.id = $1 for update of n`, [id])).rows[0];
     if (!n || n.status !== 'on_sale') throw new ApiError(404, 'not_found', '판매 중인 노트가 아니에요.');
     if (n.expert_id === buyerId) throw new ApiError(400, 'order.own_service', '내 노트는 살 수 없어요.');
@@ -87,7 +91,10 @@ export async function purchaseNote(db: Db, buyerId: string, id: string): Promise
       )
     ).rows[0];
     // 결제창을 다시 열 때 주문이 늘지 않게. 그 사이 값이 바뀌었으면 예전 주문은 닫고 지금 값으로 새로
-    if (pending && Number(pending.amount_krw) === note.priceKrw) return pending.id;
+    if (pending && Number(pending.amount_krw) === note.priceKrw) {
+      await tx.query('update orders set note_agreed_at = now() where id = $1', [pending.id]);
+      return pending.id;
+    }
     if (pending) await transitionOrder(tx, pending.id, 'cancelled', { actor: 'system', userId: null, reason: '노트 가격 변경' });
     const snapshot: ServiceSnapshot = {
       serviceId: null,
@@ -102,7 +109,8 @@ export async function purchaseNote(db: Db, buyerId: string, id: string): Promise
     };
     const row = (
       await tx.query<{ id: string }>(
-        `insert into orders (buyer_id, expert_id, note_id, service_snapshot, amount_krw) values ($1, $2, $3, $4, $5) returning id`,
+        `insert into orders (buyer_id, expert_id, note_id, service_snapshot, amount_krw, note_agreed_at)
+         values ($1, $2, $3, $4, $5, now()) returning id`,
         [buyerId, note.expertId, id, JSON.stringify(snapshot), note.priceKrw],
       )
     ).rows[0]!;
@@ -115,15 +123,28 @@ export async function purchaseNote(db: Db, buyerId: string, id: string): Promise
   return (await getOrderRow(db, orderId))!;
 }
 
-/** 내가 산 노트. */
-export async function listPurchasedNotes(db: SqlExecutor, buyerId: string): Promise<CommentNote[]> {
-  return (
-    await db.query<Row>(
-      `${SELECT} where n.id in (select note_id from orders where buyer_id = $1 and note_id is not null and status in ('paid', 'completed'))
-        order by n.title`,
+/** 산 노트에 붙는 구매 정보(내가 산 악보 목록 · 상세의 '○월 ○일에 샀어요') */
+export type NotePurchaseInfo = { orderId: string; paidAt: string | null; amountKrw: number };
+
+/** 내가 산 노트(최근에 산 것부터). 판매가 멈춘 노트도 산 사람에게는 남는다. */
+export async function listPurchasedNotes(db: SqlExecutor, buyerId: string): Promise<(CommentNote & { purchase: NotePurchaseInfo })[]> {
+  const orders = (
+    await db.query<{ id: string; note_id: string; paid_at: string | null; amount_krw: number }>(
+      `select distinct on (note_id) id, note_id, paid_at::text as paid_at, amount_krw::int as amount_krw
+         from orders where buyer_id = $1 and note_id is not null and status in ('paid', 'completed')
+        order by note_id, paid_at desc nulls last`,
       [buyerId],
     )
-  ).rows.map(toNote);
+  ).rows;
+  if (!orders.length) return [];
+  const notes = (await db.query<Row>(`${SELECT} where n.id = any($1::uuid[])`, [orders.map((o) => o.note_id)])).rows.map(toNote);
+  const byNote = new Map(orders.map((o) => [o.note_id, o]));
+  return notes
+    .map((n) => {
+      const o = byNote.get(n.id)!;
+      return { ...n, purchase: { orderId: o.id, paidAt: o.paid_at, amountKrw: o.amount_krw } };
+    })
+    .sort((a, b) => (b.purchase.paidAt ?? '').localeCompare(a.purchase.paidAt ?? ''));
 }
 
 // 관리자 검수 ------------------------------------------------------------
