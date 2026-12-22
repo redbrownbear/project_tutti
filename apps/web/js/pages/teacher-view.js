@@ -2,8 +2,8 @@
 //  - 히어로: 이름(+영문) · 큰 줄 = 한 줄 소개 · 작은 줄 = 분야 · 나이대 · 라벨 최대 4개(가장 높은 학위 학교 먼저)
 //  - 선생님 소개: 자기소개 · 이런 학생을 가르쳐요(표) · 가르치는 방식 · 소개 영상
 //  - 학력 · 경력: 확인 안내 · 학위 · 학교 · 재직 · 출강 · 입상(국제) · 심사 · 연주 활동 · 소속사
-import { LEVELS, TYPES, levelName } from "../onboarding.js";
-import { html } from "../shared/ui.js";
+import { LEVELS, TYPES, levelName, levelValues } from "../onboarding.js";
+import { html, raw } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
 import { youtubeId } from "./credentials.js";
 
@@ -47,7 +47,7 @@ export function specLines(tc) {
 /** 카드 스펙 줄: 항목 사이에서만 줄이 바뀐다 */
 export function specHtml(tc) {
   const xs = specLines(tc);
-  return xs.length ? html`<small class="spc3">${xs.map((x, i) => html`<span>${x}${i < xs.length - 1 ? " · " : ""}</span>`)}</small>` : "";
+  return xs.length ? html`<small class="spc3">${raw(xs.map((x) => String(html`<span>${x}</span>`)).join(" "))}</small>` : "";
 }
 
 /** 히어로 라벨(최대 4개): 가장 높은 학위 학교 → 교수 → 연주자 → 심사 → 전문 분야 */
@@ -72,7 +72,7 @@ export function heroSub(tc, ageBand) {
 export function targetTable(tc) {
   const goals = tc.lessonGoals ?? [];
   const levels = tc.lessonLevels ?? {};
-  const lv = TYPES.filter(([k]) => goals.includes(k)).flatMap(([k]) => (levels[k] ?? []).filter((l) => LEVELS[k].includes(l)).map((l) => levelName(k, l)));
+  const lv = TYPES.filter(([k]) => goals.includes(k)).flatMap(([k]) => levelValues(k, levels[k]).filter((l) => LEVELS[k].includes(l)).map((l) => levelName(k, l)));
   const rows = [
     [t("tv.target_type"), TYPES.filter(([k]) => goals.includes(k)).map(([, n]) => n).join(" · ")],
     [t("tv.target_level"), lv.join(" · ")],

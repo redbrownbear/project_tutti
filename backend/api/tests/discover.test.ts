@@ -197,6 +197,12 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
   it('fit: level · piece · modes reorder, offline-only filters', async () => {
     expect(ids(await list('level=major&piece=' + encodeURIComponent('쇼팽 발라드 1번')))[0]).toBe(major);
     expect(ids(await list('level=hobby'))[0]).toBe(hobby);
+    // 웹 v16 「배우는 목적 · 단계」: 취미 심화도 순서만 바꾼다(거르지 않는다). 최근 등록 줄에서도 맞는 선생님이 앞
+    await db.query(`update expert_profiles set lesson_goals = '{hadv}' where user_id = $1`, [plain]);
+    const adv = await list('level=hadv&sort=recent');
+    expect(ids(adv)[0]).toBe(plain);
+    expect(adv.experts).toHaveLength((await list('')).experts.length);
+    await db.query(`update expert_profiles set lesson_goals = '{}' where user_id = $1`, [plain]);
     expect(ids(await list('modes=offline'))).toEqual([off]);
     const both = ids(await list('modes=comment,online'));
     expect(both[both.length - 1]).toBe(off);

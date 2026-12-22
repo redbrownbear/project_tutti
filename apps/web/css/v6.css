@@ -354,7 +354,11 @@ a.fme { text-decoration: none; }
 .ms .mkg{margin-top:16px}
 @media(max-width:1100px){.mkg{grid-template-columns:repeat(3,1fr)}.mkd .dg{grid-template-columns:340px 1fr;gap:36px}}
 /* 머리줄: 모든 화면 공통 · 로그인 전후 (김진) */
-.fme{width:40px;height:40px;border-radius:50%;border:0;padding:0;background:#191917;display:grid;place-items:center;box-shadow:0 0 0 2px #fff,0 0 0 3px #E2E1DB}
+.fme{width:40px;height:40px;border-radius:50%;border:0;padding:0;background:var(--o);display:grid;place-items:center;box-shadow:0 0 0 2px #fff,0 0 0 3px #E2E1DB}
+/* 머리줄 전환 버튼(웹 v16): 검정 테두리 + 꺾쇠, 올리면 검정 바탕 */
+.fnav .rt .fsw{border:1px solid #191917;background:#fff;color:#191917;font-size:13px;font-weight:600;padding:8px 13px;border-radius:8px;display:flex;align-items:center;gap:8px;white-space:nowrap;text-decoration:none}
+.fnav .rt .fsw i{width:5px;height:5px;border-right:1.2px solid;border-top:1.2px solid;transform:rotate(45deg)}
+.fnav .rt .fsw:hover{background:#191917;color:#fff}
 .fme i{font-style:normal;color:#fff;font-size:15px;font-weight:700}
 .fme:hover,.fme.on{box-shadow:0 0 0 2px #fff,0 0 0 3px var(--o)}
 /* 선생님 카드: skillest 크기 (244px) · 금액 뺌 */
@@ -1065,6 +1069,51 @@ a.mkr { color: inherit; text-decoration: none; }
 .ldF .w15cm .ft{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12.5px;color:#66665F;border-top:1px solid #F0EEE8;padding-top:12px}
 .ldF .w15cm .ft b{color:var(--o);flex:none}
 
+/* ── 웹 v16 학생 가입 질문(가운데 창: 위 진행 막대 · 가운데 질문 · 아래 버튼) ── */
+#w5qw{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;color:#191917}
+#w5qw .dim{position:absolute;inset:0;background:#191917a6;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#w5qw .pn{position:relative;display:flex;flex-direction:column;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:hidden;background:#fff;border-radius:22px;box-shadow:0 30px 80px -20px #000a;animation:qwIn .22s ease-out}
+@keyframes qwIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+#w5qw button{font-family:inherit;cursor:pointer}
+#w5qw .qwt,#w5qw .qwf{flex:none}
+#w5qw .qwb{flex:1 1 auto;min-height:0;overflow-y:auto}
+#w5qw .qwt{display:flex;align-items:center;gap:12px;padding:20px 24px 0}
+#w5qw .qwt>button{border:0;background:none;font-size:24px;line-height:1;width:32px;height:32px;color:#191917}
+#w5qw .qwt>button:disabled{opacity:.25;cursor:default}
+#w5qw .qwt .pr{flex:1;height:5px;border-radius:3px;background:#EEEDE8;overflow:hidden}
+#w5qw .qwt .pr i{display:block;height:100%;background:#FB4913;border-radius:3px;transition:width .3s}
+#w5qw .qwt .qst{font-size:12.5px;font-weight:700;color:#8A8A83}
+#w5qw .qwt .sk{width:auto;font-size:13px;color:#8A8A83}
+#w5qw .qwb{padding:26px 32px 8px}
+#w5qw .qwb h3{margin:0;font-size:26px;letter-spacing:-.03em}
+#w5qw .qwb>p{margin:8px 0 22px;font-size:14.5px;color:#66665F}
+#w5qw .qwb .lab{margin:18px 0 10px;font-size:13px;font-weight:700;color:#8A8A83}
+#w5qw .qwb .ch{display:flex;flex-wrap:wrap;gap:8px}
+#w5qw .qwb .ch button{border:1px solid #E2E1DB;background:#fff;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;color:#3D3D39}
+#w5qw .qwb .ch button.on{background:#FFF1EA;border-color:#FB4913;color:#C93A0E;box-shadow:inset 0 0 0 1px #FB4913}
+#w5qw .qig{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:8px 0;border-top:1px solid #F0EEE8}
+#w5qw .qig>span{font-size:12px;font-weight:700;color:#8A8A83;padding-top:10px}
+#w5qw .qwb .ls{display:flex;flex-direction:column;gap:10px}
+#w5qw .qwb .ls button{display:flex;align-items:center;gap:14px;text-align:left;border:1.5px solid #E7E6E0;background:#fff;border-radius:14px;padding:16px 18px}
+#w5qw .qwb .ls button:hover{border-color:#B9B7AF}
+#w5qw .qwb .ls button.on{border-color:#FB4913;background:#FFF6F2}
+#w5qw .qwb .ls i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #D4D2CB}
+#w5qw .qwb .ls button.on i{border-color:#FB4913;background:#FB4913;box-shadow:inset 0 0 0 3px #fff}
+#w5qw .qwb .ls span{display:flex;flex-direction:column;gap:2px}
+#w5qw .qwb .ls b{font-size:16px}
+#w5qw .qwb .ls small{font-size:13px;color:#77776F}
+#w5qw .qwf{padding:20px 32px 28px;background:#fff;border-top:1px solid #EFEEE9}
+#w5qw .qwf .fbt{width:100%;height:54px;font-size:16px;border-radius:12px}
+#w5qw .qwf .fbt:disabled{background:#E7E6E0;border-color:#E7E6E0;color:#A3A29B;cursor:default}
+#w5qw .qwf .err{margin:0 0 10px;font-size:13px;color:#C93A0E}
+#w5qw .qwd{padding:52px 36px 36px;text-align:center;display:flex;flex-direction:column;align-items:center;overflow-y:auto}
+#w5qw .qwd .ok{width:64px;height:64px;border-radius:50%;background:#FB4913;color:#fff;font-size:30px;display:grid;place-items:center;margin-bottom:20px;box-shadow:0 0 0 8px #FB491322}
+#w5qw .qwd h3{margin:0;font-size:26px;letter-spacing:-.03em}
+#w5qw .qwd p{margin:12px 0 4px;font-size:15px;font-weight:600}
+#w5qw .qwd small{font-size:13px;color:#8A8A83;margin-bottom:28px}
+#w5qw .qwd .fbt{width:100%}
+@media(max-width:520px){#w5qw .qwb{padding:22px 20px 8px}#w5qw .qwf{padding:16px 20px 22px}#w5qw .qwb h3,#w5qw .qwd h3{font-size:22px}#w5qw .qig{grid-template-columns:52px 1fr}}
+
 /* ── 웹 v15 ③ 선생님 가입 전체 화면(body.onb: 머리줄 · 바닥글 숨김, 720px 가운데 흰 카드) ── */
 body.onb #hd, body.onb .fft { display: none; }
 .onbw { background: #f4f3ef; min-height: 100vh; }
@@ -1141,8 +1190,10 @@ body.onb #hd, body.onb .fft { display: none; }
 .tvok { background: #eef6ee; color: #23683a; border-radius: 10px; padding: 10px 14px; font-weight: 600; margin-bottom: 14px; }
 .kv.tvt { grid-template-columns: 130px 1fr; }
 .kv.tvt dd { text-align: left; }
-.w5cf .spc3 { display: block; color: var(--mute); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* 카드 스펙 줄(웹 v16 .w15sp): 두 줄까지, 항목 사이에서만 줄바꿈. 한 줄이어도 두 줄 높이를 지켜 카드 줄이 맞는다 */
+.w5cf .spc3 { margin: 5px 0 0; color: #55554F; font-size: 13px; line-height: 1.5; white-space: normal; word-break: keep-all; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 3em; }
 .w5cf .spc3 span { white-space: nowrap; }
+.w5cf .spc3 span:not(:last-child)::after { content: " ·"; color: #B5B4AD; }
 
 /* 공통(웹 v15 ⑧): 영어 소제목 없음 · 탭 = 곧은 2px 검정 밑줄 + 굵은 검정 글자 · 토글 = 둥근 스위치 48×28 주황 */
 .eyebrow { display: none; }
