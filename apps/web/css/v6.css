@@ -354,7 +354,11 @@ a.fme { text-decoration: none; }
 .ms .mkg{margin-top:16px}
 @media(max-width:1100px){.mkg{grid-template-columns:repeat(3,1fr)}.mkd .dg{grid-template-columns:340px 1fr;gap:36px}}
 /* 머리줄: 모든 화면 공통 · 로그인 전후 (김진) */
-.fme{width:40px;height:40px;border-radius:50%;border:0;padding:0;background:#191917;display:grid;place-items:center;box-shadow:0 0 0 2px #fff,0 0 0 3px #E2E1DB}
+.fme{width:40px;height:40px;border-radius:50%;border:0;padding:0;background:var(--o);display:grid;place-items:center;box-shadow:0 0 0 2px #fff,0 0 0 3px #E2E1DB}
+/* 머리줄 전환 버튼(웹 v16): 검정 테두리 + 꺾쇠, 올리면 검정 바탕 */
+.fnav .rt .fsw{border:1px solid #191917;background:#fff;color:#191917;font-size:13px;font-weight:600;padding:8px 13px;border-radius:8px;display:flex;align-items:center;gap:8px;white-space:nowrap;text-decoration:none}
+.fnav .rt .fsw i{width:5px;height:5px;border-right:1.2px solid;border-top:1.2px solid;transform:rotate(45deg)}
+.fnav .rt .fsw:hover{background:#191917;color:#fff}
 .fme i{font-style:normal;color:#fff;font-size:15px;font-weight:700}
 .fme:hover,.fme.on{box-shadow:0 0 0 2px #fff,0 0 0 3px var(--o)}
 /* 선생님 카드: skillest 크기 (244px) · 금액 뺌 */
@@ -946,19 +950,15 @@ a.fme { text-decoration: none; }
 .w6by { text-decoration: none; }
 a.mkr { color: inherit; text-decoration: none; }
 
-/* 선생님 프로필(시안 .fpr / .fpb) — 사진이 없어 어두운 띠 + 주황 빛, 이름 첫 글자 */
-.tpv6 .fpr .cv { background: radial-gradient(60% 90% at 80% 0%, #fb491340, transparent 70%), radial-gradient(50% 80% at 10% 100%, #ffffff14, transparent 70%), #1d1b18; filter: none !important; transform: none; inset: 0; }
-.tpv6 .fpr .shade { position: absolute; inset: 0; }
-.tpv6 .fpr .fin { max-width: 1200px; margin: 0 auto; padding-left: 32px; padding-right: 32px; padding-bottom: 46px; }
+/* 선생님 프로필(시안 .fpr / .fpb) — 웹 v16: 어두운 띠 한 가지 색, 사진이 없으면 이름 첫 글자 */
+.tpv6 .fpr { background: #1f1e1b; }
+.tpv6 .fpr .fin { max-width: 1200px; margin: 0 auto; padding-left: 32px; padding-right: 32px; padding-bottom: 54px; }
 .tpv6 .fpr .av .w5pic.ini { width: 112px; height: 112px; border-radius: 50%; border: 3px solid #ffffff33; background: #2e2c28; color: #fff; display: grid; place-items: center; font-size: 42px; font-weight: 700; }
-.tpv6 .fpr h1 .vf { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--o); color: #fff; font-size: 13px; vertical-align: middle; }
-.tpv6 .fpr .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px !important; }
-.tpv6 .fpr .chips .chip { font-size: 11.5px; font-weight: 600; background: #ffffff1a; border: 1px solid #ffffff26; border-radius: 5px; padding: 5px 9px; color: #edebe4; }
 .tpv6 .fpr .kp { flex-wrap: wrap; gap: 24px 60px; }
 .tpv6 .fpr .bt { flex-wrap: wrap; }
 .tpv6 .fpr .bt .fbt.dk { background: #ffffff1a; border: 1px solid #ffffff33; color: #fff; }
 .tpv6 .fpr .vn { margin: 18px 0 0; font-size: 12px; color: #9a978f; }
-.tpv6 .fpb { max-width: 1200px; margin: 0 auto; padding-left: 0; padding-right: 32px; }
+.tpv6 .fpb { max-width: 1200px; margin: 0 auto; padding-left: 32px; padding-right: 32px; }
 .tpv6 .fpb h2 small { font-size: 12px; font-weight: 500; }
 .tpv6 .fpb .pk .f span { flex-wrap: wrap; justify-content: flex-end; }
 .tpv6 .fpb .pk .f a { text-decoration: none; }
@@ -1004,20 +1004,8 @@ a.mkr { color: inherit; text-decoration: none; }
 @media(max-width:1000px){.mkr{grid-template-columns:1fr auto}.mkr .sc{grid-column:1/-1}.mkr .who{grid-column:1}}
 @media(max-width:560px){.mkr{grid-template-columns:1fr}}
 /* 선생님 프로필: 숫자 3칸(후기 · 누적 코멘트 · 찜), 소개 글 전부 펼침, 「선생님 악보」 카드 */
-.fpr .kp.kp3{gap:56px}
-.fpr .fin{padding-bottom:44px}
 .tpv6 .ph2 .lnk{font-size:14px;font-weight:600;color:#55554F;text-decoration:none}.tpv6 .ph2 .lnk:hover{color:#191917}
-.tnc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.tn{display:flex;flex-direction:column;min-width:0;color:inherit;text-decoration:none}
-.tn .cv{aspect-ratio:3/4;border:1px solid #E6E3DC;border-radius:10px;background:repeating-linear-gradient(#fff 0 14px,#EFEDE7 14px 15px);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:14px;text-align:center;overflow:hidden}
-.tn .cv b{font-size:14px;line-height:1.35;background:#fff;padding:2px 4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.tn .cv small{font-size:12px;color:#66665F;background:#fff;padding:0 4px}
-.tn .kd{margin-top:10px;font-size:12px;font-weight:600;color:#8A8A83}
-.tn>b{font-size:15px;margin-top:2px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tn>small{font-size:13px;color:#66665F}
-.tn em{font-style:normal;font-size:15px;font-weight:700;margin-top:4px}
-.tn:hover .cv{border-color:#191917}
-@media(max-width:640px){.tnc{grid-template-columns:repeat(2,minmax(0,1fr))}.fpr .kp.kp3{gap:24px}}
+@media(max-width:640px){.fpr .kp.kp3{gap:24px}}
 /* 머리줄 「선생님으로 시작하기」: 굵기 500 · 회색(마우스를 올리면 진한 검정). 「로그인」 버튼은 그대로 */
 .fnav .ftx{font-weight:500;color:#77776F}.fnav .ftx:hover{color:#191917}
 /* 랜딩(웹 v16): 히어로 설명 2줄(둘째 줄 앞부분 굵게, 640px 이하 자연 줄바꿈) · 가운데 카드 테두리 검정 */
@@ -1064,6 +1052,51 @@ a.mkr { color: inherit; text-decoration: none; }
 .ldF .w15cm ol li{margin:4px 0}
 .ldF .w15cm .ft{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12.5px;color:#66665F;border-top:1px solid #F0EEE8;padding-top:12px}
 .ldF .w15cm .ft b{color:var(--o);flex:none}
+
+/* ── 웹 v16 학생 가입 질문(가운데 창: 위 진행 막대 · 가운데 질문 · 아래 버튼) ── */
+#w5qw{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;color:#191917}
+#w5qw .dim{position:absolute;inset:0;background:#191917a6;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#w5qw .pn{position:relative;display:flex;flex-direction:column;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:hidden;background:#fff;border-radius:22px;box-shadow:0 30px 80px -20px #000a;animation:qwIn .22s ease-out}
+@keyframes qwIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+#w5qw button{font-family:inherit;cursor:pointer}
+#w5qw .qwt,#w5qw .qwf{flex:none}
+#w5qw .qwb{flex:1 1 auto;min-height:0;overflow-y:auto}
+#w5qw .qwt{display:flex;align-items:center;gap:12px;padding:20px 24px 0}
+#w5qw .qwt>button{border:0;background:none;font-size:24px;line-height:1;width:32px;height:32px;color:#191917}
+#w5qw .qwt>button:disabled{opacity:.25;cursor:default}
+#w5qw .qwt .pr{flex:1;height:5px;border-radius:3px;background:#EEEDE8;overflow:hidden}
+#w5qw .qwt .pr i{display:block;height:100%;background:#FB4913;border-radius:3px;transition:width .3s}
+#w5qw .qwt .qst{font-size:12.5px;font-weight:700;color:#8A8A83}
+#w5qw .qwt .sk{width:auto;font-size:13px;color:#8A8A83}
+#w5qw .qwb{padding:26px 32px 8px}
+#w5qw .qwb h3{margin:0;font-size:26px;letter-spacing:-.03em}
+#w5qw .qwb>p{margin:8px 0 22px;font-size:14.5px;color:#66665F}
+#w5qw .qwb .lab{margin:18px 0 10px;font-size:13px;font-weight:700;color:#8A8A83}
+#w5qw .qwb .ch{display:flex;flex-wrap:wrap;gap:8px}
+#w5qw .qwb .ch button{border:1px solid #E2E1DB;background:#fff;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;color:#3D3D39}
+#w5qw .qwb .ch button.on{background:#FFF1EA;border-color:#FB4913;color:#C93A0E;box-shadow:inset 0 0 0 1px #FB4913}
+#w5qw .qig{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:8px 0;border-top:1px solid #F0EEE8}
+#w5qw .qig>span{font-size:12px;font-weight:700;color:#8A8A83;padding-top:10px}
+#w5qw .qwb .ls{display:flex;flex-direction:column;gap:10px}
+#w5qw .qwb .ls button{display:flex;align-items:center;gap:14px;text-align:left;border:1.5px solid #E7E6E0;background:#fff;border-radius:14px;padding:16px 18px}
+#w5qw .qwb .ls button:hover{border-color:#B9B7AF}
+#w5qw .qwb .ls button.on{border-color:#FB4913;background:#FFF6F2}
+#w5qw .qwb .ls i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #D4D2CB}
+#w5qw .qwb .ls button.on i{border-color:#FB4913;background:#FB4913;box-shadow:inset 0 0 0 3px #fff}
+#w5qw .qwb .ls span{display:flex;flex-direction:column;gap:2px}
+#w5qw .qwb .ls b{font-size:16px}
+#w5qw .qwb .ls small{font-size:13px;color:#77776F}
+#w5qw .qwf{padding:20px 32px 28px;background:#fff;border-top:1px solid #EFEEE9}
+#w5qw .qwf .fbt{width:100%;height:54px;font-size:16px;border-radius:12px}
+#w5qw .qwf .fbt:disabled{background:#E7E6E0;border-color:#E7E6E0;color:#A3A29B;cursor:default}
+#w5qw .qwf .err{margin:0 0 10px;font-size:13px;color:#C93A0E}
+#w5qw .qwd{padding:52px 36px 36px;text-align:center;display:flex;flex-direction:column;align-items:center;overflow-y:auto}
+#w5qw .qwd .ok{width:64px;height:64px;border-radius:50%;background:#FB4913;color:#fff;font-size:30px;display:grid;place-items:center;margin-bottom:20px;box-shadow:0 0 0 8px #FB491322}
+#w5qw .qwd h3{margin:0;font-size:26px;letter-spacing:-.03em}
+#w5qw .qwd p{margin:12px 0 4px;font-size:15px;font-weight:600}
+#w5qw .qwd small{font-size:13px;color:#8A8A83;margin-bottom:28px}
+#w5qw .qwd .fbt{width:100%}
+@media(max-width:520px){#w5qw .qwb{padding:22px 20px 8px}#w5qw .qwf{padding:16px 20px 22px}#w5qw .qwb h3,#w5qw .qwd h3{font-size:22px}#w5qw .qig{grid-template-columns:52px 1fr}}
 
 /* ── 웹 v15 ③ 선생님 가입 전체 화면(body.onb: 머리줄 · 바닥글 숨김, 720px 가운데 흰 카드) ── */
 body.onb #hd, body.onb .fft { display: none; }
@@ -1137,12 +1170,12 @@ body.onb #hd, body.onb .fft { display: none; }
 .pmenu .pm a:hover { background: #f3f2ed; }
 
 /* 선생님 상세 · 카드(웹 v15 ④) */
-.tpv6 h1 .en { font-size: .5em; font-weight: 500; color: var(--mute); margin-left: 6px; }
-.tvok { background: #eef6ee; color: #23683a; border-radius: 10px; padding: 10px 14px; font-weight: 600; margin-bottom: 14px; }
 .kv.tvt { grid-template-columns: 130px 1fr; }
 .kv.tvt dd { text-align: left; }
-.w5cf .spc3 { display: block; color: var(--mute); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* 카드 스펙 줄(웹 v16 .w15sp): 두 줄까지, 항목 사이에서만 줄바꿈. 한 줄이어도 두 줄 높이를 지켜 카드 줄이 맞는다 */
+.w5cf .spc3 { margin: 5px 0 0; color: #55554F; font-size: 13px; line-height: 1.5; white-space: normal; word-break: keep-all; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 3em; }
 .w5cf .spc3 span { white-space: nowrap; }
+.w5cf .spc3 span:not(:last-child)::after { content: " ·"; color: #B5B4AD; }
 
 /* 공통(웹 v15 ⑧): 영어 소제목 없음 · 탭 = 곧은 2px 검정 밑줄 + 굵은 검정 글자 · 토글 = 둥근 스위치 48×28 주황 */
 .eyebrow { display: none; }
@@ -1281,10 +1314,52 @@ body.onb #toast.on { transform: translate(-50%, 0); }
 .w15ls .gr b { font-size: 14.5px; }
 .w15ls .gr small { font-size: 12.5px; color: #8A8A83; }
 .w15ls .w15pr { font-weight: 700; font-size: 14px; }
-.w15ls .w15sc { font-size: 13px; color: #66665F; min-width: 64px; text-align: right; }
+.w15ls .w15sl { font-size: 13px; color: #66665F; min-width: 64px; text-align: right; }
 @media (max-width: 560px) { .mkup .mkup-g2, .w15up2 { grid-template-columns: 1fr; } .w15ls .li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; } .mkup-ft .b { flex: 1; justify-content: center; } }
 
 /* 내가 산 악보(웹 v16): 곡 정보는 보기로 가는 링크, 오른쪽에 보기 · 내려받기 */
 .lst.mkown > div { flex-wrap: wrap; }
 .lst.mkown a.gr { text-decoration: none; color: inherit; flex: 1 1 220px; }
 .lst.mkown .b { flex: none; }
+/* ── 선생님 프로필 웹 v16(시안 .w15dl · .w15ch · .w15how · .w15yt · .w15ok · .rdy · 선생님 악보 .w15sg) ── */
+.w15ch{display:flex;flex-wrap:wrap;gap:6px}
+.w15ch span{padding:6px 12px;border-radius:999px;background:#F4F3EF;font-size:13.5px;color:#33332F}
+.w15dl{display:grid;grid-template-columns:150px 1fr;margin:0;border-top:1px solid #EEEBE4}
+.w15dl dt,.w15dl dd{margin:0;padding:16px 0;border-bottom:1px solid #EEEBE4;font-size:15px;line-height:1.6;min-width:0}
+.w15dl dt{color:#77776F;font-weight:600}
+.w15dl dd{color:#191917;text-align:left}
+.w15dl.sm dt,.w15dl.sm dd{padding:12px 0}
+.w15dl ul{margin:0;padding:0;list-style:none}
+.w15dl li+li{margin-top:6px}
+.w15dl li small{display:inline-block;min-width:120px;color:#8A8A83;font-size:13px}
+.w15dl .w15r{color:#66665F}
+.w15b{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:5px;background:#191917;color:#fff;font-style:normal;font-size:11px;font-weight:700;vertical-align:2px}
+.w15b.ln{background:#FFF3EE;color:#3D3D39;border:1px solid #FFD9C9}
+.fpb p.w15how{margin:0;padding:18px 20px;border-radius:12px;background:#FFF6F1;border:1px solid #FFE1D3;font-size:15px;line-height:1.75;color:#33332F}
+.w15yt{display:flex;align-items:center;gap:14px;width:100%;padding:14px;border:1px solid #EEEBE4;border-radius:12px;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.w15yt:hover{border-color:#191917}
+.w15yt .pl{flex:none;width:96px;height:56px;border-radius:8px;background:#191917;color:#fff;display:grid;place-items:center;font-size:18px}
+.w15yt b{display:block;font-size:14.5px}
+.w15yt small{font-size:12.5px;color:#8A8A83;word-break:break-all}
+.w15ytp{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.w15ytp iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.fpb p.w15ok{margin:0 0 18px;font-size:13.5px;font-weight:600;color:#1F7A4D}
+.fpb .rdy{margin:0 0 14px;font-size:14px;font-weight:700;color:#33332F}
+.pk .ds{margin:0;padding:4px 24px 0;font-size:13.5px;line-height:1.6;color:#66665F;white-space:pre-line}
+.fpb h2 .w15c{font-style:normal;color:var(--o);margin-left:4px}
+.fpb p.w15sub{margin:-10px 0 16px;font-size:14px;line-height:1.6;color:#66665F;word-break:keep-all}
+.w15sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
+.w15sc{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;text-align:left;color:inherit;text-decoration:none}
+.w15sc .cv{display:block;width:100%;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#FBFAF6;box-shadow:0 0 0 1px #EEEBE4;margin-bottom:6px;transition:transform .25s}
+.w15sc .cv svg{width:100%;height:100%;display:block}
+.w15sc:hover .cv{transform:translateY(-3px)}
+.w15sc b{font-size:14.5px;line-height:1.35}
+.w15sc small{font-size:12.5px;color:#66665F}
+.w15sc em{font-style:normal;font-size:14px;font-weight:800}
+.tpv6 .fpb .more{display:block;margin-top:20px;cursor:pointer}
+@media(max-width:640px){
+  .w15dl{grid-template-columns:96px 1fr}
+  .w15dl dt,.w15dl dd{font-size:14px;padding:13px 0}
+  .w15dl li small{display:block;min-width:0}
+  .w15yt .pl{width:72px;height:44px}
+}

@@ -62,7 +62,7 @@ export function renderMyNotes(box) {
     return html`<div class="pn"><div class="row" style="justify-content:space-between;align-items:center;gap:12px"><h3 style="margin:0">${t("mk.my_title")} <small>${t("mk.my_count", { n: notes.filter((n) => n.status === "on_sale").length })}</small></h3><a class="b sm dk" href="/pro/notes/new">${t("mk.my_add")}</a></div>
       <p class="note" style="margin:8px 0 0">${t("mk.my_sub")}${range ? ` · ${t("mk.my_range", { min: range.min.toLocaleString(), max: range.max.toLocaleString() })}` : ""} · ${t("mk.my_flow")}</p>
       ${notes.length
-        ? html`<div class="w15ls">${notes.map((n) => html`<a class="li" href="/pro/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${[n.composer, NOTE_KIND[n.kind], t("notes.pages", { n: n.pageCount })].filter(Boolean).join(" · ")}</small></div><span class="w15pr">${won(n.priceKrw)}</span><span class="w15sc">${n.salesCount ? t("mk.my_sold", { n: n.salesCount }) : "—"}</span>${noteChip(n.status)}</a>`)}</div>`
+        ? html`<div class="w15ls">${notes.map((n) => html`<a class="li" href="/pro/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${[n.composer, NOTE_KIND[n.kind], t("notes.pages", { n: n.pageCount })].filter(Boolean).join(" · ")}</small></div><span class="w15pr">${won(n.priceKrw)}</span><span class="w15sl">${n.salesCount ? t("mk.my_sold", { n: n.salesCount }) : "—"}</span>${noteChip(n.status)}</a>`)}</div>`
         : state.empty(t("mk.my_empty"), t("mk.my_empty_sub"))}</div>
       <p class="note" style="margin-top:12px">${t("mk.my_refund")}</p>`;
   });

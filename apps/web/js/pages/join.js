@@ -348,10 +348,10 @@ function onboardingView(host, data, opts) {
       isNew: true,
     };
   };
-  const detailHtml = (tc) => html`<div class="w5F tpv6"><div class="fpr"><div class="cv"></div><div class="shade"></div><div class="fin">
-      <div class="id"><span class="av">${pic(tc)}</span><div><h1>${tc.displayName ?? ""}${tc.englishName ? html` <small class="en">${tc.englishName}</small>` : ""}</h1>
+  const detailHtml = (tc) => html`<div class="w5F tpv6"><div class="fpr"><div class="fin">
+      <div class="id"><span class="av">${pic(tc)}</span><div><h1>${tc.displayName ?? ""}</h1>
         ${tc.headline ? html`<p class="tl">${tc.headline}</p>` : ""}<p class="sm">${heroSub(tc, ageBandOf(tc.birthYear))}</p>${heroChips(tc)}</div></div>
-      <div class="kp kp3"><div><i>★</i><span><small>${t("teacher.v6_kp_reviews")}</small><b>${t("ob.new_rating")}</b></span></div><div><i class="p">♪</i><span><small>${t("teacher.total_comments")}</small><b>0</b></span></div><div><i class="o">♥</i><span><small>${t("v15.kp_fav")}</small><b>0</b></span></div></div>
+      <div class="kp kp3"><div><i>★</i><span><small>${t("teacher.v6_kp_reviews")}</small><b>${t("ob.new_rating")}</b></span></div><div><i class="p">♪</i><span><small>${t("teacher.total_comments")}</small><b>0</b></span></div><div><i class="g">♥</i><span><small>${t("v15.kp_fav")}</small><b>0</b></span></div></div>
     </div></div>
     <div class="fin fpb"><div class="mc" style="width:100%"><section><h2>${t("teacher.v6_about")}</h2>${aboutHtml(tc, video && youtubeId(video) ? [{ url: video }] : [])}</section>
       <section><h2>${t("tv.sec_career")}</h2>${careerHtml(tc, { verified: false, schools: [] })}</section></div></div></div>`;

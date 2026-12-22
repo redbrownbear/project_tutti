@@ -2,7 +2,7 @@
 // 대표 경력 한 줄 · 전문 분야 태그 · 가르치는 방식. 선생님 가입(join)과 선생님 프로필(pro)이 같이 쓴다.
 // 값 검사(글자 수 · 개수 · 보기)는 서버가 다시 한다(experts/profileFields.ts).
 import { api } from "../api.js";
-import { LEVELS, TYPES, levelName } from "../onboarding.js";
+import { LEVELS, TYPES, levelName, levelValues } from "../onboarding.js";
 import { t as tr } from "../shared/i18n.js";
 import { busy, html, raw, toast, view } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
@@ -47,7 +47,7 @@ export function v14Sections(p, editable = true) {
     basic: html`<label class="lab">${tr("profile_v14.045")} <small class="note">${tr("profile_v14.046")}</small></label><input class="inp" id="v14en" maxlength="50" placeholder="${tr("profile_v14.047")}" value="${p?.englishName ?? ""}"${dis(editable)}>
       <p class="note" style="margin-top:6px">${tr("profile_v14.048")}</p>`,
     target: html`<h4 style="margin:0 0 8px">${tr("v15.target")} <small class="note">${tr("profile_v14.051")}</small></h4><div class="chips" id="v14goals">${TYPES.map(([k, n, sub]) => html`<label class="chip" title="${sub}"><input type="checkbox" name="v14goal" value="${k}"${chk(goals.has(k))}${dis(editable)}> ${n}</label>`)}</div>
-      <div id="v14levels">${TYPES.map(([k, n]) => html`<div data-lv="${k}" ${goals.has(k) ? "" : raw("hidden")}><h4 style="margin:12px 0 6px">${tr("profile_v14.049", { n: n })}</h4><div class="chips">${LEVELS[k].map((l) => box(`v14lv-${k}`, l, levelName(k, l), (p?.lessonLevels?.[k] ?? []).includes(l), editable))}</div></div>`)}</div>
+      <div id="v14levels">${TYPES.map(([k, n]) => html`<div data-lv="${k}" ${goals.has(k) ? "" : raw("hidden")}><h4 style="margin:12px 0 6px">${tr("profile_v14.049", { n: n })}</h4><div class="chips">${LEVELS[k].map((l) => box(`v14lv-${k}`, l, levelName(k, l), levelValues(k, p?.lessonLevels?.[k]).includes(l), editable))}</div></div>`)}</div>
       <h4 style="margin:16px 0 8px">${tr("profile_v14.052")} <small class="note">${tr("profile_v14.053")}</small></h4><div class="chips">${AGES.map(([k, n]) => box("v14age", k, n, (p?.teachAges ?? []).includes(k), editable))}</div>`,
     // 최종 학위에 맞춰 출신 학교 칸 수가 바뀐다(학사 2 · 석사 3 · 박사 · 최고연주자 4 — 웹 v6)
     edu: html`<span class="lab" style="margin-top:0">${tr("profile_v14.057")} <small class="note">${tr("profile_v14.046")}</small></span><div class="chips" id="v14deg">${DEG_PICK.map(([k, n]) => box("v14deg", k, n, degOf(c) === k, editable, "radio"))}</div>

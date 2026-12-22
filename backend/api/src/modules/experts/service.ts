@@ -10,7 +10,8 @@ import type { Career, Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge
 
 export type ExpertStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
 
-type CategoryRef = { id: string; slug: string; name: string };
+/** genre: 음악 분야의 장르(classical · popular · gugak) — 프로필 작은 줄 "클래식 피아노"에 쓴다 */
+type CategoryRef = { id: string; slug: string; name: string; genre: string | null };
 
 export type OwnExpertProfile = {
   id: string;
@@ -133,7 +134,7 @@ export const PROFILE_COLS = `
          p.landing_photo_agreed_at is not null as landing_photo,
          case when p.contact_email_public then p.contact_email end as public_email,
          coalesce((
-           select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
+           select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name, 'genre', c.genre)
                            order by pc.sort_order, c.sort_order, c.name)
              from expert_categories ec
              join categories c on c.id = ec.category_id

@@ -10,7 +10,8 @@ import type { TEACH_AGES } from './profileFields.js';
 
 export const EXPERT_SORTS = ['recent', 'rating', 'reviews', 'comments', 'price', 'price_desc', 'reply_fast'] as const;
 export const SEGMENTS = ['major', 'new', 'offline', 'loved', 'beginner'] as const;
-export const FIT_LEVELS = ['major', 'prep', 'hobby'] as const;
+// hadv(취미 심화)는 웹 v16 「배우는 목적 · 단계」에서 쓴다
+export const FIT_LEVELS = ['major', 'prep', 'hobby', 'hadv'] as const;
 export const FIT_MODES = ['comment', 'online', 'offline'] as const;
 /** 경력 필터: 교수(정교수 · 부교수/조교수) · 음대/예고 출강 · 입시/콩쿠르 심사 · 현역 연주자 */
 export const CAREER_FLAGS = ['professor', 'teaching', 'judge', 'performer'] as const;
@@ -187,7 +188,7 @@ function fitScoreSql(fit: Fit, add: (v: unknown) => string): string | null {
   const parts: string[] = [];
   const W = FIT_WEIGHTS;
   if (fit.level) {
-    const tag = fit.level === 'hobby' ? 'hobby' : 'major';
+    const tag = fit.level === 'prep' ? 'major' : fit.level;
     parts.push(`(case when ${add(tag)} = any(p.lesson_goals) then ${W.levelMatch}
                       when cardinality(p.lesson_goals) > 0 then ${W.levelMismatch} else 0 end)`);
   }
@@ -339,6 +340,7 @@ export const GUIDE_POLICY_KEYS = [
   'order_feedback_deadline_hours',
   'order_auto_confirm_days',
   'order_followup_days',
+  'comment_fix_request_days',
   'lesson_free_cancel_hours',
   'lesson_room_open_before_min',
   'lesson_room_close_after_min',

@@ -75,8 +75,9 @@ function drawHeader() {
   const on = (prefixes) => prefixes.some((p) => (p === "/" ? cur === "/" : p.startsWith("=") ? cur === p.slice(1) : cur === p || cur.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
   const right = [langPicker()];
-  if (teacherMode) right.push(html`<a class="ftx" href="/">${t("hd.to_student")}</a>`);
-  else if (session.user) right.push(html`<a class="ftx" href="${isTeacher() && !locked ? "/pro" : "/join"}">${t("hd.to_teacher")}</a>`);
+  // 웹 v16: 전환 버튼은 검정 테두리 버튼 + 꺾쇠
+  if (teacherMode) right.push(html`<a class="fsw" href="/">${t("hd.to_student")}<i aria-hidden="true"></i></a>`);
+  else if (session.user) right.push(html`<a class="fsw" href="${isTeacher() && !locked ? "/pro" : "/join"}">${t("hd.to_teacher")}<i aria-hidden="true"></i></a>`);
   else right.push(html`<a class="ftx" href="/join">${t("header.become_teacher")}</a>`);
   const meHref = teacherMode ? "/pro/profile" : "/my";
   // 프로필을 누르면 펼침: 이름 · 학생/선생님 · 로그인 방식 + 마이페이지 · 로그아웃(잠긴 동안은 로그아웃만)

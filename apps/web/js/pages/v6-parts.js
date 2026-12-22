@@ -78,3 +78,28 @@ export function bindCards(root, { go, onFav }) {
     if (card) go(card.dataset.href);
   });
 }
+
+// 악보 표지(꾸밈 그림 — 랜딩 악보마켓 칸 · 선생님 프로필의 선생님 악보): [빠르기말, 음표 높이, 동그라미 x, 셈여림, 셈여림 x]
+const COVERS = [
+  ["Moderato", [49, 56, 47, 54, 61, 52], 83, "pp", 18],
+  ["Largo – Moderato", [52, 59, 50, 57, 48, 55], 96, "dim.", 108],
+  ["Allegro", [55, 46, 53, 60, 51, 58], 109, "p", 18],
+];
+
+/** 악보 표지 그림(꾸밈) — 실제 악보 내용이 아니라 자리 그림이다. i는 몇 번째든 된다(돌려 쓴다) */
+export function noteCover(i) {
+  const [tempo, ys, cx, dyn, dx] = COVERS[i % COVERS.length];
+  const ink = 'stroke="#191917" stroke-width=".5"';
+  const pen = 'stroke="#FB4913" stroke-width="1.2" fill="none"';
+  const music = 'fill="#191917" font-family="Noto Music,Segoe UI Symbol,Apple Symbols,serif"';
+  let h = "";
+  for (let l = 0; l < 5; l++) h += `<path d="M8 ${44 + l * 5}H146" ${ink}/><path d="M8 ${78 + l * 5}H146" ${ink}/>`;
+  h += `<path d="M8 44V98" stroke="#191917" stroke-width=".7"/><text x="10" y="61" font-size="22" ${music}>\u{1D11E}</text><text x="11" y="90" font-size="15" ${music}>\u{1D122}</text>`;
+  ys.forEach((y, k) => {
+    const x = 42 + k * 17;
+    h += `<ellipse cx="${x}" cy="${y}" rx="2.8" ry="2" fill="#191917" transform="rotate(-20 ${x} ${y})"/>`;
+  });
+  h += `<path d="M50 40Q92 28 134 40" ${pen}/><ellipse cx="${cx}" cy="86" rx="11" ry="6" ${pen}/>`;
+  h += `<text x="14" y="32" font-size="7.5" font-weight="600" fill="#FB4913">${tempo}</text><text x="${dx}" y="112" font-size="9" font-style="italic" font-weight="700" fill="#FB4913" font-family="Georgia,serif">${dyn}</text>`;
+  return raw(`<svg viewBox="0 0 154 118" aria-hidden="true">${h}</svg>`);
+}

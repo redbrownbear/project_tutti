@@ -7,7 +7,7 @@ import { api } from "../api.js";
 import { html, raw } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
 import { go } from "../router.js";
-import { isProfessor, photoSrc, pic } from "./v6-parts.js";
+import { isProfessor, noteCover, photoSrc, pic } from "./v6-parts.js";
 
 const won = (n) => Number(n || 0).toLocaleString("ko-KR");
 const I = {
@@ -36,13 +36,6 @@ const CMP = [
   ["cmp_a6", 0, "cmp_b5", 0, "v16.cmp_c6", 1],
   ["cmp_a7", 0, "cmp_b7", 0, "@P", 1],
 ];
-// 악보마켓 칸의 악보 표지(꾸밈 그림): [빠르기말, 음표 높이, 동그라미 x, 셈여림, 셈여림 x]
-const COVERS = [
-  ["Moderato", [49, 56, 47, 54, 61, 52], 83, "pp", 18],
-  ["Largo – Moderato", [52, 59, 50, 57, 48, 55], 96, "dim.", 108],
-  ["Allegro", [55, 46, 53, 60, 51, 58], 109, "p", 18],
-];
-
 /** "글 {em} 글" 꼴 문장에서 {em} 자리에 주황 글자를 넣는다 */
 const hl = (key, emKey, vars) => {
   const [a, b = ""] = t(key, vars).split("{em}");
@@ -86,22 +79,6 @@ function scoreCard() {
     <path class="d d3" pathLength="1" d="M262 272c8-8 15 8 23 0s15 8 23 0 15 8 23 0 15 8 23 0 15 8 23 0 15 8 23 0 15 8 23 0"/>
     <text class="hw h3" x="276" y="304" transform="rotate(-2 276 304)">${String(html`${t("landing.pen3")}`)}</text>
     <path class="d d4" pathLength="1" d="M432 170l9 10 18-24"/></g></svg>`);
-}
-function cover(i) {
-  const [tempo, ys, cx, dyn, dx] = COVERS[i];
-  const ink = 'stroke="#191917" stroke-width=".5"';
-  const pen = 'stroke="#FB4913" stroke-width="1.2" fill="none"';
-  const music = 'fill="#191917" font-family="Noto Music,Segoe UI Symbol,Apple Symbols,serif"';
-  let h = "";
-  for (let l = 0; l < 5; l++) h += `<path d="M8 ${44 + l * 5}H146" ${ink}/><path d="M8 ${78 + l * 5}H146" ${ink}/>`;
-  h += `<path d="M8 44V98" stroke="#191917" stroke-width=".7"/><text x="10" y="61" font-size="22" ${music}>\u{1D11E}</text><text x="11" y="90" font-size="15" ${music}>\u{1D122}</text>`;
-  ys.forEach((y, k) => {
-    const x = 42 + k * 17;
-    h += `<ellipse cx="${x}" cy="${y}" rx="2.8" ry="2" fill="#191917" transform="rotate(-20 ${x} ${y})"/>`;
-  });
-  h += `<path d="M50 40Q92 28 134 40" ${pen}/><ellipse cx="${cx}" cy="86" rx="11" ry="6" ${pen}/>`;
-  h += `<text x="14" y="32" font-size="7.5" font-weight="600" fill="#FB4913">${tempo}</text><text x="${dx}" y="112" font-size="9" font-style="italic" font-weight="700" fill="#FB4913" font-family="Georgia,serif">${dyn}</text>`;
-  return raw(`<svg viewBox="0 0 154 118" aria-hidden="true">${h}</svg>`);
 }
 // 악보 한 장 (SVG) + 주황 펜 필기 — data-a ~ data-b 구간(스크롤 진행도)에서 그려진다
 function sheet() {
@@ -263,7 +240,7 @@ function landingHtml(data, notes) {
     <div class="lf-bento">
     <article class="bx b-sc" data-lfr data-lfv="sc"><div class="tp"><h3>${t("landing.sc_title")}</h3><p>${t("v15.sc_sub")}</p><ul class="gets">${["v15.sc_get1", "v15.sc_get2", "v15.sc_get3", "v16.sc_get4"].map((k) => html`<li>${svg(I.ck, 2.6)}${t(k)}</li>`)}</ul></div>
       <div class="paper"><div class="who">${tAv}<span><b>${tName}</b><small>${t("landing.writing")}<i class="dots"><u></u><u></u><u></u></i></small></span></div>${scoreCard()}</div></article>
-    <article class="bx b-on w15mk" data-lfr><div class="w15cv">${[0, 1, 2].map((i) => html`<a class="c c${i}" href="${notes[i] ? `/market/${notes[i].id}` : "/market"}" aria-label="${notes[i]?.title || t("v16.mk_cover")}">${cover(i)}</a>`)}</div>
+    <article class="bx b-on w15mk" data-lfr><div class="w15cv">${[0, 1, 2].map((i) => html`<a class="c c${i}" href="${notes[i] ? `/market/${notes[i].id}` : "/market"}" aria-label="${notes[i]?.title || t("v16.mk_cover")}">${noteCover(i)}</a>`)}</div>
       <div class="tp"><h3>${t("v15.mk_title")}</h3><p>${t("v15.mk_sub")}</p><a class="lf-bt dk w15go" href="/market">${t("v15.mk_go")}${svg(I.ar, 2)}</a></div></article>
     <article class="bx b-ms w15an" data-lfr><div class="w15vd" aria-hidden="true"><span class="ph"><i class="w15sil"></i><i class="w15key"></i><i class="w15mz"></i></span><span class="w15tg">${t("v16.vd_tag")}</span><span class="w15pl">▶</span><span class="w15tm">${t("v16.vd_time")}</span></div>
       <div class="tp"><h3>${t("v15.an_title")}</h3><p>${t("v15.an_sub")}</p></div></article>
