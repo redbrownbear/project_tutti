@@ -84,7 +84,8 @@ export const POLICY_KEYS = {
   self_settlement_enabled: { label: '자체 정산 사용(회사 계좌 직접 이체 · 원천징수)', schema: z.boolean() },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   video_compress_max_short_px: { label: '올린 제출 영상 자동 압축(짧은 변 최대 화소, 720 = 720p · 비우면 압축 안 함)', schema: posInt },
-  face_blur_auto_enabled: { label: '올리기 화면 얼굴 모자이크 버튼(켬: 학생이 고르면 서버가 자동으로 가림 · 끔: 버튼을 눌러도 막고 편집 앱 안내)', schema: z.boolean() },
+  // 2026-12-22 사용자 결정(웹 v16): 끔 — 학생이 직접 가린 영상을 올린다(0088). 켜면 faceBlur를 함께 보낸 올리기 요청을 서버가 다시 받는다
+  face_blur_auto_enabled: { label: '얼굴 자동 모자이크(켬: 올릴 때 맡기면 서버가 자동으로 가림 · 끔: 자동 가리기 요청을 막음 — 학생이 직접 가린 영상을 올림)', schema: z.boolean() },
   media_download_limit: { label: '원본 영상 내려받기 횟수(파일 · 사람마다, 재생은 세지 않음)', schema: posInt },
   media_max_duration_sec: { label: '영상 · 녹음 최대 길이(초)', schema: posInt },
   voice_feedback_retention_days: { label: '음성 피드백 보관(일)', schema: posInt },

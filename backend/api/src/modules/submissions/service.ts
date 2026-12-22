@@ -175,7 +175,7 @@ export async function createSubmission(
     wantScores?: boolean | undefined;
   },
 ): Promise<Submission> {
-  // 익명이면 얼굴이 가려졌는지(유튜브는 얼굴이 나오지 않는지) 확인을 받아야 한다(앱 v14)
+  // 익명이면 얼굴이 가려졌는지(얼굴이 나오지 않거나 직접 가린 영상인지) 확인을 받아야 한다(앱 v14 · 웹 v16)
   if (input.anonymous && input.faceConfirmed !== true) {
     throw new ApiError(400, 'submission.face_confirm_required', '익명으로 보내려면 얼굴이 가려졌는지 확인해 주세요.');
   }
