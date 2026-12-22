@@ -2,7 +2,7 @@
 
 2026-12-21 「레슨링크 자체 정산 시스템 기획서 v1.0」을 DEV에 붙였다. 설계 검토 문서: https://claude.ai/artifact/3heiUzTQtZaC12K8pEWMzD
 
-**법률(PG 등록 여부) · 세무(소득 구분 · 세율 · 신고) 확인 전에는 LIVE에서 켜지 않는다.**
+2026-12-22 사용자 결정으로 DEV · LIVE 모두 계좌 등록을 열었다(마이그레이션 0081). 법률(PG 등록 여부) · 세무(소득 구분 · 세율 · 신고)는 아직 확인 전이라, **실제 이체는 확인을 마친 뒤 시작한다.** 가입 중 · 심사 중인 선생님도 계좌를 등록할 수 있다.
 
 ## 켜는 법(DEV)
 1. PC에서 `scripts\set-settlement-key.cmd`(DEV)를 실행한다 — Secret `settlement-account-key`를 만들고 Cloud Run `SETTLEMENT_ACCOUNT_KEY`로 연결한다. 키를 잃으면 저장된 계좌번호를 풀 수 없다(선생님이 다시 등록).

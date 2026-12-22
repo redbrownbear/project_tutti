@@ -2897,6 +2897,7 @@ hd.settle,정산,Settlement,精算,웹 v15 12-20
 hd.student,학생,Student,生徒,웹 v15 12-20
 hd.to_student,학생으로 전환,Switch to student,生徒に切り替え,웹 v15 12-20
 hd.to_teacher,선생님으로 전환,Switch to teacher,先生に切り替え,웹 v15 12-20
+ob.a_later,지금 등록하지 않아도 심사는 그대로 진행돼요. 승인 뒤 활동을 시작하기 전에는 꼭 등록해 주세요.,Your review goes ahead without this. Please register it after approval before you start.,今登録しなくても審査はそのまま進みます。承認後、活動を始める前に必ず登録してください。,정산 계좌 12-22
 ob.a_need,정산 계좌를 먼저 등록해 주세요,Please register a payout account first,先に精算口座を登録してください,웹 v15 12-20
 ob.a_tax,사업자등록이 없는 개인은 정산할 때 3.3%를 원천징수하고 회사가 신고해요. 사업자라면 사업자로 등록해 주세요(세율 · 방식은 확정 전이에요).,"For individuals without business registration, 3.3% is withheld at settlement and we file it. If you are a business, register as one (rate and method not final yet).",事業者登録のない個人は精算時に3.3%を源泉徴収し、会社が申告します。事業者の方は事業者として登録してください（税率・方式は確定前です）。,웹 v15 12-20
 ob.a_who,정산 받는 분,Who gets paid,精算を受ける方,웹 v15 12-20
@@ -3128,3 +3129,4 @@ my.code_manual,코드를 길게 눌러 복사해 주세요,Press and hold the co
 login.google,Google로 시작하기,Start with Google,Googleで始める,웹 12-22
 login.google_failed,구글로 로그인하지 못했어요. 잠시 후 다시 해 주세요.,Couldn't sign in with Google. Please try again in a moment.,Googleでログインできませんでした。しばらくしてからもう一度お試しください。,웹 12-22
 login.popup_blocked,팝업이 막혔어요. 브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요.,Your browser blocked the popup. Allow popups and try again.,ポップアップがブロックされました。許可してからもう一度押してください。,웹 12-22
+trade.soon,오픈 준비 중,Opening soon,公開準備中,거래 닫힘 12-22

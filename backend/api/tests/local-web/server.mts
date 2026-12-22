@@ -12,6 +12,7 @@ const ROOT = resolve(import.meta.dirname, '../../../../apps');
 const t = fakeToss();
 const w = await makeWorld({
   payments: { toss: t.toss, clientKey: 'test_ck_local' },
+  bankPayout: { accountKey: Buffer.alloc(32, 7) },
   jobsToken: 'local-jobs',
   liveKit: { url: 'ws://127.0.0.1:7880', apiKey: 'devkey', apiSecret: 'secret-secret-secret-secret-secret' },
 });

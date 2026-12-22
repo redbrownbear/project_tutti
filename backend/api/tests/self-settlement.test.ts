@@ -201,6 +201,20 @@ describe('자체 정산(원천징수 · 검토 · 승인 · 대량이체 · 차�
     expect((await w.json(await w.call('GET', '/admin/settlement-adjustments?status=open', A))).adjustments).toHaveLength(1);
   });
 
+  it('가입 중 · 심사 중에도 계좌를 등록할 수 있고, 가입 전 · 정지된 선생님은 못 한다', async () => {
+    const N = 'ss-new';
+    expect((await w.call('PUT', '/payout-account', N, ACCOUNT)).status).toBe(403);
+    const cat = (await w.db.query<any>(`select id from categories where slug = 'music-voice'`)).rows[0].id;
+    expect((await w.call('POST', '/experts/profile', N, { displayName: '새선생', categoryIds: [cat] })).status).toBe(201);
+    expect((await w.call('PUT', '/payout-account', N, ACCOUNT)).status).toBe(200);
+    const uid = await w.userId(N);
+    await w.db.query(`update expert_profiles set status = 'pending' where user_id = $1`, [uid]);
+    expect((await w.call('PUT', '/payout-account', N, { ...ACCOUNT, accountNumber: '200012349999' })).status).toBe(200);
+    expect((await w.json(await w.call('GET', '/payout-account', N))).account.accountMasked).toBe('****9999');
+    await w.db.query(`update expert_profiles set status = 'suspended' where user_id = $1`, [uid]);
+    expect((await w.call('PUT', '/payout-account', N, ACCOUNT)).status).toBe(403);
+  });
+
   it('스위치가 꺼져 있으면 지급 묶음을 만들지 않고 계좌는 지급대행 방식 그대로', async () => {
     await w.db.query(`update app_settings set value = 'false' where key = 'self_settlement_enabled'`);
     expect((await w.call('POST', '/admin/bank-payouts', A)).status).toBe(409);
