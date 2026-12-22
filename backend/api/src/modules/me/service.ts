@@ -188,7 +188,7 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
       `update media_files set expires_at = now(),
               status = case when status = 'pending_upload' then 'expired' else status end
         where owner_id = $1 and status in ('uploaded', 'pending_upload')
-          and purpose not in ('voice_feedback', 'feedback_page', 'note_page', 'note_preview')
+          and purpose not in ('voice_feedback', 'feedback_page', 'note_page', 'note_preview', 'note_pdf')
           and (expires_at is null or expires_at > now())`,
       [userId],
     );

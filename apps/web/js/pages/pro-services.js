@@ -2,6 +2,7 @@
 //  - 악보 코멘트: 가격(연주 영상 n분까지 / 넘으면 1분마다) + 「가격 바꾸기」 팝업 · 상품 구성 · 접수 설정(받기 켜고 끄기 · 한 주에 받을 개수) · 진행 안내
 //  - 악보마켓: 판매 중인 악보 목록(가격 · 판매 건수 · 상태) + 「＋ 악보 올리기」(파일 · 곡 이름 · 작곡가 · 가격 · 저작권 확인 → 판매 신청)
 // 가격 범위 · 단위 · 기본 분은 서버 정책값이라 화면에 숫자를 박지 않는다(범위를 벗어나면 서버 안내를 그대로 보여 준다).
+import { go } from "../router.js";
 import { api } from "../api.js";
 import { refreshMe, session } from "../session.js";
 import { t, td } from "../shared/i18n.js";
@@ -187,6 +188,7 @@ export async function proServicesPage(el, { query = {} } = {}) {
         draw();
       });
     }
-    if (e.target.closest("[data-note-new]")) notePop();
+    // 악보 올리기는 PDF도 받는 전용 화면(pro-note.js)으로 간다
+    if (e.target.closest("[data-note-new]")) return go("/pro/notes/new");
   });
 }

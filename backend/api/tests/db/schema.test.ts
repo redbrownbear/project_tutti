@@ -133,6 +133,8 @@ describe('0001_init schema', () => {
       { key: 'media_max_duration_sec', value: 5400 },
       // 웹 v16 악보마켓 맛보기: 구절별로 첫 쪽을 위에서 선명하게 두는 비율(0085, 시안 임시값)
       { key: 'note_preview_clear_ratio', value: { 4: 0.3, 6: 0.36, 8: 0.42 } },
+      // 웹 v16 악보마켓 가격 범위 5,000~50,000원(0086, 시안 임시값)
+      { key: 'note_price_range', value: { min: 5000, max: 50000 } },
       // 2026-12-10 결정(웹 v4): 악보 가격 단위(0027)
       { key: 'note_price_unit_krw', value: 1000 },
       { key: 'order_accept_hours', value: 72 },

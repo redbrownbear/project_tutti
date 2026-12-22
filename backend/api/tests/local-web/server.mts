@@ -110,14 +110,15 @@ createServer(async (req, res) => {
         res.writeHead(200).end();
         return;
       }
-      // 서버가 직접 만든 파일(악보 맛보기 이미지 등)은 메모리 저장소에서 읽는다
-      const made = stored.has(path) ? null : await w.storage.read(path).then((body) => ({ body, type: 'image/jpeg' }), () => null);
+      // 서버가 직접 만든 파일(악보 맛보기 이미지 · 묶은 PDF)은 메모리 저장소에서 읽는다
+      const made = stored.has(path) ? null : await w.storage.read(path).then((body) => ({ body, type: path.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg' }), () => null);
       const f = stored.get(path) ?? made;
       if (!f) {
         res.writeHead(404).end('not found');
         return;
       }
-      res.writeHead(200, { 'content-type': f.type });
+      // 실제 저장소의 내려받기 주소처럼 PDF는 파일로 저장하게 한다
+      res.writeHead(200, { 'content-type': f.type, ...(f.type === 'application/pdf' ? { 'content-disposition': 'attachment; filename="score.pdf"' } : {}) });
       res.end(f.body);
       return;
     }

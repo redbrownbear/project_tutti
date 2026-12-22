@@ -132,13 +132,13 @@ export async function purchaseNote(db: Db, buyerId: string, id: string, input: {
 }
 
 /** 산 노트에 붙는 구매 정보(내가 산 악보 목록 · 상세의 '○월 ○일에 샀어요') */
-export type NotePurchaseInfo = { orderId: string; paidAt: string | null; amountKrw: number };
+export type NotePurchaseInfo = { orderId: string; paidAt: string | null; amountKrw: number; /** PDF를 처음 내려받은 시각(없으면 아직 안 받음) */ downloadedAt: string | null };
 
 /** 내가 산 노트(최근에 산 것부터). 판매가 멈춘 노트도 산 사람에게는 남는다. */
 export async function listPurchasedNotes(db: SqlExecutor, buyerId: string): Promise<(CommentNote & { purchase: NotePurchaseInfo })[]> {
   const orders = (
-    await db.query<{ id: string; note_id: string; paid_at: string | null; amount_krw: number }>(
-      `select distinct on (note_id) id, note_id, paid_at::text as paid_at, amount_krw::int as amount_krw
+    await db.query<{ id: string; note_id: string; paid_at: string | null; amount_krw: number; downloaded_at: string | null }>(
+      `select distinct on (note_id) id, note_id, paid_at::text as paid_at, amount_krw::int as amount_krw, note_downloaded_at::text as downloaded_at
          from orders where buyer_id = $1 and note_id is not null and status in ('paid', 'completed')
         order by note_id, paid_at desc nulls last`,
       [buyerId],
@@ -150,7 +150,7 @@ export async function listPurchasedNotes(db: SqlExecutor, buyerId: string): Prom
   return notes
     .map((n) => {
       const o = byNote.get(n.id)!;
-      return { ...n, purchase: { orderId: o.id, paidAt: o.paid_at, amountKrw: o.amount_krw } };
+      return { ...n, purchase: { orderId: o.id, paidAt: o.paid_at, amountKrw: o.amount_krw, downloadedAt: o.downloaded_at } };
     })
     .sort((a, b) => (b.purchase.paidAt ?? '').localeCompare(a.purchase.paidAt ?? ''));
 }

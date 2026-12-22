@@ -127,6 +127,7 @@ export const api = {
   lessonRoom: (id) => client.post(`/orders/${id}/lesson/room`, {}),
   // 레슨 일정(KST): 빈 시간 · 시간 변경 부탁/제안/답 · 선생님 사정 취소 · 미리 볼 자료 · 지난 코멘트
   refundPolicy: () => client.get("/policies/refund", pub),
+  notePolicy: () => client.get("/policies/notes", pub),
   lessonSlots: (expertId, query) => client.get(`/experts/${expertId}/lesson-slots`, { ...pub, query }),
   lessonChangeRequest: (id, body) => client.post(`/orders/${id}/lesson/change-request`, body),
   respondLessonChange: (id, body) => client.post(`/orders/${id}/lesson/change-request/respond`, body),
@@ -154,6 +155,7 @@ export const api = {
   deleteNotePage: (id, pageNo) => client.delete(`/notes/${id}/pages/${pageNo}`),
   noteStep: (id, step) => client.post(`/notes/${id}/${step}`, {}),
   purchaseNote: (id, body) => client.post(`/notes/${id}/purchase`, body),
+  notePdf: (id) => client.post(`/notes/${id}/pdf`),
   tradeStatus: () => client.get("/trade/status", pub),
   preparePayment: (orderId) => client.post("/payments/prepare", { orderId }),
   confirmPayment: (body) => client.post("/payments/confirm", body),
