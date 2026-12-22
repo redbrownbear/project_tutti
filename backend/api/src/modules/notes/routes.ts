@@ -5,7 +5,7 @@ import { listMarket, marketDetail, MARKET_SORTS, setMarketCopy } from './market.
 import { requireUser } from '../auth/middleware.js';
 import { adminNotePages, listNotesForAdmin, recentNotePurchases, reviewNote } from './admin.js';
 import { getNoteOnSale, listNotesOnSale, listPurchasedNotes, notePagesFor, purchaseNote } from './sales.js';
-import { createNote, deleteNotePage, listMyNotes, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
+import { createNote, deleteNotePage, listMyNotes, notePricePolicy, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
 import { NOTE_KINDS, PREVIEW_BARS } from './service.js';
 import type { NoteKind, NoteStatus } from './service.js';
 
@@ -73,6 +73,9 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
   app.use('/notes/purchased', requireUser(deps));
   app.get('/notes/mine', async (c) => c.json({ notes: await listMyNotes(deps.db, c.get('user').id) }));
   app.get('/notes/purchased', async (c) => c.json({ notes: await listPurchasedNotes(deps.db, c.get('user').id) }));
+
+  // 악보 올리기 화면이 실제 규칙과 같은 가격 범위 · 단위를 보여 주도록 공개하는 정책값
+  app.get('/policies/notes', async (c) => c.json(await notePricePolicy(deps.db)));
 
   app.get('/notes', async (c) => {
     const categoryId = c.req.query('categoryId');

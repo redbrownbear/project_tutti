@@ -67,8 +67,26 @@ describe('코멘트 노트', () => {
     expect(await submit()).toBeUndefined();
     const mine = (await w.json(await w.call('GET', '/notes/mine', E))).notes.find((n: any) => n.id === id);
     expect(mine).toMatchObject({ status: 'pending', previewPages: [1], previewBars: 4, hasPreview: true });
-    // 검수 중에는 고칠 수 없다
+    // 검수 중에는 고칠 수 없다(가격도)
     expect((await w.call('PATCH', `/notes/${id}`, E, { title: 'y' })).status).toBe(409);
+    expect((await w.call('PATCH', `/notes/${id}`, E, { priceKrw: 6000 })).status).toBe(409);
+  });
+
+  it('판매 중 · 판매 멈춤에는 가격만 바꿀 수 있고, 판매 건수가 내 목록에 나온다', async () => {
+    const { id } = await onSale();
+    expect((await w.json(await w.call('PATCH', `/notes/${id}`, E, { priceKrw: 20000 }))).note.priceKrw).toBe(20000);
+    expect((await w.call('PATCH', `/notes/${id}`, E, { priceKrw: 20500 })).status).toBe(400);
+    const res = await w.call('PATCH', `/notes/${id}`, E, { priceKrw: 21000, title: '다른 곡' });
+    expect(res.status).toBe(409);
+    expect((await w.json(res)).error.message).toContain('가격만');
+    await w.call('POST', `/notes/${id}/pause`, E);
+    expect((await w.json(await w.call('PATCH', `/notes/${id}`, E, { priceKrw: 9000 }))).note).toMatchObject({ priceKrw: 9000, status: 'paused', title: '울게 하소서' });
+    await w.call('POST', `/notes/${id}/resume`, E);
+    const order = (await w.json(await w.call('POST', `/notes/${id}/purchase`, B, { agreed: true }))).order;
+    expect(order.amountKrw).toBe(9000);
+    const p = (await w.json(await w.call('POST', '/payments/prepare', B, { orderId: order.id }))).payment;
+    await w.call('POST', '/payments/confirm', B, { paymentKey: 'pk_s', orderId: p.providerOrderId, amount: 9000 });
+    expect((await w.json(await w.call('GET', '/notes/mine', E))).notes.find((n: any) => n.id === id).salesCount).toBe(1);
   });
 
   it('악보 쪽은 내용이 진짜 이미지일 때만 올라간다', async () => {
@@ -86,8 +104,8 @@ describe('코멘트 노트', () => {
     expect((await w.db.query<{ width: number; height: number }>('select width, height from media_files where id = $1', [ok])).rows[0]).toEqual({ width: 600, height: 800 });
   });
 
-  it('가격 범위 정책값이 있으면 지킨다', async () => {
-    await w.db.query(`insert into app_settings (key, value) values ('note_price_range', '{"min":5000,"max":50000}')`);
+  it('가격 범위 정책값(시안 5,000~50,000원)을 지킨다', async () => {
+    expect(await w.json(await w.call('GET', '/policies/notes'))).toEqual({ priceRange: { min: 5000, max: 50000 }, priceUnitKrw: 1000 });
     expect((await w.call('POST', '/notes', E, { categoryId: vocal, title: 'x', priceKrw: 4000 })).status).toBe(400);
     expect((await w.call('POST', '/notes', E, { categoryId: vocal, title: 'x', priceKrw: 50000 })).status).toBe(201);
   });

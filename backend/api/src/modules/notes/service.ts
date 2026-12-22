@@ -133,14 +133,23 @@ export type NoteInput = {
   kind?: NoteKind | undefined;
 };
 
+/** 올리기 화면 안내용 가격 정책(범위 · 단위). 검사는 checkPrice가 저장할 때 다시 한다 */
+export async function notePricePolicy(db: SqlExecutor): Promise<{ priceRange: { min: number; max: number } | null; priceUnitKrw: number | null }> {
+  const range =
+    (await getSetting<{ min: number; max: number }>(db, 'note_price_range')) ??
+    (await getSetting<{ min: number; max: number }>(db, 'service_price_range'));
+  const unit = await getSetting<number>(db, 'note_price_unit_krw');
+  return { priceRange: range ?? null, priceUnitKrw: typeof unit === 'number' && unit > 0 ? unit : null };
+}
+
 async function checkPrice(db: SqlExecutor, price: number) {
   // 노트 범위가 없으면 상품 공통 범위(service_price_range)를 쓴다(QA H-2: 1천만 원 노트)
   const range =
     (await getSetting<{ min: number; max: number }>(db, 'note_price_range')) ??
     (await getSetting<{ min: number; max: number }>(db, 'service_price_range'));
-  if (!(price > 0)) throw new ApiError(400, 'validation', '노트 가격은 0원보다 커야 해요.');
+  if (!(price > 0)) throw new ApiError(400, 'validation', '악보 가격은 0원보다 커야 해요.');
   if (range && (price < range.min || price > range.max)) {
-    throw new ApiError(400, 'validation', `노트 가격은 ${range.min.toLocaleString()}~${range.max.toLocaleString()}원이에요.`);
+    throw new ApiError(400, 'validation', `악보 가격은 ${range.min.toLocaleString()}~${range.max.toLocaleString()}원이에요.`);
   }
   // 가격 단위(정책값 note_price_unit_krw, 시안 1천 원). 없으면 단위 검사 안 함
   const unit = await getSetting<number>(db, 'note_price_unit_krw');
@@ -203,9 +212,23 @@ async function lockOwn(tx: SqlExecutor, expertId: string, id: string, editable =
   return n;
 }
 
+/**
+ * 노트를 고친다. 임시 저장 · 반려 상태에서는 전부, 판매 중 · 판매 멈춤에서는 가격만(새 주문부터 적용 — 주문은 결제 때 값을 따로 적어 둔다).
+ * 곡 · 쪽 · 맛보기를 바꾸려면 검수를 다시 받아야 하므로 판매 중에는 받지 않는다.
+ */
 export async function updateNote(db: Db, expertId: string, id: string, input: NoteInput): Promise<CommentNote> {
   await db.transaction(async (tx) => {
-    await lockOwn(tx, expertId, id);
+    const cur = await lockOwn(tx, expertId, id, false);
+    const editable = cur.status === 'draft' || cur.status === 'rejected';
+    const selling = cur.status === 'on_sale' || cur.status === 'paused';
+    const priceOnly = Object.entries(input).every(([k, v]) => v === undefined || k === 'priceKrw');
+    if (!editable && !(selling && priceOnly)) {
+      throw new ApiError(
+        409,
+        'note.not_editable',
+        selling ? '판매 중인 악보는 가격만 바꿀 수 있어요.' : '임시 저장이나 반려된 노트만 고칠 수 있어요.',
+      );
+    }
     if (input.priceKrw !== undefined) await checkPrice(tx, input.priceKrw);
     if (input.kind !== undefined) {
       // 종류가 바뀌면 저작권 확인 문구도 달라지므로 다시 동의받는다
@@ -357,6 +380,17 @@ export async function setNoteSelling(db: Db, expertId: string, id: string, selli
   return (await getNote(db, id))!;
 }
 
-export async function listMyNotes(db: SqlExecutor, expertId: string): Promise<CommentNote[]> {
-  return (await db.query<Row>(`${SELECT} where n.expert_id = $1 order by n.created_at desc`, [expertId])).rows.map(toNote);
+/** 내 노트(상품 관리 › 악보마켓). 판매 건수(결제된 구매)를 같이 준다. */
+export async function listMyNotes(db: SqlExecutor, expertId: string): Promise<(CommentNote & { salesCount: number })[]> {
+  const notes = (await db.query<Row>(`${SELECT} where n.expert_id = $1 order by n.created_at desc`, [expertId])).rows.map(toNote);
+  const sold = new Map(
+    (
+      await db.query<{ note_id: string; n: number }>(
+        `select note_id, count(*)::int as n from orders
+          where expert_id = $1 and note_id is not null and status in ('paid', 'completed') group by note_id`,
+        [expertId],
+      )
+    ).rows.map((r) => [r.note_id, r.n]),
+  );
+  return notes.map((n) => ({ ...n, salesCount: sold.get(n.id) ?? 0 }));
 }
