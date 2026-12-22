@@ -33,6 +33,20 @@ export type ReviewItem = {
     hobbyCard: unknown;
     schools: { name: string; relation: string; status: string | null; detail: string | null }[];
   };
+  /** 가입 7단계 항목(웹 v15) + 시작 준비 3단계(승인 뒤). 심사 · 상세에서 같이 본다 */
+  onboarding: {
+    englishName: string | null;
+    gender: string | null;
+    birthYear: number | null;
+    lessonLevels: unknown;
+    teachingStyle: string | null;
+    specialties: string[];
+    career: unknown;
+    hasPhoto: boolean;
+    landingPhoto: boolean;
+    contact: { phone: string | null; email: string | null; emailPublic: boolean };
+    setup: { hasProduct: boolean; hasAccount: boolean; hasNote: boolean };
+  };
 };
 
 type ReviewRow = {
@@ -63,6 +77,21 @@ type ReviewRow = {
   biz_owner: string | null;
   biz_file_id: string | null;
   biz_verified_at: string | null;
+  english_name: string | null;
+  gender: string | null;
+  birth_year: number | null;
+  lesson_levels: unknown;
+  teaching_style: string | null;
+  specialties: string[] | null;
+  career: unknown;
+  has_photo: boolean;
+  landing_photo: boolean;
+  contact_phone: string | null;
+  contact_email: string | null;
+  contact_email_public: boolean;
+  has_product: boolean;
+  has_account: boolean;
+  has_note: boolean;
 };
 
 /** 관리자 작업 기록. 같은 트랜잭션 안에서 남겨, 작업이 되돌려지면 기록도 남지 않는다. */
@@ -93,7 +122,12 @@ export async function listExpertsForReview(
             p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card,
             coalesce((select json_agg(json_build_object('name', s.name, 'relation', es.relation, 'status', es.status, 'detail', es.detail) order by es.relation, s.name)
                         from expert_schools es join schools s on s.id = es.school_id
-                       where es.expert_id = p.user_id), '[]') as schools
+                       where es.expert_id = p.user_id), '[]') as schools,
+            p.english_name, p.gender, p.birth_year, p.lesson_levels, p.teaching_style, p.specialties, p.career,
+            p.photo_file_id is not null as has_photo, p.landing_photo_agreed_at is not null as landing_photo, p.contact_phone, p.contact_email, p.contact_email_public,
+            exists(select 1 from expert_services es2 where es2.expert_id = p.user_id and es2.kind = 'crit' and es2.status <> 'deleted') as has_product,
+            exists(select 1 from payout_accounts pa where pa.expert_id = p.user_id and pa.is_active) as has_account,
+            exists(select 1 from comment_notes cn where cn.expert_id = p.user_id and cn.status <> 'rejected') as has_note
        from expert_profiles p join users u on u.id = p.user_id
        left join users ru on ru.id = p.referred_by
       where p.status = $1 ${opts.preregisteredOnly ? 'and p.preregistered' : ''}
@@ -124,6 +158,19 @@ export async function listExpertsForReview(
         curriculum: r.curriculum,
         hobbyCard: r.hobby_card,
         schools: r.schools,
+      },
+      onboarding: {
+        englishName: r.english_name,
+        gender: r.gender,
+        birthYear: r.birth_year,
+        lessonLevels: r.lesson_levels,
+        teachingStyle: r.teaching_style,
+        specialties: r.specialties ?? [],
+        career: r.career,
+        hasPhoto: r.has_photo,
+        landingPhoto: r.landing_photo,
+        contact: { phone: r.contact_phone, email: r.contact_email, emailPublic: r.contact_email_public },
+        setup: { hasProduct: r.has_product, hasAccount: r.has_account, hasNote: r.has_note },
       },
     }),
   );

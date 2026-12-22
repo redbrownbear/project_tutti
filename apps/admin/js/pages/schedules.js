@@ -1,13 +1,12 @@
 // 운영 메뉴 — 일정(콩쿠르 · 입시 · 오디션) 관리와 콩쿠르 일정 읽기 결과 확인.
 import { api } from "../api.js";
 import { busy, confirmDialog, html, state, toast, view } from "../shared/ui.js";
-import { catOptions } from "./catalog.js";
 
 const SCHEDULE_KIND = { competition: "콩쿠르", admission: "입시", audition: "오디션", other: "기타" };
 export async function schedulesPage(el) {
   el.innerHTML = String(html`<div class="bar"><b>콩쿠르 자동 수집 후보</b><span class="cnt">공식 페이지를 하루 한 번 읽어 찾은 날짜예요. 확인하고 올려 주세요.</span><button type="button" class="btn" id="srcs" style="margin-left:auto">공식 페이지 목록</button></div>
     <div id="cands"></div><div id="srcBox" hidden></div>
-    <div class="bar" style="margin-top:24px"><span class="cnt">수강생 '일정' 탭에 보이는 콩쿠르 · 입시 · 오디션 일정. 줄을 누르면 고치거나 숨길 수 있어요.</span><button type="button" class="btn p" id="add" style="margin-left:auto">+ 일정 추가</button></div><div id="list"></div>`);
+    <div class="bar" style="margin-top:24px"><span class="cnt">학생 '일정' 탭에 보이는 콩쿠르 · 입시 · 오디션 일정. 줄을 누르면 고치거나 숨길 수 있어요.</span><button type="button" class="btn p" id="add" style="margin-left:auto">+ 일정 추가</button></div><div id="list"></div>`);
   renderCompetitionReview(el, () => draw());
   const listEl = el.querySelector("#list");
   let rows = [];
@@ -68,7 +67,7 @@ export async function schedulesPage(el) {
     const del = e.target.closest("[data-sdel]");
     if (del) {
       // QA L-3: 일정 지우기
-      if (!(await confirmDialog({ title: "일정을 지울까요?", body: "수강생이 담아 둔 것도 함께 빠지고 되돌릴 수 없어요. 잠시 내리려면 줄을 눌러 '숨기기'로 바꿔 주세요.", ok: "지우기", danger: true }))) return;
+      if (!(await confirmDialog({ title: "일정을 지울까요?", body: "학생이 담아 둔 것도 함께 빠지고 되돌릴 수 없어요. 잠시 내리려면 줄을 눌러 '숨기기'로 바꿔 주세요.", ok: "지우기", danger: true }))) return;
       return busy(del, async () => (await api.deleteSchedule(del.dataset.sdel), toast("지웠어요"), draw()));
     }
     const tr = e.target.closest("tr[data-id]");

@@ -2,9 +2,10 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import { adjustPaidSettlement, logSettlementEvent, selfSettlementEnabled } from './tax.js';
 import { accrueReferralReward, cancelReferralRewardForRefund, makeReferralRewardsPayable } from '../referrals/service.js';
 
-export type SettlementStatus = 'pending' | 'payable' | 'processing' | 'paid' | 'failed' | 'held' | 'cancelled';
+export type SettlementStatus = 'pending' | 'payable' | 'processing' | 'paid' | 'adjusted' | 'failed' | 'held' | 'cancelled';
 
 export type Settlement = {
   id: string;
@@ -120,13 +121,20 @@ export async function createSettlement(tx: SqlExecutor, orderId: string): Promis
 
 /**
  * 주문이 환불로 가면 아직 지급하지 않은 정산은 취소한다. 이미 지급한 정산은 그대로 두고 보류 사유를 남긴다
- * (시안: 지급 뒤 환불은 다음 정산에서 차감 — 차감 방식은 지급 절차가 정해지면 붙인다).
+ * (시안: 지급 뒤 환불은 다음 정산에서 차감). 자체 정산(self_settlement_enabled)이 켜져 있으면 지급 끝난 정산은
+ * 차감 조정(settlement_adjustments)을 만들어 다음 지급에서 뺀다. 이체 중인 정산은 결과 입력 때 처리한다.
  */
 export async function cancelSettlementForRefund(tx: SqlExecutor, orderId: string): Promise<void> {
-  await tx.query(
-    `update settlements set status = 'cancelled' where order_id = $1 and status in ('pending', 'payable', 'held')`,
+  const cancelled = await tx.query<{ id: string; status: string }>(
+    `update settlements s set status = 'cancelled' from settlements old
+      where s.id = old.id and s.order_id = $1 and s.status in ('pending', 'payable', 'held') returning s.id, old.status`,
     [orderId],
   );
+  for (const r of cancelled.rows) await logSettlementEvent(tx, { entity: 'settlement', ids: [r.id], from: r.status, to: 'cancelled', reason: '환불' });
+  if (await selfSettlementEnabled(tx)) {
+    const paid = (await tx.query<{ id: string }>(`select id from settlements where order_id = $1 and status = 'paid'`, [orderId])).rows;
+    for (const r of paid) await adjustPaidSettlement(tx, r.id, null);
+  }
   await tx.query(
     `update settlements set failure_reason = '지급 뒤 환불 — 다음 정산에서 차감 필요' where order_id = $1 and status in ('paid', 'processing')`,
     [orderId],
@@ -140,7 +148,7 @@ export async function runSettlementJobs(
 ): Promise<{ created: number; madePayable: number; referralRewardsPayable: number }> {
   const missing = await db.query<{ id: string }>(
     `select o.id from orders o
-      where o.delivered_at is not null and o.status in ('feedback_completed', 'completed')
+      where o.status = 'completed'
         and not exists (select 1 from settlements s where s.order_id = o.id)
       order by o.delivered_at limit 100`,
   );
@@ -194,6 +202,8 @@ export async function markSettlementPaid(db: Db, adminId: string, id: string, no
       .rows[0];
     if (!cur) throw new ApiError(404, 'not_found', '정산이 없어요.');
     if (cur.status !== 'payable') throw new ApiError(409, 'settlement.not_payable', '지급 대상인 정산만 지급 완료로 바꿀 수 있어요.');
+    if (await selfSettlementEnabled(tx))
+      throw new ApiError(409, 'settlement.self_settlement', '자체 정산을 쓰는 동안에는 지급 묶음(검토 · 승인)으로만 지급해요.');
     await tx.query(`update settlements set status = 'paid', paid_at = now(), paid_by = $2, paid_note = $3 where id = $1`, [
       id,
       adminId,

@@ -6,7 +6,10 @@ import { createCustomTokenIssuer, createFcmSender, createFirebaseVerifier } from
 import { createGcsStorage } from './lib/storage.js';
 import { createMediaWorkerKick } from './lib/mediaWorker.js';
 import { createTossClient } from './modules/payments/toss.js';
+import { createPaypleClient } from './modules/payments/payple.js';
 import { createTossPayoutClient } from './modules/payouts/toss.js';
+import { createPaypleHubClient } from './modules/payouts/payple.js';
+import { parseAccountKey } from './modules/payouts/bank.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -36,16 +39,67 @@ const socialLogin = {
   createCustomToken: createCustomTokenIssuer(projectId),
 };
 
-// 토스페이먼츠 키(dev는 테스트 키). 비어 있으면 결제 API만 503 '준비 중'
+// 토스페이먼츠 키(dev는 테스트 키). 토스 · 페이플 키가 다 비어 있으면 결제 API만 503 '준비 중'
 const tossSecret = env('TOSS_SECRET_KEY');
 const tossClientKey = env('TOSS_CLIENT_KEY');
-const payments = tossSecret && tossClientKey ? { toss: createTossClient(tossSecret), clientKey: tossClientKey } : undefined;
+// 페이플(2026-12-19 토스 대신 선택). PAYPLE_ENV=test(demo) | live. cst_id · custKey · 취소 키는 Secret으로.
+// PAYPLE_REFERER = 페이플에 등록한 웹 도메인, PAYPLE_RESULT_URL = 이 API의 /payments/payple/result 절대 주소
+const paypleCstId = env('PAYPLE_CST_ID');
+const paypleCustKey = env('PAYPLE_CUST_KEY');
+const paypleClientKey = env('PAYPLE_CLIENT_KEY');
+const paypleReferer = env('PAYPLE_REFERER');
+const paypleResultUrl = env('PAYPLE_RESULT_URL');
+const payple =
+  paypleCstId && paypleCustKey && paypleClientKey && paypleReferer && paypleResultUrl
+    ? {
+        client: createPaypleClient({
+          env: env('PAYPLE_ENV') === 'live' ? 'live' : 'test',
+          cstId: paypleCstId,
+          custKey: paypleCustKey,
+          clientKey: paypleClientKey,
+          refundKey: env('PAYPLE_REFUND_KEY'),
+          referer: paypleReferer,
+        }),
+        resultUrl: paypleResultUrl,
+        webBaseUrl: env('WEB_BASE_URL') ?? paypleReferer,
+      }
+    : undefined;
+const tossPay = tossSecret && tossClientKey ? { toss: createTossClient(tossSecret), clientKey: tossClientKey } : undefined;
+// 새 결제는 PAYMENT_PROVIDER(없으면 페이플 키가 있으면 페이플). 예전 결제의 환불은 결제한 결제사로
+const providerEnv = env('PAYMENT_PROVIDER');
+const provider: 'toss' | 'payple' | undefined = providerEnv === 'toss' || providerEnv === 'payple' ? providerEnv : undefined;
+const payments =
+  payple || tossPay
+    ? { ...tossPay, payple, provider }
+    : undefined;
 // 지급대행(선생님 정산 지급). 보안 키(16진수 64자)는 상점관리자 > 개발 정보에서. 비어 있으면 계좌 등록 · 지급만 503
 const tossSecurityKey = env('TOSS_SECURITY_KEY');
 const payouts =
   tossSecret && tossSecurityKey
     ? { client: createTossPayoutClient(tossSecret, tossSecurityKey), securityKey: tossSecurityKey }
     : undefined;
+
+// 페이플 정산지급대행(선생님 정산 지급). 결제(cpay)와 키가 다르다. 등록한 서버 IP에서만 통한다(Cloud NAT 고정 IP).
+// 있으면 정산 계좌 · 지급은 페이플로. PAYPLE_HUB_WEBHOOK_URL = 이 API의 /payouts/payple/webhook(테스트 서버는 요청마다 보낸다)
+const hubCstId = env('PAYPLE_HUB_CST_ID');
+const hubCustKey = env('PAYPLE_HUB_CUST_KEY');
+const paypleHub =
+  hubCstId && hubCustKey
+    ? {
+        client: createPaypleHubClient({
+          env: (env('PAYPLE_HUB_ENV') ?? env('PAYPLE_ENV')) === 'live' ? 'live' : 'test',
+          cstId: hubCstId,
+          custKey: hubCustKey,
+        }),
+        webhookUrl: env('PAYPLE_HUB_WEBHOOK_URL'),
+      }
+    : undefined;
+
+// 자체 정산(회사 계좌에서 직접 이체, 정책 self_settlement_enabled). 선생님 계좌번호 암호화 키(32바이트 hex/base64, Secret Manager).
+// 비어 있으면 자체 정산 계좌 등록 · 대량이체 파일은 503
+const accountKey = parseAccountKey(env('SETTLEMENT_ACCOUNT_KEY'));
+if (env('SETTLEMENT_ACCOUNT_KEY') && !accountKey) console.error('SETTLEMENT_ACCOUNT_KEY must be 32 bytes (hex 64 or base64)');
+const bankPayout = accountKey ? { accountKey } : undefined;
 
 // LiveKit Cloud(화상 레슨). 비어 있으면 입장 API만 503 '준비 중'. 비밀은 Secret Manager에서
 const lkUrl = env('LIVEKIT_URL');
@@ -65,6 +119,8 @@ const app = createApp({
   socialLogin,
   payments,
   payouts,
+  paypleHub,
+  bankPayout,
   liveKit,
   // 웹 푸시를 눌렀을 때 열 주소의 앞부분
   push: createFcmSender(projectId, env('WEB_BASE_URL') ?? `https://${projectId}.web.app/`),

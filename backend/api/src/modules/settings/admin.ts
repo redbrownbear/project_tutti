@@ -15,17 +15,16 @@ export const POLICY_KEYS = {
   order_feedback_deadline_hours: { label: '코멘트 완료 마감(시간, 수락부터)', schema: pos },
   expert_no_response_warn_count: { label: '선생님 무응답 경고(누적 횟수)', schema: posInt },
   expert_no_response_pause_count: { label: '선생님 무응답 휴면 · 새 신청 멈춤(누적 횟수)', schema: posInt },
-  order_auto_confirm_days: { label: '코멘트 자동 확정(도착 후 일)', schema: pos },
+  order_auto_confirm_days: { label: '코멘트 자동 확정 · 정산 확정(도착 후 일, 학생 보완 요청 중 멈춤)', schema: pos },
   order_followup_days: { label: '추가 질문 기한(코멘트 도착 후 일)', schema: posInt },
   comment_fix_request_days: { label: '코멘트 보완 요청 기간(도착 후 일)', schema: posInt },
   comment_fix_reply_days: { label: '코멘트 보완 요청 선생님 답 기한(일)', schema: pos },
+  material_fix_reply_days: { label: '자료 보완 요청 응답 기한(일, 지나면 코멘트 없이 정산 확정)', schema: posInt },
   comment_fix_request_max: { label: '코멘트 보완 요청 횟수(주문당)', schema: posInt },
   order_deadline_extension: {
     label: '마감 미루기(주문당 횟수 · 한 번에 몇 시간)',
     schema: z.object({ maxCount: posInt, hours: pos }).strict(),
   },
-  repeat_request_discount_pct: { label: '같은 곡 다시 신청 할인(%)', schema: z.number().int().min(1).max(50) },
-  repeat_discount_default_on: { label: '같은 곡 할인 선생님 기본값(켬)', schema: z.boolean() },
   feedback_rating: {
     label: '평점 범위 · 단위',
     schema: z.object({ max: z.number().positive().max(100), step: z.number().positive().max(10) }).strict(),
@@ -72,6 +71,8 @@ export const POLICY_KEYS = {
   teacher_preregistration_open: { label: '선생님 사전 등록 받는 중(출시 전, 심사 신청 때 사전 등록 표시)', schema: z.boolean() },
   // 2026-12-16 토스페이먼츠 입점 심사: 사업자등록증 있는 선생님만 입점. 켜면 사업자 정보 없이는 심사 신청 · 승인이 막힌다(웹 · 앱 가입 화면을 만든 뒤 켠다)
   teacher_business_required: { label: '선생님 사업자등록증 필수(심사 신청 · 승인 때 확인)', schema: z.boolean() },
+  // 2026-12-21 자체 정산 기획서: 켜면 정산 계좌 · 지급이 회사 직접 이체(검토 · 승인 · 원천징수)로 바뀐다. 법률 · 세무 확인 전에는 LIVE에서 켜지 않는다
+  self_settlement_enabled: { label: '자체 정산 사용(회사 계좌 직접 이체 · 원천징수, 법률 · 세무 확인 전 LIVE 금지)', schema: z.boolean() },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   video_compress_max_short_px: { label: '올린 제출 영상 자동 압축(짧은 변 최대 화소, 720 = 720p · 비우면 압축 안 함)', schema: posInt },
   face_blur_auto_enabled: { label: '올리기 화면 얼굴 모자이크 버튼(켬: 학생이 고르면 서버가 자동으로 가림 · 끔: 버튼을 눌러도 막고 편집 앱 안내)', schema: z.boolean() },

@@ -56,6 +56,9 @@ describe('악보마켓', () => {
     expect(price).toEqual([c, a, b]);
     const q = (await w.json(await w.call('GET', `/market/notes?q=${encodeURIComponent('헨델 김코치')}`))).notes.map((n: any) => n.id).sort();
     expect(q).toEqual([a, b].sort());
+    // 띄어쓰기 무시(웹 v15): "울게하소서" · "아베 마 리아"
+    expect((await w.json(await w.call('GET', `/market/notes?q=${encodeURIComponent('울게하소서')}`))).notes.map((n: any) => n.id).sort()).toEqual([a, b].sort());
+    expect((await w.json(await w.call('GET', `/market/notes?q=${encodeURIComponent('아베마리아')}`))).notes.map((n: any) => n.id)).toEqual([c]);
     expect((await w.call('GET', '/market/notes?sort=cheap')).status).toBe(400);
 
     const d = await w.json(await w.call('GET', `/market/notes/${a}`));
@@ -65,5 +68,16 @@ describe('악보마켓', () => {
     expect(d.reviews).toEqual([]);
     // 남의 노트 문구는 못 고친다
     expect((await w.call('PUT', `/notes/${a}/market`, 'm1', { tagline: 'x' })).status).toBe(404);
+  });
+
+  it('관리자 악보 상세의 최근 구매', async () => {
+    const a = await onSale('최근 구매 곡', '작곡가', 12000);
+    await buy(a, 'pb1');
+    await buy(a, 'pb2');
+    const { purchases } = await w.json(await w.call('GET', `/admin/notes/${a}/purchases`, 'w-admin'));
+    expect(purchases).toHaveLength(2);
+    expect(purchases[0].amountKrw).toBe(12000);
+    expect(purchases[0].paidAt).toBeTruthy();
+    expect((await w.call('GET', `/admin/notes/${a}/purchases`, 'w-expert')).status).toBe(403);
   });
 });

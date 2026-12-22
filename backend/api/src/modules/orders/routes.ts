@@ -17,7 +17,6 @@ import {
   completeOrder,
   extendDeadline,
   finishReview,
-  getRepeatOffer,
   reportOrderIssue,
   requestRevision,
   startReview,
@@ -39,7 +38,6 @@ const createOrderBody = z
       .strict()
       .optional(),
     // 같은 곡 다시 신청: 코멘트를 받은 예전 신청 id. 금액은 서버가 정한다
-    repeatOfOrderId: z.string().regex(UUID).optional(),
   })
   .strict();
 const cancelOrderBody = z
@@ -78,22 +76,8 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   app.use('/orders/*', requireUser(deps));
 
   app.post('/orders', async (c) => {
-    const { serviceId, lesson, audience, repeatOfOrderId } = await readBody(c, createOrderBody);
-    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId, lesson, audience, repeatOfOrderId) }, 201);
-  });
-
-  // 같은 곡 다시 신청 금액 미리 보기(수강생)
-  app.get('/orders/:id/repeat-offer', async (c) => {
-    const id = idParam(c, '예전 신청이 없어요.');
-    const serviceId = c.req.query('serviceId');
-    if (serviceId !== undefined && !UUID.test(serviceId)) throw new BadRequest('serviceId가 올바르지 않아요.');
-    // 할인을 받을 수 없는 경우(선생님이 껐음 · 이미 썼음 등)는 오류 대신 offer: null + 이유(화면이 매번 409를 받지 않게)
-    try {
-      return c.json({ offer: await getRepeatOffer(deps.db, c.get('user').id, id, serviceId) });
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) return c.json({ offer: null, reason: err.message });
-      throw err;
-    }
+    const { serviceId, lesson, audience } = await readBody(c, createOrderBody);
+    return c.json({ order: await createOrder(deps.db, c.get('user').id, serviceId, lesson, audience) }, 201);
   });
 
   app.get('/orders', async (c) => {
@@ -127,7 +111,7 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   app.post('/orders/:id/cancel', async (c) => {
     const id = idParam(c, '주문이 없어요.');
     const { reason, reasonCode } = await readBody(c, cancelOrderBody);
-    return c.json({ order: await cancelOrder(deps.db, deps.payments?.toss, c.get('user').id, id, reason, reasonCode) });
+    return c.json({ order: await cancelOrder(deps.db, deps.payments, c.get('user').id, id, reason, reasonCode) });
   });
 
   // 검토 시작 · 피드백 완료(전문가), 완료 확인(구매자) — 모두 상태 전이표를 거친다
@@ -189,7 +173,7 @@ export function registerOrderRoutes(app: App, deps: AppDeps) {
   app.post('/orders/:id/lesson/reject', async (c) => {
     const id = idParam(c, '주문이 없어요.');
     const { reason } = await readBody(c, reasonBody);
-    await rejectLesson(deps.db, c.get('user').id, id, reason, deps.payments?.toss);
+    await rejectLesson(deps.db, c.get('user').id, id, reason, deps.payments);
     return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
   });
 

@@ -1,4 +1,4 @@
-// 문의 · 공지 — 1:1 문의 답변(답하면 수강생 알림함에 알림), 자주 묻는 질문 관리. 리뷰 · 분쟁 — 신고 처리.
+// 문의 · 공지 — 1:1 문의 답변(답하면 학생 알림함에 알림), 자주 묻는 질문 관리. 리뷰 · 분쟁 — 신고 처리.
 import { api } from "../api.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view } from "../shared/ui.js";
 
@@ -34,7 +34,7 @@ export async function inquiriesPage(el, { query }) {
     const v = await confirmDialog({
       title: q.title,
       body: `${esc(q.body).replace(/\n/g, "<br>")}${q.orderId ? `<br><a href="#/orders?q=${q.orderId}">관련 주문 보기</a>` : ""}`,
-      fields: [{ key: "answer", label: "답변(수강생에게 그대로 보여요)", type: "textarea", required: true, value: q.answer ?? "" }],
+      fields: [{ key: "answer", label: "답변(학생에게 그대로 보여요)", type: "textarea", required: true, value: q.answer ?? "" }],
       ok: "답변 보내기",
     });
     if (!v) return;

@@ -62,10 +62,17 @@ export async function renderOrderList(el, { role, tab = "all", base, kind }) {
   });
 }
 
-/** 내 코멘트(웹 v15): 첫 출시는 악보 코멘트만이라 코멘트 주문만 진행 중 / 지난 내역으로 나눠 보여 준다. 악보 구매는 마이 › 구매한 악보에 */
-const PAST = ["feedback_completed", "completed", "cancelled", "refunded"];
+/** 내 코멘트(웹 v15 12-20): 탭 전체 · 진행 중 · 보완 요청 · 확인 기다림 · 확인 완료. 악보 구매는 악보마켓 › 내가 산 악보에 */
+const MY_TABS = [
+  ["all", tr("orders.001"), () => true],
+  ["ing", tr("orders.002"), (o) => ["paid", "waiting_submission", "submitted", "in_review"].includes(o.status) && !o.fixRequestOpen],
+  ["fix", tr("ov.tab_fix"), (o) => o.status === "revision_requested" || o.fixRequestOpen],
+  ["wait", tr("ov.tab_wait"), (o) => o.status === "feedback_completed" && !o.fixRequestOpen],
+  ["done", tr("ov.tab_done"), (o) => o.status === "completed"],
+];
 
-export async function ordersPage(el) {
+export async function ordersPage(el, { query = {} } = {}) {
+  let tab = MY_TABS.some(([k]) => k === query.tab) ? query.tab : "all";
   el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${tr("v15.nav_my_comments")}</h1><p>${tr("v15.orders_sub")}</p></div><div id="list"></div></div>`);
   const listEl = el.querySelector("#list");
   let orders = [];
@@ -80,17 +87,23 @@ export async function ordersPage(el) {
   const item = (o) => {
     const when = tr("orders.012", { created: dateText(o.createdAt) });
     return html`<a class="ord" href="/orders/${o.id}"><span>${raw(statusChip(o.status, "buyer", o.service?.kind, awaitingAccept(o)))}</span>
-      <span><b>${o.service?.title ?? tr("orders.015")}</b><small>${teacherName(o.service?.expertDisplayName)} · ${when}</small></span>
+      <span><b>${o.service?.title ?? tr("orders.015")}</b>${o.fixRequestOpen ? html` <span class="chip">${tr("ov.tab_fix")}</span>` : ""}<small>${teacherName(o.service?.expertDisplayName)} · ${when}</small></span>
       <span class="due">${won(o.amountKrw)}</span><span class="chev"></span></a>`;
   };
   const draw = () => {
-    const show = orders;
-    const ing = show.filter((o) => !PAST.includes(o.status));
-    const past = show.filter((o) => PAST.includes(o.status));
-    return html`<div style="padding-bottom:80px">${show.length
-        ? html`<h3 class="grp">${tr("orders.002")} <small>${ing.length}</small></h3>${ing.length ? ing.map(item) : html`<p class="sub">${tr("v15.orders_none_ing")}</p>`}
-          <h3 class="grp" style="margin-top:24px">${tr("orders.026")} <small>${past.length}</small></h3>${past.length ? past.map(item) : html`<p class="sub">${tr("orders.025")}</p>`}`
+    const f = MY_TABS.find(([k]) => k === tab)[2];
+    const show = orders.filter(f);
+    return html`<div class="gtabs" role="tablist">${MY_TABS.map(([k, n, g]) => html`<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${n} ${orders.filter(g).length}</button>`)}</div>
+      <div style="padding-bottom:80px">${orders.length
+        ? show.length ? show.map(item) : html`<p class="sub">${tr("v15.orders_none_ing")}</p>`
         : state.empty(tr("v15.orders_empty"), tr("v15.orders_empty_sub"), html`<a class="b" href="/">${tr("orders.020")}</a>`)}</div>`;
   };
   await view(listEl, load, draw);
+  listEl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]");
+    if (!b) return;
+    tab = b.dataset.tab;
+    history.replaceState(null, "", `/orders${tab === "all" ? "" : `?tab=${tab}`}`);
+    listEl.innerHTML = String(draw());
+  });
 }

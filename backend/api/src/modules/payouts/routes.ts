@@ -4,8 +4,17 @@ import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
 import { kstDate } from '../../lib/kst.js';
 import { requireUser } from '../auth/middleware.js';
 import { getMyPayoutAccount, savePayoutAccount } from './accounts.js';
+import { getMyBankAccount, saveBankAccount } from './bank.js';
+import { selfSettlementEnabled } from '../settlements/tax.js';
 import { createPayouts, handlePayoutWebhook, listPayoutsForAdmin, syncPayout } from './service.js';
 import type { PayoutStatus } from './service.js';
+import {
+  createPayplePayouts,
+  getMyPaypleAccount,
+  handlePaypleHubWebhook,
+  savePaypleAccount,
+  syncPayplePayout,
+} from './payple-service.js';
 
 const accountBody = z
   .object({
@@ -23,6 +32,26 @@ const accountBody = z
       })
       .strict()
       .optional(),
+  })
+  .strict();
+
+const paypleAccountBody = z
+  .object({
+    businessType: z.enum(['INDIVIDUAL', 'INDIVIDUAL_BUSINESS', 'CORPORATE']),
+    bankCode: z.string().regex(/^\d{3}$/),
+    accountNumber: z.string().regex(/^\d{6,16}$/),
+    holderName: z.string().trim().min(1).max(50),
+    // 개인 · 개인사업자 = 생년월일 YYMMDD, 법인 = 사업자등록번호 10자리
+    holderInfo: z.string().regex(/^(\d{6}|\d{10})$/),
+    companyName: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();
+
+const bankAccountBody = z
+  .object({
+    bankCode: z.string().regex(/^\d{3}$/),
+    accountNumber: z.string().regex(/^\d{6,16}$/),
+    holderName: z.string().trim().min(1).max(50),
   })
   .strict();
 
@@ -46,13 +75,35 @@ export function registerPayoutRoutes(app: App, deps: AppDeps) {
     return c.json({ ok: true });
   });
 
+  // 페이플 이체 결과 웹훅. 서명이 없어 본문은 믿지 않고 건별 조회로 다시 확인한다
+  app.post('/payouts/payple/webhook', async (c) => {
+    if (!deps.paypleHub) return fail(c, 503, 'payout.unavailable', '지급대행 준비 중이에요.');
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    await handlePaypleHubWebhook(deps.db, deps.paypleHub, body ?? {});
+    return c.json({ ok: true });
+  });
+
   app.use('/payout-account', requireUser(deps));
 
-  app.get('/payout-account', async (c) =>
-    c.json({ account: await getMyPayoutAccount(deps.db, deps.payouts, c.get('user').id), available: !!deps.payouts }),
-  );
+  app.get('/payout-account', async (c) => {
+    const uid = c.get('user').id;
+    // 자체 정산이 켜져 있으면 회사가 직접 이체할 계좌(지급대행보다 먼저)
+    if (await selfSettlementEnabled(deps.db))
+      return c.json({ account: await getMyBankAccount(deps.db, uid), available: !!deps.bankPayout, provider: 'bank' });
+    if (deps.paypleHub) return c.json({ account: await getMyPaypleAccount(deps.db, uid), available: true, provider: 'payple' });
+    return c.json({ account: await getMyPayoutAccount(deps.db, deps.payouts, uid), available: !!deps.payouts, provider: 'toss' });
+  });
 
   app.put('/payout-account', async (c) => {
+    if (await selfSettlementEnabled(deps.db)) {
+      if (!deps.bankPayout) return fail(c, 503, 'payout.unavailable', '정산 계좌 등록은 준비 중이에요.');
+      const input = await readBody(c, bankAccountBody);
+      return c.json({ account: await saveBankAccount(deps.db, deps.bankPayout, c.get('user').id, input) });
+    }
+    if (deps.paypleHub) {
+      const input = await readBody(c, paypleAccountBody);
+      return c.json({ account: await savePaypleAccount(deps.db, deps.paypleHub, c.get('user').id, input) });
+    }
     if (!deps.payouts) return fail(c, 503, 'payout.unavailable', '정산 계좌 등록은 준비 중이에요.');
     const input = await readBody(c, accountBody);
     if (input.businessType !== 'INDIVIDUAL' && !input.company) throw new BadRequest('사업자 정보를 입력해 주세요.');
@@ -65,10 +116,19 @@ export function registerAdminPayoutRoutes(app: App, deps: AppDeps) {
   app.get('/admin/payouts', async (c) => {
     const status = c.req.query('status');
     if (status !== undefined && !(STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
-    return c.json({ payouts: await listPayoutsForAdmin(deps.db, status as PayoutStatus | undefined), available: !!deps.payouts });
+    return c.json({
+      payouts: await listPayoutsForAdmin(deps.db, status as PayoutStatus | undefined),
+      available: !!(deps.paypleHub || deps.payouts),
+      provider: deps.paypleHub ? 'payple' : 'toss',
+    });
   });
 
   app.post('/admin/payouts', async (c) => {
+    if (deps.paypleHub) {
+      const input = await readBody(c, createBody);
+      if (input.scheduleType !== 'EXPRESS') throw new BadRequest('페이플은 바로 지급만 돼요.');
+      return c.json(await createPayplePayouts(deps.db, deps.paypleHub, c.get('user').id), 201);
+    }
     if (!deps.payouts) return fail(c, 503, 'payout.unavailable', '지급대행 준비 중이에요.');
     const input = await readBody(c, createBody);
     if (input.scheduleType === 'SCHEDULED') {
@@ -81,8 +141,13 @@ export function registerAdminPayoutRoutes(app: App, deps: AppDeps) {
   });
 
   app.post('/admin/payouts/:id/sync', async (c) => {
-    if (!deps.payouts) return fail(c, 503, 'payout.unavailable', '지급대행 준비 중이에요.');
     const id = idParam(c, '지급이 없어요.');
+    const provider = (await deps.db.query<{ provider: string }>('select provider from payouts where id = $1', [id])).rows[0]?.provider;
+    if (provider === 'payple') {
+      if (!deps.paypleHub) return fail(c, 503, 'payout.unavailable', '지급대행 준비 중이에요.');
+      return c.json(await syncPayplePayout(deps.db, deps.paypleHub, id));
+    }
+    if (!deps.payouts) return fail(c, 503, 'payout.unavailable', '지급대행 준비 중이에요.');
     return c.json(await syncPayout(deps.db, deps.payouts, id));
   });
 }

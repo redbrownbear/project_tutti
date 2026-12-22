@@ -125,6 +125,8 @@ describe('0001_init schema', () => {
       // 앱 v14 악보마켓 임시값(0064): HOT 상위 5 · NEW 14일
       { key: 'market_hot_count', value: 5 },
       { key: 'market_new_days', value: 14 },
+      // 2026-12-20 웹 v15: 자료 보완 요청 3일 무응답 → 코멘트 없이 정산(0076, 가정)
+      { key: 'material_fix_reply_days', value: 3 },
       // 2026-12-10 회의: 원본 내려받기 약 5번(0045)
       { key: 'media_download_limit', value: 5 },
       // 2026-12-10 결정: 영상 · 녹음 90분, 영상 3GB(0021)
@@ -143,9 +145,9 @@ describe('0001_init schema', () => {
       // 2026-12-11 사용자 결정: 추천 이벤트는 지금부터, 끝은 나중에(0048)
       { key: 'referral_event_starts_at', value: '2026-12-11T00:00:00+09:00' },
       { key: 'referral_reward_pct', value: 3 },
-      // 웹 v4 #21: 같은 곡 다시 신청 10%, 선생님 기본 꺼짐(0032)
-      { key: 'repeat_discount_default_on', value: false },
-      { key: 'repeat_request_discount_pct', value: 10 },
+      // 같은 곡 다시 신청 할인(0032)은 어드민 v8에서 없앰(0079)
+      // 2026-12-21 자체 정산 기획서: 기본 꺼짐(0075, 법률 · 세무 확인 전)
+      { key: 'self_settlement_enabled', value: false },
       { key: 'service_price_range', value: { min: 1000, max: 5000000 } },
       { key: 'settlement_payout_day', value: 10 },
       // 2026-12-16 토스 입점 조건 · 선생님 사업자등록증 필수(0072, PG 보류로 기본 끔)

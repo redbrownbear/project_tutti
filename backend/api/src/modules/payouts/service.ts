@@ -32,6 +32,9 @@ export type Payout = {
   scheduleType: 'EXPRESS' | 'SCHEDULED';
   payoutDate: string | null;
   status: PayoutStatus;
+  /** 지급대행 회사(toss · payple) */
+  provider: string;
+  /** 회사 쪽 상태 · 결과 코드 */
   tossStatus: string | null;
   failureReason: string | null;
   settlementCount: number;
@@ -47,6 +50,7 @@ type PayoutRow = {
   schedule_type: 'EXPRESS' | 'SCHEDULED';
   payout_date: string | null;
   status: PayoutStatus;
+  provider: string;
   toss_status: string | null;
   failure_reason: string | null;
   settlement_count: number;
@@ -58,13 +62,13 @@ type PayoutRow = {
 
 const PAYOUT_SELECT = `
   select p.id, p.expert_id, u.display_name as expert_name, p.amount_krw, p.schedule_type, p.payout_date::text,
-         p.status, p.toss_status, p.failure_reason, coalesce(array_length(p.settlement_ids, 1), 0) as settlement_count, p.toss_payout_id, a.toss_seller_id,
+         p.status, coalesce(p.toss_status, p.payple_result) as toss_status, p.provider, p.failure_reason, coalesce(array_length(p.settlement_ids, 1), 0) as settlement_count, p.toss_payout_id, a.toss_seller_id,
          p.created_at::text, p.updated_at::text
     from payouts p
     join payout_accounts a on a.id = p.payout_account_id
     left join users u on u.id = p.expert_id`;
 
-function toPayout(r: PayoutRow): Payout {
+export function toPayout(r: PayoutRow): Payout {
   return {
     id: r.id,
     expertId: r.expert_id,
@@ -73,6 +77,7 @@ function toPayout(r: PayoutRow): Payout {
     scheduleType: r.schedule_type,
     payoutDate: r.payout_date,
     status: r.status,
+    provider: r.provider,
     tossStatus: r.toss_status,
     failureReason: r.failure_reason,
     settlementCount: Number(r.settlement_count),
@@ -99,7 +104,7 @@ function mapTossStatus(s: TossPayoutStatus): PayoutStatus {
   }
 }
 
-async function getPayoutRow(db: SqlExecutor, id: string): Promise<PayoutRow | undefined> {
+export async function getPayoutRow(db: SqlExecutor, id: string): Promise<PayoutRow | undefined> {
   return (await db.query<PayoutRow>(`${PAYOUT_SELECT} where p.id = $1`, [id])).rows[0];
 }
 
@@ -144,7 +149,7 @@ export async function applyTossPayout(db: Db, p: TossPayout): Promise<void> {
   });
 }
 
-async function releaseSettlements(tx: SqlExecutor, payoutId: string, reason: string) {
+export async function releaseSettlements(tx: SqlExecutor, payoutId: string, reason: string) {
   await tx.query(
     `update settlements set status = 'payable', payout_id = null, failure_reason = $2
       where payout_id = $1 and status = 'processing'`,

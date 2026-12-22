@@ -315,23 +315,22 @@ class _ProIntakeScreenState extends State<ProIntakeScreen> {
     super.dispose();
   }
 
-  Future<(Json, Json?)> _load() async {
-    final r = await Future.wait([Api.intake(), Api.repeatDiscount().then<Json?>((v) => v).catchError((_) => null)]);
-    final i = (r[0]!['intake'] as Map?) ?? const {};
+  Future<Json> _load() async {
+    final r = await Api.intake();
+    final i = (r['intake'] as Map?) ?? const {};
     _limit.text = i['weeklyLimit'] == null ? '' : '${i['weeklyLimit']}';
-    return (r[0]!, r[1]);
+    return r;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(tr('pro.196'))),
-      body: AsyncView<(Json, Json?)>(
+      body: AsyncView<Json>(
         key: _key,
         load: _load,
         builder: (context, data, reload) {
-          final i = (data.$1['intake'] as Map?)?.cast<String, dynamic>() ?? const {};
-          final rd = (data.$2?['repeatDiscount'] as Map?)?.cast<String, dynamic>();
+          final i = (data['intake'] as Map?)?.cast<String, dynamic>() ?? const {};
           final paused = i['paused'] == true;
           return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
             Row(children: [
@@ -358,20 +357,6 @@ class _ProIntakeScreenState extends State<ProIntakeScreen> {
               toast(context, paused ? tr('pro.182') : tr('pro.181'));
               setState(() => _key = UniqueKey());
             }),
-            SectionHeader(tr('app.pro_profile.028')),
-            if (rd == null)
-              Note(tr('app.pro_profile.029'), top: 0)
-            else ...[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: rd['enabled'] == true,
-                title: Text(rd['pct'] == null ? tr('app.pro_profile.030') : tr('app.pro_profile.031', {'rd': rd['pct']})),
-                subtitle: Text(tr('app.pro_profile.032')),
-                onChanged: (on) async {
-                  if (await runAction(context, () => Api.setRepeatDiscount(on))) setState(() => _key = UniqueKey());
-                },
-              ),
-            ],
           ]);
         },
       ),

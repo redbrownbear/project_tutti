@@ -1,6 +1,7 @@
 [
   {
     "origin": [
+      "https://dev.lesson-link.co",
       "https://lesson-link.co",
       "https://www.lesson-link.co",
       "https://project-masters-dev.web.app",
@@ -11,8 +12,18 @@
       "http://localhost:8080",
       "http://127.0.0.1:5000"
     ],
-    "method": ["PUT", "GET", "HEAD"],
-    "responseHeader": ["Content-Type", "Content-Length", "Content-Range", "Range", "x-goog-content-length-range"],
+    "method": [
+      "PUT",
+      "GET",
+      "HEAD"
+    ],
+    "responseHeader": [
+      "Content-Type",
+      "Content-Length",
+      "Content-Range",
+      "Range",
+      "x-goog-content-length-range"
+    ],
     "maxAgeSeconds": 3600
   }
 ]

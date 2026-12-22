@@ -10,6 +10,7 @@ export const session = {
   user: null, // Firebase 사용자(로그인 안 했으면 null)
   me: null, // GET /auth/me
   expert: null, // GET /experts/profile — 없으면 null
+  setup: null, // 승인된 선생님의 시작 준비 { hasProduct, hasAccount, hasNote } (웹 v15 ⑤⑦)
   meError: null, // GET /auth/me 실패 코드(개발 환경에서 허가 안 된 계정이면 'auth.dev_only')
 };
 
@@ -34,19 +35,20 @@ export async function refreshMe() {
   if (!session.user) {
     session.me = null;
     session.expert = null;
+    session.setup = null;
   } else {
     // 둘은 서로 기다릴 필요가 없어 한 번에 보낸다(첫 화면이 왕복 한 번만큼 빨라진다)
     session.meError = null;
-    [session.me, session.expert] = await Promise.all([
+    let ex;
+    [session.me, ex] = await Promise.all([
       api.me().catch((err) => {
         session.meError = err?.code ?? "unknown";
         return null;
       }),
-      api
-        .myExpertProfile()
-        .then((r) => r.profile)
-        .catch(() => null),
+      api.myExpertProfile().catch(() => null),
     ]);
+    session.expert = ex?.profile ?? null;
+    session.setup = ex?.setup ?? null;
   }
   emit();
 }
@@ -56,11 +58,25 @@ export function isTeacher() {
 }
 
 /**
+ * 선생님 메뉴가 잠겨 있는지(웹 v15): 심사 중이거나, 승인됐지만 악보 코멘트 상품 · 정산 계좌를 아직 안 만들었으면 잠근다.
+ * 잠긴 동안 선생님 화면 주소로 들어와도 가입(/join) 화면 — 제출 완료 또는 시작 준비 — 이 보인다.
+ */
+export function teacherLocked() {
+  const st = session.expert?.status;
+  if (st === "pending") return true;
+  if (st !== "approved" || !session.setup) return false;
+  // 정산 계좌 등록 창구가 아직 없는 환경이면 계좌 없이도 연다
+  return !(session.setup.hasProduct && (session.setup.hasAccount || session.setup.accountAvailable === false));
+}
+
+/**
  * 로그인한 뒤 갈 곳(사용자 요청 2026-12-10: 선생님이면 선생님 화면부터).
  * 따로 가려던 곳(next)이 있으면 그대로, 첫 화면('/')으로 가는 길이면 승인된 선생님은 '/pro'로.
  */
 export function landingAfterLogin(next = "/") {
   next = safeNext(next);
+  // 심사 중 · 시작 준비 중이면 로그인할 때마다 그 화면부터(웹 v15)
+  if (next === "/" && teacherLocked()) return "/join";
   return next === "/" && isTeacher() ? "/pro" : next;
 }
 

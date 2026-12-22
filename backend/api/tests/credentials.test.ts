@@ -75,6 +75,11 @@ describe('선생님 경력 · 인증 서류 · 소개 영상 · 학교 · 검색
     expect(await q(`schoolId=${kn}`)).toBe(0);
     expect(await q('ageBand=30')).toBe(1);
     expect(await q('ageBand=40')).toBe(0);
+    // 수업하는 나이(웹 v15 필터)
+    await w.call('PATCH', '/experts/profile', 'w-expert', { teachAges: ['teen', 'univ'] });
+    expect(await q('teachAge=univ')).toBe(1);
+    expect(await q('teachAge=kid')).toBe(0);
+    expect((await w.call('GET', '/experts?teachAge=baby')).status).toBe(400);
     expect(await q('gender=male')).toBe(0);
     expect(await q('professor=1&gender=female')).toBe(1);
     expect(await q('q=김코')).toBe(1);

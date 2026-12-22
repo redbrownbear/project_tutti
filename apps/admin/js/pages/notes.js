@@ -52,6 +52,7 @@ function openPanel(n, redraw) {
         <dt>저작권 확인</dt><dd>${n.copyrightConfirmed ? `선생님이 확인함${n.copyrightBasis ? ` · ${BASIS[n.copyrightBasis]}` : ""}` : "확인 안 함"}</dd><dt>등록일</dt><dd>${dateText(n.createdAt, true)}</dd></dl></div>
       ${n.description ? html`<div class="sec"><h4>소개</h4><div class="note">${n.description}</div></div>` : ""}
       ${n.reviewNote ? html`<div class="sec"><h4>검수 메모</h4><div class="note">${n.reviewNote}</div></div>` : ""}
+      ${n.status === "on_sale" || n.status === "paused" || n.status === "suspended" ? html`<div class="sec"><h4>최근 구매</h4><div id="buys"></div></div>` : ""}
       <div class="sec"><h4>필기 쪽</h4><div id="pages"></div></div>
     </div>
     <div class="pf"><span class="sp"></span>
@@ -59,6 +60,13 @@ function openPanel(n, redraw) {
       ${n.status === "on_sale" || n.status === "paused" ? html`<button type="button" class="btn d" data-act="suspend">판매 중지</button>` : raw("")}
     </div>`);
   p.classList.add("on");
+  const buys = p.querySelector("#buys");
+  if (buys)
+    view(buys, () => api.notePurchases(n.id), ({ purchases }) =>
+      purchases.length
+        ? html`<div class="tw"><table class="t"><thead><tr><th>구매일</th><th>구매자</th><th>금액</th></tr></thead><tbody>${purchases.map((b) => html`<tr><td>${dateText(b.paidAt, true)}</td><td>${b.buyerName ?? "-"}</td><td>${won(b.amountKrw)}${b.status === "refunded" ? " (환불)" : ""}</td></tr>`)}</tbody></table></div><div class="note">결제 즉시 수수료(수수료 정책)를 떼고 정산 확정돼요 · 환불 없음</div>`
+        : state.empty("아직 산 사람이 없어요"),
+    );
   view(p.querySelector("#pages"), () => api.notePages(n.id), ({ pages }) =>
     pages.length
       ? html`${pages.map((pg) => html`<figure style="margin:0 0 12px"><figcaption class="cnt">${pg.pageNo}쪽${pg.preview ? " · 맛보기" : ""}</figcaption>${pg.url ? html`<img src="${pg.url}" alt="${pg.pageNo}쪽" style="width:100%;border:1px solid var(--line)">` : html`<div class="note">파일을 볼 수 없어요</div>`}</figure>`)}`

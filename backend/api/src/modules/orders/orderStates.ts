@@ -54,7 +54,8 @@ export const TRANSITIONS: Partial<Record<OrderStatus, Partial<Record<OrderStatus
     revision_requested: ['expert'],
     refund_requested: ['admin', 'system'],
   },
-  revision_requested: { submitted: ['buyer'], in_review: ['buyer'], refund_requested: ['admin'] },
+  // 자료 보완 요청 뒤 학생이 기한(material_fix_reply_days) 안에 다시 올리지 않으면 코멘트 없이 그대로 정산(웹 v15 12.20, 가정)
+  revision_requested: { submitted: ['buyer'], in_review: ['buyer'], completed: ['system'], refund_requested: ['admin'] },
   feedback_completed: { completed: ['buyer', 'system'], refund_requested: ['admin'] },
   completed: { refund_requested: ['admin'] },
   refund_requested: { refunded: ['admin', 'system'] },
@@ -102,6 +103,7 @@ async function timingUpdate(tx: SqlExecutor, from: OrderStatus, to: OrderStatus)
       'due_at = null',
     ];
   }
+  if (from === 'revision_requested' && to === 'completed') return ['due_at = null', 'deadline_remaining_s = null'];
   if (from === 'revision_requested') {
     const sets = [
       `due_at = case when deadline_remaining_s is null then null else now() + make_interval(secs => deadline_remaining_s) end`,
@@ -154,9 +156,9 @@ export async function transitionOrder(
     `insert into order_status_history (order_id, from_status, to_status, actor_id, reason) values ($1, $2, $3, $4, $5)`,
     [orderId, cur.status, to, by.userId, by.reason ?? null],
   );
-  // 정산: 피드백을 보낸 순간 확정(시안), 환불로 가면 지급 전 정산은 취소
-  // 레슨은 완료 처리 순간(이미 있으면 그대로)
-  if (to === 'feedback_completed' || to === 'completed') await createSettlement(tx, orderId);
+  // 정산: 학생이 확인하거나 자동 확정(도착 후 정책 기간)될 때 확정(웹 v15 12.20 — 보낼 때가 아님).
+  // 악보마켓 · 레슨은 완료(completed)되는 순간. 환불로 가면 지급 전 정산은 취소
+  if (to === 'completed') await createSettlement(tx, orderId);
   if (to === 'refund_requested') await cancelSettlementForRefund(tx, orderId);
   await notifyOrderTransition(tx, orderId, cur.status, to);
   return { from: cur.status, to };

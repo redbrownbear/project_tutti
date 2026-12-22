@@ -25,13 +25,21 @@ function messagesFor(from: OrderStatus, to: OrderStatus, kind: string, pendingAc
             { to: 'expert', title: '레슨 결제가 완료돼 예약이 확정됐어요' },
           ];
     case 'submitted':
-      return [{ to: 'expert', title: from === 'revision_requested' ? '수강생이 보완한 자료를 다시 보냈어요' : '새 코멘트 요청이 접수됐어요' }];
+      return [{ to: 'expert', title: from === 'revision_requested' ? '학생이 보완한 자료를 다시 보냈어요' : '새 코멘트 요청이 접수됐어요' }];
     case 'revision_requested':
       return [{ to: 'buyer', title: '선생님이 자료 보완을 요청했어요' }];
     case 'feedback_completed':
       return [{ to: 'buyer', title: '코멘트가 도착했어요' }];
     case 'completed':
-      return lesson ? [{ to: 'buyer', title: '레슨이 완료 처리됐어요' }] : kind === 'note' ? [] : [{ to: 'expert', title: '수강생이 코멘트를 확정했어요' }];
+      if (lesson) return [{ to: 'buyer', title: '레슨이 완료 처리됐어요' }];
+      if (kind === 'note') return [];
+      // 자료 보완 요청에 학생이 기한 안에 다시 올리지 않음 → 코멘트 없이 정산 확정
+      if (from === 'revision_requested')
+        return [
+          { to: 'buyer', title: '자료를 기한 안에 다시 올리지 않아 코멘트 없이 주문이 마무리됐어요' },
+          { to: 'expert', title: '학생이 자료를 다시 올리지 않아 코멘트 없이 정산이 확정됐어요' },
+        ];
+      return [{ to: 'expert', title: '학생이 코멘트를 확인해 정산이 확정됐어요' }];
     case 'cancelled':
       return from === 'awaiting_confirmation'
         ? [

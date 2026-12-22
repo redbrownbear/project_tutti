@@ -51,9 +51,7 @@ abstract final class Api {
       _c.post('/categories/$categoryId/notify-open', {'phone': phone});
 
   // ── 주문
-  static Future<Json> createOrder(String serviceId, {String? repeatOfOrderId}) => repeatOfOrderId == null
-      ? _c.post('/orders', {'serviceId': serviceId})
-      : _c.post('/orders', {'serviceId': serviceId, 'repeatOfOrderId': repeatOfOrderId});
+  static Future<Json> createOrder(String serviceId) => _c.post('/orders', {'serviceId': serviceId});
   static Future<Json> createLessonOrder(String serviceId, {required String mode, required String startsAt, String? note}) =>
       _c.post('/orders', {
         'serviceId': serviceId,
@@ -152,14 +150,12 @@ abstract final class Api {
   static Future<Json> availability() => _c.get('/experts/profile/availability');
   static Future<Json> setAvailability(Json body) =>
       _c.put('/experts/profile/availability', body);
-  /// 같은 곡 다시 신청 할인 켬 · 끔(v12) — {repeatDiscount:{enabled, pct}}, 비율은 정책값
-  static Future<Json> repeatDiscount() => _c.get('/experts/profile/repeat-discount');
-  static Future<Json> setRepeatDiscount(bool enabled) =>
-      _c.put('/experts/profile/repeat-discount', {'enabled': enabled});
 
   /// 대면 지역 목록(v12)
   static Future<Json> settlements() => _c.get('/settlements');
   static Future<Json> payoutAccount() => _c.get('/payout-account');
+  static Future<Json> selfSettlement() => _c.get('/settlements/self');
+  static Future<Json> saveTaxProfile(Json body) => _c.put('/settlements/tax-profile', body);
   static Future<Json> savePayoutAccount(Json body) => _c.put('/payout-account', body);
 
   // ── 코멘트 노트

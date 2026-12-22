@@ -7,7 +7,7 @@
 import { api } from "../api.js";
 import { uploadMedia, uploadOne } from "../upload.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
-import { busy, bytesText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { busy, bytesText, html, state, toast, view, won } from "../shared/ui.js";
 import { t as tr } from "../shared/i18n.js";
 import { go } from "../router.js";
 import { startPayment } from "../pay-flow.js";

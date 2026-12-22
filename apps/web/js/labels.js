@@ -34,12 +34,20 @@ export function statusChip(status, role = "buyer", kind = "crit", pendingAccept 
 }
 
 /** 진행 막대 — 자료 · 결제 · 수락/작성 · 도착 · 확정(코멘트는 자료를 먼저 올리고 결제) */
+// 웹 v15 ⑧: 학생 = 접수 → 선생님 수락 → 작성 중 → 도착 → 확인 / 선생님 = 결제 완료 → 수락 → 코멘트 쓰기 → 학생 확인 → 정산 확정
 export const ORDER_STEPS = [
-  [t("step.uploaded"), ["submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
-  [t("step.paid"), ["paid", "waiting_submission", "submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
-  [t("step.accept_write"), ["in_review", "feedback_completed", "completed"]],
+  [t("step.v_received"), ["paid", "waiting_submission", "submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
+  [t("step.v_accepted"), ["in_review", "revision_requested", "feedback_completed", "completed"]],
+  [t("step.writing"), ["in_review", "feedback_completed", "completed"]],
   [t("step.arrived"), ["feedback_completed", "completed"]],
-  [t("step.confirmed"), ["completed"]],
+  [t("step.v_checked"), ["completed"]],
+];
+export const ORDER_STEPS_EXPERT = [
+  [t("po.st_paid"), ["paid", "waiting_submission", "submitted", "in_review", "revision_requested", "feedback_completed", "completed"]],
+  [t("po.st_accept"), ["in_review", "revision_requested", "feedback_completed", "completed"]],
+  [t("po.st_write"), ["in_review", "feedback_completed", "completed"]],
+  [t("po.st_check"), ["feedback_completed", "completed"]],
+  [t("po.st_done"), ["completed"]],
 ];
 
 /** 레슨 · 노트 진행 막대 */

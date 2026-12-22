@@ -43,7 +43,7 @@ export function actions(o, subs) {
     if (o.question && !o.question.answer) return html`${view}<button type="button" class="b dk w" data-act="answer">${tr("orders.163")}</button>`;
     return view || html`<p class="note">${tr("orders.204")}</p>`;
   }
-  const askBtn = o.question ? "" : html`<button type="button" class="b w" data-act="ask">${tr("orders.159")}</button>`;
+  // 웹 v15: 추가 질문하기는 없앴다(질문은 신청할 때 적고 코멘트에서 답한다)
   switch (o.status) {
     case "pending_payment":
       // 코멘트는 영상을 먼저 올려야 금액이 정해진다
@@ -59,15 +59,17 @@ export function actions(o, subs) {
     case "revision_requested":
       return html`<p class="note">${tr("orders.213")}${fixReason(o) ? ` — “${fixReason(o).replace(/[.。]\s*$/, "")}”` : ""}${tr("orders.214")}</p><a class="b dk w" href="/orders/${o.id}/submit">${tr("orders.215")}</a>${view}`;
     case "submitted":
-      return html`<p class="note">${tr("orders.216")}</p><button type="button" class="b w" data-act="refund">${tr("orders.181")}</button>`;
+      if (o.reviewStartedAt) return html`<p class="note">${tr("orders.217")}</p>`;
+      return html`<p class="note">${o.dueAt ? tr("ov.auto_refund_by", { at: new Date(o.dueAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" }) }) : tr("orders.216")}</p><button type="button" class="b w" data-act="refund">${tr("ov.cancel_refund")}</button>`;
     case "in_review":
       return html`<p class="note">${tr("orders.217")}</p>`;
     case "feedback_completed":
       // 보완 요청이 답을 기다리는 동안은 확정 · 신고 대신 기다림 안내
       if (o.fixRequest?.status === "waiting") return html`${view}<p class="note">${tr("orders.218")}</p>`;
-      return html`${view}<button type="button" class="b dk w" data-act="complete">${tr("orders.087")}</button>${askBtn}<button type="button" class="b w" data-act="issue">${tr("orders.176")}</button>`;
+      // 확인하기(웹 v15): 「코멘트 확인했어요」 또는 「리뷰 쓰고 확인하기」 — 확인하면 선생님 정산이 확정되고 보완 요청은 닫힌다
+      return html`${view}<button type="button" class="b dk w" data-act="complete">${tr("ov.confirm_ok")}</button>${o.review ? "" : html`<button type="button" class="b w" data-act="reviewconfirm">${tr("ov.review_confirm")}</button>`}<p class="note">${tr("ov.confirm_note")}</p><button type="button" class="b w" data-act="issue">${tr("orders.176")}</button>`;
     case "completed":
-      return html`${view}${o.review ? "" : html`<button type="button" class="b dk w" data-act="review">${tr("orders.168")}</button>`}${askBtn}`;
+      return html`${view}${o.review ? "" : html`<button type="button" class="b dk w" data-act="review">${tr("orders.168")}</button>`}<p class="note">${tr("ov.closed_fix")} <a class="lnk" href="/help">${tr("ov.contact")}</a></p>`;
     case "refunded":
     case "refund_requested":
     case "cancelled":
@@ -151,15 +153,6 @@ export function fixPanel(o) {
 }
 const FIX_STATUS_TEXT = { resent: tr("orders.261"), replied: tr("orders.262"), escalated: tr("orders.263"), closed: tr("orders.264") };
 const FIX_STATUS_BUYER = { resent: tr("orders.265"), replied: tr("orders.266"), escalated: tr("orders.267"), closed: tr("orders.264") };
-
-/** 같은 곡 다시 받기(선생님이 할인을 켜 두었을 때, 웹 v4 #21) */
-export function repeatPanel(o, offer) {
-  if (!offer) return "";
-  return html`<div class="pn"><h3>${tr("orders.268")} <small>${tr("orders.269")}</small></h3>
-    <p class="sub">${tr("orders.270")} <b>${tr("orders.271", { pct: offer.pct })}</b>${tr("orders.272")}</p>
-    <p style="margin-top:8px"><s class="note">${won(offer.priceKrw)}</s> <b>${won(offer.amountKrw)}</b></p>
-    <a class="b w" style="margin-top:12px" href="/request/${offer.serviceId}?t=${o.expertId}&repeat=${o.id}">${tr("orders.273")}</a></div>`;
-}
 
 /** 가장 최근 보완 요청 사유 */
 function fixReason(o) {

@@ -154,6 +154,8 @@ describe('지급대행 — 정산 계좌 · 지급', () => {
     await w.call('POST', `/orders/${orderId}/review/start`, E);
     await w.call('POST', `/submissions/${submission.id}/comments`, E, { targetType: 'general', body: '좋아요' });
     expect((await w.call('POST', `/orders/${orderId}/review/finish`, E)).status).toBe(200);
+    // 정산은 학생이 확인(또는 자동 확정)할 때 생긴다(웹 v15 12.20)
+    expect((await w.call('POST', `/orders/${orderId}/complete`, B)).status).toBe(200);
     await w.db.query(`update settlements set status = 'payable' where order_id = $1`, [orderId]);
     return orderId;
   }
@@ -181,7 +183,7 @@ describe('지급대행 — 정산 계좌 · 지급', () => {
     const plain = await makeWorld();
     expect((await plain.call('PUT', '/payout-account', E, ACCOUNT)).status).toBe(503);
     const got = await plain.json(await plain.call('GET', '/payout-account', E));
-    expect(got).toEqual({ account: null, available: false });
+    expect(got).toEqual({ account: null, available: false, provider: 'toss' });
     expect((await plain.call('POST', '/admin/payouts', 'w-admin', { scheduleType: 'EXPRESS' })).status).toBe(503);
   });
 

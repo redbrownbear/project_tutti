@@ -89,7 +89,7 @@ export function registerLessonRoutes(app: App, deps: AppDeps) {
     const uid = c.get('user').id;
     await requireExpert(deps, uid);
     const { reason } = await readBody(c, reasonBody);
-    return c.json(await cancelLessonDay(deps.db, deps.payments?.toss, uid, dayParam(c.req.param('date')), reason));
+    return c.json(await cancelLessonDay(deps.db, deps.payments, uid, dayParam(c.req.param('date')), reason));
   });
   app.post('/experts/profile/lesson-days/:date/move', async (c) => {
     const uid = c.get('user').id;
@@ -158,7 +158,7 @@ export function registerLessonRoutes(app: App, deps: AppDeps) {
   app.post('/orders/:id/lesson/expert-cancel', async (c) => {
     const id = idParam(c, '주문이 없어요.');
     const { reason } = await readBody(c, reasonBody);
-    await expertCancelLesson(deps.db, deps.payments?.toss, c.get('user').id, id, reason);
+    await expertCancelLesson(deps.db, deps.payments, c.get('user').id, id, reason);
     return c.json({ order: await getOrderFor(deps.db, c.get('user').id, id) });
   });
 }

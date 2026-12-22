@@ -62,6 +62,8 @@ const CONFIG = (adminWeb: boolean) => `window.APP_CONFIG = {
   business: { name: "로컬 테스트", ceo: "", bizNo: "", mailOrderNo: "", address: "", phone: "", email: "", privacyOfficer: "", hosting: "" },
 };`;
 
+const stored = new Map<string, { body: Buffer; type: string }>();
+
 async function file(path: string): Promise<Buffer | null> {
   try {
     if (!(await stat(path)).isFile()) return null;
@@ -84,8 +86,33 @@ createServer(async (req, res) => {
         headers,
         ...(chunks.length ? { body: new Uint8Array(Buffer.concat(chunks)) } : {}),
       });
-      res.writeHead(r.status, Object.fromEntries(r.headers));
-      res.end(Buffer.from(await r.arrayBuffer()));
+      // 메모리 저장소 주소(memory://)를 이 서버 주소로 바꿔 브라우저에서 실제로 올리고 볼 수 있게 한다
+      const mem = (v: string) => v.replaceAll(/memory:\/\/(?:upload|download)\//g, `http://127.0.0.1:${PORT}/__storage/`);
+      const out = Buffer.from(await r.arrayBuffer());
+      const isJson = (r.headers.get('content-type') ?? '').includes('json');
+      res.writeHead(r.status, Object.fromEntries([...r.headers].filter(([k]) => k !== 'content-length').map(([k, v]) => [k, k === 'location' ? mem(v) : v])));
+      res.end(isJson ? mem(out.toString('utf8')) : out);
+      return;
+    }
+    if (url.pathname.startsWith('/__storage/')) {
+      const path = decodeURIComponent(url.pathname.slice('/__storage/'.length));
+      if (req.method === 'PUT') {
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c as Buffer);
+        const body = Buffer.concat(chunks);
+        const type = String(req.headers['content-type'] ?? 'application/octet-stream');
+        w.storage.put(path, body.length, type);
+        stored.set(path, { body, type });
+        res.writeHead(200).end();
+        return;
+      }
+      const f = stored.get(path);
+      if (!f) {
+        res.writeHead(404).end('not found');
+        return;
+      }
+      res.writeHead(200, { 'content-type': f.type });
+      res.end(f.body);
       return;
     }
     // 개발용: 잡(자동 확정 · 정산 등)을 손으로 돌린다

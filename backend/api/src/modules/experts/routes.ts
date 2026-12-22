@@ -5,13 +5,14 @@ import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } fr
 import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
-import { profileFieldsBody } from './profileFields.js';
-import { repeatDiscountEnabled, repeatDiscountPct } from '../orders/repeatDiscount.js';
+import { TEACH_AGES, profileFieldsBody } from './profileFields.js';
 import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { setBusiness } from './business.js';
+import { selfSettlementEnabled } from '../settlements/tax.js';
 import { reviewExpert } from '../admin/service.js';
+import { deleteDraft, getContact, getDraft, getSetupState, publicPhotoPath, saveDraft, setContact, setPhoto } from './onboarding.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
@@ -25,6 +26,7 @@ const profileBody = z
     referralCode: z.string().trim().min(1).max(32).optional(),
     gender: z.enum(['female', 'male']).nullable().optional(),
     birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
+    landingPhoto: z.boolean().optional(),
     ...profileFieldsBody,
   })
   .strict();
@@ -61,6 +63,19 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
       )
     ).rows[0];
     if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '증빙 파일이 없어요.');
+    return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
+  });
+  // 가입 때 올린 프로필 사진: 운영팀은 심사 중에도 5분짜리 주소로 본다
+  app.get('/admin/experts/:id/photo', async (c) => {
+    const id = idParam(c, '전문가가 없어요.');
+    if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    const m = (
+      await deps.db.query<{ storage_path: string; status: string }>(
+        'select m.storage_path, m.status from expert_profiles p join media_files m on m.id = p.photo_file_id where p.user_id = $1',
+        [id],
+      )
+    ).rows[0];
+    if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '사진이 없어요.');
     return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
   });
   // 사업자등록증 파일도 운영팀만 5분짜리 주소로 본다
@@ -121,7 +136,19 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
   app.get('/experts/profile', async (c) => {
     const profile = await getOwnProfile(deps.db, c.get('user').id);
     // 선생님 가입 화면의 사전 등록 안내용(출시 전이면 true)
-    const extra = { preregistrationOpen: await preregistrationOpen(deps.db) };
+    const extra = {
+      preregistrationOpen: await preregistrationOpen(deps.db),
+      // 승인된 선생님만: 시작 준비(상품 · 정산 계좌)를 마쳤는지
+      // 정산 계좌 등록 창구가 없는 환경(지급대행 키 없음)에서는 계좌 없이도 열린다(accountAvailable false)
+      ...(profile?.status === 'approved'
+        ? {
+            setup: {
+              ...(await getSetupState(deps.db, c.get('user').id)),
+              accountAvailable: (await selfSettlementEnabled(deps.db)) ? !!deps.bankPayout : !!(deps.paypleHub || deps.payouts),
+            },
+          }
+        : {}),
+    };
     // 아직 선생님 가입 전이면 오류가 아니라 profile: null(모든 화면이 로그인할 때마다 부르므로)
     return c.json({ profile: profile ?? null, ...extra });
   });
@@ -161,23 +188,38 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
     return c.json({ intake: await setIntake(deps.db, c.get('user').id, input) });
   });
 
-  // 같은 곡 다시 신청 할인: 켬 · 끔(비율은 정책값). 끄면 할인 없이 보통 신청만 받는다
-  const repeatState = async (uid: string) => ({
-    enabled: await repeatDiscountEnabled(deps.db, uid),
-    pct: await repeatDiscountPct(deps.db),
+  // 선생님 가입 v15: 연락처(학생에게 안 보임) · 임시저장
+  app.get('/experts/profile/onboarding', async (c) => {
+    const uid = c.get('user').id;
+    return c.json({ contact: await getContact(deps.db, uid), draft: await getDraft(deps.db, uid) });
   });
-  app.get('/experts/profile/repeat-discount', async (c) => {
-    if (!(await getOwnProfile(deps.db, c.get('user').id))) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
-    return c.json({ repeatDiscount: await repeatState(c.get('user').id) });
+  app.put('/experts/profile/contact', async (c) => {
+    const body = await readBody(
+      c,
+      z.object({ phone: z.string().trim().min(9).max(20), email: z.email().max(200), emailPublic: z.boolean().optional() }).strict(),
+    );
+    return c.json({ contact: await setContact(deps.db, c.get('user').id, body) });
   });
-  app.put('/experts/profile/repeat-discount', async (c) => {
-    const { enabled } = await readBody(c, z.object({ enabled: z.boolean() }).strict());
-    const r = await deps.db.query('update expert_profiles set repeat_discount_enabled = $2 where user_id = $1 returning user_id', [
-      c.get('user').id,
-      enabled,
-    ]);
-    if (!r.rows.length) return fail(c, 404, 'not_found', '전문가 프로필이 없어요.');
-    return c.json({ repeatDiscount: await repeatState(c.get('user').id) });
+  app.put('/experts/profile/photo', async (c) => {
+    const { fileId } = await readBody(c, z.object({ fileId: z.string().regex(UUID).nullable() }).strict());
+    return c.json(await setPhoto(deps.db, c.get('user').id, fileId));
+  });
+  app.put('/experts/profile/onboarding/draft', async (c) => {
+    const raw = await c.req.text();
+    if (raw.length > 100_000) throw new BadRequest('임시저장 내용이 너무 길어요.');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new BadRequest('형식이 올바르지 않아요.');
+    }
+    const body = z.object({ step: z.number().int().min(0).max(20), data: z.record(z.string(), z.unknown()) }).strict().safeParse(parsed);
+    if (!body.success) throw new BadRequest('형식이 올바르지 않아요.');
+    return c.json({ draft: await saveDraft(deps.db, c.get('user').id, body.data.step, body.data.data) });
+  });
+  app.delete('/experts/profile/onboarding/draft', async (c) => {
+    await deleteDraft(deps.db, c.get('user').id);
+    return c.json({ ok: true });
   });
 
   app.post('/experts/profile/submit', async (c) => {
@@ -207,6 +249,7 @@ const filtersQuery = z
     sort: z.enum(EXPERT_SORTS).optional(),
     genre: z.enum(['classical', 'popular', 'gugak']).optional(),
     goal: z.enum(['major', 'hobby', 'hadv']).optional(),
+    teachAge: z.enum(TEACH_AGES).optional(),
     // 앱 v14 필터 시트(모두 기본 무관): 최종 학위(이상) · 경력(쉼표, 모두 만족) · 레슨 방식(쉼표, 모두 가능) · 코멘트 가격대
     degree: z.enum(['un', 'ms', 'dr']).optional(),
     career: z
@@ -238,7 +281,7 @@ const filtersQuery = z
 const FILTER_KEYS = [
   'q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort', 'genre',
   'goal', 'segment', 'sido', 'sigungu', 'favorites', 'level', 'piece', 'modes',
-  'degree', 'career', 'method', 'priceMin', 'priceMax',
+  'degree', 'career', 'method', 'priceMin', 'priceMax', 'teachAge',
 ] as const;
 function filtersFrom(get: (k: string) => string | undefined, userId: string | undefined): ExpertFilters {
   const raw = Object.fromEntries(FILTER_KEYS.map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined));
@@ -256,6 +299,7 @@ function filtersFrom(get: (k: string) => string | undefined, userId: string | un
     sort: f.sort,
     genre: f.genre,
     goal: f.goal,
+    teachAge: f.teachAge,
     segment: f.segment,
     sido: f.sido,
     sigungu: f.sido ? f.sigungu : undefined,
@@ -286,6 +330,16 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
   // 대면 지역 필터 목록(선생님이 고른 시/도 · 구). /experts/:id 보다 먼저
   app.get('/experts/regions', async (c) => c.json({ regions: await listOfflineRegions(deps.db) }));
 
+  // 공개 프로필 사진: <img src>로 바로 쓰도록 잠깐 쓰는 주소로 넘긴다(승인 · 이름 안 가린 선생님만)
+  app.get('/experts/:id/photo', async (c) => {
+    const id = idParam(c, '사진이 없어요.');
+    const path = await publicPhotoPath(deps.db, id);
+    if (!path) return fail(c, 404, 'not_found', '사진이 없어요.');
+    if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    c.header('Cache-Control', 'public, max-age=240');
+    return c.redirect(await deps.storage.createDownloadUrl(path, { expiresInSec: 300 }), 302);
+  });
+
   // 공개 상세: 프로필 · 숫자 · 취미 카드 가격 · 서비스 안내 정책값
   app.get('/experts/:id', async (c) => {
     const id = idParam(c, '찾을 수 없어요.');
@@ -299,9 +353,7 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
     const id = idParam(c, '찾을 수 없어요.');
     if (!(await getPublicExpert(deps.db, id))) return fail(c, 404, 'not_found', '찾을 수 없어요.');
     const i = (await getIntake(deps.db, id))!;
-    // 같은 곡 다시 신청 할인 비율(선생님이 꺼 두었거나 정책이 없으면 null)
-    const repeatPct = (await repeatDiscountEnabled(deps.db, id)) ? await repeatDiscountPct(deps.db) : null;
-    return c.json({ accepting: i.accepting, paused: i.paused, repeatDiscountPct: repeatPct });
+    return c.json({ accepting: i.accepting, paused: i.paused });
   });
 
   // 공개 리뷰 · 평균 별점 · 받은 코멘트 수

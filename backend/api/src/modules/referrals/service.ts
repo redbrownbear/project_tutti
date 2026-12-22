@@ -21,7 +21,7 @@ export type ReferralEvent = { active: boolean; startsAt: string | null; endsAt: 
 
 const POLICY = ['referral_reward_pct', 'referral_event_starts_at', 'referral_event_ends_at'] as const;
 
-/** 추천 코드: 헷갈리는 글자(0 · O · 1 · I · L)는 뺀다 */
+/** 초대코드: 헷갈리는 글자(0 · O · 1 · I · L)는 뺀다 */
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const REFERRAL_CODE = /^[A-Z0-9]{4,16}$/;
 
@@ -63,7 +63,7 @@ export async function referralEvent(db: SqlExecutor, at: number = Date.now()): P
   };
 }
 
-/** 내 추천 코드. 없으면 만든다(겹치면 다시). */
+/** 내 초대코드. 없으면 만든다(겹치면 다시). */
 export async function ensureReferralCode(db: SqlExecutor, userId: string): Promise<string> {
   const cur = (await db.query<{ referral_code: string | null }>('select referral_code from users where id = $1', [userId])).rows[0];
   if (cur?.referral_code) return cur.referral_code;
@@ -105,8 +105,8 @@ export async function findReferrer(db: SqlExecutor, rawCode: string): Promise<{ 
  */
 export async function attachReferrer(tx: SqlExecutor, expertId: string, rawCode: string): Promise<void> {
   const referrer = await findReferrer(tx, rawCode);
-  if (!referrer) throw new ApiError(400, 'referral.invalid_code', '추천 코드를 찾을 수 없어요. 다시 확인해 주세요.');
-  if (referrer.id === expertId) throw new ApiError(400, 'referral.self', '내 추천 코드는 넣을 수 없어요.');
+  if (!referrer) throw new ApiError(400, 'referral.invalid_code', '초대코드를 찾을 수 없어요. 다시 확인해 주세요.');
+  if (referrer.id === expertId) throw new ApiError(400, 'referral.self', '내 초대코드는 넣을 수 없어요.');
   const cur = (
     await tx.query<{ referred_by: string | null; status: string; reviewed_at: string | null }>(
       'select referred_by, status, reviewed_at::text from expert_profiles where user_id = $1 for update',
@@ -119,7 +119,7 @@ export async function attachReferrer(tx: SqlExecutor, expertId: string, rawCode:
     throw new ApiError(409, 'referral.already_set', '추천한 분은 이미 정해져 있어 바꿀 수 없어요.');
   }
   if (cur.status !== 'draft' || cur.reviewed_at !== null) {
-    throw new ApiError(409, 'referral.too_late', '추천 코드는 심사 신청 전에만 넣을 수 있어요.');
+    throw new ApiError(409, 'referral.too_late', '초대코드는 심사 신청 전에만 넣을 수 있어요.');
   }
   await tx.query('update expert_profiles set referred_by = $2, referred_at = now() where user_id = $1', [expertId, referrer.id]);
 }

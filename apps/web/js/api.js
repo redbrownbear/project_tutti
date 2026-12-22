@@ -51,10 +51,7 @@ export const api = {
   notifyOpen: (categoryId, phone) => client.post(`/categories/${categoryId}/notify-open`, { phone }),
 
   // 주문(크리틱)
-  // opts: { repeatOfOrderId } (값이 있는 것만 보냄)
-  createOrder: (serviceId, opts = {}) => client.post("/orders", { serviceId, ...Object.fromEntries(Object.entries(opts).filter(([, v]) => v)) }),
-  // 같은 곡 다시 신청 금액 미리 보기(서버가 계산)
-  repeatOffer: (orderId, serviceId) => client.get(`/orders/${orderId}/repeat-offer${serviceId ? `?serviceId=${encodeURIComponent(serviceId)}` : ""}`),
+  createOrder: (serviceId) => client.post("/orders", { serviceId }),
   // 학생 → 선생님 코멘트 보완 요청 · 선생님 다시 보내기 · 답장 · 운영팀에 넘기기
   fixRequest: (id, body) => client.post(`/orders/${id}/fix-request`, body),
   fixResend: (id) => client.post(`/orders/${id}/fix-request/resend`, {}),
@@ -95,6 +92,11 @@ export const api = {
   createExpertProfile: (body) => client.post("/experts/profile", body),
   updateExpertProfile: (body) => client.patch("/experts/profile", body),
   submitExpertProfile: () => client.post("/experts/profile/submit", {}),
+  // 웹 v15 선생님 가입: 연락처 · 사진 · 임시저장
+  expertOnboarding: () => client.get("/experts/profile/onboarding"),
+  setExpertContact: (body) => client.put("/experts/profile/contact", body),
+  setExpertPhoto: (fileId) => client.put("/experts/profile/photo", { fileId }),
+  saveOnboardingDraft: (step, data) => client.put("/experts/profile/onboarding/draft", { step, data }),
   myServices: () => client.get("/experts/profile/services"),
   createService: (body) => client.post("/expert-services", body),
   updateService: (id, body) => client.patch(`/expert-services/${id}`, body),
@@ -106,12 +108,12 @@ export const api = {
   addExpertMedia: (body) => client.post("/experts/profile/media", body),
   deleteExpertMedia: (id) => client.delete(`/experts/profile/media/${id}`),
   settlements: () => client.get("/settlements"),
+  selfSettlement: () => client.get("/settlements/self"),
+  saveTaxProfile: (body) => client.put("/settlements/tax-profile", body),
   payoutAccount: () => client.get("/payout-account"),
   savePayoutAccount: (body) => client.put("/payout-account", body),
   acceptQuota: () => client.get("/experts/profile/intake"),
   setAcceptQuota: (body) => client.put("/experts/profile/intake", body),
-  repeatDiscount: () => client.get("/experts/profile/repeat-discount"),
-  setRepeatDiscount: (enabled) => client.put("/experts/profile/repeat-discount", { enabled }),
   expertIntake: (id) => client.get(`/experts/${id}/intake`, pub),
 
   // 레슨 · 노트 · 결제

@@ -4,13 +4,12 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { refundOrder } from '../payments/service.js';
-import type { TossClient } from '../payments/toss.js';
+import type { PaymentDeps } from '../payments/service.js';
 import { notify } from '../me/notify.js';
 import { LESSON_CANCEL_REASONS, requireLessonFreeCancel } from './lessons.js';
 import type { LessonCancelReason } from './lessons.js';
 import { transitionOrder } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
-import { checkRepeatOrder, repeatDiscountKrw } from './repeatDiscount.js';
 import { deadlineExtendHours, getOrderFor, getOrderRow } from './service.js';
 import type { OrderDetail } from './service.js';
 
@@ -20,7 +19,7 @@ import type { OrderDetail } from './service.js';
  */
 export async function cancelOrder(
   db: Db,
-  toss: TossClient | undefined,
+  pg: PaymentDeps | undefined,
   buyerId: string,
   id: string,
   reason?: string,
@@ -52,7 +51,7 @@ export async function cancelOrder(
       await markLesson(tx);
     });
   } else {
-    await refundOrder(db, toss, id, { actor: 'buyer', userId: buyerId, reason: reason || '수강생 취소' }, async (tx) => {
+    await refundOrder(db, pg, id, { actor: 'buyer', userId: buyerId, reason: reason || '수강생 취소' }, async (tx) => {
       const o = (
         await tx.query<{ status: OrderStatus; review_started_at: string | null }>(
           'select status, review_started_at::text from orders where id = $1',
@@ -101,31 +100,6 @@ export async function extendDeadline(db: Db, expertId: string, id: string): Prom
     });
   });
   return (await getOrderFor(db, expertId, id))!;
-}
-
-export type RepeatOffer = { pct: number; serviceId: string; priceKrw: number; discountKrw: number; amountKrw: number };
-
-/**
- * 같은 곡 다시 신청 금액 미리 보기(수강생). serviceId가 없으면 예전 신청의 상품. 다시 신청할 수 없으면 409.
- * 실제 금액은 주문을 만들 때 서버가 다시 계산한다.
- */
-export async function getRepeatOffer(db: SqlExecutor, buyerId: string, orderId: string, serviceId?: string): Promise<RepeatOffer> {
-  const o = await getOrderRow(db, orderId);
-  if (!o || o.buyerId !== buyerId) throw new ApiError(404, 'not_found', '예전 신청이 없어요.');
-  const sid = serviceId ?? o.serviceId;
-  const svc = sid
-    ? (
-        await db.query<{ price_krw: string | number }>(
-          `select price_krw from expert_services where id = $1 and expert_id = $2 and kind = 'crit' and status = 'active'`,
-          [sid, o.expertId],
-        )
-      ).rows[0]
-    : undefined;
-  if (!sid || !svc) throw new ApiError(409, 'order.repeat_not_allowed', '지금 신청할 수 있는 상품이 없어요.');
-  const pct = await checkRepeatOrder(db, buyerId, o.expertId, orderId);
-  const price = Number(svc.price_krw);
-  const discountKrw = repeatDiscountKrw(price, pct);
-  return { pct, serviceId: sid, priceKrw: price, discountKrw, amountKrw: price - discountKrw };
 }
 
 /** 선생님이 보완을 요청한다(접수 · 작성 중 → 보완 요청). 마감이 멈추고, 수강생이 다시 내면 이어진다. */

@@ -1,5 +1,5 @@
 # DEV(deploy.yml, main) · LIVE(deploy-live.yml, live 브랜치)가 함께 쓰는 배포 본체. 직접 실행하지 않는다.
-#  - API(lessonnote-api, Cloud Run): backend/api · database/migrations · Dockerfile이 바뀌면. 서버 테스트가 통과해야 올린다.
+#  - API(lessonnote-api, Cloud Run): backend/api · database/migrations · infra/gcs · Dockerfile이 바뀌면. 서버 테스트가 통과해야 올린다.
 #    마이그레이션은 서버가 시작할 때 자동 적용(MIGRATE_ON_START). LIVE는 올리기 직전에 Cloud SQL 백업을 만든다.
 #  - 웹 + 어드민(Firebase Hosting): apps/web · apps/admin · i18n · firebase.json · build-hosting이 바뀌면.
 #    APP_ENV(dev/live)에 맞는 설정으로 빌드한다(scripts/hosting-env.mjs).
@@ -60,7 +60,7 @@ jobs:
               files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
             fi
             api=false; web=false
-            if echo "$files" | grep -qE '^(backend/api/|database/migrations/|Dockerfile$|\.gcloudignore$)'; then api=true; fi
+            if echo "$files" | grep -qE '^(backend/api/|database/migrations/|infra/gcs/|Dockerfile$|\.gcloudignore$)'; then api=true; fi
             if echo "$files" | grep -qE '^\.github/workflows/(_deploy|deploy|deploy-live)\.yml$'; then api=true; web=true; fi
             if echo "$files" | grep -qE '^(apps/web/|apps/admin/|i18n/|firebase\.json$|\.firebaserc$|scripts/(build-hosting|hosting-env)\.mjs$)'; then web=true; fi
           fi
@@ -115,6 +115,13 @@ jobs:
             --update-env-vars "$vars"
           gcloud run services describe lessonnote-api --region "$REGION" --project "$PROJECT" \
             --format="value(status.latestReadyRevisionName,status.url)"
+      # 브라우저가 파일을 버킷에 바로 올리려면 웹 주소가 버킷 CORS에 있어야 한다. 빠지면 모든 업로드가 막힌다(2026-12-22 dev.lesson-link.co)
+      - name: 파일 버킷 CORS 맞추기
+        env:
+          APP_ENV: ${{ inputs.app_env }}
+        run: |
+          gcloud storage buckets update "gs://$PROJECT-lessonnote-media" --cors-file="infra/gcs/cors.$APP_ENV.json" --project "$PROJECT" \
+            || echo "::warning::버킷 CORS를 바꾸지 못했어요(infra/gcs/README.md). 새 웹 주소라면 업로드가 막혀요."
 
   web:
     needs: [plan, api]

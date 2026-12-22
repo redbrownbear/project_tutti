@@ -300,7 +300,6 @@ class _ProfileState extends State<_Profile> {
           KeyValues([
             if (policies['deliveryDays'] != null) (tr('step.arrived'), tr('app.teacher.018', {'policies': policies['deliveryDays']})),
             if (policies['baseMinutes'] != null) (tr('app.teacher.019'), tr('app.teacher.020', {'policies': policies['baseMinutes']})),
-            if (policies['repeatDiscount'] != null) (tr('app.teacher.021'), '${policies['repeatDiscount']}'),
           ]),
         ],
         const SizedBox(height: 6),

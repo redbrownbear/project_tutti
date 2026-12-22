@@ -17,7 +17,7 @@ export async function ordersPage(el, { query }) {
   const kind = KIND[query.kind] ? query.kind : "";
   const q = query.q ?? "";
   const overdue = query.overdue === "1";
-  el.innerHTML = String(html`<form class="bar" id="f"><input class="in" name="q" value="${q}" placeholder="상품명 · 수강생 · 선생님 · 주문 id" style="flex:1;min-width:200px">
+  el.innerHTML = String(html`<form class="bar" id="f"><input class="in" name="q" value="${q}" placeholder="상품명 · 학생 · 선생님 · 주문 id" style="flex:1;min-width:200px">
       <select class="sel" name="kind"><option value="">모든 상품</option>${Object.entries(KIND).map(([k, n]) => html`<option value="${k}" ${k === kind ? raw("selected") : ""}>${n}</option>`)}</select>
       <select class="sel" name="status"><option value="">모든 상태</option>${Object.entries(ORDER_STATUS).map(([k, [n]]) => html`<option value="${k}" ${k === status ? raw("selected") : ""}>${n}</option>`)}</select>
       <button class="btn">찾기</button></form>${overdue ? html`<p class="cnt">코멘트 마감이 지난 주문만 보고 있어요 · <a href="#/orders">모두 보기</a></p>` : ""}<div id="list"></div>`);
@@ -32,7 +32,7 @@ export async function ordersPage(el, { query }) {
   const draw = () => pagedTable(listEl, (cursor) => api.orders({ ...filter, cursor }), "orders", {
     empty: "찾는 주문이 없어요",
     head: html`<colgroup><col><col style="width:15%"><col style="width:15%"><col style="width:11%"><col style="width:12%"><col style="width:11%"></colgroup>
-      <thead><tr><th>상품</th><th>수강생</th><th>선생님</th><th>금액</th><th>상태</th><th>주문일</th></tr></thead>`,
+      <thead><tr><th>상품</th><th>학생</th><th>선생님</th><th>금액</th><th>상태</th><th>주문일</th></tr></thead>`,
     row: (o) => {
       const [sn, sc] = label(ORDER_STATUS, o.status);
       return html`<tr data-id="${o.id}"><td><b>${o.title || "(상품명 없음)"}</b><br><span class="cnt">${KIND[o.kind] ?? o.kind}${o.issueReportedAt ? " · 문제 신고됨" : ""}${o.deadlineExtendedAt ? " · 마감 미룸" : ""}</span></td>
@@ -56,7 +56,7 @@ export async function openOrder(id, redraw) {
     return html`<div class="ph"><div><small>${KIND[o.kind] ?? o.kind} 주문 · <span class="chip ${sc}">${sn}</span></small><h2>${o.title || "(상품명 없음)"}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
       <div class="pb">
         <div class="sec"><h4>주문</h4><dl class="kv"><dt>주문 id</dt><dd>${o.id}</dd><dt>금액</dt><dd>${won(o.amountKrw)}</dd>
-          <dt>수강생</dt><dd><a href="#/users?q=${o.buyer.id}">${who(o.buyer)}</a></dd><dt>선생님</dt><dd><a href="#/users?q=${o.expert.id}">${who(o.expert)}</a></dd>
+          <dt>학생</dt><dd><a href="#/users?q=${o.buyer.id}">${who(o.buyer)}</a></dd><dt>선생님</dt><dd><a href="#/users?q=${o.expert.id}">${who(o.expert)}</a></dd>
           <dt>주문일</dt><dd>${dateText(o.createdAt, true)}</dd>${o.paidAt ? html`<dt>결제</dt><dd>${dateText(o.paidAt, true)}</dd>` : ""}
           ${o.dueAt ? html`<dt>코멘트 마감</dt><dd>${dateText(o.dueAt, true)}</dd>` : ""}
           ${o.order?.discountKrw ? html`<dt>같은 곡 할인</dt><dd>정가 ${won(o.order.service?.priceKrw ?? 0)} − ${won(o.order.discountKrw)}${o.order.repeatOfOrderId ? html` · <a href="#/orders?q=${o.order.repeatOfOrderId}">예전 신청</a>` : ""}</dd>` : ""}
@@ -67,7 +67,7 @@ export async function openOrder(id, redraw) {
           ${o.lesson?.lateAckAt ? html`<dt>환불 불가 확인</dt><dd>${dateText(o.lesson.lateAckAt, true)}</dd>` : ""}
           ${o.lesson?.cancelledBy ? html`<dt>레슨 취소</dt><dd>${CANCELLED_BY[o.lesson.cancelledBy] ?? o.lesson.cancelledBy}${o.lesson.cancelReasonCode ? ` · ${LESSON_CANCEL_REASON[o.lesson.cancelReasonCode] ?? o.lesson.cancelReasonCode}` : ""}${o.lesson.cancelReasonText ? ` · ${o.lesson.cancelReasonText}` : ""}</dd>` : ""}
           ${o.feedback ? html`<dt>평점 · 한줄평</dt><dd>${o.feedback.rating ?? "-"} · ${o.feedback.headline ?? "-"}</dd>` : ""}</dl></div>
-        ${o.lesson?.changeRequests?.length ? html`<div class="sec"><h4>레슨 시간 변경</h4><dl class="kv">${o.lesson.changeRequests.map((r) => html`<dt>${dateText(r.createdAt, true)}</dt><dd>${r.requestedBy === "buyer" ? "수강생 부탁" : "선생님 제안"} · ${CHANGE_STATUS[r.status] ?? r.status}<br><span class="cnt">${dateText(r.previousStartsAt, true)} → ${r.proposedStartsAt ? dateText(r.proposedStartsAt, true) : "시간 미정"}${r.message ? ` · ${r.message}` : ""}</span></dd>`)}</dl></div>` : ""}
+        ${o.lesson?.changeRequests?.length ? html`<div class="sec"><h4>레슨 시간 변경</h4><dl class="kv">${o.lesson.changeRequests.map((r) => html`<dt>${dateText(r.createdAt, true)}</dt><dd>${r.requestedBy === "buyer" ? "학생 부탁" : "선생님 제안"} · ${CHANGE_STATUS[r.status] ?? r.status}<br><span class="cnt">${dateText(r.previousStartsAt, true)} → ${r.proposedStartsAt ? dateText(r.proposedStartsAt, true) : "시간 미정"}${r.message ? ` · ${r.message}` : ""}</span></dd>`)}</dl></div>` : ""}
         <div class="sec"><h4>상태 이력</h4><dl class="kv">${o.history.map((h) => html`<dt>${dateText(h.at, true)}</dt><dd>${label(ORDER_STATUS, h.to)[0]}${h.by ? ` · ${h.by}` : " · 시스템"}${h.reason ? html`<br><span class="cnt">${h.reason}</span>` : ""}</dd>`)}</dl></div>
         <div class="sec"><h4>결제</h4>${o.payments.length
           ? html`<dl class="kv">${o.payments.map((pm) => html`<dt>${label(PAYMENT_STATUS, pm.status)[0]}</dt><dd>${won(pm.amountKrw)}${pm.canceledKrw ? ` (취소 ${won(pm.canceledKrw)})` : ""} · ${dateText(pm.approvedAt ?? pm.createdAt, true)}<br><span class="cnt">${pm.providerOrderId}</span></dd>`)}</dl>`
@@ -85,7 +85,7 @@ export async function openOrder(id, redraw) {
     if (b.dataset.act === "refund") {
       const v = await confirmDialog({
         title: "전액 환불",
-        body: `${esc(data?.order.title ?? "")} · ${won(data?.order.amountKrw)}<br>토스페이먼츠 결제를 전액 취소해요. 지급 전 정산은 함께 취소돼요.`,
+        body: `${esc(data?.order.title ?? "")} · ${won(data?.order.amountKrw)}<br>결제사(페이플) 결제를 전액 취소해요. 지급 전 정산은 함께 취소돼요.`,
         fields: [{ key: "reason", label: "환불 사유(기록에 남아요)", type: "textarea", required: true }],
         ok: "환불",
         danger: true,

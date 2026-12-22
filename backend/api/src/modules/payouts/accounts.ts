@@ -15,12 +15,15 @@ import type { PayoutDeps } from './service.js';
 
 export type PayoutAccount = {
   id: string;
+  /** 지급대행 회사. 화면은 이 값으로 입력 칸을 고른다 */
+  provider: 'toss' | 'payple' | 'bank';
   businessType: BusinessType;
   bankCode: string;
   accountMasked: string;
   holderName: string;
   companyName: string | null;
-  status: SellerStatus | null;
+  /** 토스: 셀러 상태, 페이플: VERIFIED | REVERIFY_REQUIRED */
+  status: string | null;
   /** 지급 받을 수 있는 상태인지(본인인증까지 끝남) */
   canReceive: boolean;
   updatedAt: string;
@@ -44,6 +47,7 @@ const ACCOUNT_COLS =
 function toAccount(r: AccountRow): PayoutAccount {
   return {
     id: r.id,
+    provider: 'toss',
     businessType: r.business_type,
     bankCode: r.bank_code,
     accountMasked: r.account_masked,
@@ -65,7 +69,7 @@ export type PayoutAccountInput = {
   company?: { name: string; representativeName: string; businessRegistrationNumber: string } | undefined;
 };
 
-function mask(accountNumber: string): string {
+export function mask(accountNumber: string): string {
   return `****${accountNumber.slice(-4)}`;
 }
 
@@ -76,11 +80,11 @@ function newRefSellerId(): string {
 
 async function activeAccount(db: SqlExecutor, expertId: string): Promise<AccountRow | undefined> {
   return (
-    await db.query<AccountRow>(`select ${ACCOUNT_COLS} from payout_accounts where expert_id = $1 and is_active`, [expertId])
+    await db.query<AccountRow>(`select ${ACCOUNT_COLS} from payout_accounts where expert_id = $1 and is_active and provider = 'toss'`, [expertId])
   ).rows[0];
 }
 
-async function requireApprovedExpert(db: SqlExecutor, userId: string): Promise<void> {
+export async function requireApprovedExpert(db: SqlExecutor, userId: string): Promise<void> {
   const st = (await db.query<{ status: string }>('select status from expert_profiles where user_id = $1', [userId])).rows[0];
   if (st?.status !== 'approved') throw new ApiError(403, 'expert.not_approved', '승인된 선생님만 정산 계좌를 등록할 수 있어요.');
 }

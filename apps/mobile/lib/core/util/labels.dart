@@ -96,6 +96,19 @@ Map<String, (String, Tone)> get settleStatus => {
   'failed': (tr('pro.089'), Tone.red),
   'held': (tr('pro.090'), Tone.red),
   'cancelled': (tr('common.cancel'), Tone.mute),
+  'adjusted': (tr('pro.settle_adjusted'), Tone.red),
+};
+
+/// 자체 정산 지급 상태(선생님에게는 준비 중 · 이체 중 · 완료 · 실패 · 취소로만)
+Map<String, (String, Tone)> get selfPayoutStatus => {
+  'pending': (tr('pro.self_st_preparing'), Tone.orange),
+  'reviewing': (tr('pro.self_st_preparing'), Tone.orange),
+  'approved': (tr('pro.self_st_preparing'), Tone.orange),
+  'processing': (tr('pro.self_st_transferring'), Tone.orange),
+  'unknown': (tr('pro.self_st_transferring'), Tone.orange),
+  'completed': (tr('my.reward_paid'), Tone.green),
+  'failed': (tr('pro.089'), Tone.red),
+  'canceled': (tr('common.cancel'), Tone.mute),
 };
 Map<String, String> get productType => {'crit': tr('method.comment'), 'lesson': tr('home.hero_title_em'), 'note': tr('orders.046')};
 
@@ -175,6 +188,11 @@ Map<String, (String, Tone, String)> get sellerStatus => {
   'PARTIALLY_APPROVED': (tr('pro.135'), Tone.green, tr('pro.136')),
   'KYC_REQUIRED': (tr('pro.137'), Tone.orange, tr('pro.138')),
   'APPROVED': (tr('pro.135'), Tone.green, ''),
+  // 페이플: 실명조회로 확인됨 / 이체가 거절돼 다시 확인해야 함
+  'VERIFIED': (tr('pro.135'), Tone.green, ''),
+  'REVERIFY_REQUIRED': (tr('pro.payple_reverify'), Tone.red, tr('pro.payple_reverify_note')),
+  // 자체 정산: 회사가 직접 이체할 계좌가 등록됨
+  'REGISTERED': (tr('pro.self_registered'), Tone.green, ''),
 };
 
 /// 코멘트 항목별 점수(앱 v14, 서버 SCORE_ITEMS와 같은 순서)

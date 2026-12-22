@@ -1,4 +1,4 @@
-// 친구 초대 링크(?ref=코드). 들어오면 코드를 이 기기에 저장해 두고, 선생님 가입 때 추천한 분으로 넣는다.
+// 초대는 코드로만 한다(2026-12-22 사용자). 예전에 나간 초대 링크(?ref=코드)로 들어오면 선생님 가입의 초대코드 칸을 미리 채워 준다.
 // 주소창에서는 ref만 지운다(다른 값 — 로그인 · 결제에서 돌아온 값 — 은 그대로).
 const KEY = "lessonlink.ref";
 const CODE = /^[A-Za-z0-9]{4,16}$/;
@@ -32,9 +32,4 @@ export function clearRef() {
   } catch {
     // 위와 같음
   }
-}
-
-/** 내 초대 링크 */
-export function inviteLink(code) {
-  return `${location.origin}/?ref=${encodeURIComponent(code)}`;
 }

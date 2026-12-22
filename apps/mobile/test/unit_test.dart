@@ -109,6 +109,10 @@ void main() {
       expect(r!.ok, isTrue);
       expect(r.amount, 30000);
       expect(r.paymentKey, 'pk');
+      expect(r.done, isFalse);
+      // 페이플: 서버가 승인까지 끝내고 done=1로 돌려보낸다
+      final d = readPayReturn(Uri.parse('${AppConfig.webOrigin}/?paid=o1&done=1'), 'o1');
+      expect(d!.ok && d.done, isTrue);
       final f = readPayReturn(Uri.parse('${AppConfig.webOrigin}/?payfail=o1&code=PAY_PROCESS_CANCELED&message=x'), 'o1');
       expect(f!.ok, isFalse);
       expect(readPayReturn(Uri.parse('https://example.com/other'), 'o1'), isNull);
