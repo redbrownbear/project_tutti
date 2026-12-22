@@ -53,5 +53,7 @@ jobs:
       test_login_emails: pg-review@lesson-link.co,pg-teacher@lesson-link.co
       # 심사용 선생님은 신청하면 바로 승인(LIVE에는 관리자 테스트 계정이 없어서)
       test_auto_approve_emails: pg-teacher@lesson-link.co
+      # LIVE 첫 관리자(2026-12-22 사용자 승인). 다른 관리자는 관리자 웹 회원 › 관리자에서 추가한다
+      admin_bootstrap_emails: georgios2974@marketmile.net,ceo@marketmile.net
       sql_instance: ${{ vars.LIVE_SQL_INSTANCE || 'lessonnote-live' }}
       target: ${{ inputs.target }}
