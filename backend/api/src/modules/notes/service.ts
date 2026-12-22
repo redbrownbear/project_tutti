@@ -359,7 +359,9 @@ export async function submitNote(db: Db, storage: FileStorage | undefined, exper
     await checkPrice(tx, n.priceKrw);
     const old = (await tx.query<{ preview_file_id: string | null }>('select preview_file_id from comment_notes where id = $1', [id])).rows[0]!.preview_file_id;
     const preview = await makeNotePreview(tx, storage, id);
-    await tx.query(`update comment_notes set status = 'pending', review_note = null, preview_file_id = $2, preview_pages = $3 where id = $1`, [
+    // 쪽이 바뀌었을 수 있으니 묶어 둔 PDF는 비운다(다음에 받을 때 다시 만든다)
+    await tx.query(`update media_files set status = 'deleted', deleted_at = now() where id = (select pdf_file_id from comment_notes where id = $1)`, [id]);
+    await tx.query(`update comment_notes set status = 'pending', review_note = null, preview_file_id = $2, preview_pages = $3, pdf_file_id = null where id = $1`, [
       id,
       preview.fileId,
       [preview.pageNo],

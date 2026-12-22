@@ -134,8 +134,8 @@ function allowedTypesFor(purpose: UploadPurpose): FileType[] {
 
 export async function retentionDays(db: SqlExecutor, purpose: string): Promise<number | null> {
   // 프로필 사진은 선생님이 바꾸거나 탈퇴할 때까지 둔다
-  // 서버가 만든 악보 맛보기 이미지는 노트와 함께 둔다
-  if (purpose === 'profile' || purpose === 'note_preview') return null;
+  // 서버가 만든 악보 맛보기 이미지 · 묶은 PDF는 노트와 함께 둔다
+  if (purpose === 'profile' || purpose === 'note_preview' || purpose === 'note_pdf') return null;
   // 제출 파일은 기획서 5장의 보관 일수, 음성 피드백 보관 기간은 미정(19장 5번) — 정해지기 전에는 만료하지 않는다
   // 필기 피드백 이미지 보관 기간도 미정(시안: 확정 뒤 1년) — 정해지기 전에는 만료하지 않는다
   const key =

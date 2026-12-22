@@ -166,6 +166,22 @@ describe('코멘트 노트', () => {
     expect(mine[0].purchase).toMatchObject({ orderId: again.id, amountKrw: 16000 });
     expect(mine[0].purchase.paidAt).toBeTruthy();
     expect((await w.call('POST', `/notes/${id}/purchase`, B, { agreed: true })).status).toBe(409);
+    // 산 악보는 쪽 이미지를 묶은 PDF로 내려받는다. 처음 받은 시각이 구매 정보에 남고, 파일은 한 번만 만든다
+    expect(mine[0].purchase.downloadedAt).toBeNull();
+    const pdf = await w.json(await w.call('POST', `/notes/${id}/pdf`, B));
+    expect(pdf).toMatchObject({ pageCount: 3 });
+    const pdfPath = (await w.db.query<{ storage_path: string }>(`select m.storage_path from comment_notes n join media_files m on m.id = n.pdf_file_id where n.id = $1`, [id])).rows[0]!.storage_path;
+    expect(pdf.url).toContain(pdfPath);
+    const bytes = await w.storage.read(pdfPath);
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    const { PDFDocument } = await import('pdf-lib');
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(3);
+    expect((await w.json(await w.call('POST', `/notes/${id}/pdf`, B))).url).toContain(pdfPath);
+    expect((await w.db.query(`select 1 from media_files where purpose = 'note_pdf'`)).rows).toHaveLength(1);
+    expect((await w.json(await w.call('GET', '/notes/purchased', B))).notes[0].purchase.downloadedAt).toBeTruthy();
+    // 올린 선생님도 받을 수 있고, 사지 않은 사람은 못 받는다
+    expect((await w.call('POST', `/notes/${id}/pdf`, E)).status).toBe(200);
+    expect((await w.call('POST', `/notes/${id}/pdf`, O)).status).toBe(404);
     // 다른 사람은 여전히 잠김
     expect((await w.call('GET', `/media/${files[2]}/access`, O)).status).toBe(404);
 

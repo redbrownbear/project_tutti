@@ -37,6 +37,12 @@ export async function inspectImage(data: Buffer): Promise<ImageInfo | null> {
   }
 }
 
+/** PDF에 넣을 수 없는 형식(WebP)을 JPEG로 바꾼다 */
+export async function toJpeg(data: Buffer): Promise<Buffer> {
+  const sharp = await lib();
+  return sharp(data, { failOn: 'error' }).rotate().flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
+}
+
 // 맛보기 이미지 가로 크기. 화면에서 읽기에는 충분하고, 원본을 대신하기에는 작다
 const PREVIEW_WIDTH = 1200;
 // 모자이크 한 칸 크기(맛보기 가로 기준 픽셀). 음표 · 필기를 알아볼 수 없을 만큼

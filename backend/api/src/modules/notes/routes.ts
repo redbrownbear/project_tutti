@@ -3,6 +3,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { listMarket, marketDetail, MARKET_SORTS, setMarketCopy } from './market.js';
 import { requireUser } from '../auth/middleware.js';
+import { notePdfDownload } from './pdf.js';
 import { adminNotePages, listNotesForAdmin, recentNotePurchases, reviewNote } from './admin.js';
 import { getNoteOnSale, listNotesOnSale, listPurchasedNotes, notePagesFor, purchaseNote } from './sales.js';
 import { createNote, deleteNotePage, listMyNotes, notePricePolicy, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
@@ -126,6 +127,11 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
     const r = await notePagesFor(deps.db, c.get('user').id, nid);
     if (!r) return fail(c, 404, 'not_found', '노트가 없어요.');
     return c.json(r);
+  });
+  // 산 악보 PDF(쪽 이미지를 묶은 것). 주소를 만드는 요청이라 POST — 처음 받은 시각을 주문에 남긴다
+  app.post('/notes/:id/pdf', async (c) => {
+    const nid = idParam(c, '악보가 없어요.');
+    return c.json(await notePdfDownload(deps.db, deps.storage, c.get('user').id, nid));
   });
   app.put('/notes/:id/pages/:pageNo', async (c) => {
     const nid = idParam(c, '노트가 없어요.');
