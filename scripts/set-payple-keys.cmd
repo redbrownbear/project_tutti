@@ -60,6 +60,7 @@ echo 끝났어요. 남은 일:
 echo  1) 페이플 파트너관리자 ^> 기본정보 ^> 웹훅 URL: !API!/payments/payple/webhook
 echo  2) 관리자 ^> 설정 ^> 오픈 점검에서 결제 줄 확인, 정책 payment_test_mode 끄기
 echo  3) %WEB% 에서 코멘트 결제 한 번(테스트 카드는 24시간 안에 자동 취소)
+pause
 endlocal
 exit /b 0
 
@@ -74,5 +75,6 @@ exit /b 0
 
 :fail
 echo 실패했어요. 위 메시지를 Claude에게 보여 주세요.
+pause
 endlocal
 exit /b 1
