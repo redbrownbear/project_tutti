@@ -1244,3 +1244,42 @@ body.onb #toast.on { transform: translate(-50%, 0); }
 .w16mb .nt { margin: 10px 0 0; font-size: 12px; color: #8A8A83; text-align: center; word-break: keep-all; text-wrap: balance; }
 .w6md .w6buy .mkown1 { color: #2E7D32; font-weight: 600; }
 @media (max-width: 560px) { .w16mb { padding: 12px; align-items: flex-end; } .w16mb .pn { padding: 26px 20px 20px; } }
+
+/* ── 악보마켓에 악보 올리기(웹 v16 시안 .w15up2 · .w15pgs · .w15fm · .w15ls) ── */
+.mkup { max-width: 760px; }
+.mkup .pn h3 small { font-weight: 400; color: var(--mute); font-size: 12.5px; }
+.mkup .rq { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--o); }
+.mkup .mkup-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.mkup .mkup-v { margin: 0; font-size: 14.5px; }
+.mkup .chip:disabled { opacity: .55; cursor: default; }
+.mkup-ok { display: flex; gap: 10px; align-items: flex-start; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 14px; cursor: pointer; }
+.mkup-ok input { margin-top: 3px; flex: none; }
+.mkup-ft { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.mkup-ft .b { height: 46px; padding: 0 20px; display: inline-flex; align-items: center; }
+.mkup #work { min-height: 20px; margin: 12px 0 0; text-align: right; }
+.w15up2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.w15up2 .file { display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; min-height: 96px; border: 1.5px dashed #C9C8C2; border-radius: 12px; background: #FAF9F6; cursor: pointer; font: inherit; padding: 16px; }
+.w15up2 .file:hover { border-color: #191917; background: #fff; }
+.w15up2 .file b { font-size: 14.5px; }
+.w15up2 .file small { font-size: 12.5px; color: #8A8A83; }
+.w15pgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.w15pgs .pg { position: relative; aspect-ratio: 3/4; border: 1px solid #E2E1DB; border-radius: 6px; background: #fff; overflow: hidden; }
+.w15pgs .pg img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.w15pgs .pg i { position: absolute; left: 6px; bottom: 5px; font-style: normal; font-size: 11px; color: #55554F; background: #ffffffd9; border-radius: 4px; padding: 1px 5px; }
+.w15pgs .pg em { position: absolute; right: 6px; top: 6px; font-style: normal; font-size: 10.5px; font-weight: 700; color: #fff; background: #FB4913; border-radius: 4px; padding: 2px 5px; }
+.w15pgs .pg.more { display: grid; place-items: center; background: #FAF9F6; color: #66665F; font-size: 13px; font-weight: 700; }
+.w15fm { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 12px; padding: 12px 14px; background: #FAF9F6; border-radius: 10px; }
+.w15fm div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.w15fm b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w15fm small { font-size: 12.5px; color: #8A8A83; }
+.mkup .lnk, .w15fm .lnk { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: #191917; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.w15ls { margin-top: 14px; border-top: 1px solid #EEEBE4; }
+.w15ls .li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 22px; align-items: center; padding: 14px 0; color: inherit; text-decoration: none; }
+.w15ls .li + .li { border-top: 1px solid #EEEBE4; }
+.w15ls .li:hover b { text-decoration: underline; }
+.w15ls .gr { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.w15ls .gr b { font-size: 14.5px; }
+.w15ls .gr small { font-size: 12.5px; color: #8A8A83; }
+.w15ls .w15pr { font-weight: 700; font-size: 14px; }
+.w15ls .w15sc { font-size: 13px; color: #66665F; min-width: 64px; text-align: right; }
+@media (max-width: 560px) { .mkup .mkup-g2, .w15up2 { grid-template-columns: 1fr; } .w15ls .li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; } .mkup-ft .b { flex: 1; justify-content: center; } }

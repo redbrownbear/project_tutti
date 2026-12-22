@@ -18,7 +18,7 @@ export async function proServicesPage(el, { query = {} } = {}) {
       <div class="cols" style="margin-top:16px"><div class="pn"><h3>${tr("po.intake")}</h3><div id="intake"></div></div>
         <div class="pn"><h3>${tr("ob.p_items")}</h3><ul class="obol"><li>${tr("tv.get_note")}</li><li>${tr("tv.get_answers")}</li><li>${tr("tv.get_fix")}</li><li>${tr("tv.get_scores")}</li></ul>
           <h3 style="margin-top:18px">${tr("ob.p_how")}</h3><ol class="obol"><li>${tr("ob.p_how1")}</li><li>${tr("ob.p_how2")}</li><li>${tr("ob.p_how3")}</li></ol></div></div></div>
-    <div id="pt-market" style="padding-bottom:80px"><p class="note" style="margin-bottom:12px">${tr("po.market_sub")}</p><div id="more"></div></div></div>`);
+    <div id="pt-market" style="padding-bottom:80px"><div id="more"></div></div></div>`);
   const tabs = () => {
     el.querySelector("#ptabs").innerHTML = String(html`<button type="button" data-ptab="comment" class="${tab === "comment" ? "on" : ""}">${tr("v15.sec_comment")}</button><button type="button" data-ptab="market" class="${tab === "market" ? "on" : ""}">${tr("nav.market")}</button>`);
     el.querySelector("#pt-comment").hidden = tab !== "comment";

@@ -554,7 +554,7 @@ async function setupView(host, data, n) {
       go(to);
     };
     el.querySelector("#skip").addEventListener("click", () => finish("/pro"));
-    el.querySelector("#go").addEventListener("click", () => finish("/pro/services?tab=market"));
+    el.querySelector("#go").addEventListener("click", () => finish("/pro/notes/new"));
   }
   el.querySelector("[data-back]").addEventListener("click", () => (n > 1 ? setupView(host, data, n - 1) : back()));
 }

@@ -3178,3 +3178,56 @@ v16.a6_days,선생님이 신청을 수락한 날부터 {n}일 안에 보내드�
 v16.pain4,지금 선생님 몰래|다른 선생님 의견도 듣고 싶어요,I want another teacher's opinion without my teacher knowing,今の先生に内緒で他の先生の意見も聞きたい,웹 v16 소개 · |는 줄바꿈
 v16.pain5,혼자 연습하면 뭘 고쳐야 할지|모르겠어요,"Practicing alone, I don't know what to fix",ひとりで練習すると何を直せばいいか分からない,웹 v16 소개 · |는 줄바꿈
 v16.pain6,연습실에선 되는데|무대에만 서면 무너져요,"Fine in the practice room, falls apart on stage",練習室ではできるのに舞台に立つと崩れてしまう,웹 v16 소개 · |는 줄바꿈
+mk.pdf_load_failed,PDF를 읽는 도구를 불러오지 못했어요. 잠시 후 다시 하거나 이미지로 올려 주세요.,Couldn't load the PDF reader. Try again shortly or upload images instead.,PDFを読み込むツールを読み込めませんでした。しばらくしてからやり直すか、画像でアップロードしてください。,웹 v16 악보마켓 올리기
+mk.pdf_locked,암호가 걸린 PDF는 올릴 수 없어요. 암호를 풀고 다시 올려 주세요.,Password-protected PDFs can't be uploaded. Remove the password and try again.,パスワード付きのPDFはアップロードできません。解除してからもう一度お試しください。,웹 v16 악보마켓 올리기
+mk.pdf_unreadable,PDF를 읽을 수 없어요. 파일을 확인하거나 이미지로 올려 주세요.,This PDF can't be read. Check the file or upload images instead.,PDFを読み取れません。ファイルを確認するか、画像でアップロードしてください。,웹 v16 악보마켓 올리기
+mk.pdf_too_long,{n}쪽까지만 올릴 수 있어요.,You can upload up to {n} pages.,{n}ページまでアップロードできます。,웹 v16 악보마켓 올리기
+mk.up_title,악보마켓에 악보 올리기,Upload a score to the Score Market,楽譜マーケットに楽譜をアップロード,웹 v16 악보마켓 올리기
+mk.up_sub,직접 필기한 해설 악보를 곡 단위로 팔아요. 운영팀 확인 뒤 악보마켓에 올라가요.,Sell your annotated scores piece by piece. They appear in the Score Market after our team reviews them.,直接書き込んだ解説楽譜を曲ごとに販売します。運営チームの確認後に楽譜マーケットに掲載されます。,웹 v16 악보마켓 올리기
+mk.up_suspended,판매 중지 사유,Reason for suspension,販売停止の理由,웹 v16 악보마켓 올리기
+mk.up_file,악보 파일,Score file,楽譜ファイル,웹 v16 악보마켓 올리기
+mk.up_file_sub,PDF 또는 이미지 (JPG · PNG 여러 장),PDF or images (multiple JPG · PNG),PDFまたは画像（JPG・PNG複数枚）,웹 v16 악보마켓 올리기
+mk.up_info,악보 정보,Score details,楽譜情報,웹 v16 악보마켓 올리기
+mk.up_piece,곡 이름,Piece,曲名,웹 v16 악보마켓 올리기
+mk.up_piece_ph,"예) Ballade No.1 in G minor, Op.23","e.g. Ballade No.1 in G minor, Op.23","例）Ballade No.1 in G minor, Op.23",웹 v16 악보마켓 올리기
+mk.up_composer_ph,예) F. Chopin,e.g. F. Chopin,例）F. Chopin,웹 v16 악보마켓 올리기
+mk.up_price,가격 (원),Price (KRW),価格（ウォン）,웹 v16 악보마켓 올리기
+mk.up_price_ph,예) 15000,e.g. 15000,例）15000,웹 v16 악보마켓 올리기
+mk.up_unit,{unit}원 단위,in units of {unit} KRW,{unit}ウォン単位,웹 v16 악보마켓 올리기
+mk.up_price_selling,판매 중에는 가격과 소개 문구만 바꿀 수 있어요. 바꾼 가격은 새 주문부터 적용돼요.,While on sale you can change only the price and the intro text. A new price applies to new orders.,販売中は価格と紹介文のみ変更できます。新しい価格は新規注文から適用されます。,웹 v16 악보마켓 올리기
+mk.up_copy,악보마켓 소개,Score Market intro,楽譜マーケットの紹介,웹 v16 악보마켓 올리기
+mk.up_copy_sub,선택 · 목록과 상세에 보여요,Optional · shown in the list and on the detail page,任意・一覧と詳細に表示されます,웹 v16 악보마켓 올리기
+mk.up_submit,판매 신청하기,Submit for sale,販売を申請する,웹 v16 악보마켓 올리기
+mk.up_pdf,＋ PDF 올리기,＋ Upload PDF,＋ PDFをアップロード,웹 v16 악보마켓 올리기
+mk.up_pdf_sub,스캔 · 태블릿 필기 PDF,Scanned or tablet-annotated PDF,スキャン・タブレット書き込みPDF,웹 v16 악보마켓 올리기
+mk.up_img,＋ 이미지 올리기,＋ Upload images,＋ 画像をアップロード,웹 v16 악보마켓 올리기
+mk.up_img_sub,사진 · 스캔 이미지 여러 장,Multiple photos or scans,写真・スキャン画像複数枚,웹 v16 악보마켓 올리기
+mk.up_preview_hint,맛보기는 첫 쪽 위쪽만 선명하게 보여요,The preview shows only the top of the first page clearly,お試しは1ページ目の上部だけ鮮明に表示されます,웹 v16 악보마켓 올리기
+mk.up_saved_pages,올린 악보 {n}쪽,{n} pages uploaded,アップロード済みの楽譜 {n}ページ,웹 v16 악보마켓 올리기
+mk.up_first_preview,"첫 쪽 위쪽만 맛보기로 선명하게 보이고, 나머지는 결제 뒤 열려요",Only the top of the first page is shown clearly as a preview; the rest opens after payment,1ページ目の上部だけお試しで鮮明に表示され、残りは決済後に開きます,웹 v16 악보마켓 올리기
+mk.up_repick,다시 올리기,Upload again,アップロードし直す,웹 v16 악보마켓 올리기
+mk.up_keep,지금 악보 그대로 두기,Keep the current score,今の楽譜のままにする,웹 v16 악보마켓 올리기
+mk.up_not_pdf,PDF 파일을 골라 주세요,Please choose a PDF file,PDFファイルを選んでください,웹 v16 악보마켓 올리기
+mk.up_not_image,JPG · PNG 이미지만 올릴 수 있어요,Only JPG · PNG images can be uploaded,JPG・PNG画像のみアップロードできます,웹 v16 악보마켓 올리기
+mk.up_reading_pdf,PDF를 쪽 그림으로 바꾸는 중이에요…,Converting the PDF into page images…,PDFをページ画像に変換しています…,웹 v16 악보마켓 올리기
+mk.up_reading_pdf_n,PDF를 쪽 그림으로 바꾸는 중이에요… {done} / {total},Converting the PDF into page images… {done} / {total},PDFをページ画像に変換しています… {done} / {total},웹 v16 악보마켓 올리기
+mk.up_pdf_label,{name} · {n}쪽,{name} · {n} pages,{name}・{n}ページ,웹 v16 악보마켓 올리기
+mk.up_img_label,악보 이미지 {n}장,{n} score images,楽譜画像 {n}枚,웹 v16 악보마켓 올리기
+mk.up_need_piece,곡 이름을 적어 주세요,Please enter the piece,曲名を入力してください,웹 v16 악보마켓 올리기
+mk.up_need_price,가격을 적어 주세요,Please enter the price,価格を入力してください,웹 v16 악보마켓 올리기
+mk.up_need_file,악보 파일을 올려 주세요,Please upload the score file,楽譜ファイルをアップロードしてください,웹 v16 악보마켓 올리기
+mk.up_need_right,저작권 확인에 체크해 주세요,Please tick the copyright confirmation,著作権の確認にチェックしてください,웹 v16 악보마켓 올리기
+mk.up_saving,저장하는 중이에요…,Saving…,保存しています…,웹 v16 악보마켓 올리기
+mk.up_uploading_n,악보를 올리는 중이에요… {done} / {total}쪽,Uploading the score… page {done} / {total},楽譜をアップロードしています… {done} / {total}ページ,웹 v16 악보마켓 올리기
+mk.up_submitting,맛보기를 만들고 판매를 신청하는 중이에요…,Creating the preview and submitting…,お試しを作成して販売を申請しています…,웹 v16 악보마켓 올리기
+mk.up_submitted,판매를 신청했어요. 운영팀이 확인한 뒤 악보마켓에 올라가요.,Submitted. It will appear in the Score Market after our team reviews it.,販売を申請しました。運営チームの確認後に楽譜マーケットに掲載されます。,웹 v16 악보마켓 올리기
+mk.my_title,내 악보,My scores,自分の楽譜,웹 v16 악보마켓 올리기
+mk.my_count,판매 중 {n}곡,{n} on sale,販売中 {n}曲,웹 v16 악보마켓 올리기
+mk.my_add,＋ 악보 올리기,＋ Upload score,＋ 楽譜をアップロード,웹 v16 악보마켓 올리기
+mk.my_sub,직접 필기한 해설 악보를 곡 단위로 팔아요,Sell your annotated scores piece by piece,直接書き込んだ解説楽譜を曲ごとに販売します,웹 v16 악보마켓 올리기
+mk.my_range,가격 {min}~{max}원,price {min}–{max} KRW,価格 {min}〜{max}ウォン,웹 v16 악보마켓 올리기
+mk.my_flow,운영팀 확인 뒤 판매 · 결제되면 바로 정산 확정,sold after our team's review · settlement is confirmed as soon as it's paid,運営チームの確認後に販売・決済されるとすぐに精算確定,웹 v16 악보마켓 올리기
+mk.my_sold,{n}건 판매,{n} sold,{n}件販売,웹 v16 악보마켓 올리기
+mk.my_empty,올린 악보가 아직 없어요,No scores uploaded yet,アップロードした楽譜はまだありません,웹 v16 악보마켓 올리기
+mk.my_empty_sub,직접 필기한 해설 악보를 올려 보세요,Upload a score you annotated yourself,直接書き込んだ解説楽譜をアップロードしてみましょう,웹 v16 악보마켓 올리기
+mk.my_refund,"악보마켓 악보는 학생이 결제하면 바로 받아서, 구매 후 환불이 없어요.","Students get Score Market scores right after paying, so there are no refunds after purchase.",楽譜マーケットの楽譜は決済後すぐに受け取れるため、購入後の返金はありません。,웹 v16 악보마켓 올리기
