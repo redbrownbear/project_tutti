@@ -46,6 +46,8 @@ export async function maybeOnboard() {
   }
   const me = (await api.myProfile().catch(() => null))?.profile;
   if (!me) return false;
+  // 정보를 받는 사이 다른 화면(선생님 가입 등)으로 갔으면 띄우지 않는다 — 가입 질문은 선생님 찾기에서만
+  if (!["/", "/find"].includes(location.pathname)) return false;
   // 웹 v16: 질문을 마치면 바로 선생님 찾기로 간다(이용 안내는 마이에서 직접 연다)
   return me.student?.onboardedAt ? false : onboardingDialog(me);
 }

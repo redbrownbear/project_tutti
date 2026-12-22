@@ -82,6 +82,7 @@ export const api = {
   submission: (id) => client.get(`/submissions/${id}`),
   comments: (submissionId) => client.get(`/submissions/${submissionId}/comments`),
   addComment: (submissionId, body) => client.post(`/submissions/${submissionId}/comments`, body),
+  updateComment: (id, body) => client.patch(`/comments/${id}`, body),
   deleteComment: (id) => client.delete(`/comments/${id}`),
   saveFeedback: (orderId, body) => client.put(`/orders/${orderId}/feedback`, body),
   myFiles: () => client.get("/me/files"),

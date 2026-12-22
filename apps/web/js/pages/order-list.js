@@ -1,9 +1,10 @@
 // 주문 목록(수강생 · 선생님 공용 renderOrderList, /orders 화면).
 import { api } from "../api.js";
 import { kstText } from "../lesson-ui.js";
-import { ACTIVE, DONE, awaitingAccept, statusChip, teacherName } from "../labels.js";
+import { ACTIVE, DONE, awaitingAccept, isCritDraft, statusChip, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { orderCard } from "./order-buyer.js";
 
 const TABS = [
   ["all", tr("orders.001"), () => true],
@@ -73,32 +74,49 @@ const MY_TABS = [
 
 export async function ordersPage(el, { query = {} } = {}) {
   let tab = MY_TABS.some(([k]) => k === query.tab) ? query.tab : "all";
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${tr("v15.nav_my_comments")}</h1><p>${tr("v15.orders_sub")}</p></div><div id="list"></div></div>`);
+  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${tr("v15.nav_my_comments")}</h1><p>${tr("w16c.list_sub")}</p></div><div id="list"></div></div>`);
   const listEl = el.querySelector("#list");
   let orders = [];
+  // 카드에 쓰는 덧붙임: 가장 최근 제출(곡 이름 · 길이 · 결과 화면 주소), 정책 일수
+  const subs = new Map();
+  const x = { acceptHours: null, autoDays: null };
   const load = async () => {
     let cursor;
     do {
       const r = await api.orders({ role: "buyer", cursor, limit: 50 });
-      orders = orders.concat((r.orders ?? []).filter((o) => (o.service?.kind ?? "crit") === "crit"));
+      // 결제 전 신청은 아직 주문이 아니다(선생님 프로필에서 이어서 한다)
+      orders = orders.concat((r.orders ?? []).filter((o) => (o.service?.kind ?? "crit") === "crit" && !isCritDraft(o)));
       cursor = r.nextCursor ?? undefined;
     } while (cursor && orders.length < 300);
   };
-  const item = (o) => {
-    const when = tr("orders.012", { created: dateText(o.createdAt) });
-    return html`<a class="ord" href="/orders/${o.id}"><span>${raw(statusChip(o.status, "buyer", o.service?.kind, awaitingAccept(o)))}</span>
-      <span><b>${o.service?.title ?? tr("orders.015")}</b>${o.fixRequestOpen ? html` <span class="chip">${tr("ov.tab_fix")}</span>` : ""}<small>${teacherName(o.service?.expertDisplayName)} · ${when}</small></span>
-      <span class="due">${won(o.amountKrw)}</span><span class="chev"></span></a>`;
+  /** 목록 응답에 없는 것(곡 이름, 보완 요청 사유 · 기한, 자동 취소 여부)을 주문별로 채운다 — 화면에 먼저 그리고 뒤따라 고친다 */
+  const enrich = async () => {
+    const [policy, expert] = await Promise.all([api.refundPolicy().catch(() => null), orders[0] ? api.expert(orders[0].expertId).catch(() => null) : null]);
+    x.acceptHours = policy?.orderAcceptHours ?? null;
+    x.autoDays = expert?.expert?.policies?.order_auto_confirm_days ?? null;
+    await Promise.all(orders.slice(0, 60).map(async (o, i) => {
+      const needDetail = o.fixRequestOpen || ["revision_requested", "refunded", "refund_requested", "cancelled"].includes(o.status);
+      const [s, d] = await Promise.all([
+        ["paid", "waiting_submission"].includes(o.status) ? null : api.submissions(o.id).catch(() => null),
+        needDetail ? api.order(o.id).catch(() => null) : null,
+      ]);
+      const last = s?.submissions?.[s.submissions.length - 1];
+      if (last) subs.set(o.id, last);
+      if (d?.order) orders[i] = { ...o, ...d.order };
+    }));
   };
   const draw = () => {
     const f = MY_TABS.find(([k]) => k === tab)[2];
     const show = orders.filter(f);
-    return html`<div class="gtabs" role="tablist">${MY_TABS.map(([k, n, g]) => html`<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${n} ${orders.filter(g).length}</button>`)}</div>
-      <div style="padding-bottom:80px">${orders.length
-        ? show.length ? show.map(item) : html`<p class="sub">${tr("v15.orders_none_ing")}</p>`
+    const acceptDays = x.acceptHours ? Math.max(1, Math.round(x.acceptHours / 24)) : null;
+    return html`<div class="tabs oc" role="tablist">${MY_TABS.map(([k, n, g]) => html`<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${n}<em>${orders.filter(g).length}</em></button>`)}</div>
+      <div class="sordl" style="padding-bottom:40px">${orders.length
+        ? html`${show.length ? show.map((o) => orderCard(o, subs.get(o.id), x)) : html`<p class="sub" style="padding:28px 0">${tr("w16c.list_none")}</p>`}
+          <p class="note" style="margin-top:16px">${acceptDays ? `${tr("w16c.list_note_accept", { n: acceptDays })} ` : ""}${x.autoDays ? `${tr("w16c.list_note_confirm", { n: x.autoDays })} ` : ""}${tr("w16c.list_note_fix")}</p>`
         : state.empty(tr("v15.orders_empty"), tr("v15.orders_empty_sub"), html`<a class="b" href="/">${tr("orders.020")}</a>`)}</div>`;
   };
   await view(listEl, load, draw);
+  enrich().then(() => listEl.isConnected && (listEl.innerHTML = String(draw()))).catch(() => {});
   listEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
     if (!b) return;

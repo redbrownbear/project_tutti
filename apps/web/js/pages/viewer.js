@@ -7,6 +7,9 @@ import { t as tr } from "../shared/i18n.js";
 import { busy, confirmDialog, dateText, html, msText, raw, state, toast, view } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
 import { mountYoutube } from "../youtube.js";
+import { go } from "../router.js";
+import { proWritePage } from "./pro-write.js";
+import { buyerResultHtml, isBuyerResult, mountBuyerResult } from "./result-buyer.js";
 
 /** 선생님이 코멘트를 쓸 수 있는 때: 작성 중, 또는 보낸 뒤 학생 보완 요청에 답하는 동안 */
 const SCORE_KEYS = ["accuracy", "rhythm", "tone", "pedal", "interpretation"].map((k) => [k, tr(`score.${k}`)]);
@@ -20,14 +23,23 @@ function requestInfo(s) {
 const writable = (o) => o.myRole === "expert" && (o.status === "in_review" || (o.status === "feedback_completed" && o.fixRequestOpen));
 
 export async function viewerPage(el, { params }) {
+  // 선생님: 쓸 수 있으면 시안 v16 코멘트 쓰기 화면(pro-write.js), 아니면 주문 상세에서 본다
+  const pre = await api.submission(params.id).then(async ({ submission: s }) => ({ s, order: (await api.order(s.orderId)).order })).catch(() => null);
+  if (pre?.order?.myRole === "expert" && (pre.order.service?.kind ?? "crit") === "crit") {
+    if (!writable(pre.order)) return go(`/orders/${pre.order.id}`, { replace: true });
+    return proWritePage(el, { ...pre, comments: (await api.comments(pre.s.id).catch(() => ({ comments: [] }))).comments ?? [] });
+  }
   const data = await view(
     el,
     async () => {
-      const { submission: s } = await api.submission(params.id);
-      const [{ comments }, { order }] = await Promise.all([api.comments(s.id), api.order(s.orderId)]);
-      return { s, comments, order };
+      const s = pre?.s ?? (await api.submission(params.id)).submission;
+      const [{ comments }, order] = await Promise.all([api.comments(s.id), pre?.order ?? api.order(s.orderId).then((r) => r.order)]);
+      // 코멘트가 도착한 학생은 결과 화면(웹 v16, result-buyer.js) — 자동 확인 일수는 선생님 정보에 실려 온다
+      const autoDays = isBuyerResult(order) ? await api.expert(order.expertId).then((r) => r.expert?.policies?.order_auto_confirm_days ?? null).catch(() => null) : null;
+      return { s, comments, order, autoDays };
     },
     ({ s, order }) => {
+      if (isBuyerResult(order)) return buyerResultHtml({ s, order });
       const expert = order.myRole === "expert";
       const canWrite = writable(order);
       return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="/orders/${s.orderId}">${tr("submit.order_detail")}</a>
@@ -51,6 +63,10 @@ export async function viewerPage(el, { params }) {
     },
   );
   if (!data) return;
+  if (isBuyerResult(data.order)) {
+    window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: data.order.myRole }));
+    return mountBuyerResult(el, data, () => viewerPage(el, { params }));
+  }
   const { s } = data;
   let comments = data.comments ?? [];
   const canWrite = writable(data.order);

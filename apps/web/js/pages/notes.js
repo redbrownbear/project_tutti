@@ -2,7 +2,7 @@
 import { teacherName } from "../labels.js";
 import { api } from "../api.js";
 import { session, whenReady } from "../session.js";
-import { html, state, view, won } from "../shared/ui.js";
+import { html, state } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
 import { go } from "../router.js";
 import { bindNotePdf } from "../note-pdf.js";
@@ -55,15 +55,3 @@ export async function notePage(el, { params }) {
 
 export const NOTE_KIND = { annotated: t("notes.kind_annotated"), arrangement: t("notes.kind_arrangement"), composition: t("notes.kind_composition") };
 
-/** 선생님: 내 악보 목록(상품 관리 › 악보마켓, 웹 v16) — 곡 · 작곡가 · 쪽수 | 가격 | 판매 건수 | 상태. 올리기 · 고치기는 pro-note.js */
-export function renderMyNotes(box) {
-  view(box, () => Promise.all([api.myNotes(), api.notePolicy().catch(() => null)]), ([{ notes }, policy]) => {
-    const range = policy?.priceRange;
-    return html`<div class="pn"><div class="row" style="justify-content:space-between;align-items:center;gap:12px"><h3 style="margin:0">${t("mk.my_title")} <small>${t("mk.my_count", { n: notes.filter((n) => n.status === "on_sale").length })}</small></h3><a class="b sm dk" href="/pro/notes/new">${t("mk.my_add")}</a></div>
-      <p class="note" style="margin:8px 0 0">${t("mk.my_sub")}${range ? ` · ${t("mk.my_range", { min: range.min.toLocaleString(), max: range.max.toLocaleString() })}` : ""} · ${t("mk.my_flow")}</p>
-      ${notes.length
-        ? html`<div class="w15ls">${notes.map((n) => html`<a class="li" href="/pro/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${[n.composer, NOTE_KIND[n.kind], t("notes.pages", { n: n.pageCount })].filter(Boolean).join(" · ")}</small></div><span class="w15pr">${won(n.priceKrw)}</span><span class="w15sl">${n.salesCount ? t("mk.my_sold", { n: n.salesCount }) : "—"}</span>${noteChip(n.status)}</a>`)}</div>`
-        : state.empty(t("mk.my_empty"), t("mk.my_empty_sub"))}</div>
-      <p class="note" style="margin-top:12px">${t("mk.my_refund")}</p>`;
-  });
-}
