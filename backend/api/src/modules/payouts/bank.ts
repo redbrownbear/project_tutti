@@ -8,37 +8,37 @@
  * 성공을 추측하지 않는다. unknown인 동안 묶인 정산은 processing이라 다른 지급에 들어가지 않는다.
  * 계좌번호 원문은 서버 키(SETTLEMENT_ACCOUNT_KEY)로 암호화해 두고 파일을 만들 때만 푼다.
  */
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
+import { csvCell } from '../../lib/csv.js';
 import { ApiError } from '../../lib/errors.js';
 import { adjustPaidSettlement, computeWithholding, currentTaxRule, getTaxProfile, logSettlementEvent } from '../settlements/tax.js';
-import type { IncomeType } from '../settlements/tax.js';
+import type { IncomeType, TaxpayerKind } from '../settlements/tax.js';
+import { rrnOpen } from '../settlements/rrn.js';
+import { getSetting } from '../../lib/settings.js';
+import { notify } from '../me/notify.js';
+import { normalizeName, verifyHolder } from './accountHolder.js';
+import type { AccountHolderClient } from './accountHolder.js';
+import { decryptAccount, encryptAccount } from './crypto.js';
 import { mask } from './accounts.js';
 import type { PayoutAccount } from './accounts.js';
 import { releaseSettlements } from './service.js';
+import type { BankTransferClient, TransferRequest } from './bankTransfer.js';
 
-export type BankPayoutDeps = { accountKey: Buffer };
+export type BankPayoutDeps = {
+  accountKey: Buffer;
+  /** 송금 업체 API. 없으면 대량이체 파일로만 보낸다 */
+  transfer?: BankTransferClient | undefined;
+  /** 예금주 조회. 없으면 등록할 때 은행 확인 없이 받고, 실명과 예금주가 같은지만 본다 */
+  accountHolder?: AccountHolderClient | undefined;
+};
 
 /** 통장에 찍히는 문구 */
 const MEMO = '레슨링크정산';
 
 // --- 계좌번호 암호화 -------------------------------------------------------------------------------
 
-export function encryptAccount(key: Buffer, plain: string): string {
-  const iv = randomBytes(12);
-  const c = createCipheriv('aes-256-gcm', key, iv);
-  const ct = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
-  return ['v1', iv.toString('base64url'), c.getAuthTag().toString('base64url'), ct.toString('base64url')].join(':');
-}
-
-export function decryptAccount(key: Buffer, enc: string): string {
-  const [v, iv, tag, ct] = enc.split(':');
-  if (v !== 'v1' || !iv || !tag || !ct) throw new Error('bad account cipher');
-  const d = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
-  d.setAuthTag(Buffer.from(tag, 'base64url'));
-  return Buffer.concat([d.update(Buffer.from(ct, 'base64url')), d.final()]).toString('utf8');
-}
+export { decryptAccount, encryptAccount } from './crypto.js';
 
 /** 환경 변수 값(32바이트, hex 64자 또는 base64) → 키. 잘못된 값이면 undefined */
 export function parseAccountKey(v: string | undefined): Buffer | undefined {
@@ -88,32 +88,56 @@ export async function getMyBankAccount(db: SqlExecutor, expertId: string): Promi
   return r ? toAccount(r) : null;
 }
 
+async function hasOpenPayout(db: SqlExecutor, expertId: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `select 1 from payouts where expert_id = $1 and provider = 'bank' and status in ('pending', 'reviewing', 'approved', 'processing', 'unknown') limit 1`,
+    [expertId],
+  );
+  return rows.length > 0;
+}
+const accountLocked = () => new ApiError(409, 'payout.in_progress', '진행 중인 지급이 끝난 뒤에 계좌를 바꿀 수 있어요.');
+
 /**
- * 계좌를 저장한다(이전 계좌는 끄고 계좌번호 원문은 지운다). 가입 중 · 심사 중에도 등록할 수 있다(지급은 승인 뒤 정산이 생겨야 나간다). 예금주는 관리자가 지급 승인 때 세무 정보의 실명과 함께 확인한다.
+ * 계좌를 저장한다(이전 계좌는 끄고 계좌번호 원문은 지운다). 가입 중 · 심사 중에도 등록할 수 있다(지급은 승인 뒤 정산이 생겨야 나간다). 예금주 조회 업체가 연결돼 있으면 은행에 등록된 이름과 맞을 때만 저장하고, 세무 정보의 실명과 같은지는 지급할 때 확인한다.
  * 진행 중인 지급이 있으면 바꾸지 못한다(파일에 들어간 계좌와 달라지지 않게).
  */
 export async function saveBankAccount(
   db: Db,
   deps: BankPayoutDeps,
   expertId: string,
-  input: { bankCode: string; accountNumber: string; holderName: string },
+  input: { bankCode: string; accountNumber: string; holderName: string; consent?: true | undefined },
 ): Promise<PayoutAccount> {
   const st = (await db.query<{ status: string }>('select status from expert_profiles where user_id = $1', [expertId])).rows[0]?.status;
   if (!st || st === 'suspended') throw new ApiError(403, 'expert.not_approved', '선생님으로 가입한 뒤에 정산 계좌를 등록할 수 있어요.');
+  if (await hasOpenPayout(db, expertId)) throw accountLocked();
+  if (deps.accountHolder) await verifyHolder(db, deps.accountHolder, expertId, input);
   await db.transaction(async (tx) => {
-    const open = (
-      await tx.query(
-        `select 1 from payouts where expert_id = $1 and provider = 'bank' and status in ('pending', 'reviewing', 'approved', 'processing', 'unknown') limit 1`,
-        [expertId],
-      )
-    ).rows.length;
-    if (open) throw new ApiError(409, 'payout.in_progress', '진행 중인 지급이 끝난 뒤에 계좌를 바꿀 수 있어요.');
-    await tx.query(`update payout_accounts set is_active = false, account_number_enc = null where expert_id = $1 and is_active`, [expertId]);
-    await tx.query(
-      `insert into payout_accounts (expert_id, provider, bank_code, account_masked, holder_name, account_number_enc)
-       values ($1, 'bank', $2, $3, $4, $5)`,
-      [expertId, input.bankCode, mask(input.accountNumber), input.holderName, encryptAccount(deps.accountKey, input.accountNumber)],
+    if (await hasOpenPayout(tx, expertId)) throw accountLocked();
+    const before = await tx.query(
+      `update payout_accounts set is_active = false, account_number_enc = null where expert_id = $1 and is_active returning id`,
+      [expertId],
     );
+    await tx.query(
+      `insert into payout_accounts (expert_id, provider, bank_code, account_masked, holder_name, account_number_enc, holder_verified_at, holder_verified_by, consent_at)
+       values ($1, 'bank', $2, $3, $4, $5, case when $6::text is null then null else now() end, $6, case when $7 then now() end)`,
+      [
+        expertId,
+        input.bankCode,
+        mask(input.accountNumber),
+        input.holderName,
+        encryptAccount(deps.accountKey, input.accountNumber),
+        deps.accountHolder?.name ?? null,
+        input.consent === true,
+      ],
+    );
+    // 다른 사람이 계좌를 바꿔 정산금을 가로채는 일을 본인이 바로 알 수 있게
+    if (before.rows.length)
+      await notify(tx, expertId, {
+        kind: 'notice',
+        title: '정산 받을 계좌가 바뀌었어요',
+        body: `새 계좌 끝 4자리 ${input.accountNumber.slice(-4)}. 직접 바꾸지 않았다면 바로 고객센터로 알려 주세요.`,
+        link: '#/pro/settle',
+      });
   });
   return (await getMyBankAccount(db, expertId))!;
 }
@@ -142,11 +166,18 @@ export type BankPayout = {
   bankCode: string;
   accountMasked: string;
   holderName: string;
+  /** 은행에 등록된 이름과 맞는 것을 확인한 때 */
+  holderVerifiedAt: string | null;
   legalName: string | null;
+  /** 예금주가 실명(사업자는 상호도)과 같은지. 다르면 승인할 수 없다 */
+  holderMatches: boolean;
+  taxpayerKind: TaxpayerKind | null;
   failureReason: string | null;
   reviewedAt: string | null;
   approvedAt: string | null;
   completedAt: string | null;
+  /** API로 보낸 송금 업체. null이면 대량이체 파일 */
+  transferProvider: string | null;
   createdAt: string;
 };
 
@@ -166,11 +197,15 @@ type Row = {
   bank_code: string;
   account_masked: string;
   holder_name: string;
+  holder_verified_at: string | null;
   legal_name: string | null;
+  biz_name: string | null;
+  taxpayer_kind: TaxpayerKind | null;
   failure_reason: string | null;
   reviewed_at: string | null;
   approved_at: string | null;
   completed_at: string | null;
+  transfer_provider: string | null;
   created_at: string;
   payout_account_id: string;
   account_number_enc: string | null;
@@ -181,13 +216,19 @@ const SELECT = `
   select p.id, p.expert_id, u.display_name as expert_name, p.status, p.gross_krw::text, p.adjustment_krw::text,
          p.withholding_income_krw::text, p.withholding_local_krw::text, p.amount_krw::text, p.income_type,
          coalesce(array_length(p.settlement_ids, 1), 0) as settlement_count, coalesce(array_length(p.adjustment_ids, 1), 0) as adjustment_count,
-         a.bank_code, a.account_masked, a.holder_name, t.legal_name, p.failure_reason,
-         p.reviewed_at::text, p.approved_at::text, p.completed_at::text, p.created_at::text,
+         a.bank_code, a.account_masked, a.holder_name, a.holder_verified_at::text, t.legal_name, t.biz_name, p.taxpayer_kind, p.failure_reason,
+         p.reviewed_at::text, p.approved_at::text, p.completed_at::text, p.transfer_provider, p.created_at::text,
          p.payout_account_id, a.account_number_enc, a.is_active as account_active
     from payouts p
     join payout_accounts a on a.id = p.payout_account_id
     left join users u on u.id = p.expert_id
     left join expert_tax_profiles t on t.user_id = p.expert_id`;
+
+/** 예금주가 세무 정보의 실명 또는 상호와 같은 이름인지 */
+export function holderMatches(holder: string, legalName: string | null, bizName: string | null): boolean {
+  const h = normalizeName(holder);
+  return [legalName, bizName].some((n) => !!n && normalizeName(n) === h);
+}
 
 const toBankPayout = (r: Row): BankPayout => ({
   id: r.id,
@@ -205,11 +246,15 @@ const toBankPayout = (r: Row): BankPayout => ({
   bankCode: r.bank_code,
   accountMasked: r.account_masked,
   holderName: r.holder_name,
+  holderVerifiedAt: r.holder_verified_at,
   legalName: r.legal_name,
+  holderMatches: holderMatches(r.holder_name, r.legal_name, r.biz_name),
+  taxpayerKind: r.taxpayer_kind,
   failureReason: r.failure_reason,
   reviewedAt: r.reviewed_at,
   approvedAt: r.approved_at,
   completedAt: r.completed_at,
+  transferProvider: r.transfer_provider,
   createdAt: r.created_at,
 });
 
@@ -294,6 +339,9 @@ export type Skipped = { expertId: string; expertName: string | null; amountKrw: 
 export async function createBankPayouts(db: Db, adminId: string): Promise<{ payouts: BankPayout[]; skipped: Skipped[] }> {
   const created: string[] = [];
   const skipped: Skipped[] = [];
+  const needRrn = await rrnOpen(db);
+  // 사업자 선생님도 원천징수할지는 세무사 답을 받은 뒤 정책으로 정한다. 정하지 않았으면 지급을 만들지 않는다
+  const bizWithheld = await getSetting<boolean>(db, 'business_teacher_withholding');
   await db.transaction(async (tx) => {
     const experts = (
       await tx.query<{ expert_id: string; expert_name: string | null }>(
@@ -326,6 +374,12 @@ export async function createBankPayouts(db: Db, adminId: string): Promise<{ payo
         ? '정산 계좌 없음'
         : !profile
           ? '세무 정보(소득 구분 · 원천징수 동의) 없음'
+          : !holderMatches(account.holder_name, profile.legalName, profile.bizName)
+            ? '예금주가 세무 정보의 실명과 다름'
+          : profile.taxpayerKind === 'business' && bizWithheld === null
+            ? '사업자 선생님 세금 처리 기준을 정하지 않음(정책)'
+          : profile.taxpayerKind === 'individual' && needRrn && !profile.rrnMasked
+            ? '주민등록번호 없음'
           : !rule
             ? '적용 중인 원천징수 세율 없음'
             : taxable <= 0
@@ -335,16 +389,17 @@ export async function createBankPayouts(db: Db, adminId: string): Promise<{ payo
         skipped.push({ expertId: e.expert_id, expertName: e.expert_name, amountKrw: taxable, reason: reason ?? '' });
         continue;
       }
-      const tax = computeWithholding(taxable, rule);
+      const withheld = profile.taxpayerKind === 'individual' || bizWithheld === true;
+      const tax = withheld ? computeWithholding(taxable, rule) : { incomeKrw: 0, localKrw: 0 };
       const amount = taxable - tax.incomeKrw - tax.localKrw;
       const sIds = settlements.map((r) => r.id);
       const aIds = adjustments.map((r) => r.id);
       const pid = (
         await tx.query<{ id: string }>(
           `insert into payouts (expert_id, payout_account_id, provider, status, amount_krw, schedule_type, settlement_ids, adjustment_ids,
-                                gross_krw, adjustment_krw, withholding_income_krw, withholding_local_krw, income_type, tax_rule_id, requested_by)
-           values ($1, $2, 'bank', 'pending', $3, 'EXPRESS', $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
-          [e.expert_id, account.id, amount, sIds, aIds, gross, adj, tax.incomeKrw, tax.localKrw, profile.incomeType, rule.id, adminId],
+                                gross_krw, adjustment_krw, withholding_income_krw, withholding_local_krw, income_type, tax_rule_id, requested_by, taxpayer_kind, withheld)
+           values ($1, $2, 'bank', 'pending', $3, 'EXPRESS', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
+          [e.expert_id, account.id, amount, sIds, aIds, gross, adj, tax.incomeKrw, tax.localKrw, profile.incomeType, withheld ? rule.id : null, adminId, profile.taxpayerKind, withheld],
         )
       ).rows[0]!.id;
       await tx.query(`update settlements set status = 'processing', payout_id = $2, failure_reason = null where id = any($1::uuid[])`, [sIds, pid]);
@@ -366,7 +421,7 @@ export async function createBankPayouts(db: Db, adminId: string): Promise<{ payo
 }
 
 /** 묶인 정산 · 조정을 되돌린다(실패 · 취소). 지급 중에 환불된 주문의 정산은 취소되고 그 차감 조정은 없던 일로 */
-async function releaseBank(tx: SqlExecutor, id: string, reason: string, actorId: string) {
+async function releaseBank(tx: SqlExecutor, id: string, reason: string, actorId: string | null) {
   const sIds = (await tx.query<{ id: string }>(`select id from settlements where payout_id = $1 and status = 'processing'`, [id])).rows.map(
     (r) => r.id,
   );
@@ -381,7 +436,7 @@ async function releaseBank(tx: SqlExecutor, id: string, reason: string, actorId:
   await logSettlementEvent(tx, { entity: 'adjustment', ids: aIds, from: 'in_payout', to: 'open', actorId, reason });
 }
 
-async function setStatus(tx: SqlExecutor, row: Row, to: BankPayoutStatus, actorId: string, extra = '', reason: string | null = null) {
+async function setStatus(tx: SqlExecutor, row: Row, to: BankPayoutStatus, actorId: string | null, extra = '', reason: string | null = null) {
   await tx.query(`update payouts set status = $2 ${extra} where id = $1`, [row.id, to]);
   await logSettlementEvent(tx, { entity: 'payout', ids: [row.id], from: row.status, to, actorId, reason });
   await tx.query(
@@ -403,13 +458,31 @@ export async function reviewBankPayout(db: Db, adminId: string, id: string): Pro
   return toBankPayout(await loadRow(db, id));
 }
 
-/** 승인(reviewing → approved). 계좌가 그대로 살아 있고 세무 정보가 있어야 한다 */
-export async function approveBankPayout(db: Db, adminId: string, id: string): Promise<BankPayout> {
+/**
+ * 승인(reviewing → approved). 계좌가 그대로 살아 있고, 예금주가 세무 정보의 실명과 같아야 한다.
+ * 예금주 조회가 연결돼 있는데 아직 은행 확인을 하지 않은 계좌(연결 전에 등록)는 여기서 확인한다.
+ */
+export async function approveBankPayout(db: Db, deps: BankPayoutDeps | undefined, adminId: string, id: string): Promise<BankPayout> {
+  if (deps?.accountHolder) {
+    const p = await loadRow(db, id);
+    if (p.status === 'reviewing' && p.account_active && p.account_number_enc && !p.holder_verified_at) {
+      await verifyHolder(
+        db,
+        deps.accountHolder,
+        p.expert_id,
+        { bankCode: p.bank_code, accountNumber: decryptAccount(deps.accountKey, p.account_number_enc), holderName: p.holder_name },
+        { limit: false },
+      );
+      await db.query(`update payout_accounts set holder_verified_at = now(), holder_verified_by = $2 where id = $1`, [p.payout_account_id, deps.accountHolder.name]);
+    }
+  }
   await db.transaction(async (tx) => {
     const row = await loadRow(tx, id, true);
     if (row.status !== 'reviewing') throw conflict('검토 중인 지급만 승인할 수 있어요.');
     if (!row.account_active || !row.account_number_enc) throw conflict('선생님 계좌가 바뀌었어요. 이 지급을 취소하고 다시 만들어 주세요.');
     if (!row.legal_name) throw conflict('선생님 세무 정보가 없어요.');
+    if (!holderMatches(row.holder_name, row.legal_name, row.biz_name))
+      throw new ApiError(409, 'payout.holder_mismatch', '예금주가 세무 정보의 실명과 달라요. 선생님이 계좌나 세무 정보를 고치도록 이 지급을 취소해 주세요.');
     await tx.query(`update payouts set approved_by = $2, approved_at = now() where id = $1`, [id, adminId]);
     await setStatus(tx, row, 'approved', adminId);
   });
@@ -428,12 +501,35 @@ export async function cancelBankPayout(db: Db, adminId: string, id: string, reas
   return toBankPayout(await loadRow(db, id));
 }
 
-const csvCell = (v: string | number) => {
-  const s = String(v);
-  // 수식으로 읽히는 값 막기 + 따옴표 처리
-  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
-  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
+export async function getBankPayout(db: SqlExecutor, id: string): Promise<BankPayout> {
+  return toBankPayout(await loadRow(db, id));
+}
+
+/** 이체 시도를 기록하고 이체 중(processing)으로 바꾼다. 승인된 지급만, 계좌번호를 풀어 돌려준다 */
+async function startTransfer(tx: SqlExecutor, deps: BankPayoutDeps, adminId: string, id: string): Promise<{ row: Row; account: string }> {
+  const row = await loadRow(tx, id, true);
+  if (row.status !== 'approved') throw conflict('승인된 지급만 보낼 수 있어요.');
+  if (!row.account_active || !row.account_number_enc) throw conflict('선생님 계좌가 바뀌었어요. 이 지급을 취소하고 다시 만들어 주세요.');
+  const account = decryptAccount(deps.accountKey, row.account_number_enc);
+  const attempt =
+    Number((await tx.query<{ n: string }>(`select count(*)::text as n from payout_transactions where payout_id = $1 and kind = 'export'`, [id])).rows[0]!.n) + 1;
+  await tx.query(
+    `insert into payout_transactions (payout_id, attempt, kind, idempotency_key, result, amount_krw, recorded_by)
+     values ($1, $2, 'export', $3, 'sent', $4, $5)`,
+    [id, attempt, `${id}:${attempt}`, row.amount_krw, adminId],
+  );
+  await setStatus(tx, row, 'processing', adminId);
+  return { row, account };
+}
+
+/** 자동 송금 한 건을 잡는다(커밋한 뒤에 보낸다). 같은 지급은 한 번만 잡힌다 */
+export async function claimForTransfer(db: Db, deps: BankPayoutDeps, adminId: string, id: string, provider: string): Promise<TransferRequest> {
+  return db.transaction(async (tx) => {
+    const { row, account } = await startTransfer(tx, deps, adminId, id);
+    await tx.query(`update payouts set transfer_provider = $2 where id = $1`, [id, provider]);
+    return { transferId: id, bankCode: row.bank_code, accountNumber: account, holderName: row.holder_name, amountKrw: Number(row.amount_krw), memo: MEMO };
+  });
+}
 
 /**
  * 승인된 지급을 대량이체 파일(CSV)로 내보내고 이체 중(processing)으로 바꾼다. 같은 지급은 한 번만 내보낸다
@@ -449,18 +545,7 @@ export async function exportBankFile(
   let total = 0;
   await db.transaction(async (tx) => {
     for (const id of ids) {
-      const row = await loadRow(tx, id, true);
-      if (row.status !== 'approved') throw conflict('승인된 지급만 파일로 내보낼 수 있어요.');
-      if (!row.account_active || !row.account_number_enc) throw conflict('선생님 계좌가 바뀌었어요. 이 지급을 취소하고 다시 만들어 주세요.');
-      const attempt =
-        Number((await tx.query<{ n: string }>(`select count(*)::text as n from payout_transactions where payout_id = $1 and kind = 'export'`, [id])).rows[0]!.n) + 1;
-      await tx.query(
-        `insert into payout_transactions (payout_id, attempt, kind, idempotency_key, result, amount_krw, recorded_by)
-         values ($1, $2, 'export', $3, 'sent', $4, $5)`,
-        [id, attempt, `${id}:${attempt}`, row.amount_krw, adminId],
-      );
-      await setStatus(tx, row, 'processing', adminId);
-      const account = decryptAccount(deps.accountKey, row.account_number_enc);
+      const { row, account } = await startTransfer(tx, deps, adminId, id);
       lines.push([row.bank_code, account, row.holder_name, row.amount_krw, MEMO, id].map(csvCell).join(','));
       total += Number(row.amount_krw);
     }
@@ -470,17 +555,19 @@ export async function exportBankFile(
 
 /**
  * 은행 결과를 넣는다. processing → success · failed · unknown, unknown → success · failed.
+ * adminId가 null이면 자동 송금이 업체 답으로 넣은 결과. 자동 송금이 진행 중이면 손으로 넣지 못한다(업체 답과 어긋나 두 번 보내지 않게).
  * 성공: 정산 지급 완료(이체 중에 환불된 주문은 바로 차감 조정을 만든다), 조정 반영. 실패: 정산 · 조정 되돌림.
  */
 export async function recordBankResult(
   db: Db,
-  adminId: string,
+  adminId: string | null,
   id: string,
   input: { result: 'success' | 'failed' | 'unknown'; bankRef?: string | undefined; note?: string | undefined },
 ): Promise<BankPayout> {
   await db.transaction(async (tx) => {
     const row = await loadRow(tx, id, true);
     const ok = row.status === 'processing' || (row.status === 'unknown' && input.result !== 'unknown');
+    if (adminId && row.transfer_provider && row.status === 'processing') throw conflict('자동 송금 결과를 기다리는 중이에요. 결과가 자동으로 들어와요.');
     if (!ok) throw conflict(row.status === 'unknown' ? '은행 내역을 확인해 성공 또는 실패로 넣어 주세요.' : '이체 중인 지급만 결과를 넣을 수 있어요.');
     const attempt = Number(
       (await tx.query<{ n: string }>(`select count(*)::text as n from payout_transactions where payout_id = $1 and kind = 'export'`, [id])).rows[0]!.n,

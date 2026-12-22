@@ -13,7 +13,8 @@ const ROOT = resolve(import.meta.dirname, '../../../../apps');
 const t = fakeToss();
 const w = await makeWorld({
   payments: { toss: t.toss, clientKey: 'test_ck_local' },
-  bankPayout: { accountKey: Buffer.alloc(32, 7) },
+  // 가짜 은행: 접수만 하고, 조회하면 성공
+  bankPayout: { accountKey: Buffer.alloc(32, 7), transfer: { name: 'local', send: async () => ({ state: 'pending' as const }), lookup: async () => ({ state: 'success' as const, bankRef: 'LOCAL' }) } },
   jobsToken: 'local-jobs',
   liveKit: { url: 'ws://127.0.0.1:7880', apiKey: 'devkey', apiSecret: 'secret-secret-secret-secret-secret' },
 });
@@ -67,6 +68,16 @@ const CONFIG = (adminWeb: boolean) => `window.APP_CONFIG = {
 const stored = new Map<string, { body: Buffer; type: string }>();
 // 선생님 여럿 · 상태별 주문(seed.mts). 화면 확인용이라 실패해도 서버는 뜬다
 await seedRich(w, stored).catch((err) => console.warn('[seed] 멈춤', err));
+
+// 자체 정산 지급 화면용: 지급 대상 정산 두 건(w-expert)
+for (const [i, net] of [20000, 34000].entries()) {
+  const { order } = await w.json(await w.call('POST', '/orders', `w-payout${i}`, { serviceId: w.services.audio }));
+  if (order)
+    await w.db.query(
+      `insert into settlements (order_id, expert_id, gross_krw, fee_krw, net_krw, status, payable_at) select id, expert_id, $2, 10000, $3, 'payable', now() from orders where id = $1`,
+      [order.id, net + 10000, net],
+    );
+}
 
 async function file(path: string): Promise<Buffer | null> {
   try {

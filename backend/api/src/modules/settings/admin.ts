@@ -83,6 +83,13 @@ export const POLICY_KEYS = {
   // 2026-12-22 사용자 결정: 처리방침 · 약관을 고치는 동안 닫음(0083). 새 처리방침 시행일 뒤에 켠다
   payout_account_open: { label: '정산 계좌 등록 받기(계좌 · 세무 정보 — 새 처리방침 시행 뒤 켜기)', schema: z.boolean() },
   self_settlement_enabled: { label: '자체 정산 사용(회사 계좌 직접 이체 · 원천징수)', schema: z.boolean() },
+  // 2026-12-22 사용자 요청: 승인하면 송금 업체 API로 바로 이체한다. 업체 연결 전에는 켜도 동작하지 않는다
+  bank_auto_transfer_enabled: { label: '자동 송금(지급 승인하면 회사 계좌에서 바로 이체 — 송금 업체 연결 뒤 켜기)', schema: z.boolean() },
+  // 주민등록번호는 동의만으로 받을 수 없고 법적 근거(원천징수 · 지급명세서)가 있어야 한다. 세무사 확인 · 처리방침 시행 뒤 켠다
+  tax_rrn_open: { label: '주민등록번호 받기(사업자 없는 선생님 — 켜면 등록해야 지급돼요. 세무사 확인 · 처리방침 시행 뒤 켜기)', schema: z.boolean() },
+  business_teacher_withholding: { label: '사업자 선생님도 원천징수(정하지 않으면 사업자 선생님 지급은 만들지 않아요 — 세무사 확인)', schema: z.boolean() },
+  tax_business_code: { label: '간이지급명세서 업종코드(6자리 숫자, 세무사 확인)', schema: z.number().int().min(100000).max(999999) },
+  rrn_retention_years: { label: '주민등록번호 보관(년, 그만둔 선생님의 마지막 지급분 신고 뒤부터)', schema: posInt },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   video_compress_max_short_px: { label: '올린 제출 영상 자동 압축(짧은 변 최대 화소, 720 = 720p · 비우면 압축 안 함)', schema: posInt },
   // 2026-12-22 사용자 결정(웹 v16): 끔 — 학생이 직접 가린 영상을 올린다(0088). 켜면 faceBlur를 함께 보낸 올리기 요청을 서버가 다시 받는다

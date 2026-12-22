@@ -22,7 +22,7 @@ export const REQUIRED_POLICIES = [
   'file_retention_days',
 ] as const;
 
-const SWITCHES = ['trade_open', 'payment_test_mode', 'lesson_room_test_mode', 'teacher_preregistration_open', 'self_settlement_enabled', 'payout_account_open', 'teacher_business_required'] as const;
+const SWITCHES = ['trade_open', 'bank_auto_transfer_enabled', 'tax_rrn_open', 'business_teacher_withholding', 'tax_business_code', 'payment_test_mode', 'lesson_room_test_mode', 'teacher_preregistration_open', 'self_settlement_enabled', 'payout_account_open', 'teacher_business_required'] as const;
 
 export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   const s = await getSettings(deps.db, [...REQUIRED_POLICIES, ...SWITCHES]);
@@ -60,6 +60,16 @@ export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   const hub = deps.paypleHub;
   if (s.self_settlement_enabled === true) {
     add('정산', 'payout.provider', '선생님 지급', deps.bankPayout ? 'warn' : 'todo', deps.bankPayout ? '자체 정산(회사 계좌 이체) — 실제 이체는 세무 · 법률 확인 뒤' : '자체 정산이 켜졌는데 계좌 암호화 키가 없어요', deps.bankPayout ? null : 'Secret SETTLEMENT_ACCOUNT_KEY');
+    const linked = !!deps.bankPayout?.transfer && deps.bankPayout.transfer.name !== 'test';
+    const on = linked && s.bank_auto_transfer_enabled === true;
+    add('정산', 'payout.auto_transfer', '자동 송금', on ? 'ok' : 'warn', on ? '켜짐 — 승인하면 바로 이체' : linked ? '업체는 연결됐지만 꺼져 있어요' : '송금 업체 연결 전 — 대량이체 파일로 보내요', on ? null : linked ? '관리자 정책에서 자동 송금 켜기' : '송금 업체 계약 뒤 API 연결');
+    const holder = !!deps.bankPayout?.accountHolder;
+    add('정산', 'payout.account_holder', '계좌 예금주 확인', holder ? 'ok' : 'todo', holder ? '있음 — 등록할 때 은행 이름과 비교해요' : '없음 — 실명과 예금주가 같은지만 봐요', holder ? null : '볼타 개발자센터에서 키 발급 → Secret BOLTA_API_KEY(scripts/set-bolta-key.cmd)');
+    add('세금', 'tax.rrn', '주민등록번호 받기', s.tax_rrn_open === true ? 'ok' : 'todo', s.tax_rrn_open === true ? '켜짐' : '꺼짐 — 지급명세서에 넣을 번호를 받지 않아요', s.tax_rrn_open === true ? null : '세무사 확인 + 처리방침에 항목 추가 · 시행 뒤 관리자 정책에서 켜기');
+    const biz = s.business_teacher_withholding;
+    add('세금', 'tax.business_teacher', '사업자 선생님 세금 처리', typeof biz === 'boolean' ? 'ok' : 'todo', biz === true ? '원천징수함' : biz === false ? '원천징수 안 함' : '정하지 않음 — 사업자 선생님 지급은 만들어지지 않아요', typeof biz === 'boolean' ? null : '세무사 확인 뒤 관리자 정책에서 정하기');
+    const code = s.tax_business_code;
+    add('세금', 'tax.business_code', '지급명세서 업종코드', code ? 'ok' : 'todo', code ? String(code) : '없음', code ? null : '세무사 확인 뒤 관리자 정책에 넣기');
   } else if (hub) {
     const live = hub.client.env === 'live';
     add('정산', 'payout.provider', '선생님 지급', live ? 'ok' : 'todo', live ? '페이플 정산지급대행 운영' : '페이플 정산지급대행 테스트', live ? null : 'PAYPLE_HUB_ENV=live + 운영 키, 고정 IP를 페이플 White IP에 등록');

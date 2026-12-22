@@ -52,6 +52,8 @@ const bankAccountBody = z
     bankCode: z.string().regex(/^\d{3}$/),
     accountNumber: z.string().regex(/^\d{6,16}$/),
     holderName: z.string().trim().min(1).max(50),
+    /** 계좌 수집 안내에 동의(웹). 예전 앱은 보내지 않는다 */
+    consent: z.literal(true).optional(),
   })
   .strict();
 

@@ -26,6 +26,19 @@ const TABLES = [
   { table: 'schedules', key: 'id' },
 ] as const;
 
+/**
+ * 옮기지 않는 정책값: 환경마다 따로 켜고 끄는 스위치. DEV에서 시험하려고 켠 값이 LIVE로 넘어가 거래 · 송금 · 개인정보 수집이 열리면 안 된다
+ */
+export const ENV_SWITCHES = new Set([
+  'trade_open',
+  'payment_test_mode',
+  'lesson_room_test_mode',
+  'payout_account_open',
+  'self_settlement_enabled',
+  'bank_auto_transfer_enabled',
+  'tax_rrn_open',
+]);
+
 export type SharedTable = (typeof TABLES)[number]['table'];
 export type SharedData = { version: 1; exportedAt: string; tables: Partial<Record<SharedTable, Row[]>> };
 
@@ -37,6 +50,7 @@ export async function exportSharedData(db: SqlExecutor): Promise<SharedData> {
   for (const { table } of TABLES) {
     tables[table] = (await db.query<{ r: Row }>(`select to_jsonb(t) as r from ${table} t`)).rows.map((x) => x.r);
   }
+  tables.app_settings = (tables.app_settings ?? []).filter((r) => !ENV_SWITCHES.has(String(r.key)));
   return { version: 1, exportedAt: new Date().toISOString(), tables };
 }
 
@@ -82,7 +96,8 @@ export async function importSharedData(db: Db, data: SharedData): Promise<Import
     for (const { table, key } of TABLES) {
       const given = data.tables[table];
       if (!given) continue;
-      const rows = table === 'categories' ? parentsFirst(given) : given;
+      const rows =
+        table === 'categories' ? parentsFirst(given) : table === 'app_settings' ? given.filter((r) => !ENV_SWITCHES.has(String(r.key))) : given;
       const cols = await columnsOf(tx, table);
       if (!cols.includes(key)) throw new Error(`${table}.${key} 열이 없어요.`);
       const counts = { inserted: 0, updated: 0 };

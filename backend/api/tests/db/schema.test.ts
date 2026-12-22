@@ -87,6 +87,8 @@ describe('0001_init schema', () => {
   it('seeds only approved policy values (file retention 7, crit · feedback values from the mock) and mock fee policies', async () => {
     const { rows } = await db.query<{ key: string; value: unknown }>('select key, value from app_settings order by key');
     expect(rows).toEqual([
+      // 2026-12-22 선생님 지급 · 세금(0089): 송금 업체 · 세무사 확인 전이라 끔
+      { key: 'bank_auto_transfer_enabled', value: false },
       // 2026-12-10 작업 지시(웹 v4 #20): 코멘트 보완 요청 도착 후 7일 · 선생님 답 3일 · 주문당 1번(0030)
       { key: 'comment_fix_reply_days', value: 3 },
       { key: 'comment_fix_request_days', value: 7 },
@@ -152,10 +154,13 @@ describe('0001_init schema', () => {
       { key: 'referral_event_starts_at', value: '2026-12-11T00:00:00+09:00' },
       { key: 'referral_reward_pct', value: 3 },
       // 같은 곡 다시 신청 할인(0032)은 어드민 v8에서 없앰(0079)
+      { key: 'rrn_retention_years', value: 5 },
       // 2026-12-21 자체 정산 기획서: 0075, 2026-12-22 사용자 결정으로 켬(0081)
       { key: 'self_settlement_enabled', value: true },
       { key: 'service_price_range', value: { min: 1000, max: 5000000 } },
       { key: 'settlement_payout_day', value: 10 },
+      // 세무사 확인 · 처리방침 시행 뒤 켠다(0089)
+      { key: 'tax_rrn_open', value: false },
       // 2026-12-16 토스 입점 조건 · 선생님 사업자등록증 필수(0072, PG 보류로 기본 끔)
       { key: 'teacher_business_required', value: false },
       // 2026-12-10 회의 결정: 출시 전 선생님 사전 등록 받는 중(0047)

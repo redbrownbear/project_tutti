@@ -1,6 +1,7 @@
 // 마이 페이지 — 내 정보(수강생 프로필) · 나이 확인 · 탈퇴 · 튜토리얼.
 // 결제 내역 payments.ts · 찜 favorites.ts · 알림 notifications.ts · 내 파일 files.ts · 고객센터 support.ts
 // 모두 로그인한 본인 것만 다룬다(사용자 id는 토큰에서 온 값만 쓴다).
+import { clearRrnOnWithdraw } from '../settlements/rrn.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -196,6 +197,7 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
     await tx.query(`update expert_profiles set contact_phone = null, contact_email = null where user_id = $1`, [userId]);
     await tx.query(`delete from expert_onboarding_drafts where user_id = $1`, [userId]);
     await tx.query(`update payout_accounts set is_active = false, account_number_enc = null where expert_id = $1`, [userId]);
+    await clearRrnOnWithdraw(tx, userId);
     await tx.query(`delete from favorites where user_id = $1`, [userId]);
     await tx.query(`delete from push_tokens where user_id = $1`, [userId]);
     await tx.query(

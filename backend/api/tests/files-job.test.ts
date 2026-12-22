@@ -25,12 +25,12 @@ describe('파일 만료 · 삭제 작업', () => {
     await w.db.query(`update media_files set expires_at = now() + interval '1 day' where id = $1`, [fresh]);
     const path = (await w.db.query<{ storage_path: string }>(`select storage_path from media_files where id = $1`, [old])).rows[0]!.storage_path;
 
-    expect(await run()).toEqual({ expired: 1, deleted: 1, deleteFailed: 0 });
+    expect(await run()).toEqual({ expired: 1, deleted: 1, deleteFailed: 0, rrnPurged: 0 });
     expect(await row(old)).toMatchObject({ status: 'deleted' });
     expect((await row(old)).deleted_at).not.toBeNull();
     expect(w.storage.objects.has(path)).toBe(false);
     expect((await row(fresh)).status).toBe('uploaded');
-    expect(await run()).toEqual({ expired: 0, deleted: 0, deleteFailed: 0 });
+    expect(await run()).toEqual({ expired: 0, deleted: 0, deleteFailed: 0, rrnPurged: 0 });
   });
 
   it('삭제가 실패하면 다시 하고, 5번 실패하면 멈춘다', async () => {

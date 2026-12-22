@@ -1,3 +1,5 @@
+import { createBoltaClient } from './modules/payouts/accountHolder.js';
+import { createTestTransferClient } from './modules/payouts/testTransfer.js';
 import { serve } from '@hono/node-server';
 import { baseCorsOrigins, createApp } from './app.js';
 import { applyMigrations, loadMigrations } from './lib/db/migrate.js';
@@ -102,7 +104,18 @@ const paypleHub =
 // 비어 있으면 자체 정산 계좌 등록 · 대량이체 파일은 503
 const accountKey = parseAccountKey(env('SETTLEMENT_ACCOUNT_KEY'));
 if (env('SETTLEMENT_ACCOUNT_KEY') && !accountKey) console.error('SETTLEMENT_ACCOUNT_KEY must be 32 bytes (hex 64 or base64)');
-const bankPayout = accountKey ? { accountKey } : undefined;
+// 자동 송금: 송금 업체와 계약하면 BankTransferClient(payouts/bankTransfer.ts)를 만들어 transfer로 넣는다.
+// BANK_TRANSFER_PROVIDER=test는 돈이 나가지 않는 연습용이라 DEV 접속 제한이 켜진 환경에서만 통한다.
+// BOLTA_API_KEY(볼타 개발자센터 키): 있으면 계좌를 등록할 때 은행에 등록된 예금주와 비교한다
+const testTransfer = env('BANK_TRANSFER_PROVIDER') === 'test' && env('DEV_ACCESS') === '1';
+const boltaKey = env('BOLTA_API_KEY');
+const bankPayout = accountKey
+  ? {
+      accountKey,
+      transfer: testTransfer ? createTestTransferClient() : undefined,
+      accountHolder: boltaKey ? createBoltaClient(boltaKey) : undefined,
+    }
+  : undefined;
 
 // LiveKit Cloud(화상 레슨). 비어 있으면 입장 API만 503 '준비 중'. 비밀은 Secret Manager에서
 const lkUrl = env('LIVEKIT_URL');
