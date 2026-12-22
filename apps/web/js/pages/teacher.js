@@ -1,6 +1,7 @@
 // 선생님 프로필 — 웹 v15(2026-12-20 ④): 숫자(후기 · 누적 코멘트 · 찜) · 본문 5칸(선생님 소개 · 학력 · 경력 · 코멘트 · 선생님 악보 · 후기).
 // 소개 · 학력 · 경력 칸은 가입 항목 그대로(teacher-view.js — 가입 미리보기와 같은 조각). 1:1 레슨은 출시 범위 밖이라 뺐다.
 // 안내 문구 속 숫자(마감 · 취소 · 입장 시간 등)는 서버 정책값(expert.policies)으로만 그린다 — 값이 없으면 그 줄을 숨긴다.
+import { closedButton, tradeOpen } from "../trade.js";
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { NOTE_KIND } from "./notes.js";
@@ -16,10 +17,10 @@ export async function teacherPage(el, { params }) {
   const data = await view(
     el,
     async () => {
-      const [{ expert }, { services }] = await Promise.all([api.expert(params.id), api.expertServices(params.id)]);
-      return { expert, services };
+      const [{ expert }, { services }, open] = await Promise.all([api.expert(params.id), api.expertServices(params.id), tradeOpen()]);
+      return { expert, services, open };
     },
-    ({ expert: t, services: all }) => {
+    ({ expert: t, services: all, open }) => {
       // 웹 v15: 첫 출시는 악보 코멘트만 — 1:1 레슨 상품은 보이지 않는다
       const services = all.filter((s) => s.kind === "crit");
       const name = t.displayName || tr("home.no_name");
@@ -57,7 +58,7 @@ export async function teacherPage(el, { params }) {
               <ul>${s.description ? html`<li>${s.description}</li>` : ""}<li>${[td(s.category?.name), tr("teacher.upload_kind", { kind: MEDIA_TYPE[s.mediaType] ?? s.mediaType })].filter(Boolean).join(" · ")}</li>
               ${s.perMinuteKrw && typeof t.policies?.crit_included_minutes === "number" ? html`<li>${tr("teacher.per_minute", { min: t.policies.crit_included_minutes, price: won(s.perMinuteKrw) })}</li>` : ""}</ul>
               <div class="f"><div><b>${s.perMinuteKrw ? tr("tv.price_from", { price: won(s.priceKrw) }) : won(s.priceKrw)}</b><small>${tr("teacher.v6_once")}</small></div><span>
-                <a class="fbt or" data-crit href="/request/${s.id}?t=${t.id}">${tr("v15.request_comment")}</a></span></div></div>`,
+                ${open ? html`<a class="fbt or" data-crit href="/request/${s.id}?t=${t.id}">${tr("v15.request_comment")}</a>` : closedButton("fbt or")}</span></div></div>`,
           )}
           ${!services.length ? html`<p class="nr">${tr("teacher.no_products")}</p>` : ""}
         </section>

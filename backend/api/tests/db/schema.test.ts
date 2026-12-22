@@ -146,14 +146,16 @@ describe('0001_init schema', () => {
       { key: 'referral_event_starts_at', value: '2026-12-11T00:00:00+09:00' },
       { key: 'referral_reward_pct', value: 3 },
       // 같은 곡 다시 신청 할인(0032)은 어드민 v8에서 없앰(0079)
-      // 2026-12-21 자체 정산 기획서: 기본 꺼짐(0075, 법률 · 세무 확인 전)
-      { key: 'self_settlement_enabled', value: false },
+      // 2026-12-21 자체 정산 기획서: 0075, 2026-12-22 사용자 결정으로 켬(0081)
+      { key: 'self_settlement_enabled', value: true },
       { key: 'service_price_range', value: { min: 1000, max: 5000000 } },
       { key: 'settlement_payout_day', value: 10 },
       // 2026-12-16 토스 입점 조건 · 선생님 사업자등록증 필수(0072, PG 보류로 기본 끔)
       { key: 'teacher_business_required', value: false },
       // 2026-12-10 회의 결정: 출시 전 선생님 사전 등록 받는 중(0047)
       { key: 'teacher_preregistration_open', value: true },
+      // 2026-12-22 사용자 결정: PG 연결 전까지 거래 닫기(0082)
+      { key: 'trade_open', value: false },
       {
         key: 'upload_limits',
         value: {

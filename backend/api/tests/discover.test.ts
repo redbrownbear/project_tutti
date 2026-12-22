@@ -11,6 +11,7 @@ const cat: Record<string, string> = {};
 
 beforeAll(async () => {
   db = await freshDb();
+  await db.query(`update app_settings set value = 'true' where key = 'trade_open'`); // 거래는 닫힌 채로 시작한다(0082)
   app = createApp({ verifyIdToken: fakeVerify, db });
   const { rows } = await db.query<{ id: string; slug: string }>('select id, slug from categories');
   for (const r of rows) cat[r.slug] = r.id;

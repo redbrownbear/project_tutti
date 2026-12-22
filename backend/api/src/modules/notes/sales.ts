@@ -1,4 +1,5 @@
 // 악보 마켓 판매 쪽 — 판매 중 목록 · 상세 · 구매 · 구매한 노트(수강생). 목록 정렬 · 문구는 market.ts.
+import { assertTradeOpen } from '../../lib/trade.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -73,6 +74,7 @@ export async function notePagesFor(db: SqlExecutor, userId: string, id: string):
 /** 노트를 산다 → 결제 대기 주문. 결제가 끝나면 바로 모든 쪽이 열린다. */
 export async function purchaseNote(db: Db, buyerId: string, id: string): Promise<Order> {
   const orderId = await db.transaction(async (tx) => {
+    await assertTradeOpen(tx);
     const n = (await tx.query<Row>(`${SELECT} where n.id = $1 for update of n`, [id])).rows[0];
     if (!n || n.status !== 'on_sale') throw new ApiError(404, 'not_found', '판매 중인 노트가 아니에요.');
     if (n.expert_id === buyerId) throw new ApiError(400, 'order.own_service', '내 노트는 살 수 없어요.');

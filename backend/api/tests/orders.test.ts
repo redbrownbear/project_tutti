@@ -44,6 +44,7 @@ async function newOrder(uid: string, sid = serviceId): Promise<OrderJson> {
 
 beforeAll(async () => {
   db = await freshDb();
+  await db.query(`update app_settings set value = 'true' where key = 'trade_open'`); // 거래는 닫힌 채로 시작한다(0082)
   app = createApp({ verifyIdToken: fakeVerify, db });
   const vocal = (await db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
   const adminId = (await json<{ id: string }>(await call('GET', '/auth/me', 'ord-admin'))).id;

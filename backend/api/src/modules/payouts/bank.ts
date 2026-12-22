@@ -14,7 +14,7 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { adjustPaidSettlement, computeWithholding, currentTaxRule, getTaxProfile, logSettlementEvent } from '../settlements/tax.js';
 import type { IncomeType } from '../settlements/tax.js';
-import { mask, requireApprovedExpert } from './accounts.js';
+import { mask } from './accounts.js';
 import type { PayoutAccount } from './accounts.js';
 import { releaseSettlements } from './service.js';
 
@@ -89,7 +89,7 @@ export async function getMyBankAccount(db: SqlExecutor, expertId: string): Promi
 }
 
 /**
- * 계좌를 저장한다(이전 계좌는 끈다). 예금주는 관리자가 지급 승인 때 세무 정보의 실명과 함께 확인한다.
+ * 계좌를 저장한다(이전 계좌는 끈다). 가입 중 · 심사 중에도 등록할 수 있다(지급은 승인 뒤 정산이 생겨야 나간다). 예금주는 관리자가 지급 승인 때 세무 정보의 실명과 함께 확인한다.
  * 진행 중인 지급이 있으면 바꾸지 못한다(파일에 들어간 계좌와 달라지지 않게).
  */
 export async function saveBankAccount(
@@ -98,7 +98,8 @@ export async function saveBankAccount(
   expertId: string,
   input: { bankCode: string; accountNumber: string; holderName: string },
 ): Promise<PayoutAccount> {
-  await requireApprovedExpert(db, expertId);
+  const st = (await db.query<{ status: string }>('select status from expert_profiles where user_id = $1', [expertId])).rows[0]?.status;
+  if (!st || st === 'suspended') throw new ApiError(403, 'expert.not_approved', '선생님으로 가입한 뒤에 정산 계좌를 등록할 수 있어요.');
   await db.transaction(async (tx) => {
     const open = (
       await tx.query(

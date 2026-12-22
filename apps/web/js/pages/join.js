@@ -34,19 +34,24 @@ const fresh = (host) => {
 };
 const hhmm = (iso) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Seoul" });
 
+// 가입 중 · 심사 중 계좌 등록은 자체 정산(provider 'bank')에서만 된다. 지급대행은 승인된 선생님만 받는다
+const canAccount = (data) => data.acct?.available === true && data.acct.provider === "bank";
+const accountCard = (data) => html`<section class="obc"><div id="pa"></div>${data.acct.account ? "" : html`<p class="note" style="margin-top:10px">${t("ob.a_later")}</p>`}</section>`;
+
 export async function joinPage(el, opts = {}) {
   const data = await view(
     el,
     async () => {
-      const [{ categories }, mine, ob] = await Promise.all([
+      const [{ categories }, mine, ob, acct] = await Promise.all([
         api.categories(),
         api.myExpertProfile().catch((err) => {
           if (err.status === 404) return { profile: null };
           throw err;
         }),
         api.expertOnboarding().catch(() => ({ contact: null, draft: null })),
+        api.payoutAccount().catch(() => null),
       ]);
-      return { categories, profile: mine.profile ?? null, setup: mine.setup ?? null, contact: ob.contact, draft: ob.draft };
+      return { categories, profile: mine.profile ?? null, setup: mine.setup ?? null, contact: ob.contact, draft: ob.draft, acct };
     },
     () => "",
   );
@@ -54,7 +59,7 @@ export async function joinPage(el, opts = {}) {
   const st = data.profile?.status;
   // 이 화면에서 받은 심사 상태가 머리줄 · 화면 이동 판단에 쓰는 값과 다르면(그사이 승인 · 반려됨) 맞춘다
   if ((data.profile?.status ?? null) !== (session.expert?.status ?? null) || (st === "approved" && JSON.stringify(data.setup) !== JSON.stringify(session.setup))) await refreshMe().catch(() => {});
-  if (st === "pending") return submittedView(el);
+  if (st === "pending") return submittedView(el, data);
   if (st === "suspended") {
     el.innerHTML = String(html`<div class="wrap pgh"><h1>${t("header.become_teacher")}</h1><p>${t("join.locked")}</p></div>`);
     return;
@@ -136,6 +141,7 @@ function onboardingView(host, data, opts) {
     // 7 증명 서류 · 미리보기 · 제출
     html`<section class="obc"><h3>${t("ob.s_docs")} <i class="rq">${t("join.required")}</i></h3><p class="obs">🔒 ${t("ob.docs_private")}</p><div id="docs"></div></section>
       <section class="obc"><h3>${t("ob.preview")}</h3><p class="obs">${t("ob.preview_sub")}</p><div id="pv"></div></section>
+      ${canAccount(data) ? accountCard(data) : ""}
       <section class="obc"><label class="lab" style="display:flex;gap:8px;align-items:flex-start;margin:0"><input type="checkbox" id="agree" style="margin-top:3px"><span><b>${t("join.agree")} <i class="rq">${t("join.required")}</i></b><br><small class="note">${t("v15.join_agree_note")}</small></span></label></section>`,
   ];
 
@@ -149,6 +155,8 @@ function onboardingView(host, data, opts) {
       <div class="obacts"><button type="button" class="b obtmp" id="tmp">${t("ob.save_draft")}</button><button type="button" class="obnext" id="next">${t("common.next")}</button></div>
     </div></div></div>`);
   bindV14(el);
+  const acctBox = el.querySelector("#pa");
+  if (acctBox) renderPayoutAccount(acctBox);
 
   // ── 사진 ──
   const drawPhoto = () => {
@@ -439,13 +447,16 @@ function onboardingView(host, data, opts) {
 }
 
 // ───────────────────────── 제출 완료(심사 중) ─────────────────────────
-function submittedView(el) {
+function submittedView(el, data) {
   document.body.classList.remove("onb");
   el.innerHTML = String(html`<div class="obdone"><div class="obdi">
     <i class="obck">✓</i><h1>${t("ob.done_title")}</h1><p class="sub">${t("ob.done_body")}</p>
     <div class="obc" style="text-align:left;margin-top:24px"><h3>${t("ob.done_next")}</h3>
       <ol class="obol"><li>${t("ob.setup1")}</li><li>${t("ob.setup2")}</li><li>${t("ob.setup3")} <small class="note">${t("join.optional")}</small></li></ol></div>
+    ${canAccount(data) ? html`<div style="text-align:left;margin-top:14px">${accountCard(data)}</div>` : ""}
     <p class="note" style="margin-top:16px">${t("ob.done_every_login")}</p></div></div>`);
+  const acctBox = el.querySelector("#pa");
+  if (acctBox) renderPayoutAccount(acctBox);
 }
 
 // ───────────────────────── 승인 · 시작 준비 ─────────────────────────

@@ -40,6 +40,8 @@ export const POLICY_KEYS = {
   lesson_price_unit_krw: { label: '레슨 가격 단위(원, 대면 · 온라인)', schema: posInt },
   lesson_room_open_before_min: { label: '화상 레슨 입장(시작 몇 분 전부터)', schema: posInt },
   crit_upload_before_pay: { label: '코멘트 영상 먼저 올리고 결제(끄면 영상 없이 바로 결제 → 결제 뒤에 영상, 길이 추가 금액 없음)', schema: z.boolean() },
+  // 2026-12-22 사용자 결정: PG 연결 전까지 회원만 모은다(0082). 끄면 새 주문 · 악보 구매 · 결제를 막는다
+  trade_open: { label: '거래 열기(주문 · 악보 구매 · 결제 — PG 연결 뒤 켜기)', schema: z.boolean() },
   payment_test_mode: { label: '테스트 결제(결제창 없이 결제 완료 — 출시 전에 끄기)', schema: z.boolean() },
   lesson_room_test_mode: { label: '화상 레슨 테스트 모드(신청 즉시 결제 없이 입장)', schema: z.boolean() },
   lesson_recording_enabled: { label: '화상 레슨 녹화 · 녹음 버튼(브라우저에서 내 기기에 저장)', schema: z.boolean() },
@@ -71,8 +73,8 @@ export const POLICY_KEYS = {
   teacher_preregistration_open: { label: '선생님 사전 등록 받는 중(출시 전, 심사 신청 때 사전 등록 표시)', schema: z.boolean() },
   // 2026-12-16 토스페이먼츠 입점 심사: 사업자등록증 있는 선생님만 입점. 켜면 사업자 정보 없이는 심사 신청 · 승인이 막힌다(웹 · 앱 가입 화면을 만든 뒤 켠다)
   teacher_business_required: { label: '선생님 사업자등록증 필수(심사 신청 · 승인 때 확인)', schema: z.boolean() },
-  // 2026-12-21 자체 정산 기획서: 켜면 정산 계좌 · 지급이 회사 직접 이체(검토 · 승인 · 원천징수)로 바뀐다. 법률 · 세무 확인 전에는 LIVE에서 켜지 않는다
-  self_settlement_enabled: { label: '자체 정산 사용(회사 계좌 직접 이체 · 원천징수, 법률 · 세무 확인 전 LIVE 금지)', schema: z.boolean() },
+  // 2026-12-21 자체 정산 기획서: 켜면 정산 계좌 · 지급이 회사 직접 이체(검토 · 승인 · 원천징수)로 바뀐다. 2026-12-22 사용자 결정으로 DEV · LIVE 모두 켬(0081)
+  self_settlement_enabled: { label: '자체 정산 사용(회사 계좌 직접 이체 · 원천징수)', schema: z.boolean() },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   video_compress_max_short_px: { label: '올린 제출 영상 자동 압축(짧은 변 최대 화소, 720 = 720p · 비우면 압축 안 함)', schema: posInt },
   face_blur_auto_enabled: { label: '올리기 화면 얼굴 모자이크 버튼(켬: 학생이 고르면 서버가 자동으로 가림 · 끔: 버튼을 눌러도 막고 편집 앱 안내)', schema: z.boolean() },

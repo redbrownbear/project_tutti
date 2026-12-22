@@ -18,6 +18,7 @@ const PUBLIC = new Set([
   'GET /market/notes',
   'GET /notes',
   'GET /policies/refund',
+  'GET /trade/status', // 거래 열림 여부(켬 · 끔 값 하나)
   'GET /schedules',
   'GET /schools',
 ]);
