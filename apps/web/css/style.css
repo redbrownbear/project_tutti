@@ -385,6 +385,8 @@ html:not([lang="ko"]) .lg-nv { color: #fff; }
 .doc table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
 .doc th, .doc td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
 .doc th { background: var(--bg, #f3f2ed); font-weight: 600; }
+/* 좁은 화면에서는 표만 옆으로 밀어 본다(화면 전체가 밀리지 않게) */
+@media (max-width: 640px) { .doc table { display: block; overflow-x: auto; } .doc th, .doc td { min-width: 88px; } }
 
 /* 화상 레슨 방 */
 .rv-pre video { width: 100%; aspect-ratio: 16 / 9; background: var(--dark); object-fit: cover; display: block; }
