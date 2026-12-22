@@ -178,6 +178,110 @@ filter.price,코멘트 가격,Feedback price,コメント価格,
 filter.price_low,5만 원 이하,"Up to ₩50,000","₩50,000以下",
 filter.price_mid,5~10만 원,"₩50,000–100,000","₩50,000〜100,000",
 filter.price_high,10만 원 이상,"₩100,000 and up","₩100,000以上",
+v16.deg_dr,박사 · 최고연주자,Doctorate · Konzertexamen,博士 · 最高演奏家課程,웹 v16 필터
+v16.price_1,3만 원 이하,"₩30,000 or less",3万ウォン以下,웹 v16 필터
+v16.price_2,3만 ~ 5만 원,"₩30,000 – ₩50,000",3万〜5万ウォン,웹 v16 필터
+v16.price_3,5만 ~ 10만 원,"₩50,000 – ₩100,000",5万〜10万ウォン,웹 v16 필터
+v16.age_50_plus,50대 이상,50s and over,50代以上,웹 v16 필터
+v16.teacher_age,선생님 나이대,Teacher's age,先生の年代,웹 v16 필터
+v16.teacher_gender,선생님 성별,Teacher's gender,先生の性別,웹 v16 필터
+v16.lv_title,배우는 목적 · 단계,Goal · stage,学ぶ目的 · 段階,웹 v16 필터
+v16.count,{n}명,{n} teachers,{n}名,웹 v16 선생님 찾기 · 숫자만 굵게
+v16.no_match,조건에 맞는 선생님이 없어요,No teachers match your filters,条件に合う先生がいません,웹 v16 선생님 찾기
+v16.no_match_sub,필터를 줄이거나 다른 검색어로 찾아보세요.,Try fewer filters or a different search.,フィルターを減らすか、別のキーワードで探してみてください。,웹 v16 선생님 찾기
+v16.back,돌아가기,Back,戻る,웹 v16
+v16.specialty,전문 분야,Specialties,専門分野,웹 v16 선생님 상세
+v16.edu_un,대학교 (학사),University (Bachelor's),大学（学士）,웹 v16 선생님 상세 · 출신 학교
+v16.edu_ms,대학원 (석사),Graduate school (Master's),大学院（修士）,웹 v16 선생님 상세 · 출신 학교
+v16.row_schools,출신 학교,Schools,出身校,웹 v16 선생님 상세
+v16.row_awards,입상 경력,Awards,入賞歴,웹 v16 선생님 상세
+v16.row_judging,심사 경력,Judging,審査歴,웹 v16 선생님 상세
+v16.pk_title,코멘트 상품,Comment products,コメント商品,웹 v16 선생님 상세
+v16.pk_ready,바로 시작하기,Start right away,すぐに始める,웹 v16 선생님 상세
+v16.pk_arrive,{period} 안에 도착,Arrives within {period},{period}以内に到着,웹 v16 선생님 상세 · 기한은 서버 정책값
+v16.pk_get_note,코멘트 노트 · 내 악보 위에 마디마다 직접 적어요,Comment note · written bar by bar on your own score,コメントノート · あなたの楽譜に小節ごとに直接書きます,웹 v16 선생님 상세
+v16.pk_get_answers,질문 답 · 신청할 때 남긴 질문에 하나씩,Answers · one for each question you leave when applying,質問への回答 · 申請時の質問に一つずつ,웹 v16 선생님 상세
+v16.pk_get_fix,보완 요청 · 빠지거나 잘못된 곳이 있을 때만,Fix request · only when something is missing or wrong,補完リクエスト · 抜けや誤りがあるときのみ,웹 v16 선생님 상세
+v16.pk_get_fix_days,보완 요청 · 빠지거나 잘못된 곳이 있을 때만 · 받은 뒤 {n}일 안,Fix request · only when something is missing or wrong · within {n} days of delivery,補完リクエスト · 抜けや誤りがあるときのみ · 受け取りから{n}日以内,웹 v16 선생님 상세 · 일수는 서버 정책값
+v16.pk_get_scores,점수 · 한마디 · 신청할 때 고르면 (추가 금액 없음),Scores · a word · if you choose them when applying (no extra charge),点数 · ひとこと · 申請時に選ぶと（追加料金なし）,웹 v16 선생님 상세
+v16.pk_per_min,영상 {min}분까지 · 넘으면 1분마다 +{price},Up to {min} min of video · +{price} per extra minute,動画{min}分まで · 超過1分ごとに+{price},웹 v16 선생님 상세 · 값은 서버
+v16.pk_apply,신청하기,Apply,申請する,웹 v16 선생님 상세
+v16.notes_sub,{name} 선생님이 운지 · 페달 · 프레이징을 직접 필기한 해설 악보예요. 곡 단위로 사서 PDF로 받아요.,"Scores annotated by {name} with fingering, pedaling and phrasing. Buy per piece and get a PDF.",{name}先生が運指 · ペダル · フレージングを直接書き込んだ解説楽譜です。曲単位で購入しPDFで受け取ります。,웹 v16 선생님 상세
+v16.more,더 보기,Show more,もっと見る,웹 v16
+v16.rq_title,연주 영상과 악보를 올려 주세요,Upload your performance video and score,演奏動画と楽譜をアップロードしてください,웹 v16 코멘트 신청
+v16.rq_sub,실시간 수업이 아니에요. 선생님이 연주를 끝까지 보고 내 악보 위에 직접 써서 보내 드려요.,This is not a live lesson. The teacher watches your whole performance and writes directly on your score.,リアルタイムのレッスンではありません。先生が演奏を最後まで見て、あなたの楽譜に直接書いてお送りします。,웹 v16 코멘트 신청
+v16.rq_anon,익명 · 얼굴 가리기,Anonymous · hiding your face,匿名 · 顔を隠す,웹 v16 코멘트 신청
+v16.rq_anon_aria,익명으로 받기,Stay anonymous,匿名で受け取る,웹 v16 코멘트 신청
+v16.rq_anon_p,익명을 켜면 선생님에게 이름 · 사진 대신 ‘익명 학생’으로 보여요.,"When on, the teacher sees ‘Anonymous student’ instead of your name and photo.",オンにすると、先生には名前 · 写真の代わりに「匿名の生徒」と表示されます。,웹 v16 코멘트 신청
+v16.rq_face,얼굴을 가리고 싶다면 [직접 가린 영상]을 올려 주세요. LessonLink는 영상 속 얼굴을 가려 주지 않아요.,"To hide your face, upload [a video you covered yourself]. LessonLink does not blur faces in videos.",顔を隠したい場合は[ご自身で隠した動画]をアップロードしてください。LessonLinkは動画内の顔を隠しません。,웹 v16 코멘트 신청 · [ ] 안은 굵게
+v16.rq_face_ok,얼굴이 나오지 않거나 직접 가린 영상이에요,"My face does not appear, or I covered it myself",顔が映っていない、または自分で隠した動画です,웹 v16 코멘트 신청 · 익명일 때 확인(서버 필수)
+v16.rq_video,연주 영상,Performance video,演奏動画,웹 v16 코멘트 신청
+v16.rq_yt_title,유튜브 링크로 올리기,Add a YouTube link,YouTubeリンクで提出,웹 v16 코멘트 신청
+v16.rq_yt_small,화질이 좋고 용량 걱정이 없어요 · 「일부 공개」로 올린 영상도 돼요,Good quality and no size limit · unlisted videos work too,画質が良く容量の心配がありません · 「限定公開」の動画も可,웹 v16 코멘트 신청
+v16.rq_yt_ph,youtube.com/watch?v=… 또는 youtu.be/…,youtube.com/watch?v=… or youtu.be/…,youtube.com/watch?v=… または youtu.be/…,웹 v16 코멘트 신청
+v16.rq_yt_btn,링크 넣기,Add link,リンクを追加,웹 v16 코멘트 신청
+v16.rq_yt_note,재생 목록 · 채널 주소는 넣을 수 없어요. 아래 「파일 올리기」도 돼요.,Playlist and channel links are not accepted. You can also use “Upload a file” below.,再生リスト · チャンネルのURLは使えません。下の「ファイルをアップロード」もできます。,웹 v16 코멘트 신청
+v16.rq_measuring,유튜브 링크 · 길이를 재고 있어요…,YouTube link · measuring length…,YouTubeリンク · 長さを測定中…,웹 v16 코멘트 신청
+v16.rq_yt_measured,유튜브 링크 · 길이 {len} 자동 측정,YouTube link · length {len} measured,YouTubeリンク · 長さ {len} 自動測定,웹 v16 코멘트 신청
+v16.rq_yt_done,유튜브 링크,YouTube link,YouTubeリンク,웹 v16 코멘트 신청
+v16.rq_remove,지우기,Remove,削除,웹 v16 코멘트 신청
+v16.rq_one,한 영상에는 [한 곡만] 담아 주세요. 다른 곡이 섞여 있으면 선생님이 수정 요청을 보낼 수 있어요. 곡마다 따로 신청해 주세요.,"Put [only one piece] in a video. If other pieces are mixed in, the teacher may ask you to fix it. Apply separately for each piece.",1本の動画には[1曲だけ]入れてください。他の曲が混ざっていると先生から修正依頼が届くことがあります。曲ごとに申請してください。,웹 v16 코멘트 신청 · [ ] 안은 굵게
+v16.rq_one_audio,한 파일에는 [한 곡만] 담아 주세요. 다른 곡이 섞여 있으면 선생님이 수정 요청을 보낼 수 있어요. 곡마다 따로 신청해 주세요.,"Put [only one piece] in a file. If other pieces are mixed in, the teacher may ask you to fix it. Apply separately for each piece.",1つのファイルには[1曲だけ]入れてください。他の曲が混ざっていると先生から修正依頼が届くことがあります。曲ごとに申請してください。,웹 v16 코멘트 신청 · [ ] 안은 굵게
+v16.rq_warn_title,이럴 때는 코멘트가 어려울 수 있어요,Comments may be difficult in these cases,こんなときはコメントが難しいことがあります,웹 v16 코멘트 신청
+v16.rq_warn_1,음질이 나쁠 때 · 전문 마이크를 추천해요,Poor sound quality · a proper microphone is recommended,音質が悪いとき · 専用マイクをおすすめします,웹 v16 코멘트 신청
+v16.rq_warn_2,팔 · 어깨 · 다리가 안 보일 때 · 온몸이 나오게 찍어 주세요,"Arms, shoulders or legs not visible · film your whole body",腕 · 肩 · 脚が見えないとき · 全身が映るように撮ってください,웹 v16 코멘트 신청
+v16.rq_file,파일 올리기,Upload a file,ファイルをアップロード,웹 v16 코멘트 신청
+v16.rq_file_small,올리면 길이를 재서 금액을 바로 계산해요,We measure the length and calculate the price right away,アップロードすると長さを測り、金額をすぐ計算します,웹 v16 코멘트 신청
+v16.rq_score,악보,Score,楽譜,웹 v16 코멘트 신청
+v16.rq_score_btn,악보 올리기,Upload your score,楽譜をアップロード,웹 v16 코멘트 신청
+v16.rq_score_small,PDF · 사진 · 선생님이 이 악보 위에 필기해요,PDF · photo · the teacher writes on this score,PDF · 写真 · 先生がこの楽譜に書き込みます,웹 v16 코멘트 신청
+v16.rq_piece_sec,곡 · 목표,Piece · goal,曲 · 目標,웹 v16 코멘트 신청
+v16.rq_piece,곡명,Piece title,曲名,웹 v16 코멘트 신청
+v16.rq_goal,목표,Goal,目標,웹 v16 코멘트 신청
+v16.rq_goal_small,선생님 프로필의 「잘 가르치는 단계」와 같은 말이에요,Same wording as “Stages I teach well” on teacher profiles,先生プロフィールの「得意な段階」と同じ言葉です,웹 v16 코멘트 신청
+v16.rq_gi_note,선생님 요청 화면에 그대로 보여요,Shown as is on the teacher's request screen,先生のリクエスト画面にそのまま表示されます,웹 v16 코멘트 신청
+v16.rq_gi_school,지원 학교,Schools applying to,志望校,웹 v16 코멘트 신청
+v16.rq_gi_many,여러 개,multiple,複数可,웹 v16 코멘트 신청
+v16.rq_gi_school_ph,학교 이름 쓰고 Enter,Type a school and press Enter,学校名を入力してEnter,웹 v16 코멘트 신청
+v16.rq_gi_age,나이,Age,年齢,웹 v16 코멘트 신청
+v16.rq_gi_track,전형,Admission track,選考区分,웹 v16 코멘트 신청
+v16.rq_track_1,수시,Early admission,随時,웹 v16 코멘트 신청
+v16.rq_track_2,정시,Regular admission,定時,웹 v16 코멘트 신청
+v16.rq_track_3,예고 · 예중,Arts high · middle school,芸術高校 · 中学,웹 v16 코멘트 신청
+v16.rq_track_4,편입,Transfer,編入,웹 v16 코멘트 신청
+v16.rq_gi_cur,지금 다니는 학교,Current school,現在の学校,웹 v16 코멘트 신청
+v16.rq_optional,선택,optional,任意,웹 v16 코멘트 신청
+v16.rq_cur_1,초등학교,Elementary,小学校,웹 v16 코멘트 신청
+v16.rq_cur_2,중학교,Middle school,中学校,웹 v16 코멘트 신청
+v16.rq_cur_3,고등학교,High school,高校,웹 v16 코멘트 신청
+v16.rq_cur_4,대학교,University,大学,웹 v16 코멘트 신청
+v16.rq_cur_5,해당 없음,None,該当なし,웹 v16 코멘트 신청
+v16.rq_q_sec,선생님께 질문,Questions for the teacher,先生への質問,웹 v16 코멘트 신청
+v16.rq_q_small,선생님이 질문마다 답을 적어요,The teacher answers each question,先生が質問ごとに答えます,웹 v16 코멘트 신청
+v16.rq_q_guide,선생님이 제대로 답할 수 있는 질문을 해 주세요,Ask questions the teacher can really answer,先生がきちんと答えられる質問をしてください,웹 v16 코멘트 신청
+v16.rq_q_bad,피해야 할 예,Avoid,避けたい例,웹 v16 코멘트 신청
+v16.rq_q_bad1,연습이 안 돼요,I can't practice,練習できません,웹 v16 코멘트 신청
+v16.rq_q_bad2,집중이 안 돼요,I can't focus,集中できません,웹 v16 코멘트 신청
+v16.rq_q_bad3,무대가 떨려요,I get stage fright,舞台で緊張します,웹 v16 코멘트 신청
+v16.rq_q_good,"좋은 예 · “208마디부터 왼손이 빨라지는데, 손가락 번호를 바꾸는 게 맞을까요?”",Good · “From bar 208 my left hand rushes — should I change the fingering?”,良い例 · 「208小節から左手が走るのですが、指番号を変えるべきでしょうか？」,웹 v16 코멘트 신청
+v16.rq_q1_ph,예: 코다에서 템포가 무너지는 이유가 뭘까요?,e.g. Why does my tempo fall apart in the coda?,例：コーダでテンポが崩れる理由は何でしょうか？,웹 v16 코멘트 신청
+v16.rq_q2_ph,(선택),(optional),（任意）,웹 v16 코멘트 신청
+v16.rq_score_sec,점수,Scores,点数,웹 v16 코멘트 신청
+v16.rq_score_opt,선택 · 추가 금액 없음,optional · no extra charge,任意 · 追加料金なし,웹 v16 코멘트 신청
+v16.rq_score_b,점수도 받을게요,I'd like scores too,点数も受け取ります,웹 v16 코멘트 신청
+v16.rq_score_s,"선생님이 100점 만점 점수를 매기고, 한마디를 글 한 줄이나 녹음으로 남겨요(선생님이 골라요).",The teacher gives a score out of 100 and leaves a word as a line of text or a recording (teacher's choice).,先生が100点満点で採点し、ひとことを一行の文章または録音で残します（先生が選びます）。,웹 v16 코멘트 신청
+v16.rq_sum_arrive,악보 코멘트 · {period} 안에 도착,Score comment · arrives within {period},楽譜コメント · {period}以内に到着,웹 v16 코멘트 신청 · 기한은 서버 정책값
+v16.rq_anon_student,익명 학생,Anonymous student,匿名の生徒,웹 v16 코멘트 신청
+v16.rq_gets,받는 것,You get,受け取るもの,웹 v16 코멘트 신청
+v16.rq_get1,코멘트 노트 (이미지 · PDF),Comment note (image · PDF),コメントノート（画像 · PDF）,웹 v16 코멘트 신청
+v16.rq_get2,+ 질문 답,+ answers to your questions,+ 質問への回答,웹 v16 코멘트 신청
+v16.rq_get3,+ 보완 요청 (빠지거나 잘못된 곳이 있을 때),+ fix request (when something is missing or wrong),+ 補完リクエスト（抜けや誤りがあるとき）,웹 v16 코멘트 신청
+v16.rq_get4,+ 점수 · 한마디,+ scores · a word,+ 点数 · ひとこと,웹 v16 코멘트 신청
+v16.rq_arrive_v,선생님 수락 후 {period} 안에,Within {period} after the teacher accepts,先生の承諾後{period}以内,웹 v16 코멘트 신청 · 기한은 서버 정책값
+v16.rq_late,늦으면 전액 환불,Full refund if late,遅れたら全額返金,웹 v16 코멘트 신청
+v16.rq_to_pay,결제 단계로,Continue to payment,お支払いへ,웹 v16 코멘트 신청
+v16.rq_need,영상과 악보를 올리면 결제할 수 있어요.,Upload your video and score to continue to payment.,動画と楽譜をアップロードするとお支払いに進めます。,웹 v16 코멘트 신청
+v16.rq_need_submit,영상과 악보를 올리면 제출할 수 있어요.,Upload your video and score to submit.,動画と楽譜をアップロードすると提出できます。,웹 v16 코멘트 신청
 filter.show_teachers,선생님 보기,Show teachers,先生を表示,
 home.hero_title_em,1:1 레슨,1:1 lessons,1:1レッスン,
 home.how3,코멘트 받기,Get feedback,コメントを受け取る,
@@ -225,6 +329,7 @@ login.dev_only,허가된 계정이 아니에요. 개발 환경은 허가된 계�
 login.test_id,아이디(이메일),ID (email),ID（メールアドレス）,
 login.other_account,다른 계정,another account,別のアカウント,
 login.welcome_2,환영해요,Lesson Link,ようこそ,h1 둘째 줄
+v16.welcome_1,LessonLink에 오신 것을,Welcome to,LessonLinkへ,웹 v16 로그인 h1 첫 줄(뒤에 줄바꿈)
 login.test_pw,비밀번호,Password,パスワード,
 login.rejoined_body,"{name} 계정으로 <b>새 회원</b> 가입이 됐어요.<br><br>탈퇴한 예전 계정과는 다른 계정이라, 예전 주문 · 코멘트 · 리뷰 · 찜은 이어지지 않아요. 예전 주문 · 결제 기록은 법에 따라 따로 보관돼요(5년).<br><br>가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.","You've signed up as a <b>new member</b> with your {name} account.<br><br>This is a different account from the one you deleted, so your previous orders, feedback, reviews and saved teachers won't carry over. Past order and payment records are kept separately as required by law (5 years).<br><br>If you don't want to sign up, tap ""Cancel sign-up"".",{name}アカウントで<b>新規会員</b>として登録しました。<br><br>退会した以前のアカウントとは別のアカウントのため、以前の注文・コメント・レビュー・お気に入りは引き継がれません。以前の注文・決済記録は法律に従い別途保管されます（5年）。<br><br>登録を希望しない場合は「登録を取り消す」を押してください。,HTML 태그 그대로 둔다
 login.joined_body,{name} 계정으로 가입했어요. 환영해요!<br><br>가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.,"You've signed up with your {name} account. Welcome!<br><br>If you don't want to sign up, tap ""Cancel sign-up"".",{name}アカウントで登録しました。ようこそ！<br><br>登録を希望しない場合は「登録を取り消す」を押してください。,HTML 태그 그대로 둔다

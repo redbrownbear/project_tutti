@@ -1,4 +1,5 @@
-// 코멘트 신청 — 상품 확인 → 주문 만들기(결제 대기) → 주문 화면에서 결제 · 자료 올리기.
+// 코멘트 신청 — 시안 v16: 「신청하기」를 누르면 바로 올리기 화면으로 간다(주문은 여기서 만들고, 같은 상품의 결제 전 주문이 있으면 그것을 이어 쓴다).
+// 거래가 닫혀 있거나, 먼저 결제하는 정책이거나, 주문을 만들지 못하면 아래 확인 화면을 보여 준다.
 // 서버 흐름: 주문(pending_payment) → 결제 확인(paid → waiting_submission) → 자료 제출(submitted).
 import { closedButton, tradeOpen } from "../trade.js";
 import { api } from "../api.js";
@@ -18,9 +19,22 @@ export async function requestPage(el, { params, query }) {
     el,
     async () => {
       const [{ expert }, { services }, open] = await Promise.all([api.expert(query.t), api.expertServices(query.t), tradeOpen()]);
-      return { open, expert, service: services.find((s) => s.id === params.serviceId) };
+      const service = services.find((s) => s.id === params.serviceId);
+      // 바로 올리기 화면으로: 결제 전 주문을 이어 쓰거나 새로 만든다. 나이 확인을 마치지 않았으면 선생님 화면으로 돌아간다
+      if (open && service && expert.policies?.crit_upload_before_pay !== false && !query.confirm) {
+        if (!(await ensureAge())) return go(`/teachers/${expert.id}`, { replace: true }), { moved: true };
+        try {
+          const mine = await api.orders({ role: "buyer", limit: 50 }).then((r) => r.orders ?? [], () => []);
+          const order = mine.find((o) => o.serviceId === service.id && o.status === "pending_payment") ?? (await api.createOrder(service.id)).order;
+          if (!order.service?.payBeforeUpload) return go(`/orders/${order.id}/submit`, { replace: true }), { moved: true };
+        } catch {
+          /* 주문을 만들지 못하면 확인 화면에서 다시 시도한다(사유는 그때 보여 준다) */
+        }
+      }
+      return { open, expert, service };
     },
-    ({ expert: t, service: s, open }) => {
+    ({ expert: t, service: s, open, moved }) => {
+      if (moved) return null;
       if (!s) return html`<div class="wrap pgh">${state.empty(tr("request.unavailable"), tr("request.unavailable_sub"), html`<a class="b" href="/teachers/${query.t}">${tr("request.teacher_profile")}</a>`)}</div>`;
       const name = t.displayName || tr("common.teacher");
       // 코멘트 금액은 상품 가격 하나(취미 코멘트 별도 가격은 2026-12-16에 없앰)
