@@ -199,7 +199,7 @@ const BODY = {
     el.innerHTML = '<div class="pn"><div id="nl"></div></div>';
     await view(el.querySelector("#nl"), () => api.purchasedNotes(), ({ notes }) =>
       notes.length
-        ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${[n.composer, td(n.category?.name), teacherName(n.expertDisplayName), tr("viewer.page_n", { n: n.pageCount })].filter(Boolean).join(" · ")}</small></div><span class="chev"></span></a>`)}</div>`
+        ? html`<div class="lst">${notes.map((n) => html`<a href="/notes/${n.id}"><div class="gr"><b>${n.title}</b><small>${[teacherName(n.expertDisplayName), tr("viewer.page_n", { n: n.pageCount }), n.purchase?.paidAt ? tr("mk.bought_date", { date: dateText(n.purchase.paidAt) }) : "", n.purchase ? won(n.purchase.amountKrw) : ""].filter(Boolean).join(" · ")}</small></div><span class="b sm">${tr("mk.view")}</span></a>`)}</div><p class="note" style="margin-top:12px">${tr("mk.mine_note")}</p>`
         : state.empty(tr("my.no_notes"), tr("my.no_notes_sub"), html`<a class="b" href="/market">${tr("my.market")}</a>`),
     );
   },

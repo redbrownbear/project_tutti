@@ -33,12 +33,15 @@ export async function orderPage(el, { params }) {
     el,
     async () => {
       const { order } = await api.order(params.id);
+      // 산 악보는 주문 화면 대신 악보마켓의 결제 완료 창으로 보낸다(코멘트 주문 화면의 단계 · 문구가 맞지 않는다)
+      if (order.noteId && order.myRole === "buyer" && ["paid", "completed"].includes(order.status)) return { order, toMarket: true };
       const subs = ["paid", "waiting_submission"].includes(order.status) || ["lesson", "note"].includes(order.service?.kind)
         ? []
         : ((await api.submissions(order.id)).submissions ?? []);
       return { order, subs };
     },
-    ({ order: o, subs }) => {
+    ({ order: o, subs, toMarket }) => {
+      if (toMarket) return "";
       const role = o.myRole;
       window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role, lesson: o.service?.kind === "lesson" } }));
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : role === "expert" ? ORDER_STEPS_EXPERT : ORDER_STEPS;
@@ -85,6 +88,7 @@ export async function orderPage(el, { params }) {
     },
   );
   if (!data) return;
+  if (data.toMarket) return go(`/market/${data.order.noteId}?paid=${data.order.id}`, { replace: true });
   const o = data.order;
   if (o.lesson) renderMaterials(el.querySelector("#mats"), o);
   if (o.noResponse && o.myRole !== "expert") renderSimilar(el.querySelector("#similar .sim-list"), o);

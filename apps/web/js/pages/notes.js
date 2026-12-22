@@ -1,8 +1,6 @@
 // 코멘트 노트(필기 악보 판매) — 수강생: 노트 보기 · 맛보기 · 구매. 선생님: 노트 만들기 · 쪽 올리기 · 검수 요청 · 판매 멈춤.
-import { closedButton, tradeOpen } from "../trade.js";
 import { teacherName } from "../labels.js";
 import { api } from "../api.js";
-import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
@@ -35,48 +33,23 @@ async function drawPages(box, pages) {
   );
 }
 
-/** 수강생: 노트 상세 */
+/**
+ * 산 악보 보기(구매자 · 올린 선생님). 사기 전 화면은 악보마켓 상세(/market/:id) 하나뿐이다 —
+ * 아직 사지 않았거나 로그인하지 않았으면 그쪽으로 보낸다(구매 동의를 건너뛰는 길을 두지 않는다).
+ */
 export async function notePage(el, { params }) {
-  const data = await view(
-    el,
-    () => api.note(params.id),
-    ({ note: n }) => html`<div class="wrap"><div class="pgh"><a class="back" href="/teachers/${n.expertId}">${teacherName(n.expertDisplayName)}</a><div class="eyebrow">Comment Note</div>
-      <h1>${n.title}</h1><p>${n.composer ? `${n.composer} · ` : ""}${td(n.category.name)} · ${t("teacher.note_pages", { n: n.pageCount, preview: n.previewPages.length })}</p></div>
-      <div class="cols"><div><div class="pn"><h3>${t("notes.about")}</h3>${n.description ? html`<p style="white-space:pre-line">${n.description}</p>` : html`<p class="sub">${t("notes.no_about")}</p>`}</div>
-        <div class="pn"><h3>${t("notes.annotated_score")}</h3><div id="pages"></div></div></div>
-      <aside class="stick"><div class="pn"><dl class="kv"><dt>${t("notes.price")}</dt><dd>${won(n.priceKrw)}</dd></dl><div id="buy" style="margin-top:16px"></div></div></aside></div></div>`,
-  );
-  if (!data) return;
-  const n = data.note;
   await whenReady();
-  const pagesEl = el.querySelector("#pages");
-  const buyEl = el.querySelector("#buy");
-  if (!session.user) {
-    pagesEl.innerHTML = String(state.empty(t("notes.login_preview"), "", html`<a class="b" href="/login?next=${encodeURIComponent(`/notes/${n.id}`)}">${t("header.login")}</a>`));
-    buyEl.innerHTML = String(html`<a class="b dk w" href="/login?next=${encodeURIComponent(`/notes/${n.id}`)}">${t("notes.login_buy")}</a>`);
-    return;
-  }
-  const [r, open] = await Promise.all([api.notePages(n.id).catch((e) => (toast(e.message), null)), tradeOpen()]);
-  if (!r) return;
-  await drawPages(pagesEl, r.pages);
+  const toMarket = () => go(`/market/${params.id}`, { replace: true });
+  if (!session.user) return toMarket();
+  const r = await api.notePages(params.id).catch(() => null);
+  if (!r) return toMarket();
+  const n = r.note;
   const mine = n.expertId === session.me?.id;
-  buyEl.innerHTML = String(
-    r.purchased
-      ? html`<p class="note">${t("notes.purchased")}</p>`
-      : mine
-        ? html`<a class="b w" href="/pro/notes/${n.id}">${t("notes.manage")}</a>`
-        : !open
-          ? closedButton("b dk w")
-          : html`<button type="button" class="b dk w" id="buyBtn">${t("notes.buy_for", { price: won(n.priceKrw) })}</button><p class="note" style="margin-top:8px">${t("notes.pay_opens")}</p>`,
-  );
-  buyEl.querySelector("#buyBtn")?.addEventListener("click", (e) =>
-    busy(e.currentTarget, async () => {
-      const ok = await confirmDialog({ title: t("notes.buy_for", { price: won(n.priceKrw) }), body: t("teacher.sheet_refund_short"), ok: t("notes.pay") });
-      if (!ok) return;
-      const { order } = await api.purchaseNote(n.id);
-      await startPayment(order.id);
-    }),
-  );
+  if (!r.purchased && !mine) return toMarket();
+  el.innerHTML = String(html`<div class="wrap"><div class="pgh">${mine ? html`<a class="back" href="/pro/notes/${n.id}">${t("notes.manage")}</a>` : html`<a class="back" href="/my/notes">${t("my.menu.notes")}</a>`}
+    <h1>${n.title}</h1><p>${[n.composer, td(n.category.name), teacherName(n.expertDisplayName), t("notes.pages", { n: n.pageCount })].filter(Boolean).join(" · ")}</p></div>
+    <div class="pn"><div id="pages"></div><p class="note" style="margin-top:14px">${t("market.personal_use")}</p></div></div>`);
+  await drawPages(el.querySelector("#pages"), r.pages);
 }
 
 export const NOTE_KIND = { annotated: t("notes.kind_annotated"), arrangement: t("notes.kind_arrangement"), composition: t("notes.kind_composition") };
@@ -149,7 +122,7 @@ export async function proNotePage(el, { params }) {
           ${editable ? html`<button type="button" class="b w" id="save" style="margin-top:12px">${t("common.save")}</button>` : ""}
           <div style="display:grid;gap:8px;margin-top:8px">
             ${n.status === "draft" || n.status === "rejected" ? html`<button type="button" class="b dk w" data-step="submit">${t("notes.request_review")}</button>` : ""}
-            ${n.status === "on_sale" ? html`<button type="button" class="b w" data-step="pause">${t("notes.pause")}</button><a class="b w" href="/notes/${n.id}">${t("notes.student_view")}</a>` : ""}
+            ${n.status === "on_sale" ? html`<button type="button" class="b w" data-step="pause">${t("notes.pause")}</button><a class="b w" href="/market/${n.id}">${t("notes.student_view")}</a>` : ""}
             ${n.status === "paused" ? html`<button type="button" class="b dk w" data-step="resume">${t("notes.resume")}</button>` : ""}
             ${n.status === "pending" ? html`<p class="note">${t("notes.reviewing")}</p>` : ""}
           </div></div></aside></div></div>`;

@@ -3131,3 +3131,31 @@ login.google,Google로 시작하기,Start with Google,Googleで始める,웹 12-
 login.google_failed,구글로 로그인하지 못했어요. 잠시 후 다시 해 주세요.,Couldn't sign in with Google. Please try again in a moment.,Googleでログインできませんでした。しばらくしてからもう一度お試しください。,웹 12-22
 login.popup_blocked,팝업이 막혔어요. 브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요.,Your browser blocked the popup. Allow popups and try again.,ポップアップがブロックされました。許可してからもう一度押してください。,웹 12-22
 trade.soon,오픈 준비 중,Opening soon,公開準備中,거래 닫힘 12-22
+mk.view_score,악보 보기,View score,楽譜を見る,웹 v16 악보마켓 구매
+mk.bought_on,{date}에 샀어요 · 언제든 다시 볼 수 있어요,Bought on {date} · view it again anytime,{date}に購入しました・いつでもまた見られます,웹 v16 악보마켓 구매
+mk.manage_mine,내 악보 관리,Manage my score,自分の楽譜を管理,웹 v16 악보마켓 구매
+mk.notice_use,개인 연습용이에요 · 복제 · 공유 · 재판매는 할 수 없어요. 결제하면 바로 받을 수 있어,"For personal practice only · no copying, sharing or reselling. It is delivered right after payment, so",個人の練習用です・複製・共有・転売はできません。決済後すぐに受け取れるため,웹 v16 악보마켓 구매
+mk.notice_refund,구매 후 환불되지 않아요.,it can't be refunded after purchase.,購入後の返金はできません。,웹 v16 악보마켓 구매
+mk.already,이미 산 악보예요,You already own this score,購入済みの楽譜です,웹 v16 악보마켓 구매
+mk.buy_eyebrow,악보마켓 · 결제,Score Market · Payment,楽譜マーケット・決済,웹 v16 악보마켓 구매
+mk.kind_ann,해석,Annotated,解釈,웹 v16 악보마켓 구매
+mk.kind_arr,편곡,Arrangement,編曲,웹 v16 악보마켓 구매
+mk.get,받는 것,What you get,受け取るもの,웹 v16 악보마켓 구매
+mk.get_ann,선생님이 직접 필기한 악보 {n}쪽,{n} pages annotated by the teacher,先生が直接書き込んだ楽譜 {n}ページ,웹 v16 악보마켓 구매
+mk.get_arr,선생님이 편곡한 악보 {n}쪽,{n} pages arranged by the teacher,先生が編曲した楽譜 {n}ページ,웹 v16 악보마켓 구매
+mk.get_how,결제하면 바로 보기 · 언제든 다시 보기,View right after payment · view again anytime,決済後すぐに閲覧・いつでも再閲覧,웹 v16 악보마켓 구매
+mk.pay_amount,결제 금액,Amount,お支払い金額,웹 v16 악보마켓 구매
+mk.pay_method,결제 수단,Payment method,お支払い方法,웹 v16 악보마켓 구매
+mk.pay_method_v,결제창에서 카드 · 카카오페이 · 네이버페이,"Card, KakaoPay or Naver Pay in the payment window",決済画面でカード・カカオペイ・ネイバーペイ,웹 v16 악보마켓 구매
+mk.agree_use,개인 연습용으로만 쓰고 복제 · 공유 · 재판매하지 않아요. 결제하면 바로 받을 수 있어,"I will use it for personal practice only and will not copy, share or resell it. Because it is delivered right after payment, I understand",個人の練習用にのみ使用し、複製・共有・転売しません。決済後すぐに受け取れるため、,웹 v16 악보마켓 구매
+mk.agree_refund,구매 후에는 환불되지 않는 것을 확인했어요,it can't be refunded after purchase,購入後は返金されないことを確認しました,웹 v16 악보마켓 구매
+mk.pay_note,카드 번호는 이 화면에서 받지 않아요 · 결제사 창에서 진행돼요,We never ask for your card number here · payment happens in the provider's window,カード番号はこの画面では入力しません・決済会社の画面で進みます,웹 v16 악보마켓 구매
+mk.done_title,결제를 마쳤어요,Payment complete,決済が完了しました,웹 v16 악보마켓 구매
+mk.paid,결제,Paid,決済,웹 v16 악보마켓 구매
+mk.receive,받기,Access,受け取り,웹 v16 악보마켓 구매
+mk.receive_v,지금 바로 · 언제든 다시 보기,Right now · view again anytime,今すぐ・いつでも再閲覧,웹 v16 악보마켓 구매
+mk.view_mine,내가 산 악보 보기,See my scores,購入した楽譜を見る,웹 v16 악보마켓 구매
+mk.done_note,구매 내역은 악보마켓 「내가 산 악보」에 남아요.,Your purchase stays under “My scores” in the Score Market.,購入履歴は楽譜マーケットの「購入した楽譜」に残ります。,웹 v16 악보마켓 구매
+mk.bought_date,{date} 구매,Bought {date},{date} 購入,웹 v16 악보마켓 구매
+mk.view,보기,View,見る,웹 v16 악보마켓 구매
+mk.mine_note,악보마켓 악보는 구매 후 환불되지 않아요 · 언제든 다시 볼 수 있어요,Score Market purchases can't be refunded · you can view them again anytime,楽譜マーケットの楽譜は購入後の返金ができません・いつでもまた見られます,웹 v16 악보마켓 구매
