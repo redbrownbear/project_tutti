@@ -1,8 +1,9 @@
-// 로그인 — 카카오 · 네이버(서버가 회사 토큰 확인 → Firebase 커스텀 토큰).
-// 웹 v15(2026-12-19): 제목 + 카카오톡 · 네이버로 시작하기만 둔다(구글 · 안내 문구 · 둘러보기 링크는 뺐다).
-import { startSocialLogin } from "../login-flow.js";
-import { landingAfterLogin, logout, onSession, safeNext, session, whenReady } from "../session.js";
-import { signInWithEmail } from "../shared/api/auth.js";
+// 로그인 — 카카오 · 네이버(서버가 회사 토큰 확인 → Firebase 커스텀 토큰) · 구글(Firebase가 바로 처리).
+// 웹 v15(2026-12-19): 제목 + 시작하기 버튼만 둔다. 구글은 그때 뺐다가 2026-12-22 사용자 요청으로 다시 넣었다.
+import { api } from "../api.js";
+import { showJoinNotice, startSocialLogin } from "../login-flow.js";
+import { landingAfterLogin, logout, onSession, refreshMe, safeNext, session, whenReady } from "../session.js";
+import { prepareGoogleSignIn, signInWithEmail, signInWithGoogle } from "../shared/api/auth.js";
 import { busy, esc, html, raw, toast } from "../shared/ui.js";
 import { t } from "../shared/i18n.js";
 import { go } from "../router.js";
@@ -20,17 +21,47 @@ export async function loginPage(el, ctx) {
     <div class="fm"><div><h1>${t("login.welcome_1")}<br>${t("login.welcome_2")}</h1>
       <button type="button" class="lg-kk" data-p="kakao" aria-label="${t("v15.kakao_start")}">${t("v15.kakao_start")}</button>
       <button type="button" class="lg-nv" data-p="naver" aria-label="${t("v15.naver_start")}">${t("v15.naver_start")}</button>
+      <button type="button" class="lg-gg" data-g aria-label="${t("login.google")}"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>${t("login.google")}</span></button>
       </div></div></div>`);
   await whenReady();
   if (session.user) {
     go(landingAfterLogin(next));
     return;
   }
+  // Safari는 클릭과 팝업 사이에 기다림이 끼면 막으므로 SDK를 미리 받아 둔다
+  prepareGoogleSignIn().catch(() => {});
   el.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-g]");
+    if (g) return void busy(g, () => googleLogin(next));
     const b = e.target.closest("[data-p]");
     if (!b) return;
     // 회사 로그인 화면으로 갔다가 /oauth/<회사>로 돌아온다(main.js가 finishSocialLogin으로 마무리)
     busy(b, () => startSocialLogin(b.dataset.p, next)).then(() => {});
+  });
+}
+
+async function googleLogin(next) {
+  let uid;
+  try {
+    uid = (await signInWithGoogle())?.user?.uid;
+  } catch (err) {
+    if (/popup-closed|cancelled-popup/.test(err?.code ?? "")) return;
+    throw new Error(t(/popup-blocked/.test(err?.code ?? "") ? "login.popup_blocked" : "login.google_failed"));
+  }
+  await sessionOf(uid);
+  if (!session.me) throw new Error(t("login.google_failed"));
+  await refreshMe();
+  const isNew = session.me?.joinedJustNow && !session.me?.ageConfirmedAt;
+  go(landingAfterLogin(next));
+  if (isNew) await showJoinNotice({ provider: "google", rejoin: false }, { withdraw: () => api.withdraw("가입 직후 취소"), logout, toast });
+}
+
+/** 방금 들어온 계정(uid)의 정보까지 받을 때까지 기다린다. 앞 계정이 남아 있을 수 있어 uid로 확인하고, 서버가 거절해도(meError) 끝난다 */
+function sessionOf(uid) {
+  const done = (s) => s.user && (!uid || s.user.uid === uid) && (s.me || s.meError);
+  return new Promise((resolve) => {
+    if (done(session)) return resolve();
+    const off = onSession((s) => done(s) && (off(), resolve()));
   });
 }
 
@@ -78,13 +109,7 @@ export async function testLoginPage(el, ctx) {
       } catch {
         throw new Error(t("login.wrong_pw"));
       }
-      // 방금 들어온 계정의 정보 · 선생님 프로필까지 받은 뒤에 갈 곳을 정한다(앞 계정이 남아 있을 수 있어 uid로 확인).
-      // 서버가 거절하면(개발 사이트 허가 목록 밖 등) 내 정보 대신 오류가 오므로 그때도 넘어간다
-      const done = (s) => s.user && (!uid || s.user.uid === uid) && (s.me || s.meError);
-      await new Promise((resolve) => {
-        if (done(session)) return resolve();
-        const off = onSession((s) => done(s) && (off(), resolve()));
-      });
+      await sessionOf(uid);
       go(landingAfterLogin(next));
     }).then(() => {});
   });
