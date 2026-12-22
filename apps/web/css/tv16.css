@@ -530,3 +530,13 @@
 .opst tr.opdet .b { margin-top: 12px; display: inline-flex; }
 .oppay .ac small + small { color: #c93a0e; }
 @media (max-width: 860px) { .oppay, .opsum { grid-template-columns: 1fr 1fr; } .oppay .nx { grid-column: 1 / -1; } .opst tr.opdet dl { grid-template-columns: 90px 1fr; } .opbars { gap: 6px; } }
+
+/* ── 마이페이지 ── */
+.w15mph.ini { display: inline-grid; place-items: center; background: #fb4913; color: #fff; font-weight: 800; font-size: 20px; }
+.w15ms .phd { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.w15df + .w15df { margin-top: 8px; }
+.w15ms .w15b { font-style: normal; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #191917; color: #fff !important; font-size: 11px; border: 0 !important; }
+.w15ms .w15b.ln { background: #2563eb !important; }
+.w15nt .tsw:disabled { opacity: 0.4; cursor: default; }
+#opm textarea.inp { min-height: 96px; padding: 10px 12px; border: 1px solid #e2e1db; border-radius: 10px; font: inherit; font-size: 14px; resize: vertical; }
+#opm .lb em.rq { font-weight: 700; }

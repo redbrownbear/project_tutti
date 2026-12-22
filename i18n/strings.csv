@@ -3034,6 +3034,54 @@ my.public_sub,이름을 가리고 활동하려면 신청해 주세요. 운영팀
 my.saved_recheck,저장했어요 · 운영팀이 서류를 보고 다시 확인해요,Saved · our team will recheck with your documents,保存しました・運営チームが書類で再確認します,웹 v15 12-20
 my.sub,가입할 때 적은 항목이에요. 섹션마다 수정할 수 있어요.,What you entered at sign-up. Edit each section.,登録時に入力した項目です。セクションごとに修正できます。,웹 v15 12-20
 my.view_file,파일 보기,View file,ファイルを見る,웹 v15 12-20
+mp.sub,가입할 때 적은 내용이에요. 연락처 말고는 학생이 보는 프로필에 그대로 보여요.,This is what you entered when you joined. Everything except your contact details is shown on your public profile.,登録時に入力した内容です。連絡先以外は、生徒が見るプロフィールにそのまま表示されます。,웹 v16 12-22
+mp.view_public,학생에게 보이는 내 프로필 보기,See my profile as students do,生徒に見える自分のプロフィールを見る,웹 v16 12-22
+mp.none,없음,None,なし,웹 v16 12-22
+mp.age_shown,학생에게는 {n}대로 보여요,Students see “{n}s”,生徒には{n}代と表示されます,웹 v16 12-22
+mp.contact_hidden,학생에게는 보이지 않아요,Not shown to students,生徒には表示されません,웹 v16 12-22
+mp.instrument,악기 · 파트,Instrument · part,楽器・パート,웹 v16 12-22
+mp.recheck,바꾸면 운영팀이 다시 확인해요,Changes are re-checked by our team,変更すると運営チームが再確認します,웹 v16 12-22
+mp.degree,최종 학위,Highest degree,最終学位,웹 v16 12-22
+mp.schools,출신 학교,Schools,出身校,웹 v16 12-22
+mp.teaching,재직 · 출강,Teaching posts,在職・出講,웹 v16 12-22
+mp.awards,입상 경력,Awards,受賞歴,웹 v16 12-22
+mp.performing,연주 활동 · 소속,Performing · affiliation,演奏活動・所属,웹 v16 12-22
+mp.prof,교수,Professor,教授,웹 v16 12-22
+mp.line_note,악보마켓 이름 옆 괄호,shown in brackets next to your name in the shop,楽譜マーケットで名前の横の括弧に表示,웹 v16 12-22
+mp.docs_sub,운영팀만 봐요 · 눌러서 제출한 서류를 볼 수 있어요,Only our team sees these · tap to open what you submitted,運営チームのみ閲覧・押すと提出した書類を確認できます,웹 v16 12-22
+mp.doc_sent,{date} 제출,Submitted {date},{date} 提出,웹 v16 12-22
+mp.doc_open,눌러서 보기,tap to open,押して表示,웹 v16 12-22
+mp.doc_none,제출한 서류가 없어요,No document submitted,提出した書類はありません,웹 v16 12-22
+mp.doc_other,그 밖의 서류,Other documents,その他の書類,웹 v16 12-22
+mp.student_view,학생 화면,Student view,生徒の画面,웹 v16 12-22
+mp.not_verified,아직 확인 표시가 없어요 · 운영팀이 서류를 확인하면 보여요,No verified mark yet · shown once our team checks your documents,まだ確認マークはありません・運営チームが書類を確認すると表示されます,웹 v16 12-22
+mp.name_public,이름 공개,Name visibility,名前の公開,웹 v16 12-22
+mp.foot,"가격 · 접수 설정은 「상품 관리」, 정산 계좌는 「정산」에서 바꿔요.","Change price and intake under “Products”, and your payout account under “Payouts”.",価格・受付設定は「商品管理」、精算口座は「精算」で変更します。,웹 v16 12-22
+mp.birth,출생연도,Year of birth,生年,웹 v16 12-22
+mp.phone,휴대폰 번호,Mobile number,携帯電話番号,웹 v16 12-22
+mp.doc_edu,학력 증명,Proof of education,学歴証明,웹 v16 12-22
+mp.doc_car,경력 증명,Proof of career,経歴証明,웹 v16 12-22
+mp.doc_aw,수상 증명,Proof of awards,受賞証明,웹 v16 12-22
+mp.judging,심사 경력,Judging,審査歴,웹 v16 12-22
+an.pending,이름 가리기 심사 중,Name hiding under review,名前を隠す申請を審査中,웹 v16 12-22
+an.until,그때까지는 실명으로 보여요.,Until then your real name is shown.,それまでは実名で表示されます。,웹 v16 12-22
+an.on,이름 가리는 중,Name hidden,名前を隠しています,웹 v16 12-22
+an.approved,승인됨,Approved,承認済み,웹 v16 12-22
+an.keep,학력 · 경력 · 수상은 그대로 보여요,"education, career and awards stay visible",学歴・経歴・受賞歴はそのまま表示されます,웹 v16 12-22
+an.back,실명으로 되돌리기,Show real name again,実名に戻す,웹 v16 12-22
+an.real,실명 공개 중,Real name shown,実名公開中,웹 v16 12-22
+an.rejected,신청 반려,Rejected,申請差し戻し,웹 v16 12-22
+an.reason_was,반려 사유: {note},Reason: {note},差し戻し理由: {note},웹 v16 12-22
+an.again,다시 신청,Apply again,再申請,웹 v16 12-22
+an.real_sub,이름 가리기는 꼭 필요한 경우에만 운영팀 심사 뒤 적용돼요,"Name hiding is applied only when truly needed, after our team reviews it",名前を隠す機能は、本当に必要な場合のみ運営チームの審査後に適用されます,웹 v16 12-22
+an.reason,신청 사유,Reason,申請理由,웹 v16 12-22
+an.detail,자세한 사유,Details,詳しい理由,웹 v16 12-22
+an.detail_req,필수 · 10자 이상,Required · 10+ characters,必須・10文字以上,웹 v16 12-22
+an.detail_ph,예) 재직 중인 대학의 겸직 규정상 외부 레슨 시 실명 공개가 어려워요.,e.g. My university's outside-work rules make it hard to use my real name for lessons.,例) 在職中の大学の兼職規定上、外部レッスンでの実名公開が難しいです。,웹 v16 12-22
+an.file,증빙 자료,Supporting document,証明資料,웹 v16 12-22
+an.file_sub,선택 · 있으면 더 빨리 확인해요,Optional · speeds up the review,任意・あると確認が早くなります,웹 v16 12-22
+an.agree,"운영팀이 사유를 확인하고, 익명이 꼭 필요하지 않다고 보면 반려될 수 있어요. 사유가 사실과 다르면 언제든 실명으로 되돌려져요.","Our team reviews the reason and may reject it if anonymity isn't truly needed. If the reason is untrue, your real name can be restored at any time.",運営チームが理由を確認し、匿名が本当に必要でないと判断した場合は差し戻されることがあります。理由が事実と異なる場合は、いつでも実名に戻されます。,웹 v16 12-22
+an.submit,심사 신청하기,Submit for review,審査を申請する,웹 v16 12-22
 ov.auto_refund_by,{at}까지 선생님이 수락하지 않으면 자동으로 전액 환불돼요. 수락 전에는 직접 취소해도 전액 환불돼요.,"If the teacher doesn't accept by {at}, you get a full refund automatically. Before acceptance you can also cancel for a full refund.",{at}までに先生が受諾しなければ自動で全額返金されます。受諾前は自分でキャンセルしても全額返金されます。,웹 v15 12-20
 ov.cancel_refund,취소하고 전액 환불,Cancel for full refund,キャンセルして全額返金,웹 v15 12-20
 ov.closed_fix,확인을 마쳐서 보완 요청은 닫혔어요 · 문제가 있으면,"You confirmed, so revision requests are closed · If something's wrong,",確認済みのため補足リクエストは締め切られました・問題があれば,웹 v15 12-20
