@@ -102,12 +102,14 @@ createServer(async (req, res) => {
         for await (const c of req) chunks.push(c as Buffer);
         const body = Buffer.concat(chunks);
         const type = String(req.headers['content-type'] ?? 'application/octet-stream');
-        w.storage.put(path, body.length, type);
+        w.storage.put(path, body.length, type, body);
         stored.set(path, { body, type });
         res.writeHead(200).end();
         return;
       }
-      const f = stored.get(path);
+      // 서버가 직접 만든 파일(악보 맛보기 이미지 등)은 메모리 저장소에서 읽는다
+      const made = stored.has(path) ? null : await w.storage.read(path).then((body) => ({ body, type: 'image/jpeg' }), () => null);
+      const f = stored.get(path) ?? made;
       if (!f) {
         res.writeHead(404).end('not found');
         return;

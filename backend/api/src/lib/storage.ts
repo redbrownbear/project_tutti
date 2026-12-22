@@ -19,6 +19,10 @@ export interface FileStorage {
   stat(path: string): Promise<StoredObject | null>;
   /** 지운다. 이미 없으면 그대로 성공으로 본다. */
   delete(path: string): Promise<void>;
+  /** 서버가 내용을 직접 읽는다(이미지 확인 · 맛보기 만들기). 큰 영상에는 쓰지 않는다 */
+  read(path: string): Promise<Buffer>;
+  /** 서버가 만든 파일을 넣는다(맛보기 이미지 등) */
+  write(path: string, data: Buffer, contentType: string): Promise<void>;
 }
 
 /** GCS 구현. 서비스 계정 키 파일 없이 기본 자격 증명으로 서명한다(Cloud Run 서비스 계정에 토큰 생성자 권한 필요). */
@@ -58,21 +62,32 @@ export function createGcsStorage(projectId: string, bucketName: string): FileSto
     async delete(path) {
       await bucket.file(path).delete({ ignoreNotFound: true });
     },
+    async read(path) {
+      const [data] = await bucket.file(path).download();
+      return data;
+    },
+    async write(path, data, contentType) {
+      await bucket.file(path).save(data, { contentType, resumable: false });
+    },
   };
 }
 
 /** 메모리 구현 — 테스트와 로컬 개발용. put으로 '올린 것처럼' 만든다. */
 export function createMemoryStorage() {
   const objects = new Map<string, StoredObject>();
+  const contents = new Map<string, Buffer>();
   const failDeletes = new Set<string>();
   const storage: FileStorage & {
     objects: Map<string, StoredObject>;
-    put(path: string, size: number, contentType: string): void;
+    /** data를 주면 read로 다시 읽을 수 있다(이미지 처리를 보는 테스트) */
+    put(path: string, size: number, contentType: string, data?: Buffer): void;
     failDeleteOf(path: string): void;
   } = {
     objects,
-    put(path, size, contentType) {
+    put(path, size, contentType, data) {
       objects.set(path, { size, contentType });
+      if (data) contents.set(path, data);
+      else contents.delete(path);
     },
     failDeleteOf(path) {
       failDeletes.add(path);
@@ -92,6 +107,16 @@ export function createMemoryStorage() {
     async delete(path) {
       if (failDeletes.has(path)) throw new Error('delete failed');
       objects.delete(path);
+      contents.delete(path);
+    },
+    async read(path) {
+      const data = contents.get(path);
+      if (!data) throw new Error(`no content: ${path}`);
+      return data;
+    },
+    async write(path, data, contentType) {
+      objects.set(path, { size: data.length, contentType });
+      contents.set(path, data);
     },
   };
   return storage;

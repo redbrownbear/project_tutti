@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
+import { inspectImage } from '../../lib/images.js';
 import { getSetting } from '../../lib/settings.js';
 import type { FileStorage } from '../../lib/storage.js';
 
@@ -133,7 +134,8 @@ function allowedTypesFor(purpose: UploadPurpose): FileType[] {
 
 export async function retentionDays(db: SqlExecutor, purpose: string): Promise<number | null> {
   // 프로필 사진은 선생님이 바꾸거나 탈퇴할 때까지 둔다
-  if (purpose === 'profile') return null;
+  // 서버가 만든 악보 맛보기 이미지는 노트와 함께 둔다
+  if (purpose === 'profile' || purpose === 'note_preview') return null;
   // 제출 파일은 기획서 5장의 보관 일수, 음성 피드백 보관 기간은 미정(19장 5번) — 정해지기 전에는 만료하지 않는다
   // 필기 피드백 이미지 보관 기간도 미정(시안: 확정 뒤 1년) — 정해지기 전에는 만료하지 않는다
   const key =
@@ -142,7 +144,7 @@ export async function retentionDays(db: SqlExecutor, purpose: string): Promise<n
       : purpose === 'feedback_page'
         ? 'feedback_page_retention_days'
         : purpose === 'note_page'
-          ? 'note_page_retention_days' // 판매 중인 노트는 지우면 안 된다 — 값을 두지 않는다
+          ? 'note_page_retention_days' // 판매 중인 노트는 지우면 안 된다 — 값을 두지 않는다(맛보기 이미지 note_preview도 같다)
           : purpose === 'verification'
             ? 'verification_retention_days' // 경력 서류 보관 기간은 미정 — 정해지기 전에는 만료하지 않는다
             : 'file_retention_days';
@@ -259,6 +261,17 @@ export async function completeUpload(
     throw new ApiError(400, 'upload.invalid_file', '올린 파일이 신청한 형식 · 크기와 달라요. 다시 올려 주세요.');
   }
 
+  // 악보마켓 쪽은 내용까지 본다: 이름 · 형식 표시만 이미지인 파일을 거르고, 서버가 맛보기를 만들 수 있는 형식만 받는다
+  let size: { width: number; height: number } | null = null;
+  if (row.purpose === 'note_page') {
+    size = await inspectImage(await store.read(row.storage_path));
+    if (!size) {
+      await store.delete(row.storage_path);
+      await db.query(`update media_files set status = 'deleted', deleted_at = now() where id = $1`, [row.id]);
+      throw new ApiError(400, 'upload.not_image', '이미지로 읽을 수 없는 파일이에요. JPG · PNG 이미지로 올려 주세요.');
+    }
+  }
+
   try {
     await checkDuration(db, row.file_type, input.durationMs);
   } catch (err) {
@@ -294,7 +307,7 @@ export async function completeUpload(
               duration_ms = $4, width = $5, height = $6
         where id = $1
        returning ${MEDIA_COLUMNS}`,
-      [row.id, object.size, days, input.durationMs ?? null, input.width ?? null, input.height ?? null],
+      [row.id, object.size, days, input.durationMs ?? null, size?.width ?? input.width ?? null, size?.height ?? input.height ?? null],
     )
   ).rows[0]!;
   // 제출 영상은 서버가 뒤에서 압축해 원본을 바꾼다(2026-12-11 사용자 요청, 정책값이 있을 때만). 그동안에도 그대로 쓸 수 있다
