@@ -36,6 +36,7 @@ async function pendingExpert(uid: string): Promise<string> {
 
 beforeAll(async () => {
   db = await freshDb();
+  await db.query(`update app_settings set value = 'true' where key = 'trade_open'`); // 거래는 닫힌 채로 시작한다(0082)
   app = createApp({ verifyIdToken: fakeVerify, db });
   vocalId = (await db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
   // 첫 관리자는 DB에서 직접 지정한다(관리자를 만드는 API는 두지 않는다)
