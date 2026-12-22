@@ -188,6 +188,20 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
     expect(regions).toEqual(expect.arrayContaining([{ sido: '서울특별시', sigungu: '서초구', expertCount: 1 }]));
   });
 
+  it('category counts list only categories with listed teachers', async () => {
+    const { counts } = await json<{ counts: { categoryId: string; expertCount: number }[] }>(await call('GET', '/experts/category-counts'));
+    expect(counts.length).toBeGreaterThan(0);
+    // 분야별 수는 그 분야로 찾은 목록의 수와 같다(목록에 안 나오는 선생님은 세지 않는다)
+    for (const c of counts) {
+      expect(c.expertCount).toBeGreaterThanOrEqual(1);
+      const found = await json<{ experts: unknown[] }>(await call('GET', `/experts?categoryId=${c.categoryId}&limit=50`));
+      expect(found.experts.length).toBe(c.expertCount);
+    }
+    expect(counts.find((c) => c.categoryId === cat['music-violin'])?.expertCount).toBe(4);
+    // 선생님이 없는 악기는 목록에 없다
+    expect(counts.some((c) => c.categoryId === cat['music-cello'])).toBe(false);
+  });
+
   it('favorites only needs login', async () => {
     expect((await call('GET', '/experts?favorites=1')).status).toBe(401);
     await call('PUT', `/me/favorites/${hobby}`, 'f-buyer');

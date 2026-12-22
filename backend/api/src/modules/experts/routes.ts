@@ -14,7 +14,7 @@ import { payoutAccountOpen, selfSettlementEnabled } from '../settlements/tax.js'
 import { reviewExpert } from '../admin/service.js';
 import { deleteDraft, getContact, getDraft, getSetupState, publicPhotoPath, saveDraft, setContact, setPhoto } from './onboarding.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
-import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listOfflineRegions, listPublicExperts } from './search.js';
+import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listExpertCategoryCounts, listOfflineRegions, listPublicExperts } from './search.js';
 import type { ExpertFilters } from './search.js';
 
 const profileBody = z
@@ -331,6 +331,7 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
 
   // 대면 지역 필터 목록(선생님이 고른 시/도 · 구). /experts/:id 보다 먼저
   app.get('/experts/regions', async (c) => c.json({ regions: await listOfflineRegions(deps.db) }));
+  app.get('/experts/category-counts', async (c) => c.json({ counts: await listExpertCategoryCounts(deps.db) }));
 
   // 공개 프로필 사진: <img src>로 바로 쓰도록 잠깐 쓰는 주소로 넘긴다(승인 · 이름 안 가린 선생님만)
   app.get('/experts/:id/photo', async (c) => {

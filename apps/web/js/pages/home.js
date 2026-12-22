@@ -43,8 +43,10 @@ export async function findPage(el, ctx) {
   const headEl = el.querySelector("#fhead");
   const bodyEl = el.querySelector("#fbody");
   bodyEl.innerHTML = String(state.loading());
-  const data = await api.categories().catch((err) => (bodyEl.innerHTML = String(state.error(err)), null));
+  // 악기별 선생님 수는 못 받아도 화면은 그린다(그때는 악기를 모두 보여 준다)
+  const [data, counted] = await Promise.all([api.categories().catch((err) => (bodyEl.innerHTML = String(state.error(err)), null)), api.expertCategoryCounts().catch(() => null)]);
   if (!data) return;
+  const teachers = new Map((counted?.counts ?? []).map((c) => [c.categoryId, c.expertCount]));
   const all = data.categories ?? [];
   // 열려 있는 분야만 고른다(시안 v16에는 「오픈 예정」 분야 줄이 없다)
   const tops = all.filter((c) => !c.parentId && c.isOpen !== false);
@@ -76,14 +78,21 @@ export async function findPage(el, ctx) {
   }
   const top = () => tops.find((g) => g.id === sel.gen);
   const isMusic = () => top()?.slug === "music";
-  const instsOf = (genre) => all.filter((c) => c.parentId === sel.gen && c.genre === genre);
+  // 그 장르에서 선생님이 있는 악기만, 선생님이 많은 순으로(웹 v16). 아직 아무도 없는 장르는 악기를 모두 보여 준다
+  const instsOf = (genre) => {
+    const list = all.filter((c) => c.parentId === sel.gen && c.genre === genre);
+    const have = list.filter((c) => teachers.get(c.id) || c.id === sel.inst);
+    return have.some((c) => teachers.get(c.id)) ? have.sort((a, b) => (teachers.get(b.id) ?? 0) - (teachers.get(a.id) ?? 0)) : list;
+  };
   const kids = () => (isMusic() ? instsOf(sel.genre) : all.filter((c) => c.parentId === sel.gen));
   // 음악은 늘 장르와 악기를 하나씩 고른 채로 본다(웹 v16: 「클래식 · 피아노 선생님」. 「전체」는 없다)
   function fillMusic() {
     if (!isMusic()) return;
     const cur = all.find((c) => c.id === sel.inst && c.parentId === sel.gen);
     if (cur?.genre) return void (sel.genre = cur.genre);
-    if (!instsOf(sel.genre).length) sel.genre = GENRES.map(([k]) => k).find((k) => instsOf(k).length) ?? "";
+    // 장르를 안 골랐으면 선생님이 있는 장르부터
+    const keys = GENRES.map(([k]) => k);
+    if (!instsOf(sel.genre).length) sel.genre = keys.find((k) => instsOf(k).some((c) => teachers.get(c.id))) ?? keys.find((k) => instsOf(k).length) ?? "";
     sel.inst = instsOf(sel.genre)[0]?.id ?? "";
   }
   fillMusic();
