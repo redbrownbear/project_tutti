@@ -526,3 +526,7 @@
 .w15ok { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; font-size: 14px; cursor: pointer; }
 .w15ok input { margin-top: 3px; accent-color: #fb4913; }
 @media (max-width: 640px) { .w15ls .li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; } .w15ls .w15sc { display: none; } .w15kv { grid-template-columns: 110px 1fr; } }
+.opper button, .opg button { appearance: none; border: 1px solid #e2e1db; background: #fff; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; color: #55554f; white-space: nowrap; }
+.opst tr.opdet .b { margin-top: 12px; display: inline-flex; }
+.oppay .ac small + small { color: #c93a0e; }
+@media (max-width: 860px) { .oppay, .opsum { grid-template-columns: 1fr 1fr; } .oppay .nx { grid-column: 1 / -1; } .opst tr.opdet dl { grid-template-columns: 90px 1fr; } .opbars { gap: 6px; } }

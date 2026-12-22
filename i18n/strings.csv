@@ -3397,6 +3397,42 @@ st.p_this,이번 달,This month,今月,웹 v15 12-20
 st.popup_blocked,팝업이 막혀 있어요. 팝업을 허용해 주세요.,Pop-ups are blocked. Please allow them.,ポップアップがブロックされています。許可してください。,웹 v15 12-20
 st.statement,지급명세서,Payment statement,支払明細書,웹 v15 12-20
 st.tax_note,개인은 3.3% 원천징수 · 지급일은 정책 확정 전(가정),3.3% withholding for individuals · payout dates not final,個人は3.3%源泉徴収・支払日はポリシー確定前（仮）,웹 v15 12-20
+st.confirmed,정산 확정,Settled,精算確定,웹 v16 12-22
+st.foot,정산 확정 뒤에 환불이 생기면 다음 정산에서 빠져요,"If a refund happens after settlement, it is deducted from the next payout",精算確定後に返金が発生した場合、次回の精算から差し引かれます,웹 v16 12-22
+st.due_sub,{n}건 확정 · 결제 {gross} − 수수료 {fee},{n} settled · paid {gross} − fee {fee},{n}件確定・決済 {gross} − 手数料 {fee},웹 v16 12-22
+st.due_none,아직 확정된 정산이 없어요,Nothing settled yet,まだ確定した精算はありません,웹 v16 12-22
+st.p_year,올해,This year,今年,웹 v16 12-22
+st.p_custom,직접 선택,Custom,期間を指定,웹 v16 12-22
+st.man,{n}만,{n}0k,{n}万,웹 v16 12-22
+st.monthly_amt,월별 정산 금액,Payout by month,月別精算額,웹 v16 12-22
+st.bar_hint,막대를 누르면 그달만 봐요,Tap a bar to see only that month,棒を押すとその月だけ表示します,웹 v16 12-22
+st.sum_net,{from} ~ {to} 정산 금액,Payout {from} – {to},{from} ~ {to} 精算額,웹 v16 12-22
+st.sum_net_sub,정산 확정 + 지급 완료,Settled + paid out,精算確定 + 支払い済み,웹 v16 12-22
+st.sum_wait,정산 예정,Pending settlement,精算予定,웹 v16 12-22
+st.sum_wait_sub,진행 중 {n}건의 결제 금액 · 수수료 빼기 전,Amount paid for {n} orders in progress · before fees,進行中 {n}件の決済金額・手数料控除前,웹 v16 12-22
+st.sum_fee_sub,상품별 수수료 합계,Total fees across products,商品別手数料の合計,웹 v16 12-22
+st.net,정산 금액,Payout,精算額,웹 v16 12-22
+st.date,일자,Date,日付,웹 v16 12-22
+st.month,월,Month,月,웹 v16 12-22
+st.count,건수,Orders,件数,웹 v16 12-22
+st.paid_of,그중 지급 완료,Of which paid out,うち支払い済み,웹 v16 12-22
+st.total,합계,Total,合計,웹 v16 12-22
+st.conf_note,결제되면 바로 확정,settled on payment,決済と同時に確定,웹 v16 12-22
+st.conf_crit,학생이 확인했거나 자동 확정된 날,the day the student confirmed or it auto-confirmed,生徒が確認、または自動確定した日,웹 v16 12-22
+st.go_order,주문 보기,View order,注文を見る,웹 v16 12-22
+st.empty,이 기간 · 조건의 정산 내역이 없어요,No payouts for this period and filters,この期間・条件の精算履歴はありません,웹 v16 12-22
+st.empty_sub,기간이나 필터를 바꿔 보세요,Try a different period or filter,期間やフィルターを変えてみてください,웹 v16 12-22
+st.all_status2,모든 상태,All statuses,すべての状態,웹 v16 12-22
+st.q_ph,곡명,Piece title,曲名,웹 v16 12-22
+st.g_day,일별 합계,Daily totals,日別合計,웹 v16 12-22
+st.g_month,월별 합계,Monthly totals,月別合計,웹 v16 12-22
+st.csv_done,정산 내역 {n}건을 내려받았어요,Downloaded {n} payout rows,精算履歴 {n}件をダウンロードしました,웹 v16 12-22
+st.account,받는 계좌,Payout account,受取口座,웹 v16 12-22
+st.holder,예금주 {name},Holder {name},名義 {name},웹 v16 12-22
+st.biz_ind,개인,Individual,個人,웹 v16 12-22
+st.biz_biz,사업자,Business,事業者,웹 v16 12-22
+st.no_account,등록된 계좌가 없어요,No account registered,口座が登録されていません,웹 v16 12-22
+st.change,변경,Change,変更,웹 v16 12-22
 step.v_accepted,선생님 수락,Teacher accepted,先生が受諾,웹 v15 12-20
 step.v_checked,확인,Checked,確認,웹 v15 12-20
 step.v_received,접수,Received,受付,웹 v15 12-20
