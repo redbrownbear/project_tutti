@@ -48,7 +48,6 @@ export const api = {
   favorites: () => client.get("/me/favorites"),
   favoriteIds: () => client.get("/me/favorites/ids"),
   setFavorite: (expertId, on) => (on ? client.put(`/me/favorites/${expertId}`) : client.delete(`/me/favorites/${expertId}`)),
-  notifyOpen: (categoryId, phone) => client.post(`/categories/${categoryId}/notify-open`, { phone }),
 
   // 주문(크리틱)
   createOrder: (serviceId) => client.post("/orders", { serviceId }),
