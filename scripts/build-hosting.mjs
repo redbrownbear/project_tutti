@@ -13,7 +13,7 @@ import { emptyPaths, hostingEnvs, pickHostingEnv } from "./hosting-env.mjs";
 
 const CLOSED_PAGE = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="robots" content="noindex,nofollow" /><title>Lesson Link</title><link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<meta name="robots" content="noindex,nofollow" /><title>Lesson Link</title><link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1a1814;color:#f4efe6;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-align:center}
 b{display:block;font:500 34px/1.2 Georgia,serif;letter-spacing:.02em;margin-bottom:18px}p{margin:6px 0;color:#cfc6b6;font-size:15px}</style></head>
 <body><main><b>Lesson Link</b><p>서비스를 준비하고 있어요. 곧 찾아올게요.</p><p>We're getting ready. See you soon.</p><p>準備中です。もうしばらくお待ちください。</p>
