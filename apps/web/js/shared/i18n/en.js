@@ -2251,6 +2251,7 @@ export default {
  "pro.self_st_preparing": "Preparing",
  "pro.self_st_transferring": "Transferring",
  "pro.self_tax_body": "LessonLink withholds tax when paying your earnings. Please register your income type and legal name.",
+ "pro.self_tax_closed": "Tax information registration opens soon.",
  "pro.self_tax_edit": "Edit tax info",
  "pro.self_tax_none": "Not registered yet. You need this to receive payouts.",
  "pro.self_tax_register": "Register tax info",

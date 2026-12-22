@@ -2251,6 +2251,7 @@ export default {
  "pro.self_st_preparing": "支払準備中",
  "pro.self_st_transferring": "振込中",
  "pro.self_tax_body": "レッスンリンクは精算金のお支払い時に源泉徴収を行います。所得区分と氏名を登録してください。",
+ "pro.self_tax_closed": "税務情報の登録はまもなく開始します。",
  "pro.self_tax_edit": "税務情報を変更",
  "pro.self_tax_none": "まだ登録されていません。登録すると精算金を受け取れます。",
  "pro.self_tax_register": "税務情報を登録",

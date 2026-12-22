@@ -15,6 +15,11 @@ export async function selfSettlementEnabled(db: SqlExecutor): Promise<boolean> {
   return (await getSetting<boolean>(db, 'self_settlement_enabled')) === true;
 }
 
+/** 정책 payout_account_open: 꺼져 있으면(false) 정산 계좌 · 세무 정보를 새로 받거나 바꾸지 않는다(0083). 등록된 것은 그대로 보인다 */
+export async function payoutAccountOpen(db: SqlExecutor): Promise<boolean> {
+  return (await getSetting<boolean>(db, 'payout_account_open')) !== false;
+}
+
 // --- 이력 ----------------------------------------------------------------------------------------
 
 /** 정산 · 지급 · 조정의 상태 변화를 쌓는다(수정 · 삭제 불가 테이블) */

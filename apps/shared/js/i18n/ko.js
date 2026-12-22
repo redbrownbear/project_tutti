@@ -2251,6 +2251,7 @@ export default {
  "pro.self_st_preparing": "지급 준비 중",
  "pro.self_st_transferring": "이체 중",
  "pro.self_tax_body": "레슨링크가 정산금을 보낼 때 원천징수(세금)를 떼고 보내요. 소득 구분과 실명을 등록해 주세요.",
+ "pro.self_tax_closed": "세무 정보 등록은 곧 열려요.",
  "pro.self_tax_edit": "세무 정보 바꾸기",
  "pro.self_tax_none": "아직 등록하지 않았어요. 등록해야 정산금을 받을 수 있어요.",
  "pro.self_tax_register": "세무 정보 등록",

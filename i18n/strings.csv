@@ -2874,6 +2874,7 @@ pro.self_legal_name,실명(주민등록상 이름),Legal name,氏名（住民登
 pro.self_consent,원천징수 후 지급에 동의해요,I agree to be paid after tax withholding,源泉徴収後の支払いに同意します,자체 정산
 pro.self_consent_required,동의해야 등록할 수 있어요,Please agree to continue,同意すると登録できます,자체 정산
 pro.self_tax_none,아직 등록하지 않았어요. 등록해야 정산금을 받을 수 있어요.,Not registered yet. You need this to receive payouts.,まだ登録されていません。登録すると精算金を受け取れます。,자체 정산
+pro.self_tax_closed,세무 정보 등록은 곧 열려요.,Tax information registration opens soon.,税務情報の登録はまもなく開始します。,자체 정산
 pro.self_tax_register,세무 정보 등록,Register tax info,税務情報を登録,자체 정산
 pro.self_tax_edit,세무 정보 바꾸기,Edit tax info,税務情報を変更,자체 정산
 pro.self_payouts,지급 내역,Payouts,支払履歴,자체 정산

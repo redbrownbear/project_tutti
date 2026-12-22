@@ -89,7 +89,7 @@ export async function getMyBankAccount(db: SqlExecutor, expertId: string): Promi
 }
 
 /**
- * 계좌를 저장한다(이전 계좌는 끈다). 가입 중 · 심사 중에도 등록할 수 있다(지급은 승인 뒤 정산이 생겨야 나간다). 예금주는 관리자가 지급 승인 때 세무 정보의 실명과 함께 확인한다.
+ * 계좌를 저장한다(이전 계좌는 끄고 계좌번호 원문은 지운다). 가입 중 · 심사 중에도 등록할 수 있다(지급은 승인 뒤 정산이 생겨야 나간다). 예금주는 관리자가 지급 승인 때 세무 정보의 실명과 함께 확인한다.
  * 진행 중인 지급이 있으면 바꾸지 못한다(파일에 들어간 계좌와 달라지지 않게).
  */
 export async function saveBankAccount(
@@ -108,7 +108,7 @@ export async function saveBankAccount(
       )
     ).rows.length;
     if (open) throw new ApiError(409, 'payout.in_progress', '진행 중인 지급이 끝난 뒤에 계좌를 바꿀 수 있어요.');
-    await tx.query(`update payout_accounts set is_active = false where expert_id = $1 and is_active`, [expertId]);
+    await tx.query(`update payout_accounts set is_active = false, account_number_enc = null where expert_id = $1 and is_active`, [expertId]);
     await tx.query(
       `insert into payout_accounts (expert_id, provider, bank_code, account_masked, holder_name, account_number_enc)
        values ($1, 'bank', $2, $3, $4, $5)`,
