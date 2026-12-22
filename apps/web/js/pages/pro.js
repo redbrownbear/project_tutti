@@ -5,7 +5,6 @@ import { api } from "../api.js";
 import { refreshMe } from "../session.js";
 import { t, td } from "../shared/i18n.js";
 import { busy, html, raw, toast, view } from "../shared/ui.js";
-import { DOC_KIND } from "./credentials.js";
 import { editStep } from "./ob-edit.js";
 import { renderAnonymity } from "./profile-v14.js";
 import { LEVELS, TYPES, levelName } from "../onboarding.js";
@@ -135,26 +134,3 @@ export async function proProfilePage(el) {
     editStep(ed.dataset.edit, cur, redraw);
   });
 }
-
-/** 접수 설정(상품 관리 › 악보 코멘트): 받기 스위치 · 한 주에 받을 개수 */
-export function renderIntake(box) {
-  const draw = () =>
-    view(box, () => api.acceptQuota(), ({ intake: i }) => html`<label class="mptg" style="margin-top:0"><input type="checkbox" class="tgl" id="intakeOn"${i.paused ? "" : raw(" checked")}><span><b>${i.paused ? t("pro.171") : t("pro.172")}</b><small class="note">${t("pro.177", { thisWeekCount: i.thisWeekCount })}${i.weeklyLimit ? ` ${t("pro.174", { weeklyLimit: i.weeklyLimit })}` : ""}</small></span></label>
-      <label class="lab">${t("ob.p_week")}</label><div class="chips">${[["", t("ob.p_unlimited")], ["3", "3"], ["5", "5"], ["10", "10"]].map(([k, n]) => html`<label class="chip"><input type="radio" name="wl" value="${k}"${String(i.weeklyLimit ?? "") === k ? raw(" checked") : ""}> ${k ? t("ob.p_week_n", { n }) : n}</label>`)}</div>`);
-  draw();
-  box.addEventListener("change", (e) => {
-    if (e.target.id === "intakeOn")
-      busy(null, async () => {
-        await api.setAcceptQuota({ paused: !e.target.checked });
-        toast(e.target.checked ? t("pro.182") : t("pro.181"));
-        draw();
-      });
-    if (e.target.name === "wl")
-      busy(null, async () => {
-        await api.setAcceptQuota({ weeklyLimit: e.target.value ? Number(e.target.value) : null });
-        toast(t("pro.087"));
-        draw();
-      });
-  });
-}
-

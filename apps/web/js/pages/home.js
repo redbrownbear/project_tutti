@@ -13,10 +13,6 @@ import { AGE_NAMES } from "./teacher-view.js";
 
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
 const SORTS = [["", t("sort.recommended")], ["rating", t("sort.rating")], ["reviews", t("sort.reviews")], ["price", t("sort.price")], ["price_desc", t("sort.price_desc")]];
-// 서버에 보내는 값은 한국어 시 · 도 이름 그대로, 화면 글자만 sidoName()으로 바꾼다
-export const SIDOS = ["서울", "경기", "인천", "부산", "대구", "광주", "대전", "울산", "세종", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"];
-const SIDO_KEYS = ["seoul", "gyeonggi", "incheon", "busan", "daegu", "gwangju", "daejeon", "ulsan", "sejong", "gangwon", "chungbuk", "chungnam", "jeonbuk", "jeonnam", "gyeongbuk", "gyeongnam", "jeju"];
-export const sidoName = (x) => (SIDOS.includes(x) ? t(`region.${SIDO_KEYS[SIDOS.indexOf(x)]}`) : x);
 const DEGREES = [["un", t("filter.degree_un")], ["ms", t("filter.degree_ms")], ["dr", t("filter.degree_dr")]];
 const CAREERS = [["professor", t("filter.career_professor")], ["teaching", t("filter.career_teaching")], ["judge", t("filter.career_judge")], ["performer", t("filter.career_performer")]];
 const PRICES = [["", t("filter.any")], ["-50000", t("filter.price_low")], ["50000-100000", t("filter.price_mid")], ["100000-", t("filter.price_high")]];

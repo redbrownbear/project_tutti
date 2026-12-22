@@ -28,11 +28,6 @@ export function topEducation(tc) {
   return edu[0] ?? null;
 }
 
-export function isProf(tc) {
-  const c = tc.career ?? {};
-  return tc.professorType === "professor" || (c.teaching ?? []).some((x) => x.role === "full" || x.role === "assoc");
-}
-
 /** 선생님 찾기 카드의 주요 스펙(최대 3개): 재직 · 출강 / 가장 센 입상 · 경력(국제 먼저) / 최종 학력 */
 export function specLines(tc) {
   const c = tc.career ?? {};
