@@ -78,12 +78,9 @@ export async function findPage(el, ctx) {
   }
   const top = () => tops.find((g) => g.id === sel.gen);
   const isMusic = () => top()?.slug === "music";
-  // 그 장르에서 선생님이 있는 악기만, 선생님이 많은 순으로(웹 v16). 아직 아무도 없는 장르는 악기를 모두 보여 준다
-  const instsOf = (genre) => {
-    const list = all.filter((c) => c.parentId === sel.gen && c.genre === genre);
-    const have = list.filter((c) => teachers.get(c.id) || c.id === sel.inst);
-    return have.some((c) => teachers.get(c.id)) ? have.sort((a, b) => (teachers.get(b.id) ?? 0) - (teachers.get(a.id) ?? 0)) : list;
-  };
+  // 그 장르의 악기를 모두 보여 주되, 선생님이 있는 악기를 많은 순으로 앞에 둔다
+  const instsOf = (genre) =>
+    all.filter((c) => c.parentId === sel.gen && c.genre === genre).sort((a, b) => (teachers.get(b.id) ?? 0) - (teachers.get(a.id) ?? 0));
   const kids = () => (isMusic() ? instsOf(sel.genre) : all.filter((c) => c.parentId === sel.gen));
   // 음악은 늘 장르와 악기를 하나씩 고른 채로 본다(웹 v16: 「클래식 · 피아노 선생님」. 「전체」는 없다)
   function fillMusic() {
