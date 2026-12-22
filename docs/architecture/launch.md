@@ -31,7 +31,7 @@
    `PAYPLE_REFERER=https://lesson-link.co`, LIVE API 주소의 `PAYPLE_RESULT_URL`.
    자체 정산 키 `SETTLEMENT_ACCOUNT_KEY`(DEV와 다른 값).
 3. 공용 데이터 복사: `GET /jobs/shared-data`(DEV) → `POST /jobs/shared-data`(LIVE). 분야 · FAQ · 정책값 · 수수료 정책 · 학교 · 일정.
-   사용자 · 주문 · 결제는 옮기지 않는다.
+   사용자 · 주문 · 결제는 옮기지 않는다. 거래 · 테스트 · 송금 · 계좌와 주민등록번호 받기 스위치도 옮기지 않는다(`ENV_SWITCHES`) — LIVE 관리자에서 따로 켠다.
 4. LIVE 정책: PG를 연결하면 `trade_open` 켬(정책값은 DEV · LIVE 모두 꺼 둠, 0082 — 주문 · 악보 구매 · 결제를 서버가 막는다. DEV만 환경 변수 `TRADE_OPEN=1`로 열어 둠. LIVE에는 이 변수를 넣지 않는다), `payment_test_mode` 끔, `lesson_room_test_mode` 끔, `teacher_preregistration_open` 끔(오픈 때),
    `payout_account_open`(정산 계좌 등록 받기) 켬 — 새 처리방침 시행일(2026-12-30) 뒤에,
    `self_settlement_enabled`는 켜져 있음(0081) — 실제 이체는 세무사(소득 구분) · 변호사(PG 등록 의무) 확인을 마친 뒤 시작, 필수 정책값(오픈 점검 '정책' 줄) 모두 채움.
