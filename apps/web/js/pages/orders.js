@@ -69,7 +69,11 @@ export async function orderPage(el, { params }) {
           <div class="pn"><h3>${tr("orders.069")}</h3><div class="steps">${STEPS.map((s, i) => html`<div class="${i <= idx ? "on" : ""}${i === idx ? " cur" : ""}">${s[0]}</div>`)}</div></div>
           ${o.lesson ? lessonPanel(o) : ""}
           ${o.lesson ? html`<div class="pn"><h3>${tr("orders.042")} <small>${tr("orders.043")}</small></h3><div id="mats"></div></div>` : ""}
-          ${o.service?.kind === "note" ? html`<div class="pn"><h3>${tr("orders.046")}</h3>${["paid", "completed"].includes(o.status) ? html`<a class="b dk" href="/notes/${o.noteId}">${tr("orders.044")}</a>` : html`<p class="sub">${tr("orders.045")}</p>`}</div>` : ""}
+          ${o.service?.kind === "note" && role !== "expert" && ["paid", "completed"].includes(o.status)
+            ? html`<div class="mkdone"><div class="w16mb"><div class="pn"><div class="ok">✓</div><h3 class="c">${tr("w16c.mk_done_h")}</h3><p class="by c">「${o.service?.title ?? ""}」 · ${teacherName(o.service?.expertDisplayName)}</p>
+                <dl class="kv"><dt>${tr("orders.071")}</dt><dd>${o.id.slice(0, 8).toUpperCase()}</dd><dt>${tr("w16c.k_pay")}</dt><dd>${won(o.amountKrw)}</dd><dt>${tr("w16c.mk_done_get")}</dt><dd>${tr("w16c.mk_done_get_v")}</dd></dl>
+                <a class="b dk w pay" href="/notes/${o.noteId}">${tr("w16c.mk_owned_btn")}</a><a class="b w" style="margin-top:8px" href="/market?mine=1">${tr("w16c.mk_done_own")}</a><p class="nt">${tr("w16c.mk_done_nt")}</p></div></div></div>`
+            : o.service?.kind === "note" ? html`<div class="pn"><h3>${tr("orders.046")}</h3>${["paid", "completed"].includes(o.status) ? html`<a class="b dk" href="/notes/${o.noteId}">${tr("orders.044")}</a>` : html`<p class="sub">${tr("orders.045")}</p>`}</div>` : ""}
           ${o.service?.kind === "lesson" || o.service?.kind === "note" ? "" : html`<div class="pn"><h3>${tr("orders.057")} <small>${MEDIA_TYPE[o.service?.mediaType] ?? ""}</small></h3>${
             subs.length
               ? html`<div>${subs.map(

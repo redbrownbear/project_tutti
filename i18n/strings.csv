@@ -3194,9 +3194,9 @@ w16c.my_role,학생,Student,生徒,웹 v16 학생 마이 · 알림
 w16c.my_menu_market,악보마켓,Score market,楽譜マーケット,웹 v16 학생 마이 · 알림
 w16c.my_menu_noti,알림,Notifications,お知らせ,웹 v16 학생 마이 · 알림
 w16c.my_stat_orders,내 코멘트,My comments,マイコメント,웹 v16 학생 마이 · 알림
-w16c.my_stat_n,건,,件,웹 v16 학생 마이 · 알림
+w16c.my_stat_n,건,requests,件,웹 v16 학생 마이 · 알림
 w16c.my_stat_favs,찜한 선생님,Favorite teachers,お気に入りの先生,웹 v16 학생 마이 · 알림
-w16c.my_stat_p,명,,人,웹 v16 학생 마이 · 알림
+w16c.my_stat_p,명,saved,人,웹 v16 학생 마이 · 알림
 w16c.my_teach_sub,"LessonLink에서 바로 가입하고, 코멘트와 악보마켓 판매로 수익을 만들 수 있어요.",Join right on LessonLink and earn from comments and score market sales.,LessonLinkですぐに登録して、コメントと楽譜マーケットの販売で収益を得られます。,웹 v16 학생 마이 · 알림
 w16c.my_go_market_sub,선생님의 코멘트 노트 · 곡 단위,Teachers' comment notes · by piece,先生のコメントノート・曲単位,웹 v16 학생 마이 · 알림
 w16c.my_go_sched,일정,Schedule,日程,웹 v16 학생 마이 · 알림
@@ -3246,6 +3246,58 @@ w16c.files_note,올린 영상과 악보는 신청한 선생님만 볼 수 있어
 w16c.files_foot,진행 중인 신청에 쓰이는 파일은 끝난 뒤에 지울 수 있어요. 지운 파일은 되돌릴 수 없어요.,Files used by a request in progress can be deleted after it ends. Deleted files can't be restored.,進行中の申し込みで使われているファイルは終了後に削除できます。削除したファイルは元に戻せません。,웹 v16 학생 마이 · 알림
 w16c.files_in_use,사용 중,In use,使用中,웹 v16 학생 마이 · 알림
 w16c.files_in_use_sub,진행 중인 신청에 쓰이고 있어요,Used by a request in progress,進行中の申し込みで使われています,웹 v16 학생 마이 · 알림
+w16c.mk_intro,어떤 선생님이 해석하고 편곡했는지 보고 고르세요,See which teacher interpreted and arranged each score,どの先生が解釈・編曲したかを見て選べます,웹 v16 악보마켓
+w16c.mk_tab_cl,클래식,Classical,クラシック,웹 v16 악보마켓
+w16c.mk_tab_ar,편곡,Arrangements,編曲,웹 v16 악보마켓
+w16c.mk_h_cl,클래식 해석 악보,Classical annotated scores,クラシック解釈楽譜,웹 v16 악보마켓
+w16c.mk_h_ar,편곡 악보,Arranged scores,編曲楽譜,웹 v16 악보마켓
+w16c.mk_unit,개,items,件,웹 v16 악보마켓
+w16c.mk_all_inst,모든 악기,All instruments,すべての楽器,웹 v16 악보마켓
+w16c.mk_s_pop,인기순,Most popular,人気順,웹 v16 악보마켓
+w16c.mk_s_rev,리뷰 많은 순,Most reviews,レビューが多い順,웹 v16 악보마켓
+w16c.mk_s_new,최신순,Newest,新着順,웹 v16 악보마켓
+w16c.mk_crit_reviews,코멘트 후기,comment reviews,コメントのレビュー,웹 v16 악보마켓
+w16c.mk_buyers_n,구매 {n}명,{n} buyers,購入 {n}人,웹 v16 악보마켓
+w16c.mk_reviews_n,리뷰 {n}개,{n} reviews,レビュー {n}件,웹 v16 악보마켓
+w16c.mk_hot_rank,HOT {n}위,HOT #{n},HOT {n}位,웹 v16 악보마켓
+w16c.mk_mine,내가 산 악보,My scores,購入した楽譜,웹 v16 악보마켓
+w16c.mk_includes,이 악보에 담긴 것,What's in this score,この楽譜に含まれるもの,웹 v16 악보마켓
+w16c.mk_same,"같은 곡, 다른 해석","Same piece, other interpretations",同じ曲、別の解釈,웹 v16 악보마켓
+w16c.mk_same_sub,{title} · 선생님마다 달라요,{title} · each teacher reads it differently,{title}・先生ごとに違います,웹 v16 악보마켓
+w16c.mk_others,{name}의 다른 악보,More scores by {name},{name}のほかの楽譜,웹 v16 악보마켓
+w16c.mk_total_buyers,누적 구매 {n}명,{n} buyers in total,累計購入 {n}人,웹 v16 악보마켓
+w16c.mk_crit_too,이 선생님에게 내 연주 악보 코멘트도 받을 수 있어요.,You can also get this teacher's comments on your own playing.,この先生から自分の演奏へのコメントも受けられます。,웹 v16 악보마켓
+w16c.mk_rv_kind,구매 후기,Buyer review,購入レビュー,웹 v16 악보마켓
+w16c.mk_pv_btn,맛보기 · {n}쪽,Preview · {n} page(s),試し見・{n}ページ,웹 v16 악보마켓
+w16c.mk_kv_pv,맛보기,Preview,試し見,웹 v16 악보마켓
+w16c.mk_kv_pv_v,{n}쪽 · 나머지는 사면 보여요,{n} page(s) · the rest unlocks on purchase,{n}ページ・残りは購入後に表示,웹 v16 악보마켓
+w16c.mk_pv_nt,선생님이 고른 맛보기 쪽만 보여요 · 구매하면 {n}쪽 전체를 볼 수 있어요,Only the preview pages the teacher chose are shown · buy to see all {n} pages,先生が選んだ試し見ページだけ表示・購入すると全{n}ページを見られます,웹 v16 악보마켓
+w16c.mk_note_a,개인 연습용이에요 · 복제 · 공유 · 재판매는 할 수 없어요. 결제하면 바로 받을 수 있어,"For personal practice only · no copying, sharing or reselling. Because you get it right after paying,",個人練習用です・複製・共有・再販売はできません。決済後すぐ受け取れるため,웹 v16 악보마켓
+w16c.mk_note_b,구매 후 환불되지 않아요.,purchases can't be refunded.,購入後の返金はできません。,웹 v16 악보마켓
+w16c.mk_owned_btn,악보 보기,View score,楽譜を見る,웹 v16 악보마켓
+w16c.mk_owned_note,이미 산 악보예요 · 언제든 다시 볼 수 있어요,You own this score · view it again any time,購入済みの楽譜です・いつでも見られます,웹 v16 악보마켓
+w16c.mk_pay_eb,악보마켓 · 결제,Score market · Payment,楽譜マーケット・決済,웹 v16 악보마켓
+w16c.mk_k_annotated,해석,Annotated,解釈,웹 v16 악보마켓
+w16c.mk_k_arrangement,편곡,Arrangement,編曲,웹 v16 악보마켓
+w16c.mk_get,받는 것,You get,受け取るもの,웹 v16 악보마켓
+w16c.mk_get_annotated,선생님이 직접 필기한 악보 {n}쪽,{n} pages annotated by the teacher,先生が直接書き込んだ楽譜 {n}ページ,웹 v16 악보마켓
+w16c.mk_get_arrangement,선생님이 편곡한 악보 {n}쪽,{n} pages arranged by the teacher,先生が編曲した楽譜 {n}ページ,웹 v16 악보마켓
+w16c.mk_how_v,결제하면 바로 보기 · 언제든 다시 보기,View right after paying · any time again,決済後すぐ表示・いつでも再表示,웹 v16 악보마켓
+w16c.mk_amount,결제 금액,Amount,お支払い金額,웹 v16 악보마켓
+w16c.mk_method,결제 수단,Payment method,お支払い方法,웹 v16 악보마켓
+w16c.mk_method_v,결제사 창에서 카드 · 간편결제 중에 골라요,Choose card or easy pay in the payment window,決済会社の画面でカード・かんたん決済から選びます,웹 v16 악보마켓
+w16c.mk_agree_a,개인 연습용으로만 쓰고 복제 · 공유 · 재판매하지 않아요. 결제하면 바로 받을 수 있어,"I'll use it for personal practice only and won't copy, share or resell it. Because I get it right after paying, I confirm that",個人練習用にのみ使い、複製・共有・再販売しません。決済後すぐ受け取れるため,웹 v16 악보마켓
+w16c.mk_agree_b,구매 후에는 환불되지 않는 것,it can't be refunded after purchase,購入後は返金されないこと,웹 v16 악보마켓
+w16c.mk_agree_c,을 확인했어요,.,を確認しました,웹 v16 악보마켓
+w16c.mk_pay_nt,카드 번호는 이 화면에서 받지 않아요 · 결제사 창에서 진행돼요,We don't take card numbers here · payment continues in the provider's window,カード番号はこの画面では受け取りません・決済会社の画面で進みます,웹 v16 악보마켓
+w16c.mk_view,보기,View,見る,웹 v16 악보마켓
+w16c.mk_own_nt,악보마켓 악보는 구매 후 환불되지 않아요 · 언제든 다시 볼 수 있어요,Score market purchases can't be refunded · view them again any time,楽譜マーケットの楽譜は購入後返金されません・いつでも見られます,웹 v16 악보마켓
+w16c.mk_own_none,아직 산 악보가 없어요,No purchased scores yet,購入した楽譜はまだありません,웹 v16 악보마켓
+w16c.mk_done_h,결제를 마쳤어요,Payment complete,決済が完了しました,웹 v16 악보마켓
+w16c.mk_done_get,받기,Access,受け取り,웹 v16 악보마켓
+w16c.mk_done_get_v,지금 바로 · 언제든 다시 보기,Right now · any time again,今すぐ・いつでも再表示,웹 v16 악보마켓
+w16c.mk_done_own,내가 산 악보 보기,See my scores,購入した楽譜を見る,웹 v16 악보마켓
+w16c.mk_done_nt,구매 내역은 악보마켓 「내가 산 악보」에 남아요.,Your purchase stays under “My scores” in the score market.,購入履歴は楽譜マーケットの「購入した楽譜」に残ります。,웹 v16 악보마켓
 po.accept,수락하기,Accept,受諾する,웹 v15 12-20
 po.accept_by,{at}까지 수락,Accept by {at},{at}までに受諾,웹 v15 12-20
 po.accept_k_amount,정산 예정,Expected settlement,精算予定,웹 v15 12-20
