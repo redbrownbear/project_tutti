@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fakeToss, makeWorld } from '../fixtures.js';
+import { seedRich } from './seed.mjs';
 
 const PORT = Number(process.argv[2] ?? 5173);
 const ROOT = resolve(import.meta.dirname, '../../../../apps');
@@ -64,6 +65,8 @@ const CONFIG = (adminWeb: boolean) => `window.APP_CONFIG = {
 };`;
 
 const stored = new Map<string, { body: Buffer; type: string }>();
+// 선생님 여럿 · 상태별 주문(seed.mts). 화면 확인용이라 실패해도 서버는 뜬다
+await seedRich(w, stored).catch((err) => console.warn('[seed] 멈춤', err));
 
 async function file(path: string): Promise<Buffer | null> {
   try {

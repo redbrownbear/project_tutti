@@ -141,6 +141,7 @@ export function registerLessonRoutes(app: App, deps: AppDeps) {
       lessonFreeCancelHours: (await getSetting<number>(deps.db, 'lesson_free_cancel_hours')) ?? null,
       orderAcceptHours: (await getSetting<number>(deps.db, 'order_accept_hours')) ?? null,
       orderFeedbackDeadlineHours: (await getSetting<number>(deps.db, 'order_feedback_deadline_hours')) ?? null,
+      commentFixRequestDays: (await getSetting<number>(deps.db, 'comment_fix_request_days')) ?? null,
     }),
   );
 
