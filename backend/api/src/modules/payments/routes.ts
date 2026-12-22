@@ -1,3 +1,4 @@
+import { tradeOpen } from '../../lib/trade.js';
 import type { Context } from 'hono';
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
@@ -67,6 +68,9 @@ export function registerPaymentRoutes(app: App, deps: AppDeps) {
     }
     return c.redirect(`${back}/?${q.toString()}`, 303);
   });
+
+  // 거래 열림 여부(정책 trade_open) — 화면이 신청 · 구매 버튼을 바꾸는 데 쓴다. 로그인 없이
+  app.get('/trade/status', async (c) => c.json({ open: await tradeOpen(deps.db) }));
 
   app.use('/payments/prepare', requireUser(deps));
   app.use('/payments/confirm', requireUser(deps));

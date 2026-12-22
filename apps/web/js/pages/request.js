@@ -1,5 +1,6 @@
 // 코멘트 신청 — 상품 확인 → 주문 만들기(결제 대기) → 주문 화면에서 결제 · 자료 올리기.
 // 서버 흐름: 주문(pending_payment) → 결제 확인(paid → waiting_submission) → 자료 제출(submitted).
+import { closedButton, tradeOpen } from "../trade.js";
 import { api } from "../api.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
 import { busy, html, state, view, won } from "../shared/ui.js";
@@ -16,10 +17,10 @@ export async function requestPage(el, { params, query }) {
   const data = await view(
     el,
     async () => {
-      const [{ expert }, { services }] = await Promise.all([api.expert(query.t), api.expertServices(query.t)]);
-      return { expert, service: services.find((s) => s.id === params.serviceId) };
+      const [{ expert }, { services }, open] = await Promise.all([api.expert(query.t), api.expertServices(query.t), tradeOpen()]);
+      return { open, expert, service: services.find((s) => s.id === params.serviceId) };
     },
-    ({ expert: t, service: s }) => {
+    ({ expert: t, service: s, open }) => {
       if (!s) return html`<div class="wrap pgh">${state.empty(tr("request.unavailable"), tr("request.unavailable_sub"), html`<a class="b" href="/teachers/${query.t}">${tr("request.teacher_profile")}</a>`)}</div>`;
       const name = t.displayName || tr("common.teacher");
       // 코멘트 금액은 상품 가격 하나(취미 코멘트 별도 가격은 2026-12-16에 없앰)
@@ -46,7 +47,7 @@ export async function requestPage(el, { params, query }) {
         </div><aside class="stick"><div class="pn">
           <dl class="kv"><dt>${title}</dt><dd>${won(price)}</dd><dt class="tot">${byLength ? tr("request.base_amount") : tr("request.pay_amount")}</dt><dd class="tot">${won(price)}</dd></dl>
           ${byLength ? html`<p class="note" style="margin-top:8px">${tr("request.length_rule", { min: inc, price: won(per) })}</p>` : ""}
-          <button type="button" class="b dk w" style="margin-top:20px" id="go">${payFirst ? tr("orders.208", { amount: won(price) }) : tr("request.next_upload", { kind })}</button>
+          <div style="margin-top:20px">${open ? html`<button type="button" class="b dk w" id="go">${payFirst ? tr("orders.208", { amount: won(price) }) : tr("request.next_upload", { kind })}</button>` : closedButton("b dk w")}</div>
           <p class="note" style="margin-top:12px">${payFirst ? tr("request.after_pay_upload") : tr("request.after_upload")}</p>
         </div></aside></div></div>`;
     },

@@ -48,6 +48,11 @@ export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]
     await db.query(`delete from app_settings where key = 'upload_limits'`);
   }
 
+  // 거래는 닫힌 채로 시작한다(0082). 거래를 보는 테스트가 대부분이라 여기서 연다 — 막힘은 trade-closed.test.ts
+  await db.query(`update app_settings set value = 'true' where key = 'trade_open'`);
+  // 마이그레이션(0081)이 자체 정산을 켜 두므로, 지급대행을 보는 테스트에서는 끈다
+  if (!opts.bankPayout) await db.query(`update app_settings set value = 'false' where key = 'self_settlement_enabled'`);
+
   async function call(method: string, path: string, uid?: string, body?: unknown, extra: Record<string, string> = {}) {
     const headers: Record<string, string> = { ...extra };
     if (uid) headers.Authorization = `Bearer ok:${uid}`;

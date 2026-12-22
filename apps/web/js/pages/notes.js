@@ -1,4 +1,5 @@
 // 코멘트 노트(필기 악보 판매) — 수강생: 노트 보기 · 맛보기 · 구매. 선생님: 노트 만들기 · 쪽 올리기 · 검수 요청 · 판매 멈춤.
+import { closedButton, tradeOpen } from "../trade.js";
 import { teacherName } from "../labels.js";
 import { api } from "../api.js";
 import { startPayment } from "../pay-flow.js";
@@ -55,7 +56,7 @@ export async function notePage(el, { params }) {
     buyEl.innerHTML = String(html`<a class="b dk w" href="/login?next=${encodeURIComponent(`/notes/${n.id}`)}">${t("notes.login_buy")}</a>`);
     return;
   }
-  const r = await api.notePages(n.id).catch((e) => (toast(e.message), null));
+  const [r, open] = await Promise.all([api.notePages(n.id).catch((e) => (toast(e.message), null)), tradeOpen()]);
   if (!r) return;
   await drawPages(pagesEl, r.pages);
   const mine = n.expertId === session.me?.id;
@@ -64,7 +65,9 @@ export async function notePage(el, { params }) {
       ? html`<p class="note">${t("notes.purchased")}</p>`
       : mine
         ? html`<a class="b w" href="/pro/notes/${n.id}">${t("notes.manage")}</a>`
-        : html`<button type="button" class="b dk w" id="buyBtn">${t("notes.buy_for", { price: won(n.priceKrw) })}</button><p class="note" style="margin-top:8px">${t("notes.pay_opens")}</p>`,
+        : !open
+          ? closedButton("b dk w")
+          : html`<button type="button" class="b dk w" id="buyBtn">${t("notes.buy_for", { price: won(n.priceKrw) })}</button><p class="note" style="margin-top:8px">${t("notes.pay_opens")}</p>`,
   );
   buyEl.querySelector("#buyBtn")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {

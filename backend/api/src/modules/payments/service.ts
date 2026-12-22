@@ -1,3 +1,4 @@
+import { assertTradeOpen } from '../../lib/trade.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
@@ -80,6 +81,7 @@ async function assertLessonNotStarted(db: SqlExecutor, orderId: string): Promise
  * 본인 주문 · 결제 전 · 레슨이면 시작 전 · 금액 있음.
  */
 async function lockPayableOrder(tx: SqlExecutor, buyerId: string, orderId: string): Promise<{ amount: number; title: string | null }> {
+  await assertTradeOpen(tx);
   const order = (
     await tx.query<{ buyer_id: string; status: OrderStatus; amount_krw: string | number; title: string | null }>(
       `select buyer_id, status, amount_krw, service_snapshot->>'title' as title

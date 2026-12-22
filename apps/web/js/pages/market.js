@@ -1,5 +1,6 @@
 // 악보마켓 — 웹 v6 시안(흰 띠 머리 · 탭 2개(클래식 해석 / 편곡) · 선생님 중심 한 줄 목록 · 검색은 아이콘을 눌러 연다),
 // 상세는 시안 B안(악보 정보 · 선생님 · 리뷰 탭 + 오른쪽 구매 상자 + 첫 쪽 맛보기).
+import { closedButton, tradeOpen } from "../trade.js";
 import { api } from "../api.js";
 import { teacherName } from "../labels.js";
 import { busy, confirmDialog, dateText, esc, html, raw, view, won } from "../shared/ui.js";
@@ -88,9 +89,9 @@ export async function marketPage(el, ctx) {
 
 export async function marketDetailPage(el, { params, query }) {
   let tab = ["info", "teacher", "review"].includes(query.tab) ? query.tab : "info";
-  const data = await view(el, () => api.marketNote(params.id), (d) => render(d));
+  const data = await view(el, () => Promise.all([api.marketNote(params.id), tradeOpen()]).then(([d, open]) => ({ ...d, open })), (d) => render(d));
   if (!data) return;
-  function render({ note: n, samePiece, teacher, reviews }) {
+  function render({ note: n, samePiece, teacher, reviews, open }) {
     const kind = SEG.find(([k]) => k === n.kind)?.[1] ?? "";
     return html`<div class="w5 w5F"><div class="fin mkd w6md"><a class="bk" href="/market">‹ ${tr("nav.market")}</a><div class="w6mg"><div class="w6mc">
       <div class="bgs"><span>${kind} · ${td(n.category?.name) ?? ""}</span>${badges(n)}</div><h1>${n.title}</h1>${n.composer ? html`<p class="cp">${n.composer}</p>` : ""}
@@ -98,7 +99,7 @@ export async function marketDetailPage(el, { params, query }) {
       <a class="w6by" href="/teachers/${n.expert.id}">${avatar(n.expert)}<span><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<em>(${n.expert.careerLine})</em>` : ""}</span><i aria-hidden="true">›</i></a>
       <div class="w6tabs" role="tablist">${[["info", tr("market.tab_info")], ["teacher", tr("common.teacher")], ["review", html`${tr("market.review")} <i>${reviews.length}</i>`]].map(([k, l]) => html`<button type="button" role="tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${l}</button>`)}</div>
       <section class="w6p">${tab === "info" ? info(n, samePiece) : tab === "teacher" ? teacherTab(n, teacher) : reviewTab(reviews)}</section>
-      </div><aside class="w6buy"><small>${tr("market.one_piece")}</small><b>${won(n.priceKrw)}</b><button type="button" class="fbt or" data-buy>${tr("market.buy")}</button><button type="button" class="fbt ol" data-pv>${tr("market.preview_btn")}</button>
+      </div><aside class="w6buy"><small>${tr("market.one_piece")}</small><b>${won(n.priceKrw)}</b>${open ? html`<button type="button" class="fbt or" data-buy>${tr("market.buy")}</button>` : closedButton("fbt or")}<button type="button" class="fbt ol" data-pv>${tr("market.preview_btn")}</button>
         <dl class="kv"><dt>${tr("market.amount")}</dt><dd>${tr("market.pages_pdf", { n: n.pageCount })}</dd><dt>${tr("market.how_get")}</dt><dd>${tr("market.after_pay")}</dd></dl><p class="mkn">${tr("market.pay_opens")}</p><p class="mkn"><b>${tr("mk.no_refund")}</b></p></aside></div></div><div class="fsp"></div></div>`;
   }
   function info(n, samePiece) {
