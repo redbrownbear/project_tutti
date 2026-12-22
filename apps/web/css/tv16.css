@@ -496,3 +496,11 @@
 .cwdl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .cwdl label.b { cursor: pointer; }
 .rvtg { flex-wrap: wrap; }
+.cwim img, .cwstrip img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.cwim label.re { display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.cwscs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; margin-top: 10px; }
+.cwscs label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: #55554f; }
+.cwscs input { width: 84px; height: 40px; padding: 0 10px; border: 1px solid #e2e1db; border-radius: 8px; font: inherit; text-align: right; }
+.cwdone a.b { text-decoration: none; }
+#w15cw .cwbody { flex: 1; min-height: 0; }
+@media (max-width: 640px) { #w15cw { --px: 16px; } .cwimgs { grid-template-columns: repeat(2, 1fr); } .cwst button { font-size: 0; gap: 0; justify-content: center; } }

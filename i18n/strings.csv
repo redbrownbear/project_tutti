@@ -3261,6 +3261,78 @@ od.wait_check_plain,학생이 「확인」을 누르면 정산이 확정돼요.,
 od.accept_please,수락해 주세요,Please accept,受諾してください,웹 v16 12-22
 od.accept_sub,"자료를 보고 수락하면 학생은 취소할 수 없고, 수락한 날부터 {n}일 안에(오늘 수락하면 {d}까지) 코멘트를 보내야 해요. 기한 안에 수락하지 않으면 자동으로 취소되고 학생에게 전액 환불돼요.","Once you accept, the student can't cancel and you must send your comments within {n} days of accepting (by {d} if you accept today). If you don't accept in time, the request is cancelled automatically and the student is fully refunded.",受諾すると生徒はキャンセルできず、受諾日から{n}日以内(今日受諾すると {d}まで)にコメントを送る必要があります。期限内に受諾しないと自動でキャンセルされ、生徒に全額返金されます。,웹 v16 12-22
 od.c_fixing,보완 요청 처리 중,Handling revision request,補足リクエスト対応中,웹 v16 12-22
+cw.due,마감 {d},Due {d},締切 {d},웹 v16 12-22
+cw.exit,나가기,Exit,出る,웹 v16 12-22
+cw.autosaved,자동 저장됨,Saved automatically,自動保存済み,웹 v16 12-22
+cw.saving,저장 중…,Saving…,保存中…,웹 v16 12-22
+cw.saved,임시 저장했어요,Draft saved,一時保存しました,웹 v16 12-22
+cw.s_check,자료 확인,Check files,資料確認,웹 v16 12-22
+cw.s_note,코멘트 노트,Comment notes,コメントノート,웹 v16 12-22
+cw.s_qa,질문 답,Answers,質問の回答,웹 v16 12-22
+cw.s_score,점수 · 한마디,Score · note,点数・ひとこと,웹 v16 12-22
+cw.s_send,확인하고 보내기,Review and send,確認して送る,웹 v16 12-22
+cw.ref_files,연주 · 원본 악보,Recording · original score,演奏・原本楽譜,웹 v16 12-22
+cw.check_h,먼저 연주와 악보를 확인해요,"First, check the recording and the score",まず演奏と楽譜を確認します,웹 v16 12-22
+cw.check_sub,오른쪽에서 연주를 끝까지 듣고 원본 악보를 내려받아 코멘트를 달아요. 실시간 수업이 아니에요.,"Listen to the whole recording on the right, then download the original score and write your comments on it. This is not a live lesson.",右側で演奏を最後まで聴き、原本楽譜をダウンロードしてコメントを書き込みます。リアルタイムの授業ではありません。,웹 v16 12-22
+cw.chk_heard,연주를 끝까지 들었어요,I listened to the whole recording,演奏を最後まで聴きました,웹 v16 12-22
+cw.chk_score,원본 악보를 내려받았어요,I downloaded the original score,原本楽譜をダウンロードしました,웹 v16 12-22
+cw.bad_h,자료에 문제가 있나요?,Is there a problem with the files?,資料に問題がありますか？,웹 v16 12-22
+cw.bad_fix_sub,악보가 잘렸거나 연주가 끝까지 담기지 않았을 때 · 학생이 다시 올릴 때까지 마감이 멈춰요,When the score is cut off or the recording is incomplete · the deadline pauses until the student uploads again,楽譜が切れている、演奏が最後まで入っていないとき・生徒が再提出するまで締切が止まります,웹 v16 12-22
+cw.ext_h,마감 미루기,Extend deadline,締切を延ばす,웹 v16 12-22
+cw.ext_used,이미 미뤘어요 · 더 미룰 수 없어요,Already extended · can't extend again,すでに延長済み・これ以上延ばせません,웹 v16 12-22
+cw.ext_go,{len} 미루기,Extend {len},{len} 延ばす,웹 v16 12-22
+cw.ext_done,마감을 미뤘어요 · 학생에게도 알렸어요,Deadline extended · the student has been notified,締切を延ばしました・生徒にも通知しました,웹 v16 12-22
+cw.note_h,코멘트를 단 악보를 올려요,Upload the score with your comments,コメントを書き込んだ楽譜をアップロードします,웹 v16 12-22
+cw.note_sub,원본 악보 위에 펜으로 코멘트를 달아 쪽마다 사진 · 스캔 이미지로 올려요. 이게 학생이 받는 코멘트 노트예요.,Write your comments on the original score and upload a photo or scan of each page. This is the comment note the student receives.,原本楽譜にペンでコメントを書き込み、ページごとに写真・スキャン画像でアップロードします。これが生徒に届くコメントノートです。,웹 v16 12-22
+cw.note_h_fix,고칠 쪽을 다시 올려요,Re-upload the pages to fix,直すページを再アップロードします,웹 v16 12-22
+cw.note_sub_fix,바꿀 쪽에서 「다시 올리기」를 눌러요. 그대로 둔 쪽은 처음 보낸 그대로 가요.,Tap “Re-upload” on the pages to replace. Pages you leave stay as first sent.,差し替えるページで「再アップロード」を押します。そのままのページは最初に送ったまま届きます。,웹 v16 12-22
+cw.reup,다시 올리기,Re-upload,再アップロード,웹 v16 12-22
+cw.reup_new,새로 올림,New,新規,웹 v16 12-22
+cw.mv,앞으로,Move forward,前へ,웹 v16 12-22
+cw.add_img,이미지 올리기,Upload images,画像をアップロード,웹 v16 12-22
+cw.add_img_sub,JPG · PNG · 쪽마다 1장,JPG · PNG · one per page,JPG・PNG・ページごとに1枚,웹 v16 12-22
+cw.note_count,지금 {n}장 · 모든 쪽을 올리지 않아도 돼요,{n} pages so far · you don't have to upload every page,現在 {n}枚・すべてのページをアップロードしなくても大丈夫です,웹 v16 12-22
+cw.qa_h,학생 질문에 답해요,Answer the student's question,生徒の質問に答えます,웹 v16 12-22
+cw.qa_sub,학생 결과 화면에 Q&A로 보여요. 코멘트 노트 쪽 번호를 같이 적으면 찾기 쉬워요.,Shown as Q&A on the student's result screen. Mention the note page number so it's easy to find.,生徒の結果画面にQ&Aとして表示されます。コメントノートのページ番号も書くと見つけやすくなります。,웹 v16 12-22
+cw.qa_h_none,학생에게 남길 말을 적어요,Leave a message for the student,生徒へのメッセージを書きます,웹 v16 12-22
+cw.qa_sub_none,학생이 질문을 남기지 않았어요. 전체 평이나 연습 방법을 적어도 좋아요(비워도 돼요).,The student didn't leave a question. You can write overall feedback or practice tips (optional).,生徒からの質問はありません。全体の講評や練習方法を書いてもよいです(空欄可)。,웹 v16 12-22
+cw.qa_free,선생님 한마디,Teacher's note,先生からのひとこと,웹 v16 12-22
+cw.qa_ph,답을 적어 주세요,Write your answer,回答を入力してください,웹 v16 12-22
+cw.pg_in,p.{n} 넣기,Insert p.{n},p.{n} を入れる,웹 v16 12-22
+cw.chars,{n}자,{n} chars,{n}文字,웹 v16 12-22
+cw.score_h,점수와 한마디를 남겨요,Leave a score and a one-line note,点数とひとことを残します,웹 v16 12-22
+cw.score_sub,학생이 요청했어요. 연주 전체에 {max}점 만점 점수와 한마디를 남겨요.,The student asked for this. Give the whole performance a score out of {max} and a one-line note.,生徒からのリクエストです。演奏全体に{max}点満点の点数とひとことを残します。,웹 v16 12-22
+cw.line_ph,예) 첫 다섯 마디에서 노래가 들리면 합격권이에요.,"e.g. If the first five bars sing, you're in passing range.",例) 最初の5小節で歌が聞こえれば合格圏です。,웹 v16 12-22
+cw.send_h,학생에게 이렇게 보여요,This is what the student will see,生徒にはこのように表示されます,웹 v16 12-22
+cw.send_sub,"보내면 바로 학생에게 알림이 가고, 학생이 확인을 누르거나 {n}일이 지나면 정산이 확정돼요. 보낸 뒤에는 고칠 수 없어요 (학생 보완 요청이 오면 고쳐서 다시 보내요).","The student is notified as soon as you send. Settlement is confirmed when they confirm or after {n} days. You can't edit after sending (if the student asks for a revision, you fix and re-send).",送るとすぐ生徒に通知が届き、生徒が確認を押すか{n}日経つと精算が確定します。送信後は修正できません(生徒から補足リクエストが来たら修正して再送します)。,웹 v16 12-22
+cw.send_sub_plain,보내면 바로 학생에게 알림이 가요. 보낸 뒤에는 고칠 수 없어요 (학생 보완 요청이 오면 고쳐서 다시 보내요).,"The student is notified as soon as you send. You can't edit after sending (if the student asks for a revision, you fix and re-send).",送るとすぐ生徒に通知が届きます。送信後は修正できません(生徒から補足リクエストが来たら修正して再送します)。,웹 v16 12-22
+cw.pv_sub,{name} 선생님의 코멘트 노트 · {n}장,{name}'s comment notes · {n} pages,{name}先生のコメントノート・{n}枚,웹 v16 12-22
+cw.pv_no_ans,답이 비어 있어요,The answer is empty,回答が空です,웹 v16 12-22
+cw.pv_no_line,한마디가 비어 있어요,The one-line note is empty,ひとことが空です,웹 v16 12-22
+cw.fill,채우기,Fill in,入力する,웹 v16 12-22
+cw.prev,이전,Back,戻る,웹 v16 12-22
+cw.save,임시 저장,Save draft,一時保存,웹 v16 12-22
+cw.next_step,다음,Next,次へ,웹 v16 12-22
+cw.send,코멘트 보내기,Send comments,コメントを送る,웹 v16 12-22
+cw.resend,고친 코멘트 다시 보내기,Re-send fixed comments,修正したコメントを再送,웹 v16 12-22
+cw.resume,이어서 써요,Continuing your draft,続きから書きます,웹 v16 12-22
+cw.resume_sub,쓰던 내용을 불러왔어요 · 코멘트 노트 {n}장 · 아직 안 한 단계부터 열었어요,Loaded your draft · {n} note pages · opened at the first unfinished step,書きかけの内容を読み込みました・コメントノート {n}枚・未完了のステップから開きました,웹 v16 12-22
+cw.locked,지금 단계를 먼저 마쳐야 다음 단계로 갈 수 있어요,Finish this step first to move on,今のステップを終えてから次へ進めます,웹 v16 12-22
+cw.sure,코멘트를 보낼까요?,Send the comments?,コメントを送りますか？,웹 v16 12-22
+cw.sure_sub,"보내면 학생에게 바로 알림이 가고, 보낸 뒤에는 고칠 수 없어요.","The student is notified right away, and you can't edit after sending.",送ると生徒にすぐ通知が届き、送信後は修正できません。,웹 v16 12-22
+cw.sure_fix,고친 코멘트를 다시 보낼까요?,Re-send the fixed comments?,修正したコメントを再送しますか？,웹 v16 12-22
+cw.sure_fix_sub,학생 결과 화면이 새 코멘트 노트로 바뀌고 알림이 가요.,The student's result screen switches to the new notes and they're notified.,生徒の結果画面が新しいコメントノートに変わり、通知が届きます。,웹 v16 12-22
+cw.sure_no,다시 볼게요,Let me check again,もう一度確認します,웹 v16 12-22
+cw.sure_yes,보내기,Send,送る,웹 v16 12-22
+cw.done,코멘트를 보냈어요,Comments sent,コメントを送りました,웹 v16 12-22
+cw.done_fix,고친 코멘트를 다시 보냈어요,Fixed comments re-sent,修正したコメントを再送しました,웹 v16 12-22
+cw.done_sub,학생에게 알림이 갔어요. 보낸 코멘트는 주문 상세에서 다시 볼 수 있어요.,The student has been notified. You can see what you sent again in the order details.,生徒に通知が届きました。送ったコメントは注文詳細でもう一度確認できます。,웹 v16 12-22
+cw.done_req,처리한 보완 요청,Request handled,対応した補足リクエスト,웹 v16 12-22
+cw.done_pages,다시 보낸 쪽,Pages re-sent,再送したページ,웹 v16 12-22
+cw.done_ans_only,질문 답만,Answers only,質問の回答のみ,웹 v16 12-22
+cw.done_auto,학생 확인 뒤 · 늦어도 {d} 자동,After the student confirms · automatically by {d},生徒の確認後・遅くとも {d} に自動,웹 v16 12-22
+cw.next,다음 요청 쓰기 · {title} ({d}),Write the next one · {title} ({d}),次のリクエストを書く・{title} ({d}),웹 v16 12-22
+cw.to_orders,주문 관리로,Back to orders,注文管理へ,웹 v16 12-22
 st.after,그다음 지급,Following payout,その次の支払い,웹 v15 12-20
 st.all_status,전체 상태,All statuses,全ステータス,웹 v15 12-20
 st.m_day,일별,Daily,日別,웹 v15 12-20
