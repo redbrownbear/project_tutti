@@ -192,6 +192,10 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
           and (expires_at is null or expires_at > now())`,
       [userId],
     );
+    // 선생님 연락처와 정산 계좌번호 원문은 바로 지운다. 지급 기록에 필요한 끝 4자리 · 예금주 · 세무 정보는 법정 보관 기간 동안 남는다
+    await tx.query(`update expert_profiles set contact_phone = null, contact_email = null where user_id = $1`, [userId]);
+    await tx.query(`delete from expert_onboarding_drafts where user_id = $1`, [userId]);
+    await tx.query(`update payout_accounts set is_active = false, account_number_enc = null where expert_id = $1`, [userId]);
     await tx.query(`delete from favorites where user_id = $1`, [userId]);
     await tx.query(`delete from push_tokens where user_id = $1`, [userId]);
     await tx.query(

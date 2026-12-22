@@ -34,4 +34,17 @@ describe('정산 계좌 등록 닫기(정책 payout_account_open)', () => {
     expect((await w.json(await w.call('GET', '/experts/profile', E))).setup).toMatchObject({ hasAccount: true, accountAvailable: true });
     expect((await w.call('PUT', '/settlements/tax-profile', E, TAX)).status).toBe(200);
   });
+
+  it('계좌를 바꾸면 이전 계좌번호 원문을, 탈퇴하면 계좌번호 · 연락처를 지운다', async () => {
+    await w.call('PUT', '/payout-account', E, ACCOUNT);
+    expect((await w.call('PUT', '/payout-account', E, { ...ACCOUNT, accountNumber: '200012349999' })).status).toBe(200);
+    const rows = await enc();
+    expect(rows.find((r: any) => r.account_masked === '****5678')).toMatchObject({ is_active: false, account_number_enc: null });
+    expect(rows.find((r: any) => r.account_masked === '****9999').account_number_enc).toBeTruthy();
+    await w.db.query(`update expert_profiles set contact_phone = '01012345678', contact_email = 'a@b.co'`);
+    expect((await w.call('DELETE', '/me', E, {})).status).toBe(200);
+    for (const r of await enc()) expect(r).toMatchObject({ is_active: false, account_number_enc: null });
+    const p = (await w.db.query<any>(`select contact_phone, contact_email from expert_profiles where status = 'suspended'`)).rows;
+    expect(p).toContainEqual({ contact_phone: null, contact_email: null });
+  });
 });
