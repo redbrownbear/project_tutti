@@ -5,7 +5,7 @@ import { isTeacher, logout, refreshMe, session, whenReady } from "../session.js"
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { EXPERT_STATUS, MEDIA_TYPE, ORDER_STATUS, isCritDraft, teacherName } from "../labels.js";
-import { onboardingDialog, tutorialDialog } from "../onboarding.js";
+import { onboardingDialog } from "../onboarding.js";
 import { enablePush, pushPermission } from "../push.js";
 import { go } from "../router.js";
 import { critState, fileIcon, md } from "./order-buyer.js";
@@ -369,8 +369,7 @@ const BODY = {
     el.innerHTML = String(html`<div class="pn"><h3>${tr("my.faq")}</h3><div id="faq"></div></div>
       <div class="pn"><h3>${tr("my.inquiry")}</h3><div id="inq"></div>${logged ? html`<p style="margin-top:14px"><button type="button" class="b" id="ask">${tr("w16c.help_ask")}</button></p><p class="note" style="margin-top:8px">${tr("w16c.help_ask_note")}</p>` : ""}</div>
       <div class="pn"><h3>${tr("my.report")}</h3><div class="lst"><a href="/find"><div class="gr"><b>${tr("w16c.help_rep_teacher")}</b><small>${tr("w16c.help_rep_teacher_sub")}</small></div><span class="chev"></span></a><a href="/find"><div class="gr"><b>${tr("w16c.help_rep_content")}</b><small>${tr("w16c.help_rep_content_sub")}</small></div><span class="chev"></span></a></div><p class="note" style="margin-top:10px">${tr("my.report_note")}</p></div>
-      <div class="pn"><h3>${tr("my.guide")}</h3><p class="note">${tr("my.guide_note")}</p><div class="acts"><button type="button" class="b" id="tour">${tr("my.tour")}</button>${logged && !isTeacher() ? html`<button type="button" class="b" id="reonb">${tr("my.reonb")}</button>` : ""}</div></div>`);
-    el.querySelector("#tour").onclick = () => tutorialDialog(isTeacher() ? "teacher" : "student");
+      ${logged && !isTeacher() ? html`<div class="pn"><h3>${tr("my.reonb")}</h3><div class="acts"><button type="button" class="b" id="reonb">${tr("my.edit")}</button></div></div>` : ""}`);
     const reonb = el.querySelector("#reonb");
     if (reonb) reonb.onclick = async () => {
       const me = (await api.myProfile().catch(() => null))?.profile;

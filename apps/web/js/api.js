@@ -164,7 +164,6 @@ export const api = {
   payments: (query) => client.get("/me/payments", { query }),
 
   // 앱 v14: 가입 질문 · 이용 안내 · 이름 가리기 · 채팅 · 악보마켓
-  markTutorial: (role) => client.post("/me/tutorial", { role }),
   anonymity: () => client.get("/experts/profile/anonymity"),
   requestAnonymity: (body) => client.post("/experts/profile/anonymity", body),
   cancelAnonymity: () => client.delete("/experts/profile/anonymity"),

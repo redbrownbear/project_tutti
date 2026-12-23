@@ -541,9 +541,6 @@ i.rq, i.op { border-radius: 5px; }
 
 .grp { font-family: var(--serif); font-size: 18px; font-weight: 600; margin: 8px 0 10px; display: flex; align-items: baseline; gap: 8px; }
 .grp small { font-family: var(--sans); font-size: 12.5px; font-weight: 400; color: var(--mute); }
-.tgrid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-.tgrid4 .pn { margin: 0; padding: 16px 18px; }
-@media (max-width: 640px) { .tgrid4 { grid-template-columns: 1fr; } }
 
 /* ───── 입력 · 버튼 높이 맞춤(2026-12-14): 기본 44px, 작은 버튼 38px, 입력칸 옆 버튼은 입력칸 높이 ───── */
 input.inp, select.inp { height: 44px; }

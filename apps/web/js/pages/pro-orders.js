@@ -10,7 +10,6 @@ import { go } from "../router.js";
 import { session } from "../session.js";
 import { t } from "../shared/i18n.js";
 import { busy, html, raw, toast, view, won } from "../shared/ui.js";
-import { tutorialDialog } from "../onboarding.js";
 import { FIX_REASONS } from "./order-panels.js";
 import { addDays, dday, dleft, kmonth, kym, latestSubmission, md, mediaText, pieceTitle, pool, pop, popClose, popHead, sd, splitComments, whoText } from "./tv16.js";
 
@@ -34,8 +33,6 @@ export async function proOrdersPage(el, { query = {} } = {}) {
   el.className = "tv";
   el.innerHTML = `<div id="opv"></div>`;
   const root = el.querySelector("#opv");
-  // 승인 뒤 처음 온 선생님: 이용 안내를 한 번 보여 준다
-  api.myProfile().then(({ profile }) => profile && !profile.tutorial?.teacher && tutorialDialog("teacher")).catch(() => {});
   const data = await view(root, async () => {
     const all = async (k) => {
       let out = [];

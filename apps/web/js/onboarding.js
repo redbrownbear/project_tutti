@@ -1,8 +1,7 @@
-// 가입 질문(학생 3단계, 웹 v16 시안)과 이용 안내. 홈에서 처음 한 번 띄우고, 마이 › 이용 안내에서 다시 본다.
+// 가입 질문(학생 3단계, 웹 v16 시안). 선생님 찾기에서 처음 한 번 띄우고, 마이 › 고객센터에서 다시 고른다(이용 안내 팝업은 2026-12-23 사용자 요청으로 없앴다).
 //  1) 무엇을 배우고 싶어요?(장르 · 악기 하나)  2) 어떤 코멘트가 필요해요?(전공 레슨 · 취미 초보 · 취미 심화 중 하나)  3) 지금 어느 단계예요?
 //  첫 출시는 악보 코멘트 + 악보마켓만이라 방식은 코멘트로 저장한다. 고른 악기 · 대상은 선생님 찾기의 처음 값이 된다.
 import { api } from "./api.js";
-import { sheet } from "./lesson-ui.js";
 import { html } from "./shared/ui.js";
 import { t, td } from "./shared/i18n.js";
 
@@ -166,41 +165,4 @@ export async function onboardingDialog(me) {
       draw();
     });
   });
-}
-
-const TUTORIAL = {
-  student: [
-    [t("onboard.tut_s1"), t("onboard.tut_s1_d")],
-    [t("onboard.tut_s2"), t("onboard.tut_s2_d")],
-  ],
-  teacher: [
-    [t("onboard.tut_t1"), t("onboard.tut_t1_d")],
-    [t("onboard.tut_t2"), t("onboard.tut_t2_d")],
-  ],
-};
-
-/** 이용 안내: 첫 장은 할 수 있는 것을 한눈에, 이후 한 장씩(웹 v15: 코멘트 · 악보만). 끝까지 보거나 닫으면 본 것으로 남긴다 */
-export async function tutorialDialog(role = "student") {
-  const items = TUTORIAL[role];
-  let i = 0;
-  const sh = sheet(t("onboard.tutorial"), html`<div data-t></div>`, { wide: true });
-  const box = sh.el.querySelector("[data-t]");
-  const draw = () => {
-    const bar = html`<div class="steps" style="margin-bottom:12px">${items.map((_, k) => k).concat(items.length).map((k) => html`<div class="${k <= i ? "on" : ""}"></div>`)}</div>`;
-    const inner = i === 0
-      ? html`<h4>${t("onboard.can_do")}</h4><div class="tgrid4">${items.map(([name, d]) => html`<div class="pn"><b>${name}</b><p class="sub">${d}</p></div>`)}</div>`
-      : html`<h4>${items[i - 1][0]}</h4><p style="margin-top:8px">${items[i - 1][1]}</p>`;
-    box.innerHTML = String(html`${bar}${inner}<div class="acts">${i ? html`<button type="button" class="b" data-prev>${t("common.prev")}</button>` : html`<button type="button" class="b" data-x>${t("onboard.skip")}</button>`}<button type="button" class="b dk" data-n>${i === items.length ? t("login.start") : t("common.next")}</button></div>`);
-  };
-  draw();
-  box.addEventListener("click", (e) => {
-    if (e.target.closest("[data-prev]")) i--;
-    else if (e.target.closest("[data-n]")) {
-      if (i === items.length) return void sh.close(true);
-      i++;
-    } else return;
-    draw();
-  });
-  await sh.done;
-  await api.markTutorial(role).catch(() => {});
 }
