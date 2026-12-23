@@ -41,6 +41,7 @@ export const api = {
   experts: (query) => client.get("/experts", query?.favorites ? { query } : { ...pub, query }),
   expert: (id) => client.get(`/experts/${id}`, pub),
   expertRegions: () => client.get("/experts/regions", pub),
+  expertCategoryCounts: () => client.get("/experts/category-counts", pub),
   expertServices: (id) => client.get(`/experts/${id}/services`, pub),
   expertCredentials: (id) => client.get(`/experts/${id}/credentials`, pub),
   expertReviews: (id) => client.get(`/experts/${id}/reviews`, pub),
@@ -48,7 +49,6 @@ export const api = {
   favorites: () => client.get("/me/favorites"),
   favoriteIds: () => client.get("/me/favorites/ids"),
   setFavorite: (expertId, on) => (on ? client.put(`/me/favorites/${expertId}`) : client.delete(`/me/favorites/${expertId}`)),
-  notifyOpen: (categoryId, phone) => client.post(`/categories/${categoryId}/notify-open`, { phone }),
 
   // 주문(크리틱)
   createOrder: (serviceId) => client.post("/orders", { serviceId }),

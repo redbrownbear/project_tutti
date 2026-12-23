@@ -65,8 +65,6 @@
 .opry{margin-top:10px}.opry textarea{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #E2E1DB;border-radius:10px;font:inherit;font-size:14px;resize:vertical}
 .opry .b{width:100%;margin-top:8px;height:46px}
 .opch .note{margin-top:12px}
-.opoth .li{appearance:none;display:flex;align-items:center;width:100%;border:0;border-top:1px solid #F0EFEA;background:none;padding:12px 0;font:inherit;text-align:left;cursor:pointer}
-.opoth .gr{flex:1}.opoth .gr b{display:block;font-size:14px}.opoth .gr small{font-size:12.5px;color:#8A8A83}
 .opres{border-color:#C9E7D2!important;background:#F4FBF6!important}.opres b{display:block;margin-top:8px;font-size:15px}.opres p{margin:8px 0 0;font-size:14px}.opres small{display:block;margin-top:6px;font-size:12.5px;color:#77776F}
 /* 정산 */
 .oppay{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;margin-top:6px}
@@ -162,7 +160,6 @@
 .cwim.hit{border:2px solid #FB4913}.cwim.hit small{color:#FB4913;font-weight:700}
 .cwim.fx{border:2px solid #2E8B57}.cwim.fx small{color:#2E8B57;font-weight:700}
 .cwim .re{appearance:none;margin-top:8px;width:100%;height:32px;border:1px solid #E2E1DB;border-radius:6px;background:#fff;font:inherit;font-size:12.5px;cursor:pointer}
-.cwpdfb{margin-top:14px}
 .cwfile{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #ECEBE6;border-radius:10px;background:#fff}
 .cwfile.pdf{margin-top:14px}
 .cwfile>span{flex:none;font-size:10.5px;font-weight:800;color:#fff;background:#D92D20;border-radius:4px;padding:4px 6px}
@@ -175,8 +172,6 @@
 .cwqa .w15cnt{margin-left:auto;font-size:12px;color:#A3A29B}
 .cwsc{display:flex;align-items:center;gap:14px;padding:18px 20px;background:#fff;border:1px solid #ECEBE6;border-radius:12px}
 .cwsc input{flex:1;accent-color:#191917}.cwsc b{font-size:34px;min-width:60px;text-align:right}.cwsc span{color:#8A8A83}
-.cwlm{display:inline-flex;margin:18px 0 10px;border:1px solid #E2E1DB;border-radius:8px;overflow:hidden}
-.cwlm button{appearance:none;border:0;background:#fff;padding:10px 18px;font:inherit;font-size:14px;cursor:pointer}.cwlm button.on{background:#191917;color:#fff}
 .cwin{display:block;width:100%;box-sizing:border-box;height:50px;padding:0 14px;border:1px solid #E2E1DB;border-radius:10px;font:inherit;font-size:15px}
 .cwpv{background:#fff;border:1px solid #ECEBE6;border-radius:14px;padding:20px 22px}
 .cwpv .phd b{display:block;font-size:17px}.cwpv .phd small{font-size:13px;color:#8A8A83}
@@ -192,8 +187,6 @@
 .cwref .pn{margin:0 0 14px;padding:18px 20px}.cwref h3{font-size:15px;margin:0 0 10px}.cwref h3 small{font-weight:400;font-size:12.5px;color:#8A8A83}
 .cwpl{display:flex;align-items:center;gap:12px}.cwpl .pl{appearance:none;width:40px;height:40px;border-radius:50%;border:0;background:#191917;color:#fff;cursor:pointer}
 .cwpl b{display:block;font-size:14px}.cwpl small{font-size:12px;color:#8A8A83}
-.cwwv{display:flex;align-items:center;gap:2px;height:36px;margin-top:12px}.cwwv i{flex:1;background:#D9D8D2;border-radius:1px;height:40%}
-.cwwv i:nth-child(3n){height:80%}.cwwv i:nth-child(5n){height:60%}.cwwv i:nth-child(7n){height:95%}
 .cwq{margin:0;font-size:14px;line-height:1.7;color:#33332F;word-break:keep-all}
 .cwrv{border-color:#F6C9BB!important}.cwrv .cwq{margin-top:8px}
 .cwft{display:flex;justify-content:flex-end;gap:10px;padding:14px 40px;background:#fff;border-top:1px solid #ECEBE6}
@@ -254,7 +247,6 @@
 .oprow.rvr .opbar li b{white-space:nowrap}
 .oprow.odk{cursor:pointer;transition:border-color .15s,box-shadow .15s}
 .oprow.odk:hover{border-color:#C9C8C2;box-shadow:0 4px 14px rgba(25,25,23,.06)}
-.odq{margin-top:16px;padding-top:14px;border-top:1px solid #ECEBE6}.odq b{display:block;font-size:13.5px;margin-bottom:6px}.odq p{margin:4px 0 0;font-size:14px;color:#33332F;word-break:keep-all}
 .oddl{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;margin:0;font-size:14px}.oddl dt{color:#8A8A83}.oddl dd{margin:0;text-align:right;word-break:keep-all}
 .odk2{display:block;margin-top:10px;font-size:15px}
 .oprow .t .oplb+.st{vertical-align:middle}
@@ -482,9 +474,6 @@
 .fnav.tch .mn > a.on { color: #191917; font-weight: 600; }
 .fnav.tch .mn > a.on::after { background: #191917; border-radius: 0; bottom: -24px; }
 .fnav.tch .mn > a.lock, .fnav.tch .mn > a.lock:hover { color: #c4c2bb; }
-.fnav.tch .ftx.mswitch { border: 1px solid #191917; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: #191917; padding: 7px 12px; display: flex; align-items: center; gap: 8px; }
-.fnav.tch .ftx.mswitch i { width: 5px; height: 5px; border-right: 1.2px solid; border-top: 1.2px solid; transform: rotate(45deg); }
-.fnav.tch .ftx.mswitch:hover { background: #191917; color: #f3f2ed; }
 .fnav.tch .fme.hme { width: auto; height: 32px; border-radius: 0; background: none; box-shadow: none; display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 600; color: #191917; }
 .fnav.tch .fme.hme i { border-radius: 0; width: 32px; height: 32px; background: #fb4913; color: #fff; display: grid; place-items: center; font-size: 15px; font-weight: 400; }
 @media (max-width: 960px) { .fnav.tch .fme.hme span { display: none; } }

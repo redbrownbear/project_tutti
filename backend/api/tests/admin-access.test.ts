@@ -80,6 +80,26 @@ describe('관리자 접속: 회사 Google 계정만', () => {
     expect(kakao.status).toBe(200);
   });
 
+  it('관리자 계정은 일반 사이트 API에 들어오지 못한다(관리자 화면 API만)', async () => {
+    const me = (token: string) => app.request('/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+    // 역할이 있는 계정: 로그인 방법과 상관없이 막는다
+    await makeAdmin('a9');
+    for (const t of ['google.com|a9|staff@marketmile.net|1', 'custom|a9||0']) {
+      const res = await me(t);
+      expect(res.status, t).toBe(403);
+      expect((await res.json()).error.code).toBe('auth.admin_account');
+    }
+    expect((await get('google.com|a9|staff@marketmile.net|1')).status).toBe(200);
+    // 첫 관리자 목록의 계정: 아직 역할이 없어도 막고, 일반 회원으로 만들지 않는다
+    const boss = await me('google.com|b9|Boss@marketmile.net|1');
+    expect(boss.status).toBe(403);
+    expect((await boss.json()).error.code).toBe('auth.admin_account');
+    expect((await db.query<any>(`select count(*)::int n from users where firebase_uid = 'b9'`)).rows[0].n).toBe(0);
+    // 관리자 역할을 거두면 다시 일반 회원으로 들어온다
+    await db.query(`delete from user_roles where role = 'admin'`);
+    expect((await me('custom|a9||0')).status).toBe(200);
+  });
+
   it('첫 관리자 목록이라도 Google 로그인이 아니면 역할을 주지 않는다', async () => {
     expect((await get('password|b2|boss@marketmile.net|1')).status).toBe(403);
     const n = await db.query<any>(`select count(*)::int n from user_roles where role = 'admin'`);

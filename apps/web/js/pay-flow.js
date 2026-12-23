@@ -6,6 +6,27 @@ import { t } from "./shared/i18n.js";
 
 const SDK = "https://js.tosspayments.com/v2/standard";
 
+// 결제창(다른 사이트)으로 넘어갔다가 결제하지 않고 브라우저 「뒤로」로 돌아오면, 브라우저가 떠날 때의 화면을 그대로 되살린다(bfcache).
+// 그러면 결제창 스크립트가 띄운 「이동 중」 가림막과 눌러 둔 버튼이 남아 끝없이 로딩하는 것처럼 보인다 → 되살아난 화면이면 새로 연다.
+const LEFT = "pay.left";
+const markLeaving = () => {
+  try {
+    sessionStorage.setItem(LEFT, "1");
+  } catch {
+    // 저장소를 못 쓰는 브라우저(사생활 보호 모드 등)는 표시 없이 간다
+  }
+};
+addEventListener("pageshow", (e) => {
+  let left = false;
+  try {
+    left = sessionStorage.getItem(LEFT) === "1";
+    sessionStorage.removeItem(LEFT);
+  } catch {
+    left = false;
+  }
+  if (e.persisted && left) location.reload();
+});
+
 /** 페이플 결제창 스크립트(테스트 · 라이브 주소는 서버가 준다) */
 function loadPayple(src) {
   if (window.PaypleCpayAuthCheck) return Promise.resolve(window.PaypleCpayAuthCheck);
@@ -21,6 +42,7 @@ function loadPayple(src) {
 /** 페이플 결제창을 연다(절대 주소 = 화면 전환 방식, 모바일 · 인앱 브라우저에서도 팝업 차단 없이) */
 async function startPayple(p) {
   const open = await loadPayple(p.payple.scriptUrl);
+  markLeaving();
   open({
     clientKey: p.clientKey,
     PCD_PAY_TYPE: "card",
@@ -59,6 +81,7 @@ export async function startPayment(orderId) {
   if (p.provider === "payple") return startPayple(p);
   const TossPayments = await loadSdk();
   const back = (k) => `${location.origin}/?${k}=${encodeURIComponent(orderId)}`;
+  markLeaving();
   await TossPayments(p.clientKey)
     .payment({ customerKey: TossPayments.ANONYMOUS })
     .requestPayment({

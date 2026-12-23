@@ -4243,3 +4243,11 @@ pro.tax_rrn,주민등록번호(외국인등록번호),Resident registration numb
 pro.tax_rrn_need,등록해 주세요. 있어야 정산금을 받을 수 있어요.,Please register it. It's required for payouts.,登録してください。精算金の受け取りに必要です。,정산 · 세금 12-22
 pro.tax_rrn_keep,바꿀 때만 입력(지금 {no}),Enter only to change (now {no}),変更時のみ入力（現在 {no}）,정산 · 세금 12-22
 pro.tax_rrn_notice,"주민등록번호는 소득세법에 따른 원천징수 신고와 지급명세서 제출에만 써요. 암호화해 보관하고, 법에서 정한 보관 기간이 지나면 지워요.",Your registration number is used only for withholding tax returns and payment statements under the Income Tax Act. It is stored encrypted and deleted after the legally required retention period.,住民登録番号は所得税法に基づく源泉徴収の申告と支払調書の提出にのみ使用します。暗号化して保管し、法定の保管期間が過ぎると削除します。,정산 · 세금 12-22
+mk.imslp_find,IMSLP에서 「{q}」 찾기,Find “{q}” on IMSLP,IMSLPで「{q}」を探す,악보마켓 검색 · IMSLP 바로 가기(2026-12-23)
+mk.imslp_note,저작권이 끝난 원본 악보를 모아 둔 무료 사이트예요. 새 창으로 열려요.,A free library of public-domain scores. Opens in a new window.,著作権が切れた原典楽譜を集めた無料サイトです。新しいウィンドウで開きます。,악보마켓 검색 · IMSLP 바로 가기(2026-12-23)
+mk.where_label,찾을 곳,Where to search,検索する場所,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
+mk.where_site,레슨링크에서 찾기,Search LessonLink,LessonLinkで探す,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
+mk.where_imslp,IMSLP에서 찾기,Search IMSLP,IMSLPで探す,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
+mk.imslp_ph,IMSLP에서 찾을 곡명 · 작곡가 (영문이 잘 찾아져요),Piece or composer to find on IMSLP,IMSLPで探す曲名・作曲家（英語がおすすめ）,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
+mk.imslp_go,IMSLP 열기,Open IMSLP,IMSLPを開く,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
+login.admin_only,관리자 계정은 이 사이트에서 쓸 수 없어요. 관리자 화면에서 로그인해 주세요.,Admin accounts can't be used on this site. Please sign in on the admin page.,管理者アカウントはこのサイトでは使えません。管理画面からログインしてください。,서버가 403 auth.admin_account를 돌려줬을 때(로그아웃시킨 뒤 로그인 화면에서)

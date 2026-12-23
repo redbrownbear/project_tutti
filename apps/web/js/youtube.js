@@ -74,11 +74,6 @@ export async function mountYoutube(box, id) {
   };
 }
 
-/** 미리보기용 간단한 임베드(재생기 조작이 필요 없을 때) */
-export function youtubeEmbed(id, title = t("youtube.video")) {
-  return `<div style="position:relative;aspect-ratio:16/9;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${title.replace(/"/g, "&quot;")}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>`;
-}
-
 /**
  * 유튜브 영상 길이(초)를 재생기로 잰다(시안 v16 — 링크를 넣으면 길이를 재서 금액을 계산).
  * 화면 밖에 재생기를 잠깐 만들고 지운다. 못 재면(차단 · 비공개 · 시간 초과) null.

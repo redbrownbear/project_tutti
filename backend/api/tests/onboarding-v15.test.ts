@@ -45,7 +45,7 @@ describe('선생님 가입 v15 — 연락처 · 임시저장', () => {
 
   it('프로필 사진: 내 profile 이미지만, 공개 주소는 승인된 선생님 · 이름 안 가렸을 때만', async () => {
     const photo = await w.upload('w-expert', { purpose: 'profile', fileName: 'me.jpg', mimeType: 'image/jpeg' });
-    const other = await w.upload('w-admin', { purpose: 'profile', fileName: 'x.jpg', mimeType: 'image/jpeg' });
+    const other = await w.upload('ob-none', { purpose: 'profile', fileName: 'x.jpg', mimeType: 'image/jpeg' });
     expect((await w.call('PUT', '/experts/profile/photo', 'w-expert', { fileId: other })).status).toBe(400);
     expect((await w.json(await w.call('PUT', '/experts/profile/photo', 'w-expert', { fileId: photo }))).photoId).toBe(photo);
     expect((await w.json(await w.call('GET', '/experts/profile', 'w-expert'))).profile.photoId).toBe(photo);

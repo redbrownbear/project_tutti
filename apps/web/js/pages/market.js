@@ -28,12 +28,21 @@ function row(n) {
     <span class="pr"><em>${won(n.priceKrw)}</em>${stars(n)}<small>${tr("market.purchases_n", { n: n.purchaseCount })}</small></span><span class="go" aria-hidden="true">›</span></a>`;
 }
 
+// 검색어가 있으면 같은 말로 IMSLP(저작권이 끝난 악보를 모아 둔 외부 사이트)를 새 창에서 찾아볼 수 있게 한다(2026-12-23 사용자).
+// 누를 때만 검색어가 그 사이트로 간다.
+const imslpUrl = (q) => `https://imslp.org/index.php?title=Special:Search&search=${encodeURIComponent(q)}`;
+const imslpLink = (q) =>
+  q
+    ? html`<a class="mkim" href="${imslpUrl(q)}" target="_blank" rel="noopener noreferrer"><span><b>${tr("mk.imslp_find", { q })}</b><small>${tr("mk.imslp_note")}</small></span><i aria-hidden="true">↗</i></a>`
+    : "";
+
 export async function marketPage(el, ctx) {
   const q = ctx.query;
   const f = { q: q.q ?? "", kind: SEG.some(([k]) => k === q.kind) ? q.kind : "annotated", categoryId: q.cat ?? "", sort: SORTS.some(([k]) => k === q.sort) ? q.sort : "popular" };
   // 웹 v16: 검색은 머리 띠 안(지우기 ×), 탭마다 개수, 악기는 지금 탭에 악보가 있는 것만 고른다
   el.innerHTML = String(html`<div class="w5 w5F"><div class="w5fh mkh"><div class="fin"><a class="mkownb" id="mine" href="/my/notes" hidden></a><h1>${tr("nav.market")}</h1><p class="mks">${tr("market.intro")}</p>
-      <form id="mq" class="mksr" role="search">${searchIc}<input type="search" name="q" value="${f.q}" placeholder="${tr("market.search")}" autocomplete="off" aria-label="${tr("mk.search")}"><button type="button" class="mksx" data-qx aria-label="${tr("mk.search_clear")}"${f.q ? "" : raw(" hidden")}>×</button></form>
+      <div class="mksw"><form id="mq" class="mksr" role="search">${searchIc}<input type="search" name="q" value="${f.q}" placeholder="${tr("market.search")}" autocomplete="off" aria-label="${tr("mk.search")}"><button type="button" class="mksx" data-qx aria-label="${tr("mk.search_clear")}"${f.q ? "" : raw(" hidden")}>×</button><button type="submit" class="mkgo" data-go hidden>${tr("mk.imslp_go")} ↗</button></form>
+        <div class="mkwh" role="radiogroup" aria-label="${tr("mk.where_label")}"><button type="button" role="radio" data-where="site" class="act" aria-checked="true">${tr("mk.where_site")}</button><button type="button" role="radio" data-where="imslp" aria-checked="false">${tr("mk.where_imslp")}</button></div></div>
       <div class="mktab" role="tablist">${SEG.map(([k, n]) => html`<button type="button" role="tab" data-seg="${k}" class="${f.kind === k ? "act" : ""}" aria-selected="${f.kind === k}">${n}<i data-segn="${k}" hidden></i></button>`)}</div></div></div>
     <div class="fin"><form id="mf" class="mklh"><h2 id="cnt"></h2><span id="tools"></span></form>
     <div id="ml"></div><p class="mkn">${tr("market.personal_use")}</p></div><div class="fsp"></div></div>`);
@@ -55,9 +64,9 @@ export async function marketPage(el, ctx) {
       const notes = f.categoryId ? all.filter((n) => n.category.id === f.categoryId) : all;
       toolsEl.innerHTML = String(html`${sel("categoryId", [["", tr("market.all_instruments")], ...insts], f.categoryId, tr("home.instrument"))}${sel("sort", SORTS, f.sort, tr("find.sort"))}`);
       el.querySelector("#cnt").innerHTML = String(html`${f.q ? tr("mk.results_h") : tr(f.kind === "annotated" ? "mk.h_annotated" : "mk.h_arrangement")} ${raw(tr("mk.count_n", { n: `<em>${notes.length}</em>` }))}`);
-      return notes.length
+      return html`${notes.length
         ? html`<div class="mkl"><div class="mklt"><span>${tr("market.score")}</span><span>${tr("common.teacher")}</span><span>${tr("market.price")}</span></div>${notes.map(row)}</div>`
-        : html`<div class="w5e"><b>${tr("mk.no_match")}</b><span>${f.q ? `“${f.q}” · ` : ""}${tr("mk.no_match_sub")}</span></div>`;
+        : html`<div class="w5e"><b>${tr("mk.no_match")}</b><span>${f.q ? `“${f.q}” · ` : ""}${tr("mk.no_match_sub")}</span></div>`}${imslpLink(f.q)}`;
     });
   const sync = () => history.replaceState(null, "", `/market?kind=${f.kind}${f.q ? `&q=${encodeURIComponent(f.q)}` : ""}${f.categoryId ? `&cat=${f.categoryId}` : ""}${f.sort !== "popular" ? `&sort=${f.sort}` : ""}`);
   let t;
@@ -68,11 +77,31 @@ export async function marketPage(el, ctx) {
     draw();
   };
   form.addEventListener("submit", (e) => e.preventDefault());
-  search.addEventListener("submit", (e) => e.preventDefault());
+  // 찾을 곳: 레슨링크(목록을 바로 거른다) 또는 IMSLP(엔터 · 버튼을 누르면 새 창으로 그 사이트의 검색 결과를 연다)
+  let where = "site";
+  search.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = search.elements.q.value.trim();
+    if (where === "imslp" && v) window.open(imslpUrl(v), "_blank", "noopener");
+  });
   search.addEventListener("input", (e) => {
     clearTimeout(t);
     search.querySelector("[data-qx]").hidden = !e.target.value;
-    t = setTimeout(() => setQ(e.target.value), 350);
+    if (where === "site") t = setTimeout(() => setQ(e.target.value), 350);
+  });
+  el.querySelector(".mkwh").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-where]");
+    if (!b || b.dataset.where === where) return;
+    where = b.dataset.where;
+    for (const x of el.querySelectorAll("[data-where]")) {
+      x.classList.toggle("act", x === b);
+      x.setAttribute("aria-checked", String(x === b));
+    }
+    search.querySelector("[data-go]").hidden = where !== "imslp";
+    search.elements.q.placeholder = tr(where === "imslp" ? "mk.imslp_ph" : "market.search");
+    search.elements.q.focus();
+    // 레슨링크로 돌아오면 적어 둔 말로 목록을 다시 거른다
+    if (where === "site" && search.elements.q.value.trim() !== f.q) setQ(search.elements.q.value);
   });
   search.querySelector("[data-qx]").addEventListener("click", () => {
     clearTimeout(t);

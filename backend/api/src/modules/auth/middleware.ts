@@ -22,6 +22,11 @@ export function requireUser(deps: AppDeps, opts: { adminRoute?: boolean } = {}):
     } catch {
       return fail(c, 401, 'auth.unauthorized', '로그인 정보가 올바르지 않거나 만료됐어요.');
     }
+    // 관리자 계정은 관리자 화면(/admin/*)에서만 쓴다 — 일반 사이트 · 앱에는 들어오지 못한다(사용자 요청 2026-12-23).
+    // 회원 정보를 만들기 전에 막아서, 관리자 목록에만 있는 계정이 일반 회원으로 쌓이지 않게 한다
+    if (!opts.adminRoute && adminListed(deps, verified)) {
+      return fail(c, 403, ADMIN_ONLY, ADMIN_ONLY_MESSAGE);
+    }
     // 이메일 · 비밀번호 로그인은 허용한 테스트 계정만(누구나 Firebase로 가입해 들어오지 못하게)
     if (deps.adminAccess && verified.signInProvider === 'password' && !opts.adminRoute) {
       const email = verified.email?.toLowerCase() ?? '';
@@ -39,10 +44,24 @@ export function requireUser(deps: AppDeps, opts: { adminRoute?: boolean } = {}):
     if (user.status !== 'active') {
       return fail(c, 403, 'auth.inactive', '이용이 제한된 계정이에요.');
     }
+    if (!opts.adminRoute && user.roles.includes('admin')) {
+      return fail(c, 403, ADMIN_ONLY, ADMIN_ONLY_MESSAGE);
+    }
     c.set('user', user);
     c.set('token', verified);
     await next();
   };
+}
+
+const ADMIN_ONLY = 'auth.admin_account';
+const ADMIN_ONLY_MESSAGE = '관리자 계정은 관리자 화면에서만 쓸 수 있어요.';
+
+/** 배포 설정에 관리자로 적어 둔 계정인지: 개발 환경 관리자 테스트 계정(이메일 · 비밀번호) 또는 첫 관리자(회사 Google 계정) */
+function adminListed(deps: AppDeps, t: VerifiedToken): boolean {
+  if (devAdminEmail(deps, t)) return true;
+  const email = t.email?.toLowerCase() ?? '';
+  if (!email || t.signInProvider !== 'google.com' || t.emailVerified !== true) return false;
+  return (deps.adminAccess?.bootstrapEmails ?? []).some((e) => e.toLowerCase() === email);
 }
 
 function devAccessAllowed(access: NonNullable<AppDeps['devAccess']>, t: VerifiedToken): boolean {

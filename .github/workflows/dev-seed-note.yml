@@ -1,0 +1,54 @@
+# DEV 전용 1회성 작업: 테스트 선생님 계정(teacher011)으로 악보마켓에 테스트 악보 한 편을 올린다(scripts/dev-seed-note.mjs).
+# 아직 선생님이 아니면 신청부터 한다. 관리자 테스트 계정을 넣으면 선생님 승인 · 악보 검수 승인까지 하고, 비우면 신청까지만 한다.
+# 비밀번호는 실행할 때 입력한다(저장소에 두지 않음).
+name: dev-seed-note
+
+on:
+  workflow_dispatch:
+    inputs:
+      password:
+        description: "테스트 계정 비밀번호"
+        required: true
+      teacher:
+        description: "악보를 올릴 테스트 선생님 아이디"
+        required: false
+        default: teacher011
+      admin:
+        description: "승인할 DEV 관리자 테스트 계정 아이디(비우면 신청까지만)"
+        required: false
+        default: ""
+      admin_password:
+        description: "관리자 테스트 계정 비밀번호(위와 같으면 비움)"
+        required: false
+        default: ""
+
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # 실행할 때 넣은 비밀 값을 먼저 가린다. 뒤 단계의 env 줄은 단계가 시작될 때 로그에 그대로 찍히므로, 그 전에 가려 둬야 한다
+      - name: 입력값 가리기
+        run: |
+          for k in password admin_password; do
+            v=$(jq -r --arg k "$k" '.inputs[$k] // ""' "$GITHUB_EVENT_PATH")
+            if [ -n "$v" ]; then echo "::add-mask::$v"; fi
+          done
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: 테스트 악보 올리기
+        env:
+          SEED_PASSWORD: ${{ inputs.password }}
+          TEACHER_ID: ${{ inputs.teacher }}
+          API_BASE: https://lessonnote-api-280254626815.asia-northeast3.run.app
+          ADMIN_ID: ${{ inputs.admin }}
+          ADMIN_PASSWORD: ${{ inputs.admin_password }}
+        run: |
+          echo "::add-mask::$SEED_PASSWORD"
+          if [ -n "$ADMIN_PASSWORD" ]; then echo "::add-mask::$ADMIN_PASSWORD"; fi
+          export FIREBASE_API_KEY=$(grep -o 'apiKey: "[^"]*"' apps/web/js/config.js | cut -d'"' -f2)
+          node scripts/dev-seed-note.mjs

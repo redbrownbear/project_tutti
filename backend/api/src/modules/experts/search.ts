@@ -321,6 +321,19 @@ export async function listPublicExperts(
   return { experts: cards, nextCursor };
 }
 
+/** 분야(악기)별 선생님 수: 승인돼 목록에 나오는 선생님만 센다. 선생님 찾기의 악기 고르기가 선생님이 있는 악기만 보여 주는 데 쓴다 */
+export async function listExpertCategoryCounts(db: SqlExecutor) {
+  const { rows } = await db.query<{ category_id: string; n: number }>(
+    `select ec.category_id, count(*)::int as n
+       from expert_categories ec
+       join expert_profiles p on p.user_id = ec.expert_id
+       join users u on u.id = p.user_id
+      where ${PUBLIC_WHERE}
+      group by 1`,
+  );
+  return rows.map((r) => ({ categoryId: r.category_id, expertCount: r.n }));
+}
+
 /** 대면 지역 목록(필터 셀렉트용): 승인된 선생님이 고른 시/도 · 구와 인원 */
 export async function listOfflineRegions(db: SqlExecutor) {
   const { rows } = await db.query<{ sido: string; sigungu: string | null; n: number }>(

@@ -85,6 +85,10 @@ describe('개발 환경 접속 제한(devAccess)', () => {
     // 목록 밖 비밀번호 계정 · 같은 이메일이라도 다른 로그인 방법은 안 된다
     expect((await admin('password|ad2|admin002@lesson-link.co|0')).status).toBe(403);
     expect((await admin('custom|ad3|admin001@lesson-link.co|0')).status).toBe(403);
+    // 관리자 테스트 계정은 일반 사이트 API에는 들어오지 못한다
+    const web = await me(app, 'password|ad1|admin001@lesson-link.co|0');
+    expect(web.status).toBe(403);
+    expect((await web.json()).error.code).toBe('auth.admin_account');
   });
 
   it('devAccess가 없으면(LIVE) 같은 계정도 관리자가 될 수 없다', async () => {
