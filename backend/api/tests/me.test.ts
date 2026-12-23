@@ -121,7 +121,8 @@ describe('마이 페이지', () => {
     expect(row).toMatchObject({ status: 'deleted', email: null, display_name: null });
     const after = await w.userId('buyer1');
     expect(after).not.toBe(before);
-    expect((await w.call('DELETE', '/me', 'w-admin', {})).status).toBe(409);
+    // 관리자 계정은 일반 사이트 API에 들어오지 못한다(탈퇴도 여기서는 못 한다)
+    expect((await w.call('DELETE', '/me', 'w-admin', {})).status).toBe(403);
   });
 
   it('탈퇴: 올린 파일은 바로 만료(접근 막힘), 원본은 파일 작업이 지운다', async () => {
