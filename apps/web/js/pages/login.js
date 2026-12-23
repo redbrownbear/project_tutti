@@ -2,7 +2,7 @@
 // 웹 v15(2026-12-19): 제목 + 시작하기 버튼만 둔다. 구글은 그때 뺐다가 2026-12-22 사용자 요청으로 다시 넣었다.
 import { api } from "../api.js";
 import { showJoinNotice, startSocialLogin } from "../login-flow.js";
-import { landingAfterLogin, logout, onSession, refreshMe, safeNext, session, whenReady } from "../session.js";
+import { ADMIN_ONLY, landingAfterLogin, logout, onSession, refreshMe, safeNext, session, whenReady } from "../session.js";
 import { prepareGoogleSignIn, signInWithEmail, signInWithGoogle } from "../shared/api/auth.js";
 import { busy, esc, html, raw, toast } from "../shared/ui.js";
 import { t } from "../shared/i18n.js";
@@ -15,8 +15,10 @@ export async function loginPage(el, ctx) {
   if (devSite) {
     await testLoginPage(el, ctx);
     if (ctx.query.devonly) toast(t("login.dev_only"));
+    if (ctx.query.adminonly) toast(t("login.admin_only"));
     return;
   }
+  if (ctx.query.adminonly) toast(t("login.admin_only"));
   el.innerHTML = String(html`<div class="login v16"><div class="art" aria-hidden="true"><img src="/img/logo.png" alt=""></div>
     <div class="fm"><div><h1>${t("v16.welcome_1")}<br>${t("login.welcome_2")}</h1>
       <button type="button" class="lg-kk" data-p="kakao"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191919" d="M12 4C7 4 3 7.1 3 11c0 2.5 1.7 4.7 4.2 5.9L6.3 20.3c-.1.3.3.6.6.4l4-2.7c.4 0 .7.1 1.1.1 5 0 9-3.1 9-7s-4-7-9-7z"/></svg>${t("v15.kakao_start")}</button>
@@ -49,6 +51,8 @@ async function googleLogin(next) {
     throw new Error(t(/popup-blocked/.test(err?.code ?? "") ? "login.popup_blocked" : "login.google_failed"));
   }
   await sessionOf(uid);
+  // 관리자 계정이면 session.js가 로그아웃시키고 안내한다
+  if (session.meError === ADMIN_ONLY) return;
   if (!session.me) throw new Error(t("login.google_failed"));
   await refreshMe();
   const isNew = session.me?.joinedJustNow && !session.me?.ageConfirmedAt;
@@ -110,6 +114,7 @@ export async function testLoginPage(el, ctx) {
         throw new Error(t("login.wrong_pw"));
       }
       await sessionOf(uid);
+      if (session.meError === ADMIN_ONLY) return;
       go(landingAfterLogin(next));
     }).then(() => {});
   });

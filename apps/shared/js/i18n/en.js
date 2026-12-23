@@ -1315,6 +1315,7 @@ export default {
  "level.major_4": "Music college student",
  "level.major_5": "Graduate school / study abroad",
  "level.major_6": "Professional",
+ "login.admin_only": "Admin accounts can't be used on this site. Please sign in on the admin page.",
  "login.age_body": "Please tell us your birth year. Users under 14 need consent from a parent or legal guardian.",
  "login.age_example": "e.g. {year}",
  "login.age_needed": "Please enter your account details (birth year) before applying",

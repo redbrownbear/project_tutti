@@ -1315,6 +1315,7 @@ export default {
  "level.major_4": "음대 재학",
  "level.major_5": "대학원 · 유학 준비",
  "level.major_6": "현역",
+ "login.admin_only": "관리자 계정은 이 사이트에서 쓸 수 없어요. 관리자 화면에서 로그인해 주세요.",
  "login.age_body": "태어난 해를 알려 주세요. 만 14세 미만은 법정대리인(보호자) 동의가 필요해요.",
  "login.age_example": "예: {year}",
  "login.age_needed": "신청하려면 가입 정보(태어난 해)를 먼저 알려 주세요",

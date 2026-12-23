@@ -1315,6 +1315,7 @@ export default {
  "level.major_4": "音大在学",
  "level.major_5": "大学院・留学準備",
  "level.major_6": "現役",
+ "login.admin_only": "管理者アカウントはこのサイトでは使えません。管理画面からログインしてください。",
  "login.age_body": "生まれた年を教えてください。14歳未満の方は法定代理人（保護者）の同意が必要です。",
  "login.age_example": "例：{year}",
  "login.age_needed": "申し込むには、先に登録情報（生まれた年）を入力してください",

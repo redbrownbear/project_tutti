@@ -11,7 +11,7 @@ export const session = {
   me: null, // GET /auth/me
   expert: null, // GET /experts/profile — 없으면 null
   setup: null, // 승인된 선생님의 시작 준비 { hasProduct, hasAccount, hasNote } (웹 v15 ⑤⑦)
-  meError: null, // GET /auth/me 실패 코드(개발 환경에서 허가 안 된 계정이면 'auth.dev_only')
+  meError: null, // GET /auth/me 실패 코드(개발 환경에서 허가 안 된 계정이면 'auth.dev_only', 관리자 계정이면 'auth.admin_account')
 };
 
 let readyResolve;
@@ -36,6 +36,7 @@ export async function refreshMe() {
     session.me = null;
     session.expert = null;
     session.setup = null;
+    session.meError = null;
   } else {
     // 둘은 서로 기다릴 필요가 없어 한 번에 보낸다(첫 화면이 왕복 한 번만큼 빨라진다)
     session.meError = null;
@@ -51,7 +52,11 @@ export async function refreshMe() {
     session.setup = ex?.setup ?? null;
   }
   emit();
+  // 관리자 계정은 이 사이트에서 쓰지 못한다(서버가 auth.admin_account로 거절). 로그아웃시키고 로그인 화면에서 알린다
+  if (session.user && session.meError === ADMIN_ONLY) await logout("/login?adminonly=1");
 }
+
+export const ADMIN_ONLY = "auth.admin_account";
 
 export function isTeacher() {
   return session.expert?.status === "approved";

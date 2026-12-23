@@ -4250,3 +4250,4 @@ mk.where_site,레슨링크에서 찾기,Search LessonLink,LessonLinkで探す,�
 mk.where_imslp,IMSLP에서 찾기,Search IMSLP,IMSLPで探す,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
 mk.imslp_ph,IMSLP에서 찾을 곡명 · 작곡가 (영문이 잘 찾아져요),Piece or composer to find on IMSLP,IMSLPで探す曲名・作曲家（英語がおすすめ）,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
 mk.imslp_go,IMSLP 열기,Open IMSLP,IMSLPを開く,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
+login.admin_only,관리자 계정은 이 사이트에서 쓸 수 없어요. 관리자 화면에서 로그인해 주세요.,Admin accounts can't be used on this site. Please sign in on the admin page.,管理者アカウントはこのサイトでは使えません。管理画面からログインしてください。,서버가 403 auth.admin_account를 돌려줬을 때(로그아웃시킨 뒤 로그인 화면에서)
