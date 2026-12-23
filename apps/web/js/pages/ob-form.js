@@ -265,7 +265,7 @@ export function stepBody(F, S, ctx = {}) {
         ${F.hsOn ? "" : html`<button type="button" class="obaddw" data-obhsadd>＋ ${t("o16.hs_add")}</button>`}`)}`;
   }
   if (k === "car") {
-    return html`<p class="obhint">${raw(t("o16.car_hint"))}</p>
+    return html`<p class="obhint carhint">${raw(t("o16.car_hint"))}</p>
       ${grp(t("o16.aff"), t("o16.aff_sub"), -1, html`<div class="obaff">${F.aff.map((a, i) => html`<span class="it"><b>${a.school}</b><em>${ROLE[a.role] ?? a.role}</em><button type="button" data-obaffx="${i}" aria-label="${t("credentials.020")}">✕</button></span>`)}
         <input class="obin" data-obf="affS" value="${F.affS}" placeholder="${t("o16.ph_aff")}" maxlength="60" list="obschl" autocomplete="off"><datalist id="obschl">${(ctx.schools ?? []).map((s) => html`<option value="${s}"></option>`)}</datalist>
         <div class="obseg2"><button type="button" class="obch${F.affR === "p" ? " on" : ""}" data-obaffr="p">${t("o16.prof")}</button><button type="button" class="obch${F.affR === "o" ? " on" : ""}" data-obaffr="o">${t("o16.other_role")}</button></div>
