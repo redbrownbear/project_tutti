@@ -1,28 +1,18 @@
-// 정산 — 상태별 목록과 지급대행 요청(지금은 페이플, 서버 설정에 따라 토스).
+// 정산(어드민 v8) — 정산 묶음(확정된 달) · 선생님별 명세 · 건별 정산과 지급대행 요청(지금은 페이플, 서버 설정에 따라 토스).
 // 지급 가능 정산은 '지급 요청'으로 선생님별로 묶어 보낸다. 페이플은 바로 이체, 토스는 상점관리자 승인 뒤 이체.
 // 지급대행 계약 전 · 예외 상황에는 직접 이체 뒤 '수동 지급 완료'로 기록할 수 있다.
 import { api } from "../api.js";
 import { bankPayoutsList, taxRulesList } from "./bank-payouts.js";
 import { taxReportPage } from "./tax-report.js";
+import { BIZ, KIND, SETTLEMENT_STATUS } from "../labels.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { link, mini, onFilter, onTabs, select, tabsHtml } from "./kit.js";
+import { openPanel } from "./panel.js";
 
-const TABS = [
-  ["payable", "지급 가능"],
-  ["processing", "지급 중"],
-  ["pending", "지급일 전"],
-  ["paid", "지급 완료"],
-  ["held", "보류"],
-  ["failed", "실패"],
-  ["cancelled", "취소(환불)"],
-  ["adjusted", "지급 뒤 환불(차감)"],
-  ["payouts", "지급 요청 내역"],
-  ["bank", "자체 정산 지급"],
-  ["taxreport", "세금 신고"],
-  ["tax", "원천징수 세율"],
-];
+const TABS = [["batches", "정산 묶음"], ["experts", "선생님별 명세"], ["items", "건별 정산 · 지급"], ["payouts", "지급 요청 내역"], ["bank", "자체 정산 지급"], ["taxreport", "세금 신고"], ["tax", "원천징수 세율"]];
+const ITEMS = ["payable", "processing", "pending", "paid", "held", "failed", "cancelled", "adjusted"];
 const CHIP = { payable: "a", processing: "k", pending: "", paid: "g", adjusted: "r", held: "k", failed: "r", cancelled: "" };
-const NAME = Object.fromEntries(TABS);
-const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노트" };
+const NAME = SETTLEMENT_STATUS;
 const PAYOUT = {
   creating: ["요청 전송 안 됨", "r"],
   approval_pending: ["토스 승인 대기", "a"],
@@ -39,18 +29,91 @@ function seoulTomorrow() {
 }
 
 export async function settlementsPage(el, { query }) {
-  const tab = NAME[query.status] ? query.status : "payable";
-  el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div><div id="list"></div>`);
-  el.querySelector(".tabs").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-tab]");
-    if (b) location.hash = `#/settlements?status=${b.dataset.tab}`;
-  });
+  // 예전 주소(?status=payable · ?status=bank)도 받는다
+  const tab = TABS.some(([k]) => k === query.tab) ? query.tab : ITEMS.includes(query.status) ? "items" : TABS.some(([k]) => k === query.status) ? query.status : "batches";
+  const status = ITEMS.includes(query.status) ? query.status : "payable";
+  el.innerHTML = String(html`${tabsHtml(TABS, tab)}<div id="list"></div>`);
+  onTabs(el, (k) => (location.hash = link("/settlements", { tab: k === "batches" ? "" : k })));
   const listEl = el.querySelector("#list");
+  if (tab === "batches") return batchList(listEl, query.month);
+  if (tab === "experts") return expertList(listEl, query.month);
   if (tab === "payouts") return payoutsList(listEl);
   if (tab === "bank") return bankPayoutsList(listEl);
   if (tab === "taxreport") return taxReportPage(listEl);
   if (tab === "tax") return taxRulesList(listEl);
+  return itemList(listEl, status);
+}
 
+const monthRange = (m) => {
+  const [y, mm] = m.split("-").map(Number);
+  return `${m.slice(5)}-01 ~ ${m.slice(5)}-${new Date(Date.UTC(y, mm, 0)).getUTCDate()}`;
+};
+const thisMonth = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7);
+/** 묶음의 단계: 집계(지급 전) → 지급 중 → 지급 완료. 정산 하나하나의 상태에서 읽는다 */
+const stepOf = (b) => (b.paid === b.count ? 2 : b.processing || b.paid ? 1 : 0);
+const STEPS = [["집계", "a"], ["지급 중", "k"], ["지급 완료", "g"]];
+const minus = (n) => (n ? `−${won(n)}` : won(0));
+
+async function batchList(el, month) {
+  let rows = [];
+  const draw = () =>
+    view(el, () => api.settlementBatches(), ({ batches }) => {
+      rows = batches;
+      const note = html`<p class="note">정산액 = 결제액 − 수수료. 코멘트는 학생이 확인하거나 자동 확정될 때, 악보마켓은 결제 즉시 확정돼요. 확정된 달(한국 시간)로 묶고, 지급 전에 환불되면 정산에서 빠지고 지급한 뒤 환불되면 다음 정산에서 빼요. 세금(원천징수)은 지급할 때 계산해요.</p>`;
+      if (!rows.length) return html`${note}${state.empty("확정된 정산이 없어요")}`;
+      return html`${note}<div class="tw"><table class="t"><colgroup><col style="width:96px"><col><col style="width:80px"><col style="width:70px"><col style="width:120px"><col style="width:110px"><col style="width:110px"><col style="width:130px"><col style="width:110px"><col style="width:90px"></colgroup>
+        <thead><tr><th>정산 묶음</th><th>대상 기간</th><th class="num">선생님</th><th class="num">건수</th><th class="num">결제액 합</th><th class="num">수수료 합</th><th class="num">환불 차감</th><th class="num">정산액</th><th>지급일</th><th>상태</th></tr></thead>
+        <tbody>${rows.map((b) => html`<tr data-id="${b.month}"><td><b>${b.month}</b></td><td>${monthRange(b.month)}${b.month === thisMonth() ? html` <small>진행 중</small>` : ""}</td><td class="num">${b.experts}명</td><td class="num">${b.count}건</td><td class="num">${won(b.grossKrw)}</td><td class="num">${won(b.feeKrw)}</td><td class="num">${minus(b.adjustedKrw)}</td><td class="num"><b>${won(b.netKrw)}</b>${b.held ? html` <small>보류 ${b.held}</small>` : ""}</td><td>${b.payAt ? dateText(b.payAt) : "정하지 않음"}</td><td><span class="chip ${STEPS[stepOf(b)][1]}">${STEPS[stepOf(b)][0]}</span></td></tr>`)}</tbody></table></div>`;
+    });
+  await draw();
+  el.onclick = (e) => {
+    const b = rows.find((r) => r.month === e.target.closest("tr[data-id]")?.dataset.id);
+    if (b) openBatch(b);
+  };
+  const b = rows.find((r) => r.month === month);
+  if (b) openBatch(b);
+}
+
+async function openBatch(b) {
+  const p = openPanel();
+  const at = stepOf(b);
+  await view(p, () => api.settlementBatch(b.month), (d) => html`<div class="ph"><div><small>정산 묶음</small><h2>정산 ${b.month}<span class="chip ${STEPS[at][1]}">${STEPS[at][0]}</span></h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
+    <div class="pb"><div class="steps">${STEPS.map(([n], i) => html`<span class="${i < at ? "done" : i === at ? "now" : ""}">${i + 1}. ${n}</span>`)}</div>
+      ${b.month === thisMonth() ? html`<p class="note">아직 진행 중인 달이에요. 말일이 지나야 금액이 정해져요.</p>` : ""}
+      <div class="sec"><h4>묶음 합계</h4><dl class="kv"><dt>대상 기간</dt><dd>${monthRange(b.month)}</dd><dt>대상</dt><dd>선생님 ${b.experts}명 · ${b.count}건</dd><dt>결제액 합</dt><dd>${won(b.grossKrw)}</dd><dt>수수료 합</dt><dd>− ${won(b.feeKrw)}</dd>
+        <dt>환불 차감</dt><dd>${b.adjustedKrw ? `− ${won(b.adjustedKrw)} (지급 뒤 환불)` : "없음"}</dd><dt>보류</dt><dd>${b.held ? `${b.held}건` : "없음"}</dd><dt>정산액</dt><dd><b>${won(b.netKrw)}</b> <small>세금은 지급할 때 계산</small></dd><dt>지급일</dt><dd>${b.payAt ? dateText(b.payAt) : "정하지 않음"}</dd></dl></div>
+      <div class="sec"><h4>상품별 구성</h4><dl class="kv">${d.kinds.map((k) => html`<dt>${KIND[k.kind] ?? k.kind}</dt><dd>${k.count}건 · 결제 ${won(k.grossKrw)} · 수수료 ${won(k.feeKrw)}</dd>`)}</dl></div>
+      <div class="sec"><h4>선생님별 명세</h4>${mini(["선생님", ["건수", "num"], ["환불 차감", "num"], ["정산액", "num"], "상태"], d.experts.map((x) => html`<tr data-href="#/users?tab=experts&q=${x.id}"><td><b>${x.displayName ?? "-"}</b> <small>${BIZ[x.businessType] ?? "계좌 없음"}</small></td><td class="num">${x.count}건</td><td class="num">${x.adjustedKrw ? minus(x.adjustedKrw) : "—"}</td><td class="num">${won(x.netKrw)}</td><td>${expertState(x)}</td></tr>`))}</div></div>
+    <div class="pf"><button type="button" class="btn" data-items>건별 정산 · 지급으로 가기</button></div>`);
+  p.querySelector("[data-items]")?.addEventListener("click", () => (location.hash = "#/settlements?tab=items"));
+}
+const expertState = (x) => (x.held ? html`<span class="chip r">보류</span>` : x.paid === x.count ? html`<span class="chip g">지급 완료</span>` : html`<span class="chip a">집계</span>`);
+
+async function expertList(el, month) {
+  let batches;
+  try {
+    ({ batches } = await api.settlementBatches());
+  } catch (e) {
+    return void (el.innerHTML = String(state.error(e)));
+  }
+  if (!batches.length) return void (el.innerHTML = String(state.empty("확정된 정산이 없어요")));
+  const cur = batches.find((b) => b.month === month) ?? batches[0];
+  el.innerHTML = String(html`<form class="bar" id="f">${select("month", "정산 묶음", batches.map((b) => [b.month, `정산 묶음 ${b.month} (${STEPS[stepOf(b)][0]})`]), cur.month)}</form><div id="rows"></div>`);
+  onFilter(el.querySelector("#f"), (v) => (location.hash = link("/settlements", { tab: "experts", ...v })));
+  const box = el.querySelector("#rows");
+  await view(box, () => api.settlementBatch(cur.month), ({ experts }) => html`<div class="bar"><span class="cnt">${experts.length}명</span></div><div class="tw"><table class="t"><colgroup><col><col style="width:90px"><col style="width:130px"><col style="width:120px"><col style="width:120px"><col style="width:130px"><col style="width:100px"></colgroup>
+    <thead><tr><th>선생님</th><th class="num">건수</th><th class="num">결제액</th><th class="num">수수료</th><th class="num">환불 차감</th><th class="num">정산액</th><th>상태</th></tr></thead>
+    <tbody>${experts.map((x) => html`<tr data-id="${x.id}"><td><b>${x.displayName ?? "-"}</b> <small>${BIZ[x.businessType] ?? "계좌 없음"}</small></td><td class="num">${x.count}건</td><td class="num">${won(x.grossKrw)}</td><td class="num">${won(x.feeKrw)}</td><td class="num">${minus(x.adjustedKrw)}</td><td class="num"><b>${won(x.netKrw)}</b></td><td>${expertState(x)}</td></tr>`)}</tbody></table></div>`);
+  box.onclick = (e) => {
+    const tr = e.target.closest("tr[data-id]");
+    if (tr) location.hash = `#/users?tab=experts&q=${tr.dataset.id}`;
+  };
+}
+
+async function itemList(el, tab) {
+  el.innerHTML = String(html`<form class="bar" id="f"><input type="hidden" name="tab" value="items">${select("status", "상태", ITEMS.map((k) => [k, NAME[k]]), tab)}</form><div id="rows"></div>`);
+  onFilter(el.querySelector("#f"), (v) => (location.hash = link("/settlements", v)));
+  const listEl = el.querySelector("#rows");
   let rows = [];
   const draw = () =>
     view(listEl, () => api.settlements(tab), ({ settlements }) => {
@@ -60,10 +123,10 @@ export async function settlementsPage(el, { query }) {
       const manual = ["payable"]; // 서버는 지급 가능 상태만 수동 지급 완료로 받는다
       return html`<div class="bar"><span class="cnt">${settlements.length}건 · 결제 ${won(sum("grossKrw"))} · 수수료 ${won(sum("feeKrw"))} · 지급액 ${won(sum("netKrw"))}</span>
           ${tab === "payable" ? html`<button type="button" class="btn p" data-payout>지급 요청</button>` : ""}</div>
-        <div class="tw"><table class="t"><colgroup><col><col style="width:11%"><col style="width:11%"><col style="width:10%"><col style="width:11%"><col style="width:11%"><col style="width:9%"><col style="width:12%"></colgroup>
-        <thead><tr><th>주문</th><th>상품</th><th>결제</th><th>수수료</th><th>지급액</th><th>지급일</th><th>상태</th><th></th></tr></thead>
-        <tbody>${settlements.map((s) => html`<tr data-id="${s.id}"><td><b>${s.orderTitle ?? "-"}</b>${s.isTest ? html` <span class="chip">테스트 · 지급 안 함</span>` : ""}<br><span class="cnt">확정 ${dateText(s.confirmedAt)}${s.paidAt ? ` · 지급 ${dateText(s.paidAt)}` : ""}${s.failureReason ? ` · ${s.failureReason}` : ""}</span></td><td>${KIND[s.productType] ?? s.productType}</td><td>${won(s.grossKrw)}</td><td>${won(s.feeKrw)}</td><td><b>${won(s.netKrw)}</b></td><td>${dateText(s.payableAt)}</td><td><span class="chip ${CHIP[s.status] ?? ""}">${NAME[s.status] ?? s.status}</span></td>
-          <td>${manual.includes(s.status) ? html`<button type="button" class="btn" data-paid="${s.id}">수동 지급 완료</button>` : raw("")}</td></tr>`)}</tbody></table></div>`;
+        <div class="tw"><table class="t"><colgroup><col><col style="width:110px"><col style="width:84px"><col style="width:100px"><col style="width:96px"><col style="width:104px"><col style="width:104px"><col style="width:100px"><col style="width:120px"></colgroup>
+        <thead><tr><th>주문</th><th>선생님</th><th>상품</th><th class="num">결제</th><th class="num">수수료</th><th class="num">정산액</th><th>지급일</th><th>상태</th><th></th></tr></thead>
+        <tbody>${settlements.map((s) => html`<tr><td class="wr"><b>${s.orderTitle ?? "-"}</b>${s.isTest ? html` <span class="chip">테스트 · 지급 안 함</span>` : ""}<br><span class="cnt">확정 ${dateText(s.confirmedAt)}${s.paidAt ? ` · 지급 ${dateText(s.paidAt)}` : ""}${s.failureReason ? ` · ${s.failureReason}` : ""}</span></td><td>${s.expertName ?? "-"}</td><td>${KIND[s.productType] ?? s.productType}</td><td class="num">${won(s.grossKrw)}</td><td class="num">${won(s.feeKrw)}</td><td class="num"><b>${won(s.netKrw)}</b></td><td>${dateText(s.payableAt)}</td><td><span class="chip ${CHIP[s.status] ?? ""}">${NAME[s.status] ?? s.status}</span></td>
+          <td>${manual.includes(s.status) ? html`<button type="button" class="btn s" data-paid="${s.id}">수동 지급 완료</button>` : raw("")}</td></tr>`)}</tbody></table></div>`;
     });
   await draw();
   listEl.onclick = async (e) => {

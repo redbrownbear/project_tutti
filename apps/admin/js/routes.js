@@ -1,71 +1,101 @@
-// 관리자 웹 화면 목록. 메뉴 구성은 시안 admin_v5를 따른다. ready가 없는 메뉴는 서버 API가 아직 없다.
-import { expertsPage } from "./pages/experts.js";
-import { fixRequestsPage } from "./pages/fixRequests.js";
+// 관리자 웹 화면 목록. 메뉴 묶음 · 이름 · 순서는 시안 어드민 v8을 따른다.
+// 시안에 없지만 실제 운영에 쓰는 메뉴(경력 서류 · 추천 보상 · 오픈 점검)는 가장 가까운 묶음에 둔다.
+// badge는 대시보드 API가 주는 처리 대기 수의 이름, later는 「출시 뒤 메뉴 보기」를 눌러야 보이는 메뉴.
 import { anonymityPage } from "./pages/anonymity.js";
 import { careerLinesPage } from "./pages/careerLines.js";
-import { loginPage } from "./pages/login.js";
-import { notesPage } from "./pages/notes.js";
-import { auditPage, credentialsPage, dashboardPage, filesPage, statsPage } from "./pages/ops.js";
 import { categoriesPage, schoolsPage } from "./pages/catalog.js";
-import { schedulesPage } from "./pages/schedules.js";
+import { curationPage } from "./pages/curation.js";
+import { dashboardPage } from "./pages/dashboard.js";
+import { expertsPage } from "./pages/experts.js";
+import { fieldsPage } from "./pages/fields.js";
+import { fixRequestsPage } from "./pages/fixRequests.js";
+import { onboardingItemsPage, signupPage } from "./pages/guides.js";
+import { launchPage } from "./pages/launch.js";
 import { lessonsPage } from "./pages/lessons.js";
+import { loginPage } from "./pages/login.js";
+import { arrangementsPage, notesPage } from "./pages/notes.js";
+import { credentialsPage, filesPage, statsPage, videosPage } from "./pages/ops.js";
+import { operatorsPage } from "./pages/operators.js";
 import { ordersPage } from "./pages/orders.js";
 import { paymentsPage } from "./pages/payments.js";
 import { policiesPage } from "./pages/policies.js";
-import { launchPage } from "./pages/launch.js";
-import { settlementsPage } from "./pages/settlements.js";
-import { readyPage } from "./pages/ready.js";
+import { preregisterPage, profileItemsPage } from "./pages/later.js";
 import { referralsPage } from "./pages/referrals.js";
+import { schedulesPage } from "./pages/schedules.js";
+import { settlementsPage } from "./pages/settlements.js";
 import { inquiriesPage, reportsPage } from "./pages/support.js";
 import { usersPage } from "./pages/users.js";
 
 export const MENU = [
-  { items: [{ path: "/", label: "대시보드", ready: true, title: "대시보드", desc: "지금 처리할 일", page: dashboardPage }] },
+  { items: [{ path: "/", label: "대시보드", desc: "오늘 현황 · 숫자를 누르면 해당 목록으로 이동합니다", page: dashboardPage }] },
   {
     group: "회원",
     items: [
-      { path: "/users", label: "회원", title: "회원", ready: true, desc: "학생 · 선생님 검색, 이용 정지, 관리자 지정", page: usersPage },
-      { path: "/experts", label: "선생님 심사", ready: true, title: "선생님 심사", desc: "프로필을 보고 승인하거나 반려해요", page: expertsPage },
-      { path: "/anonymity", label: "이름 가리기", title: "이름 가리기 신청", ready: true, desc: "겸직 규정 등으로 실명을 가리려는 선생님의 신청 — 승인하면 공개 화면에 ‘김OO’로 보여요", page: anonymityPage },
-      { path: "/videos", label: "경력 서류 · 소개 영상", title: "경력 서류 · 소개 영상", ready: true, desc: "서류를 확인하면 '경력 확인됨', 영상은 승인해야 프로필에 보여요", page: credentialsPage },
+      { path: "/users", label: "회원", desc: "학생 · 선생님 목록과 이력 · 이용 정지", page: usersPage },
+      { path: "/experts", label: "선생님 심사", badge: "pendingExperts", desc: "가입 심사 · 가입 7단계에서 적은 칸과 서류 확인", page: expertsPage },
+      { path: "/expert-items", label: "선생님 가입 항목", desc: "가입 7단계 · 필수 / 선택 · 학생 필터와 검색에 걸리는 곳", page: onboardingItemsPage },
+      { path: "/anonymity", label: "이름 가리기 심사", badge: "pendingAnonymity", desc: "선생님 「내 정보 → 공개 설정」에서 들어온 신청 · 사유 확인 · 승인 / 반려", page: anonymityPage },
+      { path: "/documents", label: "경력 서류 확인", badge: "pendingDocuments", desc: "학력 · 재직 · 입상 서류를 확인하면 프로필에 '경력 확인됨'이 붙어요", page: credentialsPage },
+      { path: "/videos", label: "소개 영상 검수", badge: "pendingMedia", desc: "선생님 프로필에 공개되는 영상의 검수", page: videosPage },
+      { path: "/signup", label: "로그인 · 탈퇴", desc: "카카오 · 네이버 · 14세 미만 · 탈퇴한 회원", page: signupPage },
+    ],
+  },
+  {
+    group: "콘텐츠",
+    items: [
+      { path: "/notes", label: "악보마켓", badge: "pendingNotes", desc: "선생님이 올리거나 보관함에서 판매 신청한 악보 검수 · 가격 · 맛보기 · 판매", page: notesPage },
+      { path: "/arrangements", label: "선생님 악보 판매", desc: "편곡 · 작곡 악보 · 저작권 확인 · 검수", page: arrangementsPage },
+      { path: "/career-lines", label: "악보마켓 표시", badge: "pendingCareerLines", desc: "목록 · 상세의 선생님 이름 옆 괄호(대표 경력 한 줄) 확인", page: careerLinesPage },
     ],
   },
   {
     group: "거래",
     items: [
-      { path: "/career-lines", label: "악보마켓 표시", title: "악보마켓 표시 · 대표 경력 한 줄", ready: true, desc: "선생님 이름 옆 괄호에 보일 대표 경력 한 줄 — 서류로 확인한 것만 공개돼요", page: careerLinesPage },
-      { path: "/notes", label: "코멘트 노트", title: "코멘트 노트", ready: true, desc: "선생님이 올린 필기 악보 검수 · 판매 중지", page: notesPage },
-      { path: "/orders", label: "주문", title: "주문", ready: true, desc: "주문 검색 · 상태 이력 · 관리자 환불", page: ordersPage },
-      { path: "/fix-requests", label: "코멘트 보완 요청", title: "코멘트 보완 요청", ready: true, desc: "학생이 요청한 코멘트 보완 — 선생님 답이 없거나 학생이 이견을 내면 운영팀이 확인해요", page: fixRequestsPage },
-      { path: "/lessons", label: "레슨 예약", title: "레슨 예약", ready: true, desc: "다가오는 레슨 · 시간 변경 요청 · 취소 사유(KST)", page: lessonsPage },
-      { path: "/payments", label: "결제 · 환불", title: "결제 · 환불", ready: true, desc: "결제 내역과 결제 취소가 안 된 환불 다시 시도", page: paymentsPage },
-      { path: "/settlements", label: "정산", title: "정산", ready: true, desc: "지급일이 된 정산을 정산지급대행(페이플)으로 선생님 계좌에 보내요", page: settlementsPage },
-      { path: "/referrals", label: "추천 보상", title: "추천 보상", ready: true, desc: "선생님을 추천한 분에게 주는 보상 — 직접 보낸 뒤 지급 완료로 기록해요", page: referralsPage },
+      { path: "/orders", label: "주문", desc: "악보 코멘트 주문 · 악보마켓 주문", page: ordersPage },
+      { path: "/payments", label: "결제 · 환불", badge: "refundRequested", desc: "PG 결제 내역, 환불 대기, 자동 환불", page: paymentsPage },
+      { path: "/settlements", label: "정산", desc: "정산 묶음 → 선생님별 명세 → 지급 · 세금 신고", page: settlementsPage },
+      { path: "/fix-requests", label: "보완 · 마감", badge: "fixLate", desc: "코멘트 보완 요청 · 마감 하루 미루기 · 자료 수정 요청", page: fixRequestsPage },
+      { path: "/referrals", label: "추천 보상", desc: "선생님을 추천한 분에게 주는 보상 — 직접 보낸 뒤 지급 완료로 기록해요", page: referralsPage },
     ],
   },
   {
     group: "운영",
     items: [
-      { path: "/reports", label: "리뷰 · 분쟁", title: "리뷰 · 분쟁", ready: true, desc: "선생님 · 리뷰 · 소개 영상 신고 처리", page: reportsPage },
-      { path: "/inquiries", label: "문의 · FAQ", title: "문의 · FAQ", ready: true, desc: "1:1 문의 답변과 자주 묻는 질문 관리", page: inquiriesPage },
-      { path: "/schedules", label: "일정", title: "일정", ready: true, desc: "콩쿠르 · 입시 · 오디션 일정 등록", page: schedulesPage },
-      { path: "/files", label: "파일", title: "파일", ready: true, desc: "보관 기간이 지나 지우지 못한 파일", page: filesPage },
-      { path: "/stats", label: "통계", title: "통계", ready: true, desc: "기간별 주문 · 매출 · 가입", page: statsPage },
+      { path: "/policies", label: "정책", desc: "수수료 · 기한 · 점수 · 선생님 찾기 기준. 바꾸면 새 주문부터 적용", page: policiesPage },
+      { path: "/fields", label: "큰 분류 · 분야", desc: "음악 · 체육 · 언어튜터 · 연기 · 입시컨설팅의 오픈 여부와 악기 목록", page: fieldsPage },
+      { path: "/curation", label: "선생님 찾기 · 큐레이션", desc: "찾기 화면 섹션 · 내 맞춤 필터 · 선생님 기본 순서", page: curationPage },
+      { path: "/categories", label: "장르 · 악기", desc: "장르 → 악기 · 노출 순서 · 오픈 여부", page: categoriesPage },
+      { path: "/schools", label: "출강 학교", desc: "학교 목록(국내 · 해외 · 약칭)", page: schoolsPage },
+      { path: "/schedules", label: "일정", badge: "pendingCandidates", desc: "학생 「일정」에 보이는 콩쿠르 · 입시 · 오디션 목록과 자동 수집 후보", page: schedulesPage },
+      { path: "/files", label: "파일", badge: "deleteFailed", desc: "저장소 사용량 · 보관 기한 · 지우지 못한 파일", page: filesPage },
+      { path: "/reports", label: "리뷰 · 분쟁", badge: "openReports", desc: "리뷰 · 학생 신고 · 분쟁 처리", page: reportsPage },
+      { path: "/inquiries", label: "문의 · 공지", badge: "openInquiries", desc: "1:1 문의 · 자주 묻는 질문", page: inquiriesPage },
+      { path: "/stats", label: "통계", desc: "거래액 · 수수료 수익 · 회신일 · 재신청률", page: statsPage },
     ],
   },
   {
     group: "설정",
     items: [
-      { path: "/launch", label: "오픈 점검", title: "오픈 점검", ready: true, desc: "결제사 키만 넣으면 열 수 있는지 — 결제 · 정산 · 테스트 스위치 · 정책값", page: launchPage },
-      { path: "/policies", label: "정책", title: "정책", ready: true, desc: "가격 범위 · 마감 · 보관 기간 · 수수료 — 정해지면 여기서 바꿔요", page: policiesPage },
-      { path: "/categories", label: "분야 · 노출", title: "분야 · 노출", ready: true, desc: "장르 · 악기 추가와 노출 순서 · 오픈 예정", page: categoriesPage },
-      { path: "/schools", label: "학교", title: "학교", ready: true, desc: "선생님 프로필에 고르는 출신 · 출강 학교 목록", page: schoolsPage },
-      { path: "/audit-logs", label: "운영 기록", title: "운영 기록", ready: true, desc: "관리자가 한 작업 기록", page: auditPage },
+      { path: "/operators", label: "운영 설정", desc: "운영자 계정 · 작업 기록", page: operatorsPage },
+      { path: "/launch", label: "오픈 점검", desc: "결제사 키만 넣으면 열 수 있는지 — 결제 · 정산 · 테스트 스위치 · 정책값", page: launchPage },
+    ],
+  },
+  {
+    group: "출시 범위",
+    later: true,
+    items: [
+      { path: "/lessons", label: "레슨 예약 · 변경 요청", desc: "다가오는 레슨 · 온라인 레슨 · 시간 변경 요청 · 취소 사유(KST)", page: lessonsPage },
+      { path: "/preregister", label: "오픈예정 사전 등록", desc: "오픈예정 분야의 선생님 미리 등록 · 학생 오픈 알림", page: preregisterPage },
+      { path: "/profile-items", label: "선생님 프로필 항목", desc: "커리큘럼 · 취미 카드 · 받는 나이 · 학교 상태", page: profileItemsPage },
     ],
   },
 ];
 
+/** 예전 주소(알림 · 즐겨찾기)는 새 메뉴로 보낸다 */
+const MOVED = { "/audit-logs": "/operators?tab=logs" };
+
 export const routes = [
   { path: "/login", title: "관리자 로그인", desc: "", page: loginPage },
-  ...MENU.flatMap((g) => g.items).map((m) => ({ ...m, page: m.page ?? readyPage(m) })),
+  ...MENU.flatMap((g) => g.items.map((m) => ({ title: m.label, later: !!g.later, ...m }))),
+  ...Object.entries(MOVED).map(([path, to]) => ({ path, title: "", desc: "", page: () => location.replace(`#${to}`) })),
 ];

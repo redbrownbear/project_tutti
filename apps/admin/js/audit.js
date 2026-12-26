@@ -1,0 +1,44 @@
+// 작업 기록을 읽기 쉬운 말로. 모르는 작업은 원래 이름 그대로 보인다.
+import { ORDER_STATUS } from "./labels.js";
+
+const ACTION = {
+  "user.suspend": "이용 정지", "user.activate": "정지 해제", "user.withdraw": "회원 탈퇴",
+  "admin.grant": "관리자 지정", "admin.revoke": "관리자 해제", "admin.invite": "관리자 초대", "admin.invite_cancel": "관리자 초대 취소",
+  "admin.invite_accept": "초대한 관리자 첫 로그인", "admin.bootstrap_grant": "첫 관리자 지정",
+  "expert.approve": "선생님 승인", "expert.reject": "선생님 반려", "expert.revoke": "선생님 자격 해제",
+  "expert_document.verify": "경력 서류 확인", "expert_document.reject": "경력 서류 반려",
+  "expert_media.approve": "소개 영상 승인", "expert_media.reject": "소개 영상 반려",
+  "expert_order.update": "선생님 기본 순서 변경",
+  "note.approve": "악보 승인", "note.reject": "악보 반려", "note.suspend": "악보 판매 중지",
+  "order.refund": "관리자 환불", "order.retry_refund": "환불 다시 시도",
+  "inquiry.answer": "문의 답변", "report.reviewing": "신고 확인 시작", "report.resolved": "신고 조치", "report.dismissed": "신고 기각",
+  "review.hide": "리뷰 숨김", "review.show": "리뷰 다시 보임", "setting.update": "정책 변경",
+  "career_line.verify": "대표 경력 한 줄 확인", "career_line.fix_request": "대표 경력 한 줄 수정 요청",
+  "anonymity.approve": "이름 가리기 승인", "anonymity.reject": "이름 가리기 반려", "anonymity.revoke": "실명으로 되돌림",
+  "fee_policy.create": "수수료 추가", "settlement.mark_paid": "수동 지급 완료", "payout.create": "지급 요청", "media.retry_delete": "파일 다시 지우기",
+  "schedule_candidate.approve": "일정 후보 올림", "competition_source.create": "공식 페이지 추가",
+  "category.create": "분야 추가", "category.update": "분야 변경",
+};
+const TARGET = { user: "회원", order: "주문", expert: "선생님", expert_profile: "선생님", expert_document: "서류", expert_media: "영상", comment_note: "악보", inquiry: "문의", report: "신고", review: "리뷰", app_setting: "정책", category: "분야", settlement: "정산", payout: "지급", media_file: "파일", fee_policy: "수수료" };
+
+const KEY = { from: "이전", to: "이후", careerLine: "대표 경력", email: "이메일", status: "상태", hidden: "숨김", title: "제목", amount: "금액", count: "건수", month: "정산 달", categoryId: "분야", expertIds: "선생님", isOpen: "오픈", isActive: "노출", sortOrder: "순서", name: "이름", genre: "장르", hidePhoto: "사진 가리기" };
+const STATUS = { draft: "작성 중", pending: "심사 대기", approved: "승인", rejected: "반려", revoked: "자격 해제", active: "정상", suspended: "이용 정지", true: "예", false: "아니요" };
+
+export const actionName = (a) => ACTION[a] ?? a;
+export function targetName(l) {
+  if (!l.targetType) return "";
+  const id = String(l.targetId ?? "");
+  return `${TARGET[l.targetType] ?? l.targetType} ${/^[0-9a-f-]{36}$/i.test(id) ? id.slice(0, 8).toUpperCase() : id}`.trim();
+}
+/** 기록 내용: 바뀐 값은 「이전 → 이후」, 나머지는 사유 · 메모만 */
+export function detailText(d) {
+  if (!d || typeof d !== "object") return "";
+  const v = (x) => (x == null ? "없음" : typeof x === "object" && !Array.isArray(x) ? JSON.stringify(x) : Array.isArray(x) ? `${x.length}개` : STATUS[x] ?? ORDER_STATUS[x]?.[0] ?? String(x));
+  if ("before" in d || "after" in d) return `${v(d.before)} → ${v(d.after)}`;
+  if ("from" in d && "to" in d) {
+    const { from, to, ...rest } = d;
+    return [`${v(from)} → ${v(to)}`, detailText(rest)].filter(Boolean).join(" · ");
+  }
+  return Object.entries(d).filter(([, x]) => x != null && x !== "").map(([k, x]) => (["reason", "note"].includes(k) ? v(x) : `${KEY[k] ?? k}: ${v(x)}`)).join(" · ");
+}
+export const auditText = (l) => [actionName(l.action), targetName(l), l.detail?.reason ?? l.detail?.note].filter(Boolean).join(" · ");

@@ -1,0 +1,57 @@
+// 어드민 v8 화면 조각 — 탭 · 작은 표 · 주문번호 · 이름 가림 · 남은 날.
+import { html, raw } from "../shared/ui.js";
+
+/** 탭 줄. tabs = [값, 이름, 개수?]. 누르면 go(값) */
+export function tabsHtml(tabs, cur) {
+  return html`<div class="tabs" role="tablist">${tabs.map(([k, n, c]) => html`<button type="button" role="tab" aria-selected="${k === cur ? "true" : "false"}" class="${k === cur ? "on" : ""}" data-tab="${k}">${n}${c == null ? "" : html`<i>${c}</i>`}</button>`)}</div>`;
+}
+export function onTabs(el, go) {
+  el.querySelector(".tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]");
+    if (b) go(b.dataset.tab);
+  });
+}
+/** 빈 값은 빼고 주소를 만든다 */
+export function link(path, params = {}) {
+  const p = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+  return `#${path}${p.size ? `?${p}` : ""}`;
+}
+export const select = (name, label, options, cur) =>
+  html`<select class="sel" name="${name}" aria-label="${label}">${options.map(([k, n]) => html`<option value="${k}"${k === cur ? raw(" selected") : ""}>${n}</option>`)}</select>`;
+/** 고르면 바로 거르는 줄. 글자 칸은 Enter로 */
+export function onFilter(form, go) {
+  const send = () => go(Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])));
+  form.addEventListener("submit", (e) => (e.preventDefault(), send()));
+  form.addEventListener("change", (e) => e.target.matches("select") && send());
+}
+
+/** 상세 패널 안 작은 표 */
+export function mini(head, rows, empty = "없음") {
+  return html`<div class="miniw"><table class="mini"><thead><tr>${head.map((h) => (Array.isArray(h) ? html`<th class="${h[1]}">${h[0]}</th>` : html`<th>${h}</th>`))}</tr></thead>
+    <tbody>${rows.length ? rows : html`<tr><td class="empty" colspan="${head.length}">${empty}</td></tr>`}</tbody></table></div>`;
+}
+
+/** 학생 · 선생님 화면의 「주문번호」와 같은 여덟 글자 */
+export const orderNo = (id) => String(id ?? "").slice(0, 8).toUpperCase();
+
+/** 목록에서는 학생 이름을 가려서 보인다(김하윤 → 김*윤). 상세에서는 그대로 */
+export function mask(p) {
+  const n = p?.displayName?.trim();
+  if (!n) return p?.id ? `회원 ${p.id.slice(0, 4)}` : "-";
+  const c = [...n];
+  if (c.length === 1) return n;
+  if (c.length === 2) return `${c[0]}*`;
+  return `${c[0]}${"*".repeat(Math.min(c.length - 2, 3))}${c.at(-1)}`;
+}
+export const nameOf = (p) => p?.displayName || p?.email || (p?.id ? `회원 ${p.id.slice(0, 8)}` : "-");
+
+const kstDay = (t) => Math.floor((t + 9 * 3600_000) / 86400_000);
+/** 마감까지 남은 날(한국 날짜 기준) */
+export function dday(iso) {
+  if (!iso) return html`<span class="cnt">—</span>`;
+  const n = kstDay(Date.parse(iso)) - kstDay(Date.now());
+  const past = Date.parse(iso) < Date.now();
+  return html`<span class="dn ${n <= 1 || past ? "red" : ""}">${past ? "기한 지남" : n === 0 ? "D-DAY" : `D-${n}`}</span>`;
+}
+export const daysBetween = (a, b) => (a && b ? Math.max(0, kstDay(Date.parse(b)) - kstDay(Date.parse(a))) : null);
+export const krw = (n) => html`${Number(n ?? 0).toLocaleString("ko-KR")}<small>원</small>`;

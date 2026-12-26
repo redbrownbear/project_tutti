@@ -1,185 +1,174 @@
-// 선생님 심사 — 상태별 목록, 줄을 누르면 오른쪽 패널에서 프로필을 보고 승인 · 반려한다.
+// 선생님 심사(어드민 v8) — 상태별 목록, 줄을 누르면 가입 7단계와 같은 칸 이름의 상세에서 서류를 확인하고 승인 · 반려 · 자격 해제한다.
+// 같은 상세를 회원 > 선생님 탭도 쓴다(openExpert).
 import { api } from "../api.js";
-import { busy, confirmDialog, dateText, html, raw, state, toast, view } from "../shared/ui.js";
+import { AGE, bankName, BIZ, DEGREE, EXPERT_STATUS, GENDER, GENRE, GOAL, KIND, SCHOOL_STATUS, TEACHING_ROLE } from "../labels.js";
+import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { link, mini, onTabs, select, tabsHtml } from "./kit.js";
+import { closePanel, openPanel } from "./panel.js";
 
-const TABS = [
-  ["pending", "심사 대기"],
-  ["approved", "승인"],
-  ["rejected", "반려"],
-  ["suspended", "정지"],
-  ["draft", "작성 중"],
-];
-const CHIP = { pending: "a", approved: "g", rejected: "r", suspended: "k", draft: "" };
-const NAME = Object.fromEntries(TABS);
+const TABS = [["pending", "심사 대기"], ["approved", "승인"], ["rejected", "반려"], ["suspended", "자격 해제"], ["draft", "작성 중"]];
+export const EXPERT_CHIP = { pending: "a", approved: "g", rejected: "r", suspended: "k", draft: "" };
+const DOC = { education: "학력", employment: "재직 · 경력", award: "입상 · 출연", other: "그 밖" };
+
+export const instruments = (x) => {
+  const g = [...new Set((x.categories ?? []).map((c) => GENRE[c.genre]).filter(Boolean))].join(" · ");
+  return html`${g ? html`<small>${g}</small> ` : ""}${(x.categories ?? []).map((c) => c.name).join(" · ") || "-"}`;
+};
 
 export async function expertsPage(el, { query }) {
-  const tab = NAME[query.status] ? query.status : "pending";
-  // 사전 등록 선생님만 보기(출시 전 사전 등록 · 혜택 없음)
-  const pre = query.pre === "1";
-  el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div>
-    <label style="display:inline-flex;gap:6px;align-items:center;margin:10px 0;font-size:13px"><input type="checkbox" id="pre"${pre ? raw(" checked") : ""}> 사전 등록 선생님만</label>
-    <div id="list"></div><p style="margin-top:12px;font-size:12.5px;color:var(--dim)">경력 서류 확인 · 소개 영상 승인은 <a href="#/videos">경력 서류 · 소개 영상</a> 메뉴에서 해요.</p>`);
-  el.querySelector(".tabs").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-tab]");
-    if (b) location.hash = `#/experts?status=${b.dataset.tab}${pre ? "&pre=1" : ""}`;
+  const tab = TABS.some(([k]) => k === query.status) ? query.status : "pending";
+  const pre = query.pre === "1" ? "1" : "";
+  const genre = GENRE[query.genre] ? query.genre : "";
+  el.innerHTML = String(html`${tabsHtml(TABS, tab)}
+    <form class="bar" id="f">${select("genre", "장르", [["", "장르 전체"], ...Object.entries(GENRE)], genre)}${select("pre", "등록 구분", [["", "등록 구분 전체"], ["1", "사전 등록 선생님만"]], pre)}</form>
+    <p class="note"><b>확인할 증빙</b> 출신 학교 · 최종 학위 = 졸업 · 학위 증명서 / 재직 · 출강 = 재직 증명서 · 위촉장 / 입상 경력 = 입상 증빙. 승인하면 선생님 모드가 열리고, 코멘트 상품과 정산 계좌를 등록해야 주문을 받을 수 있어요. 가격은 가입에서 받지 않아요.</p>
+    <div id="list"></div>`);
+  onTabs(el, (k) => (location.hash = link("/experts", { status: k, genre, pre })));
+  el.querySelector("#f").addEventListener("change", (e) => {
+    const f = new FormData(e.currentTarget);
+    location.hash = link("/experts", { status: tab, genre: f.get("genre"), pre: f.get("pre") });
   });
-  el.querySelector("#pre").addEventListener("change", (e) => {
-    location.hash = `#/experts?status=${tab}${e.target.checked ? "&pre=1" : ""}`;
-  });
-
   const listEl = el.querySelector("#list");
   let rows = [];
   const draw = () =>
-    view(listEl, () => api.experts(tab, pre), ({ experts }) => {
-      rows = experts;
-      return experts.length
-        ? html`<div class="bar"><span class="cnt">${experts.length}명</span></div><div class="tw"><table class="t"><colgroup><col style="width:18%"><col style="width:22%"><col><col style="width:12%"><col style="width:13%"></colgroup>
-            <thead><tr><th>활동 이름</th><th>이메일</th><th>직함 · 분야</th><th>상태</th><th>바뀐 날</th></tr></thead>
-            <tbody>${experts.map((x) => html`<tr data-id="${x.id}"><td><b>${x.displayName || "(이름 없음)"}</b>${x.preregistered ? html` <span class="chip k">사전 등록</span>` : ""}</td><td>${x.email ?? ""}</td><td>${x.headline ?? ""}${x.categories?.length ? ` · ${x.categories.map((c) => c.name).join(", ")}` : ""}</td><td><span class="chip ${CHIP[x.status] ?? ""}">${NAME[x.status] ?? x.status}</span>${x.noResponseCount ? html` <span class="chip r" title="수락 · 완료 기한을 넘겨 자동 환불된 주문 수">무응답 ${x.noResponseCount}</span>` : ""}</td><td>${dateText(x.updatedAt)}</td></tr>`)}</tbody></table></div>`
-        : state.empty(`${NAME[tab]}${pre ? " · 사전 등록" : ""} 선생님이 없어요`);
+    view(listEl, () => api.experts(tab, !!pre), ({ experts }) => {
+      rows = genre ? experts.filter((x) => x.categories.some((c) => c.genre === genre)) : experts;
+      if (!rows.length) return state.empty(`${TABS.find(([k]) => k === tab)[1]} 선생님이 없어요`);
+      return html`<div class="bar"><span class="cnt">${rows.length}명</span></div><div class="tw"><table class="t"><colgroup><col style="width:110px"><col style="width:22%"><col><col style="width:150px"><col style="width:140px"><col style="width:170px"></colgroup>
+        <thead><tr><th>구분</th><th>신청자</th><th>장르 · 악기</th><th>제출 서류</th><th>${tab === "draft" ? "바뀐 날" : "신청 · 수정"}</th><th>상태</th></tr></thead>
+        <tbody>${rows.map((x) => html`<tr data-id="${x.id}"><td>${x.preregistered ? "사전 등록" : "가입 심사"}</td><td><b>${x.displayName || "(이름 없음)"}</b></td><td class="wr">${instruments(x)}</td>
+          <td>${x.documents?.total ? `확인 ${x.documents.verified} / ${x.documents.total}` : html`<span class="cnt">없음</span>`}</td><td>${dateText(x.updatedAt, true)}</td>
+          <td><span class="chip ${EXPERT_CHIP[x.status] ?? ""}">${EXPERT_STATUS[x.status] ?? x.status}</span>${x.noResponseCount ? html` <span class="chip r" title="수락 · 도착 기한을 넘겨 자동 환불된 주문 수">무응답 ${x.noResponseCount}</span>` : ""}</td></tr>`)}</tbody></table></div>`;
     });
   await draw();
-
   listEl.onclick = (e) => {
-    const tr = e.target.closest("tr[data-id]");
-    const x = tr && rows.find((r) => r.id === tr.dataset.id);
-    if (x) openPanel(x, draw);
+    const x = rows.find((r) => r.id === e.target.closest("tr[data-id]")?.dataset.id);
+    if (x) openExpert(x, draw);
   };
 }
 
-function panelEl() {
-  let p = document.getElementById("panel");
-  if (!p) {
-    p = document.createElement("aside");
-    p.id = "panel";
-    document.body.append(p);
-    window.addEventListener("hashchange", () => p.classList.remove("on"));
-  }
-  return p;
-}
+const none = html`<span class="cnt">안 적음</span>`;
+const line = (k, v) => html`<dt>${k}</dt><dd>${v == null || v === "" ? none : v}</dd>`;
+const list = (a, f = (x) => x) => (Array.isArray(a) ? a.map(f).filter(Boolean).join("\n") : "");
 
-function openPanel(x, redraw) {
-  const p = panelEl();
-  const pending = x.status === "pending";
-  p.innerHTML = String(html`<div class="ph"><div><small>선생님 심사 · ${NAME[x.status] ?? x.status}${x.preregistered ? " · 사전 등록" : ""}</small><h2>${x.displayName || "(이름 없음)"}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
-    <div class="pb">
-      <div class="sec"><h4>프로필</h4><dl class="kv"><dt>이메일</dt><dd>${x.email ?? "-"}</dd><dt>직함</dt><dd>${x.headline || "-"}</dd>
-        <dt>분야</dt><dd>${x.categories?.map((c) => c.name).join(", ") || "-"}</dd><dt>신청 · 수정</dt><dd>${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}</dd><dt>무응답 환불</dt><dd>${x.noResponseCount ? `${x.noResponseCount}건(수락 · 완료 기한 초과)` : "없음"}</dd>
-        <dt>사전 등록</dt><dd>${x.preregistered ? `사전 등록 선생님(${dateText(x.preregisteredAt, true)} 신청)` : "-"}</dd>
-        <dt>추천한 분</dt><dd>${x.referrer ? `${x.referrer.displayName || "(이름 없음)"}${x.referrer.email ? ` · ${x.referrer.email}` : ""}` : "-"}</dd></dl></div>
-      <div class="sec"><h4>소개</h4><dl class="kv"><dt>선생님 한마디</dt><dd>${x.bio || "-"}</dd></dl></div>
-      ${onboardingFields(x)}
-      ${profileFields(x.profileFields)}
-      ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="note">${x.reviewNote}</div></div>` : ""}
-      <div class="sec"><h4>경력 서류 · 소개 영상</h4><div id="pdocs"></div></div>
-    </div>
-    ${pending ? html`<div class="pf"><span class="sp"></span><button type="button" class="btn d" id="rej">반려</button><button type="button" class="btn p" id="ok">승인</button></div>`
-      : x.status === "approved" || x.status === "suspended" ? html`<div class="pf"><span class="sp"></span><button type="button" class="btn d" id="revoke">선생님 자격 해제</button></div>` : raw("")}`);
-  p.classList.add("on");
-  view(
-    p.querySelector("#pdocs"),
-    async () => {
-      const [docs, vids] = await Promise.all([
-        Promise.all(["pending", "verified", "rejected"].map((st) => api.expertDocuments(st, x.id))).then((rs) => rs.flatMap((r) => r.documents)),
-        api.expertVideos(x.id).then((r) => r.media ?? []),
-      ]);
-      return { docs, vids };
-    },
-    ({ docs, vids }) => {
-      const chip = (st) => html`<span class="chip ${["verified", "approved"].includes(st) ? "g" : st === "rejected" ? "r" : "a"}">${{ pending: "확인 대기", verified: "확인함", approved: "승인", rejected: "반려" }[st] ?? st}</span>`;
-      return docs.length || vids.length
-        ? html`${docs.map((d) => html`<div class="note" style="margin-bottom:4px">${chip(d.status)} ${d.title} <button type="button" class="btn" data-file="${d.id}">보기</button></div>`)}
-            ${vids.map((v) => html`<div class="note" style="margin-bottom:4px">${chip(v.status)} 영상 · ${v.title || "제목 없음"} <a class="btn" href="${v.url}" target="_blank" rel="noopener">열기</a></div>`)}
-            ${vids.some((v) => v.status === "pending") ? html`<div class="note">영상 승인 · 반려는 '경력 서류 · 소개 영상' 메뉴에서 해요.</div>` : ""}`
-        : html`<div class="note">올린 서류 · 영상이 없어요.</div>`;
-    },
-  );
-  p.querySelector("#photo")?.addEventListener("click", (e) => busy(e.target, async () => window.open((await api.expertPhoto(x.id)).url, "_blank", "noopener")));
-  p.querySelector("#pdocs").onclick = (e) => {
-    const b = e.target.closest("[data-file]");
-    if (b) busy(b, async () => window.open((await api.expertDocumentFile(b.dataset.file)).url, "_blank", "noopener"));
-  };
-  p.querySelector(".x").addEventListener("click", () => p.classList.remove("on"));
-  p.querySelector("#ok")?.addEventListener("click", async (e) => {
-    const v = await confirmDialog({ title: `${x.displayName || "이 선생님"} 승인`, body: "승인하면 바로 선생님 모드를 쓸 수 있어요.", fields: [{ key: "note", label: "메모(선택)", type: "textarea" }], ok: "승인" });
-    if (!v) return;
-    await busy(e.target, async () => {
-      await api.approveExpert(x.id, v.note?.trim() || undefined);
-      toast("승인했어요");
-      p.classList.remove("on");
-      redraw();
-    });
-  });
-  p.querySelector("#rej")?.addEventListener("click", async (e) => {
-    const v = await confirmDialog({ title: `${x.displayName || "이 선생님"} 반려`, body: "반려 사유는 선생님에게 그대로 보여요.", fields: [{ key: "reason", label: "반려 사유", type: "textarea", required: true }], ok: "반려", danger: true });
-    if (!v) return;
-    await busy(e.target, async () => {
-      await api.rejectExpert(x.id, v.reason.trim());
-      toast("반려했어요");
-      p.classList.remove("on");
-      redraw();
-    });
-  });
-  p.querySelector("#revoke")?.addEventListener("click", async (e) => {
-    const v = await confirmDialog({
-      title: `${x.displayName || "이 선생님"} 자격 해제`,
-      body: "학생(일반 회원)으로 돌아가요. 판매 중인 상품 · 코멘트 노트는 일시 중지되고, 본인이 다시 심사를 신청할 수 있어요. 진행 중인 주문이 있으면 해제할 수 없어요. 사유는 본인에게 보여요.",
-      fields: [{ key: "reason", label: "해제 사유", type: "textarea", required: true }],
-      ok: "해제",
-      danger: true,
-    });
-    if (!v) return;
-    await busy(e.target, async () => {
-      await api.revokeExpert(x.id, v.reason.trim());
-      toast("선생님 자격을 해제했어요");
-      p.classList.remove("on");
-      redraw();
-    });
-  });
-}
-
-const GOAL = { major: "전공 레슨", hobby: "취미" };
-const AGE = { kid: "유치원 · 미취학", ele: "초등", teen: "중 · 고등", adult: "성인" };
-const SCHOOL_ST = { graduated: "졸업", completed: "수료", enrolled: "재학 중" };
-const HOBBY_ITEM = { years: "취미 레슨 경력", songs: "다뤄 주는 곡", time: "수업 시간", reviewWords: "후기 키워드" };
-
-/** 프로필 항목(수업 목표 · 나이 · 지역 · 학교 상태 · 커리큘럼 · 취미 카드) */
-function profileFields(f) {
-  if (!f) return "";
-  const c = f.curriculum;
-  const h = f.hobbyCard;
-  return html`<div class="sec"><h4>프로필 항목</h4><dl class="kv">
-    <dt>수업 목표</dt><dd>${f.lessonGoals.map((g) => GOAL[g] ?? g).join(" · ") || "-"}</dd>
-    <dt>수업하는 나이</dt><dd>${f.teachAges.map((a) => AGE[a] ?? a).join(" · ") || "-"}</dd>
-    <dt>대면 지역</dt><dd>${f.offlineRegion ? `${f.offlineRegion.sido} ${f.offlineRegion.sigungu ?? ""}` : "-"}</dd>
-    <dt>학교</dt><dd>${f.schools.map((s) => `${s.name}(${s.relation === "alumni" ? "출신" : "출강"}${s.status ? ` · ${SCHOOL_ST[s.status]}` : ""})`).join(", ") || "-"}</dd>
-    <dt>커리큘럼</dt><dd>${c ? `${c.title} · 단계 ${c.steps?.length ?? 0}개` : "비움"}</dd>
-    <dt>취미 카드</dt><dd>${h ? `${h.message ? `“${h.message}” · ` : ""}${(h.show ?? []).map((k) => HOBBY_ITEM[k] ?? k).join(" · ")}` : "-"}</dd></dl></div>`;
-}
-
-const GENDER = { male: "남", female: "여", none: "밝히지 않음" };
-const LEVEL = { hs: "고등학교", un: "학사", ms: "석사", dr: "박사" };
-const ROLE = { full: "정교수", assoc: "부교수 · 조교수", adjunct: "겸임교수", lecturer: "시간강사", arts_school: "예중 · 예고 출강" };
-
-/** 웹 v15 가입 7단계 항목 + 승인 뒤 시작 준비 3단계 */
-function onboardingFields(x) {
-  const o = x.onboarding;
-  if (!o) return "";
+export function openExpert(x, redraw) {
+  const p = openPanel();
+  const o = x.onboarding ?? {};
+  const f = x.profileFields ?? {};
   const c = o.career ?? {};
-  const list = (a, f) => (Array.isArray(a) && a.length ? a.map(f).filter(Boolean).join(", ") : "-");
-  const levels = o.lessonLevels && typeof o.lessonLevels === "object" ? Object.entries(o.lessonLevels).map(([g, v]) => `${GOAL[g] ?? g}: ${(v ?? []).join(" · ")}`).join(" / ") : "";
-  const ok = (v) => html`<span class="chip ${v ? "g" : "a"}">${v ? "완료" : "아직"}</span>`;
-  return html`<div class="sec"><h4>가입 항목</h4><dl class="kv">
-      <dt>사진</dt><dd>${o.hasPhoto ? html`<button type="button" class="btn" id="photo">사진 보기</button>` : "없음"} · 랜딩 사용 ${o.landingPhoto ? "동의" : "동의 안 함"}</dd>
-      <dt>영문 이름</dt><dd>${o.englishName || "-"}</dd>
-      <dt>성별 · 출생연도</dt><dd>${GENDER[o.gender] ?? o.gender ?? "-"} · ${o.birthYear ?? "-"}</dd>
-      <dt>연락처</dt><dd>${o.contact.phone || "-"} · ${o.contact.email || "-"}${o.contact.email ? (o.contact.emailPublic ? " (이메일 공개)" : " (비공개)") : ""}</dd>
-      <dt>잘 가르치는 단계</dt><dd>${levels || "-"}</dd>
-      <dt>수업 스타일</dt><dd>${o.teachingStyle || "-"}</dd>
-      <dt>전문 분야</dt><dd>${o.specialties.join(", ") || "-"}</dd>
-      <dt>학력</dt><dd>${list(c.education, (e) => `${e.school ?? ""} ${LEVEL[e.level] ?? e.level ?? ""}${e.status ? `(${SCHOOL_ST[e.status] ?? e.status})` : ""}`.trim())}</dd>
-      <dt>출강</dt><dd>${list(c.teaching, (e) => `${e.school ?? ""} ${ROLE[e.role] ?? e.role ?? ""}`.trim())}</dd>
-      <dt>수상</dt><dd>${list(c.awards, (e) => `${e.title ?? ""}${e.intl ? " (국제)" : ""}`)}</dd>
-      <dt>심사 · 연주</dt><dd>${list([...(c.judging ?? []), ...(c.performing ?? [])], (e) => (typeof e === "string" ? e : e?.title ?? ""))}</dd></dl></div>
-    ${x.status === "approved" ? html`<div class="sec"><h4>시작 준비</h4><dl class="kv"><dt>1. 코멘트 상품</dt><dd>${ok(o.setup.hasProduct)}</dd><dt>2. 정산 계좌</dt><dd>${ok(o.setup.hasAccount)}</dd><dt>3. 악보마켓 악보(선택)</dt><dd>${ok(o.setup.hasNote)}</dd></dl></div>` : ""}`;
+  const edu = (lv) => list((c.education ?? []).filter((e) => e.level === lv), (e) => [e.school, e.major, SCHOOL_STATUS[e.status]].filter(Boolean).join(" · "));
+  const goals = f.lessonGoals ?? [];
+  const levels = Object.values(o.lessonLevels ?? {}).flat().join(" · ");
+  const degree = c.degree ?? ["dr", "ms", "un", "hs"].find((d) => (c.education ?? []).some((e) => e.level === d));
+  const otherSchools = (f.schools ?? []).filter((s) => ![...(c.education ?? []), ...(c.teaching ?? [])].some((e) => e.school === s.name));
+  p.innerHTML = String(html`<div class="ph"><div><small>선생님${x.categories?.length ? ` · ${[...new Set(x.categories.map((k) => k.name))].join(" · ")}` : ""}${x.preregistered ? " · 사전 등록" : ""}</small><h2>${x.displayName || "(이름 없음)"}<span class="chip ${EXPERT_CHIP[x.status] ?? ""}">${EXPERT_STATUS[x.status] ?? x.status}</span></h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
+    <div class="pb">
+      ${x.status === "approved" ? html`<div class="sec"><h4>시작 준비 3단계 <small>승인 뒤</small></h4><div id="setup"><p class="cnt">불러오는 중…</p></div></div>` : ""}
+      ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="quote">${x.reviewNote}</div></div>` : ""}
+      <div class="sec"><h4>가입 항목 <small>선생님 가입 7단계와 같은 칸</small></h4>
+        <h5 class="ob8">1 기본 정보</h5><dl class="kv">
+          ${line("프로필 사진", html`${o.hasPhoto ? html`<button type="button" class="btn s" id="photo">사진 보기</button>` : "없음"} <small>랜딩 사용 ${o.landingPhoto ? "동의" : "동의 안 함"}</small>`)}
+          ${line("이름 · 영문", `${x.displayName || "-"} · ${o.englishName || "—"}`)}
+          ${line("성별 · 출생연도", o.gender || o.birthYear ? `${GENDER[o.gender] ?? "—"} · ${o.birthYear ? `${o.birthYear}년` : "—"}` : "")}
+          ${line("휴대폰 · 이메일", html`${o.contact?.phone || "—"} · ${o.contact?.email || x.email || "—"} <small>운영팀만 봄${o.contact?.emailPublic ? " · 이메일은 공개" : ""}</small>`)}
+          <dt>이름 가리기</dt><dd id="anon">—</dd></dl>
+        <h5 class="ob8">2 가르치는 분야</h5><dl class="kv">${line("장르 · 악기", x.categories?.length ? instruments(x) : "")}</dl>
+        <h5 class="ob8">3 가르치는 학생</h5><dl class="kv">
+          ${line("레슨 대상", goals.map((g) => GOAL[g] ?? g).join(" · "))}${line("잘 가르치는 단계", levels)}${line("학생 나이", (f.teachAges ?? []).map((a) => AGE[a] ?? a).join(" · "))}</dl>
+        <h5 class="ob8">4 학력</h5><dl class="kv">
+          ${line("최종 학위", DEGREE[degree] ?? degree)}${line("대학교 (학사)", edu("un"))}${line("석사", edu("ms"))}${line("박사", edu("dr"))}${line("고등학교", edu("hs"))}
+          ${otherSchools.length ? line("그 밖의 학교", list(otherSchools, (s) => `${s.name} · ${s.relation === "alumni" ? "출신" : "출강"}${s.status ? ` · ${SCHOOL_STATUS[s.status] ?? s.status}` : ""}`)) : ""}</dl>
+        <h5 class="ob8">5 경력 · 수상</h5><dl class="kv">
+          ${line("재직 · 출강 학교", list(c.teaching, (e) => `${e.school} · ${TEACHING_ROLE[e.role] ?? e.role}`))}${line("입상 경력", list(c.awards, (e) => `${e.title}${e.year ? ` (${e.year})` : ""}${e.intl ? " · 국제" : ""}`))}
+          ${line("연주 활동 · 소속", list(c.performing))}${c.judging?.length ? line("심사 경력", list(c.judging)) : ""}${line("소속사 · 매니지먼트", c.management)}</dl>
+        <h5 class="ob8">6 내 소개</h5><dl class="kv">
+          ${line("한 줄 소개", x.headline)}<dt>대표 경력 한 줄</dt><dd id="cl">—</dd>${line("전문 분야", (o.specialties ?? []).join(" · "))}
+          ${line("자기소개 · 가르치는 방식", [x.bio, o.teachingStyle].filter(Boolean).join("\n\n"))}<dt>소개 영상</dt><dd id="vids">—</dd></dl>
+        <h5 class="ob8">7 증명 서류</h5><div id="docs"></div>
+        ${x.business ? html`<dl class="kv" style="margin-top:8px">${line("사업자등록", `${x.business.name} · ${x.business.number}`)}</dl>` : ""}
+        <p class="ob8n">학력 증명은 필수, 경력 · 입상 증명은 적은 경우에만 필수예요. 서류를 확인하면 프로필에 「경력 확인됨」이 붙어요.</p></div>
+      <div class="sec"><h4>신청 정보</h4><dl class="kv">${line("가입 · 수정", `${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}`)}
+        ${x.preregistered ? line("사전 등록", dateText(x.preregisteredAt, true)) : ""}${x.referrer ? line("추천한 분", x.referrer.displayName || x.referrer.email || "(이름 없음)") : ""}
+        ${line("무응답 자동 환불", x.noResponseCount ? `${x.noResponseCount}건` : "없음")}${line("회원 정보", html`<a href="#/users?q=${x.id}">회원 상세 열기</a>`)}</dl></div>
+      <div id="act"></div>
+    </div>
+    <div class="pf">${x.status === "pending" ? html`<button type="button" class="btn p" data-act="approve">승인</button><button type="button" class="btn d" data-act="reject">반려</button>` : x.status === "approved" || x.status === "suspended" ? html`<button type="button" class="btn d" data-act="revoke">선생님 자격 해제</button>` : raw("")}</div>`);
+
+  const $ = (s) => p.querySelector(s);
+  // 그 사이 다른 상세로 바꿨으면 그리지 않는다
+  const mark = $(".pb");
+  const alive = () => mark.isConnected;
+  const drawDocs = () =>
+    view($("#docs"), () => Promise.all(["pending", "verified", "rejected"].map((s) => api.expertDocuments(s, x.id))).then((r) => r.flatMap((y) => y.documents)), (docs) =>
+      mini(["종류", "서류", "상태", ""], docs.map((d) => html`<tr><td>${DOC[d.kind] ?? d.kind}</td><td>${d.title}${d.reviewNote ? html` <small>${d.reviewNote}</small>` : ""}</td><td>${docChip(d.status)}</td>
+        <td class="num"><button type="button" class="btn s" data-file="${d.id}">열어 보기</button>${d.status === "pending" ? html` <button type="button" class="btn s p" data-ok="${d.id}">확인</button> <button type="button" class="btn s" data-no="${d.id}">반려</button>` : ""}</td></tr>`), "올린 서류가 없어요"));
+  drawDocs();
+  api.expertVideos(x.id).then(({ media = [] }) => {
+    if (alive()) $("#vids").innerHTML = String(media.length ? html`${media.map((v) => html`<div>${docChip(v.status)} <a href="${v.url}" target="_blank" rel="noopener">${v.title || "제목 없음"}</a></div>`)}${media.some((v) => v.status === "pending") ? html`<a href="#/videos">소개 영상 검수로 가기</a>` : ""}` : none);
+  }, () => {});
+  api.expertSummary(x.id).then((s) => {
+    if (!alive()) return;
+    $("#anon").textContent = { pending: "신청함 · 심사 대기", approved: "가리는 중", rejected: "신청 반려", revoked: "실명으로 되돌림" }[s.anonStatus] ?? "공개(신청 없음)";
+    $("#cl").innerHTML = String(s.careerLine ? html`${s.careerLine} <small>${{ verified: "서류로 확인됨", fix_requested: "수정 요청함" }[s.careerLineStatus] ?? "확인 필요"}</small>` : none);
+    if ($("#setup")) $("#setup").innerHTML = String(setupHtml(s));
+    $("#act").innerHTML = String(activityHtml(s));
+  }, () => {
+    if (alive() && $("#setup")) $("#setup").textContent = "불러오지 못했어요. 다시 열어 주세요.";
+  });
+
+  mark.addEventListener("click", async (e) => {
+    const b = e.target.closest("#photo,[data-file],[data-ok],[data-no]");
+    if (!b) return;
+    if (b.id === "photo") return busy(b, async () => window.open((await api.expertPhoto(x.id)).url, "_blank", "noopener"));
+    if (b.dataset.file) return busy(b, async () => window.open((await api.expertDocumentFile(b.dataset.file)).url, "_blank", "noopener"));
+    if (b.dataset.ok) return busy(b, async () => (await api.verifyDocument(b.dataset.ok), toast("서류를 확인했어요"), drawDocs(), redraw?.()));
+    const v = await confirmDialog({ title: "서류 반려", body: "사유는 선생님에게 알림으로 가요.", fields: [{ key: "reason", label: "사유", type: "textarea", required: true }], ok: "반려", danger: true });
+    if (v) await busy(b, async () => (await api.rejectDocument(b.dataset.no, v.reason), toast("반려했어요"), drawDocs(), redraw?.()));
+  });
+  $(".pf").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    const name = esc(x.displayName || "이 선생님");
+    const act = b.dataset.act;
+    const v = await confirmDialog(
+      act === "approve"
+        ? { title: `${x.displayName || "이 선생님"} 승인`, body: "승인하면 바로 선생님 모드를 쓸 수 있어요.", fields: [{ key: "reason", label: "메모(선택)", type: "textarea" }], ok: "승인" }
+        : act === "reject"
+          ? { title: `${x.displayName || "이 선생님"} 반려`, body: "고칠 곳을 적어 주세요. 사유는 선생님에게 그대로 보이고, 고쳐서 다시 신청할 수 있어요.", fields: [{ key: "reason", label: "반려 사유", type: "textarea", required: true }], ok: "반려", danger: true }
+          : { title: "선생님 자격 해제", body: `${name} 선생님을 학생(일반 회원)으로 돌려요. 판매 중인 상품 · 악보는 일시 중지되고, 본인이 다시 심사를 신청할 수 있어요. 진행 중인 주문이 있으면 해제할 수 없어요. 사유는 본인에게 보여요.`, fields: [{ key: "reason", label: "해제 사유", type: "textarea", required: true }], ok: "해제", danger: true },
+    );
+    if (!v) return;
+    await busy(b, async () => {
+      const why = v.reason?.trim();
+      if (act === "approve") await api.approveExpert(x.id, why || undefined);
+      else if (act === "reject") await api.rejectExpert(x.id, why);
+      else await api.revokeExpert(x.id, why);
+      toast({ approve: "승인했어요", reject: "반려했어요", revoke: "선생님 자격을 해제했어요" }[act]);
+      closePanel();
+      redraw?.();
+    });
+  });
+}
+
+const docChip = (s) => html`<span class="chip ${["verified", "approved"].includes(s) ? "g" : s === "rejected" ? "r" : "a"}">${{ pending: "확인 대기", verified: "확인함", approved: "공개", rejected: "반려" }[s] ?? s}</span>`;
+const SVC = { active: "판매 중", paused: "쉬는 중", draft: "작성 중" };
+
+function setupHtml(s) {
+  const crit = s.services.filter((v) => v.kind === "crit");
+  const a = s.account;
+  return html`<dl class="kv">
+    <dt>1 코멘트 상품(가격)</dt><dd>${crit.length ? crit.map((v) => html`<div>${v.category} · ${won(v.priceKrw)}${v.perMinuteKrw ? ` · 길면 1분마다 ${won(v.perMinuteKrw)}` : ""} <small>${SVC[v.status] ?? v.status}</small></div>`) : html`<span class="chip a">아직</span>`}</dd>
+    <dt>2 정산 계좌</dt><dd>${a ? html`${bankName(a.bankCode)} ${a.masked} <small>${BIZ[a.businessType] ?? "개인"}${a.verified ? " · 예금주 확인됨" : " · 확인 전"}</small>` : html`<span class="chip a">아직</span>`}</dd>
+    <dt>3 악보마켓 올리기</dt><dd>${s.notesOnSale ? `${s.notesOnSale}개 판매 중` : "없음"} <small>선택</small></dd></dl>`;
+}
+
+function activityHtml(s) {
+  const m = s.metrics;
+  const others = s.services.filter((v) => v.kind !== "crit");
+  return html`<div class="sec"><h4>활동</h4><dl class="kv">
+      <dt>리뷰 별점</dt><dd>${m?.reviews ? `★ ${m.stars} · 리뷰 ${m.reviews}건` : "아직 없음"}</dd><dt>평균 회신</dt><dd>${m?.replyDays == null ? "아직 없음" : `${m.replyDays}일`}</dd><dt>누적 정산</dt><dd>${won(m?.netKrw)}</dd>
+      <dt>새 코멘트 접수</dt><dd>${s.intakePaused ? "잠시 막음 · 학생에게 「접수 마감」으로 보임" : "받는 중"}${s.weeklyLimit ? ` · 한 주 ${s.weeklyLimit}건까지` : ""}</dd>
+      ${others.length ? html`<dt>${KIND.lesson} 상품</dt><dd>${others.map((v) => html`<div>${v.title || v.category} · ${won(v.priceKrw)} <small>${SVC[v.status] ?? v.status}</small></div>`)}</dd>` : ""}</dl></div>
+    <div class="sec"><h4>정산</h4>${mini(["정산 묶음", ["건수", "num"], ["정산액", "num"], "상태"], s.settlements.map((v) => html`<tr data-href="#/settlements?month=${v.month}"><td>${v.month}</td><td class="num">${v.count}건</td><td class="num">${won(v.netKrw)}</td><td>${v.open ? "지급 전 있음" : "지급 완료"}</td></tr>`))}</div>
+    <div class="sec"><h4>리뷰 <small>최근 10건</small></h4>${mini(["별점", "내용", "쓴 날"], s.reviews.map((r) => html`<tr><td>★ ${r.stars}</td><td>${r.body || "—"}${r.isHidden ? html` <span class="chip">숨김</span>` : ""}</td><td>${dateText(r.createdAt)}</td></tr>`))}</div>`;
 }
