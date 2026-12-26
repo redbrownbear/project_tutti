@@ -143,7 +143,7 @@ describe('0001_init schema', () => {
       { key: 'order_auto_confirm_days', value: 7 },
       // 웹 v4 #27: 마감 미루기 한 번 · 24시간(0031)
       { key: 'order_deadline_extension', value: { maxCount: 1, hours: 24 } },
-      { key: 'order_feedback_deadline_hours', value: 168 },
+      { key: 'order_feedback_deadline_hours', value: 120 },
       // 2026-12-11 사용자 요청: 테스트 기간 결제 건너뛰기(0052) — 출시 전에 끈다
       // 2026-12-15 토스 심사 캡처를 위해 끔(0070)
       { key: 'payment_test_mode', value: false },
