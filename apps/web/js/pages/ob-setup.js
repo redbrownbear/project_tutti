@@ -74,7 +74,7 @@ export async function setupView(host, data, n, back) {
     const withMin = typeof incl === "number";
     el.innerHTML = String(frame(html`<h2>${br(t("o16.su1_q"))}</h2><p class="sub">${t("o16.su1_d")}</p>${howHtml()}
       <div class="card"><h3>${t("ob.p_price")} <em class="rq">${t("join.required")}</em></h3><p class="sm">${br(t("o16.su1_price_sub"))}</p>
-        ${cats.length > 1 && !cur ? html`<label class="one" style="margin:0 0 12px"><span>${t("pro.041")}</span><select class="w15in" id="cat">${cats.map((c) => html`<option value="${c.id}">${td(c.name)}</option>`)}</select></label>` : ""}
+        ${cats.length > 1 && !cur ? html`<label class="one" style="margin:14px 0 12px"><span>${t("pro.041")}</span><select class="w15in" id="cat">${cats.map((c) => html`<option value="${c.id}">${td(c.name)}</option>`)}</select></label>` : ""}
         <div class="g2"><label><span>${withMin ? t("o16.su1_base", { min: incl }) : t("ob.p_base_plain")}</span><input class="w15in" data-f="p1" value="${d.p1}" placeholder="${t("o16.su1_ph1")}" inputmode="numeric" maxlength="9" autocomplete="off"></label>
           <label><span>${withMin ? t("o16.su1_per", { min: incl }) : t("ob.p_per")}</span><input class="w15in" data-f="p2" value="${d.p2}" placeholder="${t("o16.su1_ph2")}" inputmode="numeric" maxlength="9" autocomplete="off"></label></div></div>
       <div class="card"><h3>${t("o16.su1_week")}</h3><p class="sm">${t("o16.su1_week_sub")}</p><div class="ch">${[...new Set([0, 3, 5, 10, d.cap])].map((x) => html`<button type="button" class="${d.cap === x ? "on" : ""}" data-cap="${x}">${x ? t("ob.p_week_n", { n: x }) : t("ob.p_unlimited")}</button>`)}</div></div>

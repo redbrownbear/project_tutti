@@ -1544,10 +1544,13 @@ html.ob16lock { overflow: hidden; }
 #ob16pv .pg > .w5Fx > .w5F { padding-left: 0; padding-right: 0; }
 #ob16pv .pg > .w5Fx > .w5F > * { padding-left: 40px; padding-right: 40px; box-sizing: border-box; }
 /* 빠진 항목: 칩 묶음은 칩에 붙지 않게 바깥에 테두리를 둔다 */
-:where(#ob16, #ob16su) :is(.obwrap, .obig).oberrf { outline: 1.5px solid #e5484d; outline-offset: 7px; border-radius: 6px; box-shadow: none !important; }
+:where(#ob16, #ob16su) :is(.obwrap, .obig).oberrf { outline: 1.5px solid #e5484d; outline-offset: 5px; border-radius: 16px; box-shadow: none !important; }
 #ob16 .obdoc .row { flex-wrap: nowrap; }
 #ob16 .obdoc .row > span { min-width: 0; overflow-wrap: anywhere; }
 #ob16 .obdoc .row > em { flex: none; }
+#ob16 .obdone p b { white-space: nowrap; }
+#ob16su .r2 { flex-wrap: wrap; gap: 2px 12px; }
+#ob16su .r2 b, #ob16su .r2 span { white-space: nowrap; }
 #ob16 .obq p, #ob16 .obdone p, #ob16su .sub { text-wrap: balance; word-break: keep-all; }
 @media (max-width: 640px) {
   #ob16 .obseg .obch { padding: 10px 4px; font-size: 13px; }
