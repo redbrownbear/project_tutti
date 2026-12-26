@@ -8,8 +8,29 @@ import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
 import { SELECT, getNote, makeNotePreview, toNote } from './service.js';
 import type { CommentNote, NoteStatus, Row } from './service.js';
 
-export async function listNotesForAdmin(db: SqlExecutor, status: NoteStatus): Promise<CommentNote[]> {
-  return (await db.query<Row>(`${SELECT} where n.status = $1 order by n.updated_at limit 200`, [status])).rows.map(toNote);
+export type AdminNote = CommentNote & { salesCount: number; salesKrw: number };
+/** 팔린 것으로 세는 주문: 결제됐고 환불 · 취소되지 않음 */
+const SOLD = `paid_at is not null and status not in ('cancelled', 'refund_requested', 'refunded')`;
+
+/** 상태별 악보와 팔린 수 · 금액 */
+export async function listNotesForAdmin(db: SqlExecutor, status: NoteStatus): Promise<AdminNote[]> {
+  const notes = (await db.query<Row>(`${SELECT} where n.status = $1 order by n.updated_at limit 200`, [status])).rows.map(toNote);
+  const sales = new Map(
+    (
+      await db.query<{ id: string; n: number; krw: string }>(
+        `select note_id::text as id, count(*)::int as n, sum(amount_krw)::text as krw from orders where note_id = any($1::uuid[]) and ${SOLD} group by note_id`,
+        [notes.map((n) => n.id)],
+      )
+    ).rows.map((r) => [r.id, r]),
+  );
+  return notes.map((n) => ({ ...n, salesCount: sales.get(n.id)?.n ?? 0, salesKrw: Number(sales.get(n.id)?.krw ?? 0) }));
+}
+
+/** 악보마켓 위 숫자 네 칸 · 탭 개수 */
+export async function noteTotals(db: SqlExecutor) {
+  const by = (await db.query<{ status: NoteStatus; n: number }>('select status, count(*)::int as n from comment_notes group by status')).rows;
+  const s = (await db.query<{ n: number; krw: string }>(`select count(*)::int as n, coalesce(sum(amount_krw), 0)::text as krw from orders where note_id is not null and ${SOLD}`)).rows[0]!;
+  return { byStatus: Object.fromEntries(by.map((r) => [r.status, r.n])), salesCount: s.n, salesKrw: Number(s.krw) };
 }
 
 /** 관리자 검수: 승인(판매 시작) · 반려(사유) · 판매 중지(사유). 감사 로그를 남긴다. */

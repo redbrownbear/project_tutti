@@ -5,6 +5,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { ApiError } from '../../lib/errors.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
+import { dashboardExtras } from '../admin/overview.js';
 import { audit } from '../admin/service.js';
 import { critDraftSql } from '../orders/orderStates.js';
 
@@ -155,7 +156,7 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
       one(`select coalesce(sum(net_krw), 0) as n from settlements where status = 'payable' and not is_test`),
       one(`select count(*) as n from media_files where status = 'delete_failed'`),
     ]);
-    return c.json({ ordersToday, paidTodayKrw: paidToday, overdue, refundRequested: refunds, openReports: reports, openInquiries: inquiries, pendingExperts: experts, pendingDocuments: docs, pendingMedia: media, pendingNotes: notes, payableKrw: payable, deleteFailed });
+    return c.json({ ordersToday, paidTodayKrw: paidToday, overdue, refundRequested: refunds, openReports: reports, openInquiries: inquiries, pendingExperts: experts, pendingDocuments: docs, pendingMedia: media, pendingNotes: notes, payableKrw: payable, deleteFailed, ...(await dashboardExtras(deps.db)) });
   });
 
   app.get('/admin/stats', async (c) => {

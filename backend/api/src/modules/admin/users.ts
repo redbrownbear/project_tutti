@@ -28,11 +28,22 @@ export type AdminUser = {
   expertStatus: ExpertStatus | null;
   buyerOrders: number;
   expertOrders: number;
+  /** 실제 결제한 금액(환불 뺌, 테스트 결제 제외) */
+  paidKrw: number;
+  /** 만 14세 미만 보호자 동의: 동의한 때, 해당 없으면 null */
+  guardianConsentAt: string | null;
+  deletedAt: string | null;
   createdAt: string;
 };
 
 export type AdminUserDetail = AdminUser & {
-  deletedAt: string | null;
+  birthYear: number | null;
+  ageConfirmedAt: string | null;
+  marketing: { agreed: boolean; agreedAt: string | null };
+  onboardedAt: string | null;
+  refunds: { orderId: string; amountKrw: number; at: string | null; status: string }[];
+  inquiries: { id: string; title: string; status: string; createdAt: string }[];
+  reports: { id: string; targetType: string; reason: string; status: string; createdAt: string }[];
   recentOrders: {
     id: string;
     as: 'buyer' | 'expert';
@@ -57,10 +68,16 @@ type UserRow = {
   expert_orders: string | number;
   created_at: string;
   deleted_at: string | null;
+  paid_krw: string | number;
+  guardian_consent_at: string | null;
+  birth_year: number | null;
+  age_confirmed_at: string | null;
 };
 
 const SELECT = `
-  select u.id, u.firebase_uid, u.email, u.display_name, u.status, u.created_at::text, u.deleted_at::text,
+  select u.id, u.firebase_uid, u.email, u.display_name, u.status, u.created_at::text, u.deleted_at::text, u.birth_year, u.age_confirmed_at::text, u.guardian_consent_at::text,
+         (select coalesce(sum(p.amount_krw - p.canceled_krw), 0) from payments p join orders o on o.id = p.order_id
+           where o.buyer_id = u.id and p.provider <> 'test' and p.status in ('done', 'canceled', 'partial_canceled')) as paid_krw,
          coalesce((select array_agg(r.role order by r.role) from user_roles r where r.user_id = u.id), '{}') as roles,
          (select p.status from expert_profiles p where p.user_id = u.id) as expert_status,
          (select count(*) from orders o where o.buyer_id = u.id and not ${critDraftSql('o.')}) as buyer_orders,
@@ -83,13 +100,16 @@ function toUser(r: UserRow): AdminUser {
     expertStatus: r.expert_status,
     buyerOrders: Number(r.buyer_orders),
     expertOrders: Number(r.expert_orders),
+    paidKrw: Number(r.paid_krw),
+    guardianConsentAt: r.guardian_consent_at,
+    deletedAt: r.deleted_at,
     createdAt: r.created_at,
   };
 }
 
 export async function listUsersForAdmin(
   db: SqlExecutor,
-  opts: { q?: string | undefined; role?: Role | undefined; status?: UserStatus | undefined; limit: number; cursor?: Cursor | undefined },
+  opts: { q?: string | undefined; role?: Role | undefined; provider?: string | undefined; status?: UserStatus | undefined; limit: number; cursor?: Cursor | undefined },
 ): Promise<{ users: AdminUser[]; nextCursor: string | null }> {
   const params: unknown[] = [opts.limit + 1];
   const where: string[] = [];
@@ -109,6 +129,10 @@ export async function listUsersForAdmin(
   if (opts.status) {
     params.push(opts.status);
     where.push(`u.status = $${params.length}`);
+  }
+  if (opts.provider === 'kakao' || opts.provider === 'naver') {
+    params.push(`${opts.provider}:%`);
+    where.push(`u.firebase_uid like $${params.length}`);
   }
   if (opts.cursor) {
     params.push(opts.cursor.createdAt, opts.cursor.id);
@@ -148,9 +172,36 @@ export async function getUserForAdmin(db: SqlExecutor, id: string): Promise<Admi
       order by id desc limit 20`,
     [id],
   );
+  const extra = (
+    await db.query<{ marketing: boolean | null; marketing_agreed_at: string | null; onboarded_at: string | null }>(
+      `select (select n.marketing from notification_settings n where n.user_id = $1) as marketing,
+              (select n.marketing_agreed_at::text from notification_settings n where n.user_id = $1) as marketing_agreed_at,
+              (select s.onboarded_at::text from student_profiles s where s.user_id = $1) as onboarded_at`,
+      [id],
+    )
+  ).rows[0];
+  const refunds = await db.query<{ id: string; amount: string; at: string | null; status: string }>(
+    `select id, amount_krw::text as amount, refunded_at::text as at, status from orders
+      where buyer_id = $1 and status in ('refund_requested', 'refunded') order by updated_at desc limit 20`,
+    [id],
+  );
+  const inquiries = await db.query<{ id: string; title: string; status: string; at: string }>(
+    'select id, title, status, created_at::text as at from inquiries where user_id = $1 order by created_at desc limit 20',
+    [id],
+  );
+  const reports = await db.query<{ id: string; target_type: string; reason: string; status: string; at: string }>(
+    'select id, target_type, reason, status, created_at::text as at from reports where reporter_id = $1 order by created_at desc limit 20',
+    [id],
+  );
   return {
     ...toUser(row),
-    deletedAt: row.deleted_at,
+    birthYear: row.birth_year,
+    ageConfirmedAt: row.age_confirmed_at,
+    marketing: { agreed: extra?.marketing ?? false, agreedAt: extra?.marketing_agreed_at ?? null },
+    onboardedAt: extra?.onboarded_at ?? null,
+    refunds: refunds.rows.map((r) => ({ orderId: r.id, amountKrw: Number(r.amount), at: r.at, status: r.status })),
+    inquiries: inquiries.rows.map((r) => ({ id: r.id, title: r.title, status: r.status, createdAt: r.at })),
+    reports: reports.rows.map((r) => ({ id: r.id, targetType: r.target_type, reason: r.reason, status: r.status, createdAt: r.at })),
     recentOrders: orders.rows.map((o) => ({
       id: o.id,
       as: o.buyer_id === id ? 'buyer' : 'expert',
@@ -218,6 +269,7 @@ export function registerAdminUserRoutes(app: App, deps: AppDeps) {
         q: q || undefined,
         role: role as Role | undefined,
         status: status as UserStatus | undefined,
+        provider: c.req.query('provider'),
         limit: parseLimit(c.req.query('limit')),
         cursor: parseCursor(c.req.query('cursor')),
       }),
