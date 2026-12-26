@@ -12,11 +12,40 @@ import { confirmAge, getMyProfile, markTutorialSeen, updateMyProfile, withdraw }
 import { REPORT_TARGETS, createInquiry, createReport, listFaqs, listMyInquiries } from './support.js';
 
 const tag = z.string().trim().min(1).max(30);
+// 생년월일: 달력에 있는 날짜만(2월 30일 등은 거절)
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, '생년월일을 확인해 주세요.')
+  .refine((v) => {
+    const t = Date.parse(`${v}T00:00:00Z`);
+    return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
+  }, '생년월일을 확인해 주세요.');
+const customerBody = z
+  .object({
+    joinedBy: z.enum(['self', 'guardian']),
+    birthDate: day,
+    guardianName: z.string().trim().max(50).nullable().optional(),
+    // 하이픈 · 띄어쓰기는 빼고 저장한다. 해외 번호는 +국가번호로
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .transform((s) => s.replace(/[^0-9+]/g, ''))
+      .pipe(z.string().regex(/^(01[0-9]{8,9}|\+[0-9]{8,15})$/, '휴대폰 번호를 확인해 주세요.')),
+    email: z.string().trim().toLowerCase().max(254).pipe(z.email('이메일을 확인해 주세요.')),
+    guardianConsent: z.literal(true).optional(),
+  })
+  .strict();
+const musicStyleBody = z.object({ music: z.array(tag).max(10), wants: z.array(tag).max(10), other: z.string().trim().max(30) }).strict();
 const profileBody = z
   .object({
     displayName: z.string().trim().min(1).max(50).optional(),
     // 연락받을 이메일. 카카오 · 네이버가 주지 않았거나 바꾸고 싶을 때 직접 넣는다. null이면 지운다
     email: z.string().trim().toLowerCase().max(254).pipe(z.email()).nullable().optional(),
+    englishName: z.string().trim().min(1).max(50).nullable().optional(),
+    nickname: z.string().trim().min(1).max(30).nullable().optional(),
+    customer: customerBody.optional(),
+    musicStyle: musicStyleBody.nullable().optional(),
     categoryIds: z.array(z.string().regex(UUID)).max(10).optional(),
     goals: z.array(tag).max(10).optional(),
     level: tag.nullable().optional(),

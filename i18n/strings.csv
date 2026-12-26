@@ -1099,10 +1099,10 @@ my.leave,회원 탈퇴,Delete account,退会,
 my.guide,이용 안내,How to use,ご利用案内,
 my.menu.home,마이 홈,My home,マイホーム,
 my.menu.profile,내 정보,Profile,マイ情報,
-my.menu.notes,산 악보,Purchased scores,購入した楽譜,
+my.menu.notes,내가 산 악보,My scores,購入した楽譜,
 my.menu.help,고객센터,Help center,カスタマーサポート,
 my.title.profile,내 정보,Profile,マイ情報,
-my.title.notes,산 악보,Purchased scores,購入した楽譜,
+my.title.notes,내가 산 악보,My scores,購入した楽譜,
 my.title.help,고객센터,Help center,カスタマーサポート,
 my.my_account,내 계정,My account,マイアカウント,
 my.n_people,{n}명,{n},{n}人,
@@ -1119,7 +1119,7 @@ my.level_4,전공생,Music major,専攻生,
 my.inq_cat.teacher,선생님,Teachers,先生,
 my.email,이메일,Email,メール,
 my.menu.settings,설정,Settings,設定,
-my.title.home,마이,My Page,マイページ,
+my.title.home,마이 홈,My home,マイホーム,
 my.title.settings,설정,Settings,設定,
 my.goal_1,입시,Admissions,入試,
 my.goal_6,취미,Hobby,趣味,
@@ -1140,6 +1140,78 @@ my.answer,답변,Reply,回答,
 my.inq_kind,종류,Type,種類,
 my.inq_title,제목,Title,件名,
 my.inq_content,내용,Message,内容,
+v17b.g_activity,활동,Activity,アクティビティ,웹 v17 마이페이지
+v17b.g_help,도움,Help,ヘルプ,웹 v17 마이페이지
+v17b.inst,악기,Instrument,楽器,웹 v17 마이페이지
+v17b.goal_level,목적 · 단계,Goal · level,目的・段階,웹 v17 마이페이지
+v17b.goal,목적,Goal,目的,웹 v17 마이페이지
+v17b.level,단계,Level,段階,웹 v17 마이페이지
+v17b.level_etc,단계 직접 입력,Enter your level,段階を直接入力,웹 v17 마이페이지
+v17b.level_ph,"예: 대학원 입시, 반주자 오디션","e.g. grad school entrance, accompanist audition",例: 大学院入試、伴奏者オーディション,웹 v17 마이페이지
+v17b.joined_by,가입한 사람,Signed up by,登録した人,웹 v17 마이페이지
+v17b.by_self,본인,Student,本人,웹 v17 마이페이지
+v17b.by_guardian,보호자(법정대리인) {name},Guardian {name},保護者(法定代理人) {name},웹 v17 마이페이지
+v17b.birth,생년월일,Date of birth,生年月日,웹 v17 마이페이지
+v17b.birth_student,배우는 분의 생년월일,Student's date of birth,学ぶ方の生年月日,웹 v17 마이페이지
+v17b.age,만 {n}세,age {n},満{n}歳,웹 v17 마이페이지
+v17b.phone,휴대폰 번호,Mobile number,携帯番号,웹 v17 마이페이지
+v17b.phone_g,보호자 휴대폰 번호,Guardian's mobile number,保護者の携帯番号,웹 v17 마이페이지
+v17b.email,이메일,Email,メール,웹 v17 마이페이지
+v17b.email_g,보호자 이메일,Guardian's email,保護者のメール,웹 v17 마이페이지
+v17b.gname,보호자 성명,Guardian's name,保護者氏名,웹 v17 마이페이지
+v17b.nil,아직 안 적었어요,Not filled in yet,まだ入力していません,웹 v17 마이페이지
+v17b.todo,지금 확인해 주세요,Needs your attention,今すぐ確認してください,웹 v17 마이페이지
+v17b.more_n,{n}건 더 보기,{n} more,あと{n}件を見る,웹 v17 마이페이지
+v17b.no_orders,아직 신청한 코멘트가 없어요.,You haven't requested any comments yet.,まだ申し込んだコメントがありません。,웹 v17 마이페이지
+v17b.no_other,다른 신청이 없어요.,No other requests.,ほかの申し込みはありません。,웹 v17 마이페이지
+v17b.my_goal,내 목표,My goal,私の目標,웹 v17 마이페이지
+v17b.t_ok_sub,선생님 화면에서 주문과 정산을 볼 수 있어요.,See your orders and payouts in the teacher view.,先生画面で注文と精算を確認できます。,웹 v17 마이페이지
+v17b.t_sub,코멘트와 악보 판매로 수익을 만들 수 있어요.,Earn by giving comments and selling scores.,コメントと楽譜販売で収益を得られます。,웹 v17 마이페이지
+v17b.name_sub,선생님에게 보이는 이름이에요. 익명으로 신청하면 「익명 학생」으로 보여요.,"This is the name teachers see. If you request anonymously, you appear as ""Anonymous student"".",先生に表示される名前です。匿名で申し込むと「匿名の生徒」と表示されます。,웹 v17 마이페이지
+v17b.en_name,영어 이름,English name,英語名,웹 v17 마이페이지
+v17b.en_ph,예: Kim Hayoon,e.g. Kim Hayoon,例: Kim Hayoon,웹 v17 마이페이지
+v17b.nick,닉네임,Nickname,ニックネーム,웹 v17 마이페이지
+v17b.nick_ph,예: 하윤피아노,e.g. hayoonpiano,例: hayoonpiano,웹 v17 마이페이지
+v17b.opt,선택,Optional,任意,웹 v17 마이페이지
+v17b.req,필수,Required,必須,웹 v17 마이페이지
+v17b.unset,고르지 않음,Not selected,選択なし,웹 v17 마이페이지
+v17b.pick,고르기,Choose,選ぶ,웹 v17 마이페이지
+v17b.learn,배우는 것,What you're learning,学んでいること,웹 v17 마이페이지
+v17b.learn_sub,내 맞춤 선생님을 고를 때 쓰여요.,Used to pick teachers for you.,おすすめの先生を選ぶときに使います。,웹 v17 마이페이지
+v17b.cust,고객정보,Customer information,お客様情報,웹 v17 마이페이지
+v17b.cust_sub,"본인 확인과 선생님 추천에 사용하며, 선생님에게는 공개되지 않습니다.",Used to verify you and recommend teachers. It is never shown to teachers.,本人確認と先生のおすすめに使用し、先生には公開されません。,웹 v17 마이페이지
+v17b.guard_ck,보호자(법정대리인)가 대신 가입한 계정입니다,A guardian (legal representative) signed up for this account,保護者(法定代理人)が代わりに登録したアカウントです,웹 v17 마이페이지
+v17b.guard_agree,법정대리인으로서 가입 및 개인정보 수집 · 이용에 동의합니다 (필수),"As the legal guardian, I agree to the sign-up and to the collection and use of personal information (required)",法定代理人として登録および個人情報の収集・利用に同意します(必須),웹 v17 마이페이지
+v17b.minor,만 14세 미만은 보호자가 가입해야 해요. 위 항목을 체크해 주세요.,Children under 14 must be signed up by a guardian. Please tick the box above.,満14歳未満は保護者の登録が必要です。上の項目にチェックしてください。,웹 v17 마이페이지
+v17b.e_name,이름을 입력해 주세요.,Please enter your name.,名前を入力してください。,웹 v17 마이페이지
+v17b.e_birth,생년월일을 입력해 주세요.,Please enter the date of birth.,生年月日を入力してください。,웹 v17 마이페이지
+v17b.e_gname,보호자 성명을 입력해 주세요.,Please enter the guardian's name.,保護者氏名を入力してください。,웹 v17 마이페이지
+v17b.e_phone,휴대폰 번호를 확인해 주세요. 해외 번호는 +국가번호로 적어 주세요.,"Please check the mobile number. For numbers outside Korea, start with + and the country code.",携帯番号を確認してください。海外の番号は+国番号から入力してください。,웹 v17 마이페이지
+v17b.e_agree,법정대리인 동의에 체크해 주세요.,Please tick the guardian's consent.,法定代理人の同意にチェックしてください。,웹 v17 마이페이지
+v17b.saved_nocust,저장했어요. 고객정보는 아직 비어 있어요,Saved. Customer information is still empty,保存しました。お客様情報はまだ未入力です,웹 v17 마이페이지
+v17b.pay_done,결제 완료,Paid,支払い完了,웹 v17 마이페이지
+v17b.pay_refund_all,전액 환불,Fully refunded,全額返金,웹 v17 마이페이지
+v17b.pay_refund_part,{amount} 환불,{amount} refunded,{amount}返金,웹 v17 마이페이지
+v17b.pay_note,카드 번호는 저장하지 않아요. 주문번호와 결제 금액은 각 신청 상세에서 볼 수 있어요.,We don't store card numbers. See each request for its order number and amount.,カード番号は保存しません。注文番号と支払い金額は各申し込みの詳細で確認できます。,웹 v17 마이페이지
+v17b.dl_again,다시 받기,Download again,もう一度受け取る,웹 v17 마이페이지
+v17b.own_note,언제든 다시 받을 수 있어요. 악보는 구매 후 환불되지 않아요.,You can download them again anytime. Scores can't be refunded after purchase.,いつでもまた受け取れます。楽譜は購入後の返金ができません。,웹 v17 마이페이지
+v17b.sched_sub,입시 · 콩쿠르 · 오디션 일정이에요. 날짜는 주최 측 공지가 기준이에요.,"Entrance exams, competitions and auditions. The organizer's notice is the official date.",入試・コンクール・オーディションの日程です。日付は主催者の告知が基準です。,웹 v17 마이페이지
+v17b.only_mine,내 악기 일정만 보기,Only my instrument,自分の楽器の日程だけ見る,웹 v17 마이페이지
+v17b.all_fields,전 분야,All fields,全分野,웹 v17 마이페이지
+v17b.official,공식 공지,Official notice,公式告知,웹 v17 마이페이지
+v17b.prep,이 일정 준비 코멘트 받기,Get comments to prepare,この日程の準備コメントを受ける,웹 v17 마이페이지
+v17b.on_now,진행 중,Ongoing,開催中,웹 v17 마이페이지
+v17b.count,{n}개,{n},{n}件,웹 v17 마이페이지
+v17b.fold,접기,Show less,閉じる,웹 v17 마이페이지
+v17b.more_plus,+{n}개 더 보기,Show {n} more,あと{n}件を見る,웹 v17 마이페이지
+v17b.sched_none,이 조건의 일정이 없어요,No schedules match,この条件の日程はありません,웹 v17 마이페이지
+v17b.missing,빠진 일정이 있나요?,Is something missing?,抜けている日程はありますか?,웹 v17 마이페이지
+v17b.report,일정 제보하기,Report a schedule,日程を知らせる,웹 v17 마이페이지
+v17b.report_sub,운영팀이 공식 공지를 확인한 뒤 올려요.,Our team checks the official notice before posting it.,運営チームが公式告知を確認してから掲載します。,웹 v17 마이페이지
+v17b.report_name,대회 · 오디션 이름,Competition or audition name,大会・オーディション名,웹 v17 마이페이지
+v17b.report_url,공지 링크,Link to the notice,告知のリンク,웹 v17 마이페이지
+v17b.report_done,제보해 주셔서 고마워요. 확인한 뒤 올릴게요,Thank you. We'll check and post it,ありがとうございます。確認後に掲載します,웹 v17 마이페이지
+v17b.sched_note,신청하기 전에 꼭 공식 공지를 확인해 주세요.,Always check the official notice before you apply.,申し込む前に必ず公式告知を確認してください。,웹 v17 마이페이지
 orders.001,전체,All,すべて,
 orders.002,진행 중,In progress,進行中,
 orders.003,도착,Delivered,到着,

@@ -51,7 +51,78 @@ describe('마이 페이지', () => {
     await w.call('POST', '/orders', 'buyer1', { serviceId: w.services.video }); // 결제 전 — 안 보인다
     const { payments } = await w.json(await w.call('GET', '/me/payments', 'buyer1'));
     expect(payments).toHaveLength(1);
-    expect(payments[0]).toMatchObject({ orderId: a, amountKrw: 30000, status: 'done', orderTitle: 'audio 피드백', expertDisplayName: '김코치' });
+    expect(payments[0]).toMatchObject({ orderId: a, amountKrw: 30000, status: 'done', orderTitle: 'audio 피드백', expertDisplayName: '김코치', kind: 'crit', noteId: null, pieceTitle: null });
+  });
+
+  it('고객정보: 저장 · 다시 읽기, 로그인 계정 이메일이 덮어쓰지 않는다, 옛 회원은 비어 있어도 된다', async () => {
+    const old = (await w.json(await w.call('GET', '/me', 'buyer1'))).profile;
+    expect(old.customer).toMatchObject({ joinedBy: null, birthDate: null, phone: null, complete: false });
+    const c = { joinedBy: 'self', birthDate: '2001-02-03', phone: '010-1234-5678', email: ' Call@Example.com ' };
+    const r = await w.json(await w.call('PATCH', '/me', 'buyer1', { customer: c, englishName: 'Kim', nickname: '피아노' }));
+    expect(r.profile).toMatchObject({ englishName: 'Kim', nickname: '피아노', customer: { joinedBy: 'self', birthDate: '2001-02-03', phone: '01012345678', email: 'call@example.com', guardianName: null, complete: true } });
+    await w.call('GET', '/auth/me', 'buyer1');
+    expect((await w.json(await w.call('GET', '/me', 'buyer1'))).profile.customer.email).toBe('call@example.com');
+    // 다른 칸만 바꿔도 고객정보는 그대로
+    await w.call('PATCH', '/me', 'buyer1', { displayName: '홍길동', nickname: null });
+    expect((await w.json(await w.call('GET', '/me', 'buyer1'))).profile).toMatchObject({ nickname: null, customer: { phone: '01012345678' } });
+    // 필수 칸을 비우거나 잘못 적으면 저장하지 않는다
+    for (const bad of [{ ...c, phone: '' }, { ...c, email: '' }, { ...c, birthDate: '2001-02-30' }, { ...c, birthDate: '2999-01-01' }, { ...c, joinedBy: 'guardian' }, { joinedBy: 'self' }]) {
+      expect((await w.call('PATCH', '/me', 'buyer1', { customer: bad })).status).toBe(400);
+    }
+  });
+
+  it('배우고 싶은 음악: 통째로 저장 · 비우기, 너무 많거나 길면 거절', async () => {
+    const musicStyle = { music: ['재즈', '팝'], wants: ['반주'], other: '' };
+    expect((await w.json(await w.call('PATCH', '/me', 'buyer1', { musicStyle }))).profile.student.musicStyle).toEqual(musicStyle);
+    expect((await w.json(await w.call('PATCH', '/me', 'buyer1', { goals: ['hobby'] }))).profile.student.musicStyle).toEqual(musicStyle);
+    expect((await w.call('PATCH', '/me', 'buyer1', { musicStyle: { ...musicStyle, music: Array.from({ length: 11 }, (_, i) => `m${i}`) } })).status).toBe(400);
+    expect((await w.call('PATCH', '/me', 'buyer1', { musicStyle: { ...musicStyle, other: 'x'.repeat(31) } })).status).toBe(400);
+    expect((await w.json(await w.call('PATCH', '/me', 'buyer1', { musicStyle: null }))).profile.student.musicStyle).toBeNull();
+  });
+
+  it('고객정보: 만 14세 미만은 보호자 가입 + 법정대리인 동의가 있어야 한다', async () => {
+    const birthDate = `${new Date().getFullYear() - 10}-06-01`;
+    const base = { birthDate, phone: '01012345678', email: 'p@example.com' };
+    const code = async (customer: unknown) => (await w.json(await w.call('PATCH', '/me', 'buyer1', { customer }))).error?.code;
+    expect(await code({ ...base, joinedBy: 'self' })).toBe('user.guardian_required');
+    expect(await code({ ...base, joinedBy: 'guardian', guardianName: '김보호' })).toBe('user.guardian_consent_required');
+    expect(await code({ ...base, joinedBy: 'guardian', guardianName: '김보호', guardianConsent: true })).toBeUndefined();
+    // 한 번 동의했으면 다시 저장할 때 또 묻지 않는다
+    expect(await code({ ...base, joinedBy: 'guardian', guardianName: '김보호', phone: '01099998888' })).toBeUndefined();
+    const p = (await w.json(await w.call('GET', '/me', 'buyer1'))).profile;
+    expect(p.customer).toMatchObject({ guardianName: '김보호', phone: '01099998888', complete: true });
+    expect(p.customer.guardianConsentAt).not.toBeNull();
+  });
+
+  it('고객정보는 선생님 · 다른 회원에게 나가지 않고, 탈퇴하면 지운다', async () => {
+    const [birthDate, phone, email] = ['1999-12-31', '01077776666', 'secret-contact@example.com'];
+    const orderId = await paidOrder('buyer1', 'pk_priv');
+    const saved = await w.call('PATCH', '/me', 'buyer1', { customer: { joinedBy: 'guardian', guardianName: '비밀보호자', birthDate, phone, email }, displayName: '학생' });
+    expect(saved.status).toBe(200);
+    const seen: string[] = [];
+    for (const [uid, path] of [
+      ['w-expert', `/orders/${orderId}`],
+      ['w-expert', '/orders?role=expert'],
+      ['w-expert', `/orders/${orderId}/submissions`],
+      ['w-expert', '/me/notifications'],
+      ['w-expert', '/chat/threads'],
+      ['w-expert', '/me'],
+      ['buyer2', '/me'],
+      ['buyer2', `/orders/${orderId}`],
+      [undefined, `/experts/${w.expertId}/reviews`],
+    ] as const) {
+      seen.push(await (await w.call('GET', path, uid)).text());
+    }
+    for (const v of [birthDate, phone, email, '비밀보호자']) expect(seen.join(' ')).not.toContain(v);
+    expect((await w.call('GET', '/me')).status).toBe(401);
+    // 탈퇴하면 이름 · 이메일과 함께 지운다
+    await w.call('PATCH', '/me', 'gone1', { customer: { joinedBy: 'self', birthDate, phone, email }, nickname: '닉' });
+    const id = await w.userId('gone1');
+    expect((await w.call('DELETE', '/me', 'gone1', {})).status).toBe(200);
+    const row = (
+      await w.db.query<Record<string, unknown>>('select birth_date, birth_year, phone, contact_email, joined_by, guardian_name, english_name, nickname from users where id = $1', [id])
+    ).rows[0]!;
+    expect(Object.values(row).every((v) => v === null)).toBe(true);
   });
 
   it('찜: 추가 · 목록 · 해제, 없는 선생님 · 나 자신은 안 된다', async () => {
@@ -176,6 +247,14 @@ describe('마이 페이지', () => {
     expect((await w.call('POST', `/admin/reports/${list.reports[0].id}/resolve`, 'w-admin', { status: 'dismissed' })).status).toBe(200);
     expect((await w.call('POST', `/admin/reports/${list.reports[0].id}/resolve`, 'w-admin', { status: 'resolved' })).status).toBe(409);
 
+    // 기본 FAQ 3개: 정책값(수락 · 완료 기한)이 답에 들어간다
+    await w.db.query(`update app_settings set value = '48' where key = 'order_accept_hours'`);
+    await w.db.query(`update app_settings set value = '120' where key = 'order_feedback_deadline_hours'`);
+    const base = (await w.json(await w.call('GET', '/faqs'))).faqs;
+    expect(base).toHaveLength(3);
+    expect(base[0].answer).toContain('결제 후 2일 안에 수락하고, 수락한 날부터 5일 안에');
+    expect(JSON.stringify(base)).not.toContain('{{');
+    await w.db.query('delete from faqs');
     await w.call('POST', '/admin/faqs', 'w-admin', { category: '결제', question: '환불은?', answer: '작성 전까지 전액', sortOrder: 1, isActive: true });
     const hidden = await w.json(await w.call('POST', '/admin/faqs', 'w-admin', { category: '기타', question: '숨김', answer: 'x', sortOrder: 2, isActive: true }));
     await w.call('PATCH', `/admin/faqs/${hidden.faq.id}`, 'w-admin', { isActive: false });
