@@ -7,7 +7,7 @@ import { t, td } from "../shared/i18n.js";
 import { busy, html, raw, toast, view } from "../shared/ui.js";
 import { editStep } from "./ob-edit.js";
 import { renderAnonymity } from "./profile-v14.js";
-import { LEVELS, TYPES, levelName } from "../onboarding.js";
+import { LEVELS, TYPES, levelName, levelValues } from "../onboarding.js";
 import { AGE_NAMES } from "./teacher-view.js";
 
 const DOC_ST = { pending: [t("credentials.013"), "y"], verified: [t("credentials.014"), "g"], rejected: [t("credentials.015"), "r"] };
@@ -61,7 +61,7 @@ export async function proProfilePage(el) {
         ${sec("field", "field", t("join.s_field"), "", [[t("mp.instrument"), chs((p.categories ?? []).map((x) => td(x.name)))]])}
         ${sec("who", "target", t("v15.target"), "", [
           [t("tv.target_type"), chs(TYPES.filter(([k]) => goals.includes(k)).map(([, n]) => n))],
-          [t("tv.target_level"), chs(TYPES.filter(([k]) => goals.includes(k)).flatMap(([k]) => (levels[k] ?? []).filter((l) => LEVELS[k].includes(l)).map((l) => levelName(k, l))))],
+          [t("tv.target_level"), chs(TYPES.filter(([k]) => goals.includes(k)).flatMap(([k]) => levelValues(k, levels[k]).filter((l) => LEVELS[k].includes(l)).map((l) => levelName(k, l))))],
           [t("tv.target_age"), chs((p.teachAges ?? []).map((a) => AGE_NAMES[a] ?? a))],
         ])}
         ${sec("edu", "edu", t("teacher.education"), t("mp.recheck"), [

@@ -6,7 +6,7 @@
 // 값은 F 한 곳에 두고, 누를 때마다 그 단계를 다시 그린다. 서버로는 profileBody(F)를 보낸다(값 검사는 서버가 다시 한다 — experts/profileFields.ts).
 // 선택지(분야 · 직위 · 전문 분야 · 단계 · 나이)는 서버 값 그대로 쓴다. 계열(건반 · 현악 …)은 화면에서 묶어 보여 주기만 한다.
 import { api } from "../api.js";
-import { LEVELS, instGroups, levelName } from "../onboarding.js";
+import { LEVELS, instGroups, levelName, levelValues } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
 import { html, raw } from "../shared/ui.js";
 import { PHOTO_ACCEPT } from "../upload.js";
@@ -28,8 +28,8 @@ const WHO = [
   ["hadv", t("goal.hadv"), t("o16.who_hadv_sub")],
 ];
 export const WHO_NAME = Object.fromEntries(WHO.map(([k, n]) => [k, n]));
-// 「특히 잘 가르치는 단계」는 전공 · 취미 초보를 고르면 그 대상마다 하나 이상 고른다(웹 v17). 취미 심화는 단계가 없고, 예전에 저장된 값만 그대로 둔다
-const LEVEL_GOALS = ["major", "hobby"];
+// 「특히 잘 가르치는 단계」는 고른 대상마다 하나 이상 고른다(웹 v17). 취미 심화도 물어본다(12-26 사용자 결정, 시안 최종 화면과 다름)
+const LEVEL_GOALS = ["major", "hobby", "hadv"];
 // 학생 나이를 아직 안 골랐으면 고른 단계에 맞춰 미리 골라 둔다(웹 v17). 손대면 그대로 둔다
 const LEVEL_AGES = { "예중 · 예고 입시": ["ele", "teen"], "음대 입시": ["teen"], "음대생 · 졸업 연주": ["univ"], "콩쿠르 · 유학": ["teen", "univ"] };
 function autoAge(F) {
@@ -101,7 +101,7 @@ export function formState({ profile = null, form = null, contact = null, photoId
     gen: first?.genre ?? "classical",
     cats,
     who: Object.fromEntries((p.lessonGoals ?? []).map((g) => [g, true])),
-    lv: { major: [...(lv.major ?? [])], hobby: [...(lv.hobby ?? [])], hadv: [...(lv.hadv ?? [])] },
+    lv: Object.fromEntries(LEVEL_GOALS.map((g) => [g, [...levelValues(g, lv[g])]])),
     age: [...(p.teachAges ?? [])],
     ageT: !!p.teachAges?.length,
     deg,
