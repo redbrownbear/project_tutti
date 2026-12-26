@@ -63,7 +63,7 @@ export async function ordersPage(el, { query }) {
   const listEl = el.querySelector("#list");
   const draw = () => pagedTable(listEl, (cursor) => api.orders({ ...filter, offset: cursor }), "orders", {
     empty: "조건에 맞는 주문이 없어요",
-    head: html`<colgroup><col style="width:92px"><col style="width:112px"><col style="width:112px"><col style="width:90px"><col style="width:90px"><col style="width:112px"><col><col style="width:92px"><col style="width:92px"></colgroup>
+    head: html`<colgroup><col style="width:92px"><col style="width:128px"><col style="width:112px"><col style="width:90px"><col style="width:90px"><col style="width:112px"><col><col style="width:92px"><col style="width:92px"></colgroup>
       <thead><tr><th>주문번호</th><th>상태</th><th>마감 · 확정</th><th>학생</th><th>선생님</th><th>장르 · 악기</th><th>곡 · 목표</th><th>점수 · 한마디</th><th class="num">결제액</th></tr></thead>`,
     row: (o) => html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td>${chips(o)}</td><td>${dueCell(o)}</td><td>${mask(o.buyer)}</td><td>${nameOf(o.expert)}</td>
       <td class="wr"><small>${GENRE[o.category?.genre] ?? ""}</small> ${o.category?.name ?? "-"}</td><td class="wr">${pieceCell(o)}</td><td>${scoreCell(o)}</td><td class="num">${won(o.amountKrw)}</td></tr>`,
@@ -88,7 +88,7 @@ async function marketOrders(el, q, go) {
     row: (o) => {
       const [n, c] = orderState(o);
       return html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td>${dateText(o.paidAt ?? o.createdAt, true)}</td><td>${mask(o.buyer)}</td><td>${nameOf(o.expert)}</td><td class="wr"><b>${o.title || "-"}</b></td>
-        <td>${o.payMethod ?? "—"}</td><td class="num">${won(o.amountKrw)}</td><td class="num">${o.settlement ? won(o.settlement.netKrw) : "—"}</td><td>${!o.paidAt ? "—" : o.noteDownloadedAt ? "내려받음" : "아직"}</td><td><span class="chip ${c}">${n}</span></td></tr>`;
+        <td>${o.payMethod ?? "—"}</td><td class="num">${won(o.amountKrw)}</td><td class="num">${o.settlement ? won(o.settlement.netKrw) : "—"}</td><td>${!o.paidAt ? "—" : o.noteDownloadedAt ? html`<span class="chip g">내려받음</span>` : html`<span class="chip a">아직</span>`}</td><td><span class="chip ${c}">${n}</span></td></tr>`;
     },
     onRow: (o) => openOrder(o.id, draw),
   });
@@ -144,7 +144,7 @@ export async function openOrder(id, redraw) {
     } else if (b.dataset.act === "refund") {
       const v = await confirmDialog({
         title: "강제 취소 · 전액 환불",
-        body: `${esc(data?.order.title ?? "")} · ${won(data?.order.amountKrw)}<br>결제사(페이플) 결제를 전액 취소해요. 지급 전 정산은 함께 취소돼요.`,
+        body: `${esc(data?.order.title ?? "")} · ${won(data?.order.amountKrw)}<br>결제사(페이플) 결제를 전액 취소해요. 지급 전 정산은 함께 취소돼요.${data?.order.kind === "note" ? "<br>악보마켓은 구매 후 환불이 없는 상품이에요. 결제 오류 같은 예외일 때만 써 주세요." : ""}`,
         fields: [{ key: "reason", label: "환불 사유(기록에 남아요)", type: "textarea", required: true }],
         ok: "환불",
         danger: true,
@@ -182,7 +182,7 @@ function orderPanel(o) {
         <dt>선생님</dt><dd><a href="#/users?tab=experts&q=${o.expert.id}">${nameOf(o.expert)}</a></dd>
         ${crit ? html`<dt>곡 · 목표</dt><dd>${pieceOf(r) || "안 적음"}${goalOf(r) ? ` · ${goalOf(r)}` : ""}</dd>` : html`<dt>${o.kind === "note" ? "악보" : "레슨"}</dt><dd>${o.title || "-"}</dd>`}
         ${crit && snap.priceKrw != null ? html`<dt>코멘트 가격</dt><dd>${won(snap.priceKrw)}${snap.length?.extraKrw ? ` · 길이 추가 ${won(snap.length.extraKrw)}` : ""} <small>결제 ${won(o.amountKrw)}</small></dd>` : html`<dt>금액</dt><dd>${won(o.amountKrw)}</dd>`}
-        ${crit && r ? html`<dt>신청한 것</dt><dd>코멘트 노트${r.wantScores ? " + 점수 · 한마디" : ""} ${scoreCell(o)}</dd>` : ""}
+        ${crit && r ? html`<dt>신청한 것</dt><dd>코멘트 노트${r.wantScores ? html` + 점수 · 한마디 ${scoreCell(o)}` : html` <small>점수 · 한마디는 요청 안 함</small>`}</dd>` : ""}
         <dt>신청</dt><dd>${dateText(o.createdAt, true)}</dd>${row("결제", o.paidAt && dateText(o.paidAt, true))}${row("수락", o.acceptedAt && dateText(o.acceptedAt, true))}
         ${o.dueAt && ["submitted", "in_review"].includes(o.status) ? html`<dt>${o.status === "submitted" ? "수락 기한" : "마감"}</dt><dd>${dateText(o.dueAt, true)} ${dday(o.dueAt)}</dd>` : ""}
         ${o.status === "revision_requested" ? html`<dt>마감</dt><dd>자료를 기다리는 동안 멈춤${o.deadlineRemainingSec != null ? html` <small>다시 올리면 ${Math.max(1, Math.round(o.deadlineRemainingSec / 3600))}시간 남음</small>` : ""}</dd><dt>자료 요청</dt><dd>${dateText(o.materialRequestedAt, true)}${o.materialRequestNote ? ` · ${o.materialRequestNote}` : ""}</dd>${o.order?.materialDueAt ? html`<dt>다시 올릴 기한</dt><dd>${dateText(o.order.materialDueAt, true)} ${dday(o.order.materialDueAt)} <small>지나면 코멘트 없이 종료</small></dd>` : ""}` : ""}
@@ -206,7 +206,7 @@ function orderPanel(o) {
         <td>v${f.version}</td><td>${f.owner === "expert" ? "선생님" : "학생"}</td><td class="num">${f.bytes == null ? "—" : bytesText(f.bytes)}</td><td>${["deleted", "expired"].includes(f.status) ? "보관 기간 지남" : dateText(f.at, true)}</td></tr>`), "올린 파일이 없어요")}</div>` : ""}
       <div class="sec"><h4>결제 · 환불</h4>${o.payments.length ? html`<dl class="kv">${o.payments.map((pm) => html`<dt>${label(PAYMENT_STATUS, pm.status)[0]}</dt><dd>${won(pm.amountKrw)} · ${dateText(pm.approvedAt ?? pm.createdAt, true)}${pm.method ? ` · ${pm.method}` : ""}<small style="display:block">거래번호 ${pm.providerOrderId}</small></dd>
           <dt>환불</dt><dd>${pm.canceledKrw ? won(pm.canceledKrw) : "없음"}</dd>`)}</dl>` : html`<p class="note">결제 기록이 없어요.</p>`}</div>
-      <div class="sec"><h4>정산</h4>${st ? html`<dl class="kv"><dt>상태</dt><dd>${SETTLEMENT_STATUS[st.status] ?? st.status}</dd><dt>선생님 정산</dt><dd>${won(st.netKrw)} <small>결제 ${won(st.grossKrw)} − 수수료 ${won(st.feeKrw)}</small></dd><dt>지급일</dt><dd>${st.payableAt ? dateText(st.payableAt) : "정하지 않음"}</dd></dl>` : html`<p class="note">확정된 뒤 정산 대상이 돼요.</p>`}</div>
+      <div class="sec"><h4>정산</h4>${st ? html`<dl class="kv"><dt>상태</dt><dd>${SETTLEMENT_STATUS[st.status] ?? st.status}</dd><dt>선생님 정산</dt><dd>${won(st.netKrw)} <small>결제 ${won(st.grossKrw)} − 수수료 ${won(st.feeKrw)}</small></dd><dt>지급일</dt><dd>${st.payableAt ? dateText(st.payableAt) : "정하지 않음"}</dd></dl>` : html`<p class="note">${["refunded", "refund_requested", "cancelled"].includes(o.status) ? "취소 · 환불된 주문이라 정산이 없어요." : "확정된 뒤 정산 대상이 돼요."}</p>`}</div>
     </div>
     <div class="pf">${["late", "dispute"].includes(ops) && o.fixRequest ? html`<button type="button" class="btn p" data-act="close-fix">보완 요청 처리 마침</button>` : ""}${o.status === "refund_requested" ? html`<button type="button" class="btn p" data-act="retry">결제 취소 다시 시도</button>` : ""}${REFUNDABLE.has(o.status) ? html`<button type="button" class="btn d" data-act="refund">강제 취소 · 환불</button>` : ""}</div>`;
 }

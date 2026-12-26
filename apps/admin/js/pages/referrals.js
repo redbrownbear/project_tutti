@@ -16,7 +16,7 @@ const NAME = Object.fromEntries(TABS);
 export async function referralsPage(el, { query }) {
   const tab = NAME[query.status] ? query.status : "payable";
   el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div>
-    <div id="list"></div><p style="margin-top:12px;font-size:12.5px;color:var(--dim)">보상 비율과 이벤트 기간은 <a href="#/policies">정책</a>에서 바꿔요. 이벤트 기간 안에 결제된 주문만 보상해요.</p>`);
+    <div id="list"></div><p style="margin-top:12px;font-size:12.5px;color:var(--dim)">보상 비율과 이벤트 기간은 <a class="lk" href="#/policies">정책</a>에서 바꿔요. 이벤트 기간 안에 결제된 주문만 보상해요.</p>`);
   el.querySelector(".tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
     if (b) location.hash = `#/referrals?status=${b.dataset.tab}`;

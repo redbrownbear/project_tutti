@@ -70,6 +70,9 @@ export async function closeFix(button, f, done) {
   });
 }
 
+/** 요청을 받은 학생이 자료를 다시 올려 이어 가는 주문(끝난 주문은 주문 상태를 그대로 보인다) */
+const again = (o) => ["submitted", "in_review", "feedback_completed", "completed"].includes(o.status) && !o.noComment;
+
 function orderList(el, tab) {
   const ext = tab === "extended";
   const draw = () => pagedTable(el, (cursor) => api.orders({ view: tab, cursor }), "orders", {
@@ -79,7 +82,7 @@ function orderList(el, tab) {
     row: (o) => {
       const [n, c] = orderState(o);
       return html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td class="wr"><b>${o.request?.title ?? o.title ?? "-"}</b></td><td>${nameOf(o.expert)}</td><td>${mask(o.buyer)}</td>
-        <td class="wr">${ext ? dateText(o.dueAt, true) || "—" : o.materialRequestNote || "—"}</td><td>${dateText(ext ? o.deadlineExtendedAt : o.materialRequestedAt, true) || "—"}</td><td><span class="chip ${c}">${!ext && o.status !== "revision_requested" ? "다시 올림" : n}</span></td></tr>`;
+        <td class="wr">${ext ? dateText(o.dueAt, true) || "—" : o.materialRequestNote || "—"}</td><td>${dateText(ext ? o.deadlineExtendedAt : o.materialRequestedAt, true) || "—"}</td><td><span class="chip ${!ext && again(o) ? "g" : c}">${!ext && again(o) ? "다시 올림" : n}</span></td></tr>`;
     },
     onRow: (o) => openOrder(o.id, draw),
   });

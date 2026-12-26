@@ -163,7 +163,7 @@ export function bankPayoutsList(listEl) {
 
 export function taxRulesList(listEl) {
   const draw = () =>
-    view(listEl, () => api.taxRules(), ({ rules }) => html`<div class="bar"><span class="cnt">원천징수 세율(1bp = 0.01%). 바꾸면 새로 만드는 지급부터 적용돼요. 세무사 확인 전 임시값이에요.</span>
+    view(listEl, () => api.taxRules(), ({ rules }) => html`<div class="bar"><span class="cnt">원천징수 세율(1bp = 0.01%). 바꾸면 새로 만드는 지급부터 적용돼요. 세무사 확인 전 임시값이에요.</span><span class="sp"></span>
         <button type="button" class="btn p" data-new>세율 바꾸기</button></div>
       <div class="tw"><table class="t"><thead><tr><th>소득 구분</th><th>소득세</th><th>지방소득세</th><th>적용</th><th>메모</th></tr></thead>
       <tbody>${rules.map((r) => html`<tr><td>${INCOME[r.incomeType] ?? r.incomeType}</td><td>${(r.incomeRateBp / 100).toFixed(2)}%</td><td>${(r.localRateBp / 100).toFixed(2)}%</td>

@@ -23,7 +23,7 @@ export async function inquiriesPage(el, { query }) {
       return rows.length
         ? html`<div class="bar"><span class="cnt">${rows.length}건</span></div><div class="tw"><table class="t"><colgroup><col style="width:140px"><col style="width:120px"><col style="width:20%"><col><col style="width:100px"></colgroup>
             <thead><tr><th>접수</th><th>분류</th><th>보낸 사람</th><th>제목</th><th>상태</th></tr></thead>
-            <tbody>${rows.map((q) => html`<tr data-id="${q.id}"><td>${dateText(q.createdAt, true)}</td><td>${INQ_CAT[q.category] ?? q.category}</td><td>${q.user.isExpert ? "선생님" : "학생"} ${q.user.isExpert ? nameOf(q.user) : mask(q.user)}</td><td class="wr"><b>${q.title}</b></td>
+            <tbody>${rows.map((q) => html`<tr data-id="${q.id}"><td>${dateText(q.createdAt, true)}</td><td><span class="chip">${INQ_CAT[q.category] ?? q.category}</span></td><td>${q.user.isExpert ? "선생님" : "학생"} ${q.user.isExpert ? nameOf(q.user) : mask(q.user)}</td><td class="wr"><b>${q.title}</b></td>
               <td><span class="chip ${q.status === "open" ? "a" : "g"}">${q.status === "open" ? "답변 대기" : "답변 완료"}</span></td></tr>`)}</tbody></table></div>`
         : state.empty("조건에 맞는 문의가 없어요");
     });
@@ -63,11 +63,11 @@ async function faqList(el) {
   const draw = () =>
     view(el, () => api.faqs(), ({ faqs }) => {
       rows = faqs;
-      return html`<div class="bar"><span class="cnt">웹 고객센터에 보이는 순서대로예요(숫자가 작을수록 위).</span><span class="sp"></span><button type="button" class="btn p" data-new>+ 질문 추가</button></div>
+      return html`<div class="bar"><span class="cnt">웹 고객센터에 보이는 순서대로예요(숫자가 작을수록 위). {{ }}로 적힌 자리에는 정책의 기한 숫자가 들어가요.</span><span class="sp"></span><button type="button" class="btn p" data-new>+ 질문 추가</button></div>
         ${faqs.length
           ? html`<div class="tw"><table class="t"><colgroup><col style="width:64px"><col style="width:120px"><col><col style="width:80px"><col style="width:150px"></colgroup>
               <thead><tr><th>순서</th><th>분류</th><th>질문 · 답</th><th>노출</th><th></th></tr></thead>
-              <tbody>${faqs.map((f) => html`<tr><td>${f.sortOrder}</td><td>${f.category}</td><td class="wr"><b>${f.question}</b><br><small>${f.answer}</small></td>
+              <tbody>${faqs.map((f) => html`<tr><td>${f.sortOrder}</td><td><span class="chip">${INQ_CAT[f.category] ?? f.category}</span></td><td class="wr"><b>${f.question}</b><br><small>${f.answer}</small></td>
                 <td>${f.isActive ? html`<span class="chip g">보임</span>` : html`<span class="chip">숨김</span>`}</td><td class="num"><button type="button" class="btn s" data-edit="${f.id}">고치기</button> <button type="button" class="btn s d" data-del="${f.id}">지우기</button></td></tr>`)}</tbody></table></div>`
           : state.empty("등록한 질문이 없어요")}`;
     });
@@ -85,9 +85,9 @@ async function faqList(el) {
     const v = await confirmDialog({
       title: f ? "질문 고치기" : "질문 추가",
       fields: [
-        { key: "category", label: "분류", required: true, value: f?.category ?? "" },
+        { key: "category", label: "분류", type: "select", options: [...Object.entries(INQ_CAT), ...(f && !INQ_CAT[f.category] ? [[f.category, f.category]] : [])], value: f?.category ?? "order" },
         { key: "question", label: "질문", required: true, value: f?.question ?? "" },
-        { key: "answer", label: "답", type: "textarea", required: true, value: f?.answer ?? "" },
+        { key: "answer", label: "답({{ACCEPT_DAYS}} · {{DELIVER_DAYS}}는 정책의 수락 · 도착 기한 숫자로 바뀌어요)", type: "textarea", required: true, value: f?.answer ?? "" },
         { key: "sortOrder", label: "순서(숫자)", type: "number", value: f?.sortOrder ?? rows.length + 1 },
         { key: "isActive", label: "노출", type: "select", options: [["1", "보임"], ["0", "숨김"]], value: f && !f.isActive ? "0" : "1" },
       ],
@@ -139,8 +139,8 @@ async function reportList(el, tab, query) {
         <tbody>${rows.map((r) => html`<tr><td>${dateText(r.createdAt, true)}</td>
           ${dispute
             ? html`<td class="mono"><a href="#/orders?q=${r.targetId}">${orderNo(r.targetId)}</a></td><td class="wr">${r.order?.expertName ?? "-"}<br><small>${r.order ? label(ORDER_STATUS, r.order.status)[0] : ""}</small></td>`
-            : html`<td>${TARGET[r.targetType] ?? r.targetType}</td><td class="wr">${linkOf(r) ? html`<a href="${linkOf(r)}">${r.targetName ?? "보기"}</a>` : r.targetName ?? "-"}</td>`}
-          <td class="wr"><b>${r.reason}</b>${r.detail ? html`<br><small>${r.detail}</small>` : ""}${r.resolutionNote ? html`<br><small>메모: ${r.resolutionNote}</small>` : ""}</td><td>${mask(r.reporter)}</td><td><span class="chip ${REP_STATUS[r.status]?.[1] ?? ""}">${REP_STATUS[r.status]?.[0] ?? r.status}</span></td><td class="num">${acts(r)}</td></tr>`)}</tbody></table></div>`;
+            : html`<td><span class="chip">${TARGET[r.targetType] ?? r.targetType}</span></td><td class="wr">${linkOf(r) ? html`<a href="${linkOf(r)}">${r.targetName ?? "보기"}</a>` : r.targetName ?? "-"}</td>`}
+          <td class="wr"><b>${r.reason}</b>${r.detail ? html`<br><small class="pre">${r.detail}</small>` : ""}${r.resolutionNote ? html`<br><small>메모: ${r.resolutionNote}</small>` : ""}</td><td>${mask(r.reporter)}</td><td><span class="chip ${REP_STATUS[r.status]?.[1] ?? ""}">${REP_STATUS[r.status]?.[0] ?? r.status}</span></td><td class="num">${acts(r)}</td></tr>`)}</tbody></table></div>`;
     });
   await draw();
   listEl.onclick = async (e) => {

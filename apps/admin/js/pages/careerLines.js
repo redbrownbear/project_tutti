@@ -23,8 +23,8 @@ export async function careerLinesPage(el, { query }) {
             <thead><tr><th>선생님</th><th>목록에 보이는 모습</th><th>확인된 서류</th><th>처리한 날</th><th></th></tr></thead>
             <tbody>${rows.map((r) => html`<tr><td><b>${r.displayName ?? "-"}</b><br><span class="cnt">${r.categories.join(" · ") || r.email || ""}</span></td>
               <td><b>${r.displayName ?? "선생님"} 선생님</b> <span class="cnt">(${r.careerLine})</span>${r.note ? html`<br><span class="cnt">보낸 말: ${r.note}</span>` : ""}</td>
-              <td>${r.verifiedDocs ? `${r.verifiedDocs}개` : html`<span class="chip">없음</span>`} <a class="cnt" href="#/documents">서류 보기</a></td>
-              <td>${r.reviewedAt ? dateText(r.reviewedAt, true) : "-"}</td>
+              <td>${r.verifiedDocs ? `${r.verifiedDocs}개` : html`<span class="chip">없음</span>`} <a href="#/documents">서류 보기</a></td>
+              <td>${r.reviewedAt ? dateText(r.reviewedAt, true) : "—"}</td>
               <td>${tab !== "verified" ? html`<button type="button" class="btn p" data-ok="${r.expertId}">확인</button> ` : ""}${tab !== "fix_requested" ? html`<button type="button" class="btn" data-fix="${r.expertId}">수정 요청</button>` : ""}</td></tr>`)}</tbody></table></div>`
         : state.empty("이 상태의 대표 경력 한 줄이 없어요");
     });

@@ -4,11 +4,13 @@ import { api } from "../api.js";
 import { busy, confirmDialog, dateText, esc, html, state, toast, view } from "../shared/ui.js";
 
 const TABS = [["pending", "심사 대기"], ["approved", "승인"], ["rejected", "반려"], ["revoked", "되돌림"]];
+const CHIP = { pending: "a", approved: "g", rejected: "r", revoked: "" };
 const REASON = { dual_job: "겸직 규정", org_rule: "소속 단체 규정", safety: "신변 보호", other: "기타" };
 
 export async function anonymityPage(el, { query }) {
   const tab = TABS.some(([k]) => k === query.tab) ? query.tab : "pending";
-  el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div><div id="list"></div>`);
+  el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div>
+    <p class="note"><b>이름 가리기는 꼭 필요한 경우에만</b> 승인해요 — 재직 학교 · 기관의 <b>겸직 규정</b>, 오케스트라 · 합창단 등 <b>소속 단체 규정</b>, <b>신변 보호</b>. 승인하면 학생에게 「김OO 선생님」으로 보이고 사진이 가려져요. 학교 · 경력 · 수상은 그대로 보여요.</p><div id="list"></div>`);
   el.querySelector(".tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
     if (b) location.hash = `#/anonymity?tab=${b.dataset.tab}`;
@@ -19,12 +21,12 @@ export async function anonymityPage(el, { query }) {
     view(listEl, () => api.anonymityRequests(tab), ({ requests }) => {
       rows = requests;
       return rows.length
-        ? html`<div class="tw"><table class="t"><colgroup><col style="width:18%"><col><col style="width:14%"><col style="width:20%"></colgroup>
-            <thead><tr><th>선생님</th><th>사유 · 설명</th><th>신청한 날</th><th></th></tr></thead>
-            <tbody>${rows.map((r) => html`<tr><td><b>${r.displayName ?? "-"}</b><br><span class="cnt">${r.email ?? ""}</span><br><span class="cnt">보일 이름: ${r.maskedName ?? "-"}</span></td>
-              <td><span class="chip">${REASON[r.reason] ?? r.reason ?? "-"}</span><br>${r.detail ?? ""}${r.reviewNote ? html`<br><span class="cnt">처리: ${r.reviewNote}</span>` : ""}</td>
-              <td>${dateText(r.requestedAt, true)}</td>
-              <td>${r.fileId ? html`<button type="button" class="btn" data-file="${r.expertId}">증빙 보기</button> ` : ""}${tab === "pending" ? html`<button type="button" class="btn p" data-ok="${r.expertId}">승인</button> <button type="button" class="btn" data-no="${r.expertId}">반려</button>` : ""}${tab === "approved" ? html`<button type="button" class="btn" data-back="${r.expertId}">실명으로 되돌리기</button>` : ""}</td></tr>`)}</tbody></table></div>`
+        ? html`<div class="tw"><table class="t"><colgroup><col style="width:20%"><col><col style="width:110px"><col style="width:140px"><col style="width:100px"><col style="width:190px"></colgroup>
+            <thead><tr><th>선생님</th><th>사유</th><th>증빙</th><th>신청한 때</th><th>상태</th><th></th></tr></thead>
+            <tbody>${rows.map((r) => html`<tr><td><b>${r.displayName ?? "-"}</b>${r.email ? html`<br><span class="cnt">${r.email}</span>` : ""}<br><span class="cnt">보일 이름: ${r.maskedName ?? "-"}</span></td>
+              <td class="wr"><b>${REASON[r.reason] ?? r.reason ?? "—"}</b>${r.detail ? html`<br><small>${r.detail}</small>` : ""}${r.reviewNote ? html`<br><span class="cnt">처리: ${r.reviewNote}</span>` : ""}</td>
+              <td>${r.fileId ? html`<button type="button" class="btn s" data-file="${r.expertId}">증빙 보기</button>` : html`<span class="cnt">없음</span>`}</td><td>${dateText(r.requestedAt, true)}</td><td><span class="chip ${CHIP[tab]}">${TABS.find(([k]) => k === tab)[1]}</span></td>
+              <td class="num">${tab === "pending" ? html`<button type="button" class="btn p" data-ok="${r.expertId}">승인</button> <button type="button" class="btn d" data-no="${r.expertId}">반려</button>` : ""}${tab === "approved" ? html`<button type="button" class="btn" data-back="${r.expertId}">실명으로 되돌리기</button>` : ""}</td></tr>`)}</tbody></table></div>`
         : state.empty("이 상태의 신청이 없어요");
     });
   await draw();

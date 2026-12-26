@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { AGE, bankName, BIZ, DEGREE, EXPERT_STATUS, GENDER, GENRE, GOAL, KIND, SCHOOL_STATUS, TEACHING_ROLE } from "../labels.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { link, mini, onTabs, select, tabsHtml } from "./kit.js";
+import { link, mini, phoneText, onTabs, select, tabsHtml } from "./kit.js";
 import { closePanel, openPanel } from "./panel.js";
 
 const TABS = [["pending", "심사 대기"], ["approved", "승인"], ["rejected", "반려"], ["suspended", "자격 해제"], ["draft", "작성 중"]];
@@ -36,7 +36,7 @@ export async function expertsPage(el, { query }) {
       if (!rows.length) return state.empty(`${TABS.find(([k]) => k === tab)[1]} 선생님이 없어요`);
       return html`<div class="bar"><span class="cnt">${rows.length}명</span></div><div class="tw"><table class="t"><colgroup><col style="width:110px"><col style="width:22%"><col><col style="width:150px"><col style="width:140px"><col style="width:170px"></colgroup>
         <thead><tr><th>구분</th><th>신청자</th><th>장르 · 악기</th><th>제출 서류</th><th>${tab === "draft" ? "바뀐 날" : "신청 · 수정"}</th><th>상태</th></tr></thead>
-        <tbody>${rows.map((x) => html`<tr data-id="${x.id}"><td>${x.preregistered ? "사전 등록" : "가입 심사"}</td><td><b>${x.displayName || "(이름 없음)"}</b></td><td class="wr">${instruments(x)}</td>
+        <tbody>${rows.map((x) => html`<tr data-id="${x.id}"><td><span class="chip ${x.preregistered ? "" : "k"}">${x.preregistered ? "사전 등록" : "가입 심사"}</span></td><td><b>${x.displayName || "(이름 없음)"}</b></td><td class="wr">${instruments(x)}</td>
           <td>${x.documents?.total ? `확인 ${x.documents.verified} / ${x.documents.total}` : html`<span class="cnt">없음</span>`}</td><td>${dateText(x.updatedAt, true)}</td>
           <td><span class="chip ${EXPERT_CHIP[x.status] ?? ""}">${EXPERT_STATUS[x.status] ?? x.status}</span>${x.noResponseCount ? html` <span class="chip r" title="수락 · 도착 기한을 넘겨 자동 환불된 주문 수">무응답 ${x.noResponseCount}</span>` : ""}</td></tr>`)}</tbody></table></div>`;
     });
@@ -58,7 +58,8 @@ export function openExpert(x, redraw) {
   const c = o.career ?? {};
   const edu = (lv) => list((c.education ?? []).filter((e) => e.level === lv), (e) => [e.school, e.major, SCHOOL_STATUS[e.status]].filter(Boolean).join(" · "));
   const goals = f.lessonGoals ?? [];
-  const levels = Object.values(o.lessonLevels ?? {}).flat().join(" · ");
+  // 레슨 대상 순서대로
+  const levels = Object.keys(GOAL).flatMap((g) => o.lessonLevels?.[g] ?? []).join(" · ");
   const degree = c.degree ?? ["dr", "ms", "un", "hs"].find((d) => (c.education ?? []).some((e) => e.level === d));
   const otherSchools = (f.schools ?? []).filter((s) => ![...(c.education ?? []), ...(c.teaching ?? [])].some((e) => e.school === s.name));
   p.innerHTML = String(html`<div class="ph"><div><small>선생님${x.categories?.length ? ` · ${[...new Set(x.categories.map((k) => k.name))].join(" · ")}` : ""}${x.preregistered ? " · 사전 등록" : ""}</small><h2>${x.displayName || "(이름 없음)"}<span class="chip ${EXPERT_CHIP[x.status] ?? ""}">${EXPERT_STATUS[x.status] ?? x.status}</span></h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
@@ -70,7 +71,7 @@ export function openExpert(x, redraw) {
           ${line("프로필 사진", html`${o.hasPhoto ? html`<button type="button" class="btn s" id="photo">사진 보기</button>` : "없음"} <small>랜딩 사용 ${o.landingPhoto ? "동의" : "동의 안 함"}</small>`)}
           ${line("이름 · 영문", `${x.displayName || "-"} · ${o.englishName || "—"}`)}
           ${line("성별 · 출생연도", o.gender || o.birthYear ? `${GENDER[o.gender] ?? "—"} · ${o.birthYear ? `${o.birthYear}년` : "—"}` : "")}
-          ${line("휴대폰 · 이메일", html`${o.contact?.phone || "—"} · ${o.contact?.email || x.email || "—"} <small>운영팀만 봄${o.contact?.emailPublic ? " · 이메일은 공개" : ""}</small>`)}
+          ${line("휴대폰 · 이메일", html`${phoneText(o.contact?.phone) || "—"} · ${o.contact?.email || x.email || "—"} <small>운영팀만 봄${o.contact?.emailPublic ? " · 이메일은 공개" : ""}</small>`)}
           <dt>이름 가리기</dt><dd id="anon">—</dd></dl>
         <h5 class="ob8">2 가르치는 분야</h5><dl class="kv">${line("장르 · 악기", x.categories?.length ? instruments(x) : "")}</dl>
         <h5 class="ob8">3 가르치는 학생</h5><dl class="kv">
@@ -100,8 +101,8 @@ export function openExpert(x, redraw) {
   const alive = () => mark.isConnected;
   const drawDocs = () =>
     view($("#docs"), () => Promise.all(["pending", "verified", "rejected"].map((s) => api.expertDocuments(s, x.id))).then((r) => r.flatMap((y) => y.documents)), (docs) =>
-      mini(["종류", "서류", "상태", ""], docs.map((d) => html`<tr><td>${DOC[d.kind] ?? d.kind}</td><td>${d.title}${d.reviewNote ? html` <small>${d.reviewNote}</small>` : ""}</td><td>${docChip(d.status)}</td>
-        <td class="num"><button type="button" class="btn s" data-file="${d.id}">열어 보기</button>${d.status === "pending" ? html` <button type="button" class="btn s p" data-ok="${d.id}">확인</button> <button type="button" class="btn s" data-no="${d.id}">반려</button>` : ""}</td></tr>`), "올린 서류가 없어요"));
+      mini(["종류", "서류", "상태", ""], docs.map((d) => html`<tr><td>${DOC[d.kind] ?? d.kind}</td><td>${d.title}${d.reviewNote ? html` <small>사유: ${d.reviewNote}</small>` : ""}</td><td>${docChip(d.status)}</td>
+        <td class="num"><button type="button" class="btn s" data-file="${d.id}">열어 보기</button>${d.status === "pending" ? html` <button type="button" class="btn s p" data-ok="${d.id}">확인</button> <button type="button" class="btn s d" data-no="${d.id}">반려</button>` : ""}</td></tr>`), "올린 서류가 없어요"));
   drawDocs();
   api.expertVideos(x.id).then(({ media = [] }) => {
     if (alive()) $("#vids").innerHTML = String(media.length ? html`${media.map((v) => html`<div>${docChip(v.status)} <a href="${v.url}" target="_blank" rel="noopener">${v.title || "제목 없음"}</a></div>`)}${media.some((v) => v.status === "pending") ? html`<a href="#/videos">소개 영상 검수로 가기</a>` : ""}` : none);

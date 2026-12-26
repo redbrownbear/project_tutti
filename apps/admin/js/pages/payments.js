@@ -36,13 +36,13 @@ export async function paymentsPage(el, { query }) {
   onFilter(el.querySelector("#f"), (v) => (location.hash = link("/payments", v)));
   const draw = () => pagedTable(listEl, (cursor) => api.payments({ status: status || undefined, kind: kind || undefined, q: q || undefined, cursor }), "payments", {
     empty: "조건에 맞는 결제가 없어요",
-    head: html`<colgroup><col style="width:132px"><col style="width:92px"><col style="width:92px"><col><col style="width:128px"><col style="width:90px"><col style="width:92px"><col style="width:92px"><col style="width:84px"><col style="width:100px"></colgroup>
+    head: html`<colgroup><col style="width:132px"><col style="width:92px"><col style="width:92px"><col><col style="width:128px"><col style="width:90px"><col style="width:92px"><col style="width:92px"><col style="width:100px"><col style="width:116px"></colgroup>
       <thead><tr><th>결제일</th><th>주문번호</th><th>상품</th><th>PG 거래번호</th><th>결제 수단</th><th>학생</th><th class="num">금액</th><th class="num">환불액</th><th>상태</th><th>주문 상태</th></tr></thead>`,
     row: (pm) => {
       const [pn, pc] = label(PAYMENT_STATUS, pm.status);
       const [on, oc] = label(ORDER_STATUS, pm.orderStatus);
       return html`<tr data-id="${pm.id}"><td>${dateText(pm.approvedAt ?? pm.createdAt, true)}</td><td class="mono">${orderNo(pm.orderId)}</td><td>${KIND[pm.kind] ?? pm.kind}</td><td class="mono"><small>${PG[pm.provider] ?? pm.provider}</small> ${pm.providerOrderId}</td><td>${pm.method ?? "—"}</td>
-        <td>${mask(pm.buyer)}</td><td class="num">${won(pm.amountKrw)}</td><td class="num">${pm.canceledKrw ? `−${won(pm.canceledKrw)}` : "—"}</td><td><span class="chip ${pc}">${pn}</span></td><td><span class="chip ${oc}">${on}</span></td></tr>`;
+        <td>${mask(pm.buyer)}</td><td class="num">${won(pm.amountKrw)}</td><td class="num">${pm.canceledKrw ? html`<span class="neg">−${won(pm.canceledKrw)}</span>` : "—"}</td><td><span class="chip ${pc}">${pn}</span></td><td><span class="chip ${oc}">${on}</span></td></tr>`;
     },
     onRow: (pm) => openOrder(pm.orderId, draw),
   });

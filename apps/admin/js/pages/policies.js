@@ -79,6 +79,7 @@ function valueText(key, v) {
   if (typeof v === "object") return JSON.stringify(v);
   const unit = META[key]?.[3] ?? "";
   if (unit === "시간" && v >= 24 && v % 24 === 0) return html`${v / 24}일 <small>${v}시간</small>`;
+  if (unit === "초" && v >= 60 && v % 60 === 0) return html`${v / 60}분 <small>${v}초</small>`;
   if (key === "settlement_payout_day") return `다음 달 ${v}일`;
   return `${unit === "원" ? Number(v).toLocaleString("ko-KR") : v}${unit}`;
 }
@@ -97,7 +98,7 @@ export async function policiesPage(el) {
         <thead><tr><th>구분</th><th>항목</th><th>지금 값</th><th>설명</th><th>바뀐 날</th><th></th></tr></thead>
         <tbody>${settings.map((s) => {
           const [g, n, d] = metaOf(s);
-          return html`<tr><td>${g}</td><td class="wr" title="${s.label}"><b>${n}</b></td><td class="wr">${valueText(s.key, s.value)}</td><td class="wr"><small>${d}</small></td><td>${dateText(s.updatedAt)}</td><td class="num"><button type="button" class="btn s" data-key="${s.key}">수정</button></td></tr>`;
+          return html`<tr><td><small>${g}</small></td><td class="wr" title="${s.label}"><b>${n}</b></td><td class="wr">${valueText(s.key, s.value)}</td><td class="wr"><small>${d}</small></td><td>${dateText(s.updatedAt)}</td><td class="num"><button type="button" class="btn s" data-key="${s.key}">수정</button></td></tr>`;
         })}</tbody></table></div>`;
     });
   const drawHistory = () =>
@@ -108,7 +109,7 @@ export async function policiesPage(el) {
         const s = settings.find((x) => x.key === (l.detail?.key ?? l.targetId));
         return s ? metaOf(s)[1] : l.targetId ?? "정책";
       };
-      box.innerHTML = String(logs.length ? html`${logs.slice(0, 8).map((l) => html`<div class="li"><small>${dateText(l.createdAt, true)}</small><span class="gr"><b>${nameOf(l)}</b> ${detailText(l.detail)}</span><small>${l.actor ?? "시스템"}</small></div>`)}` : html`<div class="li"><span class="cnt">아직 바꾼 적이 없어요</span></div>`);
+      box.innerHTML = String(logs.length ? html`${logs.slice(0, 8).map((l) => html`<div class="li"><small>${dateText(l.createdAt, true)}</small><span class="gr"><b>${nameOf(l)}</b> ${detailText(l.detail)}</span><small>${l.actor ?? (l.actorId ? `회원 ${l.actorId.slice(0, 8)}` : "시스템")}</small></div>`)}` : html`<div class="li"><span class="cnt">아직 바꾼 적이 없어요</span></div>`);
     }, () => {});
   const drawFees = () =>
     view(fEl, () => api.feePolicies(), ({ policies }) =>

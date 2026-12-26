@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { PROVIDER } from "../labels.js";
 import { busy, bytesText, confirmDialog, dateText, html, msText, state, toast, view } from "../shared/ui.js";
-import { krw, link, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { krw, link, mask, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
 import { openOrder } from "./orders.js";
 
 const won = (n) => `${Number(n ?? 0).toLocaleString("ko-KR")}원`;
@@ -29,15 +29,15 @@ async function reviewList(el, { query }, tab) {
       if (!rows.length) return state.empty("해당하는 항목이 없어요");
       return tab === "docs"
         ? html`<div class="tw"><table class="t"><colgroup><col style="width:15%"><col style="width:11%"><col><col style="width:11%"><col style="width:230px"></colgroup><thead><tr><th>선생님</th><th>종류</th><th>내용</th><th>올린 날</th><th></th></tr></thead><tbody>${rows.map(
-            (d) => html`<tr><td><b>${d.expertName ?? "(이름 없음)"}</b></td><td>${DOC_KIND[d.kind] ?? d.kind}</td><td class="wr">${d.title}${d.reviewNote ? html` <small>${d.reviewNote}</small>` : ""}</td><td>${dateText(d.createdAt)}</td>
-              <td class="num"><button type="button" class="btn s" data-file="${d.id}">서류 보기</button>${status === "pending" ? html` <button type="button" class="btn s p" data-ok="${d.id}">확인</button> <button type="button" class="btn s" data-no="${d.id}">반려</button>` : ""}</td></tr>`,
+            (d) => html`<tr><td><b>${d.expertName ?? "(이름 없음)"}</b></td><td>${DOC_KIND[d.kind] ?? d.kind}</td><td class="wr">${d.title}${d.reviewNote ? html` <small>사유: ${d.reviewNote}</small>` : ""}</td><td>${dateText(d.createdAt)}</td>
+              <td class="num"><button type="button" class="btn s" data-file="${d.id}">서류 보기</button>${status === "pending" ? html` <button type="button" class="btn s p" data-ok="${d.id}">확인</button> <button type="button" class="btn s d" data-no="${d.id}">반려</button>` : ""}</td></tr>`,
           )}</tbody></table></div>`
         : html`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px">${rows.map((m) => {
             const id = youtubeId(m.url);
             return html`<div class="card" style="margin:0"><h3 style="display:block">${m.expertName ?? "(이름 없음)"} · ${m.title ?? "제목 없음"}</h3><div>
               ${id ? html`<div style="position:relative;aspect-ratio:16/9;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${m.title ?? "소개 영상"}" loading="lazy" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>` : ""}
-              <p style="margin:8px 0;font-size:12px"><a href="${m.url}" target="_blank" rel="noopener">${m.url}</a>${m.reviewNote ? ` · ${m.reviewNote}` : ""}</p>
-              ${status === "pending" ? html`<div class="bar" style="margin:0"><button type="button" class="btn p" data-ok="${m.id}">공개</button><button type="button" class="btn" data-no="${m.id}">반려</button></div>` : ""}</div></div>`;
+              <p style="margin:8px 0;font-size:12px"><a class="lk" href="${m.url}" target="_blank" rel="noopener">${m.url}</a>${m.reviewNote ? ` · ${m.reviewNote}` : ""}</p>
+              ${status === "pending" ? html`<div class="bar" style="margin:0"><button type="button" class="btn p" data-ok="${m.id}">공개</button><button type="button" class="btn d" data-no="${m.id}">반려</button></div>` : ""}</div></div>`;
           })}</div>`;
     });
   await draw();
@@ -162,7 +162,7 @@ export async function filesPage(el, { query }) {
   const body = () =>
     files.length
       ? html`<div class="tw"><table class="t"><colgroup><col><col style="width:110px"><col style="width:20%"><col style="width:90px"><col style="width:100px"><col style="width:110px"><col style="width:110px"><col style="width:130px"></colgroup><thead><tr><th>종류</th><th>주문번호</th><th>올린 사람</th><th class="num">길이</th><th class="num">크기</th><th>올린 날</th><th>보관 기한</th><th>상태</th></tr></thead><tbody>${files.map(
-          (f) => html`<tr${f.orderId ? html` data-id="${f.orderId}"` : ""}><td>${FILE[f.kind] ?? f.kind}</td><td class="mono">${f.orderId ? orderNo(f.orderId) : "—"}</td><td>${f.ownerName ?? "-"} <small>${f.byExpert ? "선생님" : "학생"}</small></td><td class="num">${f.durationMs ? msText(f.durationMs) : "—"}</td><td class="num">${bytesText(f.bytes)}</td><td>${dateText(f.createdAt)}</td><td>${f.expiresAt ? dateText(f.expiresAt) : "정하지 않음"}</td><td><span class="chip ${f.past ? "r" : f.status === "uploaded" ? "g" : ""}">${f.past ? "보관 기한 지남" : { uploaded: "보관 중", pending: "올리는 중", delete_failed: "지우지 못함" }[f.status] ?? f.status}</span></td></tr>`,
+          (f) => html`<tr${f.orderId ? html` data-id="${f.orderId}"` : ""}><td><span class="chip ${["video", "audio"].includes(f.kind) ? "k" : ""}">${FILE[f.kind] ?? f.kind}</span></td><td class="mono">${f.orderId ? orderNo(f.orderId) : "—"}</td><td>${f.byExpert ? html`선생님 <small>${f.ownerName ?? ""}</small>` : html`학생 <small>${f.ownerName ? mask({ displayName: f.ownerName }) : ""}</small>`}</td><td class="num">${f.durationMs ? msText(f.durationMs) : "—"}</td><td class="num">${bytesText(f.bytes)}</td><td>${dateText(f.createdAt)}</td><td>${f.expiresAt ? dateText(f.expiresAt) : "정하지 않음"}</td><td><span class="chip ${f.past ? "r" : f.status === "uploaded" ? "g" : ""}">${f.past ? "보관 기한 지남" : { uploaded: "보관 중", pending: "올리는 중", delete_failed: "지우지 못함" }[f.status] ?? f.status}</span></td></tr>`,
         )}</tbody></table></div>${next ? html`<div class="bar" style="justify-content:center;margin-top:12px"><button type="button" class="btn" data-more>더 보기</button></div>` : ""}`
       : state.empty(tab === "expired" ? "보관 기한이 지난 파일이 없어요" : "파일이 없어요");
   await view(listEl, more, body);
