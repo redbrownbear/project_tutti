@@ -4,7 +4,8 @@ import { kstText } from "../lesson-ui.js";
 import { ACTIVE, DONE, awaitingAccept, isCritDraft, statusChip, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { orderCard } from "./order-buyer.js";
+import { critState, orderCard } from "./order-buyer.js";
+import { periodText } from "./order-info.js";
 
 const TABS = [
   ["all", tr("orders.001"), () => true],
@@ -63,23 +64,24 @@ export async function renderOrderList(el, { role, tab = "all", base, kind }) {
   });
 }
 
-/** 내 코멘트(웹 v15 12-20): 탭 전체 · 진행 중 · 보완 요청 · 확인 기다림 · 확인 완료. 악보 구매는 악보마켓 › 내가 산 악보에 */
+/** 내 코멘트(웹 v17): 탭 전체 · 진행 중 · 보완 요청 · 확인 기다림 · 완료 · 취소 · 환불. 어느 탭인지는 critState가 정한다. 악보 구매는 악보마켓 › 내가 산 악보에 */
 const MY_TABS = [
   ["all", tr("orders.001"), () => true],
-  ["ing", tr("orders.002"), (o) => ["paid", "waiting_submission", "submitted", "in_review"].includes(o.status) && !o.fixRequestOpen],
-  ["fix", tr("ov.tab_fix"), (o) => o.status === "revision_requested" || o.fixRequestOpen],
-  ["wait", tr("ov.tab_wait"), (o) => o.status === "feedback_completed" && !o.fixRequestOpen],
-  ["done", tr("ov.tab_done"), (o) => o.status === "completed"],
+  ["ing", tr("orders.002"), (o) => critState(o).tab === "ing"],
+  ["fix", tr("ov.tab_fix"), (o) => critState(o).tab === "fix"],
+  ["wait", tr("ov.tab_wait"), (o) => critState(o).tab === "ck"],
+  ["done", tr("v17c.tab_done"), (o) => critState(o).tab === "cf"],
+  ["cancel", tr("v17c.tab_cx"), (o) => critState(o).tab === "cx"],
 ];
 
 export async function ordersPage(el, { query = {} } = {}) {
   let tab = MY_TABS.some(([k]) => k === query.tab) ? query.tab : "all";
-  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${tr("v15.nav_my_comments")}</h1><p>${tr("w16c.list_sub")}</p></div><div id="list"></div></div>`);
+  el.innerHTML = String(html`<div class="wrap"><div class="pgh"><h1>${tr("v15.nav_my_comments")}</h1><p>${tr("v17c.list_sub")}</p></div><div id="list"></div></div>`);
   const listEl = el.querySelector("#list");
   let orders = [];
   // 카드에 쓰는 덧붙임: 가장 최근 제출(곡 이름 · 길이 · 결과 화면 주소), 정책 일수
   const subs = new Map();
-  const x = { acceptHours: null, autoDays: null };
+  const x = { acceptHours: null, autoDays: null, writeHours: null };
   const load = async () => {
     let cursor;
     do {
@@ -89,30 +91,26 @@ export async function ordersPage(el, { query = {} } = {}) {
       cursor = r.nextCursor ?? undefined;
     } while (cursor && orders.length < 300);
   };
-  /** 목록 응답에 없는 것(곡 이름, 보완 요청 사유 · 기한, 자동 취소 여부)을 주문별로 채운다 — 화면에 먼저 그리고 뒤따라 고친다 */
+  /** 목록 응답에 없는 것(연주 길이 · 결과 화면 주소 · 정책 일수)을 채운다 — 화면에 먼저 그리고 뒤따라 고친다 */
   const enrich = async () => {
     const [policy, expert] = await Promise.all([api.refundPolicy().catch(() => null), orders[0] ? api.expert(orders[0].expertId).catch(() => null) : null]);
     x.acceptHours = policy?.orderAcceptHours ?? null;
+    x.writeHours = policy?.orderFeedbackDeadlineHours ?? null;
     x.autoDays = expert?.expert?.policies?.order_auto_confirm_days ?? null;
-    await Promise.all(orders.slice(0, 60).map(async (o, i) => {
-      const needDetail = o.fixRequestOpen || ["revision_requested", "refunded", "refund_requested", "cancelled"].includes(o.status);
-      const [s, d] = await Promise.all([
-        ["paid", "waiting_submission"].includes(o.status) ? null : api.submissions(o.id).catch(() => null),
-        needDetail ? api.order(o.id).catch(() => null) : null,
-      ]);
+    await Promise.all(orders.filter((o) => !["paid", "waiting_submission"].includes(o.status)).slice(0, 60).map(async (o) => {
+      const s = await api.submissions(o.id).catch(() => null);
       const last = s?.submissions?.[s.submissions.length - 1];
       if (last) subs.set(o.id, last);
-      if (d?.order) orders[i] = { ...o, ...d.order };
     }));
   };
   const draw = () => {
     const f = MY_TABS.find(([k]) => k === tab)[2];
     const show = orders.filter(f);
-    const acceptDays = x.acceptHours ? Math.max(1, Math.round(x.acceptHours / 24)) : null;
+    const [a, w] = [periodText(x.acceptHours), periodText(x.writeHours)];
     return html`<div class="tabs oc" role="tablist">${MY_TABS.map(([k, n, g]) => html`<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${n}<em>${orders.filter(g).length}</em></button>`)}</div>
       <div class="sordl" style="padding-bottom:40px">${orders.length
-        ? html`${show.length ? show.map((o) => orderCard(o, subs.get(o.id), x)) : html`<p class="sub" style="padding:28px 0">${tr("w16c.list_none")}</p>`}
-          <p class="note" style="margin-top:16px">${acceptDays ? `${tr("w16c.list_note_accept", { n: acceptDays })} ` : ""}${x.autoDays ? `${tr("w16c.list_note_confirm", { n: x.autoDays })} ` : ""}${tr("w16c.list_note_fix")}</p>`
+        ? html`${show.length ? show.map((o) => orderCard(o, subs.get(o.id), x)) : html`<div class="w17no"><b>${tr("v17c.list_none")}</b></div>`}
+          <p class="note" style="margin-top:16px">${a && w ? `${tr("v17c.list_note", { a, w })} ` : ""}${x.autoDays ? tr("v17c.list_note2", { c: tr("unit.days", { n: x.autoDays }) }) : ""}</p>`
         : state.empty(tr("v15.orders_empty"), tr("v15.orders_empty_sub"), html`<a class="b" href="/">${tr("orders.020")}</a>`)}</div>`;
   };
   await view(listEl, load, draw);

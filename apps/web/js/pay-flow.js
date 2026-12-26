@@ -74,7 +74,7 @@ export async function startPayment(orderId) {
   const { testMode } = await api.paymentTestStatus().catch(() => ({ testMode: false }));
   if (testMode) {
     await api.testPay(orderId);
-    location.assign(`${location.origin}/orders/${orderId}`);
+    location.assign(`${location.origin}/orders/${orderId}?done=1`);
     return;
   }
   const { payment: p } = await api.preparePayment(orderId);
@@ -104,19 +104,20 @@ export async function finishPayment() {
   const bad = q.get("payfail");
   const orderId = ok ?? bad;
   if (!orderId || !/^[0-9a-f-]{36}$/i.test(orderId)) return null;
-  const go = () => history.replaceState(null, "", `/orders/${orderId}`);
+  // done=1: 코멘트 주문이면 「신청이 끝났어요」 화면(그 밖의 주문은 주문 화면 그대로)
+  const go = (paid) => history.replaceState(null, "", `/orders/${orderId}${paid ? "?done=1" : ""}`);
   if (bad) {
     go();
     return q.get("code") === "PAY_PROCESS_CANCELED" ? t("pay.cancelled") : t("pay.failed", { message: q.get("message") ?? "" }).trim();
   }
   // 페이플: 서버가 이미 승인했다
   if (q.get("done") === "1") {
-    go();
+    go(true);
     return t("pay.done");
   }
   try {
     await api.confirmPayment({ paymentKey: q.get("paymentKey") ?? "", orderId: q.get("orderId") ?? "", amount: Number(q.get("amount")) });
-    go();
+    go(true);
     return t("pay.done");
   } catch (err) {
     go();

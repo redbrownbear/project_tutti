@@ -1,0 +1,92 @@
+/* 웹 v17 — 코멘트 신청 · 주문(학생 · 선생님): 지금 상황 · 신청할 때 보낸 내용 · 자료 다시 올리기 · 보완 요청 · 신청 완료 */
+.w17now { margin: 0; font-size: 15px; line-height: 1.7; color: #3d3d39; word-break: keep-all; }
+.w17sit { margin-bottom: 14px; }
+.opflow + .w17sit { margin: 14px 0 22px; }
+.pn .pre, p.pre, dd.pre { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* 신청할 때 보낸 내용(접힘 칸) */
+.pn.w17rq { padding: 0; overflow: hidden; }
+.w17rq .hd { position: static; display: flex; width: 100%; height: auto; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.w17rq .hd b { display: block; font-size: 16px; font-weight: 700; }
+.w17rq .hd small { display: block; margin-top: 3px; font-size: 13px; color: #77776f; word-break: keep-all; }
+.w17rq .hd em { flex: none; font-style: normal; font-size: 13.5px; font-weight: 700; color: #191917; border: 1px solid #d9d8d2; border-radius: 8px; padding: 8px 14px; }
+.w17rq .hd:hover em { border-color: #191917; }
+.w17rq .hd:focus-visible { outline: 2px solid #191917; outline-offset: -3px; }
+.w17rq .bd { padding: 0 24px 24px; }
+.w17rq .bd[hidden] { display: none; }
+.w17rq .bd > h4:first-child { margin-top: 0; }
+#rsSide .pn h3 small { word-break: keep-all; }
+.w17rq h4 { margin: 22px 0 8px; padding-top: 18px; border-top: 1px solid #ecebe6; font-size: 14px; font-weight: 700; }
+.w17rq h4 small { font-weight: 500; color: #77776f; margin-left: 4px; }
+.w17rq dl { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 9px 16px; margin: 0; font-size: 14px; }
+.w17rq .f + dl { margin-top: 10px; }
+.w17rq dt { color: #77776f; }
+.w17rq dd { margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.w17rq dd i { font-style: normal; color: #77776f; }
+.w17rq .q { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; list-style: decimal; overflow-wrap: anywhere; }
+.w17rq .no { margin: 0; font-size: 14px; color: #77776f; }
+.w17rq .f, .w17re .f { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #ecebe6; border-radius: 10px; margin-top: 8px; }
+.w17re .f.on { border-color: #191917; }
+.w17rq .f > span { flex: none; font-size: 12px; font-weight: 700; color: #55554f; background: #f4f3ef; border-radius: 6px; padding: 5px 8px; }
+.w17rq .f > div, .w17re .f > div { flex: 1; min-width: 0; }
+.w17rq .f b, .w17re .f b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.w17rq .f small, .w17re .f small { display: block; font-size: 12.5px; color: #77776f; overflow-wrap: anywhere; }
+.w17re .f .b { flex: none; cursor: pointer; }
+.w17re [hidden] { display: none !important; }
+.w17re .why { margin: 0 0 6px; font-size: 14px; font-weight: 600; word-break: keep-all; }
+.w17re .w2fk { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13.5px; cursor: pointer; }
+.w17re .w2fk input { width: 16px; height: 16px; accent-color: #fb4913; }
+.w17re .note:empty { display: none; }
+
+/* 보완 요청 주고받은 내용 */
+.w17rv { margin: 0; font-size: 14px; }
+.w17rv dt { color: #77776f; margin-top: 12px; }
+.w17rv dd { margin: 4px 0 0; }
+.w17rv dd p { margin: 2px 0 0; line-height: 1.6; }
+
+/* 목록이 비었을 때 */
+.w17no { padding: 56px 20px; text-align: center; border: 1px solid #ecebe6; border-radius: 12px; background: #fff; margin-top: 10px; }
+.w17no b { font-size: 15px; font-weight: 600; color: #77776f; }
+
+/* 신청 화면: 목표별 칸 · 질문 더 쓰기 */
+.w2gi [hidden] { display: none; }
+.w17addq { margin-top: 12px; }
+
+/* 신청이 끝났어요 */
+.w17done { max-width: 560px; margin: 0 auto; padding: 72px 0 96px; text-align: center; }
+.w17done .ck { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 22px; border-radius: 50%; background: #fff1eb; }
+.w17done .ck::after { content: ""; width: 12px; height: 22px; margin-top: -6px; border: solid #fb4913; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.w17done h1 { margin: 0; font-size: 30px; }
+.w17done > p { margin: 12px 0 0; font-size: 15px; line-height: 1.7; color: #55554f; word-break: keep-all; text-wrap: balance; }
+.w17done .kv { margin-top: 32px; text-align: left; }
+.w17done .kv small { color: #77776f; }
+.w17done .acts { display: flex; justify-content: center; gap: 10px; margin-top: 28px; }
+
+/* 선생님: 곡 · 목표 칸 · 취소 줄 · 질문 답 */
+.w17gm .oddl { grid-template-columns: 110px minmax(0, 1fr); }
+.w17gm .oddl dd { text-align: left; overflow-wrap: anywhere; }
+.oprow.w17cx p { margin: 0; font-size: 13.5px; line-height: 1.6; color: #55554f; word-break: keep-all; }
+.cwqa + .cwqa { margin-top: 18px; }
+
+@media (max-width: 760px) {
+  .w17rq dl { grid-template-columns: 110px minmax(0, 1fr); }
+  .w17rq .hd { padding: 18px; }
+  .w17rq .bd { padding: 0 18px 20px; }
+  .oprow.w17cx { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+  .oprow.w17cx .t, .oprow.w17cx p { flex: 1 1 100%; }
+  .oprow.w17cx .am { flex: 1; text-align: left; }
+  .w17re .f { flex-wrap: wrap; }
+  .w17re .f > div { flex: 1 1 100%; }
+  .w17done { padding: 40px 0 64px; }
+  .w17done h1 { font-size: 25px; }
+  /* 큰 진행 막대는 세로로(글자가 잘리지 않게) */
+  .opflow.w17f { display: block; padding: 8px 18px !important; }
+  .opflow.w17f li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; padding: 9px 0 !important; }
+  .opflow.w17f li::before { display: none; }
+  .opflow.w17f li i { width: 28px !important; height: 28px !important; margin: 0; }
+  .opflow.w17f li b { margin: 0; font-size: 14px; }
+  .opflow.w17f li small { font-size: 12.5px; text-align: right; }
+}
+@media (max-width: 640px) {
+  .oprow .opbar li b, .oprow .opbar li small { white-space: normal !important; overflow: visible; font-size: 11px !important; line-height: 1.35; word-break: keep-all; }
+}

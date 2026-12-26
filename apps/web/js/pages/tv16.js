@@ -77,10 +77,15 @@ export function splitComments(comments = []) {
 }
 
 /** 진행 단계 막대(번호 동그라미). steps = [[이름, 'dn'|'cur'|'', 작은 글]] */
-export const flow = (steps) => html`<ol class="opflow">${steps.map(([n, c, s]) => html`<li class="${c}"><i></i><b>${n}</b><small>${s ?? ""}</small></li>`)}</ol>`;
+export const flow = (steps, cls = "") => html`<ol class="opflow ${cls}">${steps.map(([n, c, s]) => html`<li class="${c}"><i></i><b>${n}</b><small>${s ?? ""}</small></li>`)}</ol>`;
 
 /** 곡 이름: 제출에 적은 곡 → 없으면 상품 이름 */
-export const pieceTitle = (o, sub) => sub?.piece?.title || o.service?.title || "";
+export const pieceTitle = (o, sub) => sub?.piece?.title || o.piece?.title || o.service?.title || "";
+/** 취소 · 환불된 이유 → [칩, 한 줄] */
+export const cancelWhy = (o) => {
+  const k = { accept_timeout: "acc", deliver_timeout: "late", buyer: "self" }[o.endReason] ?? "etc";
+  return [t(`v17c.po_cx_${k}`), t(`v17c.po_cx_${k}_w`)];
+};
 export const whoText = (sub) => (sub?.anonymous ? t("po.anon") : "");
 export { raw };
 

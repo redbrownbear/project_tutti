@@ -5,7 +5,8 @@ import { teacherName } from "../labels.js";
 import { t as tr } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, html, msText, raw, toast } from "../shared/ui.js";
 import { mountYoutube } from "../youtube.js";
-import { FIX_REASON_TEXT, fileIcon, fixRequestDialog, issueDialog, md, pieceTitle, playLength, reviewDialog } from "./order-buyer.js";
+import { askEscalate, critState, fileIcon, fixRequestDialog, flowBar, issueDialog, md, nowBox, pieceTitle, playLength, reviewDialog, rvBox } from "./order-buyer.js";
+import { bindFold, pairAnswers, sentFold } from "./order-info.js";
 
 const SCORE_KEYS = ["accuracy", "rhythm", "tone", "pedal", "interpretation"];
 const ICON = {
@@ -18,8 +19,8 @@ const ICON = {
 export const isBuyerResult = (order) => order.myRole !== "expert" && !!order.deliveredAt && ["feedback_completed", "completed"].includes(order.status);
 
 export function buyerResultHtml({ s, order: o }) {
-  return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="/orders">${tr("v15.nav_my_comments")}</a><h1>${pieceTitle(o, s)}</h1></div>
-    <div class="cols w"><div><div class="viewer" id="rsView"></div><p class="note" style="margin-top:12px">${tr("w16c.vw_note")}</p></div>
+  return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="/orders">${tr("v15.nav_my_comments")}</a><h1>${pieceTitle(o, s)}</h1></div><div id="rsFlow"></div>
+    <div class="cols w"><div><div class="viewer" id="rsView"></div><p class="note" style="margin-top:12px">${tr("w16c.vw_note")}</p><div id="rsSent" style="margin-top:18px"></div></div>
     <aside id="rsSide"></aside></div></div>`;
 }
 
@@ -33,6 +34,13 @@ export async function mountBuyerResult(el, data, reload) {
   const rule = o.ratingRule ?? { max: 10 };
   const f = o.fixRequest;
   const waitingFix = f?.status === "waiting";
+  const v = critState(o, { autoDays: data.autoDays });
+  el.querySelector("#rsFlow").innerHTML = String(html`${flowBar(v)}${nowBox(v)}`);
+  const all = await api.submissions(o.id).then((r) => r.submissions ?? []).catch(() => [s]);
+  el.querySelector("#rsSent").innerHTML = String(sentFold(o, all, pieceTitle(o, s), md));
+  bindFold(el.querySelector("#rsSent"));
+  const { pairs, loose, numbered } = pairAnswers(s, texts);
+  const answer = (c) => html`<b class="a">A</b><p>${c.targetType === "time" ? html`<button type="button" class="at" data-seek="${c.atMs}">${msText(c.atMs)}</button>` : ""}${c.body ?? (c.voice ? tr("viewer.voice") : "")}</p>`;
   const days = Math.max(1, Math.round((Date.parse(o.deliveredAt) - Date.parse(o.createdAt)) / 86400_000));
   const len = playLength(o, s);
   const local = !s.youtube && !s.media.expired && (s.media.fileType === "video" || s.media.fileType === "audio");
@@ -41,6 +49,7 @@ export async function mountBuyerResult(el, data, reload) {
     if (o.status === "completed") {
       return html`<p class="note" style="margin:0">${o.review ? tr("w16c.after_done_review") : tr("w16c.after_done")}</p>${o.review ? "" : html`<button type="button" class="b w" style="margin-top:10px" data-act="review">${tr("orders.168")}</button>`}`;
     }
+    if (o.opsReview) return html`<button type="button" class="b w" disabled>${tr("v17c.ops_btn")}</button>`;
     if (waitingFix) return html`<button type="button" class="b w" disabled>${tr("w16c.after_wait_btn")}</button><p class="note" style="margin-top:10px">${tr("w16c.after_wait_note")}</p>`;
     return html`<button type="button" class="b dk w" data-act="complete">${tr("ov.confirm_ok")}</button>${o.review ? "" : html`<button type="button" class="b w" style="margin-top:8px" data-act="reviewconfirm">${tr("ov.review_confirm")}</button>`}
       <p class="note" style="margin-top:10px">${data.autoDays ? tr("w16c.after_note", { n: data.autoDays }) : tr("w16c.after_note0")} ${o.issueReportedAt ? "" : html`<button type="button" class="lnk m" data-act="issue">${tr("orders.176")}</button>`}</p>`;
@@ -48,15 +57,14 @@ export async function mountBuyerResult(el, data, reload) {
   const fix = () => {
     const head = (small) => html`<h3>${tr("w16c.fix_title")}${small ? html` <small>${small}</small>` : ""}</h3>`;
     if (o.status === "completed") return html`${head()}<p class="note" style="margin:0">${tr("w16c.fix_closed")} <a class="lnk m" href="/help">${tr("ov.contact")}</a></p>`;
-    if (waitingFix) return html`${head()}<p class="note" style="margin:0">${tr("w16c.fix_waiting", { reason: FIX_REASON_TEXT[f.reasonCode] ?? "" })}</p>`;
+    if (o.opsReview) return "";
     if (o.fixRequestOpenUntil) {
       return html`${head(tr("w16c.fix_small", { d: md(o.fixRequestOpenUntil) }))}<p class="note" style="margin:0 0 8px">${tr("w16c.fix_body")}</p><button type="button" class="b" data-act="fixreq">${tr("orders.103")}</button>`;
     }
-    // 이미 보낸 요청에 선생님이 답했거나, 요청 기간이 끝났다 — 내용과 「운영팀에 확인 요청」은 주문 상세에 있다
-    return html`${head()}<p class="note" style="margin:0">${f ? "" : tr("w16c.fix_over")}</p>${f ? html`<a class="b" href="/orders/${o.id}">${tr("w16c.fix_detail")}</a>` : html`<a class="lnk m" href="/help">${tr("ov.contact")}</a>`}`;
+    return html`${head()}<p class="note" style="margin:0">${tr("w16c.fix_over")}</p><a class="lnk m" href="/help">${tr("ov.contact")}</a>`;
   };
 
-  el.querySelector("#rsSide").innerHTML = String(html`<div class="arrive"><b>${name}</b>${tr("w16c.arrive", { n: days })}</div>
+  el.querySelector("#rsSide").innerHTML = String(html`<div class="arrive"><b>${name}</b>${f?.status === "resent" ? ` · ${tr("v17c.arrive_fixed", { d: md(f.resolvedAt) })}` : tr("w16c.arrive", { n: days })}</div>
     <div class="pn" style="margin-top:14px"><h3>${tr("w16c.rate_title")} <small>${tr("w16c.rate_small")}</small></h3>
       ${fb?.rating != null || fb?.headline
         ? html`<div class="rate5">${fb.rating != null ? html`<div class="sc"><b>${fb.rating}</b><small>/ ${rule.max}</small></div>` : ""}<p>${fb.headline ? `“${fb.headline}”` : ""}<span>${o.service?.expertDisplayName ?? ""}</span></p></div>
@@ -69,12 +77,10 @@ export async function mountBuyerResult(el, data, reload) {
       ${s.score ? html`<div class="up" style="margin-top:10px">${fileIcon(true)}<div class="gr"><b>${tr("w16c.up_score")}</b><small>${[s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize), tr("w16c.mine_score_sub")].filter(Boolean).join(" · ")}</small></div>${s.score.expired ? html`<small class="note">${tr("viewer.score_expired")}</small>` : html`<button type="button" class="b sm" data-act="score">${tr("w16c.mine_view")}</button>`}</div>` : ""}
       ${pages.length ? html`<button type="button" class="b w" style="margin-top:10px;display:inline-flex;gap:8px;justify-content:center;align-items:center" data-act="saveall">${ICON.down}${tr("w16c.mine_save_all")}</button>` : ""}</div>
     <div class="pn"><h3>${tr("w16c.qa_title")}</h3>
-      ${s.note ? html`<div class="w2qa"><b>Q</b><p>${s.note}</p></div>` : ""}
-      ${texts.length
-        ? texts.map((c) => html`<div class="w2qa"><b class="a">A</b><p>${c.targetType === "time" ? html`<button type="button" class="at" data-seek="${c.atMs}">${msText(c.atMs)}</button>` : ""}${c.body ?? (c.voice ? tr("viewer.voice") : "")}</p></div>`)
-        : html`<p class="note" style="margin:10px 0 0">${tr("w16c.qa_none")}</p>`}</div>
+      ${pairs.length ? pairs.map(({ q, a }, i) => html`<div class="w2qa"><b>${pairs.length > 1 ? `Q${i + 1}` : "Q"}</b><p>${q}</p>${a ? answer(a) : numbered || !loose.length ? html`<b class="a">A</b><p>${tr("v17c.noans")}</p>` : ""}</div>`) : html`<p class="note" style="margin:0">${tr("v17c.noq")}</p>`}
+      ${loose.map((c) => html`<div class="w2qa">${answer(c)}</div>`)}</div>
     <div class="pn"><h3>${tr("w16c.after_title")}</h3>${after()}</div>
-    <div class="pn">${fix()}</div>`);
+    ${f ? html`<div class="pn">${rvBox(o)}</div>` : fix() ? html`<div class="pn">${fix()}</div>` : ""}`);
 
   // ── 필기한 악보 뷰어 ──
   const urls = await Promise.all(pages.map((c) => api.mediaAccess(c.attachment.mediaId).then((a) => a.url).catch(() => null)));
@@ -204,6 +210,9 @@ export async function mountBuyerResult(el, data, reload) {
         await api.fixRequest(o.id, v);
         toast(tr("orders.098"));
         reload();
+      },
+      fixescalate: async () => {
+        if (await askEscalate(o)) reload();
       },
       issue: async () => {
         const reason = await issueDialog();
