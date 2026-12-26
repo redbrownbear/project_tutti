@@ -12,6 +12,11 @@ export type MyPayment = {
   id: string;
   orderId: string;
   orderTitle: string;
+  /** crit(악보 코멘트) · note(악보마켓) · lesson */
+  kind: string;
+  noteId: string | null;
+  /** 곡 이름(학생이 낸 것 중 가장 최근). 없으면 null */
+  pieceTitle: string | null;
   expertDisplayName: string | null;
   amountKrw: number;
   canceledKrw: number;
@@ -33,6 +38,9 @@ export async function listMyPayments(db: SqlExecutor, userId: string, limit: num
     id: string;
     order_id: string;
     title: string | null;
+    kind: string | null;
+    note_id: string | null;
+    piece: string | null;
     expert: string | null;
     amount_krw: string | number;
     canceled_krw: string | number;
@@ -42,6 +50,8 @@ export async function listMyPayments(db: SqlExecutor, userId: string, limit: num
     created_at: string;
   }>(
     `select p.id, p.order_id, o.service_snapshot->>'title' as title, o.service_snapshot->>'expertDisplayName' as expert,
+            o.service_snapshot->>'kind' as kind, o.note_id,
+            (select nullif(concat_ws(' ', s.composer, s.piece_title, s.movement), '') from submissions s where s.order_id = o.id order by s.seq desc limit 1) as piece,
             p.amount_krw, p.canceled_krw, p.status, o.status as order_status, p.approved_at::text, p.created_at::text
        from payments p join orders o on o.id = p.order_id
       where ${where} order by p.created_at desc, p.id desc limit $2`,
@@ -51,6 +61,9 @@ export async function listMyPayments(db: SqlExecutor, userId: string, limit: num
     id: r.id,
     orderId: r.order_id,
     orderTitle: r.title ?? '',
+    kind: r.kind ?? (r.note_id ? 'note' : 'crit'),
+    noteId: r.note_id,
+    pieceTitle: r.piece,
     expertDisplayName: r.expert,
     amountKrw: Number(r.amount_krw),
     canceledKrw: Number(r.canceled_krw),

@@ -21,12 +21,32 @@ export type StudentProfile = {
   levels: Record<string, string> | null;
   methods: ('comment' | 'online' | 'offline')[];
   region: string | null;
+  /** 배우고 싶은 음악(실용음악 취미, 웹 v17). 값은 화면 목록의 한국어 글자 그대로 */
+  musicStyle: MusicStyle | null;
   onboardedAt: string | null;
+};
+export type MusicStyle = { music: string[]; wants: string[]; other: string };
+/** 고객정보(웹 v17). 본인과 관리자만 본다 — 선생님에게 나가는 응답에는 넣지 않는다 */
+export type CustomerInfo = {
+  joinedBy: 'self' | 'guardian' | null;
+  birthDate: string | null;
+  /** 만 나이(한국 시간 오늘 기준) */
+  age: number | null;
+  guardianName: string | null;
+  phone: string | null;
+  /** 연락받을 이메일. 따로 적지 않았으면 로그인 계정 이메일 */
+  email: string | null;
+  guardianConsentAt: string | null;
+  /** 필수 칸이 모두 채워졌는지(옛 회원은 false) */
+  complete: boolean;
 };
 export type MyProfile = {
   id: string;
   email: string | null;
   displayName: string | null;
+  englishName: string | null;
+  nickname: string | null;
+  customer: CustomerInfo;
   student: StudentProfile;
   /** 이용 안내(튜토리얼)를 본 시각, 역할마다 */
   tutorial: { student: string | null; teacher: string | null };
@@ -46,11 +66,21 @@ export async function getMyProfile(db: SqlExecutor, userId: string): Promise<MyP
       methods: StudentProfile['methods'] | null;
       region: string | null;
       onboarded_at: string | null;
+      music_style: MusicStyle | null;
       tutorial_student_at: string | null;
       tutorial_teacher_at: string | null;
+      english_name: string | null;
+      nickname: string | null;
+      joined_by: CustomerInfo['joinedBy'];
+      birth_date: string | null;
+      guardian_name: string | null;
+      phone: string | null;
+      contact_email: string | null;
+      guardian_consent_at: string | null;
     }>(
-      `select u.id, u.email, u.display_name, s.category_ids, s.goals, s.level, s.genre, s.levels, s.methods, s.region,
-              s.onboarded_at::text, u.tutorial_student_at::text, u.tutorial_teacher_at::text
+      `select u.id, u.email, u.display_name, s.category_ids, s.goals, s.level, s.genre, s.levels, s.methods, s.region, s.music_style,
+              s.onboarded_at::text, u.tutorial_student_at::text, u.tutorial_teacher_at::text,
+              u.english_name, u.nickname, u.joined_by, u.birth_date::text, u.guardian_name, u.phone, u.contact_email, u.guardian_consent_at::text
          from users u left join student_profiles s on s.user_id = u.id where u.id = $1`,
       [userId],
     )
@@ -59,6 +89,18 @@ export async function getMyProfile(db: SqlExecutor, userId: string): Promise<MyP
     id: r.id,
     email: r.email,
     displayName: r.display_name,
+    englishName: r.english_name,
+    nickname: r.nickname,
+    customer: {
+      joinedBy: r.joined_by,
+      birthDate: r.birth_date,
+      age: r.birth_date ? ageOn(r.birth_date) : null,
+      guardianName: r.guardian_name,
+      phone: r.phone,
+      email: r.contact_email ?? r.email,
+      guardianConsentAt: r.guardian_consent_at,
+      complete: !!(r.joined_by && r.birth_date && r.phone && (r.contact_email ?? r.email) && (r.joined_by === 'self' || r.guardian_name)),
+    },
     student: {
       categoryIds: r.category_ids ?? [],
       goals: r.goals ?? [],
@@ -67,13 +109,25 @@ export async function getMyProfile(db: SqlExecutor, userId: string): Promise<MyP
       levels: r.levels,
       methods: r.methods ?? [],
       region: r.region,
+      musicStyle: r.music_style,
       onboardedAt: r.onboarded_at,
     },
     tutorial: { student: r.tutorial_student_at, teacher: r.tutorial_teacher_at },
   };
 }
 
+export type CustomerPatch = {
+  joinedBy: 'self' | 'guardian';
+  birthDate: string;
+  guardianName?: string | null | undefined;
+  phone: string;
+  email: string;
+  guardianConsent?: true | undefined;
+};
 export type ProfilePatch = {
+  englishName?: string | null | undefined;
+  nickname?: string | null | undefined;
+  customer?: CustomerPatch | undefined;
   displayName?: string | undefined;
   email?: string | null | undefined;
   categoryIds?: string[] | undefined;
@@ -83,6 +137,7 @@ export type ProfilePatch = {
   levels?: Record<string, string> | null | undefined;
   methods?: StudentProfile['methods'] | undefined;
   region?: string | null | undefined;
+  musicStyle?: MusicStyle | null | undefined;
   /** 가입 질문을 끝냈다고 표시 */
   onboarded?: true | undefined;
 };
@@ -91,6 +146,9 @@ export async function updateMyProfile(db: Db, userId: string, p: ProfilePatch): 
   await db.transaction(async (tx) => {
     if (p.displayName !== undefined) await tx.query('update users set display_name = $2 where id = $1', [userId, p.displayName]);
     if (p.email !== undefined) await tx.query('update users set email = $2 where id = $1', [userId, p.email]);
+    if (p.englishName !== undefined) await tx.query('update users set english_name = $2 where id = $1', [userId, p.englishName]);
+    if (p.nickname !== undefined) await tx.query('update users set nickname = $2 where id = $1', [userId, p.nickname]);
+    if (p.customer) await saveCustomer(tx, userId, p.customer);
     if (p.categoryIds?.length) {
       const ok = await tx.query<{ n: number }>('select count(*)::int as n from categories where id = any($1) and is_active', [p.categoryIds]);
       if (ok.rows[0]!.n !== new Set(p.categoryIds).size) throw new ApiError(400, 'validation', '고를 수 없는 분야가 있어요.');
@@ -105,19 +163,50 @@ export async function updateMyProfile(db: Db, userId: string, p: ProfilePatch): 
         [userId, p.categoryIds ? [...new Set(p.categoryIds)] : null, p.goals ? [...new Set(p.goals)] : null, p.level ?? null, p.level !== undefined],
       );
     }
-    if (p.genre !== undefined || p.levels !== undefined || p.methods !== undefined || p.region !== undefined || p.onboarded) {
+    if (p.genre !== undefined || p.levels !== undefined || p.methods !== undefined || p.region !== undefined || p.musicStyle !== undefined || p.onboarded) {
       await tx.query(`insert into student_profiles (user_id) values ($1) on conflict (user_id) do nothing`, [userId]);
       const cols: [string, unknown][] = [];
       if (p.genre !== undefined) cols.push(['genre', p.genre]);
       if (p.levels !== undefined) cols.push(['levels', p.levels === null ? null : JSON.stringify(p.levels)]);
       if (p.methods !== undefined) cols.push(['methods', [...new Set(p.methods)]]);
       if (p.region !== undefined) cols.push(['region', p.region]);
+      if (p.musicStyle !== undefined) cols.push(['music_style', p.musicStyle === null ? null : JSON.stringify(p.musicStyle)]);
       const sets = cols.map(([c], i) => `${c} = $${i + 2}`);
       if (p.onboarded) sets.push('onboarded_at = coalesce(onboarded_at, now())');
       await tx.query(`update student_profiles set ${sets.join(', ')} where user_id = $1`, [userId, ...cols.map(([, v]) => v)]);
     }
   });
   return getMyProfile(db, userId);
+}
+
+/** 만 나이('YYYY-MM-DD', 한국 시간 오늘 기준) */
+export function ageOn(birthDate: string, now = new Date()): number {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(now);
+  return Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (today.slice(5) < birthDate.slice(5) ? 1 : 0);
+}
+
+/**
+ * 고객정보 저장. 네 칸(가입한 사람 · 생년월일 · 휴대폰 · 이메일)은 모두 필수라 통째로 받는다.
+ * 만 14세 미만은 본인이 가입할 수 없고, 보호자(법정대리인)가 대신 가입하며 동의한 시각을 남긴다(이미 동의했으면 그대로).
+ */
+async function saveCustomer(tx: SqlExecutor, userId: string, c: CustomerPatch): Promise<void> {
+  const age = ageOn(c.birthDate);
+  if (c.birthDate < '1900-01-01' || age < 0) throw new ApiError(400, 'validation', '생년월일을 확인해 주세요.');
+  const guardian = c.joinedBy === 'guardian';
+  if (guardian && !c.guardianName) throw new ApiError(400, 'validation', '보호자 성명을 입력해 주세요.');
+  const minor = age < 14;
+  if (minor && !guardian) throw new ApiError(400, 'user.guardian_required', '만 14세 미만은 보호자가 가입해야 해요.');
+  if (minor && !c.guardianConsent) {
+    const had = (await tx.query('select 1 from users where id = $1 and guardian_consent_at is not null', [userId])).rows.length;
+    if (!had) throw new ApiError(400, 'user.guardian_consent_required', '만 14세 미만은 법정대리인(보호자) 동의가 필요해요.');
+  }
+  await tx.query(
+    `update users set joined_by = $2, birth_date = $3::date, guardian_name = $4, phone = $5, contact_email = $6,
+            birth_year = $7, age_confirmed_at = now(),
+            guardian_consent_at = case when $8::boolean then coalesce(guardian_consent_at, now()) else null end
+      where id = $1`,
+    [userId, c.joinedBy, c.birthDate, guardian ? c.guardianName : null, c.phone, c.email, Number(c.birthDate.slice(0, 4)), minor],
+  );
 }
 
 /** 만 14세 미만일 수 있는 태어난 해인지(한국 시간 올해 기준, 태어난 해만 알므로 넉넉히) */
@@ -177,6 +266,7 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
     }
     await tx.query(
       `update users set status = 'deleted', deleted_at = now(), email = null, display_name = null,
+              joined_by = null, birth_date = null, birth_year = null, guardian_name = null, phone = null, contact_email = null, english_name = null, nickname = null,
               firebase_uid = 'deleted:' || id::text where id = $1`,
       [userId],
     );

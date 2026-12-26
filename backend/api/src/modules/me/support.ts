@@ -2,6 +2,7 @@
 // 모두 로그인한 본인 것만 다룬다(사용자 id는 토큰에서 온 값만 쓴다).
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
+import { getSettings } from '../../lib/settings.js';
 
 // ── 고객센터 ─────────────────────────────────────────────
 
@@ -79,9 +80,16 @@ export async function createReport(
   return { id: rows[0]!.id, status: rows[0]!.status, createdAt: rows[0]!.created_at };
 }
 
+/** 답변 속 {{ACCEPT_DAYS}} · {{DELIVER_DAYS}}는 지금 정책값(일)으로 바꿔 내보낸다 — 정책을 바꾸면 FAQ도 따라간다 */
 export async function listFaqs(db: SqlExecutor) {
   const { rows } = await db.query<{ id: string; category: string; question: string; answer: string }>(
     'select id, category, question, answer from faqs where is_active order by sort_order, created_at',
   );
-  return rows;
+  if (!rows.some((r) => r.answer.includes('{{'))) return rows;
+  const s = await getSettings(db, ['order_accept_hours', 'order_feedback_deadline_hours']);
+  const days = (h: unknown) => (typeof h === 'number' && h > 0 ? `${Math.max(1, Math.round(h / 24))}일` : '정해진 기한');
+  return rows.map((r) => ({
+    ...r,
+    answer: r.answer.replaceAll('{{ACCEPT_DAYS}}일', days(s.order_accept_hours)).replaceAll('{{DELIVER_DAYS}}일', days(s.order_feedback_deadline_hours)),
+  }));
 }
