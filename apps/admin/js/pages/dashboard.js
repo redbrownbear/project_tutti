@@ -51,7 +51,7 @@ export async function dashboardPage(el) {
               })
             : html`<div class="li"><span class="cnt">임박한 주문이 없어요</span></div>`}</div></div>
           <div class="card"><h3>최근 작업 기록 <a href="#/operators?tab=logs">전체 보기 →</a></h3><div class="lis">${logs.length
-            ? logs.slice(0, 6).map((l) => html`<div class="li"><small>${dateText(l.createdAt, true).slice(5)}</small><span class="gr">${auditText(l)}</span><small>${l.actor ?? "시스템"}</small></div>`)
+            ? logs.slice(0, 6).map((l) => html`<div class="li"><small>${dateText(l.createdAt, true).slice(5)}</small><span class="gr">${auditText(l)}</span><small>${l.actor ?? (l.actorId ? `회원 ${l.actorId.slice(0, 8)}` : "시스템")}</small></div>`)
             : html`<div class="li"><span class="cnt">기록이 없어요</span></div>`}</div></div>
         </div><div>
           <div class="card"><h3>오늘 처리할 일</h3><div class="lis">${todo.length

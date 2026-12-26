@@ -54,4 +54,6 @@ export function dday(iso) {
   return html`<span class="dn ${n <= 1 || past ? "red" : ""}">${past ? "기한 지남" : n === 0 ? "D-DAY" : `D-${n}`}</span>`;
 }
 export const daysBetween = (a, b) => (a && b ? Math.max(0, kstDay(Date.parse(b)) - kstDay(Date.parse(a))) : null);
+/** 저장된 숫자 번호를 읽기 쉽게(01012345678 → 010-1234-5678). 해외 번호는 그대로 */
+export const phoneText = (v) => (/^01\d{8,9}$/.test(v ?? "") ? v.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : v);
 export const krw = (n) => html`${Number(n ?? 0).toLocaleString("ko-KR")}<small>원</small>`;

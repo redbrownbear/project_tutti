@@ -29,7 +29,7 @@ const QUESTIONS = [
   ["④ 지금 어느 단계예요?", "전공 레슨 4개 · 취미 초보 3개", "필터 「단계」"],
 ];
 
-const table = (head, rows) => html`<div class="tw"><table class="t"><thead><tr>${head.map((h) => html`<th>${h}</th>`)}</tr></thead><tbody>${rows.map((r) => html`<tr>${r.map((c, i) => html`<td class="wr">${i ? c : html`<b>${c}</b>`}</td>`)}</tr>`)}</tbody></table></div>`;
+const table = (head, rows, { strong = 0, cols = [] } = {}) => html`<div class="tw"><table class="t">${cols.length ? html`<colgroup>${cols.map((w) => html`<col${w ? html` style="width:${w}"` : ""}>`)}</colgroup>` : ""}<thead><tr>${head.map((h) => html`<th>${h}</th>`)}</tr></thead><tbody>${rows.map((r) => html`<tr>${r.map((c, i) => html`<td class="wr">${i === strong ? html`<b>${c}</b>` : c}</td>`)}</tr>`)}</tbody></table></div>`;
 
 export async function curationPage(el, { query }) {
   const tab = ["filters", "order"].includes(query.tab) ? query.tab : "sections";
@@ -38,9 +38,9 @@ export async function curationPage(el, { query }) {
   const body = el.querySelector("#body");
   if (tab === "order") return orderTab(body, query.category);
   body.innerHTML = String(tab === "sections"
-    ? html`<p class="note">웹 「선생님 찾기」에 보이는 구성이에요. 로그인 전과 후가 같은 화면이고, 로그인 전에는 목적 · 단계가 비어 있어요. 검색 결과의 기본 순서는 「선생님 기본 순서」 탭에서 악기마다 정해요.</p>${table(["순서", "섹션", "보이는 선생님", "순서 기준", "필터 · 정렬"], SECTIONS)}`
-    : html`<p class="note">로그인한 학생의 「내 맞춤 선생님」에 걸리는 필터예요. 인기 · 최근 등록에는 걸리지 않고, 고른 값은 검색으로 이어지지 않아요. 학생 나이는 필터 버튼 없이 가입 때 적은 생년월일로 맞춰요.</p>${table(["필터", "고를 수 있는 값", "어디서 오는 값", "메모"], FILTERS)}
-        <div class="card" style="margin-top:12px"><h3>학생 가입 질문</h3><div>${table(["질문", "선택지", "쓰이는 곳"], QUESTIONS)}</div></div>`);
+    ? html`<p class="note">웹 「선생님 찾기」에 보이는 구성이에요. 로그인 전과 후가 같은 화면이고, 로그인 전에는 목적 · 단계가 비어 있어요. 검색 결과의 기본 순서는 「선생님 기본 순서」 탭에서 악기마다 정해요.</p>${table(["순서", "섹션", "보이는 선생님", "순서 기준", "필터 · 정렬"], SECTIONS, { strong: 1, cols: ["120px", "18%", "20%", "24%"] })}`
+    : html`<p class="note">로그인한 학생의 「내 맞춤 선생님」에 걸리는 필터예요. 인기 · 최근 등록에는 걸리지 않고, 고른 값은 검색으로 이어지지 않아요. 학생 나이는 필터 버튼 없이 가입 때 적은 생년월일로 맞춰요.</p>${table(["필터", "고를 수 있는 값", "어디서 오는 값", "메모"], FILTERS, { cols: ["20%", "32%", "22%"] })}
+        <div class="card" style="margin-top:12px"><h3>학생 가입 질문</h3><div>${table(["질문", "선택지", "쓰이는 곳"], QUESTIONS, { cols: ["22%", "44%"] })}</div></div>`);
 }
 
 /** 악기마다 선생님 순서. 옮기기는 화면에서만 바뀌고 「저장」을 눌러야 학생 화면에 반영된다 */
@@ -58,7 +58,7 @@ async function orderTab(el, categoryId) {
   const genre = cur.genre ?? "";
   const genres = [...new Set(cats.map((c) => c.genre ?? ""))];
   el.innerHTML = String(html`<p class="note">웹 「선생님 찾기」에서 학생이 정렬을 고르지 않았을 때 보이는 순서예요. 악기마다 따로 정해요. 순서를 정한 뒤 승인된 선생님은 <b>맨 아래</b>에 최신 등록 순으로 붙어요.</p>
-    <form class="bar">${genres.length > 1 ? select("genre", "장르", genres.map((g) => [g, GENRE[g] ?? "그 밖"]), genre) : ""}${select("category", "악기", cats.filter((c) => (c.genre ?? "") === genre).map((c) => [c.id, `${c.name} (${c.expertCount}명)`]), cur.id)}</form><div id="ord"></div>`);
+    <form class="bar">${genres.length > 1 ? select("genre", "장르", genres.map((g) => [g, GENRE[g] ?? "그 밖"]), genre) : ""}${select("category", "악기", cats.filter((c) => (c.genre ?? "") === genre).map((c) => [c.id, c.name]), cur.id)}</form><div id="ord"></div>`);
   el.querySelector("form").addEventListener("change", (e) => {
     const id = e.target.name === "genre" ? (cats.filter((c) => (c.genre ?? "") === e.target.value).sort((a, b) => b.expertCount - a.expertCount)[0]?.id) : e.target.value;
     location.hash = link("/curation", { tab: "order", category: id });
@@ -78,7 +78,7 @@ async function orderTab(el, categoryId) {
     const dirty = key() !== saved;
     return html`<div class="bar"><span class="cnt"><b>${cur.name}</b> ${rows.length}명 · ${fixed ? "정한 순서대로 보여요" : "아직 정하지 않아 최신 등록 순으로 보여요"}</span><span class="sp"></span>${fixed ? html`<button type="button" class="btn" data-reset>정한 순서 없애기</button>` : ""}<button type="button" class="btn" data-undo${dirty ? "" : html` disabled`}>되돌리기</button><button type="button" class="btn p" data-save${dirty || !fixed ? "" : html` disabled`}>저장</button></div>
       <div class="tw"><table class="t"><colgroup><col style="width:56px"><col><col style="width:80px"><col style="width:110px"><col style="width:190px"></colgroup><thead><tr><th>순서</th><th>선생님</th><th class="num">후기</th><th class="num">30일 신청</th><th></th></tr></thead>
-        <tbody>${rows.map((x, i) => html`<tr><td class="num"><b>${i + 1}</b></td><td class="wr"><b>${x.displayName || "(이름 없음)"}</b>${x.careerLine ? html`<br><small>${x.careerLine}</small>` : ""}${fixed && x.position == null ? html` <span class="chip a">새 선생님</span>` : ""}</td><td class="num">${x.reviewCount ?? 0}</td><td class="num">${x.orders30d ?? 0}건</td>
+        <tbody>${rows.map((x, i) => html`<tr><td><b>${i + 1}</b></td><td class="wr"><b>${x.displayName || "(이름 없음)"}</b>${x.careerLine ? html`<br><small>${x.careerLine}</small>` : ""}${fixed && x.position == null ? html` <span class="chip a">새 선생님</span>` : ""}</td><td class="num">${x.reviewCount ?? 0}</td><td class="num">${x.orders30d ?? 0}건</td>
           <td class="num"><button type="button" class="btn s" data-mv="top" data-i="${i}"${i ? "" : html` disabled`}>맨 위로</button> <button type="button" class="btn s" data-mv="-1" data-i="${i}" aria-label="위로"${i ? "" : html` disabled`}>↑</button> <button type="button" class="btn s" data-mv="1" data-i="${i}" aria-label="아래로"${i < rows.length - 1 ? "" : html` disabled`}>↓</button></td></tr>`)}</tbody></table></div>`;
   };
   await view(box, () => api.expertOrder(cur.id).catch((e) => (e?.status === 404 ? { missing: true } : Promise.reject(e))), (r) => {

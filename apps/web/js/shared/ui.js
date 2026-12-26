@@ -138,8 +138,9 @@ export function toast(message) {
 }
 
 /** 확인 창. 확인을 누르면 true, 입력 칸이 있으면 그 값들을 돌려준다. 닫으면 null. */
-/** 받침에 맞는 목적격 조사(을/를). 한글이 아니면 '을(를)' */
-export function eulReul(word) {
+/** 받침에 맞는 목적격 조사(을/를). 뒤에 붙은 괄호 설명은 빼고, 한글이 아니면 '을(를)' */
+export function eulReul(label) {
+  const word = String(label).replace(/\s*\([^()]*\)\s*$/, "") || label;
   const c = String(word).trim().slice(-1).charCodeAt(0);
   if (!(c >= 0xac00 && c <= 0xd7a3)) return `${word}을(를)`;
   return `${word}${(c - 0xac00) % 28 ? "을" : "를"}`;

@@ -41,7 +41,7 @@ async function notesList(el, { query }, base) {
       return html`<div class="bar"><span class="cnt">${rows.length}곡</span></div><div class="tw"><table class="t"><colgroup><col style="width:17%"><col><col style="width:56px"><col style="width:100px"><col style="width:90px"><col style="width:120px"><col style="width:70px"><col style="width:100px"><col style="width:96px"></colgroup>
         <thead><tr><th>선생님</th><th>곡</th><th class="num">쪽</th><th class="num">가격</th><th>맛보기</th><th>저작권</th><th class="num">판매</th><th>올린 날</th><th>상태</th></tr></thead>
         <tbody>${rows.map((n) => html`<tr data-id="${n.id}"><td><b>${n.expertDisplayName ?? "-"}</b> <small>${n.category?.name ?? ""}</small></td><td class="wr"><b>${n.title}</b>${n.composer ? html` <small>${n.composer}</small>` : ""} <span class="chip">${KIND[n.kind] ?? "코멘트 노트"}</span></td>
-          <td class="num">${n.pageCount}</td><td class="num">${won(n.priceKrw)}</td><td>1~${n.previewBars ?? 8}마디</td><td>${n.copyrightConfirmed ? "확인 체크" : html`<span class="chip a">확인 필요</span>`}</td><td class="num">${n.salesCount ?? 0}건</td><td>${dateText(n.createdAt)}</td><td><span class="chip ${CHIP[n.status] ?? ""}">${NAME[n.status] ?? n.status}</span></td></tr>`)}</tbody></table></div>`;
+          <td class="num">${n.pageCount}</td><td class="num">${won(n.priceKrw)}</td><td>1~${n.previewBars ?? 8}마디</td><td>${n.copyrightConfirmed ? html`<span class="chip g">확인 체크</span>` : html`<span class="chip a">확인 필요</span>`}</td><td class="num">${n.salesCount ?? 0}건</td><td>${dateText(n.createdAt)}</td><td><span class="chip ${CHIP[n.status] ?? ""}">${NAME[n.status] ?? n.status}</span></td></tr>`)}</tbody></table></div>`;
     });
   await draw();
   listEl.onclick = (e) => {

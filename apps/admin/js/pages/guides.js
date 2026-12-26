@@ -17,7 +17,7 @@ const ITEMS = [
   ["2 가르치는 분야", "큰 분류 · 장르", "필수", "찾기 · 프로필", "악기 고르기", "—"],
   ["2 가르치는 분야", "악기 · 파트", "필수 · 여러 개", "찾기 · 프로필", "악기 고르기", "고른 악기마다 목록에 나옴"],
   ["3 가르치는 학생", "레슨 대상", "필수 · 여러 개", "프로필", "필터 「목적」", "전공 레슨 · 취미 초보 · 취미 심화"],
-  ["3 가르치는 학생", "특히 잘 가르치는 단계", "필수 · 대상마다 1개 이상", "프로필", "필터 「단계」", "전공 레슨 4개 · 취미 초보 3개"],
+  ["3 가르치는 학생", "특히 잘 가르치는 단계", "필수 · 대상마다 1개 이상", "프로필", "필터 「단계」", "전공 레슨 4개 · 취미 초보 3개 · 취미 심화 3개"],
   ["3 가르치는 학생", "학생 나이", "필수 · 여러 개", "프로필", "학생 생년월일과 자동으로 맞춤", "고른 단계에 맞춰 미리 골라 둠"],
   ["4 학력", "최종 학위", "필수", "프로필", "필터 「최종 학위」", "학위 증명서"],
   ["4 학력", "출신 학교 (대학교 · 석사 · 박사)", "선택 · 직접 입력", "카드 · 프로필", "검색", "졸업 · 학위 증명서 (해외는 영문)"],
@@ -38,8 +38,8 @@ const ITEMS = [
 
 export async function onboardingItemsPage(el) {
   el.innerHTML = String(html`<p class="note">웹 선생님 가입 7단계와 같은 표예요. 끝까지 해야 심사 신청이 되고, 중간에 임시저장할 수 있어요. 「필터 · 검색」은 선생님이 적은 값이 학생 화면 「선생님 찾기」 어디에 걸리는지예요. 가격은 가입이 아니라 승인 뒤 상품 만들기에서 정하고, 이름 가리기는 승인 뒤 「내 정보 → 공개 설정」에서 신청해요.</p>
-    <div class="tw"><table class="t"><colgroup><col style="width:130px"><col style="width:20%"><col style="width:16%"><col style="width:17%"><col style="width:18%"><col></colgroup><thead><tr><th>단계</th><th>항목</th><th>필수 / 선택</th><th>학생에게 보이는 곳</th><th>필터 · 검색</th><th>심사 때 확인 · 메모</th></tr></thead>
-      <tbody>${ITEMS.map(([s, n, r, w, f, m]) => html`<tr><td>${s}</td><td class="wr"><b>${n}</b></td><td class="wr">${r}</td><td class="wr">${w}</td><td class="wr">${f}</td><td class="wr"><small>${m}</small></td></tr>`)}</tbody></table></div>`);
+    <div class="tw"><table class="t"><colgroup><col style="width:130px"><col style="width:20%"><col style="width:170px"><col style="width:17%"><col style="width:19%"><col></colgroup><thead><tr><th>단계</th><th>항목</th><th>필수 / 선택</th><th>학생에게 보이는 곳</th><th>필터 · 검색</th><th>심사 때 확인 · 메모</th></tr></thead>
+      <tbody>${ITEMS.map(([s, n, r, w, f, m]) => html`<tr><td><b>${s}</b></td><td class="wr">${n}</td><td><span class="chip ${/^(필수|셋|적은)/.test(r) ? "" : "k"}">${r}</span></td><td class="wr"><small>${w}</small></td><td class="wr">${f === "—" ? f : html`<b>${f}</b>`}</td><td class="wr"><small>${m}</small></td></tr>`)}</tbody></table></div>`);
 }
 
 export async function signupPage(el) {
@@ -51,7 +51,7 @@ export async function signupPage(el) {
   const draw = () => pagedTable(listEl, (cursor) => api.users({ status: "deleted", cursor }), "users", {
     empty: "탈퇴한 회원이 없어요",
     head: html`<colgroup><col style="width:120px"><col><col style="width:140px"><col style="width:140px"><col style="width:160px"><col style="width:100px"></colgroup><thead><tr><th>회원 번호</th><th>구분</th><th>가입 방법</th><th>가입일</th><th>탈퇴한 때</th><th>상태</th></tr></thead>`,
-    row: (u) => html`<tr data-id="${u.id}"><td class="mono">${orderNo(u.id)}</td><td>${u.expertStatus ? ROLE.expert : ROLE.user}</td><td>${PROVIDER[u.provider] ?? u.provider}</td><td>${dateText(u.createdAt)}</td><td>${u.deletedAt ? dateText(u.deletedAt, true) : "-"}</td><td><span class="chip">탈퇴 완료</span></td></tr>`,
+    row: (u) => html`<tr data-id="${u.id}"><td class="mono">${orderNo(u.id)}</td><td>${u.expertStatus ? ROLE.expert : ROLE.user}</td><td>${PROVIDER[u.provider] ?? u.provider}</td><td>${dateText(u.createdAt)}</td><td>${u.deletedAt ? dateText(u.deletedAt, true) : "—"}</td><td><span class="chip">탈퇴 완료</span></td></tr>`,
     onRow: (u) => openUser(u.id, draw),
   });
   await draw();

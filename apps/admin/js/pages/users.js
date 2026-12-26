@@ -4,7 +4,7 @@ import { EXPERT_STATUS, GENRE, label, ORDER_STATUS, PROVIDER, ROLE, USER_STATUS 
 import { session } from "../session.js";
 import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { EXPERT_CHIP, instruments, openExpert } from "./experts.js";
-import { link, mask, mini, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { link, mask, mini, onFilter, onTabs, orderNo, phoneText, select, tabsHtml } from "./kit.js";
 import { openPanel } from "./panel.js";
 import { pagedTable } from "./table.js";
 
@@ -40,7 +40,7 @@ export async function usersPage(el, { query }) {
     row: (u) => {
       const [sn, sc] = label(USER_STATUS, u.status);
       return html`<tr data-id="${u.id}"><td class="mono">${orderNo(u.id)}</td><td><b>${mask(u)}</b>${u.roles.filter((r) => r !== "user").map((r) => html` <span class="chip k">${ROLE[r] ?? r}</span>`)}</td>
-        <td>${PROVIDER[u.provider] ?? u.provider}</td><td>${dateText(u.createdAt)}</td><td class="num">${u.buyerOrders}건</td><td class="num">${won(u.paidKrw)}</td><td>${u.guardianConsentAt ? "완료" : "해당 없음"}</td><td><span class="chip ${sc}">${sn}</span></td></tr>`;
+        <td>${PROVIDER[u.provider] ?? u.provider}</td><td>${dateText(u.createdAt)}</td><td class="num">${u.buyerOrders}건</td><td class="num">${won(u.paidKrw)}</td><td>${u.guardianConsentAt ? "완료" : html`<span class="cnt">해당 없음</span>`}</td><td><span class="chip ${sc}">${sn}</span></td></tr>`;
     },
     onRow: (u) => openUser(u.id, draw),
   });
@@ -110,7 +110,7 @@ export async function openUser(id, redraw) {
         <div class="sec"><h4>고객정보 <small>가입 질문 1번 · 선생님에게 안 보임</small></h4><dl class="kv">
           <dt>가입한 사람</dt><dd>${orNone({ self: "본인", guardian: "보호자(법정대리인)" }[c?.joinedBy])}</dd>
           <dt>생년월일</dt><dd>${c?.birthDate ? html`${c.birthDate}${c.age != null ? html` <small>만 ${c.age}세</small>` : ""}` : u.birthYear ? html`${u.birthYear}년생 <small>생년월일은 안 적음</small>` : orNone("")}</dd>
-          ${c?.guardianName ? html`<dt>보호자 성명</dt><dd>${c.guardianName}</dd>` : ""}<dt>휴대폰 번호</dt><dd>${orNone(c?.phone)}</dd><dt>이메일</dt><dd>${orNone(c?.email)}</dd></dl></div>
+          ${c?.guardianName ? html`<dt>보호자 성명</dt><dd>${c.guardianName}</dd>` : ""}<dt>휴대폰 번호</dt><dd>${orNone(phoneText(c?.phone))}</dd><dt>이메일</dt><dd>${orNone(c?.email)}</dd></dl></div>
         <div class="sec"><h4>이름 표기</h4><dl class="kv"><dt>영어 이름</dt><dd>${orNone(u.englishName)}</dd><dt>닉네임</dt><dd>${orNone(u.nickname)}</dd></dl></div>
         <div class="sec"><h4>동의 기록</h4><dl class="kv"><dt>만 14세 확인</dt><dd>${u.ageConfirmedAt ? dateText(u.ageConfirmedAt, true) : "기록 없음"}</dd><dt>혜택 알림(선택)</dt><dd>${u.marketing?.agreed ? `동의 · ${dateText(u.marketing.agreedAt, true)}` : "동의 안 함"}</dd></dl></div>
         <div class="sec"><h4>신청 · 결제 이력 <small>결제 ${won(u.paidKrw)}</small></h4>${mini(["주문번호", "상품", "구분", "상태", ["금액", "num"]], u.recentOrders.map((o) => {

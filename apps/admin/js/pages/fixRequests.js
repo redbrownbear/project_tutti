@@ -35,7 +35,7 @@ export async function fixRequestsPage(el, { query }) {
       if (!rows.length) return state.empty("보완 요청이 없어요");
       return html`<div class="tw"><table class="t"><colgroup><col style="width:92px"><col style="width:22%"><col><col style="width:140px"><col style="width:90px"><col style="width:130px"><col style="width:96px"></colgroup>
         <thead><tr><th>주문번호</th><th>코멘트</th><th>이유</th><th>요청</th><th>남은 기한</th><th>상태</th><th></th></tr></thead>
-        <tbody>${rows.map((f) => html`<tr data-id="${f.orderId}"><td class="mono">${orderNo(f.orderId)}</td><td class="wr"><b>${f.orderTitle ?? "코멘트"}</b><br><small>${nameOf(f.expert)} · ${mask(f.buyer)}</small></td>
+        <tbody>${rows.map((f) => html`<tr data-id="${f.orderId}"><td class="mono">${orderNo(f.orderId)}</td><td class="wr"><b>${f.pieceTitle ?? f.orderTitle ?? "코멘트"}</b><br><small>${nameOf(f.expert)} · ${mask(f.buyer)}</small></td>
           <td class="wr">${REASON[f.reasonCode] ?? f.reasonCode}${f.body ? html`<br><small>학생: ${f.body}</small>` : ""}${f.replyBody ? html`<br><small>선생님: ${f.replyBody}</small>` : ""}${f.escalatedAt ? html`<br><small>${f.escalatedBy === "system" ? "답 기한 지남" : "답장에 동의 안 함"} · ${dateText(f.escalatedAt, true)}</small>` : ""}${f.closedNote ? html`<br><small>처리: ${f.closedNote}</small>` : ""}</td>
           <td>${dateText(f.createdAt, true)}</td><td>${f.status === "waiting" ? (new Date(f.respondBy) < new Date() ? html`<span class="chip r">기한 지남</span>` : dday(f.respondBy)) : "—"}</td><td><span class="chip ${CHIP[f.status] ?? ""}">${FIX_STATUS[f.status] ?? f.status}</span></td>
           <td>${f.status === "closed" ? "" : html`<button type="button" class="btn s ${f.status === "escalated" ? "p" : ""}" data-close="${f.id}">처리 마침</button>`}</td></tr>`)}</tbody></table></div>`;
@@ -70,6 +70,9 @@ export async function closeFix(button, f, done) {
   });
 }
 
+/** 요청을 받은 학생이 자료를 다시 올려 이어 가는 주문(끝난 주문은 주문 상태를 그대로 보인다) */
+const again = (o) => ["submitted", "in_review", "feedback_completed", "completed"].includes(o.status) && !o.noComment;
+
 function orderList(el, tab) {
   const ext = tab === "extended";
   const draw = () => pagedTable(el, (cursor) => api.orders({ view: tab, cursor }), "orders", {
@@ -79,7 +82,7 @@ function orderList(el, tab) {
     row: (o) => {
       const [n, c] = orderState(o);
       return html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td class="wr"><b>${o.request?.title ?? o.title ?? "-"}</b></td><td>${nameOf(o.expert)}</td><td>${mask(o.buyer)}</td>
-        <td class="wr">${ext ? dateText(o.dueAt, true) || "—" : o.materialRequestNote || "—"}</td><td>${dateText(ext ? o.deadlineExtendedAt : o.materialRequestedAt, true) || "—"}</td><td><span class="chip ${c}">${!ext && o.status !== "revision_requested" ? "다시 올림" : n}</span></td></tr>`;
+        <td class="wr">${ext ? dateText(o.dueAt, true) || "—" : o.materialRequestNote || "—"}</td><td>${dateText(ext ? o.deadlineExtendedAt : o.materialRequestedAt, true) || "—"}</td><td><span class="chip ${!ext && again(o) ? "g" : c}">${!ext && again(o) ? "다시 올림" : n}</span></td></tr>`;
     },
     onRow: (o) => openOrder(o.id, draw),
   });
