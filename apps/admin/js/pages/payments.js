@@ -40,7 +40,7 @@ export async function paymentsPage(el, { query }) {
       <thead><tr><th>결제일</th><th>주문번호</th><th>상품</th><th>PG 거래번호</th><th>결제 수단</th><th>학생</th><th class="num">금액</th><th class="num">환불액</th><th>상태</th><th>주문 상태</th></tr></thead>`,
     row: (pm) => {
       const [pn, pc] = label(PAYMENT_STATUS, pm.status);
-      const [on, oc] = label(ORDER_STATUS, pm.orderStatus);
+      const [on, oc] = pm.opsReview ? ["운영팀 확인 중", "ls"] : label(ORDER_STATUS, pm.orderStatus);
       return html`<tr data-id="${pm.id}"><td>${dateText(pm.approvedAt ?? pm.createdAt, true)}</td><td class="mono">${orderNo(pm.orderId)}</td><td>${KIND[pm.kind] ?? pm.kind}</td><td class="mono"><small>${PG[pm.provider] ?? pm.provider}</small> ${pm.providerOrderId}</td><td>${pm.method ?? "—"}</td>
         <td>${mask(pm.buyer)}</td><td class="num">${won(pm.amountKrw)}</td><td class="num">${pm.canceledKrw ? html`<span class="neg">−${won(pm.canceledKrw)}</span>` : "—"}</td><td><span class="chip ${pc}">${pn}</span></td><td><span class="chip ${oc}">${on}</span></td></tr>`;
     },

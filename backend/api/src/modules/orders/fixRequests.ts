@@ -258,6 +258,8 @@ export async function escalateOverdueFixRequests(db: Db): Promise<number> {
 
 export type AdminFixRequest = FixRequest & {
   orderTitle: string | null;
+  /** 학생이 적은 곡 제목(옛 주문은 null) */
+  pieceTitle: string | null;
   orderStatus: string;
   buyer: { id: string; displayName: string | null };
   expert: { id: string; displayName: string | null };
@@ -265,9 +267,10 @@ export type AdminFixRequest = FixRequest & {
 };
 
 export async function listFixRequestsForAdmin(db: SqlExecutor, status?: FixStatus): Promise<AdminFixRequest[]> {
-  const { rows } = await db.query<Row & { order_title: string | null; order_status: string; buyer_name: string | null; expert_name: string | null; buyer_id: string; expert_id: string; report_id: string | null }>(
+  const { rows } = await db.query<Row & { order_title: string | null; piece_title: string | null; order_status: string; buyer_name: string | null; expert_name: string | null; buyer_id: string; expert_id: string; report_id: string | null }>(
     `select ${cols('f.')}, f.buyer_id, f.expert_id, f.report_id,
             o.service_snapshot->>'title' as order_title, o.status as order_status,
+            (select s.piece_title from submissions s where s.order_id = o.id order by s.seq desc limit 1) as piece_title,
             b.display_name as buyer_name, e.display_name as expert_name
        from comment_fix_requests f join orders o on o.id = f.order_id
        join users b on b.id = f.buyer_id join users e on e.id = f.expert_id
@@ -278,6 +281,7 @@ export async function listFixRequestsForAdmin(db: SqlExecutor, status?: FixStatu
   return rows.map((r) => ({
     ...toFix(r),
     orderTitle: r.order_title,
+    pieceTitle: r.piece_title,
     orderStatus: r.order_status,
     buyer: { id: r.buyer_id, displayName: r.buyer_name },
     expert: { id: r.expert_id, displayName: r.expert_name },

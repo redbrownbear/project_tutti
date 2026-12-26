@@ -87,6 +87,7 @@ export type AdminPayment = {
   orderId: string;
   orderTitle: string;
   orderStatus: OrderStatus;
+  opsReview: AdminOrder['opsReview'];
   buyer: Person;
   expert: Person;
   kind: Kind;
@@ -236,6 +237,7 @@ type PaymentRow = {
   order_id: string;
   order_title: string | null;
   order_status: OrderStatus;
+  ops_review: AdminOrder['opsReview'];
   buyer: Person;
   expert: Person;
   kind: Kind | null;
@@ -251,7 +253,7 @@ type PaymentRow = {
 };
 
 const PAYMENT_SELECT = `
-  select p.id, p.order_id, o.service_snapshot->>'title' as order_title, o.status as order_status,
+  select p.id, p.order_id, o.service_snapshot->>'title' as order_title, o.status as order_status, ${OPS_REVIEW} as ops_review,
          json_build_object('id', b.id, 'displayName', b.display_name, 'email', b.email) as buyer,
          json_build_object('id', e.id, 'displayName', e.display_name, 'email', e.email) as expert,
          o.service_snapshot->>'kind' as kind, o.created_at::text as order_created_at, ${methodSql('p')} as method,
@@ -265,6 +267,7 @@ function toPayment(r: PaymentRow): AdminPayment {
     orderId: r.order_id,
     orderTitle: r.order_title ?? '',
     orderStatus: r.order_status,
+    opsReview: r.ops_review,
     buyer: r.buyer,
     expert: r.expert,
     kind: r.kind ?? 'crit',

@@ -75,6 +75,8 @@ describe('어드민 v8 조회', () => {
       [id],
     );
     expect((await state()).opsReview).toBe('late');
+    expect((await get('/admin/payments')).payments.find((p: any) => p.orderId === id)?.opsReview).toBe('late');
+    expect((await get('/admin/fix-requests')).fixRequests[0]).toHaveProperty('pieceTitle');
     expect((await get('/admin/orders?view=ops')).orders.map((o: any) => o.id)).toEqual([id]);
     await w.db.query(`update comment_fix_requests set status = 'escalated', escalated_by = 'buyer' where order_id = $1`, [id]);
     expect((await state()).opsReview).toBe('dispute');
