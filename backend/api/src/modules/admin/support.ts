@@ -31,15 +31,18 @@ function pick<T extends readonly string[]>(raw: string | undefined, all: T, def:
 /** /admin/* 미들웨어(관리자 확인) 뒤에서 등록한다. */
 export function registerAdminSupportRoutes(app: App, deps: AppDeps) {
   app.get('/admin/inquiries', async (c) => {
-    const status = pick(c.req.query('status'), INQUIRY_STATUSES, 'open');
-    const { rows } = await deps.db.query<Parameters<typeof toInquiry>[0] & { user_id: string; user_name: string | null; user_email: string | null }>(
-      `select ${INQUIRY_COLS.split(', ').map((col) => `i.${col}`).join(', ')}, i.user_id, u.display_name as user_name, u.email as user_email
+    // status=all: 어드민 v8 「상태 전체」
+    const all = c.req.query('status') === 'all';
+    const status = all ? 'open' : pick(c.req.query('status'), INQUIRY_STATUSES, 'open');
+    const { rows } = await deps.db.query<Parameters<typeof toInquiry>[0] & { user_id: string; user_name: string | null; user_email: string | null; by_expert: boolean }>(
+      `select ${INQUIRY_COLS.split(', ').map((col) => `i.${col}`).join(', ')}, i.user_id, u.display_name as user_name, u.email as user_email,
+              exists (select 1 from expert_profiles p where p.user_id = u.id and p.status = 'approved') as by_expert
          from inquiries i join users u on u.id = i.user_id
-        where i.status = $1 order by i.created_at ${status === 'open' ? 'asc' : 'desc'} limit 200`,
-      [status],
+        ${all ? '' : 'where i.status = $1'} order by i.created_at ${status === 'open' && !all ? 'asc' : 'desc'} limit 200`,
+      all ? [] : [status],
     );
     return c.json({
-      inquiries: rows.map((r) => ({ ...toInquiry(r), user: { id: r.user_id, displayName: r.user_name, email: r.user_email } })),
+      inquiries: rows.map((r) => ({ ...toInquiry(r), user: { id: r.user_id, displayName: r.user_name, email: r.user_email, isExpert: r.by_expert } })),
     });
   });
 
@@ -64,14 +67,30 @@ export function registerAdminSupportRoutes(app: App, deps: AppDeps) {
   });
 
   app.get('/admin/reports', async (c) => {
-    const status = pick(c.req.query('status'), REPORT_STATUSES, 'open');
+    // group=active(접수 · 확인 중) · done · all, scope=student(주문 문제 제외) · dispute(주문 문제만). 없으면 예전처럼 status 하나
+    const group = c.req.query('group');
+    if (group !== undefined && !['active', 'done', 'all'].includes(group)) throw new BadRequest('group이 올바르지 않아요.');
+    const scope = c.req.query('scope');
+    if (scope !== undefined && !['student', 'dispute'].includes(scope)) throw new BadRequest('scope가 올바르지 않아요.');
+    const status = pick(c.req.query('status'), REPORT_STATUSES, 'open')!;
+    const statuses = group === 'active' ? ['open', 'reviewing'] : group === 'done' ? ['resolved', 'dismissed'] : group === 'all' ? [...REPORT_STATUSES] : [status];
     const { rows } = await deps.db.query(
       `select r.id, r.target_type as "targetType", r.target_id as "targetId", r.reason, r.detail, r.status,
               r.resolution_note as "resolutionNote", r.created_at::text as "createdAt",
-              json_build_object('id', u.id, 'displayName', u.display_name, 'email', u.email) as reporter
+              json_build_object('id', u.id, 'displayName', u.display_name, 'email', u.email) as reporter,
+              case r.target_type
+                when 'expert' then (select x.display_name from users x where x.id = r.target_id)
+                when 'user' then (select x.display_name from users x where x.id = r.target_id)
+                when 'review' then (select x.display_name || ' 선생님 리뷰' from reviews v join users x on x.id = v.expert_id where v.id = r.target_id)
+                when 'intro_video' then (select x.display_name || coalesce(' · ' || m.title, '') from expert_media m join users x on x.id = m.expert_id where m.id = r.target_id)
+                when 'note' then (select n.title from comment_notes n where n.id = r.target_id)
+              end as "targetName",
+              (select json_build_object('id', o.id, 'status', o.status, 'title', o.service_snapshot->>'title', 'expertName', e.display_name)
+                 from orders o join users e on e.id = o.expert_id where r.target_type = 'order' and o.id = r.target_id) as "order"
          from reports r join users u on u.id = r.reporter_id
-        where r.status = $1 order by r.created_at ${status === 'open' ? 'asc' : 'desc'} limit 200`,
-      [status],
+        where r.status = any($1::text[]) ${scope === 'dispute' ? "and r.target_type = 'order'" : scope === 'student' ? "and r.target_type <> 'order'" : ''}
+        order by r.created_at ${group === undefined && status === 'open' ? 'asc' : 'desc'} limit 200`,
+      [statuses],
     );
     return c.json({ reports: rows });
   });
@@ -128,13 +147,19 @@ export function registerAdminSupportRoutes(app: App, deps: AppDeps) {
 
   // QA L-2: 리뷰 관리 — 목록 · 숨김/다시 보이기(지우지 않고 숨긴다: 평점 계산에서도 빠진다)
   app.get('/admin/reviews', async (c) => {
-    const hidden = c.req.query('hidden') === '1';
+    // hidden=0(공개) · 1(숨김) · all, reported=1(처리 전 신고가 있는 것), stars=1~5
+    const h = c.req.query('hidden');
+    const hidden = h === 'all' ? null : h === '1';
+    const stars = c.req.query('stars');
+    if (stars !== undefined && !/^[1-5]$/.test(stars)) throw new BadRequest('stars가 올바르지 않아요.');
+    const REPORTED = `exists (select 1 from reports p where p.target_type = 'review' and p.target_id = r.id and p.status in ('open', 'reviewing'))`;
     const { rows } = await deps.db.query(
       `select r.id, r.order_id as "orderId", r.stars, r.tags, r.body, r.is_hidden as "isHidden", r.created_at::text as "createdAt",
-              b.display_name as "buyerName", e.display_name as "expertName", r.expert_id as "expertId"
+              b.display_name as "buyerName", e.display_name as "expertName", r.expert_id as "expertId", ${REPORTED} as reported
          from reviews r join users b on b.id = r.buyer_id join users e on e.id = r.expert_id
-        where r.is_hidden = $1 order by r.created_at desc limit 200`,
-      [hidden],
+        where ($1::boolean is null or r.is_hidden = $1) and ($2::int is null or r.stars = $2) ${c.req.query('reported') === '1' ? `and ${REPORTED}` : ''}
+        order by r.created_at desc limit 200`,
+      [hidden, stars === undefined ? null : Number(stars)],
     );
     return c.json({ reviews: rows });
   });

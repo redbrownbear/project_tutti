@@ -1,50 +1,87 @@
-// 코멘트 보완 요청(학생 → 선생님) — 선생님 답 기한이 지났거나 학생이 이견을 내면 운영팀 확인으로 넘어온다.
-// 확인을 마치면 '처리 마침'(연결된 신고도 해결). 환불이 필요하면 주문 화면의 관리자 환불을 쓴다.
+// 보완 · 마감(어드민 v8) — 학생의 코멘트 보완 요청 · 선생님의 마감 미루기 · 선생님의 자료 수정 요청.
+// 보완 요청은 선생님 답 기한이 지났거나 학생이 이견을 내면 운영팀 확인으로 넘어온다. 환불이 필요하면 주문 상세의 강제 취소 · 환불을 쓴다.
 import { api } from "../api.js";
+import { orderState } from "../labels.js";
 import { busy, confirmDialog, dateText, esc, html, state, toast, view } from "../shared/ui.js";
+import { dday, link, mask, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { FIX_STATUS, openOrder } from "./orders.js";
+import { pagedTable } from "./table.js";
 
-const TABS = [["escalated", "운영팀 확인"], ["waiting", "선생님 답 기다림"], ["replied", "답장함"], ["resent", "다시 보냄"], ["closed", "처리 마침"]];
 const REASON = { position: "코멘트 위치가 안 맞아요", answer: "질문 답이 빠졌어요", marking: "악보 표시가 잘 안 보여요", other: "기타" };
+const CHIP = { waiting: "a", escalated: "r", replied: "k", resent: "g", closed: "" };
 
 export async function fixRequestsPage(el, { query }) {
-  const tab = TABS.some(([k]) => k === query.tab) ? query.tab : "escalated";
-  el.innerHTML = String(html`<div class="tabs">${TABS.map(([k, n]) => html`<button type="button" class="${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`)}</div><div id="list"></div>`);
-  el.querySelector(".tabs").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-tab]");
-    if (b) location.hash = `#/fix-requests?tab=${b.dataset.tab}`;
-  });
+  const tab = ["extended", "material"].includes(query.tab) ? query.tab : "fix";
+  // 예전 주소(?tab=escalated)도 받는다
+  const status = FIX_STATUS[query.status] ? query.status : FIX_STATUS[query.tab] ? query.tab : "";
+  el.innerHTML = String(html`${tabsHtml([["fix", "코멘트 보완 요청"], ["extended", "마감 미루기"], ["material", "자료 수정 요청"]], tab)}
+    ${tab === "fix" ? html`<form class="bar" id="f">${select("status", "상태", [["", "상태 전체"], ...Object.entries(FIX_STATUS)], status)}</form>` : ""}
+    <p class="note">${{
+      fix: "코멘트가 도착한 뒤 학생이 한 번 보낼 수 있어요. 선생님은 고쳐서 다시 보내거나 답장해요. 답이 없거나 학생이 답장에 동의하지 않으면 운영팀이 확인하고, 그동안 자동 확정 · 정산이 멈춰요.",
+      extended: "선생님이 마감을 미룬 주문이에요. 미루면 학생에게 알림이 가고, 자동 환불 기준도 함께 늦춰져요. 횟수 · 시간은 정책에서 정해요.",
+      material: "다른 곡이 섞였거나 잘 들리지 않는 등 자료를 다시 받아야 할 때 선생님이 보낸 요청이에요. 학생이 다시 올리면 멈췄던 마감이 이어져요.",
+    }[tab]}</p><div id="list"></div>`);
+  onTabs(el, (k) => (location.hash = link("/fix-requests", { tab: k === "fix" ? "" : k })));
   const listEl = el.querySelector("#list");
+  if (tab !== "fix") return orderList(listEl, tab);
+  onFilter(el.querySelector("#f"), (v) => (location.hash = link("/fix-requests", v)));
+
   let rows = [];
   const draw = () =>
-    view(listEl, () => api.fixRequests(tab), ({ fixRequests }) => {
-      rows = fixRequests;
-      return rows.length
-        ? html`<div class="tw"><table class="t"><colgroup><col><col style="width:16%"><col style="width:16%"><col style="width:14%"><col style="width:12%"></colgroup>
-            <thead><tr><th>주문 · 사유</th><th>학생</th><th>선생님</th><th>${tab === "waiting" ? "답 기한" : "요청한 날"}</th><th></th></tr></thead>
-            <tbody>${rows.map((f) => html`<tr><td><a href="#/orders?q=${f.orderId}"><b>${f.orderTitle ?? "주문"}</b></a><br><span class="chip">${REASON[f.reasonCode] ?? f.reasonCode}</span>
-                ${f.body ? html`<br><span class="cnt">학생: ${f.body.slice(0, 100)}</span>` : ""}${f.replyBody ? html`<br><span class="cnt">선생님: ${f.replyBody.slice(0, 100)}</span>` : ""}
-                ${f.escalatedAt ? html`<br><span class="cnt">${f.escalatedBy === "system" ? "답 기한 지남" : "학생 이견"} · ${dateText(f.escalatedAt, true)}</span>` : ""}${f.closedNote ? html`<br><span class="cnt">처리: ${f.closedNote}</span>` : ""}</td>
-              <td>${f.buyer.displayName ?? "-"}</td><td>${f.expert.displayName ?? "-"}</td>
-              <td>${dateText(tab === "waiting" ? f.respondBy : f.createdAt, true)}</td>
-              <td>${f.status === "closed" ? "" : html`<button type="button" class="btn ${f.status === "escalated" ? "p" : ""}" data-close="${f.id}">처리 마침</button>`}</td></tr>`)}</tbody></table></div>`
-        : state.empty("이 상태의 보완 요청이 없어요");
+    view(listEl, () => api.fixRequests(status || undefined), ({ fixRequests }) => {
+      // 처리할 것(운영팀 확인 → 답 대기)을 위로
+      const rank = { escalated: 0, waiting: 1 };
+      rows = [...fixRequests].sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2));
+      if (!rows.length) return state.empty("보완 요청이 없어요");
+      return html`<div class="tw"><table class="t"><colgroup><col style="width:92px"><col style="width:22%"><col><col style="width:140px"><col style="width:90px"><col style="width:130px"><col style="width:96px"></colgroup>
+        <thead><tr><th>주문번호</th><th>코멘트</th><th>이유</th><th>요청</th><th>남은 기한</th><th>상태</th><th></th></tr></thead>
+        <tbody>${rows.map((f) => html`<tr data-id="${f.orderId}"><td class="mono">${orderNo(f.orderId)}</td><td class="wr"><b>${f.orderTitle ?? "코멘트"}</b><br><small>${nameOf(f.expert)} · ${mask(f.buyer)}</small></td>
+          <td class="wr">${REASON[f.reasonCode] ?? f.reasonCode}${f.body ? html`<br><small>학생: ${f.body}</small>` : ""}${f.replyBody ? html`<br><small>선생님: ${f.replyBody}</small>` : ""}${f.escalatedAt ? html`<br><small>${f.escalatedBy === "system" ? "답 기한 지남" : "답장에 동의 안 함"} · ${dateText(f.escalatedAt, true)}</small>` : ""}${f.closedNote ? html`<br><small>처리: ${f.closedNote}</small>` : ""}</td>
+          <td>${dateText(f.createdAt, true)}</td><td>${f.status === "waiting" ? (new Date(f.respondBy) < new Date() ? html`<span class="chip r">기한 지남</span>` : dday(f.respondBy)) : "—"}</td><td><span class="chip ${CHIP[f.status] ?? ""}">${FIX_STATUS[f.status] ?? f.status}</span></td>
+          <td>${f.status === "closed" ? "" : html`<button type="button" class="btn s ${f.status === "escalated" ? "p" : ""}" data-close="${f.id}">처리 마침</button>`}</td></tr>`)}</tbody></table></div>`;
     });
   await draw();
   listEl.onclick = async (e) => {
     const b = e.target.closest("[data-close]");
-    const f = b && rows.find((r) => r.id === b.dataset.close);
+    if (!b) {
+      const tr = e.target.closest("tr[data-id]");
+      if (tr) openOrder(tr.dataset.id, draw);
+      return;
+    }
+    const f = rows.find((r) => r.id === b.dataset.close);
     if (!f) return;
-    const v = await confirmDialog({
-      title: "보완 요청 처리 마침",
-      body: `${esc(f.orderTitle ?? "")} · ${esc(REASON[f.reasonCode] ?? "")}<br>마치면 자동 확정이 다시 시작되고, 연결된 신고도 해결로 바뀌어요. 환불이 필요하면 먼저 주문 화면에서 환불해 주세요.`,
-      fields: [{ key: "note", label: "처리 내용(기록에 남아요)", type: "textarea", required: true }],
-      ok: "처리 마침",
-    });
-    if (!v) return;
-    await busy(b, async () => {
-      await api.closeFixRequest(f.id, v.note.trim());
-      toast("처리를 마쳤어요");
-      draw();
-    });
+    await closeFix(b, f, draw);
   };
+}
+
+/** 보완 요청 처리 마침(이 화면과 주문 상세가 함께 쓴다) */
+export async function closeFix(button, f, done) {
+  const v = await confirmDialog({
+    title: "보완 요청 처리 마침",
+    body: `${[f.orderTitle, REASON[f.reasonCode]].filter(Boolean).map(esc).join(" · ")}<br>마치면 자동 확정이 다시 시작되고, 연결된 신고도 해결로 바뀌어요. 환불이 필요하면 먼저 주문 상세에서 환불해 주세요.`,
+    fields: [{ key: "note", label: "처리 내용(기록에 남아요)", type: "textarea", required: true }],
+    ok: "처리 마침",
+  });
+  if (!v) return;
+  await busy(button, async () => {
+    await api.closeFixRequest(f.id, v.note.trim());
+    toast("처리를 마쳤어요");
+    done();
+  });
+}
+
+function orderList(el, tab) {
+  const ext = tab === "extended";
+  const draw = () => pagedTable(el, (cursor) => api.orders({ view: tab, cursor }), "orders", {
+    empty: ext ? "마감을 미룬 주문이 없어요" : "자료 수정 요청이 없어요",
+    head: html`<colgroup><col style="width:92px"><col><col style="width:110px"><col style="width:90px"><col style="width:${ext ? "150px" : "30%"}"><col style="width:150px"><col style="width:120px"></colgroup>
+      <thead><tr><th>주문번호</th><th>코멘트</th><th>선생님</th><th>학생</th><th>${ext ? "지금 마감" : "보낸 말"}</th><th>${ext ? "미룬 때" : "요청한 때"}</th><th>상태</th></tr></thead>`,
+    row: (o) => {
+      const [n, c] = orderState(o);
+      return html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td class="wr"><b>${o.request?.title ?? o.title ?? "-"}</b></td><td>${nameOf(o.expert)}</td><td>${mask(o.buyer)}</td>
+        <td class="wr">${ext ? dateText(o.dueAt, true) || "—" : o.materialRequestNote || "—"}</td><td>${dateText(ext ? o.deadlineExtendedAt : o.materialRequestedAt, true) || "—"}</td><td><span class="chip ${c}">${!ext && o.status !== "revision_requested" ? "다시 올림" : n}</span></td></tr>`;
+    },
+    onRow: (o) => openOrder(o.id, draw),
+  });
+  return draw();
 }

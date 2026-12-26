@@ -14,7 +14,9 @@ export type ReviewItem = {
   bio: string | null;
   status: ExpertStatus;
   reviewNote: string | null;
-  categories: { id: string; slug: string; name: string }[];
+  categories: { id: string; slug: string; name: string; genre: string | null }[];
+  /** 올린 경력 서류 수 · 확인한 수 */
+  documents: { total: number; verified: number };
   createdAt: string;
   updatedAt: string;
   /** 출시 전 사전 등록 선생님(혜택은 미정) */
@@ -72,6 +74,7 @@ type ReviewRow = {
   curriculum: unknown;
   hobby_card: unknown;
   schools: ReviewItem['profileFields']['schools'];
+  documents: ReviewItem['documents'];
   biz_number: string | null;
   biz_name: string | null;
   biz_owner: string | null;
@@ -116,9 +119,10 @@ export async function listExpertsForReview(
     `select p.user_id, u.email, u.display_name, p.headline, p.bio, p.status, p.review_note,
             p.created_at::text as created_at, p.updated_at::text as updated_at,
             p.preregistered, p.preregistered_at::text as preregistered_at, ${BUSINESS_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name, ru.email as referrer_email,
-            coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name) order by c.slug)
+            coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name, 'genre', c.genre) order by c.slug)
                         from expert_categories ec join categories c on c.id = ec.category_id
                        where ec.expert_id = p.user_id), '[]') as categories,
+            (select json_build_object('total', count(*)::int, 'verified', (count(*) filter (where d.status = 'verified'))::int) from expert_documents d where d.expert_id = p.user_id) as documents,
             p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card,
             coalesce((select json_agg(json_build_object('name', s.name, 'relation', es.relation, 'status', es.status, 'detail', es.detail) order by es.relation, s.name)
                         from expert_schools es join schools s on s.id = es.school_id
@@ -145,6 +149,7 @@ export async function listExpertsForReview(
       status: r.status,
       reviewNote: r.review_note,
       categories: r.categories,
+      documents: r.documents,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
       preregistered: r.preregistered,

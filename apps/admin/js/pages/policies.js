@@ -1,8 +1,9 @@
-// 정책 — 아직 정하지 않은 값(마감 · 기한 · 가격 범위 · 보관 기간)과 수수료. 비워 두면 그 기능은 '정책 없음'으로 동작한다.
+// 정책(어드민 v8) — 구분별 표. 아직 정하지 않은 값(마감 · 기한 · 가격 범위 · 보관 기간)과 수수료. 비워 두면 그 기능은 '정책 없음'으로 동작한다.
 import { api } from "../api.js";
+import { detailText } from "../audit.js";
 import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
 
-const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "코멘트 노트" };
+const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "악보마켓" };
 // 숫자 하나가 아닌 값의 입력 칸
 const OBJ = {
   feedback_rating: [["max", "최고 점수"], ["step", "단위"]],
@@ -17,6 +18,54 @@ const LIST = new Set(["optionsKrw"]);
 const BOOL = new Set(["trade_open", "bank_auto_transfer_enabled", "tax_rrn_open", "business_teacher_withholding", "payout_account_open", "payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "teacher_preregistration_open", "teacher_business_required", "self_settlement_enabled"]);
 // 날짜 · 시각 값(한국 시간으로 넣고 보여 준다, 서버에는 +09:00이 붙은 ISO로)
 const TIME = new Set(["referral_event_starts_at", "referral_event_ends_at"]);
+// 구분 · 화면 이름 · 설명(시안 어드민 v8). 여기 없는 새 정책은 서버가 준 이름 그대로 「그 밖」에 보인다.
+const GROUPS = ["금액", "코멘트", "정산", "악보마켓", "선생님 찾기", "선생님", "영상 · 파일", "레슨", "추천 보상", "운영 스위치", "그 밖"];
+const META = {
+  crit_included_minutes: ["금액", "기본가에 포함된 영상 길이", "넘으면 선생님이 정한 1분당 금액을 더해요", "분"],
+  crit_price_unit_krw: ["금액", "코멘트 가격 단위", "가격은 선생님이 정하고, 이 단위로만 적을 수 있어요", "원"],
+  service_price_range: ["금액", "코멘트 · 레슨 가격 범위", "범위를 벗어나면 상품을 올릴 수 없어요"],
+  order_accept_hours: ["코멘트", "선생님 수락 기한", "결제한 때부터. 지나면 자동 취소 · 전액 환불. 수락 전에는 학생이 취소할 수 있어요", "시간"],
+  order_feedback_deadline_hours: ["코멘트", "코멘트 도착 기한", "선생님이 수락한 때부터. 넘기면 자동 전액 환불 · 정산 없음", "시간"],
+  material_fix_reply_days: ["코멘트", "자료 다시 올리기 기한", "선생님이 자료를 다시 요청하면 마감이 멈춰요. 안 올리면 코멘트 없이 정산 확정", "일"],
+  order_deadline_extension: ["코멘트", "마감 미루기", "선생님이 미루면 학생에게 알림이 가요"],
+  order_auto_confirm_days: ["코멘트", "자동 확정", "코멘트가 도착한 뒤. 보완 요청 · 운영팀 확인 중에는 멈춰요", "일"],
+  comment_fix_request_max: ["코멘트", "학생 보완 요청 횟수", "주문 한 건에", "번"],
+  comment_fix_request_days: ["코멘트", "보완 요청 가능 기한", "코멘트가 도착한 뒤", "일"],
+  comment_fix_reply_days: ["코멘트", "보완 요청 답 기한", "답이 없거나 학생이 동의하지 않으면 운영팀 확인 중으로 넘어가요", "일"],
+  order_followup_days: ["코멘트", "추가 질문 기한", "코멘트가 도착한 뒤", "일"],
+  feedback_rating: ["코멘트", "점수 만점 · 단위", "학생이 신청할 때 고른 경우에만 선생님이 매겨요"],
+  feedback_headline_max_chars: ["코멘트", "한마디 글자 수", "", "자"],
+  crit_upload_before_pay: ["코멘트", "영상 먼저 올리고 결제", "끄면 결제 뒤에 영상을 올리고, 길이 추가 금액이 없어요"],
+  settlement_payout_day: ["정산", "정산 지급일", "전월 1일~말일 확정분을 다음 달 이 날에 지급", "일"],
+  payout_account_open: ["정산", "정산 계좌 등록 받기", "계좌 · 세무 정보. 새 처리방침 시행 뒤에 켜요"],
+  self_settlement_enabled: ["정산", "자체 정산 사용", "회사 계좌에서 직접 이체 · 원천징수"],
+  bank_auto_transfer_enabled: ["정산", "자동 송금", "지급을 승인하면 회사 계좌에서 바로 이체. 송금 업체 연결 뒤에 켜요"],
+  tax_rrn_open: ["정산", "주민등록번호 받기", "사업자가 없는 선생님. 세무사 확인 · 처리방침 시행 뒤에 켜요"],
+  business_teacher_withholding: ["정산", "사업자 선생님도 원천징수", "정하지 않으면 사업자 선생님 지급은 만들지 않아요. 세무사 확인"],
+  tax_business_code: ["정산", "간이지급명세서 업종코드", "6자리 숫자. 세무사 확인"],
+  rrn_retention_years: ["정산", "주민등록번호 보관", "그만둔 선생님의 마지막 지급분 신고 뒤부터", "년"],
+  note_price_range: ["악보마켓", "악보 가격 범위", "선생님이 곡마다 정해요. 범위를 벗어나면 올릴 수 없어요"],
+  note_price_unit_krw: ["악보마켓", "악보 가격 단위", "코멘트 노트 · 편곡 · 작곡", "원"],
+  market_hot_count: ["악보마켓", "HOT 표시", "많이 팔린 순위", "개"],
+  market_new_days: ["악보마켓", "NEW 표시", "판매를 시작한 뒤", "일"],
+  curation_loved_min_reviews: ["선생님 찾기", "후기가 많은 선생님 기준", "앱 홈 줄에 쓰여요", "개 이상"],
+  curation_new_expert: ["선생님 찾기", "새로 합류한 선생님 기준", "앱 홈 줄에 쓰여요"],
+  expert_no_response_warn_count: ["선생님", "무응답 경고", "수락 · 도착 기한을 넘긴 누적 횟수", "번"],
+  expert_no_response_pause_count: ["선생님", "무응답 휴면", "이 횟수가 되면 새 신청을 멈춰요", "번"],
+  teacher_preregistration_open: ["선생님", "사전 등록 받는 중", "출시 전. 심사 신청 때 사전 등록으로 표시"],
+  teacher_business_required: ["선생님", "사업자등록증 필수", "심사 신청 · 승인 때 확인"],
+  file_retention_days: ["영상 · 파일", "제출 파일 보관", "", "일"],
+  voice_feedback_retention_days: ["영상 · 파일", "음성 코멘트 보관", "", "일"],
+  feedback_page_retention_days: ["영상 · 파일", "코멘트 노트 보관", "", "일"],
+  media_max_duration_sec: ["영상 · 파일", "영상 · 녹음 최대 길이", "", "초"],
+  media_download_limit: ["영상 · 파일", "원본 영상 내려받기 횟수", "파일 · 사람마다. 재생은 세지 않아요", "번"],
+  video_compress_max_short_px: ["영상 · 파일", "올린 영상 자동 압축", "짧은 변 최대 화소. 비우면 압축하지 않아요", "px"],
+  face_blur_auto_enabled: ["영상 · 파일", "얼굴 자동 가리기", "끄면 학생이 직접 가린 영상을 올려요"],
+  trade_open: ["운영 스위치", "거래 열기", "주문 · 악보 구매 · 결제. PG 연결 뒤에 켜요"],
+  payment_test_mode: ["운영 스위치", "테스트 결제", "결제창 없이 결제 완료. 출시 전에 꺼요"],
+  lesson_room_test_mode: ["운영 스위치", "화상 레슨 테스트", "신청하면 결제 없이 바로 입장. 출시 전에 꺼요"],
+};
+const metaOf = (s) => META[s.key] ?? [s.key.startsWith("lesson_") ? "레슨" : s.key.startsWith("referral_") ? "추천 보상" : "그 밖", s.label, ""];
 const kstInput = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 16) : "");
 
 function valueText(key, v) {
@@ -27,27 +76,46 @@ function valueText(key, v) {
   if (key === "order_deadline_extension") return `${v.maxCount}번 · ${v.hours}시간씩`;
   if (TIME.has(key)) return `${dateText(v, true)} (한국 시간)`;
   if (typeof v === "boolean") return v ? "켬" : "끔";
-  return typeof v === "object" ? JSON.stringify(v) : String(v);
+  if (typeof v === "object") return JSON.stringify(v);
+  const unit = META[key]?.[3] ?? "";
+  if (unit === "시간" && v >= 24 && v % 24 === 0) return html`${v / 24}일 <small>${v}시간</small>`;
+  if (key === "settlement_payout_day") return `다음 달 ${v}일`;
+  return `${unit === "원" ? Number(v).toLocaleString("ko-KR") : v}${unit}`;
 }
 
 export async function policiesPage(el) {
-  el.innerHTML = String(html`<div class="card"><h3>정책값</h3><div id="settings"></div></div><div class="card" style="margin-top:12px"><h3>수수료</h3><div id="fees"></div></div>`);
+  el.innerHTML = String(html`<p class="note">정책을 바꿔도 이미 만들어진 주문의 <b>가격 · 수수료 · 정산액은 달라지지 않아요</b>(주문할 때 값을 주문에 적어 둬요). 이미 시작된 수락 · 도착 마감도 그대로예요. 바꾼 기록은 <a href="#/operators?tab=logs&action=setting">작업 기록</a>에 남아요.</p>
+    <div class="card"><h3>수수료</h3><div id="fees"></div></div><div class="card"><h3>정책 값</h3><div id="settings"></div></div><div class="card"><h3>변경 이력 <a href="#/operators?tab=logs&action=setting">전체 보기 →</a></h3><div class="lis" id="hist"></div></div>`);
   const sEl = el.querySelector("#settings");
   const fEl = el.querySelector("#fees");
   let settings = [];
   const drawSettings = () =>
     view(sEl, () => api.policies(), (r) => {
-      settings = r.settings;
-      return html`<div class="tw"><table class="t"><colgroup><col><col style="width:30%"><col style="width:14%"><col style="width:12%"></colgroup>
-        <thead><tr><th>항목</th><th>값</th><th>바뀐 날</th><th></th></tr></thead>
-        <tbody>${settings.map((s) => html`<tr><td>${s.label}</td><td>${valueText(s.key, s.value)}</td><td>${dateText(s.updatedAt)}</td><td><button type="button" class="btn" data-key="${s.key}">바꾸기</button></td></tr>`)}</tbody></table></div>`;
+      settings = [...r.settings].sort((a, b) => GROUPS.indexOf(metaOf(a)[0]) - GROUPS.indexOf(metaOf(b)[0]));
+      drawHistory();
+      return html`<div class="tw"><table class="t"><colgroup><col style="width:104px"><col style="width:26%"><col style="width:21%"><col><col style="width:100px"><col style="width:72px"></colgroup>
+        <thead><tr><th>구분</th><th>항목</th><th>지금 값</th><th>설명</th><th>바뀐 날</th><th></th></tr></thead>
+        <tbody>${settings.map((s) => {
+          const [g, n, d] = metaOf(s);
+          return html`<tr><td>${g}</td><td class="wr" title="${s.label}"><b>${n}</b></td><td class="wr">${valueText(s.key, s.value)}</td><td class="wr"><small>${d}</small></td><td>${dateText(s.updatedAt)}</td><td class="num"><button type="button" class="btn s" data-key="${s.key}">수정</button></td></tr>`;
+        })}</tbody></table></div>`;
     });
+  const drawHistory = () =>
+    api.auditLogs({ action: "setting.update" }).then(({ logs }) => {
+      const box = el.querySelector("#hist");
+      if (!box) return;
+      const nameOf = (l) => {
+        const s = settings.find((x) => x.key === (l.detail?.key ?? l.targetId));
+        return s ? metaOf(s)[1] : l.targetId ?? "정책";
+      };
+      box.innerHTML = String(logs.length ? html`${logs.slice(0, 8).map((l) => html`<div class="li"><small>${dateText(l.createdAt, true)}</small><span class="gr"><b>${nameOf(l)}</b> ${detailText(l.detail)}</span><small>${l.actor ?? "시스템"}</small></div>`)}` : html`<div class="li"><span class="cnt">아직 바꾼 적이 없어요</span></div>`);
+    }, () => {});
   const drawFees = () =>
     view(fEl, () => api.feePolicies(), ({ policies }) =>
       html`<div class="bar"><span class="cnt">새 수수료는 넣는 순간부터 확정되는 정산에 적용돼요. 이미 확정된 정산은 바뀌지 않아요.</span><span class="sp"></span><button type="button" class="btn p" id="addFee">수수료 추가</button></div>
         ${policies.length
-          ? html`<div class="tw"><table class="t"><thead><tr><th>상품</th><th>고정</th><th>비율</th><th>적용 시작</th><th>적용 끝</th><th>메모</th></tr></thead>
-            <tbody>${policies.map((f) => html`<tr><td>${f.productType ? KIND[f.productType] ?? f.productType : "전체(기본)"}</td><td>${won(f.fixedKrw)}</td><td>${(f.rateBp / 100).toFixed(2)}%</td><td>${dateText(f.effectiveFrom, true)}</td><td>${f.effectiveTo ? dateText(f.effectiveTo, true) : html`<span class="chip g">적용 중</span>`}</td><td>${f.note ?? ""}</td></tr>`)}</tbody></table></div>`
+          ? html`<div class="tw"><table class="t"><thead><tr><th>상품</th><th class="num">1건 고정</th><th class="num">비율</th><th>적용 시작</th><th>적용 끝</th><th>메모</th></tr></thead>
+            <tbody>${policies.map((f) => html`<tr><td>${f.productType ? KIND[f.productType] ?? f.productType : "전체(기본)"}</td><td class="num">${won(f.fixedKrw)}</td><td class="num">${f.rateBp / 100}%</td><td>${dateText(f.effectiveFrom, true)}</td><td>${f.effectiveTo ? dateText(f.effectiveTo, true) : html`<span class="chip g">적용 중</span>`}</td><td class="wr">${f.note ?? ""}</td></tr>`)}</tbody></table></div>`
           : state.empty("수수료 정책이 없어요")}`,
     );
   await Promise.all([drawSettings(), drawFees()]);
@@ -86,7 +154,7 @@ export async function policiesPage(el) {
     };
     let saved = false;
     const v = await confirmDialog({
-      title: s.label,
+      title: metaOf(s)[1],
       body: bool ? "켬 · 끔 · 정하지 않음 중에서 골라요." : time ? "추천 이벤트는 시작 · 끝이 모두 있어야 켜져요. 비우고 저장하면 '정하지 않음'(이벤트 꺼짐)으로 돌아가요." : "칸을 모두 비우고 저장하면 '정하지 않음'으로 돌아가요.",
       fields,
       ok: "저장",
@@ -111,7 +179,7 @@ export async function policiesPage(el) {
       title: "수수료 추가",
       body: "같은 상품의 지금 수수료는 끝나고 이 값으로 바뀌어요.",
       fields: [
-        { key: "productType", label: "상품", type: "select", value: "crit", options: [["crit", "코멘트"], ["lesson", "1:1 레슨"], ["note", "코멘트 노트"], ["", "전체(기본)"]] },
+        { key: "productType", label: "상품", type: "select", value: "crit", options: [["crit", "코멘트"], ["lesson", "1:1 레슨"], ["note", "악보마켓"], ["", "전체(기본)"]] },
         { key: "fixedKrw", label: "고정 금액(원)", type: "number", value: 0 },
         { key: "rate", label: "비율(%)", type: "number", value: 0 },
         { key: "note", label: "메모(선택)", type: "textarea" },

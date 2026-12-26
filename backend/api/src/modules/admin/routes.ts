@@ -15,6 +15,7 @@ import { registerAdminPayoutRoutes } from '../payouts/routes.js';
 import { registerAdminBankPayoutRoutes } from '../payouts/bank-routes.js';
 import { registerAdminReferralRoutes } from '../referrals/routes.js';
 import { registerAdminOrderRoutes } from './orders.js';
+import { expertMetrics, registerAdminOverviewRoutes } from './overview.js';
 import { registerAdminLessonRoutes } from './lessons.js';
 import { launchChecks } from './launch.js';
 import { listExpertsForReview, reviewExpert, revokeExpert } from './service.js';
@@ -37,6 +38,8 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
     return c.json({ id: u.id, email: u.email, displayName: u.displayName, roles: u.roles });
   });
 
+  registerAdminOverviewRoutes(app, deps);
+
   // 오픈 점검: 결제사 키만 넣으면 열 수 있는지(읽기 전용)
   app.get('/admin/launch-check', async (c) => c.json({ checks: await launchChecks(deps) }));
 
@@ -46,12 +49,13 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
     // preregistered=1: 사전 등록 선생님만
     const pre = c.req.query('preregistered');
     if (pre !== undefined && pre !== '1') throw new BadRequest('preregistered가 올바르지 않아요.');
-    const experts = await listExpertsForReview(deps.db, status as (typeof EXPERT_STATUSES)[number], 100, {
+    const experts = await listExpertsForReview(deps.db, status as (typeof EXPERT_STATUSES)[number], 500, {
       preregisteredOnly: pre === '1',
     });
     // 기한 안에 응답하지 않은 횟수(내부 기록, 공개하지 않음)
     const noResp = await noResponseCounts(deps.db, experts.map((e) => e.id));
-    return c.json({ experts: experts.map((e) => ({ ...e, noResponseCount: noResp.get(e.id) ?? 0 })) });
+    const metrics = await expertMetrics(deps.db, experts.map((e) => e.id));
+    return c.json({ experts: experts.map((e) => ({ ...e, noResponseCount: noResp.get(e.id) ?? 0, metrics: metrics.get(e.id) ?? null })) });
   });
 
   app.post('/admin/experts/:id/approve', async (c) => {

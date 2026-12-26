@@ -18,6 +18,10 @@ export const api = {
 
   // 선생님 심사
   // preregistered: true면 사전 등록 선생님만
+  expertSummary: (id) => client.get(`/admin/experts/${id}/summary`),
+  // 선생님 기본 순서(찾기에서 정렬을 고르지 않았을 때)
+  expertOrder: (category) => client.get("/admin/expert-order", { query: { category } }),
+  saveExpertOrder: (category, expertIds) => client.put(`/admin/expert-order?category=${encodeURIComponent(category)}`, { expertIds }),
   experts: (status = "pending", preregistered = false) => client.get("/admin/experts", { query: preregistered ? { status, preregistered: "1" } : { status } }),
   approveExpert: (id, note) => client.post(`/admin/experts/${id}/approve`, note ? { note } : {}),
   rejectExpert: (id, reason) => client.post(`/admin/experts/${id}/reject`, { reason }),
@@ -67,6 +71,8 @@ export const api = {
   notePurchases: (id) => client.get(`/admin/notes/${id}/purchases`),
   approveNote: (id, note) => client.post(`/admin/notes/${id}/approve`, note ? { note } : {}),
   reviewNote: (id, action, reason) => client.post(`/admin/notes/${id}/${action}`, { reason }),
+  settlementBatches: () => client.get("/admin/settlement-batches"),
+  settlementBatch: (month) => client.get(`/admin/settlement-batches/${month}`),
   payments: (query = {}) => client.get("/admin/payments", { query }),
   settlements: (status) => client.get("/admin/settlements", { query: status ? { status } : {} }),
   markSettlementPaid: (id, note) => client.post(`/admin/settlements/${id}/mark-paid`, note ? { note } : {}),
@@ -89,7 +95,7 @@ export const api = {
   createTaxRule: (body) => client.post("/admin/tax-rules", body),
 
   // 운영
-  reports: (status = "open") => client.get("/admin/reports", { query: { status } }),
+  reports: (query = {}) => client.get("/admin/reports", { query }),
   resolveReport: (id, status, note) => client.post(`/admin/reports/${id}/resolve`, note ? { status, note } : { status }),
   inquiries: (status = "open") => client.get("/admin/inquiries", { query: { status } }),
   answerInquiry: (id, answer) => client.post(`/admin/inquiries/${id}/answer`, { answer }),
@@ -97,10 +103,12 @@ export const api = {
   createFaq: (body) => client.post("/admin/faqs", body),
   updateFaq: (id, body) => client.patch(`/admin/faqs/${id}`, body),
   deleteFaq: (id) => client.delete(`/admin/faqs/${id}`),
-  reviews: (hidden = false) => client.get("/admin/reviews", { query: { hidden: hidden ? "1" : "0" } }),
+  reviews: (query = {}) => client.get("/admin/reviews", { query: { hidden: "all", ...query } }),
   setReviewHidden: (id, isHidden) => client.patch(`/admin/reviews/${id}`, { isHidden }),
+  media: (query = {}) => client.get("/admin/media", { query }),
   mediaFailures: () => client.get("/admin/media/deletion-failures"),
   retryMediaDelete: (id) => client.post(`/admin/media/${id}/retry-delete`, {}),
+  statsSummary: (query) => client.get("/admin/stats/summary", { query }),
   stats: (query = {}) => client.get("/admin/stats", { query }),
 
   // 설정

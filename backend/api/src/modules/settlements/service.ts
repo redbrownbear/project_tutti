@@ -188,11 +188,13 @@ export async function getMySettlement(db: SqlExecutor, expertId: string, id: str
 }
 
 export async function listSettlementsForAdmin(db: SqlExecutor, status: SettlementStatus | undefined) {
-  const { rows } = await db.query<Row>(
-    `${SELECT} ${status ? 'where st.status = $1' : ''} order by st.confirmed_at desc, st.id desc limit 200`,
+  const { rows } = await db.query<Row & { expert_name: string | null }>(
+    `select x.*, u.display_name as expert_name
+       from (${SELECT} ${status ? 'where st.status = $1' : ''} order by st.confirmed_at desc, st.id desc limit 200) x
+       join users u on u.id = x.expert_id order by x.confirmed_at::timestamptz desc, x.id desc`,
     status ? [status] : [],
   );
-  return rows.map(toSettlement);
+  return rows.map((r) => ({ ...toSettlement(r), expertName: r.expert_name }));
 }
 
 /** 관리자가 실제 이체를 마친 뒤 지급 완료로 기록한다. 지급 대상(payable)만, 감사 로그를 남긴다. */

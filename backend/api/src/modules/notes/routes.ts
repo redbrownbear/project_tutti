@@ -4,7 +4,7 @@ import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { listMarket, marketDetail, MARKET_SORTS, setMarketCopy } from './market.js';
 import { requireUser } from '../auth/middleware.js';
 import { notePdfDownload } from './pdf.js';
-import { adminNotePages, listNotesForAdmin, recentNotePurchases, reviewNote } from './admin.js';
+import { adminNotePages, listNotesForAdmin, noteTotals, recentNotePurchases, reviewNote } from './admin.js';
 import { getNoteOnSale, listNotesOnSale, listPurchasedNotes, notePagesFor, purchaseNote } from './sales.js';
 import { createNote, deleteNotePage, listMyNotes, notePricePolicy, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
 import { NOTE_KINDS, PREVIEW_BARS } from './service.js';
@@ -164,7 +164,7 @@ export function registerAdminNoteRoutes(app: App, deps: AppDeps) {
   app.get('/admin/notes', async (c) => {
     const status = c.req.query('status') ?? 'pending';
     if (!(STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
-    return c.json({ notes: await listNotesForAdmin(deps.db, status as NoteStatus) });
+    return c.json({ notes: await listNotesForAdmin(deps.db, status as NoteStatus), totals: await noteTotals(deps.db) });
   });
   app.get('/admin/notes/:id/pages', async (c) => {
     const nid = idParam(c, '노트가 없어요.');
