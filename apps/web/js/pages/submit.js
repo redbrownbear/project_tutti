@@ -12,7 +12,7 @@ import { go } from "../router.js";
 import { startPayment } from "../pay-flow.js";
 import { youtubeDuration, youtubeIdOf } from "../youtube.js";
 import { LEVELS, TYPES, levelName } from "../onboarding.js";
-import { session } from "../session.js";
+import { facePhoto } from "./v6-parts.js";
 import { CUR_SCHOOLS, TRACKS, boldText as bold, goalFields, periodText } from "./order-info.js";
 
 // 처음 올릴 때만 이 화면을 쓴다. 선생님이 자료를 다시 요청한 주문은 주문 상세의 「자료 다시 올리기」(order-reup.js)에서 바꿀 것만 올린다
@@ -45,11 +45,13 @@ const IC_UP = raw('<svg viewBox="0 0 24 24" width="26" height="26" fill="none" s
 const IC_DOC = raw('<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>');
 
 export async function submitPage(el, { params }) {
-  const birthAge = ageOf(session.me?.customer?.birthDate);
+  // 나이는 내 정보의 생년월일로 계산한다(/auth/me에는 없어서 /me를 읽는다). 없으면 직접 적는다
+  let birthAge = null;
   const data = await view(
     el,
     async () => {
-      const [{ order }, policy] = await Promise.all([api.order(params.id), api.refundPolicy().catch(() => ({}))]);
+      const [{ order }, policy, me] = await Promise.all([api.order(params.id), api.refundPolicy().catch(() => ({})), api.myProfile().catch(() => null)]);
+      birthAge = ageOf(me?.profile?.customer?.birthDate);
       // 얼굴 가리기 처리 중이거나 끝난, 아직 내지 않은 영상(예전에 올린 것 이어 쓰기)
       const pending = order.service?.mediaType === "video" ? await api.pendingUploads().then((r) => r.items).catch(() => []) : [];
       if (order.myRole === "buyer" && order.status === "revision_requested") return { order, toOrder: true };
@@ -108,7 +110,7 @@ export async function submitPage(el, { params }) {
             <button type="button" class="b sm w17addq" id="qAdd">${tr("v17c.rq_q_add")}</button></div>
           <div class="pn"><h3><i>5</i>${tr("v16.rq_score_sec")} <small>${tr("v16.rq_score_opt")}</small></h3>
             <button type="button" class="nopt" id="scoreOpt" aria-pressed="false"><i></i><div><b>${tr("v16.rq_score_b")}</b><small>${tr("v16.rq_score_s")}</small></div></button><input type="checkbox" id="wantScores" hidden></div>
-        </div><aside class="stick"><div class="pn"><div class="tmini"><i>${(o.service?.expertDisplayName ?? "?")[0]}</i><div><b>${name}</b><small id="sumArr"></small></div></div>
+        </div><aside class="stick"><div class="pn"><div class="tmini"><i>${(o.service?.expertDisplayName ?? "?")[0]}${facePhoto(o.expertId)}</i><div><b>${name}</b><small id="sumArr"></small></div></div>
           <dl class="kv" id="summary"></dl>
           <button type="button" class="b dk w" style="margin-top:20px" id="send" disabled>${pre ? tr("v16.rq_to_pay") : tr("submit.upload_submit")}</button>
           <div class="prog" hidden id="prog"><i></i></div>

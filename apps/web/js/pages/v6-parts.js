@@ -29,6 +29,9 @@ export function pic(tc, cls = "w5pic") {
   return html`<span class="${cls} ini" aria-hidden="true">${tc?.anonymous ? "?" : name[0] ?? ""}</span>`;
 }
 
+/** 사진이 있는지 모르는 곳(악보마켓 · 주문)의 사진: 이름 첫 글자 위에 얹고, 공개 사진이 없으면(404) 지워서 글자만 남긴다 */
+export const facePhoto = (id) => (id ? html`<img src="${window.APP_CONFIG?.apiBaseUrl ?? ""}/experts/${id}/photo" alt="" loading="lazy" onerror="this.remove()">` : "");
+
 /** 교수 여부(카드 · 레일 공통) */
 export function isProfessor(tc) {
   const c = tc.career ?? {};
