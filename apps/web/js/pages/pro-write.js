@@ -8,6 +8,7 @@ import { session } from "../session.js";
 import { t } from "../shared/i18n.js";
 import { busy, html, raw, toast, won } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
+import { goalCard, pairAnswers } from "./order-info.js";
 import { FIX_REASONS, extendLen } from "./order-panels.js";
 import { addDays, bindMaterial, dday, flow, latestSubmission, materialBox, md, mediaText, pieceTitle, pop, popClose, popHead, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
 
@@ -24,15 +25,21 @@ export async function proWritePage(el, { s, comments, order: o }) {
   const who = whoText(s);
   const seenKey = `ll.cw.seen.${o.id}`;
   let { pages, answers } = splitComments(comments);
-  let ans = answers.find((c) => c.body) ?? null; // 질문 답(글)은 하나로 다룬다
+  // 질문마다 답 칸 하나(질문이 없으면 「선생님 한마디」 한 칸). 번호 없이 쓴 예전 답은 첫 칸에서 이어 쓴다
+  const texts = answers.filter((c) => c.body);
+  const { pairs, loose } = pairAnswers(s, texts);
+  const slots = (pairs.length ? pairs : [{ q: null, a: null }]).map(({ q, a }) => ({ q, c: a, text: a?.body ?? "", dirty: false }));
+  if (!slots[0].c && loose[0]) Object.assign(slots[0], { c: loose[0], text: loose[0].body });
+  const asked = pairs.length > 0;
+  const qLabel = (i) => (asked ? `${slots.length > 1 ? `Q${i + 1}. ` : "Q. "}${slots[i].q}` : t("cw.qa_free"));
   let fb = { rating: o.feedback?.rating ?? null, headline: o.feedback?.headline ?? "", scores: { ...(o.feedback?.scores ?? {}) } };
-  const d = { ans: ans?.body ?? "", cv: false, cs: false, fixed: new Set(), dirty: false, fbDirty: false };
+  const d = { cv: false, cs: false, fixed: new Set(), fbDirty: false };
   let urls = new Map();
   const loadUrls = async () => {
     await Promise.all(pages.filter((c) => !urls.has(c.attachment.mediaId)).map((c) => api.mediaAccess(c.attachment.mediaId).then((a) => urls.set(c.attachment.mediaId, a.url)).catch(() => {})));
   };
   await loadUrls();
-  const hadDraft = pages.length > 0 || !!ans;
+  const hadDraft = pages.length > 0 || slots.some((x) => x.c);
   let seen = fix || hadDraft || sessionStorage.getItem(seenKey) === "1";
   if (seen) d.cv = d.cs = true;
   const STEPS = ["check", "note", "qa", ...(s.wantScores ? ["score"] : []), "send"];
@@ -40,7 +47,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
     const n = STEPS[i];
     if (n === "check") return seen;
     if (n === "note") return pages.length > 0;
-    if (n === "qa") return !s.note || d.ans.trim().length > 0;
+    if (n === "qa") return !asked || slots.every((x) => x.text.trim());
     if (n === "score") return fb.rating != null && fb.headline.trim().length > 0;
     return true;
   };
@@ -55,13 +62,20 @@ export async function proWritePage(el, { s, comments, order: o }) {
   let resumed = !fix && hadDraft;
 
   /** 질문 답 · 점수 · 한마디를 서버에 저장 */
-  const save = async () => {
-    const text = d.ans.trim();
-    if (d.dirty) {
-      if (ans && text) ans = (await api.updateComment(ans.id, { body: text })).comment;
-      else if (ans && !text) { await api.deleteComment(ans.id); ans = null; }
-      else if (text) ans = (await api.addComment(s.id, { targetType: "general", body: text })).comment;
-      d.dirty = false;
+  const saveNow = async () => {
+    for (const [i, x] of slots.entries()) {
+      if (!x.dirty) continue;
+      const text = x.text.trim();
+      const no = asked ? { questionNo: i + 1 } : {};
+      x.dirty = false;
+      try {
+        if (x.c && text) x.c = (await api.updateComment(x.c.id, { body: text, ...no })).comment;
+        else if (x.c) { await api.deleteComment(x.c.id); x.c = null; }
+        else if (text) x.c = (await api.addComment(s.id, { targetType: "general", body: text, ...no })).comment;
+      } catch (err) {
+        x.dirty = true;
+        throw err;
+      }
     }
     if (d.fbDirty) {
       const scores = Object.fromEntries(Object.entries(fb.scores).filter(([, v]) => v != null && v !== ""));
@@ -69,6 +83,9 @@ export async function proWritePage(el, { s, comments, order: o }) {
       d.fbDirty = false;
     }
   };
+  // 칸을 떠날 때와 버튼을 누를 때 저장이 겹쳐 같은 답이 두 번 만들어지지 않게 차례로 저장한다
+  let chain = Promise.resolve();
+  const save = () => (chain = chain.catch(() => {}).then(saveNow));
 
   const dd = fix && f?.respondBy ? `${t("po.reply_by", { d: md(f.respondBy) })} · ${dday(f.respondBy)}` : o.dueAt ? `${t("cw.due", { d: md(o.dueAt) })} · ${dday(o.dueAt)}` : "";
   const sub = html`${[who, purposeText(s)].filter(Boolean).join(" · ")}${who || purposeText(s) ? " · " : ""}<em>${dd}</em>`;
@@ -80,8 +97,8 @@ export async function proWritePage(el, { s, comments, order: o }) {
     return html`<div class="cwtop"><div class="r1"><button type="button" class="bk" data-cw-exit>‹ ${t("cw.exit")}</button><div class="ti"><b>${t("po.st_write")} · ${title}</b><small>${sub}</small></div><span class="sv" id="cwsv">✓ ${t("cw.autosaved")}</span></div>
       <ol class="cwst">${STEPS.map((n, i) => { const ok = i < STEPS.length - 1 && sOk(i); return html`<li class="${i === k ? "on" : ""}${ok ? " ok" : ""}${i !== k && lockAt(i) ? " lk" : ""}"><button type="button" data-cw-go="${i}"><i>${ok && i !== k ? "✓" : i + 1}</i>${t(`cw.s_${n}`)}</button></li>`; })}</ol></div>`;
   };
-  const ref = () => html`<aside class="cwref"><div class="pn"><h3>${t("cw.ref_files")}</h3>${materialBox(s)}</div>
-    ${s.note ? html`<div class="pn"><h3>${t("od.student_said")}</h3><p class="cwq">“${s.note}”</p></div>` : ""}
+  const ref = () => html`<aside class="cwref">${goalCard(s, title)}<div class="pn"><h3>${t("cw.ref_files")}</h3>${materialBox(s)}</div>
+    ${s.resubmitNote ? html`<div class="pn"><h3>${t("v17c.od_memo")}</h3><p class="cwq pre">“${s.resubmitNote}”</p></div>` : ""}
     ${fix && f ? html`<div class="pn cwrv"><h3>${t("od.f_sfix")}</h3><span class="opwhy">${FIX_LABEL[f.reasonCode] ?? f.reasonCode}</span>${f.body ? html`<p class="cwq">“${f.body}”</p>` : ""}</div>` : ""}</aside>`;
   const thumb = (c) => (urls.get(c.attachment.mediaId) ? html`<img src="${urls.get(c.attachment.mediaId)}" alt="p.${c.pageNo}">` : "");
   const part = (n) => {
@@ -99,8 +116,8 @@ export async function proWritePage(el, { s, comments, order: o }) {
         <p class="note">${t("cw.note_count", { n: pages.length })}</p>`;
     }
     if (n === "qa") {
-      return html`<h2>${s.note ? t("cw.qa_h") : t("cw.qa_h_none")}</h2><p class="sub">${s.note ? t("cw.qa_sub") : t("cw.qa_sub_none")}</p>
-        <div class="cwqa"><b>${s.note ? `Q. ${s.note}` : t("cw.qa_free")}</b><textarea data-cw-a rows="5" maxlength="5000" placeholder="${t("cw.qa_ph")}">${d.ans}</textarea><div class="pgc">${pages.map((c) => html`<button type="button" data-cw-pg="${c.pageNo}">${t("cw.pg_in", { n: c.pageNo })}</button>`)}<span class="w15cnt">${t("cw.chars", { n: d.ans.length })}</span></div></div>`;
+      return html`<h2>${asked ? t("cw.qa_h") : t("cw.qa_h_none")}</h2><p class="sub">${asked ? t("cw.qa_sub") : t("cw.qa_sub_none")}</p>
+        ${slots.map((x, i) => html`<div class="cwqa"><b class="pre">${qLabel(i)}</b><textarea data-cw-a="${i}" aria-label="${qLabel(i)}" rows="5" maxlength="5000" placeholder="${t("cw.qa_ph")}">${x.text}</textarea><div class="pgc">${pages.map((c) => html`<button type="button" data-cw-pg="${c.pageNo}">${t("cw.pg_in", { n: c.pageNo })}</button>`)}<span class="w15cnt">${t("cw.chars", { n: x.text.length })}</span></div></div>`)}`;
     }
     if (n === "score") {
       return html`<h2>${t("cw.score_h")}</h2><p class="sub">${t("cw.score_sub", { max: rule.max })}</p>
@@ -111,7 +128,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
     const auto = typeof pol.order_auto_confirm_days === "number" ? pol.order_auto_confirm_days : null;
     return html`<h2>${t("cw.send_h")}</h2><p class="sub">${auto ? t("cw.send_sub", { n: auto }) : t("cw.send_sub_plain")}</p>
       <div class="cwpv"><div class="phd"><b>${title}</b><small>${t("cw.pv_sub", { name: session.expert?.displayName ?? "", n: pages.length })}</small></div><div class="cwstrip">${pages.map((c) => html`<div>${thumb(c)}</div>`)}</div>
-        ${s.note || d.ans.trim() ? html`<div class="cwpqa"><b>${s.note ? `Q. ${s.note}` : t("cw.qa_free")}</b><p style="white-space:pre-line">${d.ans.trim() || raw(`<em>${t("cw.pv_no_ans")}</em>`)}</p></div>` : ""}
+        ${slots.map((x, i) => (asked || x.text.trim() ? html`<div class="cwpqa"><b class="pre">${qLabel(i)}</b><p class="pre">${x.text.trim() || raw(`<em>${t("cw.pv_no_ans")}</em>`)}</p></div>` : ""))}
         ${s.wantScores ? html`<div class="cwpqa sc"><b>${fb.rating ?? "—"}<small>/${rule.max}</small></b><p>${fb.headline.trim() ? `“${fb.headline.trim()}”` : raw(`<em>${t("cw.pv_no_line")}</em>`)}</p></div>` : ""}</div>
       <ul class="cwok">${STEPS.slice(0, -1).map((n0, i) => html`<li class="${sOk(i) ? "ok" : ""}"><i>${sOk(i) ? "✓" : "!"}</i>${t(`cw.s_${n0}`)}${sOk(i) ? "" : html` <button type="button" data-cw-go="${i}">${t("cw.fill")}</button>`}</li>`)}</ul>`;
   };
@@ -161,9 +178,10 @@ export async function proWritePage(el, { s, comments, order: o }) {
   el.addEventListener("input", (e) => {
     const a = e.target.closest("[data-cw-a]");
     if (a) {
-      d.ans = a.value;
-      d.dirty = true;
-      el.querySelector(".w15cnt").textContent = t("cw.chars", { n: d.ans.length });
+      const x = slots[Number(a.dataset.cwA)];
+      x.text = a.value;
+      x.dirty = true;
+      a.closest(".cwqa").querySelector(".w15cnt").textContent = t("cw.chars", { n: x.text.length });
       return upd();
     }
     if (e.target.matches("[data-cw-sc]")) {
@@ -185,7 +203,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
     }
   });
   el.addEventListener("focusout", (e) => {
-    if (e.target.closest("[data-cw-a], [data-cw-line], [data-cw-sc], [data-cw-score]") && (d.dirty || d.fbDirty)) saving(save);
+    if (e.target.closest("[data-cw-a], [data-cw-line], [data-cw-sc], [data-cw-score]") && (slots.some((x) => x.dirty) || d.fbDirty)) saving(save);
   });
   el.addEventListener("change", async (e) => {
     const add = e.target.closest("[data-cw-add]");
@@ -281,7 +299,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
     }
     const pg = q("[data-cw-pg]");
     if (pg) {
-      const ta = el.querySelector("[data-cw-a]");
+      const ta = pg.closest(".cwqa").querySelector("[data-cw-a]");
       const at = ta.selectionStart ?? ta.value.length;
       ta.value = `${ta.value.slice(0, at)}p.${pg.dataset.cwPg} ${ta.value.slice(at)}`;
       ta.dispatchEvent(new Event("input", { bubbles: true }));

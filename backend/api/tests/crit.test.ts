@@ -41,14 +41,14 @@ describe('크리틱 주문 흐름', () => {
 
   const clearSetting = (key: string) => w.db.query('delete from app_settings where key = $1', [key]);
 
-  it('임시값(수락 72시간 · 수락 후 완료 168시간 · 자동 확정 7일)이 들어 있다', async () => {
+  it('임시값(수락 72시간 · 수락 후 완료 120시간 · 자동 확정 7일)이 들어 있다', async () => {
     const rows = await w.db.query<any>(
       `select key, value from app_settings where key in ('order_feedback_deadline_hours', 'order_auto_confirm_days', 'order_accept_hours') order by key`,
     );
     expect(rows.rows).toEqual([
       { key: 'order_accept_hours', value: 72 },
       { key: 'order_auto_confirm_days', value: 7 },
-      { key: 'order_feedback_deadline_hours', value: 168 },
+      { key: 'order_feedback_deadline_hours', value: 120 },
     ]);
   });
 
@@ -60,8 +60,8 @@ describe('크리틱 주문 흐름', () => {
     expect(h).toBeLessThanOrEqual(72);
     await w.call('POST', `/orders/${id}/review/start`, E);
     h = (Date.parse((await order(id)).dueAt) - Date.now()) / 3600_000;
-    expect(h).toBeGreaterThan(167.9);
-    expect(h).toBeLessThanOrEqual(168);
+    expect(h).toBeGreaterThan(119.9);
+    expect(h).toBeLessThanOrEqual(120);
   });
 
   it('예약 작업: 수락 기한이 지나면 자동 취소 · 전액 환불, 무응답이 기록되고 수강생에게 알린다', async () => {
@@ -163,11 +163,12 @@ describe('크리틱 주문 흐름', () => {
     expect(hist.slice(-3)).toEqual(['in_review', 'revision_requested', 'in_review']);
   });
 
-  it('작성 시작 전 보완 요청이면 다시 내도 접수로 돌아가 수강생이 여전히 취소할 수 있다', async () => {
+  it('수락하기 전에는 자료를 다시 요청할 수 없고(코멘트 없이 정산되는 구멍), 수강생은 취소할 수 있다', async () => {
     const id = await paidOrder();
     await submit(id);
-    await w.call('POST', `/orders/${id}/revision-request`, E, { reason: '소리가 작아요' });
-    await submit(id);
+    const r = await w.call('POST', `/orders/${id}/revision-request`, E, { reason: '소리가 작아요' });
+    expect(r.status).toBe(409);
+    expect((await w.json(r)).error.code).toBe('order.not_accepted');
     expect((await order(id)).status).toBe('submitted');
     expect((await w.json(await w.call('POST', `/orders/${id}/cancel`, B, {}))).order.status).toBe('refunded');
   });

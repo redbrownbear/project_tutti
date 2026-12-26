@@ -24,7 +24,7 @@ export async function saveOrderFeedback(
     const o = (
       await tx.query<{ expert_id: string; status: string; fix_open: boolean }>(
         `select expert_id, status,
-                exists (select 1 from comment_fix_requests f where f.order_id = orders.id and f.status = 'waiting') as fix_open
+                exists (select 1 from comment_fix_requests f where f.order_id = orders.id and f.status = 'waiting' and (f.respond_by is null or f.respond_by > now())) as fix_open
            from orders where id = $1 for update`,
         [orderId],
       )

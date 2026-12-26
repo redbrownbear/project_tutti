@@ -86,7 +86,7 @@ async function timingUpdate(tx: SqlExecutor, from: OrderStatus, to: OrderStatus)
     const hours = typeof accept === 'number' && accept > 0 ? accept : await getSetting<number>(tx, 'order_feedback_deadline_hours');
     return typeof hours === 'number' && hours > 0 ? [`due_at = now() + make_interval(secs => ${Math.round(hours * 3600)})`] : [];
   }
-  // 수락(작성 시작): 이때부터 완료 마감(정책 order_feedback_deadline_hours, 회의 결정 7일)
+  // 수락(작성 시작): 이때부터 완료 마감(정책 order_feedback_deadline_hours, 웹 v17 확정 5일)
   if (from === 'submitted' && to === 'in_review') {
     const accept = await getSetting<number>(tx, 'order_accept_hours');
     const hours = await getSetting<number>(tx, 'order_feedback_deadline_hours');

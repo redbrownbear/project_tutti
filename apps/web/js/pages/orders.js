@@ -8,7 +8,9 @@ import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STEPS_EXPERT, 
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
 import { proOrderPage } from "./pro-order.js";
-import { buyerCritDetail, mountTeacherPhoto } from "./order-buyer.js";
+import { askEscalate, buyerCritDetail, mountTeacherPhoto, payDone } from "./order-buyer.js";
+import { bindFold } from "./order-info.js";
+import { mountReup } from "./order-reup.js";
 import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, followUp, lessonPanel } from "./order-panels.js";
 
 
@@ -54,7 +56,7 @@ export async function orderPage(el, ctx) {
       if (toMarket) return "";
       const role = o.myRole;
       window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role, lesson: o.service?.kind === "lesson" } }));
-      if (buyerCrit) return buyerCritDetail(o, subs, { expert, policy });
+      if (buyerCrit) return ctx.query?.done === "1" && o.status === "submitted" ? payDone(o, subs, { policy }) : buyerCritDetail(o, subs, { expert, policy });
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : role === "expert" ? ORDER_STEPS_EXPERT : ORDER_STEPS;
       let idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
       // 먼저 결제한 레슨: 결제(1) → 선생님 확정(2) → 레슨 완료(3)
@@ -107,7 +109,12 @@ export async function orderPage(el, ctx) {
   const o = data.order;
   if (o.lesson) renderMaterials(el.querySelector("#mats"), o);
   if (o.noResponse && o.myRole !== "expert") renderSimilar(el.querySelector("#similar .sim-list"), o);
-  if (data.buyerCrit) mountTeacherPhoto(el);
+  if (data.buyerCrit) {
+    mountTeacherPhoto(el);
+    const cols = el.querySelector(".cols"); // 신청 완료 화면에는 없다
+    if (cols) bindFold(cols);
+    mountReup(el, o, data.subs[data.subs.length - 1], () => reload());
+  }
 
   el.querySelector("[data-img]")?.addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
@@ -197,11 +204,7 @@ export async function orderPage(el, ctx) {
         reload();
       },
       fixescalate: async () => {
-        const v = await confirmDialog({ title: tr("orders.108"), body: tr("orders.109"), fields: [{ key: "note", label: tr("orders.110"), type: "textarea" }], ok: tr("orders.111") });
-        if (!v) return;
-        await api.fixEscalate(o.id, v.note?.trim() || undefined);
-        toast(tr("orders.112"));
-        reload();
+        if (await askEscalate(o)) reload();
       },
       fixreply: async () => {
         const v = await confirmDialog({ title: tr("orders.113"), body: tr("orders.114"), fields: [{ key: "body", label: tr("orders.115"), type: "textarea", required: true }], ok: tr("orders.113") });

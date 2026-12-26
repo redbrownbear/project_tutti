@@ -233,7 +233,7 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
     const { expert } = await json(await call('GET', `/experts/${hobby}`));
     // 정책값이 남아 있어도 취미 가격은 내보내지 않는다
     expect(expert.hobby).toEqual({ reviewWords: ['곡 해석', '친절해요'] });
-    expect(expert.policies.order_feedback_deadline_hours).toBe(168);
+    expect(expert.policies.order_feedback_deadline_hours).toBe(120);
     expect(expert.stats.reviewCount).toBe(1);
     expect((await json(await call('GET', `/experts/${plain}`))).expert.hobby).toBeNull();
   });

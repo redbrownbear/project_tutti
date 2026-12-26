@@ -1,19 +1,20 @@
 // 선생님 주문 관리 — 웹 시안 v16(2026-12-22).
 //  - 위: 인사말 + 숫자 카드 4개(진행 중 · 마감 임박 · 자료 보완 요청 · 이번 달 정산 확정). 누르면 아래 목록이 그 탭으로.
-//  - 새 코멘트 접수 켜고 끄기 → 주문 목록(검색 · 엑셀) → 탭 7개 → 상품 칩 + 정렬 버튼 → 주문 카드.
+//  - 새 코멘트 접수 켜고 끄기 → 주문 목록(검색 · 엑셀) → 탭 8개 → 상품 칩 + 정렬 버튼 → 주문 카드.
 //  - 카드: D-day 배지 · 「악보 코멘트」 · 보완 요청 라벨 · 진행 막대(결제 완료 → 수락 → 코멘트 쓰기 → 학생 확인 → 정산 확정) · 금액 · 할 일 버튼.
 //  - 악보마켓 판매는 결제 즉시 정산 확정이라 한 줄 카드.
-// 상태 판단은 서버 값(status · reviewStartedAt · dueAt · fixRequestOpen · resubmittedAfterRevision)만 쓴다.
+// 상태 판단은 서버 값(status · reviewStartedAt · dueAt · fixRequestOpen · resubmittedAfterRevision · opsReview · endReason · completedBy)만 쓴다.
 // 정산 금액은 정산 내역이 생긴 주문만 보여 준다(수수료 규칙을 화면에서 계산하지 않는다).
 import { api } from "../api.js";
 import { go } from "../router.js";
 import { session } from "../session.js";
 import { t } from "../shared/i18n.js";
 import { busy, html, raw, toast, view, won } from "../shared/ui.js";
+import { pairAnswers } from "./order-info.js";
 import { FIX_REASONS } from "./order-panels.js";
-import { addDays, dday, dleft, kmonth, kym, latestSubmission, md, mediaText, pieceTitle, pool, pop, popClose, popHead, sd, splitComments, whoText } from "./tv16.js";
+import { addDays, cancelWhy, dday, dleft, kmonth, kym, latestSubmission, md, mediaText, pieceTitle, pool, pop, popClose, popHead, sd, splitComments, whoText } from "./tv16.js";
 
-const TABS = ["all", "acc", "run", "soon", "rv", "ck", "done"];
+const TABS = ["all", "acc", "run", "soon", "rv", "ck", "done", "cx"];
 const SORTS = ["due", "amt", "amtl", "pg", "pgl"];
 const FIX_LABEL = Object.fromEntries(FIX_REASONS);
 
@@ -73,22 +74,23 @@ export async function proOrdersPage(el, { query = {} } = {}) {
       const draft = x.draft && (x.draft.pages.length || x.draft.answers.length) ? x.draft : null;
       const st = stateOf(o, draft);
       const sec = o.service?.length?.durationSec ?? (x.sub?.media?.durationMs ? x.sub.media.durationMs / 1000 : 0);
-      return { o, id: o.id, type: "crit", st, sub: x.sub, draft, fix: o.fixRequestOpen ? x.fix ?? {} : null, ti: pieceTitle(o, x.sub), who: whoText(x.sub), sec, amt: o.amountKrw, share: net.get(o.id)?.netKrw ?? null };
+      return { o, id: o.id, type: "crit", st, sub: x.sub, draft, fix: o.fixRequestOpen ? x.fix ?? {} : null, ops: o.opsReview, ti: pieceTitle(o, x.sub), who: whoText(x.sub), sec, amt: o.amountKrw, share: net.get(o.id)?.netKrw ?? null };
     }),
     ...data.notes.map((o) => ({ o, id: o.id, type: "mk", st: ["cancelled", "refunded"].includes(o.status) ? "X" : "DONE", ti: o.service?.title ?? "", who: "", sec: 0, amt: o.amountKrw, share: net.get(o.id)?.netKrw ?? null })),
   ];
   const done = (x) => x.st === "DONE";
   const run = (x) => !done(x) && x.st !== "X";
   const soon = (x) => ["ACC", "ING", "BACK"].includes(x.st) && x.o.dueAt && dleft(x.o.dueAt) <= 1;
-  const ck = (x) => x.st === "SENT" && !x.fix;
-  const rvT = (x) => x.st === "FIX" || x.st === "BACK" || !!x.fix;
-  const IN = { all: () => true, acc: (x) => x.st === "NEW", run, soon, rv: rvT, ck, done };
+  const ck = (x) => x.st === "SENT" && !x.fix && !x.ops;
+  const rvT = (x) => x.st === "FIX" || x.st === "BACK" || !!x.fix || !!x.ops;
+  const IN = { all: () => true, acc: (x) => x.st === "NEW", run, soon, rv: rvT, ck, done, cx: (x) => x.st === "X" };
   const ddD = (x) => x.o.dueAt;
   const metaOf = (x) => [x.who, mediaText(x.o.service?.mediaType, x.sec), x.sub?.wantScores ? t("po.want_scores") : ""].filter(Boolean).join(" · ");
 
   const act = (x) => {
     if (x.st === "X") return html`<span class="st m">${t("po.cancelled")}</span>`;
     if (x.type === "mk") return html`<span class="st g">${t("po.tab_done")}</span>`;
+    if (x.ops) return html`<a class="b sm" href="/orders/${x.id}${x.o.lastFix ? "?v=rv" : ""}">${t("v17c.po_view")}</a>`;
     if (x.fix) return html`<a class="b sm opred" href="/orders/${x.id}?v=rv">${t("po.fix_view")}</a>`;
     if (x.st === "SENT") return html`<span class="st y">${t("po.tab_check")}</span>`;
     if (x.st === "DONE") return html`<span class="st g">${t("po.tab_done")}</span>`;
@@ -104,12 +106,14 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     const cf = x.st === "DONE";
     const nw = x.st === "NEW" || x.st === "WAIT";
     const s = cf ? 5 : sent ? 3 : nw ? 1 : 2;
-    const auto = sent && !x.fix && o.deliveredAt && typeof autoDays === "number" ? addDays(o.deliveredAt, autoDays) : null;
+    const from = [o.deliveredAt, o.lastFix?.resolvedAt].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    const auto = sent && !x.fix && !x.ops && !o.issueReportedAt && from && typeof autoDays === "number" ? addDays(from, autoDays) : null;
+    const noFile = o.completedBy === "no_material";
     const subs = [
       sd(o.paidAt),
       nw ? (o.dueAt ? t("po.until", { d: sd(o.dueAt) }) : "—") : sd(o.reviewStartedAt ?? o.paidAt),
-      nw ? "—" : x.st === "FIX" ? t("po.b_wait") : x.st === "BACK" ? t("po.b_back") : sent || cf ? (o.deliveredAt ? t("po.b_sent", { d: sd(o.deliveredAt) }) : "—") : o.dueAt ? t("po.until", { d: sd(o.dueAt) }) : "—",
-      cf ? t("po.b_checked", { d: sd(o.completedAt) }) : sent ? (auto ? t("po.b_auto", { d: sd(auto) }) : x.fix ? t("po.b_paused") : "—") : "—",
+      nw ? "—" : x.st === "FIX" ? t("po.b_wait") : x.st === "BACK" ? t("po.b_back") : noFile ? t("v17c.po_nofile") : sent || cf ? (o.deliveredAt ? t("po.b_sent", { d: sd(o.deliveredAt) }) : "—") : o.dueAt ? t("po.until", { d: sd(o.dueAt) }) : "—",
+      noFile ? t("v17c.po_nocomment") : cf ? t("po.b_checked", { d: sd(o.completedAt) }) : sent ? (auto ? t("po.b_auto", { d: sd(auto) }) : x.fix || x.ops ? t("po.b_paused") : "—") : "—",
       x.share != null ? won(x.share) : "—",
     ];
     const N = [t("po.st_paid"), t("po.st_accept"), t("po.st_write"), t("po.st_check"), t("po.st_done")];
@@ -123,13 +127,19 @@ export async function proOrdersPage(el, { query = {} } = {}) {
   const row = (x) => {
     if (x.type === "mk") return html`<div class="oprow mk"><span class="st g">${t("nav.market")}</span><div class="t"><b>${x.ti}</b><small>${t("po.mk_sub", { d: md(x.o.paidAt) })}</small></div>${amount(x)}${act(x)}</div>`;
     const o = x.o;
-    const lb = x.st === "FIX" || x.st === "BACK" ? html`<span class="oplb t">${t("po.lb_t")}</span>` : x.fix ? html`<span class="oplb s">${t("po.lb_s")}</span>` : "";
+    if (x.st === "X") {
+      const [chip, why] = cancelWhy(o);
+      return html`<div class="oprow w17cx odk" data-od="${x.id}" title="${t("po.row_tip")}"><div class="t"><span class="st y">${t("po.crit")}</span><b>${x.ti}</b><small>${[x.who, t("v17c.po_cx_sub", { paid: md(o.paidAt), at: md(o.refundedAt ?? o.cancelledAt) })].filter(Boolean).join(" · ")}</small></div><p>${why}<br>${t("v17c.po_nosettle")} · ${t("v17c.po_nosettle_sub")}</p>${amount(x)}<span class="st m">${chip}</span></div>`;
+    }
+    const lb = x.ops ? html`<span class="oplb s">${t("v17c.po_ops")}</span>` : x.st === "FIX" || x.st === "BACK" ? html`<span class="oplb t">${t("po.lb_t")}</span>` : x.fix ? html`<span class="oplb s">${t("po.lb_s")}</span>` : "";
+    const qa = pairAnswers(x.sub, x.draft?.answers ?? []);
     const marks = [
+      x.ops === "late" ? html`<em class="opdr">${t("v17c.po_over")}</em>` : "",
       o.resubmittedAfterRevision && x.st === "ING" ? html`<em class="opdr g">${t("po.m_new")}</em>` : "",
       x.st === "BACK" ? html`<em class="opdr g">${t("po.m_back")}</em>` : "",
       x.st === "FIX" ? html`<em class="opdr">${t("po.m_wait")}</em>` : "",
       x.st === "NEW" && o.dueAt ? html`<em class="opdr">${t("po.m_cancel", { d: md(o.dueAt) })}</em>` : "",
-      x.st === "ING" && x.draft ? html`<em class="opdr">${t("po.m_draft", { n: x.draft.pages.length })}${x.sub?.note ? ` · ${t("po.m_ans", { a: x.draft.answers.length ? 1 : 0, b: 1 })}` : ""}</em>` : "",
+      x.st === "ING" && x.draft ? html`<em class="opdr">${t("po.m_draft", { n: x.draft.pages.length })}${qa.pairs.length ? ` · ${t("po.m_ans", { a: qa.numbered ? qa.pairs.filter((p) => p.a).length : Math.min(1, qa.loose.length), b: qa.pairs.length })}` : ""}</em>` : "",
     ];
     return html`<div class="oprow odk${done(x) ? "" : " run"}" data-od="${x.id}" title="${t("po.row_tip")}"><div class="t">${ddB(x)}<span class="st y">${t("po.crit")}</span>${lb}<b>${x.ti}</b><small>${metaOf(x)}</small>${marks}</div>${bar(x)}${amount(x)}${act(x)}</div>`;
   };
@@ -163,9 +173,10 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     if (f.tab === "rv") {
       const A = L.filter((x) => rvT(x) && matches(x));
       const open = A.filter((x) => x.fix).sort((a, b) => Date.parse(a.fix.respondBy ?? 0) - Date.parse(b.fix.respondBy ?? 0));
-      return html`${A.length ? [A.filter((x) => x.st === "BACK").map(row), open.map(rvRow), A.filter((x) => x.st === "FIX").map(row)] : html`<div class="w15em"><b>${t("po.rv_empty")}</b></div>`}<p class="note" style="margin-top:12px">${raw(t("po.rv_note"))}</p>`;
+      return html`${A.length ? [A.filter((x) => x.st === "BACK").map(row), open.map(rvRow), A.filter((x) => x.st === "FIX" || x.ops).map(row)] : html`<div class="w15em"><b>${t("po.rv_empty")}</b></div>`}<p class="note" style="margin-top:12px">${raw(t("po.rv_note"))}</p>`;
     }
     const list = listed();
+    if (f.tab === "cx" && !list.length) return html`<div class="w15em"><b>${t("v17c.po_cx_none")}</b></div>`;
     const fx = f.tab === "acc" ? html`<p class="note" style="margin-top:12px">${days ? t("po.acc_note", { n: days }) : t("po.acc_note_plain")}</p>` : "";
     return html`${list.length ? list.map(row) : html`<div class="w15em"><b>${t("po.empty")}</b><span>${t("po.empty_sub")}</span></div>`}${fx}`;
   };
@@ -192,11 +203,11 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     const tab = (k, n, c) => html`<button type="button" class="${f.tab === k ? "on" : ""}" data-op-tab="${k}">${n}<em>${c}</em></button>`;
     const name = session.expert?.displayName ?? "";
     root.innerHTML = String(html`<section class="ophero"><div class="wrap"><div class="h"><h1>${raw(t("po.hero", { name: html`${name}`, m, n: monthL.length }))}</h1><p>${t("po.hero_sub", { m, d: now.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", day: "numeric" }).replace(/\D/g, ""), c: nc, k: monthL.length - nc })}</p></div>
-      <div class="opks">${card("run", t("po.tab_ing"), cnt(runL.length), t("po.k_run_sub", { amount: won(runL.reduce((a, x) => a + x.amt, 0)) }))}${card("soon", t("po.tab_soon"), cnt(soonL.length), t("po.k_soon_sub"), soonL.length ? "hot" : "")}${card("rv", t("po.tab_fix"), cnt(O.length + nFX), O.length ? (minRv ? t("po.k_rv_due", { d: dday(minRv) }) : t("po.k_rv_open")) : nFX ? t("po.k_rv_wait") : t("po.k_rv_none"), O.length || nBK ? "hot" : "")}${card("done", t("po.k_done", { m }), won(sa), payAt ? t("po.k_done_sub", { n: dnM.length, d: md(payAt) }) : t("st.n_items", { n: dnM.length }), "dk")}</div></div></section>
+      <div class="opks">${card("run", t("po.tab_ing"), cnt(runL.length), t("po.k_run_sub", { amount: won(runL.reduce((a, x) => a + x.amt, 0)) }))}${card("soon", t("po.tab_soon"), cnt(soonL.length), t("po.k_soon_sub"), soonL.length ? "hot" : "")}${card("rv", t("po.tab_fix"), cnt(L.filter(rvT).length), O.length ? (minRv ? t("po.k_rv_due", { d: dday(minRv) }) : t("po.k_rv_open")) : nFX ? t("po.k_rv_wait") : t("po.k_rv_none"), O.length || nBK ? "hot" : "")}${card("done", t("po.k_done", { m }), won(sa), payAt ? t("po.k_done_sub", { n: dnM.length, d: md(payAt) }) : t("st.n_items", { n: dnM.length }), "dk")}</div></div></section>
       <div class="wrap opw">
       ${data.intake ? html`<div class="pn oprcv"><div><b>${on ? t("po.rcv_on") : t("po.rcv_off")}</b><small>${on ? t("po.rcv_on_sub") : t("po.rcv_off_sub")}</small></div><button type="button" class="opsw${on ? " on" : ""}" data-op-on role="switch" aria-checked="${on}" aria-label="${t("po.rcv_label")}"><i></i></button></div>` : ""}
       <div class="ophd" id="opls"><h2>${t("po.list")}</h2><div class="optools"><label class="opq"><span>⌕</span><input id="opq" value="${f.q}" placeholder="${t("po.search_ph")}"></label><button type="button" class="b sm" data-op-xl>${t("po.excel_dl")}</button></div></div>
-      <div class="tabs optabs">${tab("all", t("po.tab_all"), L.length)}${tab("acc", t("po.tab_accept"), L.filter(IN.acc).length)}${tab("run", t("po.tab_ing"), runL.length)}${tab("soon", t("po.tab_soon"), soonL.length)}${tab("rv", t("po.tab_fix"), O.length + nFX)}${tab("ck", t("po.tab_check"), L.filter(ck).length)}${tab("done", t("po.tab_done"), dn.length)}</div>
+      <div class="tabs optabs">${tab("all", t("po.tab_all"), L.length)}${tab("acc", t("po.tab_accept"), L.filter(IN.acc).length)}${tab("run", t("po.tab_ing"), runL.length)}${tab("soon", t("po.tab_soon"), soonL.length)}${tab("rv", t("po.tab_fix"), L.filter(rvT).length)}${tab("ck", t("po.tab_check"), L.filter(ck).length)}${tab("done", t("po.tab_done"), dn.length)}${tab("cx", t("v17c.po_tab_cx"), L.filter(IN.cx).length)}</div>
       ${f.tab === "rv" ? "" : html`<div class="opfrow"><div class="tkc">${[["all", t("po.all_products")], ["crit", t("po.crit")], ["mk", t("nav.market")]].map(([k, n]) => html`<button type="button" class="${f.typ === k ? "on" : ""}" data-op-typ="${k}">${n}</button>`)}</div><div class="opsrt" role="group" aria-label="${t("po.sort")}"><span>${t("po.sort")}</span>${SORTS.map((k) => html`<button type="button" class="${f.sort === k ? "on" : ""}" data-op-sort="${k}">${t(`po.sort_${k}`)}</button>`)}</div></div>`}
       <div id="oplist">${listHtml()}</div>
       ${data.svc?.perMinuteKrw && typeof data.pol.crit_included_minutes === "number" ? html`<p class="note" style="margin-top:14px">${t("po.price_note", { min: data.pol.crit_included_minutes, base: won(data.svc.priceKrw), per: won(data.svc.perMinuteKrw) })}</p>` : ""}</div>`);

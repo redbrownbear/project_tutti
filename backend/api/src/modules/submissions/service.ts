@@ -8,6 +8,8 @@ import { critPricing, lengthPrice, totalWithLength } from '../orders/critPricing
 import type { ServiceSnapshot } from '../orders/service.js';
 import { youtubeIdOf, youtubeLengthSec } from '../../lib/youtube.js';
 import { getSetting } from '../../lib/settings.js';
+import { cleanRequestInfo, requestInfoNote } from './requestInfo.js';
+import type { RequestInfo } from './requestInfo.js';
 
 export type SubmissionMedia = {
   id: string;
@@ -38,6 +40,12 @@ export type Submission = {
   faceConfirmedAt: string | null;
   piece: { composer: string | null; title: string | null; movement: string | null; purpose: SubmissionPurpose | null };
   wantScores: boolean;
+  /** 신청 정보(목표별 칸 · 질문들). 예전 제출물 · 앱에서 낸 것은 null — 화면은 note를 보여 준다 */
+  request: RequestInfo | null;
+  /** 자료를 다시 올리며 선생님께 남긴 말 */
+  resubmitNote: string | null;
+  /** 다시 올릴 때 바꾸지 않아 앞 제출물 파일을 이어 쓴 것 */
+  carried: { media: boolean; score: boolean };
   /**
    * 연주(영상 · 녹음) — 주문한 서비스의 형식. 유튜브 링크로 낸 것이면 id가 null이고 youtube가 채워진다
    * (화면이 형식 · 길이를 그대로 쓰도록 fileType 'video'로 둔다).
@@ -63,6 +71,10 @@ type SubmissionRow = {
   movement: string | null;
   purpose: SubmissionPurpose | null;
   want_scores: boolean;
+  request_info: RequestInfo | null;
+  resubmit_note: string | null;
+  media_carried: boolean;
+  score_carried: boolean;
   media_id: string | null;
   youtube_id: string | null;
   file_type: FileType | null;
@@ -83,6 +95,7 @@ type SubmissionRow = {
 const SELECT = `
   select s.id, s.order_id, s.seq, s.note, s.created_at::text, s.youtube_id,
          s.anonymous, s.face_confirmed_at::text, s.composer, s.piece_title, s.movement, s.purpose, s.want_scores,
+         s.request_info, s.resubmit_note, s.media_carried, s.score_carried,
          m.id as media_id, m.file_type, m.mime_type, m.file_size::text, m.duration_ms, m.width, m.height,
          m.status as media_status, m.expires_at::text,
          (m.id is not null and (m.status <> 'uploaded' or (m.expires_at is not null and m.expires_at <= now()))) as expired,
@@ -108,6 +121,9 @@ function toSubmission(r: SubmissionRow, userId: string): Submission {
     faceConfirmedAt: r.face_confirmed_at,
     piece: { composer: r.composer, title: r.piece_title, movement: r.movement, purpose: r.purpose },
     wantScores: r.want_scores,
+    request: r.request_info,
+    resubmitNote: r.resubmit_note,
+    carried: { media: r.media_carried, score: r.score_carried },
     createdAt: r.created_at,
     media: {
       id: r.media_id,
@@ -155,6 +171,8 @@ export async function listSubmissionsFor(db: SqlExecutor, userId: string, orderI
  * 주문은 상태 전이표를 거쳐 submitted가 된다(제출 대기, 또는 선생님이 보완을 요청했을 때만).
  * 코멘트는 결제 전에도 낼 수 있다(영상 길이로 금액을 정한 뒤 결제) — 이때는 상태를 바꾸지 않고 금액만 다시 계산하며,
  * 결제 전에 다시 내면 앞의 것을 바꾼다. 결제가 끝나면 바로 접수된다.
+ * 선생님이 자료를 다시 요청했을 때는 바꿀 파일만 낼 수 있다(연주만 · 악보만). 안 보낸 칸과 파일은 바로 앞 제출물에서 이어받는다
+ * — 익명도 이어받아야 다시 올리면서 이름이 드러나지 않는다.
  */
 export async function createSubmission(
   db: Db,
@@ -173,13 +191,16 @@ export async function createSubmission(
     movement?: string | undefined;
     purpose?: SubmissionPurpose | undefined;
     wantScores?: boolean | undefined;
+    request?: RequestInfo | undefined;
+    resubmitNote?: string | undefined;
   },
 ): Promise<Submission> {
   // 익명이면 얼굴이 가려졌는지(얼굴이 나오지 않거나 직접 가린 영상인지) 확인을 받아야 한다(앱 v14 · 웹 v16)
   if (input.anonymous && input.faceConfirmed !== true) {
     throw new ApiError(400, 'submission.face_confirm_required', '익명으로 보내려면 얼굴이 가려졌는지 확인해 주세요.');
   }
-  if ((input.mediaId === undefined) === (input.youtubeUrl === undefined)) {
+  const newSource = input.mediaId !== undefined || input.youtubeUrl !== undefined;
+  if (input.mediaId !== undefined && input.youtubeUrl !== undefined) {
     throw new ApiError(400, 'submission.source_required', '파일이나 유튜브 링크 중 하나를 내 주세요.');
   }
   const youtubeId = input.youtubeUrl !== undefined ? youtubeIdOf(input.youtubeUrl) : null;
@@ -204,6 +225,21 @@ export async function createSubmission(
       throw new ApiError(409, 'order.invalid_transition', '지금 주문 상태에서는 제출할 수 없어요.');
     }
 
+    const prev = order.status === 'revision_requested' ? await latestForCarry(tx, orderId) : null;
+    if (!newSource) {
+      if (!prev || input.scoreMediaId === undefined) {
+        throw new ApiError(400, 'submission.source_required', prev ? '다시 올릴 파일을 골라 주세요.' : '파일이나 유튜브 링크 중 하나를 내 주세요.');
+      }
+      if (!prev.media_ok) throw new ApiError(409, 'submission.media_not_ready', '먼저 낸 연주의 보관 기간이 지났어요. 연주도 다시 올려 주세요.');
+    }
+    const anonymous = input.anonymous ?? prev?.anonymous ?? false;
+    // 이어받은 익명도 새 연주를 올리면 얼굴이 가려졌는지 다시 확인받는다
+    if (anonymous && newSource && input.faceConfirmed !== true) {
+      throw new ApiError(400, 'submission.face_confirm_required', '익명으로 보내려면 얼굴이 가려졌는지 확인해 주세요.');
+    }
+    const request = cleanRequestInfo(input.request);
+    if (input.resubmitNote && !prev) throw new ApiError(400, 'validation', '남길 말은 자료를 다시 올릴 때만 보낼 수 있어요.');
+
     let durationSec: number | null = input.youtubeDurationSec ?? null;
     if (youtubeId) {
       // 적은 길이를 믿지 않는다: 유튜브에서 실제 길이를 읽으면 그 값을 쓴다(QA H-5). 못 읽으면 적은 값
@@ -223,7 +259,7 @@ export async function createSubmission(
       if (media.file_type !== order.media_type) {
         throw new ApiError(400, 'submission.media_type_mismatch', '이 서비스에 맞는 형식의 파일이 아니에요.');
       }
-    } else if (order.media_type !== 'video') {
+    } else if (youtubeId && order.media_type !== 'video') {
       throw new ApiError(400, 'submission.media_type_mismatch', '유튜브 링크는 영상 코멘트에만 낼 수 있어요.');
     }
     if (input.scoreMediaId !== undefined) {
@@ -241,6 +277,8 @@ export async function createSubmission(
       await tx.query('delete from submissions where order_id = $1', [orderId]);
       await repriceForLength(tx, orderId, order.snapshot, durationSec);
     }
+    // 바꾸지 않은 악보는 이어 쓴다(보관 기간이 지난 것은 이어 쓰지 않는다)
+    const carryScore = input.scoreMediaId === undefined && prev?.score_ok ? prev.score_file_id : null;
     const seq = (
       await tx.query<{ next: number }>(
         `select coalesce(max(seq), 0) + 1 as next from submissions where order_id = $1`,
@@ -250,23 +288,30 @@ export async function createSubmission(
     const inserted = (
       await tx.query<{ id: string }>(
         `insert into submissions (order_id, submitter_id, media_file_id, youtube_id, score_file_id, seq, note,
-                                  anonymous, face_confirmed_at, composer, piece_title, movement, purpose, want_scores)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, case when $9 then now() end, $10, $11, $12, $13, $14) returning id`,
+                                  anonymous, face_confirmed_at, composer, piece_title, movement, purpose, want_scores,
+                                  request_info, resubmit_note, media_carried, score_carried)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, case when $9 then now() else $19::timestamptz end, $10, $11, $12, $13, $14,
+                 $15, $16, $17, $18) returning id`,
         [
           orderId,
           buyerId,
-          input.mediaId ?? null,
-          youtubeId,
-          input.scoreMediaId ?? null,
+          newSource ? (input.mediaId ?? null) : prev!.media_file_id,
+          newSource ? youtubeId : prev!.youtube_id,
+          input.scoreMediaId ?? carryScore,
           seq,
-          input.note ?? null,
-          input.anonymous === true,
+          input.note || (request ? requestInfoNote(request) : null) || prev?.note || null,
+          anonymous,
           input.faceConfirmed === true,
-          input.composer || null,
-          input.pieceTitle ?? null,
-          input.movement || null,
-          input.purpose ?? null,
-          input.wantScores ?? true,
+          input.composer || prev?.composer || null,
+          input.pieceTitle ?? prev?.piece_title ?? null,
+          input.movement || prev?.movement || null,
+          input.purpose ?? prev?.purpose ?? null,
+          input.wantScores ?? prev?.want_scores ?? true,
+          request ? JSON.stringify(request) : prev?.request_info ? JSON.stringify(prev.request_info) : null,
+          input.resubmitNote || null,
+          !newSource,
+          carryScore !== null,
+          newSource ? null : prev!.face_confirmed_at,
         ],
       )
     ).rows[0]!;
@@ -304,6 +349,40 @@ export async function repriceForLength(tx: SqlExecutor, orderId: string, snap: S
     JSON.stringify(next),
   ]);
   await tx.query(`update payments set status = 'failed' where order_id = $1 and status = 'ready'`, [orderId]);
+}
+
+type CarrySource = {
+  media_file_id: string | null;
+  youtube_id: string | null;
+  score_file_id: string | null;
+  note: string | null;
+  anonymous: boolean;
+  face_confirmed_at: string | null;
+  composer: string | null;
+  piece_title: string | null;
+  movement: string | null;
+  purpose: SubmissionPurpose | null;
+  want_scores: boolean;
+  request_info: RequestInfo | null;
+  media_ok: boolean;
+  score_ok: boolean;
+};
+
+/** 자료를 다시 올릴 때 이어받을 바로 앞 제출물 */
+async function latestForCarry(tx: SqlExecutor, orderId: string): Promise<CarrySource | null> {
+  const ok = (a: string) => `coalesce(${a}.status = 'uploaded' and (${a}.expires_at is null or ${a}.expires_at > now()), false)`;
+  return (
+    (
+      await tx.query<CarrySource>(
+        `select s.media_file_id, s.youtube_id, s.score_file_id, s.note, s.anonymous, s.face_confirmed_at::text, s.composer, s.piece_title,
+                s.movement, s.purpose, s.want_scores, s.request_info,
+                (s.youtube_id is not null or ${ok('m')}) as media_ok, ${ok('sc')} as score_ok
+           from submissions s left join media_files m on m.id = s.media_file_id left join media_files sc on sc.id = s.score_file_id
+          where s.order_id = $1 order by s.seq desc limit 1`,
+        [orderId],
+      )
+    ).rows[0] ?? null
+  );
 }
 
 /** 본인이 올린 제출용 파일이고, 올리기가 끝났고, 아직 어디에도 내지 않은 파일인지 확인한다. */

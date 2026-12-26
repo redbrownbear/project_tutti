@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
+import { requestInfoSchema } from './requestInfo.js';
 import { createSubmission, getSubmissionFor, listSubmissionsFor, SUBMISSION_PURPOSES } from './service.js';
 
 const createBody = z
@@ -21,6 +22,9 @@ const createBody = z
     movement: z.string().trim().max(60).optional(),
     purpose: z.enum(SUBMISSION_PURPOSES).optional(),
     wantScores: z.boolean().optional(),
+    // 웹 v17: 목표별 정보 · 질문들(칸으로 저장), 자료를 다시 올릴 때 선생님께 남긴 말
+    request: requestInfoSchema.optional(),
+    resubmitNote: z.string().trim().max(1000).optional(),
   })
   .strict();
 

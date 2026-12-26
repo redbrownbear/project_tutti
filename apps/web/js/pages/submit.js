@@ -1,7 +1,7 @@
 // 자료 올리기 — 서버가 내준 업로드 주소(Signed URL)로 바로 올리고, 끝나면 제출물로 등록한다.
 // 순서: POST /uploads/presign → PUT(저장소) → POST /uploads/complete → POST /orders/:id/submissions
 // 영상은 파일 대신 유튜브 링크로 낼 수 있다(선생님이 화면 안에서 재생).
-// 웹 시안 v16(2026-12-22): 익명 · 얼굴 가리기 → ① 연주 영상(유튜브 링크 먼저, 길이는 재생기로 잰다) ② 악보 ③ 곡 · 목표 ④ 질문(Q1 · Q2) ⑤ 점수 → 결제 단계로.
+// 웹 시안 v16(2026-12-22): 익명 · 얼굴 가리기 → ① 연주 영상(유튜브 링크 먼저, 길이는 재생기로 잰다) ② 악보 ③ 곡 · 목표(목표별 추가 정보) ④ 질문 ⑤ 점수 → 결제 단계로.
 // 얼굴은 학생이 직접 가린 영상을 올린다(새로 올릴 때 자동 가리기를 맡기지 않는다). 예전에 맡겨 둔 영상은 다시 열면 이어서 낼 수 있다.
 import { api } from "../api.js";
 import { uploadMedia, uploadOne } from "../upload.js";
@@ -12,9 +12,20 @@ import { go } from "../router.js";
 import { startPayment } from "../pay-flow.js";
 import { youtubeDuration, youtubeIdOf } from "../youtube.js";
 import { LEVELS, TYPES, levelName } from "../onboarding.js";
+import { session } from "../session.js";
+import { CUR_SCHOOLS, TRACKS, boldText as bold, goalFields, periodText } from "./order-info.js";
 
-// 처음 올릴 때 · 선생님이 보완을 요청했을 때 올릴 수 있다(서버 submissions 서비스와 같은 조건)
-const OPEN = ["waiting_submission", "revision_requested"];
+// 처음 올릴 때만 이 화면을 쓴다. 선생님이 자료를 다시 요청한 주문은 주문 상세의 「자료 다시 올리기」(order-reup.js)에서 바꿀 것만 올린다
+const OPEN = ["waiting_submission"];
+const MAX_Q = 5;
+/** 생년월일 → 만 나이(한국 날짜 기준). 모르면 null */
+function ageOf(birth) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(birth ?? "");
+  if (!m) return null;
+  const now = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  const n = Number(now.slice(0, 4)) - Number(m[1]) - (now.slice(5) < `${m[2]}-${m[3]}` ? 1 : 0);
+  return n >= 1 && n <= 120 ? n : null;
+}
 // 코멘트는 결제 전에 먼저 올린다(영상 길이로 금액이 정해짐, 2026-12-10 회의)
 const canUpload = (o) => OPEN.includes(o.status) || (o.status === "pending_payment" && (o.service?.kind ?? "crit") === "crit");
 /** "3:25" · "3분 25초" → 초(모르면 null) */
@@ -27,35 +38,32 @@ export function parseLength(v) {
   return null;
 }
 
-// 시안 v16: 목표 = 가입 질문 · 선생님 프로필과 같은 단계 말. 서버 purpose(6가지)로는 가장 가까운 값을 보내고, 고른 말 그대로는 남길 말에 함께 적는다
+// 시안 v16: 목표 = 가입 질문 · 선생님 프로필과 같은 단계 말. 서버 purpose(6가지)로는 가장 가까운 값을 보내고, 고른 말 그대로는 신청 정보(request.goal)에 담는다
 const GOAL_PURPOSE = { "예중 · 예고 입시": "arts_school_exam", "음대 입시": "univ_exam", "음대생 · 졸업 연주": "recital", "콩쿠르 · 유학": "competition", "발표회 · 연주회": "recital" };
-const TRACKS = [tr("v16.rq_track_1"), tr("v16.rq_track_2"), tr("v16.rq_track_3"), tr("v16.rq_track_4")];
-const CUR_SCHOOLS = [tr("v16.rq_cur_1"), tr("v16.rq_cur_2"), tr("v16.rq_cur_3"), tr("v16.rq_cur_4"), tr("v16.rq_cur_5")];
-/** "[굵게]"를 <b>로 */
-const bold = (s) => raw(String(s).split(/\[([^\]]*)\]/).map((x, i) => String(i % 2 ? html`<b>${x}</b>` : html`${x}`)).join(""));
-/** 시간(정책값) → "7일" / "36시간" */
-const periodText = (h) => (h >= 24 && h % 24 === 0 ? tr("unit.days", { n: h / 24 }) : tr("unit.hours", { n: h }));
 const lenText = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 const IC_UP = raw('<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4M5 19h14"/></svg>');
 const IC_DOC = raw('<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>');
 
 export async function submitPage(el, { params }) {
+  const birthAge = ageOf(session.me?.customer?.birthDate);
   const data = await view(
     el,
     async () => {
       const [{ order }, policy] = await Promise.all([api.order(params.id), api.refundPolicy().catch(() => ({}))]);
       // 얼굴 가리기 처리 중이거나 끝난, 아직 내지 않은 영상(예전에 올린 것 이어 쓰기)
       const pending = order.service?.mediaType === "video" ? await api.pendingUploads().then((r) => r.items).catch(() => []) : [];
+      if (order.myRole === "buyer" && order.status === "revision_requested") return { order, toOrder: true };
       return { order, pending, policy };
     },
-    ({ order: o }) => {
+    ({ order: o, toOrder }) => {
+      if (toOrder) return "";
       if (o.myRole !== "buyer" || !canUpload(o)) {
         return html`<div class="wrap pgh">${state.empty(tr("submit.cannot_upload"), tr("submit.cannot_upload_sub"), html`<a class="b" href="/orders/${o.id}">${tr("submit.to_order")}</a>`)}</div>`;
       }
       const video = o.service?.mediaType === "video";
       const pre = o.status === "pending_payment";
       const name = teacherName(o.service?.expertDisplayName);
-      const chips = (id, list) => html`<div class="chips" id="${id}">${list.map((x) => html`<button type="button" class="chip" data-v="${x}">${x}</button>`)}</div>`;
+      const chips = (id, list) => html`<div class="chips" id="${id}">${list.map((x) => html`<button type="button" class="chip" data-v="${x[0]}">${x[1]}</button>`)}</div>`;
       return html`<div class="wrap rq16"><div class="pgh"><a class="back" href="${pre ? `/teachers/${o.expertId}` : `/orders/${o.id}`}">${pre ? name : tr("submit.order_detail")}</a><div class="eyebrow">Request</div>
         <h1>${video ? tr("v16.rq_title") : tr("submit.title", { kind: MEDIA_TYPE[o.service?.mediaType] ?? tr("request.material") })}</h1>
         <p>${tr("v16.rq_sub")}</p></div>
@@ -85,14 +93,19 @@ export async function submitPage(el, { params }) {
             <span class="lab">${tr("v16.rq_goal")} <small>${tr("v16.rq_goal_small")}</small></span>
             <div id="goal">${TYPES.map(([k, n]) => html`<div class="w15gg"><small>${n}</small><div class="chips">${LEVELS[k].map((l) => html`<button type="button" class="chip" data-g="${k}" data-v="${l}">${levelName(k, l)}</button>`)}</div></div>`)}</div>
             <div class="w2gi" id="gi" hidden><p class="note" style="margin:0 0 2px">${tr("v16.rq_gi_note")}</p>
-              <div class="g2"><div><label class="lab" for="giS">${tr("v16.rq_gi_school")} <small>${tr("v16.rq_gi_many")}</small></label><div class="w2chipin" id="giSBox"><input id="giS" maxlength="30" placeholder="${tr("v16.rq_gi_school_ph")}" autocomplete="off"></div></div>
-                <div><label class="lab" for="giA">${tr("v16.rq_gi_age")}</label><input class="inp" id="giA" inputmode="numeric" maxlength="2" autocomplete="off"></div></div>
-              <span class="lab">${tr("v16.rq_gi_track")}</span>${chips("giT", TRACKS)}
-              <span class="lab">${tr("v16.rq_gi_cur")} <small>${tr("v16.rq_optional")}</small></span>${chips("giC", CUR_SCHOOLS)}</div></div>
+              <div class="g2" data-gi="exam contest perform">
+                <div data-gi="contest perform"><label class="lab" for="giN" id="giNl"></label><input class="inp" id="giN" maxlength="60" autocomplete="off"></div>
+                <div data-gi="contest perform"><label class="lab" for="giD">${tr("v17c.k_date")}</label><input class="inp" id="giD" maxlength="30" autocomplete="off"></div>
+                <div data-gi="contest"><label class="lab" for="giP">${tr("v17c.k_part")}</label><input class="inp" id="giP" maxlength="40" placeholder="${tr("v17c.rq_part_ph")}" autocomplete="off"></div>
+                <div data-gi="exam"><label class="lab" for="giS">${tr("v16.rq_gi_school")} <small>${tr("v16.rq_gi_many")}</small></label><div class="w2chipin" id="giSBox"><input id="giS" maxlength="30" placeholder="${tr("v16.rq_gi_school_ph")}" autocomplete="off"></div></div>
+                <div data-gi="exam contest"><label class="lab" for="giA">${tr("v16.rq_gi_age")}</label><input class="inp" id="giA" ${birthAge ? raw(`value="${tr("v17c.v_age", { n: birthAge })}" readonly`) : raw('inputmode="numeric" maxlength="2"')} autocomplete="off">${birthAge ? html`<p class="note" style="margin:4px 0 0">${tr("v17c.rq_age_auto")}</p>` : ""}</div></div>
+              <div data-gi="exam"><span class="lab">${tr("v16.rq_gi_track")}</span>${chips("giT", TRACKS)}</div>
+              <div data-gi="school"><span class="lab">${tr("v16.rq_gi_cur")} <small>${tr("v16.rq_optional")}</small></span>${chips("giC", CUR_SCHOOLS)}</div></div></div>
           <div class="pn"><h3><i>4</i>${tr("v16.rq_q_sec")} <small>${tr("v16.rq_q_small")}</small></h3>
             <div class="w2gq"><b>${tr("v16.rq_q_guide")}</b><p>${tr("v16.rq_q_bad")} · <s>${tr("v16.rq_q_bad1")}</s> <s>${tr("v16.rq_q_bad2")}</s> <s>${tr("v16.rq_q_bad3")}</s></p><p>${tr("v16.rq_q_good")}</p></div>
-            <label class="lab" for="q0">Q1</label><input class="inp" id="q0" maxlength="200" placeholder="${tr("v16.rq_q1_ph")}" autocomplete="off">
-            <label class="lab" for="q1">Q2</label><input class="inp" id="q1" maxlength="200" placeholder="${tr("v16.rq_q2_ph")}" autocomplete="off"></div>
+            <div id="qs"><label class="lab" for="q0">Q1</label><input class="inp" id="q0" data-q maxlength="200" placeholder="${tr("v16.rq_q1_ph")}" autocomplete="off">
+            <label class="lab" for="q1">Q2</label><input class="inp" id="q1" data-q maxlength="200" placeholder="${tr("v16.rq_q2_ph")}" autocomplete="off"></div>
+            <button type="button" class="b sm w17addq" id="qAdd">${tr("v17c.rq_q_add")}</button></div>
           <div class="pn"><h3><i>5</i>${tr("v16.rq_score_sec")} <small>${tr("v16.rq_score_opt")}</small></h3>
             <button type="button" class="nopt" id="scoreOpt" aria-pressed="false"><i></i><div><b>${tr("v16.rq_score_b")}</b><small>${tr("v16.rq_score_s")}</small></div></button><input type="checkbox" id="wantScores" hidden></div>
         </div><aside class="stick"><div class="pn"><div class="tmini"><i>${(o.service?.expertDisplayName ?? "?")[0]}</i><div><b>${name}</b><small id="sumArr"></small></div></div>
@@ -104,6 +117,7 @@ export async function submitPage(el, { params }) {
         </div></aside></div></div>`;
     },
   );
+  if (data?.toOrder) return go(`/orders/${data.order.id}`, { replace: true });
   if (!data?.order || !canUpload(data.order)) return;
   const beforePay = data.order.status === "pending_payment";
   // 영상 없이 결제: 기본 금액(2026-12-15 사용자). 이미 결제 전에 낸 영상이 있으면 그 길이로 정해진 금액이라 주문 화면에서 결제한다
@@ -121,10 +135,9 @@ export async function submitPage(el, { params }) {
   const faceEl = $("#faceOk");
   const pieceEl = $("#piece");
   const scoresEl = $("#wantScores");
-  const needPiece = data.order.status !== "revision_requested";
   const isVideo = data.order.service?.mediaType === "video";
-  // 악보 코멘트는 선생님이 학생 악보 위에 적으므로 처음 낼 때는 악보도 함께 받는다(시안 v16 「영상과 악보를 올리면」). 보완 제출은 영상만으로도 된다
-  const needScore = needPiece && ["video", "audio"].includes(data.order.service?.mediaType);
+  // 악보 코멘트는 선생님이 학생 악보 위에 적으므로 악보도 함께 받는다(시안 v16 「영상과 악보를 올리면」)
+  const needScore = ["video", "audio"].includes(data.order.service?.mediaType);
   const arriveH = data.policy?.orderFeedbackDeadlineHours;
   let goal = null; // [목적, 단계]
   let source = "file";
@@ -138,21 +151,35 @@ export async function submitPage(el, { params }) {
   let readyMediaId = null;
   let polling = null;
 
-  if (typeof arriveH === "number") $("#sumArr").textContent = tr("v16.rq_sum_arrive", { period: periodText(arriveH) });
+  if (typeof arriveH === "number") $("#sumArr").textContent = tr("v17c.rq_arrive", { period: periodText(arriveH) });
   const setProgress = (ratio) => (prog.firstElementChild.style.width = `${Math.round(Math.min(1, ratio) * 100)}%`);
   /** 익명으로 영상을 보낼 때는 얼굴이 나오지 않거나 직접 가렸는지 확인받는다(서버가 확인 값을 요구한다) */
   const faceOk = () => !anonEl.checked || !isVideo || !!faceEl?.checked;
   const ytLen = () => (beforePay ? ytSec ?? parseLength(ytLenEl?.value) : 1);
-  /** 남길 말: 질문(Q1 · Q2) + 목표 + 입시 정보. 서버에는 note 한 칸으로 간다 */
-  function noteText() {
-    const out = [];
-    [$("#q0").value.trim(), $("#q1").value.trim()].filter(Boolean).forEach((q, i) => out.push(`Q${i + 1}. ${q}`));
-    if (goal) out.push(`[${tr("v16.rq_goal")}] ${levelName(goal[0], goal[1])}`);
-    if (goal?.[0] === "major") {
-      const gi = [[tr("v16.rq_gi_school"), schools.join(", ")], [tr("v16.rq_gi_age"), $("#giA").value.trim()], [tr("v16.rq_gi_track"), picked.giT], [tr("v16.rq_gi_cur"), picked.giC]].filter(([, v]) => v);
-      if (gi.length) out.push(gi.map(([k, v]) => `[${k}] ${v}`).join(" · "));
+  /** 신청 정보: 고른 목표에 맞는 칸만 담는다. 아무것도 안 적었으면 null */
+  function requestInfo() {
+    const r = {};
+    const put = (k, v) => v && (r[k] = v);
+    const val = (id) => $(id).value.trim();
+    if (goal) {
+      const f = goalFields(goal[1]);
+      [r.goalGroup, r.goal] = goal;
+      if (f.kind === "exam") {
+        addSchool(); // Enter를 안 누르고 적어 둔 학교도 담는다
+        if (schools.length) r.schools = [...schools];
+        put("track", picked.giT);
+      }
+      if (f.kind === "contest" || f.kind === "perform") {
+        put("eventName", val("#giN"));
+        put("eventDate", val("#giD"));
+      }
+      if (f.kind === "contest") put("eventPart", val("#giP"));
+      if (f.kind === "exam" || f.kind === "contest") put("age", birthAge ?? (Number.parseInt(val("#giA"), 10) || 0));
+      if (f.school) put("currentSchool", picked.giC);
     }
-    return out.join("\n").slice(0, 1000);
+    const questions = [...el.querySelectorAll("[data-q]")].map((x) => x.value.trim()).filter(Boolean);
+    if (questions.length) r.questions = questions;
+    return Object.keys(r).length ? r : null;
   }
   function drawSummary() {
     const o = data.order;
@@ -160,14 +187,14 @@ export async function submitPage(el, { params }) {
     $("#summary").innerHTML = String(html`<dt>${o.service?.title ?? ""}</dt><dd>${won(o.service?.priceKrw ?? o.amountKrw)}</dd>
       <dt>${tr("submit.sender")}</dt><dd>${anonEl.checked ? tr("v16.rq_anon_student") : tr("submit.my_name")}</dd>
       <dt>${tr("v16.rq_gets")}</dt><dd>${raw(gets.map((x) => String(html`${x}`)).join("<br>"))}</dd>
-      ${typeof arriveH === "number" ? html`<dt>${tr("step.arrived")}</dt><dd>${tr("v16.rq_arrive_v", { period: periodText(arriveH) })}<br>${tr("v16.rq_late")}</dd>` : ""}
+      ${typeof arriveH === "number" ? html`<dt>${tr("step.arrived")}</dt><dd>${tr("v17c.rq_arrive", { period: periodText(arriveH) })}<br>${tr("v16.rq_late")}</dd>` : ""}
       ${beforePay && o.service?.perMinuteKrw ? html`<dt>${tr("submit.extra")}</dt><dd>${tr("submit.extra_rule", { min: o.service?.length?.includedMin ?? 4, price: won(o.service.perMinuteKrw) })}</dd>` : ""}
       <dt class="tot">${beforePay ? tr("request.base_amount") : tr("request.pay_amount")}</dt><dd class="tot">${won(beforePay ? o.service?.priceKrw ?? o.amountKrw : o.amountKrw)}</dd>`);
   }
   function refreshButton() {
     drawSummary();
     if (faceEl) $("#faceRow").hidden = !anonEl.checked;
-    const pieceMissing = needPiece && !pieceEl.value.trim();
+    const pieceMissing = !pieceEl.value.trim();
     if (readyMediaId) {
       sendBtn.disabled = pieceMissing || !faceOk();
       sendBtn.textContent = tr("submit.submit_as_is");
@@ -259,13 +286,19 @@ export async function submitPage(el, { params }) {
     refreshButton();
   });
   pieceEl.addEventListener("input", refreshButton);
-  // 목표: 하나만 고른다. 전공 레슨 단계를 고르면 입시 정보 칸을 연다
+  // 목표: 하나만 고른다. 고른 목표에 맞는 칸만 연다(입시 · 콩쿠르 · 연주)
   $("#goal").addEventListener("click", (e) => {
     const b = e.target.closest("[data-g]");
     if (!b) return;
     goal = goal && goal[1] === b.dataset.v ? null : [b.dataset.g, b.dataset.v];
     el.querySelectorAll("#goal [data-g]").forEach((x) => x.classList.toggle("on", !!goal && x.dataset.v === goal[1]));
-    $("#gi").hidden = goal?.[0] !== "major";
+    const f = goalFields(goal?.[1]);
+    $("#gi").hidden = !f.kind && !f.school;
+    for (const x of el.querySelectorAll("[data-gi]")) x.hidden = !x.dataset.gi.split(" ").some((k) => k === f.kind || (k === "school" && f.school));
+    const con = f.kind === "contest";
+    $("#giNl").textContent = con ? tr("v17c.rq_con") : tr("v17c.rq_perf");
+    $("#giN").placeholder = con ? tr("v17c.rq_con_ph") : tr("v17c.rq_perf_ph");
+    $("#giD").placeholder = con ? tr("v17c.rq_con_date_ph") : tr("v17c.rq_perf_date_ph");
   });
   for (const id of ["giT", "giC"])
     $(`#${id}`).addEventListener("click", (e) => {
@@ -279,14 +312,25 @@ export async function submitPage(el, { params }) {
     $("#giSBox").querySelectorAll("span").forEach((x) => x.remove());
     $("#giS").insertAdjacentHTML("beforebegin", String(html`${schools.map((s, i) => html`<span>${s}<button type="button" data-sx="${i}" aria-label="${tr("v16.rq_remove")}">×</button></span>`)}`));
   };
+  function addSchool() {
+    const v = $("#giS").value.trim();
+    if (!v || schools.includes(v) || schools.length >= 5) return;
+    schools.push(v);
+    $("#giS").value = "";
+    drawSchools();
+  }
   $("#giS").addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing) return;
     e.preventDefault();
-    const v = e.target.value.trim();
-    if (!v || schools.includes(v) || schools.length >= 5) return;
-    schools.push(v);
-    e.target.value = "";
-    drawSchools();
+    addSchool();
+  });
+  // 질문은 두 칸에서 시작해 다섯 칸까지 늘린다
+  $("#qAdd").addEventListener("click", (e) => {
+    const n = el.querySelectorAll("[data-q]").length;
+    if (n >= MAX_Q) return;
+    $("#qs").insertAdjacentHTML("beforeend", String(html`<label class="lab" for="q${n}">Q${n + 1}</label><input class="inp" id="q${n}" data-q maxlength="200" placeholder="${tr("v16.rq_q2_ph")}" autocomplete="off">`));
+    $(`#q${n}`).focus();
+    e.currentTarget.hidden = n + 1 >= MAX_Q;
   });
   $("#giSBox").addEventListener("click", (e) => {
     const b = e.target.closest("[data-sx]");
@@ -372,7 +416,7 @@ export async function submitPage(el, { params }) {
     sendBtn.disabled = true;
     lock(true);
     prog.hidden = false;
-    const note = noteText();
+    const request = requestInfo();
     const extra = {
       anonymous: anonEl.checked,
       ...(anonEl.checked ? { faceConfirmed: faceOk() } : {}),
@@ -404,9 +448,9 @@ export async function submitPage(el, { params }) {
             throw new Error(tr("submit.score_failed", { name: score.name, reason: e?.message ?? tr("lesson.upload_failed") }));
           })
         : null;
-      await api.submit(params.id, { ...body, ...extra, ...(scoreMediaId ? { scoreMediaId } : {}), ...(note ? { note } : {}) });
+      await api.submit(params.id, { ...body, ...extra, ...(scoreMediaId ? { scoreMediaId } : {}), ...(request ? { request } : {}) });
       toast(beforePay ? tr("submit.uploaded_pay") : tr("submit.submitted"));
-      go(`/orders/${params.id}`);
+      go(`/orders/${params.id}${beforePay ? "" : "?done=1"}`);
     } catch (err) {
       msg.textContent = err?.message ?? tr("submit.retry");
       lock(!!readyMediaId);

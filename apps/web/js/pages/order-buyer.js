@@ -1,10 +1,12 @@
-// 학생 쪽 악보 코멘트 주문 화면 조각(웹 v16): 「내 코멘트」 카드 · 주문 상세 · 진행 막대 · 팝업.
+// 학생 쪽 악보 코멘트 주문 화면 조각(웹 v17): 「내 코멘트」 카드 · 주문 상세 · 진행 막대 · 팝업.
 // 목록(order-list.js) · 상세(orders.js) · 코멘트 결과(result-buyer.js)가 같이 쓴다. 선생님 화면은 order-panels.js 그대로.
 import { api } from "../api.js";
-import { MEDIA_TYPE, ORDER_STATUS, teacherName } from "../labels.js";
+import { ORDER_STATUS, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
-import { bytesText, html, raw, won } from "../shared/ui.js";
-import { FIX_REASONS, fixPanel } from "./order-panels.js";
+import { confirmDialog, html, raw, toast, won } from "../shared/ui.js";
+import { boldText, periodText, sentFold } from "./order-info.js";
+import { FIX_REASONS } from "./order-panels.js";
+import { reupCard } from "./order-reup.js";
 
 const DAY = 86400_000;
 /** 12월 4일(한국 시간) */
@@ -20,7 +22,7 @@ export const FIX_REASON_TEXT = Object.fromEntries(FIX_REASONS);
 
 /** 곡 이름(없으면 상품 이름) */
 export function pieceTitle(o, sub) {
-  const p = sub?.piece;
+  const p = sub?.piece?.title ? sub.piece : o.piece;
   return [p?.composer, p?.title, p?.movement].filter(Boolean).join(" ") || o.service?.title || tr("orders.015");
 }
 export function playLength(o, sub) {
@@ -28,129 +30,176 @@ export function playLength(o, sub) {
 }
 
 /**
- * 주문 하나의 학생 쪽 모습: 라벨 · 상태 · 진행 막대 · 안내 한 줄.
- * o는 목록 행이거나 상세(history · fixRequest · noResponse가 더 있다). x = { acceptHours, autoDays }
+ * 주문 하나의 학생 쪽 모습(웹 v17): 이름표 · 상태 · 진행 막대 · 목록 한 줄 · 「지금 상황」 · 어느 탭인지.
+ * 상태 판단은 서버 값(status · opsReview · lastFix · endReason · completedBy · materialDueAt)만 쓴다.
+ * x = { acceptHours, autoDays } 정책값(없으면 날짜 없이 말한다)
  */
 export function critState(o, x = {}) {
-  const hist = o.history ?? [];
-  const last = (to) => [...hist].reverse().find((h) => h.to === to);
   const acceptDays = hoursToDays(x.acceptHours);
-  const paid = { l: tr("step.v_received"), s: o.paidAt ? tr("w16c.f_paid_on", { d: md(o.paidAt) }) : "" };
-  const five = (cur, subs = {}) =>
-    [paid, { l: tr("step.v_accepted") }, { l: tr("step.writing") }, { l: tr("step.arrived") }, { l: tr("step.v_checked") }].map((s, i) => ({
-      ...s,
-      s: subs[i] ?? s.s ?? "",
-      c: i < cur ? "dn" : i === cur ? "cur" : "",
-    }));
-  const accepted = o.reviewStartedAt ? tr("w16c.f_acc_on", { d: md(o.reviewStartedAt) }) : "";
-  const until = o.dueAt ? tr("w16c.f_until", { d: md(o.dueAt) }) : "";
-  const f = o.fixRequest;
-  const base = { labels: [], note: "", noteCls: "", amSub: "", done: false };
+  const k = (key, v) => tr(`v17c.${key}`, v);
+  const f = o.fixRequest ?? o.lastFix;
+  const until = (iso) => (iso ? k("u_until", { d: md(iso) }) : "");
+  const paidAt = o.paidAt ? k("u_paid", { d: md(o.paidAt) }) : "";
+  const acc = o.reviewStartedAt ? md(o.reviewStartedAt) : "";
+  // 자동 확인 날짜: 도착(보완 요청이 끝났으면 그때)부터 정책 일수 — 서버 예약 작업과 같은 기준
+  const from = Math.max(Date.parse(o.deliveredAt ?? "") || 0, Date.parse(f?.resolvedAt ?? "") || 0);
+  const auto = x.autoDays && from ? md(new Date(from + x.autoDays * DAY).toISOString()) : "";
+  const mine = [["s", k("lb_mine")]];
+  const theirs = [["t", k("lb_teacher")]];
+  const step = (l, c = "", s = "") => ({ l, c, s });
+  const five = (cur, subs) => [k("st_recv"), k("st_acc"), k("st_write"), k("st_arr"), k("st_ck")].map((l, i) => step(l, i < cur ? "dn" : i === cur ? "cur" : "", i <= cur ? (subs[i] ?? "") : ""));
+  const base = { labels: f ? mine : [], note: "", amSub: "", done: false, tab: "ing", now: "" };
+  const reqAt = o.materialRequestedAt;
 
   switch (o.status) {
     case "paid":
     case "waiting_submission":
-      return { ...base, key: "upload", chip: ["y", ORDER_STATUS.waiting_submission[0]], steps: five(0), now: tr("w16c.now_upload") };
+      return { ...base, key: "upload", chip: ["y", ORDER_STATUS.waiting_submission[0]], btn: ["rd", tr("orders.211")], steps: five(0, [paidAt]), now: tr("w16c.now_upload") };
     case "submitted":
       if (!o.reviewStartedAt) {
         return {
-          ...base, key: "wait", chip: ["k", tr("w16c.s_wait_accept")], steps: five(1, { 1: until }),
-          note: o.dueAt ? tr("w16c.n_accept_by", { d: md(o.dueAt) }) : "",
-          now: o.dueAt ? tr("w16c.now_wait", { d: md(o.dueAt) }) : tr("w16c.now_wait0"),
+          ...base, key: "wait", chip: ["k", k("s_new")], steps: five(1, [paidAt, until(o.dueAt)]),
+          note: o.dueAt ? k("l_new", { d: md(o.dueAt) }) : "", now: o.dueAt ? k("n_new", { d: md(o.dueAt) }) : k("n_new0"),
         };
       }
-    // 다시 올려 이어지는 중(수락은 이미 했다) → 작성 중과 같다
+    // 수락한 뒤 다시 올려 이어지는 중 → 작성 중과 같이 다룬다
     // eslint-disable-next-line no-fallthrough
     case "in_review":
-      return {
-        ...base, key: "writing", chip: ["y", tr("w16c.s_writing")], steps: five(2, { 1: accepted, 2: until }),
-        now: o.reviewStartedAt && o.dueAt ? tr("w16c.now_writing", { a: md(o.reviewStartedAt), d: md(o.dueAt) }) : tr("w16c.now_writing0"),
-      };
-    case "revision_requested": {
-      const at = last("revision_requested")?.at;
-      return {
-        ...base, key: "revision", labels: [["t", tr("w16c.lb_teacher_fix")]], chip: ["r", tr("w16c.s_reup_please")], btn: ["rd", tr("w16c.f_reup")],
-        steps: [
-          { l: tr("step.paid"), s: md(o.paidAt), c: "dn" },
-          { l: tr("ov.tab_fix"), s: md(at), c: "dn" },
-          { l: tr("w16c.f_reup"), s: "", c: "cur" },
-          { l: tr("step.writing"), s: "", c: "" },
-          { l: tr("step.arrived"), s: "", c: "" },
-        ],
-        note: tr("w16c.n_reup"), now: tr("w16c.now_revision"), revisionAt: at, revisionReason: last("revision_requested")?.reason ?? "",
-      };
-    }
-    case "feedback_completed": {
-      if (o.fixRequestOpen || f?.status === "waiting") {
-        const reason = f ? (FIX_REASON_TEXT[f.reasonCode] ?? "") : "";
+      if (o.resubmittedAfterRevision) {
         return {
-          ...base, key: "myfix", labels: [["s", tr("w16c.lb_my_fix")]], chip: ["y", tr("w16c.s_wait_reply")],
-          steps: [
-            { l: tr("step.arrived"), s: md(o.deliveredAt), c: "dn" },
-            { l: tr("w16c.f_myfix"), s: md(f?.createdAt), c: "dn" },
-            { l: tr("w16c.f_tproc"), s: f?.respondBy ? tr("w16c.f_until", { d: md(f.respondBy) }) : "", c: "cur" },
-            { l: tr("step.v_checked"), s: tr("w16c.f_auto_paused"), c: "" },
-          ],
-          note: reason ? `${reason} · ${tr("w16c.n_fix_pause_tail")}` : tr("w16c.n_fix_pause"),
-          now: f?.respondBy ? tr("w16c.now_fix", { reason, d: md(f.respondBy) }) : tr("w16c.n_fix_pause"),
+          ...base, key: "refile", tab: "fix", labels: theirs, chip: ["y", k("s_fw")], note: k("l_fw"),
+          steps: [step(k("st_acc"), "dn", acc), step(k("st_req"), "dn", md(reqAt)), step(k("st_reup"), "dn", md(o.resubmittedAt)), step(k("st_filecheck"), "cur"), step(k("st_write"), "", until(o.dueAt))],
+          now: o.dueAt ? k("n_fw", { d: md(o.dueAt) }) : k("l_fw"),
         };
       }
-      // 자동 확인 날짜: 도착 + 정책 일수(보완 요청이 있었으면 서버가 다시 세므로 날짜를 적지 않는다)
-      const auto = x.autoDays && o.deliveredAt && !f ? md(new Date(Date.parse(o.deliveredAt) + x.autoDays * DAY).toISOString()) : "";
       return {
-        ...base, key: "arrived", chip: ["r", tr("w16c.s_check")], btn: ["dk", tr("w16c.s_view")],
-        steps: five(4, { 1: accepted, 3: md(o.deliveredAt), 4: auto ? tr("w16c.f_auto", { d: auto }) : "" }),
-        now: auto ? tr("w16c.now_arrived", { d: auto }) : tr("w16c.now_arrived0"),
+        ...base, key: "writing", chip: ["y", k("s_ing")], steps: five(2, [paidAt, acc, until(o.dueAt)]),
+        note: o.deadlineExtendedAt && o.dueAt ? k("l_ext", { d: md(o.dueAt) }) : "",
+        now: `${acc && o.dueAt ? k("n_ing", { a: acc, d: md(o.dueAt) }) : k("n_ing0")}${o.deadlineExtendedAt ? ` ${k("n_ext")}` : ""}`,
+      };
+    case "revision_requested":
+      return {
+        ...base, key: "revision", tab: "fix", labels: theirs, chip: ["r", k("s_fx")], btn: ["rd", k("b_reup")],
+        steps: [step(k("st_acc"), "dn", acc), step(k("st_req"), "dn", md(reqAt)), step(k("st_reup"), "cur", until(o.materialDueAt)), step(k("st_filecheck")), step(k("st_write"))],
+        note: o.materialDueAt ? k("l_fx", { d: md(o.materialDueAt) }) : "", now: o.materialDueAt ? k("n_fx", { d: md(o.materialDueAt) }) : k("n_fx0"),
+      };
+    case "feedback_completed": {
+      const arr = md(o.deliveredAt);
+      if (o.opsReview) {
+        const noFix = o.opsReview === "issue";
+        const late = o.opsReview === "late";
+        const n = f?.respondBy ? Math.round((Date.parse(f.respondBy) - Date.parse(f.createdAt)) / DAY) : 0;
+        return {
+          ...base, key: "ops", tab: "fix", chip: ["y", k("s_dp")],
+          steps: [step(k("st_arr"), "dn", arr), ...(noFix ? [step(k("st_issue"), "dn", md(o.issueReportedAt))] : [step(k("st_mine"), "dn", md(f?.createdAt)), step(k("st_reply"), "dn", late ? (n ? k("u_noans", { n }) : k("u_noans0")) : md(f?.resolvedAt))]), step(k("st_ops"), "cur", k("u_paused")), step(k("st_ck"))],
+          note: `${late ? k("l_dp_late") : k("l_dp")} · ${k("l_rv")}`, now: `${k(`n_dp_${o.opsReview}`)} ${k("n_dp")}`,
+        };
+      }
+      if (f?.status === "waiting") {
+        return {
+          ...base, key: "myfix", tab: "fix", chip: ["y", k("s_rv")],
+          steps: [step(k("st_arr"), "dn", arr), step(k("st_mine"), "dn", md(f.createdAt)), step(k("st_reply"), "cur", until(f.respondBy)), step(k("st_ck"), "", k("u_paused"))],
+          note: [FIX_REASON_TEXT[f.reasonCode], k("l_rv")].filter(Boolean).join(" · "), now: f.respondBy ? k("n_rv", { d: md(f.respondBy) }) : k("n_rv0"),
+        };
+      }
+      if (f) {
+        // 선생님이 고쳐 보냈거나 답장함(운영팀이 마친 것은 도착과 같다)
+        const said = f.status === "resent" ? "fixed" : f.status === "replied" ? "reply" : "";
+        return {
+          ...base, key: "arrived", tab: "ck", replied: !!said, chip: ["r", k("s_ck")], btn: ["dk", k("b_view")],
+          steps: [step(k("st_arr"), "dn", arr), step(k("st_mine"), "dn", md(f.createdAt)), step(said ? k("st_reply") : k("st_ops"), "dn", md(f.resolvedAt)), step(k("st_ck"), "cur", auto && !o.issueReportedAt ? k("u_auto", { d: auto }) : "")],
+          note: said ? k(`l_ra_${said}`) : k("rv_closed"), now: `${said ? k(`n_ra_${said}`) : `${k("rv_closed")}.`} ${auto && !o.issueReportedAt ? k("n_ra", { d: auto }) : k("n_ra0")}`,
+        };
+      }
+      const when = o.issueReportedAt ? "" : auto; // 문제 신고를 했던 주문은 자동 확인이 멈춘 채다
+      return {
+        ...base, key: "arrived", tab: "ck", chip: ["r", k("s_ck")], btn: ["dk", k("b_view")],
+        steps: five(4, [paidAt, acc, "", arr, when ? k("u_auto", { d: when }) : ""]), now: when ? k("n_ck", { d: when }) : k("n_ck0"),
       };
     }
-    case "completed":
+    case "completed": {
+      const at = md(o.completedAt);
+      if (o.completedBy === "no_material") {
+        return {
+          ...base, key: "nofile", tab: "cf", done: true, labels: theirs, chip: ["m", k("s_nf")], amSub: k("am_norefund"),
+          steps: [step(k("st_acc"), "dn", acc), step(k("st_req"), "dn", md(reqAt)), step(k("st_reup"), "dn", k("u_noup")), step(k("st_end"), "cur", at)],
+          note: `${k("l_nf")} · ${k("am_norefund")}`, now: k("n_nf", { a: md(reqAt), d: at }),
+        };
+      }
+      const end = o.completedBy === "auto" ? k("u_auto", { d: at }) : at;
       return {
-        ...base, key: "done", done: true, chip: ["g", tr("ov.tab_done")],
-        steps: five(5, { 1: accepted, 3: md(o.deliveredAt), 4: md(o.completedAt) }),
-        now: o.deliveredAt ? tr("w16c.now_done") : tr("w16c.now_done_nofb"),
+        ...base, key: "done", tab: "cf", done: true, chip: ["g", k("s_cf")],
+        steps: f ? [step(k("st_arr"), "dn", md(o.deliveredAt)), step(k("st_mine"), "dn", md(f.createdAt)), step(k("st_reply"), "dn", md(f.resolvedAt)), step(k("st_ck"), "dn", end)] : five(5, [paidAt, acc, "", md(o.deliveredAt), end]),
+        now: `${o.completedBy === "auto" ? k("n_cf_auto", { d: at }) : k("n_cf", { d: at })} ${k("n_cf2")}`,
       };
+    }
     case "refund_requested":
     case "refunded":
     case "cancelled": {
-      const at = o.refundedAt ?? o.cancelledAt ?? last("refund_requested")?.at ?? last("cancelled")?.at;
-      const end = (l) => ({ l, s: at ? (o.paidAt ? tr("w16c.f_refunded_on", { d: md(at) }) : md(at)) : "", c: "cur" });
-      const amSub = o.paidAt ? tr("w16c.f_refund") : "";
-      if (o.noResponse === "accept") {
+      const d = md(o.refundedAt ?? o.cancelledAt ?? o.endedAt);
+      const why = o.endReason;
+      const refund = o.paidAt ? ` ${k("n_refund", { amount: won(o.amountKrw) })}` : "";
+      const v = { ...base, tab: "cx", done: true, amSub: o.paidAt ? k("am_refund") : "" };
+      if (why === "accept_timeout") {
         return {
-          ...base, key: "auto", done: true, chip: ["m", tr("w16c.s_auto_refund")], amSub,
-          steps: [{ ...paid, c: "dn" }, { l: tr("step.v_accepted"), s: acceptDays ? tr("w16c.f_no_accept", { n: acceptDays }) : tr("w16c.f_no_accept0"), c: "dn" }, end(tr("w16c.f_autocancel"))],
-          note: acceptDays ? tr("w16c.n_auto_cancel", { n: acceptDays }) : tr("w16c.n_auto_cancel0"),
-          now: acceptDays ? tr("w16c.now_auto", { n: acceptDays }) : tr("w16c.now_auto0"),
-          alert: [acceptDays ? tr("w16c.al_auto_title", { n: acceptDays, d: md(at) }) : tr("w16c.al_auto_title0", { d: md(at) }), tr("w16c.al_auto_body", { amount: won(o.amountKrw) })],
+          ...v, key: "auto", chip: ["m", k("s_auto")], steps: [step(k("st_recv"), "dn", paidAt), step(k("st_acc"), "dn", acceptDays ? k("u_noacc", { n: acceptDays }) : k("u_nodel")), step(k("st_autocx"), "cur", d)],
+          note: acceptDays ? k("l_cx_acc", { n: acceptDays }) : k("l_cx_acc0"), now: (acceptDays ? k("n_cx_acc", { n: acceptDays, d }) : k("n_cx_acc0", { d })) + refund,
         };
       }
-      if (o.noResponse === "deliver") {
+      if (why === "deliver_timeout") {
         return {
-          ...base, key: "auto", done: true, chip: ["m", tr("w16c.s_auto_refund")], amSub,
-          steps: [{ ...paid, c: "dn" }, { l: tr("step.v_accepted"), s: accepted, c: "dn" }, { l: tr("step.writing"), s: tr("w16c.f_no_deliver"), c: "dn" }, end(tr("w16c.f_autocancel"))],
-          note: tr("w16c.n_auto_deliver"), now: tr("w16c.now_auto_deliver"),
-          alert: [tr("w16c.al_auto_title0", { d: md(at) }), tr("w16c.al_auto_body", { amount: won(o.amountKrw) })],
+          ...v, key: "auto", chip: ["m", k("s_auto")], steps: [step(k("st_recv"), "dn", paidAt), step(k("st_acc"), "dn", acc), step(k("st_write"), "dn", k("u_nodel")), step(k("st_autocx"), "cur", d)],
+          note: k("l_cx_late"), now: k("n_cx_late", { a: acc, d }) + refund,
         };
       }
+      const self = why === "buyer";
       return {
-        ...base, key: "cancelled", done: true, chip: ["m", o.status === "refund_requested" ? ORDER_STATUS.refund_requested[0] : o.paidAt ? tr("w16c.s_cancelled") : ORDER_STATUS.cancelled[0]], amSub,
-        steps: [{ ...paid, c: "dn" }, end(tr("w16c.f_cancel"))],
-        now: o.status === "refund_requested" ? tr("orders.041") : o.paidAt ? tr("w16c.now_cancelled") : tr("orders.033"),
+        ...v, key: "cancelled", chip: ["m", o.paidAt ? k("s_cx") : ORDER_STATUS.cancelled[0]], steps: [step(k("st_recv"), "dn", paidAt), step(self ? k("st_selfcx") : k("st_cx"), "cur", d)],
+        note: self ? k("l_cx_self") : "", now: (self ? k("n_cx_self") : k("n_cx_etc", { d })) + refund,
       };
     }
     default:
-      return { ...base, key: "etc", chip: ["m", ORDER_STATUS[o.status]?.[0] ?? o.status], steps: five(0), now: "" };
+      return { ...base, key: "etc", chip: ["m", ORDER_STATUS[o.status]?.[0] ?? o.status], steps: five(0, [paidAt]) };
   }
 }
 
 const bar = (cls, steps, dash = false) => html`<ol class="${cls}">${steps.map((s) => html`<li class="${s.c}"><i></i><b>${s.l}</b><small>${s.s || (dash ? "—" : "")}</small></li>`)}</ol>`;
 const labels = (v) => html`<span class="st y">${tr("w16c.kind")}</span>${v.labels.map(([c, n]) => html`<span class="oplb ${c}">${n}</span>`)}`;
+/** 큰 진행 막대 + 「지금 상황」(주문 상세 · 코멘트 결과가 같이 쓴다) */
+export const flowBar = (v) => bar("opflow w17f", v.steps, true);
+export const nowBox = (v) => (v.now ? html`<div class="pn w17sit"><h3>${tr("w16c.now_title")}</h3><p class="w17now">${boldText(v.now)}</p></div>` : "");
+
+/** 보완 요청 주고받은 내용 + 「동의하지 않아요」. 요청이 없으면 "" */
+export function rvBox(o) {
+  const f = o.fixRequest;
+  if (!f) return "";
+  const k = (key, v) => tr(`v17c.${key}`, v);
+  const late = o.opsReview === "late" || (f.status === "escalated" && f.escalatedBy === "system");
+  // 운영팀으로 넘어간 뒤에도 선생님이 무엇을 답했는지 남는다(답장 글이 없으면 고친 코멘트를 다시 보낸 것)
+  const answer = f.replyBody ? html`<b>${k("rv_reply")}</b><p class="pre">${f.replyBody}</p>` : f.status === "resent" || (!late && f.escalatedBy === "buyer" && f.resolvedAt) ? html`<b>${k("rv_fixed")}</b>` : late ? html`<p>${k("rv_late")}</p>` : f.status === "closed" ? html`<p>${k("rv_late")}</p>` : html`<p>${k("rv_wait")}</p>`;
+  const tail = o.opsReview
+    ? html`<p class="note" style="margin:12px 0 0">${k("rv_ops")}</p>`
+    : o.status === "feedback_completed" && ["resent", "replied"].includes(f.status)
+      ? html`<button type="button" class="b w" style="margin-top:14px" data-act="fixescalate">${k("rv_dispute")}</button>`
+      : f.status === "closed" ? html`<p class="note" style="margin:12px 0 0">${k("rv_closed")}${f.closedNote ? ` · ${f.closedNote}` : ""}</p>` : "";
+  return html`<h3>${k("rv_title")}</h3><dl class="w17rv"><dt>${k("rv_mine")} <small>${md(f.createdAt)}</small></dt><dd><b>${FIX_REASON_TEXT[f.reasonCode] ?? ""}</b>${f.body ? html`<p class="pre">${f.body}</p>` : ""}</dd>
+    <dt>${k("rv_ans")} <small>${f.resolvedAt && !late ? md(f.resolvedAt) : f.respondBy ? k("u_until", { d: md(f.respondBy) }) : ""}</small></dt><dd>${answer}</dd></dl>${tail}`;
+}
+
+/** 운영팀에 확인 요청 창 → 보냈으면 true */
+export async function askEscalate(o) {
+  const v = await confirmDialog({ title: tr("orders.108"), body: tr("orders.109"), fields: [{ key: "note", label: tr("orders.110"), type: "textarea" }], ok: tr("orders.111") });
+  if (!v) return false;
+  await api.fixEscalate(o.id, v.note?.trim() || undefined);
+  toast(tr("orders.112"));
+  return true;
+}
 
 /** 「내 코멘트」 카드 한 장. sub = 가장 최근 제출(없을 수 있다) */
 export function orderCard(o, sub, x) {
   const v = critState(o, x);
   const delivered = sub && o.deliveredAt && ["feedback_completed", "completed"].includes(o.status);
-  const href = delivered ? `/submissions/${sub.id}` : `/orders/${o.id}`;
+  const href = delivered ? `/submissions/${sub.id}` : v.key === "upload" ? `/orders/${o.id}/submit` : `/orders/${o.id}`;
   const len = playLength(o, sub);
   return html`<a class="oprow sord${v.done ? " dn" : ""}" href="${href}"><div class="t">${labels(v)}<b>${pieceTitle(o, sub)}</b>
     <small>${teacherName(o.service?.expertDisplayName)} · ${tr("orders.012", { created: md(o.createdAt) })}${len ? ` · ${len}` : ""}</small>${v.note ? html`<em class="opdr">${v.note}</em>` : ""}</div>
@@ -162,17 +211,6 @@ export function orderCard(o, sub, x) {
 const ICON_PLAY = raw(`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="1.5"/><path d="M16 10.5l5-3v9l-5-3z"/></svg>`);
 const ICON_DOC = raw(`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 16h5"/></svg>`);
 export const fileIcon = (doc) => html`<span class="fi">${doc ? ICON_DOC : ICON_PLAY}</span>`;
-
-/** 올린 자료 줄들(연주 · 악보) */
-export function uploadRows(o, subs) {
-  const s = subs[subs.length - 1];
-  if (!s) return html`<p class="sub">${o.status === "waiting_submission" ? tr("orders.054") : tr("w16c.up_none")}</p>`;
-  const len = playLength(o, s);
-  const kind = s.youtube ? tr("w16c.up_youtube") : s.media.fileType === "video" ? tr("w16c.up_video") : s.media.fileType === "audio" ? tr("w16c.up_audio") : (MEDIA_TYPE[s.media.fileType] ?? tr("w16c.up_file"));
-  const small = [len, s.youtube ? "" : bytesText(s.media.fileSize), s.media.expired ? tr("viewer.expired") : ""].filter(Boolean).join(" · ");
-  return html`<a class="up" href="/submissions/${s.id}" style="text-decoration:none">${fileIcon(false)}<div class="gr"><b>${kind}</b><small>${small}</small></div></a>
-    ${s.score ? html`<a class="up" href="/submissions/${s.id}" style="text-decoration:none">${fileIcon(true)}<div class="gr"><b>${tr("w16c.up_score")}</b><small>${[s.score.fileType === "document" ? "PDF" : MEDIA_TYPE[s.score.fileType], bytesText(s.score.fileSize)].filter(Boolean).join(" · ")}</small></div></a>` : ""}`;
-}
 
 /** 선생님 작은 카드(사진 · 이름 · 분야 · 평균 회신) */
 export function teacherMini(o, expert) {
@@ -191,40 +229,46 @@ export async function mountTeacherPhoto(root) {
   }
 }
 
+/** 결제 직후 「신청이 끝났어요」(결제창에서 ?done=1로 돌아온 때 한 번) */
+export function payDone(o, subs, { policy } = {}) {
+  const s = subs[subs.length - 1];
+  const a = periodText(policy?.orderAcceptHours);
+  const w = periodText(policy?.orderFeedbackDeadlineHours);
+  // 수락 기한(없으면 결제한 때 + 정책)에서 작성 기한을 더한 날
+  const from = Date.parse(o.dueAt ?? "") || Date.parse(o.paidAt ?? "") + (policy?.orderAcceptHours ?? 0) * 3600_000;
+  const last = a && w && from ? md(new Date(from + policy.orderFeedbackDeadlineHours * 3600_000).toISOString()) : "";
+  return html`<div class="wrap"><div class="w17done"><span class="ck" aria-hidden="true"></span><h1>${tr("v17c.pd_title")}</h1><p>${a && w ? tr("v17c.pd_sub", { teacher: teacherName(o.service?.expertDisplayName), a, w }) : tr("v17c.pd_sub0")}</p>
+    <dl class="kv"><dt>${tr("v17c.pd_no")}</dt><dd>${o.id.slice(0, 8).toUpperCase()}</dd><dt>${tr("v17c.pd_amount")}</dt><dd>${won(o.amountKrw)}</dd><dt>${tr("v17c.pd_piece")}</dt><dd>${pieceTitle(o, s)}</dd>
+      <dt>${tr("v17c.pd_get")}</dt><dd>${tr("w16c.gets_v")}${s?.wantScores ? tr("w16c.gets_scores") : ""}</dd>${w ? html`<dt>${tr("v17c.pd_arr")}</dt><dd>${tr("v17c.pd_arr1", { w })}${last ? html`<br><small>${tr("v17c.pd_arr2", { d: last })}</small>` : ""}</dd>` : ""}</dl>
+    <div class="acts"><a class="b" href="/my/payments">${tr("v17c.pd_pay")}</a><a class="b dk" href="/orders">${tr("v17c.pd_orders")}</a></div></div></div>`;
+}
+
 /** 주문 상세(학생 · 악보 코멘트, 결제 뒤) */
 export function buyerCritDetail(o, subs, { expert, policy } = {}) {
   const x = { acceptHours: policy?.orderAcceptHours, autoDays: expert?.policies?.order_auto_confirm_days };
   const v = critState(o, x);
   const s = subs[subs.length - 1];
   const view = s && o.deliveredAt ? `/submissions/${s.id}` : null;
-  const paidState = ["refunded", "cancelled"].includes(o.status) ? tr("w16c.s_cancelled") : o.status === "refund_requested" ? ORDER_STATUS.refund_requested[0] : ORDER_STATUS.paid[0];
-  const side = {
-    wait: html`<button type="button" class="b rd w" style="margin-top:20px" data-act="cancelask">${tr("w16c.b_cancel")}</button><p class="note" style="margin-top:10px">${o.dueAt ? tr("w16c.nt_wait", { d: md(o.dueAt) }) : tr("w16c.nt_wait0")}</p>`,
-    upload: html`<a class="b dk w" style="margin-top:20px" href="/orders/${o.id}/submit">${tr("orders.211")}</a><p class="note" style="margin-top:10px">${tr("orders.212")}</p><button type="button" class="b w" style="margin-top:10px" data-act="refund">${tr("orders.181")}</button>`,
-    writing: html`<p class="note" style="margin-top:18px">${tr("w16c.nt_writing")}</p>`,
-    revision: html`<p class="note" style="margin-top:18px">${tr("w16c.nt_rev")}</p>`,
-    arrived: view ? html`<a class="b dk w" style="margin-top:20px" href="${view}">${tr("w16c.b_note")}</a>` : "",
-    myfix: view ? html`<a class="b dk w" style="margin-top:20px" href="${view}">${tr("w16c.b_fixview")}</a>` : "",
-    done: view ? html`<a class="b dk w" style="margin-top:20px" href="${view}">${tr("w16c.b_note")}</a>` : "",
-  }[v.key] ?? "";
-  // 보완 요청에 선생님이 답했거나 다시 보낸 뒤: 요청 · 답장 내용과 「운영팀에 확인 요청」(기다리는 중은 「지금 상황」이 알려 준다)
-  const fix = o.fixRequest && o.fixRequest.status !== "waiting" && o.status === "feedback_completed" ? fixPanel(o) : "";
+  const paidState = v.tab === "cx" ? (o.status === "refund_requested" ? ORDER_STATUS.refund_requested[0] : v.amSub || v.chip[1]) : ORDER_STATUS.paid[0];
+  const side = v.key === "wait" ? html`<button type="button" class="b rd w" style="margin-top:20px" data-act="cancelask">${tr("w16c.b_cancel")}</button>`
+    : v.key === "upload" ? html`<a class="b dk w" style="margin-top:20px" href="/orders/${o.id}/submit">${tr("orders.211")}</a><p class="note" style="margin-top:10px">${tr("orders.212")}</p><button type="button" class="b w" style="margin-top:10px" data-act="refund">${tr("w16c.b_cancel")}</button>`
+    : ["writing", "refile", "revision"].includes(v.key) ? html`<p class="note" style="margin-top:18px">${tr("v17c.nocancel")}</p>`
+    : view ? html`<a class="b dk w" style="margin-top:20px" href="${view}">${tr("v17c.b_view")}</a>` : "";
+  const why = [...(o.history ?? [])].reverse().find((h) => h.to === "revision_requested")?.reason ?? "";
+  const rv = rvBox(o);
   return html`<div class="wrap"><div class="pgh"><a class="back" href="/orders">${tr("v15.nav_my_comments")}</a>
       <div class="rvtg">${labels(v)}<span class="st ${v.chip[0]}">${v.chip[1]}</span></div>
       <h1>${pieceTitle(o, s)}</h1><p>${tr("w16c.det_sub", { teacher: teacherName(o.service?.expertDisplayName), d: md(o.createdAt) })}</p></div>
-    ${bar("opflow", v.steps, true)}
+    ${flowBar(v)}
     <div class="cols"><div>
-      ${v.key === "revision" ? html`<div class="alert rvq" style="margin-bottom:18px"><b>${tr("w16c.al_rev_title", { d: md(v.revisionAt) })}</b>${v.revisionReason ? html`<p style="margin-top:6px;white-space:pre-line">“${v.revisionReason}”</p>` : ""}
-        <p class="note" style="margin-top:6px">${tr("w16c.al_rev_note")} <b>${tr("w16c.al_rev_warn")}</b></p>
-        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><a class="b dk sm" href="/orders/${o.id}/submit">${tr("w16c.b_reup_score")}</a><a class="b sm" href="/orders/${o.id}/submit">${tr("w16c.b_reup_play")}</a></div></div>` : ""}
-      ${v.alert ? html`<div class="alert gd" style="margin-bottom:18px"><b>${v.alert[0]}</b>${o.paidAt ? html`<p style="margin-top:6px">${v.alert[1]}</p>` : ""}</div>` : ""}
-      ${v.now ? html`<div class="pn"><h3>${tr("w16c.now_title")}</h3><p class="note" style="margin:0">${v.now}</p></div>` : ""}
+      ${nowBox(v)}
+      ${v.key === "revision" ? reupCard(o, s, why) : ""}
+      ${v.key === "nofile" && why ? html`<div class="pn"><h3>${tr("v17c.nf_why")}</h3><p class="pre" style="margin:0">${why}</p></div>` : ""}
+      ${rv ? html`<div class="pn">${rv}</div>` : ""}
       ${o.noResponse ? html`<div class="pn" id="similar"><h3>${tr("orders.038")} <small>${td(o.service?.category?.name) ?? ""}</small></h3><p class="sub">${tr("orders.039", { noResponse: o.noResponse === "accept" ? tr("orders.036") : tr("orders.037") })}</p><div class="sim-list"></div></div>` : ""}
-      ${fix}
-      <div class="pn"><h3>${tr("orders.057")}</h3>${uploadRows(o, subs)}
-        <dl class="kv" style="margin-top:18px"><dt>${tr("w16c.gets_k")}</dt><dd>${tr("w16c.gets_v")}${s?.wantScores ? tr("w16c.gets_scores") : ""}</dd></dl></div>
+      ${sentFold(o, subs, pieceTitle(o, s), md)}
     </div><aside class="stick"><div class="pn">${teacherMini(o, expert)}
-      <dl class="kv"><dt>${tr("orders.071")}</dt><dd>${o.id.slice(0, 8).toUpperCase()}</dd>${o.discountKrw ? html`<dt>${tr("orders.060")}</dt><dd>−${won(o.discountKrw)}</dd>` : ""}<dt>${tr("w16c.k_pay")}</dt><dd>${won(o.amountKrw)}</dd><dt>${tr("w16c.k_state")}</dt><dd>${paidState}</dd></dl>
+      <dl class="kv"><dt>${tr("w16c.k_pay")}</dt><dd>${won(o.amountKrw)}</dd><dt>${tr("w16c.k_state")}</dt><dd>${paidState}</dd><dt>${tr("w16c.gets_k")}</dt><dd>${tr("w16c.gets_v")}${s?.wantScores ? tr("w16c.gets_scores") : ""}</dd></dl>
       <div id="acts">${side}</div>
       <a class="b w" style="margin-top:10px" href="/help">${tr("ov.contact")}</a></div></aside></div></div>`;
 }
