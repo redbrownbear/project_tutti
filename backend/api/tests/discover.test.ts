@@ -42,13 +42,13 @@ describe('큰 분류 · 장르', () => {
   it('five top categories in order, dance · ceo off, consult soon', async () => {
     const { categories } = await json<{ categories: { slug: string; parentId: string | null; isOpen: boolean; genre: string | null; name: string }[] }>(await call('GET', '/categories'));
     const top = categories.filter((c) => !c.parentId);
-    expect(top.map((c) => c.name)).toEqual(['음악', '체육', '아나운서', '연기', '입시컨설팅']);
+    expect(top.map((c) => c.name)).toEqual(['음악', '체육', '언어튜터', '연기', '입시컨설팅']);
     expect(top.find((c) => c.slug === 'consult')?.isOpen).toBe(false);
     const gugak = categories.filter((c) => c.genre === 'gugak').map((c) => c.name);
-    expect(gugak).toEqual(['가야금', '거문고', '해금', '아쟁', '대금', '피리', '단소', '판소리', '민요', '정가', '장구', '북']);
+    expect(gugak).toEqual(['가야금', '거문고', '해금', '아쟁', '대금 · 소금', '피리', '단소', '판소리', '민요', '정가', '장구', '북', '국악 작곡']);
     expect(categories.find((c) => c.slug === 'music-piano')?.genre).toBe('classical');
-    expect(categories.filter((c) => c.genre === 'classical')).toHaveLength(23);
-    expect(categories.filter((c) => c.genre === 'popular')).toHaveLength(14);
+    expect(categories.filter((c) => c.genre === 'classical')).toHaveLength(24);
+    expect(categories.filter((c) => c.genre === 'popular')).toHaveLength(13);
   });
 
   it('filters experts by genre', async () => {

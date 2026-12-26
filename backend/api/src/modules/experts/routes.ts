@@ -5,7 +5,7 @@ import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } fr
 import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
-import { TEACH_AGES, profileFieldsBody } from './profileFields.js';
+import { SPECIALTIES, TEACH_AGES, profileFieldsBody } from './profileFields.js';
 import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
@@ -239,6 +239,14 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
   });
 }
 
+/** 쉼표로 여러 값 */
+const csvOf = <T extends z.ZodType>(item: T) =>
+  z
+    .string()
+    .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))] as unknown[])
+    .pipe(z.array(item).min(1).max(20))
+    .optional();
+
 const filtersQuery = z
   .object({
     q: z.string().trim().min(1).max(60).optional(),
@@ -267,6 +275,14 @@ const filtersQuery = z
     priceMin: z.coerce.number().int().min(0).max(10_000_000).optional(),
     priceMax: z.coerce.number().int().min(0).max(10_000_000).optional(),
     segment: z.enum(SEGMENTS).optional(),
+    // 웹 v17 필터(모두 쉼표로 여러 개, 하나라도 맞으면)
+    specialties: csvOf(z.enum(SPECIALTIES)),
+    degrees: csvOf(z.enum(['un', 'ms', 'dr'])),
+    careerAny: csvOf(z.enum(CAREER_FLAGS)),
+    ageBands: csvOf(z.coerce.number().int().min(10).max(90).multipleOf(10)),
+    stages: csvOf(z.string().max(20)),
+    learnerAges: csvOf(z.enum(TEACH_AGES)),
+    styles: csvOf(z.string().max(30)),
     sido: z.string().trim().min(1).max(20).optional(),
     sigungu: z.string().trim().min(1).max(20).optional(),
     favorites: z.enum(['1']).optional(),
@@ -284,6 +300,7 @@ const FILTER_KEYS = [
   'q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort', 'genre',
   'goal', 'segment', 'sido', 'sigungu', 'favorites', 'level', 'piece', 'modes',
   'degree', 'career', 'method', 'priceMin', 'priceMax', 'teachAge',
+  'specialties', 'degrees', 'careerAny', 'ageBands', 'stages', 'learnerAges', 'styles',
 ] as const;
 function filtersFrom(get: (k: string) => string | undefined, userId: string | undefined): ExpertFilters {
   const raw = Object.fromEntries(FILTER_KEYS.map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined));
@@ -309,6 +326,13 @@ function filtersFrom(get: (k: string) => string | undefined, userId: string | un
     degree: f.degree,
     career: f.career,
     methods: f.method,
+    specialties: f.specialties,
+    degrees: f.degrees,
+    careerAny: f.careerAny,
+    ageBands: f.ageBands,
+    stages: f.stages,
+    learnerAges: f.learnerAges,
+    styles: f.styles,
     priceMin: f.priceMin,
     priceMax: f.priceMax,
     fit: f.level || f.piece || f.modes ? { level: f.level, piece: f.piece, modes: f.modes } : undefined,
@@ -326,7 +350,11 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
     const limit = parseLimit(c.req.query('limit'));
     const cursor = parseCursor(c.req.query('cursor'));
     const userId = c.get('user')?.id as string | undefined;
-    return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor, ...filtersFrom((k) => c.req.query(k), userId) }));
+    const rawOffset = c.req.query('offset');
+    const offset = rawOffset === undefined ? undefined : Number(rawOffset);
+    if (offset !== undefined && (!Number.isInteger(offset) || offset < 0 || offset > 10_000)) throw new BadRequest('offset이 올바르지 않아요.');
+    const count = c.req.query('count') === '1';
+    return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor, offset, count, ...filtersFrom((k) => c.req.query(k), userId) }));
   });
 
   // 대면 지역 필터 목록(선생님이 고른 시/도 · 구). /experts/:id 보다 먼저

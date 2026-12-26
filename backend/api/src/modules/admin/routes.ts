@@ -4,6 +4,7 @@ import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, idParam, readBody } from '../../lib/http.js';
 import { requireAdmin, requireUser } from '../auth/middleware.js';
 import { registerAdminCredentialRoutes } from '../experts/credentialRoutes.js';
+import { registerAdminExpertOrderRoutes } from '../experts/expertOrder.js';
 import { registerAdminAnonymityRoutes } from '../experts/routes.js';
 import { registerAdminNoteRoutes } from '../notes/routes.js';
 import { registerAdminOpsRoutes } from '../ops/routes.js';
@@ -76,6 +77,7 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
   registerAdminAccountRoutes(app, deps);
   registerAdminCredentialRoutes(app, deps);
   registerAdminAnonymityRoutes(app, deps);
+  registerAdminExpertOrderRoutes(app, deps);
   registerAdminOpsRoutes(app, deps);
   registerAdminCompetitionRoutes(app, deps);
   registerAdminOrderRoutes(app, deps);
