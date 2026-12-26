@@ -3,6 +3,8 @@
 // 예전 '#/...' 주소로 들어오면 같은 화면의 새 주소로 바꾼다.
 // before(route, ctx)가 문자열을 돌려주면 그 주소로 보낸다(로그인이 필요한 화면 등).
 
+import { t } from "./shared/i18n.js";
+
 /** 지금 화면 주소('/orders?tab=x') */
 export function currentPath() {
   return location.pathname + location.search;
@@ -12,7 +14,23 @@ export function currentPath() {
 export function go(to, { replace = false } = {}) {
   const url = String(to ?? "/").replace(/^#/, "") || "/";
   history[replace ? "replaceState" : "pushState"](null, "", url);
-  window.dispatchEvent(new Event("app:navigate"));
+  window.dispatchEvent(new CustomEvent("app:navigate", { detail: { replace } }));
+}
+
+// 마이페이지 안에서 누른 화면(내 코멘트 · 결제 내역 등)은 페이지를 바꾸지 않고 팝업으로 연다(웹 v17).
+// 주소는 그 화면 주소로 바뀌므로 새로고침 · 뒤로 가기 · 주소 복사가 그대로 된다. 닫으면 보던 자리로 돌아간다.
+// 여는 조건: [data-pop] 안의 링크를 눌렀고, 그 화면(routes.js)에 pop(팝업 너비)이 있을 때.
+let pop = null; // { base, depth, layer, box, host, opener, scroll, closing }
+let popFrom = null; // 방금 누른 [data-pop] 안의 링크
+
+/** 지금 열린 팝업을 닫는다. 팝업이 없으면 false */
+export function closePop() {
+  if (!pop) return false;
+  if (!pop.closing) {
+    pop.closing = true;
+    history.go(-pop.depth);
+  }
+  return true;
 }
 
 // 이 앱이 그리는 주소인지(관리자 · 로그인 콜백 · 파일은 브라우저에 맡긴다)
@@ -30,9 +48,54 @@ export function createRouter(routes, outlet, { notFound, before, after } = {}) {
     return { regex: new RegExp(`^${pattern}$`), keys, route };
   });
 
+  /** 팝업을 걷고 뒤 화면을 되살린다. refresh면 뒤 화면에 다시 받으라고 알린다(팝업에서 바꾼 것이 보이게) */
+  function dropPop(refresh) {
+    const { layer, base, opener, scroll, baseHost } = pop;
+    pop = null;
+    layer.remove();
+    document.body.classList.remove("popon");
+    for (const x of document.querySelectorAll("[data-popinert]")) {
+      x.inert = false;
+      delete x.dataset.popinert;
+    }
+    if (!refresh) return;
+    if (currentPath() !== base) history.replaceState(null, "", base);
+    window.scrollTo(0, scroll);
+    opener?.focus?.({ preventScroll: true });
+    baseHost.dispatchEvent(new CustomEvent("pop:closed"));
+  }
+  function openPop(opener) {
+    const layer = document.createElement("div");
+    layer.className = "poplayer";
+    layer.innerHTML = `<div class="popdim" data-popx></div><div class="popbox" role="dialog" aria-modal="true"><button type="button" class="popx" data-popx>✕</button><div class="popbody"></div></div>`;
+    layer.querySelector(".popx").setAttribute("aria-label", t("common.close"));
+    layer.addEventListener("click", (e) => e.target.closest("[data-popx]") && closePop());
+    for (const x of document.body.children) {
+      if (x.id === "toast" || x.inert || x.tagName === "SCRIPT") continue;
+      x.inert = true;
+      x.dataset.popinert = "";
+    }
+    document.body.append(layer);
+    document.body.classList.add("popon");
+    pop = { base: popBase, depth: 1, layer, box: layer.querySelector(".popbox"), body: layer.querySelector(".popbody"), opener, scroll: window.scrollY, baseHost: outlet.firstElementChild, closing: false };
+    layer.querySelector(".popx").focus({ preventScroll: true });
+  }
+  document.addEventListener("keydown", (e) => {
+    // 팝업 위에 뜬 확인 창 · 다른 창이 있으면 그 창이 Esc를 받는다
+    if (e.key === "Escape" && pop && !e.defaultPrevented && document.body.lastElementChild === pop.layer) closePop();
+  });
+
+  let popBase = "/"; // 지금 페이지로 그려진 화면의 주소
   let seq = 0;
-  async function resolve() {
+  async function resolve(ev) {
     const my = ++seq;
+    const opener = popFrom;
+    popFrom = null;
+    if (pop) {
+      if (pop.closing || currentPath() === pop.base) return dropPop(true);
+      if (ev?.type === "popstate") pop.depth = Math.max(1, pop.depth - 1);
+      else if (!ev?.detail?.replace) pop.depth += 1;
+    }
     const path = location.pathname.replace(/(.)\/+$/, "$1") || "/";
     const queryPart = location.search.slice(1);
     for (const { regex, keys, route } of compiled) {
@@ -47,6 +110,17 @@ export function createRouter(routes, outlet, { notFound, before, after } = {}) {
         go(redirect, { replace: true });
         return;
       }
+      if (route.pop && (pop || (opener?.isConnected && outlet.contains(opener)))) {
+        if (!pop) openPop(opener);
+        const inner = document.createElement("div");
+        pop.box.style.setProperty("--popw", `${route.pop}px`);
+        pop.body.replaceChildren(inner);
+        pop.body.scrollTop = 0;
+        await route.page(inner, { ...ctx, pop: true });
+        return;
+      }
+      if (pop) dropPop(false);
+      popBase = currentPath();
       // 화면마다 새 그릇을 써서 앞 화면이 붙인 이벤트가 남지 않게 한다
       const host = document.createElement("div");
       outlet.replaceChildren(host);
@@ -55,6 +129,7 @@ export function createRouter(routes, outlet, { notFound, before, after } = {}) {
       await route.page(host, ctx);
       return;
     }
+    if (pop) dropPop(false);
     outlet.replaceChildren();
     after?.(null, { path });
     notFound?.(outlet);
@@ -74,19 +149,22 @@ export function createRouter(routes, outlet, { notFound, before, after } = {}) {
     const url = new URL(a.href, location.href);
     if (url.origin !== location.origin || !isAppPath(url.pathname)) return;
     e.preventDefault();
+    popFrom = a.closest("[data-pop]") ? a : null;
     go(url.pathname + url.search);
   });
 
   // 화상 레슨 전체화면에서 뒤로 가기는 방을 떠나지 않고 전체화면만 끝낸다(pages/room.js)
   window.addEventListener("popstate", (e) => {
     if (window.__rvPopGuard?.(e)) return;
-    resolve();
+    resolve(e);
   });
   window.addEventListener("app:navigate", resolve);
   // 예전 해시 주소(#/refund 등)는 새 주소로 바꿔서 연다
   window.addEventListener("hashchange", () => {
     if (location.hash.startsWith("#/")) go(location.hash, { replace: true });
   });
+  // 거르기 · 탭처럼 화면이 주소만 고쳐 쓴 것(history.replaceState)도 돌아올 자리로 기억한다
+  document.addEventListener("click", () => !pop && (popBase = currentPath()), true);
   const start = () => {
     if (location.hash.startsWith("#/")) history.replaceState(null, "", location.hash.slice(1));
     return resolve();
