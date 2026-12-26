@@ -3370,10 +3370,7 @@ o16.how2,선생님이 악보에 코멘트를 달아요,You write comments on the
 o16.how2_sub,고칠 곳과 연습 방법을 마디마다 적어요. 종이 · 태블릿 다 괜찮아요.,"Note what to fix and how to practise, bar by bar. Paper or tablet both work.",直す所と練習方法を小節ごとに書きます。紙でもタブレットでも大丈夫です。,웹 v16 12-22 온보딩
 o16.how3,코멘트 노트를 올리면 끝,Upload the comment note and you're done,コメントノートをアップすれば完了,웹 v16 12-22 온보딩
 o16.how3_sub,사진 · 스캔 이미지를 올리고 「코멘트 보내기」를 눌러요.,Upload photos or scans and press “Send comment”.,写真・スキャン画像をアップして「コメントを送る」を押します。,웹 v16 12-22 온보딩
-o16.su1_price_sub,가격은 직접 적어 주세요 · 1천 원 단위 · 수수료를 뺀 금액이 정산돼요,"Enter your own price · in 1,000 KRW steps · you're paid the amount after fees",価格は直接入力してください・千ウォン単位・手数料を引いた金額が精算されます,웹 v16 12-22 온보딩
-o16.su1_reco,추천가 · {min}분까지 {base} · 넘으면 1분마다 {per},Suggested · {base} up to {min} min · {per} per extra minute,おすすめ価格・{min}分まで{base}・超過1分ごとに{per},웹 v16 12-22 온보딩
-o16.su1_reco_plain,추천가 · 기본 {base} · 넘으면 1분마다 {per},Suggested · base {base} · {per} per extra minute,おすすめ価格・基本{base}・超過1分ごとに{per},웹 v16 12-22 온보딩
-o16.su1_fill,추천가로 채우기,Use suggested prices,おすすめ価格を入力,웹 v16 12-22 온보딩
+o16.su1_price_sub,영상을 보며 악보에 직접 적는 작업이에요. 걸리는 시간을 생각해 적절한 가격을 적어 주세요.|1천 원 단위 · 수수료를 뺀 금액이 정산돼요,"You write directly on the score while watching the video. Set a fair price for the time it takes.|In 1,000 KRW steps · you're paid the amount after fees",動画を見ながら楽譜に直接書き込む作業です。かかる時間を考えて適切な価格を入力してください。|千ウォン単位・手数料を引いた金額が精算されます,웹 v17 시작 준비(추천가 없앰)
 o16.su1_base,연주 영상 {min}분까지,Video up to {min} min,演奏動画{min}分まで,웹 v16 12-22 온보딩
 o16.su1_per,{min}분이 넘으면 1분마다,Per minute over {min} min,{min}分を超えると1分ごと,웹 v16 12-22 온보딩
 o16.su1_ph1,예) 50000,e.g. 50000,例）50000,웹 v16 12-22 온보딩
@@ -3427,6 +3424,12 @@ v17a.need_lv_each,{goals}에서 특히 잘 가르치는 단계를 하나 이상 
 v17a.quoted,「{name}」,“{name}”,「{name}」,웹 v17 온보딩
 v17a.age_sub,학생 화면과 내 맞춤 추천에 쓰여요,Shown to students and used for matching,生徒画面とおすすめに使われます,웹 v17 온보딩
 v17a.age_auto,고른 단계에 맞춰 미리 골라 뒀어요,Pre-selected from the levels you picked,選んだ段階に合わせてあらかじめ選択しました,웹 v17 온보딩
+v17a.age_r_kid,~7세,up to 7,~7歳,웹 v17 선생님 가입 학생 나이
+v17a.age_r_ele,8~13세,8–13,8~13歳,웹 v17 선생님 가입 학생 나이
+v17a.age_r_teen,14~19세,14–19,14~19歳,웹 v17 선생님 가입 학생 나이
+v17a.age_r_univ,20~24세,20–24,20~24歳,웹 v17 선생님 가입 학생 나이
+v17a.age_r_adult,25세~,25+,25歳~,웹 v17 선생님 가입 학생 나이
+v17a.age_r_senior,60세~,60+,60歳~,웹 v17 선생님 가입 학생 나이
 tv.age_band,{n}대,{n}s,{n}代,웹 v15 12-20
 tv.agency,소속사,Agency,所属事務所,웹 v15 12-20
 tv.get_answers,질문 답,Answers to your questions,質問への回答,웹 v15 12-20

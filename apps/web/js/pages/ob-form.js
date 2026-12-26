@@ -42,6 +42,8 @@ function autoAge(F) {
 /** 고른 대상 중 단계를 하나도 안 고른 것 */
 const noLevel = (F) => LEVEL_GOALS.filter((g) => F.who[g] && !F.lv[g].length);
 const AGES = [["kid", t("profile_v14.004")], ["ele", t("profile_v14.005")], ["teen", t("profile_v14.006")], ["univ", t("profile_v14.007")], ["adult", t("profile_v14.008")], ["senior", t("profile_v14.009")]];
+// 고르는 칸에 함께 보이는 나이(웹 v17)
+const AGE_RANGE = { kid: t("v17a.age_r_kid"), ele: t("v17a.age_r_ele"), teen: t("v17a.age_r_teen"), univ: t("v17a.age_r_univ"), adult: t("v17a.age_r_adult"), senior: t("v17a.age_r_senior") };
 const DEGREES = [["un", t("profile_v14.014")], ["ms", t("profile_v14.015")], ["dr", t("profile_v14.016")]];
 const SCHOOLS = [
   ["hs", t("profile_v14.013"), t("o16.ph_hs")],
@@ -237,7 +239,7 @@ export function stepBody(F, S, ctx = {}) {
     const lvGoals = LEVEL_GOALS.filter((g) => F.who[g]);
     return html`${grp(t("v15.target"), t("o16.multi"), 1, html`<div class="obls">${WHO.map(([v, n, sub]) => html`<button type="button" class="${F.who[v] ? "on" : ""}" data-obwho="${v}" aria-pressed="${!!F.who[v]}"><i></i><span><b>${n}</b><small>${sub}</small></span></button>`)}</div>`)}
       ${lvGoals.length ? grp(t("o16.lv"), t("o16.lv_sub"), 1, html`${lvGoals.map((g) => html`<div class="w17ls">${lvGoals.length > 1 ? html`<small>${WHO_NAME[g]}</small>` : ""}<div class="obwrap">${LEVELS[g].map((l) => html`<button type="button" class="obch${F.lv[g].includes(l) ? " on" : ""}" data-oblv="${g}" data-v="${l}" aria-pressed="${F.lv[g].includes(l)}">${levelName(g, l)}</button>`)}</div></div>`)}`) : ""}
-      ${grp(t("tv.target_age"), F.ageT || !F.age.length ? t("v17a.age_sub") : t("v17a.age_auto"), 1, html`<div class="obwrap">${AGES.map(([v, n]) => chip("data-obage", v, F.age.includes(v), n))}</div>`)}`;
+      ${grp(t("tv.target_age"), F.ageT || !F.age.length ? t("v17a.age_sub") : t("v17a.age_auto"), 1, html`<div class="obwrap">${AGES.map(([v, n]) => chip("data-obage", v, F.age.includes(v), html`${n} <small>${AGE_RANGE[v]}</small>`))}</div>`)}`;
   }
   if (k === "edu") {
     const rows = SCHOOLS.slice(0, SLOTS[F.deg] ?? 2).filter(([v]) => v !== "hs" || F.hsOn);
@@ -325,13 +327,14 @@ const ERR_SEL = { ph: ".obphoto .pf", sex: "[data-obsex]", inst: "[data-obinst]"
 export function markErrors(root, errs) {
   let first = null;
   for (const [key] of errs) {
-    const el = key.startsWith("doc-") ? root.querySelector(`[data-obdoc="${key.slice(4)}"]`) : root.querySelector(ERR_SEL[key] ?? `[data-obf="${key}"]`);
-    if (!el) continue;
-    const g = el.closest(".obg");
-    if (g) g.classList.add("oberrg");
-    const target = el.matches("input,textarea,.pf,.obck,[data-obdoc]") ? el : el.closest(".obseg,.obwrap,.obls,.obig") ?? el;
-    target.classList.add("oberrf");
-    first ??= g ?? target;
+    // 단계(lv)는 대상마다 칸이 따로라 빠진 칸을 모두 표시한다
+    for (const el of root.querySelectorAll(key.startsWith("doc-") ? `[data-obdoc="${key.slice(4)}"]` : ERR_SEL[key] ?? `[data-obf="${key}"]`)) {
+      const g = el.closest(".obg");
+      if (g) g.classList.add("oberrg");
+      const target = el.matches("input,textarea,.pf,.obck,[data-obdoc]") ? el : el.closest(".obig") ?? el.closest(".obseg,.obwrap,.obls") ?? el;
+      target.classList.add("oberrf");
+      first ??= g ?? target;
+    }
   }
   return first;
 }
