@@ -65,6 +65,30 @@ describe('어드민 v8 조회', () => {
     expect(dash.urgentOrders.map((o: any) => o.id)).toEqual([b]);
   });
 
+  it('운영팀 확인 중: 답 기한 지남 · 이견 · 처리 전 신고, 이력에는 누가 했는지', async () => {
+    const id = await paidOrder();
+    await w.db.query(`update orders set status = 'feedback_completed', delivered_at = now() where id = $1`, [id]);
+    const state = async () => (await get(`/admin/orders/${id}`)).order;
+    expect((await state()).opsReview).toBeNull();
+    await w.db.query(
+      `insert into comment_fix_requests (order_id, buyer_id, expert_id, reason_code, respond_by) select id, buyer_id, expert_id, 'position', now() - interval '1 hour' from orders where id = $1`,
+      [id],
+    );
+    expect((await state()).opsReview).toBe('late');
+    expect((await get('/admin/orders?view=ops')).orders.map((o: any) => o.id)).toEqual([id]);
+    await w.db.query(`update comment_fix_requests set status = 'escalated', escalated_by = 'buyer' where order_id = $1`, [id]);
+    expect((await state()).opsReview).toBe('dispute');
+    // 기존 「처리 마침」으로 풀린다
+    const fixId = (await state()).fixRequest.id;
+    expect((await w.call('POST', `/admin/fix-requests/${fixId}/close`, 'w-admin', { note: '확인함' })).status).toBeLessThan(300);
+    expect((await state()).opsReview).toBeNull();
+    await w.db.query(`update orders set issue_reported_at = now() where id = $1`, [id]);
+    await w.db.query(`insert into reports (reporter_id, target_type, target_id, reason) select buyer_id, 'order', id, '문제' from orders where id = $1`, [id]);
+    expect((await state()).opsReview).toBe('issue');
+    await w.db.query(`insert into order_status_history (order_id, from_status, to_status, actor_id) select id, 'submitted', 'in_review', expert_id from orders where id = $1`, [id]);
+    expect((await state()).history.at(-1).role).toBe('expert');
+  });
+
   it('결제: 유형 · 검색, 결제 원문은 내보내지 않는다', async () => {
     const id = await paidOrder();
     await w.db.query(`update payments set raw = '{"PCD_PAY_CARDNAME":"신한","PCD_PAY_CARDNUM":"12345678****8821","secret":"no"}'`);

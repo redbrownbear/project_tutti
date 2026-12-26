@@ -53,8 +53,6 @@ export type AdminOrder = {
     media: 'audio' | 'video' | 'youtube' | null;
     seq: number;
     at: string;
-    /** 목표별 정보 · 질문(submissions.request_info, 웹 v17). 칸이 없던 때의 제출물은 null이고 note만 있다 */
-    info: Record<string, unknown> | null;
   } | null;
   acceptedAt: string | null;
   deliveredAt: string | null;
@@ -73,6 +71,8 @@ export type AdminOrder = {
   noComment: boolean;
   /** 기한이 지나 자동 환불된 주문: 수락 기한 · 도착 마감 */
   expired: 'accept' | 'deliver' | null;
+  /** 운영팀 확인 중(학생 확인 · 자동 확정 · 정산이 멈춤): 보완 답 기한 지남 · 학생이 답에 동의 안 함 · 처리 안 된 문제 신고 */
+  opsReview: 'late' | 'dispute' | 'issue' | null;
   settlement: { status: string; netKrw: number } | null;
   payMethod: string | null;
   /** 악보마켓: 산 악보를 내려받은 때 */
@@ -103,7 +103,7 @@ export type AdminOrderDetail = AdminOrder & {
   order: Order;
   lesson: LessonBooking | null;
   feedback: OrderFeedback | null;
-  history: { from: OrderStatus | null; to: OrderStatus; at: string; by: string | null; reason: string | null }[];
+  history: { from: OrderStatus | null; to: OrderStatus; at: string; by: string | null; role: 'buyer' | 'expert' | 'admin' | null; reason: string | null }[];
   payments: AdminPayment[];
   settlement: { id: string; status: string; grossKrw: number; feeKrw: number; netKrw: number; payableAt: string } | null;
   /** 가장 최근 학생 보완 요청 */
@@ -144,6 +144,7 @@ type OrderRow = {
   completed_by: AdminOrder['completedBy'];
   no_comment: boolean;
   expired: AdminOrder['expired'];
+  ops_review: AdminOrder['opsReview'];
   settlement: { status: string; netKrw: number } | null;
   method: string | null;
   note_downloaded_at: string | null;
@@ -157,6 +158,14 @@ const methodSql = (p: string) => `
                      nullif(concat_ws(' ', ${p}.raw->>'method', '****' || right(nullif(${p}.raw->'card'->>'number', ''), 4)), ''),
                      ${p}.raw->>'PCD_PAY_TYPE') end`;
 
+const OPS_REVIEW = `
+  case when o.status <> 'feedback_completed' then null
+       else coalesce(
+         (select case when f.escalated_by = 'buyer' then 'dispute' else 'late' end from comment_fix_requests f
+           where f.order_id = o.id and (f.status = 'escalated' or (f.status = 'waiting' and f.respond_by <= now())) order by f.created_at desc limit 1),
+         case when o.issue_reported_at is not null and exists (select 1 from reports r where r.target_type = 'order' and r.target_id = o.id
+                and r.reporter_id = o.buyer_id and r.status in ('open', 'reviewing')) then 'issue' end) end`;
+
 const ORDER_SELECT = `
   select o.id, o.service_snapshot->>'kind' as kind, o.service_snapshot->>'title' as title, o.amount_krw, o.status,
          o.paid_at::text, o.due_at::text, o.issue_reported_at::text, o.deadline_extended_at::text, o.created_at::text,
@@ -164,8 +173,7 @@ const ORDER_SELECT = `
          (select json_build_object('name', c.name, 'genre', c.genre) from categories c
            where c.id = coalesce((select n.category_id from comment_notes n where n.id = o.note_id), (select s.category_id from expert_services s where s.id = o.service_id))) as category,
          (select json_build_object('composer', s.composer, 'title', s.piece_title, 'movement', s.movement, 'purpose', s.purpose, 'anonymous', s.anonymous,
-                   'wantScores', s.want_scores, 'media', case when s.youtube_id is not null then 'youtube' else m.file_type end, 'seq', s.seq, 'at', s.created_at::text,
-                   'info', to_jsonb(s)->'request_info')
+                   'wantScores', s.want_scores, 'media', case when s.youtube_id is not null then 'youtube' else m.file_type end, 'seq', s.seq, 'at', s.created_at::text)
             from submissions s left join media_files m on m.id = s.media_file_id where s.order_id = o.id order by s.seq desc limit 1) as request,
          case when o.status = 'revision_requested' then
            (select max(h.created_at)::text from order_status_history h where h.order_id = o.id and h.to_status = 'revision_requested') end as material_requested_at,
@@ -179,6 +187,7 @@ const ORDER_SELECT = `
             where h.order_id = o.id and h.to_status = 'completed' order by h.id desc limit 1), false)) as no_comment,
          case when o.status in ('refund_requested', 'refunded') then
            (select n.stage from expert_no_responses n where n.order_id = o.id order by n.id desc limit 1) end as expired,
+         ${OPS_REVIEW} as ops_review,
          (select json_build_object('status', st.status, 'netKrw', st.net_krw) from settlements st where st.order_id = o.id order by st.created_at desc limit 1) as settlement,
          (select ${methodSql('p')} from payments p where p.order_id = o.id and p.status <> 'ready' order by p.created_at desc limit 1) as method,
          ${PEOPLE}
@@ -211,6 +220,7 @@ function toOrder(r: OrderRow): AdminOrder {
     completedBy: r.completed_by,
     noComment: r.no_comment,
     expired: r.expired,
+    opsReview: r.ops_review,
     settlement: r.settlement && { status: r.settlement.status, netKrw: Number(r.settlement.netKrw) },
     payMethod: r.method,
     noteDownloadedAt: r.note_downloaded_at,
@@ -284,6 +294,8 @@ export const ORDER_VIEWS = {
   urgent: `o.status in ('submitted', 'in_review') and o.due_at < now() + interval '1 day'`,
   /** 진행 중 전체 */
   active: `o.status in ('submitted', 'in_review', 'revision_requested')`,
+  /** 운영팀 확인 중 */
+  ops: `(${OPS_REVIEW}) is not null`,
   fix_late: `exists (select 1 from comment_fix_requests f where f.order_id = o.id and (f.status = 'escalated' or (f.status = 'waiting' and f.respond_by < now())))`,
   fix_wait: `exists (select 1 from comment_fix_requests f where f.order_id = o.id and f.status = 'waiting' and f.respond_by >= now())`,
   /** 점수를 요청했는데 점수 없이 도착 */
@@ -398,11 +410,13 @@ export async function getOrderForAdmin(db: Db, id: string): Promise<AdminOrderDe
       to_status: OrderStatus;
       created_at: string;
       actor: string | null;
+      role: 'buyer' | 'expert' | 'admin' | null;
       reason: string | null;
     }>(
       `select h.from_status, h.to_status, h.created_at::text, h.reason,
-              coalesce(u.display_name, u.email, u.id::text) as actor
-         from order_status_history h left join users u on u.id = h.actor_id
+              coalesce(u.display_name, u.email, u.id::text) as actor,
+              case when h.actor_id is null then null when h.actor_id = o.buyer_id then 'buyer' when h.actor_id = o.expert_id then 'expert' else 'admin' end as role
+         from order_status_history h join orders o on o.id = h.order_id left join users u on u.id = h.actor_id
         where h.order_id = $1 order by h.id`,
       [id],
     ),
@@ -456,6 +470,7 @@ export async function getOrderForAdmin(db: Db, id: string): Promise<AdminOrderDe
       to: h.to_status,
       at: h.created_at,
       by: h.actor,
+      role: h.role,
       reason: h.reason,
     })),
     payments: payments.rows.map(toPayment),
