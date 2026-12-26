@@ -18,6 +18,8 @@ export type Comment = {
   /** 필기 피드백 이미지(쪽별) */
   attachment: { mediaId: string; width: number | null; height: number | null } | null;
   pageNo: number | null;
+  /** 신청 질문 몇 번의 답인지(1부터). 없으면 null */
+  questionNo: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -32,6 +34,7 @@ export type CommentInput = {
   voiceFileId?: string | undefined;
   attachmentFileId?: string | undefined;
   pageNo?: number | undefined;
+  questionNo?: number | undefined;
 };
 
 export type CommentPatch = {
@@ -43,6 +46,7 @@ export type CommentPatch = {
   voiceFileId?: string | null | undefined;
   attachmentFileId?: string | null | undefined;
   pageNo?: number | null | undefined;
+  questionNo?: number | null | undefined;
 };
 
 type CommentRow = {
@@ -61,6 +65,7 @@ type CommentRow = {
   attachment_width: number | null;
   attachment_height: number | null;
   page_no: number | null;
+  question_no: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -68,7 +73,7 @@ type CommentRow = {
 const SELECT = `
   select c.id, c.submission_id, c.author_id, c.target_type, c.at_ms, c.end_ms, c.position_x, c.position_y,
          c.body, c.voice_file_id, v.duration_ms as voice_duration_ms,
-         c.attachment_file_id, a.width as attachment_width, a.height as attachment_height, c.page_no,
+         c.attachment_file_id, a.width as attachment_width, a.height as attachment_height, c.page_no, c.question_no,
          c.created_at::text, c.updated_at::text
     from comments c
     left join media_files v on v.id = c.voice_file_id
@@ -90,6 +95,7 @@ function toComment(r: CommentRow): Comment {
       ? { mediaId: r.attachment_file_id, width: r.attachment_width, height: r.attachment_height }
       : null,
     pageNo: r.page_no,
+    questionNo: r.question_no,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -111,7 +117,7 @@ async function submissionContext(db: SqlExecutor, submissionId: string): Promise
       await db.query<SubmissionContext>(
         `select o.buyer_id, o.expert_id, o.status as order_status, coalesce(m.file_type, 'video') as file_type, m.duration_ms,
                 (o.delivered_at is not null) as delivered,
-                exists (select 1 from comment_fix_requests f where f.order_id = o.id and f.status = 'waiting') as fix_open
+                exists (select 1 from comment_fix_requests f where f.order_id = o.id and f.status = 'waiting' and (f.respond_by is null or f.respond_by > now())) as fix_open
            from submissions s
            join orders o on o.id = s.order_id
            left join media_files m on m.id = s.media_file_id -- 유튜브 링크면 파일이 없다(영상으로 본다)
@@ -218,12 +224,20 @@ function checkAttachmentShape(targetType: TargetType, attachment: string | null,
   if (pageNo !== null && !attachment) throw new ApiError(400, 'validation', '쪽 번호는 필기 이미지와 함께 써요.');
 }
 
-/** 같은 제출물에 같은 쪽 번호가 이미 있으면 409로 바꾼다. */
+/** 질문 답은 글(일반 코멘트)로만 쓴다. */
+function checkQuestion(targetType: TargetType, attachment: string | null, questionNo: number | null) {
+  if (questionNo !== null && (targetType !== 'general' || attachment)) throw new ApiError(400, 'validation', '질문 답은 일반 글로만 쓸 수 있어요.');
+}
+
+/** 같은 제출물에 같은 쪽 번호(또는 질문 번호)가 이미 있으면 409로 바꾼다. */
 async function pageGuard<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
     if ((err as { code?: string })?.code === '23505') {
+      if (String((err as Error).message).includes('comments_question_uniq')) {
+        throw new ApiError(409, 'comment.question_taken', '이 질문에는 이미 답을 썼어요. 쓴 답을 고쳐 주세요.');
+      }
       throw new ApiError(409, 'comment.page_taken', '이미 같은 쪽 번호의 필기가 있어요.');
     }
     throw err;
@@ -262,15 +276,16 @@ export async function createComment(db: Db, expertId: string, submissionId: stri
       throw new ApiError(400, 'validation', '글 · 음성 · 필기 이미지 중 하나는 있어야 해요.');
     }
     checkAttachmentShape(target.targetType, attachment, pageNo);
+    checkQuestion(target.targetType, attachment, input.questionNo ?? null);
     if (voice) await checkVoice(tx, expertId, voice);
     if (attachment) await checkAttachment(tx, expertId, attachment);
     return (
       await tx.query<{ id: string }>(
         `insert into comments (submission_id, author_id, target_type, at_ms, end_ms, position_x, position_y, body,
-                               voice_file_id, attachment_file_id, page_no)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
+                               voice_file_id, attachment_file_id, page_no, question_no)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
         [submissionId, expertId, target.targetType, target.atMs, target.endMs, target.positionX, target.positionY, body,
-          voice, attachment, pageNo],
+          voice, attachment, pageNo, input.questionNo ?? null],
       )
     ).rows[0]!.id;
   }));
@@ -306,13 +321,15 @@ export async function updateComment(db: Db, expertId: string, commentId: string,
       throw new ApiError(400, 'validation', '글 · 음성 · 필기 이미지 중 하나는 있어야 해요.');
     }
     checkAttachmentShape(row.target_type, attachment, pageNo);
+    const questionNo = patch.questionNo === undefined ? row.question_no : patch.questionNo;
+    checkQuestion(row.target_type, attachment, questionNo);
     if (voice && voice !== row.voice_file_id) await checkVoice(tx, expertId, voice, commentId);
     if (attachment && attachment !== row.attachment_file_id) await checkAttachment(tx, expertId, attachment, commentId);
     await tx.query(
       `update comments set at_ms = $2, end_ms = $3, position_x = $4, position_y = $5, body = $6, voice_file_id = $7,
-                           attachment_file_id = $8, page_no = $9
+                           attachment_file_id = $8, page_no = $9, question_no = $10
         where id = $1`,
-      [commentId, next.atMs, next.endMs, next.positionX, next.positionY, body, voice, attachment, pageNo],
+      [commentId, next.atMs, next.endMs, next.positionX, next.positionY, body, voice, attachment, pageNo, questionNo],
     );
   }));
   return (await db.query<CommentRow>(`${SELECT} where c.id = $1`, [commentId])).rows.map(toComment)[0]!;

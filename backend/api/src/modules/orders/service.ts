@@ -76,6 +76,21 @@ export type Order = {
   fixRequestOpen: boolean;
   /** 선생님이 요청한 자료 보완을 학생이 다시 올려 이어지는 중(보완 도착) */
   resubmittedAfterRevision: boolean;
+  /** 곡(마지막 제출물). 파일은 선생님이 수락한 뒤에만 보이지만 곡 이름은 목록에 쓴다 */
+  piece: { composer: string | null; title: string | null; movement: string | null } | null;
+  /** 가장 최근 학생 보완 요청 요약(글은 상세에만) */
+  lastFix: Pick<FixRequest, 'status' | 'reasonCode' | 'createdAt' | 'respondBy' | 'resolvedAt' | 'escalatedAt' | 'escalatedBy'> | null;
+  /** 운영팀 확인 중(보완 답 기한 지남 · 학생 이견 · 처리 안 된 문제 신고). 자동 확정 · 학생 확인 · 정산이 멈춘다 */
+  opsReview: 'late' | 'dispute' | 'issue' | null;
+  /** 취소 · 환불된 이유: 수락 기한 지남 · 완료 마감 지남 · 학생 취소 · 그 밖(선생님 · 운영팀 · 시스템) */
+  endReason: 'accept_timeout' | 'deliver_timeout' | 'buyer' | 'other' | null;
+  /** 확정된 방식: 학생 확인 · 자동 · 자료를 다시 안 올려 코멘트 없이 종료 */
+  completedBy: 'buyer' | 'auto' | 'no_material' | null;
+  /** 선생님이 자료를 다시 요청해 기다리는 중이면 다시 올릴 기한(지나면 코멘트 없이 종료) */
+  materialDueAt: string | null;
+  /** 선생님이 마지막으로 자료를 다시 요청한 때 · 학생이 마지막으로 다시 올린 때 */
+  materialRequestedAt: string | null;
+  resubmittedAt: string | null;
 };
 
 export type OrderDetail = Order & {
@@ -125,6 +140,14 @@ type OrderRow = {
   deadline_extended_at: string | null;
   fix_request_open: boolean;
   resubmitted: boolean;
+  piece: Order['piece'];
+  last_fix: Order['lastFix'];
+  ops_review: Order['opsReview'];
+  end_reason: Order['endReason'];
+  completed_by: Order['completedBy'];
+  material_due_at: string | null;
+  material_requested_at: string | null;
+  resubmitted_at: string | null;
 };
 
 const SELECT = `
@@ -132,9 +155,35 @@ const SELECT = `
          paid_at::text, completed_at::text, cancelled_at::text, due_at::text, deadline_remaining_s,
          review_started_at::text, delivered_at::text, issue_reported_at::text, refunded_at::text, created_at::text,
          deadline_extension_count, deadline_extended_at::text,
-         exists (select 1 from comment_fix_requests f where f.order_id = orders.id and f.status = 'waiting') as fix_request_open,
+         exists (select 1 from comment_fix_requests f where f.order_id = orders.id and f.status = 'waiting' and (f.respond_by is null or f.respond_by > now())) as fix_request_open,
          (status in ('submitted', 'in_review') and (select h.from_status from order_status_history h
-            where h.order_id = orders.id order by h.id desc limit 1) = 'revision_requested') as resubmitted
+            where h.order_id = orders.id order by h.id desc limit 1) = 'revision_requested') as resubmitted,
+         (select json_build_object('composer', s.composer, 'title', s.piece_title, 'movement', s.movement) from submissions s
+           where s.order_id = orders.id and s.piece_title is not null order by s.seq desc limit 1) as piece,
+         (select json_build_object('status', f.status, 'reasonCode', f.reason_code, 'createdAt', f.created_at::text, 'respondBy', f.respond_by::text,
+                   'resolvedAt', f.resolved_at::text, 'escalatedAt', f.escalated_at::text, 'escalatedBy', f.escalated_by)
+            from comment_fix_requests f where f.order_id = orders.id order by f.created_at desc, f.id desc limit 1) as last_fix,
+         case when status <> 'feedback_completed' then null
+              else coalesce(
+                (select case when f.escalated_by = 'buyer' then 'dispute' else 'late' end from comment_fix_requests f
+                  where f.order_id = orders.id and (f.status = 'escalated' or (f.status = 'waiting' and f.respond_by <= now()))
+                  order by f.created_at desc limit 1),
+                case when issue_reported_at is not null and exists (select 1 from reports r where r.target_type = 'order' and r.target_id = orders.id
+                       and r.reporter_id = orders.buyer_id and r.status in ('open', 'reviewing')) then 'issue' end) end as ops_review,
+         case when status in ('cancelled', 'refund_requested', 'refunded') then coalesce(
+                (select n.stage || '_timeout' from expert_no_responses n where n.order_id = orders.id order by n.id desc limit 1),
+                (select case when h.actor_id = orders.buyer_id then 'buyer' else 'other' end from order_status_history h
+                  where h.order_id = orders.id and h.to_status in ('cancelled', 'refund_requested') order by h.id desc limit 1)) end as end_reason,
+         case when status = 'completed' then
+                (select case when h.from_status = 'revision_requested' then 'no_material' when h.actor_id = orders.buyer_id then 'buyer' else 'auto' end
+                   from order_status_history h where h.order_id = orders.id and h.to_status = 'completed' order by h.id desc limit 1) end as completed_by,
+         case when status = 'revision_requested' then
+                ((select max(h.created_at) from order_status_history h where h.order_id = orders.id and h.to_status = 'revision_requested')
+                 + make_interval(secs => (select (a.value #>> '{}')::numeric * 86400 from app_settings a
+                     where a.key = 'material_fix_reply_days' and jsonb_typeof(a.value) = 'number')::double precision))::text end as material_due_at,
+         (select max(h.created_at)::text from order_status_history h where h.order_id = orders.id and h.to_status = 'revision_requested') as material_requested_at,
+         (select max(h.created_at)::text from order_status_history h where h.order_id = orders.id and h.from_status = 'revision_requested'
+            and h.to_status in ('submitted', 'in_review')) as resubmitted_at
     from orders`;
 
 function toOrder(r: OrderRow): Order {
@@ -163,6 +212,14 @@ function toOrder(r: OrderRow): Order {
     deadlineExtendedAt: r.deadline_extended_at,
     fixRequestOpen: r.fix_request_open,
     resubmittedAfterRevision: r.resubmitted,
+    piece: r.piece,
+    lastFix: r.last_fix,
+    opsReview: r.ops_review,
+    endReason: r.end_reason,
+    completedBy: r.completed_by,
+    materialDueAt: r.material_due_at,
+    materialRequestedAt: r.material_requested_at,
+    resubmittedAt: r.resubmitted_at,
   };
 }
 
@@ -436,10 +493,11 @@ export async function listOrdersFor(
 
 type DeadlineExtensionPolicy = { maxCount: number; hours: number };
 
-/** 마감이 걸려 있고(접수 · 작성 중, 또는 보완 요청으로 멈춘 남은 시간) 횟수가 남았으면 미룰 시간 */
+/** 수락한 주문만(수락 기한 3일은 미루지 못한다). 마감이 걸려 있고(작성 중, 또는 보완 요청으로 멈춘 남은 시간) 횟수가 남았으면 미룰 시간 */
 export async function deadlineExtendHours(db: SqlExecutor, o: Order): Promise<number | null> {
   const p = await getSetting<DeadlineExtensionPolicy>(db, 'order_deadline_extension');
   if (!p || !(p.hours > 0) || !(p.maxCount > 0)) return null;
+  if (!o.reviewStartedAt) return null;
   const running = (o.status === 'submitted' || o.status === 'in_review') && o.dueAt !== null;
   const paused = o.status === 'revision_requested' && o.deadlineRemainingSec !== null;
   return (running || paused) && o.deadlineExtensionCount < p.maxCount ? p.hours : null;

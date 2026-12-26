@@ -102,10 +102,13 @@ export async function extendDeadline(db: Db, expertId: string, id: string): Prom
   return (await getOrderFor(db, expertId, id))!;
 }
 
-/** 선생님이 보완을 요청한다(접수 · 작성 중 → 보완 요청). 마감이 멈추고, 수강생이 다시 내면 이어진다. */
+/** 선생님이 보완을 요청한다(수락한 뒤, 작성 중 → 보완 요청). 마감이 멈추고, 수강생이 다시 내면 이어진다. */
 export async function requestRevision(db: Db, expertId: string, id: string, reason: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
     await requireParty(tx, id, expertId, 'expert');
+    // 수락 전에는 자료를 볼 수 없다. 수락 없이 요청만 하면 3일 뒤 코멘트 없이 정산되는 구멍도 막는다
+    const o = (await tx.query<{ accepted: boolean }>('select review_started_at is not null as accepted from orders where id = $1 for update', [id])).rows[0];
+    if (!o?.accepted) throw new ApiError(409, 'order.not_accepted', '주문을 수락한 뒤에 자료를 다시 요청할 수 있어요.');
     await transitionOrder(tx, id, 'revision_requested', { actor: 'expert', userId: expertId, reason });
   });
   return (await getOrderFor(db, expertId, id))!;
@@ -167,6 +170,11 @@ export async function finishReview(db: Db, expertId: string, id: string): Promis
 export async function completeOrder(db: Db, buyerId: string, id: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
     await requireParty(tx, id, buyerId, 'buyer');
+    await tx.query('select 1 from orders where id = $1 for update', [id]);
+    const o = await getOrderRow(tx, id);
+    // 보완 답을 기다리거나 운영팀이 확인하는 동안에는 확정(정산)되지 않는다 — 자동 확정과 같은 기준(웹 v17)
+    if (o?.opsReview) throw new ApiError(409, 'order.under_review', '운영팀 확인이 끝나면 확인할 수 있어요.');
+    if (o?.lastFix?.status === 'waiting') throw new ApiError(409, 'order.fix_waiting', '선생님이 보완 요청에 답한 뒤에 확인할 수 있어요.');
     await transitionOrder(tx, id, 'completed', { actor: 'buyer', userId: buyerId });
   });
   return (await getOrderFor(db, buyerId, id))!;

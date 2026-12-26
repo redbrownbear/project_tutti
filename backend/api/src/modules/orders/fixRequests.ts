@@ -148,9 +148,14 @@ async function lockWaiting(tx: SqlExecutor, orderId: string, expertId: string) {
   const o = await lockOrder(tx, orderId);
   if (!o || o.expert_id !== expertId) throw new ApiError(404, 'not_found', '주문이 없어요.');
   const f = (
-    await tx.query<{ id: string }>(`select id from comment_fix_requests where order_id = $1 and status = 'waiting' for update`, [orderId])
+    await tx.query<{ id: string; late: boolean }>(
+      `select id, coalesce(respond_by <= now(), false) as late from comment_fix_requests where order_id = $1 and status = 'waiting' for update`,
+      [orderId],
+    )
   ).rows[0];
   if (!f) throw new ApiError(409, 'fix_request.not_waiting', '답할 보완 요청이 없어요.');
+  // 예약 작업이 돌기 전이라도 기한이 지났으면 운영팀 몫이다
+  if (f.late) throw new ApiError(409, 'fix_request.expired', '답 기한이 지나 운영팀이 확인하고 있어요.');
   return { order: o, fixId: f.id };
 }
 
