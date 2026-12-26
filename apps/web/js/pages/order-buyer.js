@@ -142,13 +142,13 @@ export function critState(o, x = {}) {
       const v = { ...base, tab: "cx", done: true, amSub: o.paidAt ? k("am_refund") : "" };
       if (why === "accept_timeout") {
         return {
-          ...v, key: "auto", chip: ["m", k("s_auto")], steps: [step(k("st_recv"), "dn", paidAt), step(k("st_acc"), "dn", acceptDays ? k("u_noacc", { n: acceptDays }) : k("u_nodel")), step(k("st_autocx"), "cur", d)],
+          ...v, key: "auto", chip: ["m", k("s_auto")], steps: [step(k("st_recv"), "dn", paidAt), step(k("st_acc"), "", acceptDays ? k("u_noacc", { n: acceptDays }) : k("u_nodel")), step(k("st_autocx"), "cur", d)],
           note: acceptDays ? k("l_cx_acc", { n: acceptDays }) : k("l_cx_acc0"), now: (acceptDays ? k("n_cx_acc", { n: acceptDays, d }) : k("n_cx_acc0", { d })) + refund,
         };
       }
       if (why === "deliver_timeout") {
         return {
-          ...v, key: "auto", chip: ["m", k("s_auto")], steps: [step(k("st_recv"), "dn", paidAt), step(k("st_acc"), "dn", acc), step(k("st_write"), "dn", k("u_nodel")), step(k("st_autocx"), "cur", d)],
+          ...v, key: "auto", chip: ["m", k("s_auto")], steps: [step(k("st_recv"), "dn", paidAt), step(k("st_acc"), "dn", acc), step(k("st_write"), "", k("u_nodel")), step(k("st_autocx"), "cur", d)],
           note: k("l_cx_late"), now: k("n_cx_late", { a: acc, d }) + refund,
         };
       }
