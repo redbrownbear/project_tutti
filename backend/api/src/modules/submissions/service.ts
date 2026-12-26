@@ -10,6 +10,8 @@ import { youtubeIdOf, youtubeLengthSec } from '../../lib/youtube.js';
 import { getSetting } from '../../lib/settings.js';
 import { cleanRequestInfo, requestInfoNote } from './requestInfo.js';
 import type { RequestInfo } from './requestInfo.js';
+import { imslpFileUrl, imslpPageUrl, resolveImslpScore } from '../../lib/imslp.js';
+import type { ImslpScore } from '../../lib/imslp.js';
 
 export type SubmissionMedia = {
   id: string;
@@ -44,6 +46,8 @@ export type Submission = {
   request: RequestInfo | null;
   /** 자료를 다시 올리며 선생님께 남긴 말 */
   resubmitNote: string | null;
+  /** 파일 대신 IMSLP에서 고른 악보(주소는 사람이 눌러서 받는다). score와 함께 있지 않다 */
+  scoreImslp: (ImslpScore & { url: string; pageUrl: string }) | null;
   /** 다시 올릴 때 바꾸지 않아 앞 제출물 파일을 이어 쓴 것 */
   carried: { media: boolean; score: boolean };
   /**
@@ -75,6 +79,7 @@ type SubmissionRow = {
   resubmit_note: string | null;
   media_carried: boolean;
   score_carried: boolean;
+  score_imslp: ImslpScore | null;
   media_id: string | null;
   youtube_id: string | null;
   file_type: FileType | null;
@@ -95,7 +100,7 @@ type SubmissionRow = {
 const SELECT = `
   select s.id, s.order_id, s.seq, s.note, s.created_at::text, s.youtube_id,
          s.anonymous, s.face_confirmed_at::text, s.composer, s.piece_title, s.movement, s.purpose, s.want_scores,
-         s.request_info, s.resubmit_note, s.media_carried, s.score_carried,
+         s.request_info, s.resubmit_note, s.media_carried, s.score_carried, s.score_imslp,
          m.id as media_id, m.file_type, m.mime_type, m.file_size::text, m.duration_ms, m.width, m.height,
          m.status as media_status, m.expires_at::text,
          (m.id is not null and (m.status <> 'uploaded' or (m.expires_at is not null and m.expires_at <= now()))) as expired,
@@ -124,6 +129,7 @@ function toSubmission(r: SubmissionRow, userId: string): Submission {
     request: r.request_info,
     resubmitNote: r.resubmit_note,
     carried: { media: r.media_carried, score: r.score_carried },
+    scoreImslp: r.score_imslp && { ...r.score_imslp, url: imslpFileUrl(r.score_imslp.id), pageUrl: imslpPageUrl(r.score_imslp.page) },
     createdAt: r.created_at,
     media: {
       id: r.media_id,
@@ -193,6 +199,7 @@ export async function createSubmission(
     wantScores?: boolean | undefined;
     request?: RequestInfo | undefined;
     resubmitNote?: string | undefined;
+    scoreImslp?: { page: string; fileId: number } | undefined;
   },
 ): Promise<Submission> {
   // 익명이면 얼굴이 가려졌는지(얼굴이 나오지 않거나 직접 가린 영상인지) 확인을 받아야 한다(앱 v14 · 웹 v16)
@@ -203,6 +210,12 @@ export async function createSubmission(
   if (input.mediaId !== undefined && input.youtubeUrl !== undefined) {
     throw new ApiError(400, 'submission.source_required', '파일이나 유튜브 링크 중 하나를 내 주세요.');
   }
+  if (input.scoreMediaId !== undefined && input.scoreImslp) {
+    throw new ApiError(400, 'validation', '악보는 파일이나 IMSLP 중 하나만 낼 수 있어요.');
+  }
+  const newScore = input.scoreMediaId !== undefined || !!input.scoreImslp;
+  // 바깥 사이트를 읽는 일이라 주문을 잠그기 전에 끝낸다
+  const imslp = input.scoreImslp ? await resolveImslpScore(input.scoreImslp.page, input.scoreImslp.fileId) : null;
   const youtubeId = input.youtubeUrl !== undefined ? youtubeIdOf(input.youtubeUrl) : null;
   if (input.youtubeDurationSec !== undefined && input.youtubeUrl === undefined) {
     throw new ApiError(400, 'validation', '영상 길이는 유튜브 링크와 함께만 낼 수 있어요.');
@@ -227,7 +240,7 @@ export async function createSubmission(
 
     const prev = order.status === 'revision_requested' ? await latestForCarry(tx, orderId) : null;
     if (!newSource) {
-      if (!prev || input.scoreMediaId === undefined) {
+      if (!prev || !newScore) {
         throw new ApiError(400, 'submission.source_required', prev ? '다시 올릴 파일을 골라 주세요.' : '파일이나 유튜브 링크 중 하나를 내 주세요.');
       }
       if (!prev.media_ok) throw new ApiError(409, 'submission.media_not_ready', '먼저 낸 연주의 보관 기간이 지났어요. 연주도 다시 올려 주세요.');
@@ -278,7 +291,9 @@ export async function createSubmission(
       await repriceForLength(tx, orderId, order.snapshot, durationSec);
     }
     // 바꾸지 않은 악보는 이어 쓴다(보관 기간이 지난 것은 이어 쓰지 않는다)
-    const carryScore = input.scoreMediaId === undefined && prev?.score_ok ? prev.score_file_id : null;
+    const carryScore = !newScore && prev?.score_ok ? prev.score_file_id : null;
+    const carryImslp = !newScore ? (prev?.score_imslp ?? null) : null;
+    const scoreImslp = imslp ?? carryImslp;
     const seq = (
       await tx.query<{ next: number }>(
         `select coalesce(max(seq), 0) + 1 as next from submissions where order_id = $1`,
@@ -289,9 +304,9 @@ export async function createSubmission(
       await tx.query<{ id: string }>(
         `insert into submissions (order_id, submitter_id, media_file_id, youtube_id, score_file_id, seq, note,
                                   anonymous, face_confirmed_at, composer, piece_title, movement, purpose, want_scores,
-                                  request_info, resubmit_note, media_carried, score_carried)
+                                  request_info, resubmit_note, media_carried, score_carried, score_imslp)
          values ($1, $2, $3, $4, $5, $6, $7, $8, case when $9 then now() else $19::timestamptz end, $10, $11, $12, $13, $14,
-                 $15, $16, $17, $18) returning id`,
+                 $15, $16, $17, $18, $20) returning id`,
         [
           orderId,
           buyerId,
@@ -310,8 +325,9 @@ export async function createSubmission(
           request ? JSON.stringify(request) : prev?.request_info ? JSON.stringify(prev.request_info) : null,
           input.resubmitNote || null,
           !newSource,
-          carryScore !== null,
+          carryScore !== null || carryImslp !== null,
           newSource ? null : prev!.face_confirmed_at,
+          scoreImslp && JSON.stringify(scoreImslp),
         ],
       )
     ).rows[0]!;
@@ -355,6 +371,7 @@ type CarrySource = {
   media_file_id: string | null;
   youtube_id: string | null;
   score_file_id: string | null;
+  score_imslp: ImslpScore | null;
   note: string | null;
   anonymous: boolean;
   face_confirmed_at: string | null;
@@ -374,7 +391,7 @@ async function latestForCarry(tx: SqlExecutor, orderId: string): Promise<CarrySo
   return (
     (
       await tx.query<CarrySource>(
-        `select s.media_file_id, s.youtube_id, s.score_file_id, s.note, s.anonymous, s.face_confirmed_at::text, s.composer, s.piece_title,
+        `select s.media_file_id, s.youtube_id, s.score_file_id, s.score_imslp, s.note, s.anonymous, s.face_confirmed_at::text, s.composer, s.piece_title,
                 s.movement, s.purpose, s.want_scores, s.request_info,
                 (s.youtube_id is not null or ${ok('m')}) as media_ok, ${ok('sc')} as score_ok
            from submissions s left join media_files m on m.id = s.media_file_id left join media_files sc on sc.id = s.score_file_id
