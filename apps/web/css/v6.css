@@ -769,7 +769,8 @@ a.fme { text-decoration: none; }
 .ldF .lf-cst{display:flex;flex-direction:column;align-items:flex-start;gap:16px}
 .ldF .lf h2.lf-ctt{font-size:clamp(28px,3.5cqw,44px);line-height:1.2;letter-spacing:-.04em;font-weight:800}
 .ldF .lf p.lf-csub{font-size:clamp(15.5px,1.4cqw,17px);line-height:1.7;color:var(--g1);max-width:38em;margin-bottom:12px}
-/* 등장: 글 · 카드는 아래에서, .ldF.js .lf-cm .lf-csub[data-lfr] {transform:translateY(40px);transition:opacity .8s ease,transform 1s cubic-bezier(.2,.8,.2,1)}
+/* 등장: 글 · 카드는 아래에서 */
+.ldF.js .lf-cm .lf-csub[data-lfr] {transform:translateY(40px);transition:opacity .8s ease,transform 1s cubic-bezier(.2,.8,.2,1)}
 .ldF.js .lf-cm .lf-csub[data-lfr].in {transform:none}
 @container ldf (max-width:999px){
  .ldF .lf-cg{grid-template-columns:minmax(0,1fr);gap:52px}
