@@ -6,7 +6,7 @@
 // 값은 F 한 곳에 두고, 누를 때마다 그 단계를 다시 그린다. 서버로는 profileBody(F)를 보낸다(값 검사는 서버가 다시 한다 — experts/profileFields.ts).
 // 선택지(분야 · 직위 · 전문 분야 · 단계 · 나이)는 서버 값 그대로 쓴다. 계열(건반 · 현악 …)은 화면에서 묶어 보여 주기만 한다.
 import { api } from "../api.js";
-import { LEVELS, levelName } from "../onboarding.js";
+import { LEVELS, instGroups, levelName } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
 import { html, raw } from "../shared/ui.js";
 import { PHOTO_ACCEPT } from "../upload.js";
@@ -22,38 +22,25 @@ export const STEPS = [
   { k: "doc", n: t("o16.s_submit"), q: t("o16.q_doc"), d: t("o16.d_doc"), m: 1 },
 ];
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
-// 계열별 악기 · 파트(시안 12.21). 서버 분야의 slug(music- 뒤)로 묶는다. 여기 없는 분야는 「그 밖에」 줄에 보인다
-const FAMILIES = {
-  classical: [
-    [t("o16.fam_keys"), ["piano", "organ"]],
-    [t("o16.fam_strings"), ["violin", "viola", "cello", "contrabass", "harp", "cl-guitar"]],
-    [t("o16.fam_woodwind"), ["flute", "oboe", "clarinet", "bassoon", "saxophone"]],
-    [t("o16.fam_brass"), ["horn", "trumpet", "trombone", "tuba"]],
-    [t("o16.fam_perc"), ["percussion", "marimba"]],
-    [t("o16.fam_voice_theory"), ["voice", "composition-cl", "conducting", "theory"]],
-  ],
-  popular: [
-    [t("o16.fam_vocal"), ["pop-vocal", "rap", "musical-vocal", "songwriter"]],
-    [t("o16.fam_keys"), ["pop-keys", "jazz-piano"]],
-    [t("o16.fam_band"), ["el-guitar", "ac-guitar", "bass", "drums", "jazz-sax"]],
-    [t("o16.fam_compose"), ["pop-compose", "arrange", "midi"]],
-  ],
-  gugak: [
-    [t("o16.fam_strings"), ["gayageum", "geomungo", "haegeum", "ajaeng"]],
-    [t("o16.fam_wind"), ["daegeum", "sogeum", "piri", "danso"]],
-    [t("o16.fam_perc"), ["janggu", "buk"]],
-    [t("o16.fam_voice"), ["pansori", "minyo", "jeongga"]],
-    [t("o16.fam_compose_gugak"), ["gugak-compose"]],
-  ],
-};
 const WHO = [
   ["major", t("o16.who_major"), t("o16.who_major_sub")],
   ["hobby", t("goal.hobby"), t("o16.who_hobby_sub")],
   ["hadv", t("goal.hadv"), t("o16.who_hadv_sub")],
 ];
 export const WHO_NAME = Object.fromEntries(WHO.map(([k, n]) => [k, n]));
-// 「특히 잘 가르치는 단계」는 전공 · 취미 초보를 골랐을 때만 묻는다(시안). 취미 심화 단계는 저장된 값만 그대로 둔다
+// 「특히 잘 가르치는 단계」는 전공 · 취미 초보를 고르면 그 대상마다 하나 이상 고른다(웹 v17). 취미 심화는 단계가 없고, 예전에 저장된 값만 그대로 둔다
 const LEVEL_GOALS = ["major", "hobby"];
+// 학생 나이를 아직 안 골랐으면 고른 단계에 맞춰 미리 골라 둔다(웹 v17). 손대면 그대로 둔다
+const LEVEL_AGES = { "예중 · 예고 입시": ["ele", "teen"], "음대 입시": ["teen"], "음대생 · 졸업 연주": ["univ"], "콩쿠르 · 유학": ["teen", "univ"] };
+function autoAge(F) {
+  if (F.ageT) return;
+  const picked = new Set(LEVEL_GOALS.filter((g) => F.who[g]).flatMap((g) => F.lv[g]).flatMap((l) => LEVEL_AGES[l] ?? []));
+  if (F.who.hobby || F.who.hadv) picked.add("adult");
+  if (F.who.major && !picked.size) picked.add("teen");
+  F.age = AGES.map(([k]) => k).filter((k) => picked.has(k));
+}
+/** 고른 대상 중 단계를 하나도 안 고른 것 */
+const noLevel = (F) => LEVEL_GOALS.filter((g) => F.who[g] && !F.lv[g].length);
 const AGES = [["kid", t("profile_v14.004")], ["ele", t("profile_v14.005")], ["teen", t("profile_v14.006")], ["univ", t("profile_v14.007")], ["adult", t("profile_v14.008")], ["senior", t("profile_v14.009")]];
 const DEGREES = [["un", t("profile_v14.014")], ["ms", t("profile_v14.015")], ["dr", t("profile_v14.016")]];
 const SCHOOLS = [
@@ -67,7 +54,7 @@ const ROLE = { full: t("role.full"), assoc: t("role.assoc"), adjunct: t("role.ad
 // 교수 / 그 외 직위(시안 12.21) — 직위 값은 서버가 받는 다섯 가지 그대로
 const ROLE_GROUP = { p: ["full", "assoc"], o: ["adjunct", "lecturer", "arts_school"] };
 // 전문 분야: 값은 서버 그대로(한국어), 순서는 시안
-const SPECS = ["입시", "콩쿠르", "유학 준비", "무대 · 오디션", "기초", "테크닉", "음악 해석", "초견", "반주", "앙상블", "취미 · 성인", "이론 · 화성"];
+export const SPECS = ["입시", "콩쿠르", "유학 준비", "무대 · 오디션", "기초", "테크닉", "음악 해석", "초견", "반주", "앙상블", "취미 · 성인", "이론 · 화성"];
 const SPEC_LABEL = { "입시": t("profile_v14.025"), "콩쿠르": t("profile_v14.026"), "기초": t("profile_v14.027"), "테크닉": t("profile_v14.028"), "음악 해석": t("profile_v14.029"), "초견": t("profile_v14.030"), "이론 · 화성": t("profile_v14.031"), "앙상블": t("profile_v14.032"), "반주": t("profile_v14.033"), "무대 · 오디션": t("profile_v14.034"), "유학 준비": t("profile_v14.035"), "취미 · 성인": t("profile_v14.036") };
 export const specName = (s) => SPEC_LABEL[s] ?? td(s);
 export const DOCS = [
@@ -114,6 +101,7 @@ export function formState({ profile = null, form = null, contact = null, photoId
     who: Object.fromEntries((p.lessonGoals ?? []).map((g) => [g, true])),
     lv: { major: [...(lv.major ?? [])], hobby: [...(lv.hobby ?? [])], hadv: [...(lv.hadv ?? [])] },
     age: [...(p.teachAges ?? [])],
+    ageT: !!p.teachAges?.length,
     deg,
     hsOn: !!edu.hs?.school,
     sch: { hs: edu.hs?.school ?? "", un: edu.un?.school ?? "", ms: edu.ms?.school ?? "", dr: edu.dr?.school ?? "" },
@@ -215,14 +203,7 @@ function fieldGroups(F, categories) {
   const kids = categories.filter((c) => c.parentId === F.big);
   // 장르가 없는 큰 분류(체육 등)는 한 줄로
   if (!kids.some((c) => c.genre)) return [["", kids.length ? kids : categories.filter((c) => c.id === F.big)]];
-  const list = kids.filter((c) => c.genre === F.gen);
-  const used = new Set();
-  const rows = (FAMILIES[F.gen] ?? [])
-    .map(([name, slugs]) => [name, slugs.map((s) => list.find((c) => slug(c) === s)).filter(Boolean)])
-    .filter(([, xs]) => xs.length);
-  for (const [, xs] of rows) for (const c of xs) used.add(c.id);
-  const rest = list.filter((c) => !used.has(c.id));
-  return rest.length ? [...rows, [t("o16.fam_etc"), rest]] : rows;
+  return instGroups(kids, F.gen);
 }
 
 /**
@@ -255,8 +236,8 @@ export function stepBody(F, S, ctx = {}) {
   if (k === "who") {
     const lvGoals = LEVEL_GOALS.filter((g) => F.who[g]);
     return html`${grp(t("v15.target"), t("o16.multi"), 1, html`<div class="obls">${WHO.map(([v, n, sub]) => html`<button type="button" class="${F.who[v] ? "on" : ""}" data-obwho="${v}" aria-pressed="${!!F.who[v]}"><i></i><span><b>${n}</b><small>${sub}</small></span></button>`)}</div>`)}
-      ${lvGoals.length ? grp(t("o16.lv"), t("o16.lv_sub"), 1, html`<div class="obwrap">${lvGoals.flatMap((g) => LEVELS[g].map((l) => html`<button type="button" class="obch${F.lv[g].includes(l) ? " on" : ""}" data-oblv="${g}" data-v="${l}">${levelName(g, l)}</button>`))}</div>`) : ""}
-      ${grp(t("tv.target_age"), t("o16.age_sub"), 1, html`<div class="obwrap">${AGES.map(([v, n]) => chip("data-obage", v, F.age.includes(v), n))}</div>`)}`;
+      ${lvGoals.length ? grp(t("o16.lv"), t("o16.lv_sub"), 1, html`${lvGoals.map((g) => html`<div class="w17ls">${lvGoals.length > 1 ? html`<small>${WHO_NAME[g]}</small>` : ""}<div class="obwrap">${LEVELS[g].map((l) => html`<button type="button" class="obch${F.lv[g].includes(l) ? " on" : ""}" data-oblv="${g}" data-v="${l}" aria-pressed="${F.lv[g].includes(l)}">${levelName(g, l)}</button>`)}</div></div>`)}`) : ""}
+      ${grp(t("tv.target_age"), F.ageT || !F.age.length ? t("v17a.age_sub") : t("v17a.age_auto"), 1, html`<div class="obwrap">${AGES.map(([v, n]) => chip("data-obage", v, F.age.includes(v), n))}</div>`)}`;
   }
   if (k === "edu") {
     const rows = SCHOOLS.slice(0, SLOTS[F.deg] ?? 2).filter(([v]) => v !== "hs" || F.hsOn);
@@ -265,7 +246,7 @@ export function stepBody(F, S, ctx = {}) {
         ${F.hsOn ? "" : html`<button type="button" class="obaddw" data-obhsadd>＋ ${t("o16.hs_add")}</button>`}`)}`;
   }
   if (k === "car") {
-    return html`<p class="obhint carhint">${raw(t("o16.car_hint"))}</p>
+    return html`<p class="obhint carhint${hasCareer(F) ? "" : " on"}">${raw(t("o16.car_hint"))}</p>
       ${grp(t("o16.aff"), t("o16.aff_sub"), -1, html`<div class="obaff">${F.aff.map((a, i) => html`<span class="it"><b>${a.school}</b><em>${ROLE[a.role] ?? a.role}</em><button type="button" data-obaffx="${i}" aria-label="${t("credentials.020")}">✕</button></span>`)}
         <input class="obin" data-obf="affS" value="${F.affS}" placeholder="${t("o16.ph_aff")}" maxlength="60" list="obschl" autocomplete="off"><datalist id="obschl">${(ctx.schools ?? []).map((s) => html`<option value="${s}"></option>`)}</datalist>
         <div class="obseg2"><button type="button" class="obch${F.affR === "p" ? " on" : ""}" data-obaffr="p">${t("o16.prof")}</button><button type="button" class="obch${F.affR === "o" ? " on" : ""}" data-obaffr="o">${t("o16.other_role")}</button></div>
@@ -322,7 +303,7 @@ export function missing(F, S, ctx = {}) {
   if (k === "field" && !F.cats.length) m.push(["inst", t("o16.need_inst")]);
   if (k === "who") {
     if (!WHO.some(([g]) => F.who[g])) m.push(["who", t("o16.need_who")]);
-    else if (LEVEL_GOALS.some((g) => F.who[g]) && !LEVEL_GOALS.some((g) => F.who[g] && F.lv[g].length)) m.push(["lv", t("o16.need_lv")]);
+    else if (noLevel(F).length) m.push(["lv", t("v17a.need_lv_each", { goals: noLevel(F).map((g) => t("v17a.quoted", { name: WHO_NAME[g] })).join(" ") })]);
     if (!F.age.length) m.push(["age", t("o16.need_age")]);
   }
   if (k === "edu" && !F.deg) m.push(["deg", t("ob.need_degree")]);
@@ -339,7 +320,7 @@ export function missing(F, S, ctx = {}) {
   return m;
 }
 export const errBox = (errs) => (errs.length ? html`<div class="oberr" role="alert"><b>${t("o16.err_title")}</b><ul>${errs.map(([, msg]) => html`<li>${msg}</li>`)}</ul></div>` : "");
-const ERR_SEL = { ph: ".obphoto .pf", sex: "[data-obsex]", inst: "[data-obinst]", who: "[data-obwho]", lv: "[data-oblv]", age: "[data-obage]", deg: "[data-obdeg]", tags: "[data-obtag]", agree: ".obck:last-of-type" };
+const ERR_SEL = { ph: ".obphoto .pf", sex: "[data-obsex]", inst: "[data-obinst]", who: "[data-obwho]", lv: ".w17ls:not(:has(.on)) [data-oblv]", age: "[data-obage]", deg: "[data-obdeg]", tags: "[data-obtag]", agree: ".obck:last-of-type" };
 /** 빠진 칸에 빨간 테두리를 두르고, 첫 칸을 돌려준다(그리로 스크롤) */
 export function markErrors(root, errs) {
   let first = null;
@@ -358,6 +339,12 @@ export function markErrors(root, errs) {
 // ───────────────────────── 입력 ─────────────────────────
 /** 글자 입력 → F. 다시 그리지 않는다(한글 조합이 끊기지 않게) — 글자 수 · 미리보기만 그 자리에서 고친다 */
 export function onInput(F, target, root) {
+  const done = write(F, target, root);
+  // 경력을 하나라도 적는 순간 안내의 깜박임을 멈춘다(지우면 다시 깜박인다)
+  if (done) root.querySelector(".carhint")?.classList.toggle("on", !hasCareer(F));
+  return done;
+}
+function write(F, target, root) {
   const k = target.dataset.obf;
   if (k) {
     F[k] = target.value;
@@ -396,10 +383,18 @@ export function onClick(F, c, ctx = {}) {
   else if (d.obinst) {
     if (!F.cats.includes(d.obinst) && F.cats.length >= 10) return { toast: t("join.max_fields") };
     toggle(F.cats, d.obinst);
-  } else if (d.obwho) F.who[d.obwho] = !F.who[d.obwho];
-  else if (d.oblv) toggle(F.lv[d.oblv], d.v);
-  else if (d.obage) toggle(F.age, d.obage);
-  else if (d.obdeg) {
+  } else if (d.obwho) {
+    F.who[d.obwho] = !F.who[d.obwho];
+    // 대상을 빼면 그 단계도 같이 뺀다
+    if (!F.who[d.obwho]) F.lv[d.obwho] = [];
+    autoAge(F);
+  } else if (d.oblv) {
+    toggle(F.lv[d.oblv], d.v);
+    autoAge(F);
+  } else if (d.obage) {
+    F.ageT = true;
+    toggle(F.age, d.obage);
+  } else if (d.obdeg) {
     F.deg = F.deg === d.obdeg ? "" : d.obdeg;
     const n = SLOTS[F.deg] ?? 2;
     SCHOOLS.forEach(([k], i) => i >= n && (F.sch[k] = ""));

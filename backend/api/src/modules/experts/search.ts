@@ -6,9 +6,10 @@ import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
 import { PROFILE_COLS, PROFILE_FROM, PUBLIC_WHERE, toPublic } from './service.js';
 import type { ProfileRow, PublicExpert } from './service.js';
-import type { TEACH_AGES } from './profileFields.js';
+import type { SPECIALTIES, TEACH_AGES } from './profileFields.js';
 
-export const EXPERT_SORTS = ['recent', 'rating', 'reviews', 'comments', 'price', 'price_desc', 'reply_fast'] as const;
+// popular: 최근 30일 신청 수 · default: 관리자가 악기마다 정한 순서(expert_orders) — 웹 v17
+export const EXPERT_SORTS = ['recent', 'rating', 'reviews', 'comments', 'price', 'price_desc', 'reply_fast', 'popular', 'default'] as const;
 export const SEGMENTS = ['major', 'new', 'offline', 'loved', 'beginner'] as const;
 // hadv(취미 심화)는 웹 v16 「배우는 목적 · 단계」에서 쓴다
 export const FIT_LEVELS = ['major', 'prep', 'hobby', 'hadv'] as const;
@@ -43,6 +44,20 @@ export type ExpertFilters = {
   /** 최종 학위 이상(학사 · 석사 · 박사) */
   degree?: 'un' | 'ms' | 'dr' | undefined;
   career?: (typeof CAREER_FLAGS)[number][] | undefined;
+  // ── 웹 v17 필터: 여러 개 고르면 하나라도 맞으면 나온다 ──
+  /** 전문 분야 */
+  specialties?: (typeof SPECIALTIES)[number][] | undefined;
+  /** 최종 학위(딱 그 학위) */
+  degrees?: ('un' | 'ms' | 'dr')[] | undefined;
+  careerAny?: (typeof CAREER_FLAGS)[number][] | undefined;
+  /** 나이대. 50은 50대 이상 */
+  ageBands?: number[] | undefined;
+  /** 이 단계를 잘 가르친다고 고른 선생님(goal과 같이 쓰면 그 대상의 단계만 본다) */
+  stages?: string[] | undefined;
+  /** 배우는 사람 나이: 수업하는 나이를 안 적은 선생님은 빼지 않는다 */
+  learnerAges?: (typeof TEACH_AGES)[number][] | undefined;
+  /** 배우고 싶은 음악(실용음악 취미): 경력이 맞는 선생님을 앞으로. 거르지는 않는다 */
+  styles?: string[] | undefined;
   /** 이 방식 상품이 모두 있는 선생님 */
   methods?: (typeof FIT_MODES)[number][] | undefined;
   /** 코멘트 최저가 범위 */
@@ -148,7 +163,9 @@ function toCard(r: CardRow, newPolicy: NewExpertPolicy | null): ExpertCard {
 }
 
 /** 정렬 6종 + 기존 정렬. 'recent'(기본)는 최신 등록 순 */
-const SORTS: Record<Exclude<(typeof EXPERT_SORTS)[number], 'recent'>, string> = {
+const POPULAR_30D = `(select count(*) from orders o where o.expert_id = p.user_id and o.paid_at > now() - interval '30 days')`;
+const SORTS: Record<Exclude<(typeof EXPERT_SORTS)[number], 'recent' | 'default'>, string> = {
+  popular: `${POPULAR_30D} desc, ${REVIEW_COUNT} desc`,
   rating: `${AVG_STARS} desc nulls last`,
   reviews: `${REVIEW_COUNT} desc`,
   comments: `${COMMENT_COUNT} desc`,
@@ -184,6 +201,52 @@ export function pieceTerms(piece: string): string[] {
 const PIECE_TEXT = `concat_ws(' ', p.headline, p.bio, p.curriculum::text, p.hobby_card->>'songs',
   (select string_agg(n.title || ' ' || coalesce(n.composer, ''), ' ') from comment_notes n where n.expert_id = p.user_id and n.status = 'on_sale'))`;
 
+// ── 글자 검색(웹 v17): 띄어쓰기 · 가운뎃점을 무시하고 온보딩에서 적은 칸을 모두 본다 ──
+const PUNCT = `'[[:space:]·.,()\\[\\]_/-]+'`;
+const normSql = (s: string) => `regexp_replace(lower(${s}), ${PUNCT}, '', 'g')`;
+const normTerm = (s: string) => s.toLowerCase().replace(/[\s·.,()[\]_/-]+/g, '');
+const careerValues = (path: string) => `(select string_agg(v #>> '{}', ' ') from jsonb_path_query(p.career, '${path}') v)`;
+const SEARCH_TEXT = `concat_ws(' ', case when p.anon_status <> 'approved' then concat_ws(' ', u.display_name, p.english_name) end,
+  p.headline, case when p.career_line_status = 'verified' then p.career_line end, array_to_string(p.specialties, ' '),
+  ${careerValues('$.education[*].school')}, ${careerValues('$.education[*].major')}, ${careerValues('$.teaching[*].school')},
+  ${careerValues('$.awards[*].title')}, ${careerValues('$.judging[*]')}, ${careerValues('$.performing[*]')}, p.career->>'management',
+  case p.career->>'degree' when 'un' then '학사' when 'ms' then '석사' when 'dr' then '박사 최고연주자' end,
+  case when p.professor_type is not null then '교수' end,
+  (select string_agg(case t->>'role' when 'full' then '정교수' when 'assoc' then '부교수 조교수' when 'adjunct' then '겸임교수' when 'lecturer' then '시간강사' when 'arts_school' then '예중 예고 출강' end, ' ')
+     from jsonb_array_elements(coalesce(p.career->'teaching', '[]')) t),
+  (select string_agg(concat_ws(' ', sc.name, sc.short_name), ' ') from expert_schools es join schools sc on sc.id = es.school_id where es.expert_id = p.user_id),
+  (select string_agg(c.name, ' ') from expert_categories ec join categories c on c.id = ec.category_id where ec.expert_id = p.user_id))`;
+
+/** 배우고 싶은 음악 이름 → 선생님 경력 글에서 찾는 말 */
+const STYLE_WORDS: [RegExp, string][] = [
+  [/^재즈/, '재즈|블루스|보사노바'],
+  [/^뉴에이지/, '뉴에이지|OST|드라마'],
+  [/^OST/, 'OST|드라마|음악감독'],
+  [/^가요 · 힙합/, '가요|힙합|아이돌|음악중심|정규|싱글'],
+  [/^가요/, '가요|불후|음악중심|정규|싱글|아이돌|복면가왕'],
+  [/^뮤지컬/, '뮤지컬'],
+  [/^CCM/, 'CCM|찬양'],
+  [/^록/, '록|밴드|인디'],
+  [/^트로트/, '트로트'],
+  [/^EDM/, 'EDM|일렉트로닉'],
+];
+const STYLE_TEXT = `concat_ws(' ', p.headline, p.bio, case when p.career_line_status = 'verified' then p.career_line end,
+  ${careerValues('$.awards[*].title')}, ${careerValues('$.performing[*]')}, p.career->>'management')`;
+function styleHitsSql(styles: string[], add: (v: unknown) => string): string | null {
+  const words = [...new Set(styles.map((s) => STYLE_WORDS.find(([re]) => re.test(s))?.[1]).filter((w): w is string => !!w))];
+  return words.length ? words.map((w) => `(case when ${STYLE_TEXT} ~* ${add(w)} then 1 else 0 end)`).join(' + ') : null;
+}
+
+const careerSql = (f: (typeof CAREER_FLAGS)[number]): string => {
+  if (f === 'professor') {
+    return `(p.professor_type = 'professor' or exists (select 1 from jsonb_array_elements(coalesce(p.career->'teaching', '[]')) t where t->>'role' in ('full', 'assoc')))`;
+  }
+  if (f === 'teaching') {
+    return `(jsonb_array_length(coalesce(p.career->'teaching', '[]')) > 0 or exists (select 1 from expert_schools es where es.expert_id = p.user_id and es.relation = 'teaching'))`;
+  }
+  return `jsonb_array_length(coalesce(p.career->'${f === 'judge' ? 'judging' : 'performing'}', '[]')) > 0`;
+};
+
 function fitScoreSql(fit: Fit, add: (v: unknown) => string): string | null {
   const parts: string[] = [];
   const W = FIT_WEIGHTS;
@@ -210,30 +273,45 @@ function fitScoreSql(fit: Fit, add: (v: unknown) => string): string | null {
  */
 export async function listPublicExperts(
   db: SqlExecutor,
-  opts: { categoryId?: string | undefined; limit: number; cursor?: Cursor | undefined } & ExpertFilters,
-): Promise<{ experts: ExpertCard[]; nextCursor: string | null }> {
+  opts: {
+    categoryId?: string | undefined;
+    limit: number;
+    cursor?: Cursor | undefined;
+    /** 건너뛸 수. 정렬한 목록은 cursor 대신 이 값으로 이어 받는다(nextOffset) */
+    offset?: number | undefined;
+    /** 조건에 맞는 선생님이 모두 몇 명인지도 준다 */
+    count?: boolean | undefined;
+  } & ExpertFilters,
+): Promise<{ experts: ExpertCard[]; nextCursor: string | null; nextOffset: number | null; total?: number }> {
   const params: unknown[] = [opts.limit + 1];
   const where = [PUBLIC_WHERE];
   const add = (v: unknown) => (params.push(v), `$${params.length}`);
   if (opts.q) {
-    // 이름 · 학교 · 수상 · 경력 글자 검색, 띄어 쓴 말은 모두 들어 있어야(AND).
-    for (const term of opts.q.split(/\s+/).filter(Boolean).slice(0, 5)) {
-      const ph = add(`%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
-      where.push(`((p.anon_status <> 'approved' and u.display_name ilike ${ph}) or concat_ws(' ', p.headline, case when p.career_line_status = 'verified' then p.career_line end, p.career::text,
-        (select string_agg(sc.name, ' ') from expert_schools es join schools sc on sc.id = es.school_id where es.expert_id = p.user_id)) ilike ${ph})`);
+    // 띄어 쓴 말은 모두 들어 있어야(AND)
+    for (const term of opts.q.split(/\s+/).map(normTerm).filter(Boolean).slice(0, 5)) {
+      where.push(`${normSql(SEARCH_TEXT)} like ${add(`%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`)}`);
     }
   }
   if (opts.degree) {
     const ok = { un: ['un', 'ms', 'dr'], ms: ['ms', 'dr'], dr: ['dr'] }[opts.degree];
     where.push(`p.career->>'degree' = any(${add(ok)}::text[])`);
   }
-  for (const f of opts.career ?? []) {
-    if (f === 'professor') {
-      where.push(`(p.professor_type = 'professor' or exists (select 1 from jsonb_array_elements(coalesce(p.career->'teaching', '[]')) t where t->>'role' in ('full', 'assoc')))`);
-    } else if (f === 'teaching') {
-      where.push(`(jsonb_array_length(coalesce(p.career->'teaching', '[]')) > 0 or exists (select 1 from expert_schools es where es.expert_id = p.user_id and es.relation = 'teaching'))`);
-    } else if (f === 'judge') where.push(`jsonb_array_length(coalesce(p.career->'judging', '[]')) > 0`);
-    else where.push(`jsonb_array_length(coalesce(p.career->'performing', '[]')) > 0`);
+  for (const f of opts.career ?? []) where.push(careerSql(f));
+  if (opts.careerAny?.length) where.push(`(${opts.careerAny.map(careerSql).join(' or ')})`);
+  if (opts.degrees?.length) where.push(`p.career->>'degree' = any(${add(opts.degrees)}::text[])`);
+  if (opts.specialties?.length) where.push(`p.specialties && ${add(opts.specialties)}::text[]`);
+  if (opts.learnerAges?.length) where.push(`(cardinality(p.teach_ages) = 0 or p.teach_ages && ${add(opts.learnerAges)}::text[])`);
+  if (opts.stages?.length) {
+    const st = `${add(opts.stages)}::text[]`;
+    where.push(
+      opts.goal
+        ? `coalesce(p.lesson_levels->${add(opts.goal)}::text, '[]') ?| ${st}`
+        : `exists (select 1 from jsonb_each(coalesce(p.lesson_levels, '{}')) lv where lv.value ?| ${st})`,
+    );
+  }
+  if (opts.ageBands?.length) {
+    const y = new Date().getFullYear();
+    where.push(`(${opts.ageBands.map((b) => (b >= 50 ? `p.birth_year <= ${add(y - 50)}` : `p.birth_year between ${add(y - b - 9)} and ${add(y - b)}`)).join(' or ')})`);
   }
   const hasMode = { comment: HAS_CRIT, online: HAS_ONLINE, offline: HAS_OFFLINE };
   for (const m of opts.methods ?? []) where.push(hasMode[m]);
@@ -302,23 +380,35 @@ export async function listPublicExperts(
   const fit = opts.fit;
   // 대면만 고르면 대면 가능한 선생님만 남긴다
   if (fit?.modes?.length === 1 && fit.modes[0] === 'offline') where.push(HAS_OFFLINE);
+  // 명수는 순서 · 쪽수와 상관없는 조건까지만 세고($1은 limit 자리), 그 뒤에 순서용 값을 더한다
+  const total = opts.count
+    ? (await db.query<{ n: number }>(`select count(*)::int as n ${PROFILE_FROM} where $1::int is not null and ${where.join(' and ')}`, [...params])).rows[0]!.n
+    : undefined;
   const score = fit ? fitScoreSql(fit, add) : null;
 
-  const explicit = opts.sort && opts.sort !== 'recent' ? SORTS[opts.sort] : null;
-  const orderParts = [explicit, score ? `fit_score desc` : null, shuffle ? DAILY_SHUFFLE : null].filter(Boolean);
-  const onePage = orderParts.length > 0;
+  const hits = opts.styles?.length ? styleHitsSql(opts.styles, add) : null;
+  const sorted = opts.sort && opts.sort !== 'recent' && opts.sort !== 'default' ? SORTS[opts.sort] : null;
+  // 관리자가 정한 순서: 정렬을 안 골랐을 때(default)의 순서이면서, 인기 · 맞춤 순에서 같은 값끼리의 순서
+  const ordered = opts.categoryId && (opts.sort === 'default' || opts.sort === 'popular')
+    ? `(select eo.position from expert_orders eo where eo.category_id = ${add(opts.categoryId)} and eo.expert_id = p.user_id) asc nulls last`
+    : null;
+  const orderParts = [sorted, hits ? `(${hits}) desc` : null, score ? `fit_score desc` : null, shuffle ? DAILY_SHUFFLE : null, ordered].filter(Boolean);
+  const onePage = orderParts.length > 0 || opts.sort === 'default' || opts.offset !== undefined;
   if (opts.cursor && !onePage) {
     where.push(`(p.created_at, p.user_id) < (${add(opts.cursor.createdAt)}::timestamptz, ${add(opts.cursor.id)}::uuid)`);
   }
   const order = [...orderParts, 'p.created_at desc', 'p.user_id desc'].join(', ');
+  const offset = opts.offset ?? 0;
   const sql = `select ${PROFILE_COLS}${STATS_COLS}${score ? `, (${score}) as fit_score` : ''} ${PROFILE_FROM}
-    where ${where.join(' and ')} order by ${order} limit $1`;
+    where ${where.join(' and ')} order by ${order} limit $1${offset ? ` offset ${add(offset)}` : ''}`;
   const { rows } = await db.query<CardRow>(sql, params);
   const cards = rows.slice(0, opts.limit).map((r) => toCard(r, newPolicy));
-  if (onePage) return { experts: cards, nextCursor: null };
+  const extra = total === undefined ? {} : { total };
+  const more = rows.length > opts.limit;
+  if (onePage) return { experts: cards, nextCursor: null, nextOffset: more ? offset + opts.limit : null, ...extra };
   const last = rows[opts.limit - 1];
-  const nextCursor = rows.length > opts.limit && last ? encodeCursor({ createdAt: last.created_key, id: last.user_id }) : null;
-  return { experts: cards, nextCursor };
+  const nextCursor = more && last ? encodeCursor({ createdAt: last.created_key, id: last.user_id }) : null;
+  return { experts: cards, nextCursor, nextOffset: more ? opts.limit : null, ...extra };
 }
 
 /** 분야(악기)별 선생님 수: 승인돼 목록에 나오는 선생님만 센다. 선생님 찾기의 악기 고르기가 선생님이 있는 악기만 보여 주는 데 쓴다 */

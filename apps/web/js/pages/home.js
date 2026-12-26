@@ -1,21 +1,20 @@
-// 선생님 찾기 — 웹 v6 시안(F안 · skillest 구조): 흰 띠 머리("클래식 · 피아노 ▾ 선생님") · 큰 검색 · 필터 알약 → 가로 줄(레일) → 전체 격자.
-// 로그인 전 "/"는 소개(랜딩, landing.js), 로그인 뒤 "/"와 "/find"는 이 화면. 소개는 /about에서도 본다.
-// 필터는 모두 기본 "무관"(2026-12-12 회의). 가입 질문에서 고른 대상 · 지역은 처음 한 번 필터로 채운다. 목록 · 순서는 서버가 정한다.
+// 선생님 찾기 — 웹 v17 시안: 화면 위에 붙는 머리(악기 버튼 + 검색) → 내 맞춤 · 인기 · 최근 등록 줄 → 모두 보기 격자.
+// 로그인 전 "/"는 소개(랜딩, landing.js), 로그인 뒤 "/"와 "/find"는 이 화면(로그인 전 /find도 같은 화면). 소개는 /about에서도 본다.
+// 「내 맞춤」 필터는 가입할 때 고른 목적 · 단계 · 음악이 미리 골라져 있고 실제로 거른다. 바꾼 값은 이 탭에서만 기억하고 가입 때 답은 고치지 않는다.
+// 걸러내기 · 순서는 모두 서버가 한다. 정렬을 안 고르면 관리자가 악기마다 정한 순서(sort=default)다.
 import { api } from "../api.js";
 import { session, whenReady } from "../session.js";
 import { busy, html, raw, state, toast } from "../shared/ui.js";
 import { go } from "../router.js";
-import { LEVELS, TYPES, levelName, levelValue, maybeOnboard } from "../onboarding.js";
+import { STUDENT_LEVELS, TYPES, ageOf, asksMusicStyle, fitMusicStyle, instGroups, isEtcLevel, levelName, levelValue, musicStyleHtml, musicStylesFor, styleName, toggleMusicStyle } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
 import { landingPage } from "./landing.js";
 import { IC, bindCards, teacherCard } from "./v6-parts.js";
-import { AGE_NAMES } from "./teacher-view.js";
+import { SPECS, specName } from "./ob-form.js";
 
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
-const SORTS = [["", t("sort.recommended")], ["rating", t("sort.rating")], ["reviews", t("sort.reviews")], ["price", t("sort.price")], ["price_desc", t("sort.price_desc")]];
-const DEGREES = [["un", t("filter.degree_un")], ["ms", t("filter.degree_ms")], ["dr", t("filter.degree_dr")]];
-const CAREERS = [["professor", t("filter.career_professor")], ["teaching", t("filter.career_teaching")], ["judge", t("filter.career_judge")], ["performer", t("filter.career_performer")]];
-const PRICES = [["", t("filter.any")], ["-50000", t("filter.price_low")], ["50000-100000", t("filter.price_mid")], ["100000-", t("filter.price_high")]];
+const PAGE = 48;
+const RAIL = 8;
 
 /** "/": 로그인 전이면 소개, 로그인 뒤면 선생님 찾기 */
 export async function homePage(el, ctx) {
@@ -23,219 +22,352 @@ export async function homePage(el, ctx) {
   return session.user ? findPage(el, ctx) : landingPage(el, ctx);
 }
 
-// 필터 알약(시안 .w5pp) 차례(웹 v16): 최종 학위 · 경력 · 수업하는 나이 · 나이대 · 성별 · 코멘트 가격 · 배우는 목적 · 단계.
-// 웹 v15(2026-12-19): 첫 출시는 악보 코멘트 + 악보마켓만이라 「레슨 방식」 · 「대면 지역」 필터는 뺐다.
-// 「배우는 목적 · 단계」는 거르는 필터가 아니라 가입 질문에서 고른 조건이다(맞는 선생님을 먼저 보여 주는 데만 쓴다).
-const AGES = [["30", t("filter.age_n", { n: 30 })], ["40", t("filter.age_n", { n: 40 })], ["50", t("filter.age_n", { n: 50 })], ["60", t("filter.age_60_plus")]];
-const GENDERS = [["female", t("filter.female")], ["male", t("filter.male")]];
-const GROUPS = [
-  { k: "degree", n: t("filter.degree"), list: DEGREES },
-  { k: "career", n: t("filter.career"), list: CAREERS, multi: true },
-  // 웹 v15 ④: 수업하는 나이(가입 화면 이름 그대로)
-  { k: "teachAge", n: t("tv.target_age"), list: Object.entries(AGE_NAMES) },
-  { k: "ageBand", n: t("filter.age"), list: AGES },
-  { k: "gender", n: t("filter.gender"), list: GENDERS },
-  { k: "price", n: t("filter.price"), list: PRICES.filter(([k]) => k) },
+// 필터 알약(목적 · 음악 · 단계 뒤에 오는 것들). multi는 하나라도 맞으면 나온다. 값은 GET /experts의 같은 이름 칸으로 간다
+const FILTERS = [
+  { k: "specialties", n: t("v17a.f_spec"), multi: true, cols: true, list: SPECS.map((s) => [s, specName(s)]) },
+  { k: "degrees", n: t("filter.degree"), multi: true, list: [["un", t("v17a.deg_un")], ["ms", t("v17a.deg_ms")], ["dr", t("v17a.deg_dr")]] },
+  { k: "careerAny", n: t("filter.career"), multi: true, list: [["professor", t("filter.career_professor")], ["teaching", t("filter.career_teaching")], ["performer", t("filter.career_performer")]] },
+  { k: "ageBands", n: t("filter.age"), multi: true, list: [["20", t("filter.age_n", { n: 20 })], ["30", t("filter.age_n", { n: 30 })], ["40", t("filter.age_n", { n: 40 })], ["50", t("v17a.age_50_plus")]] },
+  { k: "gender", n: t("filter.gender"), list: [["female", t("filter.female")], ["male", t("filter.male")]] },
+  // 값 = 최저-최고(원, 양끝 포함)
+  { k: "price", n: t("filter.price"), list: [["-30000", t("v17a.price_1")], ["30001-50000", t("v17a.price_2")], ["50001-99999", t("v17a.price_3")], ["100000-", t("v17a.price_4")]] },
 ];
+const SORTS = [["popular", t("v17a.sort_popular")], ["reviews", t("sort.reviews")], ["recent", t("v17a.sort_recent")]];
+const SORT_ICON = raw('<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5v11M2.8 11.8l2.7 2.7 2.7-2.7M12.5 14.5v-11M9.8 6.2l2.7-2.7 2.7 2.7"/></svg>');
+const CHECK = raw('<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>');
+
+/** 배우는 사람의 만 나이 → 선생님 「학생 나이」 칸 값들(수업하는 나이를 안 적은 선생님은 서버가 빼지 않는다) */
+const agesFor = (age) => (age == null || age < 0 ? [] : age < 8 ? ["kid"] : age < 14 ? ["ele"] : age < 20 ? ["teen"] : age < 25 ? ["univ", "adult"] : age < 60 ? ["adult"] : ["senior", "adult"]);
+
+const MEM = "ll-find17";
+function remembered() {
+  try {
+    return JSON.parse(sessionStorage.getItem(MEM)) ?? {};
+  } catch {
+    return {};
+  }
+}
 
 export async function findPage(el, ctx) {
-  el.innerHTML = String(html`<div class="w5 w5F fnd"><div class="w5fh fb1"><div class="fin" id="fhead"></div></div><div class="fin" id="fbody"></div><div class="fsp"></div></div>`);
+  el.innerHTML = String(html`<div class="w5 w5F fnd"><div class="w5fh fb1 w17in"><div class="fin" id="fhead"></div></div><div class="fin w17bd" id="fbody"></div><div class="fsp"></div></div>`);
   const headEl = el.querySelector("#fhead");
   const bodyEl = el.querySelector("#fbody");
   bodyEl.innerHTML = String(state.loading());
-  // 악기별 선생님 수는 못 받아도 화면은 그린다(그때는 악기를 모두 보여 준다)
+  // 악기별 선생님 수는 못 받아도 화면은 그린다
   const [data, counted] = await Promise.all([api.categories().catch((err) => (bodyEl.innerHTML = String(state.error(err)), null)), api.expertCategoryCounts().catch(() => null)]);
   if (!data) return;
   const teachers = new Map((counted?.counts ?? []).map((c) => [c.categoryId, c.expertCount]));
   const all = data.categories ?? [];
-  // 열려 있는 분야만 고른다(시안 v16에는 「오픈 예정」 분야 줄이 없다)
-  const tops = all.filter((c) => !c.parentId && c.isOpen !== false);
-  if (!tops.length) {
+  const tops = all.filter((c) => !c.parentId);
+  // 열려 있는 분야만 고를 수 있다(닫힌 분야는 「오픈 예정」)
+  const opened = tops.filter((c) => c.isOpen !== false);
+  if (!opened.length) {
     bodyEl.innerHTML = String(state.empty(t("home.no_fields"), t("home.no_fields_sub")));
     return;
   }
   const q = ctx.query;
-  const sel = {
-    gen: q.gen && tops.some((g) => g.id === q.gen) ? q.gen : tops[0].id,
-    genre: GENRES.some(([k]) => k === q.genre) ? q.genre : "",
-    inst: q.inst ?? "",
-  };
-  const f = { q: "", degree: "", career: "", gender: "", ageBand: "", price: "", sort: "", teachAge: "" };
-  // 배우는 목적 · 단계(가입 질문에서 고른 조건). 로그인 전에는 이 화면에서만 기억한다
-  const pref = { type: "", level: "" };
-  let open = ""; // 펼친 팝오버: "hg"(장르 · 악기) 또는 필터 키
+  const sel = { gen: opened.some((g) => g.id === q.gen) ? q.gen : opened[0].id, genre: GENRES.some(([k]) => k === q.genre) ? q.genre : "", inst: q.inst ?? "" };
   await whenReady();
   let favIds = new Set();
+  // 가입할 때 고른 값(내 맞춤 필터의 처음 값 · 「초기화」가 돌아가는 값)
+  const base = { type: "", level: "", style: null };
+  let learnerAges = [];
   if (session.user) {
-    favIds = new Set((await api.favoriteIds().catch(() => ({ ids: [] }))).ids ?? []);
-    // 가입 질문에서 고른 대상으로 처음 한 번 채운다. 바꾸면 그대로 둔다
-    const st = (await api.myProfile().catch(() => null))?.profile?.student;
-    const ty = (st?.goals ?? []).find((g) => LEVELS[g]);
-    if (st?.onboardedAt && ty) Object.assign(pref, { type: ty, level: levelValue(ty, st.levels?.[ty] ?? "") });
-    // 주소에 분야가 없으면 가입 질문에서 고른 악기부터 보여 준다(「고른 악기의 선생님이 먼저 나와요」)
-    const mine = st?.onboardedAt && !q.gen && !q.genre && !q.inst ? all.find((c) => c.id === st.categoryIds?.[0] && c.parentId && c.isOpen !== false) : null;
-    if (mine && tops.some((g) => g.id === mine.parentId)) Object.assign(sel, { gen: mine.parentId, genre: mine.genre ?? "", inst: mine.id });
+    const [fav, prof] = await Promise.all([api.favoriteIds().catch(() => null), api.myProfile().catch(() => null)]);
+    favIds = new Set(fav?.ids ?? []);
+    const me = prof?.profile;
+    const st = me?.student;
+    if (st?.onboardedAt) {
+      const type = (st.goals ?? []).find((g) => TYPES.some(([k]) => k === g)) ?? "";
+      Object.assign(base, { type, level: type && type !== "hadv" ? levelValue(type, st.levels?.[type] ?? "") : "", style: st.musicStyle ?? null });
+      // 주소에 분야가 없으면 가입 질문에서 고른 악기부터
+      const mine = !q.gen && !q.genre && !q.inst ? all.find((c) => c.id === st.categoryIds?.[0] && c.parentId) : null;
+      if (mine && opened.some((g) => g.id === mine.parentId)) Object.assign(sel, { gen: mine.parentId, genre: mine.genre ?? "", inst: mine.id });
+    }
+    learnerAges = agesFor(me?.customer?.age ?? ageOf(me?.customer?.birthDate));
   }
+  if (!ctx.isCurrent()) return;
+
+  const clone = (x) => (x ? JSON.parse(JSON.stringify(x)) : x);
+  const fresh = () => ({ ...clone(base), f: {} });
+  // 필터는 이 탭에서 기억한다. 사람이 바뀌었거나 가입 때 답을 고쳤으면 새 값으로 시작한다
+  const memKey = JSON.stringify([session.user?.uid ?? "", base]);
+  const mem = remembered();
+  let mine = mem.key === memKey && mem.mine ? mem.mine : fresh();
+  const save = () => {
+    try {
+      sessionStorage.setItem(MEM, JSON.stringify({ key: memKey, mine }));
+    } catch {
+      // 저장소를 못 쓰면 이 화면에서만
+    }
+  };
+  // 검색은 모든 선생님에서: 내 맞춤 필터와 따로 빈 필터로 시작한다
+  const search = { q: String(q.q ?? "").trim(), f: {}, sort: "" };
+  let popSort = "popular";
+  const view = () => (search.q ? "q" : q.view === "mine" || q.view === "pop" ? q.view : "home");
+  let open = ""; // 펼친 것: "hg"(악기) · "sort" · "mg" · "ml" · "sm" · "sw" · 필터 키
+
   const top = () => tops.find((g) => g.id === sel.gen);
   const isMusic = () => top()?.slug === "music";
-  // 그 장르의 악기를 모두 보여 주되, 선생님이 있는 악기를 많은 순으로 앞에 둔다
-  const instsOf = (genre) =>
-    all.filter((c) => c.parentId === sel.gen && c.genre === genre).sort((a, b) => (teachers.get(b.id) ?? 0) - (teachers.get(a.id) ?? 0));
-  const kids = () => (isMusic() ? instsOf(sel.genre) : all.filter((c) => c.parentId === sel.gen));
-  // 음악은 늘 장르와 악기를 하나씩 고른 채로 본다(웹 v16: 「클래식 · 피아노 선생님」. 「전체」는 없다)
+  const kids = () => all.filter((c) => c.parentId === sel.gen);
+  const inst = () => all.find((c) => c.id === sel.inst);
+  const instsOf = (genre) => instGroups(kids(), genre).flatMap(([, items]) => items);
+  // 음악은 늘 장르와 악기를 하나씩 고른 채로 본다
   function fillMusic() {
     if (!isMusic()) return;
-    const cur = all.find((c) => c.id === sel.inst && c.parentId === sel.gen);
+    const cur = kids().find((c) => c.id === sel.inst);
     if (cur?.genre) return void (sel.genre = cur.genre);
-    // 장르를 안 골랐으면 선생님이 있는 장르부터
     const keys = GENRES.map(([k]) => k);
-    if (!instsOf(sel.genre).length) sel.genre = keys.find((k) => instsOf(k).some((c) => teachers.get(c.id))) ?? keys.find((k) => instsOf(k).length) ?? "";
-    sel.inst = instsOf(sel.genre)[0]?.id ?? "";
+    if (!sel.genre || !instsOf(sel.genre).length) sel.genre = keys.find((k) => instsOf(k).some((c) => teachers.get(c.id))) ?? keys.find((k) => instsOf(k).length) ?? "";
+    const list = instsOf(sel.genre);
+    sel.inst = (list.find((c) => teachers.get(c.id)) ?? list[0])?.id ?? "";
   }
   fillMusic();
-  const baseQuery = () => ({ categoryId: sel.inst || sel.gen });
-  // 줄(레일)에서 고른 대상에 맞는 선생님을 앞에 둔다(서버가 순서만 바꾼다. 거르지는 않는다)
-  const fitQuery = () => (pref.type ? { level: pref.type } : {});
-  const syncUrl = () => history.replaceState(null, "", `${location.pathname}?gen=${sel.gen}${sel.genre ? `&genre=${sel.genre}` : ""}${sel.inst ? `&inst=${sel.inst}` : ""}`);
-  const nameOf = (list, v) => list.find(([k]) => k === v)?.[1] ?? "";
-  const vals = (k) => (f[k] ? f[k].split(",") : []);
-  const filtering = () => !!(f.q || GROUPS.some((g) => f[g.k]));
+  const urlOf = (v) => {
+    const p = new URLSearchParams({ gen: sel.gen });
+    if (sel.genre) p.set("genre", sel.genre);
+    if (sel.inst) p.set("inst", sel.inst);
+    if (search.q) p.set("q", search.q);
+    else if (v) p.set("view", v);
+    return `${location.pathname}?${p}`;
+  };
+  const syncUrl = () => history.replaceState(history.state, "", urlOf(q.view));
+  const nameOf = (list, v) => list.find(([k]) => k === v)?.[1] ?? v;
+  const genreName = () => nameOf(GENRES, sel.genre);
+  const instName = () => td((inst() ?? top())?.name ?? "");
+  const F = () => (search.q ? search.f : mine.f);
+  const vals = (k) => F()[k] ?? [];
+  const styleOn = () => isMusic() && asksMusicStyle(sel.genre, mine.type);
+  const style = () => fitMusicStyle(mine.style, inst()?.slug);
+  const isEtc = () => mine.level === "etc" || isEtcLevel(mine.type, mine.level);
+  const changed = () => {
+    const k = (x) => JSON.stringify([x.type, x.level, asksMusicStyle(sel.genre, x.type) ? fitMusicStyle(x.style, inst()?.slug) : null]);
+    return Object.values(mine.f).some((v) => v.length) || k(mine) !== k(base);
+  };
 
-  // ---- 머리 띠: "클래식 · 피아노 ▾ 선생님" + 큰 검색 + 필터 알약 ----
-  function fieldLabel() {
-    const inst = all.find((c) => c.id === sel.inst);
-    if (isMusic()) return inst ? `${nameOf(GENRES, sel.genre)} · ${td(inst.name)}` : td(top()?.name);
-    return inst ? `${td(top()?.name)} · ${td(inst.name)}` : td(top()?.name);
-  }
+  // ---- 머리: 악기 버튼 + 검색 ----
   function fieldPop() {
-    const k = kids();
-    const sg = (cls, items) => html`<div class="sg ${cls}">${items}</div>`;
-    return html`<div class="fhp w5pop" role="dialog" aria-label="${t("find.pick_field")}"><div class="fph"><b>${isMusic() ? `${t("home.genre")} · ${t("home.instrument")}` : t("home.field")}</b><button type="button" data-pop="hg" aria-label="${t("common.close")}">${IC.x}</button></div>
-      ${tops.length > 1 ? sg(`n${Math.min(tops.length, 5)}`, tops.map((g) => html`<button type="button" data-gen="${g.id}" class="${g.id === sel.gen ? "act" : ""}">${td(g.name)}</button>`)) : ""}
-      ${isMusic() ? sg("", GENRES.map(([key, name]) => html`<button type="button" data-genre="${key}" class="${sel.genre === key ? "act" : ""}">${name}</button>`)) : ""}
-      ${k.length ? html`<div class="iz">${isMusic() ? "" : html`<button type="button" data-inst="" class="${sel.inst ? "" : "act"}">${t("home.all")}</button>`}${k.map((c) => html`<button type="button" data-inst="${c.id}" class="${sel.inst === c.id ? "act" : ""}">${td(c.name)}</button>`)}</div>` : ""}</div>`;
-  }
-  function pill(g) {
-    const v = vals(g.k);
-    const label = v.length ? `${g.n} · ${v.length > 1 ? t("find.n_picked", { n: v.length }) : nameOf(g.list, v[0])}` : g.n;
-    let pop = "";
-    if (open === g.k) {
-      const opt = (val, text, on, type) => html`<label class="w5opt"><input type="${type}" name="${g.k}" value="${val}"${on ? raw(" checked") : ""}><span>${text}</span></label>`;
-      pop = html`<div class="w5pop"><section class="w5fs"><h4>${g.n}${g.multi ? html`<small>${t("filter.multi_hint")}</small>` : ""}</h4>
-          ${opt("", t("filter.any"), !v.length, g.multi ? "checkbox" : "radio")}${g.list.map(([k, n]) => opt(k, n, v.includes(k), g.multi ? "checkbox" : "radio"))}</section></div>`;
-    }
-    return html`<div class="w5pp"><button type="button" class="${v.length ? "on" : ""}${open === g.k ? " op" : ""}" data-pop="${g.k}" aria-expanded="${open === g.k}">${label}${IC.down}</button>${pop}</div>`;
-  }
-  function levelPill() {
-    const label = pref.level && LEVELS[pref.type]?.includes(pref.level) ? levelName(pref.type, pref.level) : pref.type ? TYPES.find(([k]) => k === pref.type)?.[1] : t("find.level_pill");
-    const pop = open !== "lv" ? "" : html`<div class="w5pop wide"><section class="w5fs sg"><h4>${t("find.level_pill")}${session.user ? html`<small>${t("find.level_hint")}</small>` : ""}</h4>
-      ${TYPES.map(([k, n]) => html`<p class="gl">${n}</p>${LEVELS[k].map((l) => html`<label class="w5opt"><input type="radio" name="lv" value="${k}|${l}"${pref.type === k && pref.level === l ? raw(" checked") : ""}><span>${levelName(k, l)}</span></label>`)}`)}</section></div>`;
-    return html`<div class="w5pp"><button type="button" class="${open === "lv" ? "op" : ""}" data-pop="lv" aria-expanded="${open === "lv"}">${label}${IC.down}</button>${pop}</div>`;
+    const btn = (c) => html`<button type="button" data-inst="${c.id}" class="${sel.inst === c.id ? "act" : counted && !teachers.get(c.id) ? "no" : ""}">${td(c.name)}</button>`;
+    const groups = isMusic() ? instGroups(kids(), sel.genre) : [["", kids()]];
+    return html`<div class="fhp w5pop" role="dialog" aria-label="${t("v17a.field_inst")}"><div class="fph"><b>${t("v17a.field_inst")}</b><button type="button" data-pop="hg" aria-label="${t("common.close")}">${IC.x}</button></div>
+      <div class="fbig">${tops.map((g) => html`<button type="button" data-gen="${g.id}" class="${g.id === sel.gen ? "act" : ""}"${g.isOpen === false ? raw(" disabled") : ""}>${td(g.name)}${g.isOpen === false ? html`<small>${t("home.coming_soon")}</small>` : ""}</button>`)}</div>
+      ${isMusic() ? html`<div class="sg">${GENRES.map(([key, name]) => html`<button type="button" data-genre="${key}" class="${sel.genre === key ? "act" : ""}">${name}</button>`)}</div>` : ""}
+      <div class="figr">${groups.map(([name, items]) => html`<div class="r"><span>${name}</span><div class="iz">${items.map(btn)}</div></div>`)}</div></div>`;
   }
   function drawHead() {
-    const focused = document.activeElement?.name === "q";
-    headEl.innerHTML = String(html`<div class="fht"><div class="fhg"><button type="button" class="fhc${open === "hg" ? " op" : ""}" data-pop="hg" aria-expanded="${open === "hg"}" aria-label="${t("find.pick_field")}"><span>${fieldLabel()}</span>${IC.down}</button>${open === "hg" ? fieldPop() : ""}</div><h1>${t("find.title")}</h1></div>
-      <label class="w5q big">${IC.search}<input type="search" name="q" value="${f.q}" placeholder="${t("home.search_placeholder")}" autocomplete="off" aria-label="${t("home.search_placeholder")}"></label>
-      <div class="w5fr"><div class="w5pb">${GROUPS.map(pill)}${isMusic() ? levelPill() : ""}${filtering() && GROUPS.some((g) => f[g.k]) ? html`<button type="button" class="w5rs2" data-clear>${t("filter.reset")}</button>` : ""}</div></div>`);
-    if (focused) {
-      const inp = headEl.querySelector("[name=q]");
-      inp?.focus();
-      inp?.setSelectionRange(inp.value.length, inp.value.length);
-    }
+    headEl.innerHTML = String(html`<h1 class="w17sr">${t("nav.find_teacher")}</h1><div class="fht"><div class="fhg" id="fhg"></div></div>
+      <label class="w5q big">${IC.search}<input type="search" name="q" value="${search.q}" placeholder="${t("home.search_placeholder")}" autocomplete="off" enterkeyhint="search" aria-label="${t("home.search_placeholder")}"></label>`);
+    drawField();
+  }
+  function drawField() {
+    const host = headEl.querySelector("#fhg");
+    const scroll = host.querySelector(".fhp")?.scrollTop ?? 0;
+    host.innerHTML = String(html`<button type="button" class="fhc${open === "hg" ? " op" : ""}" data-pop="hg" aria-expanded="${open === "hg"}" aria-label="${t("v17a.change_inst", { name: `${td(top()?.name)} ${isMusic() ? `${genreName()} ` : ""}${instName()}` })}"><small>${td(top()?.name)}</small><span>${isMusic() ? `${genreName()} · ${instName()}` : instName()}</span>${IC.down}</button>${open === "hg" ? fieldPop() : ""}`);
+    if (scroll) host.querySelector(".fhp").scrollTop = scroll;
   }
 
-  // ---- 본문: 줄(레일) · 격자 ----
-  // 웹 v15: 첫 화면은 「인기 선생님」 · 「최근 등록한 선생님」 두 줄만. 전체 격자는 「모두 보기」나 필터를 쓸 때만
-  let experts = [];
-  let cursor = null;
-  let seq = 0;
-  let showAll = false;
-  let rails = { pop: [], recent: [] };
-  const card = (x) => teacherCard(x, { fav: favIds.has(x.id), loggedIn: !!session.user });
-  function rail(id, title, list, all = false) {
-    if (!list.length) return "";
-    return html`<section class="w5rl"><div class="rh"><h2>${title}</h2><span>${all ? html`<button type="button" class="al" data-all>${t("v15.see_all")} ›</button>` : ""}<button type="button" class="ar" data-rl="${id}|-1" aria-label="${t("find.prev")}">‹</button><button type="button" class="ar" data-rl="${id}|1" aria-label="${t("find.next")}">›</button></span></div><div class="rt" id="rl-${id}">${list.slice(0, 15).map(card)}</div></section>`;
+  // ---- 필터 줄 ----
+  const opt = (k, val, text, on, multi, own) => html`<label class="w5opt"><input type="${multi ? "checkbox" : "radio"}" name="${k}" value="${val}"${on ? raw(" checked") : ""}><span>${text}${own ? html` <em class="w17mine">${t("v17a.own")}</em>` : ""}</span></label>`;
+  function pill(k, name, picked, body, wide = "") {
+    return html`<div class="w5pp"><button type="button" class="${picked ? "on" : ""}${open === k ? " op" : ""}" data-pop="${k}" aria-expanded="${open === k}">${name}${picked ? ` · ${picked}` : ""}${IC.down}</button>${open === k ? html`<div class="w5pop ${wide}"><section class="w5fs"><h4>${name}</h4>${body()}</section></div>` : ""}</div>`;
   }
-  const sortSel = () => html`<label class="w5so"><select name="sort" aria-label="${t("find.sort")}">${SORTS.map(([k, n]) => html`<option value="${k}"${f.sort === k ? raw(" selected") : ""}>${n}</option>`)}</select>${IC.down}</label>`;
-  const moreBtn = () => (cursor ? html`<div class="w5more"><button type="button" class="fbt ol" data-more>${t("common.more")}</button></div>` : "");
+  const short = (list) => (list.length > 1 ? t("v17a.and_more", { name: list[0], n: list.length - 1 }) : list[0] ?? "");
+  function minePills() {
+    const g = mine.type;
+    const goal = pill("mg", t("v17a.f_goal"), g && nameOf(TYPES, g), () => html`${opt("mg", "", t("filter.any"), !g)}${TYPES.map(([k, n]) => opt("mg", k, n, g === k, false, base.type === k))}`);
+    const levels = () => {
+      const own = (k, l) => base.type === k && base.level === l;
+      const list = Object.entries(STUDENT_LEVELS).filter(([k]) => !g || k === g);
+      return html`${opt("ml", "", t("filter.any"), !mine.level)}${list.map(([k, ls]) => html`${g ? "" : html`<p class="w17gl">${nameOf(TYPES, k)}</p>`}${ls.map((l) => opt("ml", `${k}|${l}`, levelName(k, l), g === k && mine.level === l, false, own(k, l)))}`)}
+        ${g ? html`${opt("ml", `${g}|etc`, t("v17a.lv_etc"), isEtc(), false, isEtcLevel(base.type, base.level) && base.type === g)}${isEtc() ? html`<input class="w17lx" data-lx maxlength="30" aria-label="${t("v17a.lv_etc_aria")}" placeholder="${t("v17a.lv_etc_ph")}" value="${mine.level === "etc" ? "" : mine.level}">` : ""}` : ""}`;
+    };
+    const lvText = isEtc() ? (mine.level === "etc" ? t("v17a.lv_etc") : mine.level) : mine.level && levelName(g, mine.level);
+    let styles = "";
+    if (styleOn()) {
+      const s = style();
+      const slug = inst()?.slug;
+      const box = (part, hint) => () => html`<p class="w17syn">${hint}</p>${musicStyleHtml(s, slug, part)}`;
+      styles = html`${musicStylesFor(slug).music.length ? pill("sm", t("v17a.style_music"), short([...s.music.map(styleName), s.other.trim()].filter(Boolean)), box("music", t("v17a.style_music_hint")), "wide") : ""}${pill("sw", t("v17a.style_wants"), short(s.wants.map(styleName)), box("wants", t("v17a.style_wants_hint")), "wide")}`;
+    }
+    return html`${goal}${styles}${g === "hadv" ? "" : pill("ml", t("v17a.f_level"), lvText, levels)}`;
+  }
+  function filterBar() {
+    const pills = FILTERS.map((x) => {
+      const v = vals(x.k);
+      return pill(x.k, x.n, v.length > 1 ? t("find.n_picked", { n: v.length }) : v.length ? nameOf(x.list, v[0]) : "", () => html`${x.multi ? html`<p class="w17syn">${t("v17a.multi_any")}</p>` : ""}<div class="${x.cols ? "w17c2" : ""}">${x.multi ? "" : opt(x.k, "", t("filter.any"), !v.length)}${x.list.map(([k, n]) => opt(x.k, k, n, v.includes(k), x.multi))}</div>`, x.cols ? "wide" : "");
+    });
+    const reset = search.q ? Object.values(search.f).some((v) => v.length) : changed();
+    return html`<div class="w5fr w17fr"><div class="w5pb">${search.q ? "" : minePills()}${pills}${reset ? html`<button type="button" class="w5rs2" data-clear>${t("filter.reset")}</button>` : ""}</div></div>`;
+  }
   function activeChips() {
-    const out = [];
-    for (const g of GROUPS) for (const v of vals(g.k)) out.push(html`<button type="button" data-unset="${g.k}" data-val="${v}">${nameOf(g.list, v)}${IC.x}</button>`);
+    const out = FILTERS.flatMap((x) => vals(x.k).map((v) => html`<button type="button" data-unset="${x.k}" data-val="${v}" aria-label="${t("v17a.remove", { name: nameOf(x.list, v) })}">${nameOf(x.list, v)}${IC.x}</button>`));
     return out.length ? html`<div class="w5act">${out}</div>` : "";
   }
-  function renderBody() {
-    const n = experts.length;
-    const count = cursor ? `${n}+` : n;
-    if (filtering()) {
-      return html`<div class="w5rh"><div><h1>${f.q ? t("find.results_q", { q: f.q }) : t("find.results")}</h1><p>${t("home.teacher_count", { n: count })}</p></div><span class="w5fx">${sortSel()}</span></div>
-        ${activeChips()}${n ? html`<div class="w5g4f">${experts.map(card)}</div>${moreBtn()}` : html`<div class="w5e"><b>${t("home.no_match")}</b><span>${t("home.no_match_sub")}</span></div>`}`;
+
+  // ---- 목록 ----
+  const catQuery = () => ({ categoryId: sel.inst || sel.gen });
+  function filterQuery() {
+    const out = {};
+    for (const [k, v] of Object.entries(F())) {
+      if (!v.length) continue;
+      if (k === "price") {
+        const [lo, hi] = v[0].split("-");
+        if (lo) out.priceMin = lo;
+        if (hi) out.priceMax = hi;
+      } else out[k] = v.join(",");
     }
-    if (!showAll) {
-      if (!rails.pop.length && !rails.recent.length) return html`<div class="w5e"><b>${t("home.no_match")}</b><span>${t("home.no_match_sub")}</span></div>`;
-      // 「모두 보기 ›」는 첫 줄 머리 오른쪽(웹 v16)
-      return html`${rail("pop", t("find.rail_popular"), rails.pop, true)}${rail("new", t("v15.rail_recent"), rails.recent, !rails.pop.length)}`;
-    }
-    if (!n) return html`<div class="w5e"><b>${t("home.no_match")}</b><span>${t("home.no_match_sub")}</span></div>`;
-    return html`<section class="w5rl"><div class="rh"><h2>${t("find.all")} <em>${count}</em></h2>${sortSel()}</div><div class="w5g4f">${experts.map(card)}</div>${moreBtn()}</section>`;
+    return out;
   }
-  async function more() {
-    const query = { ...baseQuery(), cursor: cursor ?? undefined, limit: 50 };
-    for (const [k, v] of Object.entries(f)) if (v && k !== "price") query[k] = v;
-    if (f.price) {
-      const [lo, hi] = f.price.split("-");
-      if (lo) query.priceMin = lo;
-      if (hi) query.priceMax = hi;
+  function mineQuery() {
+    const out = { ...catQuery(), ...filterQuery(), sort: "default" };
+    if (mine.type) out.goal = mine.type;
+    // 직접 적은 단계로는 거르지 않는다(목적까지만)
+    if (mine.level && !isEtc() && mine.type !== "hadv") out.stages = mine.level;
+    if (learnerAges.length) out.learnerAges = learnerAges.join(",");
+    if (styleOn()) {
+      const s = style();
+      const list = [...s.music, s.other.replace(/,/g, " ").trim()].filter(Boolean);
+      if (list.length) out.styles = list.join(",");
     }
-    const r = await api.experts(query);
-    experts = experts.concat(r.experts ?? []);
-    cursor = r.nextCursor;
+    return out;
   }
-  async function drawBody() {
+  const lists = { mine: null, pop: null, recent: null, q: null }; // { experts, total, next }
+  let seq = 0;
+  async function load(key, query, offset = 0) {
+    const r = await api.experts({ ...query, count: 1, ...(offset ? { offset } : {}) });
+    const was = offset ? lists[key].experts : [];
+    return { experts: was.concat(r.experts ?? []), total: r.total ?? (r.experts ?? []).length, next: r.nextOffset ?? null };
+  }
+  const queryOf = (key) => {
+    if (key === "mine") return mineQuery();
+    if (key === "q") return { ...catQuery(), ...filterQuery(), q: search.q, sort: search.sort || "default" };
+    if (key === "pop") return { ...catQuery(), sort: view() === "pop" ? popSort : "popular" };
+    return { ...catQuery(), sort: "recent" };
+  };
+  const hasTeachers = () => !counted || !sel.inst || !!teachers.get(sel.inst);
+  /** 이 화면에 필요한 목록 중 only(없으면 전부)를 새로 받아 다시 그린다 */
+  async function refresh(only) {
     const my = ++seq;
-    experts = [];
-    cursor = null;
-    const keep = bodyEl.offsetHeight;
-    if (keep) bodyEl.style.minHeight = `${keep}px`;
-    if (!bodyEl.querySelector(".w5cf")) bodyEl.innerHTML = String(state.loading());
+    const v = view();
+    if (!hasTeachers()) return void renderBody();
+    const keys = v === "home" ? ["mine", "pop", "recent"] : [v];
+    bodyEl.classList.add("ld");
     try {
-      if (filtering() || showAll) await more();
-      else {
-        const [p, r] = await Promise.all([api.experts({ ...baseQuery(), ...fitQuery(), sort: "reviews", limit: 15 }), api.experts({ ...baseQuery(), ...fitQuery(), sort: "recent", limit: 15 })]);
-        // 인기: 후기 · 누적 코멘트가 있는 선생님만(출시 초기엔 비어 있을 수 있다)
-        rails = { pop: (p.experts ?? []).filter((x) => x.stats?.reviewCount || x.stats?.commentCount), recent: r.experts ?? [] };
-      }
-      if (my !== seq) return;
-      bodyEl.innerHTML = String(renderBody());
+      const need = keys.filter((k) => !only || only === k || !lists[k]);
+      const got = await Promise.all(need.map((k) => load(k, { ...queryOf(k), limit: v === "home" ? (k === "pop" ? 15 : RAIL) : PAGE })));
+      if (my !== seq || !ctx.isCurrent()) return;
+      need.forEach((k, i) => (lists[k] = got[i]));
+      renderBody();
     } catch (err) {
       if (my === seq) bodyEl.innerHTML = String(state.error(err));
     } finally {
-      bodyEl.style.minHeight = "";
+      if (my === seq) bodyEl.classList.remove("ld");
     }
   }
-  function drawAll() {
-    open = "";
-    showAll = false;
-    drawHead();
-    drawBody();
+  const card = (x) => teacherCard(x, { fav: favIds.has(x.id), loggedIn: !!session.user });
+  const arrows = (id) => html`<button type="button" class="ar" data-rl="${id}|-1" aria-label="${t("find.prev")}" hidden>‹</button><button type="button" class="ar" data-rl="${id}|1" aria-label="${t("find.next")}" hidden>›</button>`;
+  const row = (id, list) => html`<div class="rt" id="rl-${id}">${list.map(card)}</div>`;
+  const rail = (id, title, all, list) => (list.length ? html`<section class="w5rl"><div class="rh"><h2>${title}</h2>${all}${arrows(id)}</div>${row(id, list)}</section>` : "");
+  const noMatch = (tag = "w5e") => html`<div class="${tag}"><b>${t("v17a.no_match")}</b><span>${t(tag === "w5e" ? "v17a.no_match_q" : "v17a.no_match_sub")}</span></div>`;
+  function sortMenu() {
+    const q1 = !!search.q;
+    const cur = q1 ? search.sort : popSort;
+    const list = q1 ? [["", t("v17a.sort_default")], ...SORTS] : SORTS;
+    return html`<span class="w17s"><button type="button" class="w17sb${open === "sort" ? " op" : ""}" data-pop="sort" aria-haspopup="menu" aria-expanded="${open === "sort"}">${SORT_ICON}${cur ? nameOf(SORTS, cur) : t("find.sort")}</button>${open === "sort" ? html`<span class="w5pop w17mn" role="menu">${list.map(([k, n]) => html`<button type="button" role="menuitemradio" aria-checked="${k === cur}" class="${k === cur ? "on" : ""}" data-sort="${k}">${n}${k === cur ? CHECK : ""}</button>`)}</span>` : ""}</span>`;
+  }
+  function grid(title, data, { back, sort, filter }) {
+    return html`<div class="w5rh w17rh"><div><h1>${title}</h1><p>${t("v17a.n_people", { n: data.total })}</p></div><span class="w5fx">${back ? html`<button type="button" class="w17bk" data-back>‹ ${t("v17a.back")}</button>` : ""}${sort ? sortMenu() : ""}</span></div>
+      ${filter ? html`<div id="fbar">${filterBar()}</div>${activeChips()}` : ""}${data.experts.length ? html`<div class="w5g4f">${data.experts.map(card)}</div>${data.next !== null ? html`<div class="w5more"><button type="button" class="fbt ol" data-more>${t("common.more")}</button></div>` : ""}` : noMatch()}`;
+  }
+  function renderBody() {
+    const v = view();
+    let out;
+    if (!hasTeachers()) out = html`<div class="w5e"><b>${t("v17a.no_inst", { name: instName() })}</b><span>${t("v17a.no_inst_sub")}</span></div>`;
+    else if (v !== "home" && !lists[v]) return;
+    else if (v === "q") out = grid(t("find.results_q", { q: search.q }), lists.q, { sort: true, filter: true });
+    else if (v === "mine") out = grid(t("v17a.mine"), lists.mine, { back: true, filter: true });
+    else if (v === "pop") out = grid(t("v17a.inst_teachers", { name: isMusic() ? `${genreName()} ${instName()}` : instName() }), lists.pop, { back: true, sort: true });
+    else {
+      const m = lists.mine;
+      out = html`<section class="w5rl w17me"><div class="rh"><h2>${t("v17a.mine")}</h2>${m.experts.length ? html`<button type="button" class="al" data-view="mine">${t("v17a.see_all_n", { n: m.total })} ›</button>${arrows("me")}` : ""}</div>
+          <div id="fbar">${filterBar()}</div>${m.experts.length ? row("me", m.experts) : noMatch("w17no")}</section>
+        ${rail("pop", t("find.rail_popular"), html`<button type="button" class="al" data-view="pop">${t("v15.see_all")} ›</button>`, lists.pop.experts)}${rail("new", t("v15.rail_recent"), "", lists.recent.experts)}`;
+    }
+    const keep = bodyEl.offsetHeight;
+    bodyEl.style.minHeight = `${keep}px`; // 다시 그리는 동안 화면이 위로 튀지 않게
+    bodyEl.innerHTML = String(out);
+    bodyEl.style.minHeight = "";
+    drawArrows();
+  }
+  // 넘치는 줄에만 ‹ ›
+  function drawArrows() {
+    for (const r of bodyEl.querySelectorAll(".rt[id]")) {
+      const over = r.scrollWidth > r.clientWidth + 2;
+      for (const b of r.closest(".w5rl").querySelectorAll(".ar")) b.hidden = !over;
+    }
+  }
+  /** 필터 줄만 다시 그린다(펼침 · 고른 표시). 누르던 칸의 초점은 그대로 둔다 */
+  function drawBar() {
+    const bar = bodyEl.querySelector("#fbar");
+    if (!bar) return;
+    const a = document.activeElement;
+    const focus = bar.contains(a) ? (a.name ? `[name="${a.name}"][value="${CSS.escape(a.value)}"]` : a.dataset.pop ? `[data-pop="${a.dataset.pop}"]` : a.dataset.msy ? `[data-msy="${CSS.escape(a.dataset.msy)}"]` : "") : "";
+    bar.innerHTML = String(filterBar());
+    if (focus) bar.querySelector(focus)?.focus({ preventScroll: true });
+    fitPop(bar);
+  }
+  // 오른쪽 끝 필터의 창이 화면 밖으로 나가지 않게 당긴다(좁은 화면은 css가 줄 폭에 맞춘다)
+  function fitPop(root) {
+    const p = root.querySelector(".w5pp .w5pop");
+    if (!p || matchMedia("(max-width:760px)").matches) return;
+    const over = p.getBoundingClientRect().right - (document.documentElement.clientWidth - 16);
+    if (over > 0) p.style.left = `${-over}px`;
+  }
+  function drawSort() {
+    const s = bodyEl.querySelector(".w17s");
+    if (s) s.outerHTML = String(sortMenu());
+  }
+  const redraw = (k) => (k === "hg" ? drawField() : k === "sort" ? drawSort() : drawBar());
+  function setOpen(k) {
+    const was = open;
+    open = k;
+    if (was && was !== k) redraw(was);
+    if (k) redraw(k);
+  }
+  /** 펼친 것을 닫고 연 버튼으로 초점을 돌려준다 */
+  function shut(focus) {
+    const was = open;
+    if (!was) return;
+    setOpen("");
+    if (focus) el.querySelector(`[data-pop="${was}"]`)?.focus();
   }
 
   // ---- 동작 ----
   const closePop = (e) => {
-    if (!open || e.target.closest(".w5pp, .fhg")) return;
-    open = "";
-    drawHead();
+    if (open && e.target.isConnected && !e.target.closest(".w5pp, .fhg, .w17s")) shut(false);
   };
   const onKey = (e) => {
-    if (e.key === "Escape" && open) {
-      open = "";
-      drawHead();
-    }
+    if (e.key === "Escape" && open) return shut(true);
+    // 정렬 메뉴는 위아래 화살표로 옮겨 다닌다
+    if (open !== "sort" || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+    const items = [...bodyEl.querySelectorAll(".w17mn button")];
+    if (!items.length) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : i < 0 ? 0 : -1) + items.length) % items.length].focus();
   };
+  // 머리는 머리줄(.fnav) 바로 아래에 붙는다
+  const setTop = () => el.style.setProperty("--w17nav", `${document.querySelector(".fnav")?.offsetHeight ?? 76}px`);
+  const onSize = () => (setTop(), drawArrows());
   document.addEventListener("click", closePop);
   document.addEventListener("keydown", onKey);
+  addEventListener("resize", onSize);
+  let qTimer;
   const leave = () => {
+    clearTimeout(qTimer);
     document.removeEventListener("click", closePop);
     document.removeEventListener("keydown", onKey);
+    removeEventListener("resize", onSize);
     removeEventListener("popstate", leave);
     removeEventListener("app:navigate", leave);
   };
@@ -243,93 +375,152 @@ export async function findPage(el, ctx) {
   addEventListener("app:navigate", leave);
 
   headEl.addEventListener("click", (e) => {
-    const p = e.target.closest("[data-pop]");
-    const g = e.target.closest("[data-gen]");
-    const gr = e.target.closest("[data-genre]");
-    const i = e.target.closest("[data-inst]");
-    if (p) {
-      open = open === p.dataset.pop ? "" : p.dataset.pop;
-      return void drawHead();
-    }
-    if (g || gr || i) {
-      // 장르를 바꾸면 그 장르의 첫 악기를 고른다
-      if (g) Object.assign(sel, { gen: g.dataset.gen, genre: "", inst: "" });
-      else if (gr) Object.assign(sel, { genre: gr.dataset.genre, inst: "" });
-      else sel.inst = i.dataset.inst;
-      fillMusic();
-      syncUrl();
-      // 장르만 바꿨으면 악기를 고르게 팝오버를 연 채로 둔다
-      const keepOpen = !!(gr || g);
-      drawAll();
-      if (keepOpen && kids().length) {
-        open = "hg";
-        drawHead();
-      }
-      return;
-    }
-    if (e.target.closest("[data-clear]")) for (const g2 of GROUPS) f[g2.k] = "";
+    const b = e.target.closest("button");
+    if (!b) return;
+    const d = b.dataset;
+    if (d.pop) return setOpen(open === d.pop ? "" : d.pop);
+    if (d.gen) Object.assign(sel, { gen: d.gen, genre: "", inst: "" });
+    else if (d.genre) Object.assign(sel, { genre: d.genre, inst: "" });
+    else if (d.inst) sel.inst = d.inst;
     else return;
-    drawHead();
-    drawBody();
+    fillMusic();
+    syncUrl();
+    // 악기를 고르면 닫고, 분야 · 장르만 바꿨으면 이어서 악기를 고르게 열어 둔다
+    if (d.inst) open = "";
+    drawField();
+    if (d.inst) headEl.querySelector('[data-pop="hg"]').focus();
+    for (const k of Object.keys(lists)) lists[k] = null;
+    toTop();
+    refresh();
   });
-  headEl.addEventListener("change", (e) => {
-    const k = e.target.name;
-    if (k === "lv") {
-      const [type, level] = e.target.value.split("|");
-      Object.assign(pref, { type, level });
-      open = "";
-      // 로그인했으면 가입 질문에서 고른 조건을 이 값으로 바꿔 둔다(못 바꿔도 이 화면에서는 그대로 쓴다)
-      if (session.user) api.updateMe({ goals: [type], levels: { [type]: level } }).catch(() => {});
-      drawHead();
-      return void drawBody();
-    }
-    const g = GROUPS.find((x) => x.k === k);
-    if (!g) return;
-    if (g.multi) {
-      if (!e.target.value) f[k] = "";
-      else f[k] = [...headEl.querySelectorAll(`input[name="${k}"]:checked`)].map((x) => x.value).filter(Boolean).join(",");
-    } else {
-      f[k] = e.target.value;
-      open = "";
-    }
-    drawHead();
-    drawBody();
-  });
-  let qTimer;
-  headEl.addEventListener("input", (e) => {
-    if (e.target.name !== "q") return;
+  // 내려간 채로 악기 · 검색 · 화면을 바꾸면 목록 처음으로
+  const toTop = () => scrollY > 0 && scrollTo(0, 0);
+  function runSearch(v) {
     clearTimeout(qTimer);
-    qTimer = setTimeout(() => {
-      f.q = e.target.value.trim();
-      drawBody();
-    }, 350);
+    v = v.trim();
+    if (v === search.q) return;
+    if (!search.q || !v) Object.assign(search, { f: {}, sort: "" }); // 검색을 시작하거나 지우면 검색용 필터는 비운다
+    search.q = v;
+    lists.q = null;
+    open = "";
+    syncUrl();
+    toTop();
+    refresh(v ? "q" : "none");
+  }
+  headEl.addEventListener("input", (e) => {
+    if (e.target.name !== "q" || e.isComposing) return;
+    clearTimeout(qTimer);
+    const v = e.target.value;
+    qTimer = setTimeout(() => runSearch(v), v.trim() ? 350 : 0);
   });
+  headEl.addEventListener("compositionend", (e) => {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => runSearch(e.target.value), 350);
+  });
+  headEl.addEventListener("keydown", (e) => e.key === "Enter" && e.target.name === "q" && !e.isComposing && runSearch(e.target.value));
+
+  const applied = () => {
+    if (!search.q) save();
+    drawBar();
+    refresh(search.q ? "q" : "mine");
+  };
+  let sTimer;
+  // 고른 음악은 내 정보에도 남긴다(찾기에서 고친 것이 신청 · 내 정보와 어긋나지 않게)
+  function setStyle(s) {
+    mine.style = s;
+    save();
+    clearTimeout(sTimer);
+    if (session.user) sTimer = setTimeout(() => api.updateMe({ musicStyle: fitMusicStyle(s, inst()?.slug) }).catch(() => {}), 600);
+  }
+  let xTimer;
+  bodyEl.addEventListener("input", (e) => {
+    const isLevel = "lx" in e.target.dataset;
+    if (!isLevel && !("msx" in e.target.dataset)) return;
+    if (isLevel) mine.level = e.target.value.trim() ? e.target.value : "etc";
+    else setStyle({ music: [], wants: [], ...mine.style, other: e.target.value });
+    save();
+    clearTimeout(xTimer);
+    // 적는 칸은 다시 그리지 않고(커서가 튄다) 목록만 새로 받는다. 직접 적은 단계는 목록을 거르지 않는다
+    if (!isLevel) xTimer = setTimeout(() => refreshRow(), 500);
+  });
+  /** 필터 창을 연 채로 내 맞춤 목록만 바꾼다 */
+  async function refreshRow() {
+    const inp = document.activeElement;
+    const at = inp?.selectionStart;
+    await refresh("mine");
+    const again = "msx" in (inp?.dataset ?? {}) ? bodyEl.querySelector("[data-msx]") : null;
+    if (again) {
+      again.focus({ preventScroll: true });
+      again.setSelectionRange(at, at);
+    }
+  }
   bodyEl.addEventListener("change", (e) => {
-    if (e.target.name !== "sort") return;
-    f.sort = e.target.value;
-    drawBody();
+    const { name, value } = e.target;
+    if (name === "mg") {
+      if (mine.type !== value) mine.level = "";
+      mine.type = value;
+      open = "";
+    } else if (name === "ml") {
+      const [type, level] = value.split("|");
+      if (type) mine.type = type;
+      mine.level = level ?? "";
+      if (level !== "etc") open = "";
+    } else {
+      const x = FILTERS.find((f) => f.k === name);
+      if (!x) return;
+      const list = x.multi ? [...bodyEl.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value) : value ? [value] : [];
+      F()[name] = list;
+      if (!x.multi) open = "";
+    }
+    applied();
+    if (name === "ml" && isEtc()) bodyEl.querySelector("[data-lx]")?.focus();
+    else if (!open) bodyEl.querySelector(`[data-pop="${name}"]`)?.focus({ preventScroll: true });
   });
-  bodyEl.addEventListener("click", async (e) => {
-    const un = e.target.closest("[data-unset]");
-    const rl = e.target.closest("[data-rl]");
-    const mb = e.target.closest("[data-more]");
-    const ab = e.target.closest("[data-all]");
-    if (un) {
-      const k = un.dataset.unset;
-      f[k] = vals(k).filter((x) => x !== un.dataset.val).join(",");
-      drawHead();
-      drawBody();
-    } else if (rl) {
-      const [id, dir] = rl.dataset.rl.split("|");
-      const row = bodyEl.querySelector(`#rl-${id}`);
-      row?.scrollBy({ left: Number(dir) * row.clientWidth * 0.8, behavior: "smooth" });
-    } else if (ab) {
-      showAll = true;
-      drawBody();
-    } else if (mb) {
-      mb.disabled = true;
-      await more().catch(() => {});
-      bodyEl.innerHTML = String(renderBody());
+  bodyEl.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const d = b.dataset;
+    if (d.pop) {
+      setOpen(open === d.pop ? "" : d.pop);
+      if (open === "sort") bodyEl.querySelector(".w17mn .on")?.focus();
+    } else if (d.msy) {
+      setStyle(toggleMusicStyle(style(), d.msy));
+      applied();
+    } else if (d.unset) {
+      F()[d.unset] = vals(d.unset).filter((x) => x !== d.val);
+      applied();
+    } else if ("clear" in d) {
+      if (search.q) search.f = {};
+      else {
+        const styled = JSON.stringify(mine.style) !== JSON.stringify(base.style);
+        mine = fresh();
+        if (styled) setStyle(mine.style);
+      }
+      open = "";
+      applied();
+    } else if ("sort" in d) {
+      if (search.q) search.sort = d.sort;
+      else popSort = d.sort;
+      shut(true);
+      refresh(view()).then(() => bodyEl.querySelector('[data-pop="sort"]')?.focus());
+    } else if (d.rl) {
+      const [id, dir] = d.rl.split("|");
+      const r = bodyEl.querySelector(`#rl-${id}`);
+      r?.scrollBy({ left: Number(dir) * r.clientWidth * 0.8, behavior: "smooth" });
+    } else if (d.view) {
+      // 모두 보기는 주소에 남겨 뒤로 가기로 돌아올 수 있게 한다
+      go(urlOf(d.view));
+    } else if ("back" in d) {
+      go(urlOf(""));
+    } else if ("more" in d) {
+      const v = view();
+      const my = seq;
+      busy(b, async () => {
+        const next = await load(v, { ...queryOf(v), limit: PAGE }, lists[v].next);
+        if (my !== seq) return;
+        lists[v] = next;
+        renderBody();
+      });
     }
   });
   bindCards(bodyEl, {
@@ -344,14 +535,11 @@ export async function findPage(el, ctx) {
           b.classList.toggle("on", on);
           b.setAttribute("aria-pressed", String(on));
         }
-        drawHead();
       });
     },
   });
 
-  drawAll();
-  // 처음 온 학생: 가입 질문 3단계(웹 v16). 선생님은 선생님 가입 뒤에 따로 본다
-  if (session.user && !session.expert) {
-    maybeOnboard().then((changed) => changed && location.reload()).catch(() => {});
-  }
+  setTop();
+  drawHead();
+  await refresh();
 }

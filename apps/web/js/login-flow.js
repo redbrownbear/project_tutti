@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { onAuthChange, signInWithCustomToken } from "./shared/api/auth.js";
 import { buildAuthorizeUrl, readCallback } from "./shared/api/oauth.js";
+import { askCustomer } from "./onboarding.js";
 import { refreshMe, safeNext, session } from "./session.js";
 import { confirmDialog, toast } from "./shared/ui.js";
 import { t } from "./shared/i18n.js";
@@ -92,10 +93,8 @@ export async function showJoinNotice(joined, { withdraw, logout, toast }) {
   const name = NAMES[joined.provider] ?? joined.provider;
   const body = t(joined.rejoin ? "login.rejoined_body" : "login.joined_body", { name });
   const go = await confirmDialog({ title: joined.rejoin ? t("login.rejoined_title") : t("login.joined_title"), body, ok: t("login.start"), cancel: t("login.cancel_join") });
-  if (go) {
-    await askAge(toast);
-    return;
-  }
+  // 생년월일 · 보호자 동의는 바로 뒤에 뜨는 가입 질문의 「고객정보」에서 받는다(onboarding.js)
+  if (go) return;
   const sure = await confirmDialog({
     title: t("login.cancel_join_q"),
     body: t("login.cancel_join_body"),
@@ -110,39 +109,13 @@ export async function showJoinNotice(joined, { withdraw, logout, toast }) {
   await logout();
 }
 
-/**
- * 가입 정보(웹 v4 #22): 태어난 해를 묻고, 만 14세 미만일 수 있으면 법정대리인(보호자) 동의 체크를 받는다.
- * 서버가 나이 · 동의를 다시 확인하고 동의 시각을 남긴다.
- */
-export async function askAge(toast) {
-  const year = Number(new Intl.DateTimeFormat("en", { timeZone: "Asia/Seoul", year: "numeric" }).format(new Date()));
-  const v = await confirmDialog({
-    title: t("login.age_title"),
-    body: t("login.age_body"),
-    fields: [
-      { key: "year", label: t("login.birth_year"), type: "number", required: true, placeholder: t("login.age_example", { year: year - 20 }) },
-      { key: "guardian", label: t("login.guardian"), type: "checkbox", text: t("login.guardian_text") },
-    ],
-    ok: t("common.ok"),
-    cancel: t("login.later"),
-    // 창 안에서 확인 · 저장해서, 틀려도 적은 값이 남는다
-    validate: async (x) => {
-      if (!Number.isInteger(x.year) || x.year < 1900 || x.year > year) return t("login.check_year");
-      const minor = year - x.year <= 14;
-      if (minor && !x.guardian) return t("login.need_guardian");
-      await api.confirmAge(x.year, minor);
-      return null;
-    },
-  });
-  if (v) toast(t("login.age_saved"));
-}
-
-/** 신청 전에 가입 정보(태어난 해 · 미성년 동의)를 아직 안 받았으면 다시 묻는다. 받았으면 true */
+/** 신청 전에 고객정보(생년월일 · 연락처 · 만 14세 미만이면 보호자 동의)가 없으면 그 화면을 띄운다. 신청해도 되면 true */
 export async function ensureAge() {
-  if (!session.me || session.me.ageConfirmedAt) return true;
-  await askAge(toast);
-  await refreshMe();
-  if (session.me?.ageConfirmedAt) return true;
-  toast(t("login.age_needed"));
+  if (!session.me) return true;
+  if (await askCustomer(session.me)) {
+    if (!session.me.ageConfirmedAt) await refreshMe();
+    return true;
+  }
+  toast(t("v17a.need_customer"));
   return false;
 }

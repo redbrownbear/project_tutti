@@ -2703,6 +2703,15 @@ data.cat.music_minyo,민요,Folk song (minyo),民謡,서버 분야 · 악기 이
 data.cat.music_jeongga,정가,Jeongga,正歌（チョンガ）,서버 분야 · 악기 이름(slug music-jeongga)
 data.cat.music_janggu,장구,Janggu,チャング,서버 분야 · 악기 이름(slug music-janggu)
 data.cat.music_buk,북,Buk (drum),プク（太鼓）,서버 분야 · 악기 이름(slug music-buk)
+data.cat.language_tutor,언어튜터,Language tutoring,語学チューター,웹 v17 악기 목록
+data.cat.music_recorder,리코더,Recorder,リコーダー,웹 v17 악기 목록
+data.cat.music_harmonica,하모니카,Harmonica,ハーモニカ,웹 v17 악기 목록
+data.cat.music_marimba,마림바,Marimba,マリンバ,웹 v17 악기 목록
+data.cat.music_pop_percussion,퍼커션,Percussion,パーカッション,웹 v17 악기 목록
+data.cat.music_pop_compose_arr,작곡 · 편곡,Composing · arranging,作曲・編曲,웹 v17 악기 목록
+data.cat.music_midi_v17,미디,MIDI,MIDI,웹 v17 악기 목록
+data.cat.music_daegeum_sogeum,대금 · 소금,Daegeum · sogeum,テグム・ソグム,웹 v17 악기 목록
+data.cat.music_gugak_compose,국악 작곡,Gugak composition,国楽作曲,웹 v17 악기 목록
 data.cat.fitness,운동,Fitness,運動,서버 분야 · 악기 이름(slug fitness)
 data.cat.sports,체육,Sports,スポーツ,서버 분야 · 악기 이름(slug sports)
 data.cat.fitness_gym,헬스,Gym,ジム,서버 분야 · 악기 이름(slug fitness-gym)
@@ -2778,6 +2787,49 @@ data.spec.033,반주,Accompaniment,伴奏,서버 전문 분야 태그
 data.spec.034,무대 · 오디션,Stage · auditions,舞台・オーディション,서버 전문 분야 태그
 data.spec.035,유학 준비,Study abroad prep,留学準備,서버 전문 분야 태그
 data.spec.036,취미 · 성인,Hobby · adults,趣味・大人,서버 전문 분야 태그
+data.style.001,가요 · 팝,K-pop · pop,歌謡・ポップス,웹 v17 배우고 싶은 음악
+data.style.002,가요 · 팝 · R&B,K-pop · pop · R&B,歌謡・ポップス・R&B,웹 v17 배우고 싶은 음악
+data.style.003,가요 · 팝 · 포크,K-pop · pop · folk,歌謡・ポップス・フォーク,웹 v17 배우고 싶은 음악
+data.style.004,가요 · 팝 · 동요,K-pop · pop · children's songs,歌謡・ポップス・童謡,웹 v17 배우고 싶은 음악
+data.style.005,가요 · 힙합 · R&B,K-pop · hip-hop · R&B,歌謡・ヒップホップ・R&B,웹 v17 배우고 싶은 음악
+data.style.006,재즈,Jazz,ジャズ,웹 v17 배우고 싶은 음악
+data.style.007,CCM,CCM,CCM,웹 v17 배우고 싶은 음악
+data.style.008,뉴에이지 · OST,New age · OST,ニューエイジ・OST,웹 v17 배우고 싶은 음악
+data.style.009,OST · 배경음악,OST · background music,OST・BGM,웹 v17 배우고 싶은 음악
+data.style.010,EDM,EDM,EDM,웹 v17 배우고 싶은 음악
+data.style.011,록 · 인디,Rock · indie,ロック・インディー,웹 v17 배우고 싶은 음악
+data.style.012,록 · 메탈,Rock · metal,ロック・メタル,웹 v17 배우고 싶은 음악
+data.style.013,뮤지컬,Musical theatre,ミュージカル,웹 v17 배우고 싶은 음악
+data.style.014,트로트,Trot,トロット,웹 v17 배우고 싶은 음악
+data.style.015,코드 반주 · 노래하며 치기,Chords · play and sing,コード伴奏・弾き語り,웹 v17 배우고 싶은 음악
+data.style.016,악보 없이 치기,Playing by ear,楽譜なしで弾く,웹 v17 배우고 싶은 음악
+data.style.017,즉흥 연주 · 편곡,Improvising · arranging,即興演奏・編曲,웹 v17 배우고 싶은 음악
+data.style.018,즉흥 연주,Improvising,即興演奏,웹 v17 배우고 싶은 음악
+data.style.019,반주 맞추기,Playing with backing,伴奏に合わせる,웹 v17 배우고 싶은 음악
+data.style.020,발성 · 고음,Vocal technique · high notes,発声・高音,웹 v17 배우고 싶은 음악
+data.style.021,음정 · 박자,Pitch · rhythm,音程・リズム,웹 v17 배우고 싶은 음악
+data.style.022,애드리브 · 그루브,Ad-libs · groove,アドリブ・グルーヴ,웹 v17 배우고 싶은 음악
+data.style.023,감정 표현,Expression,感情表現,웹 v17 배우고 싶은 음악
+data.style.024,한 곡 완성,Finishing one song,1曲を完成,웹 v17 배우고 싶은 음악
+data.style.025,소리 내기,Tone production,音の出し方,웹 v17 배우고 싶은 음악
+data.style.026,플로우 · 발음,Flow · diction,フロー・発音,웹 v17 배우고 싶은 음악
+data.style.027,싱잉랩,Melodic rap,シンギングラップ,웹 v17 배우고 싶은 음악
+data.style.028,가사 쓰기,Writing lyrics,作詞,웹 v17 배우고 싶은 음악
+data.style.029,녹음,Recording,録音,웹 v17 배우고 싶은 음악
+data.style.030,핑거스타일 · 아르페지오,Fingerstyle · arpeggios,フィンガースタイル・アルペジオ,웹 v17 배우고 싶은 음악
+data.style.031,리프 · 솔로,Riffs · solos,リフ・ソロ,웹 v17 배우고 싶은 음악
+data.style.032,톤 · 이펙터,Tone · effects,トーン・エフェクター,웹 v17 배우고 싶은 음악
+data.style.033,그루브 · 슬랩,Groove · slap,グルーヴ・スラップ,웹 v17 배우고 싶은 음악
+data.style.034,워킹 베이스,Walking bass,ウォーキングベース,웹 v17 배우고 싶은 음악
+data.style.035,기본 리듬 · 필인,Basic beats · fills,基本リズム・フィルイン,웹 v17 배우고 싶은 음악
+data.style.036,루디먼트,Rudiments,ルーディメンツ,웹 v17 배우고 싶은 음악
+data.style.037,카혼 · 젬베,Cajon · djembe,カホン・ジャンベ,웹 v17 배우고 싶은 음악
+data.style.038,콩가 · 봉고,Congas · bongos,コンガ・ボンゴ,웹 v17 배우고 싶은 음악
+data.style.039,단음 · 화음,Single notes · chords,単音・和音,웹 v17 배우고 싶은 음악
+data.style.040,밴딩,Bending,ベンディング,웹 v17 배우고 싶은 음악
+data.style.041,멜로디 · 코드,Melody · chords,メロディー・コード,웹 v17 배우고 싶은 음악
+data.style.042,비트 만들기,Beat making,ビートメイキング,웹 v17 배우고 싶은 음악
+data.style.044,믹싱 · 마스터링,Mixing · mastering,ミキシング・マスタリング,웹 v17 배우고 싶은 음악
 find.title,선생님,teachers,先生,웹 v6
 find.pick_field,장르 · 악기 바꾸기,Change genre · instrument,ジャンル・楽器を変更,웹 v6
 find.n_picked,{n}개,{n} selected,{n}件,웹 v6
@@ -3371,6 +3423,10 @@ o16.ed_doc_new,새로 올릴 서류 · {name},New document · {name},新しく�
 o16.ed_doc_toast,바꾼 내용의 증명 서류를 올려 주세요,Upload a document for what you changed,変更内容の証明書類をアップしてください,웹 v16 12-22 온보딩
 o16.ed_saved_review,저장했어요 · 운영팀이 서류를 다시 확인해요,Saved · our team will recheck your documents,保存しました・運営チームが書類を再確認します,웹 v16 12-22 온보딩
 o16.ed_saved,저장했어요 · 학생 화면에도 바로 보여요,Saved · students see it right away,保存しました・生徒画面にもすぐ表示されます,웹 v16 12-22 온보딩
+v17a.need_lv_each,{goals}에서 특히 잘 가르치는 단계를 하나 이상 골라 주세요,Pick at least one level you teach best for {goals},{goals}で特に得意な段階を1つ以上選んでください,웹 v17 온보딩
+v17a.quoted,「{name}」,“{name}”,「{name}」,웹 v17 온보딩
+v17a.age_sub,학생 화면과 내 맞춤 추천에 쓰여요,Shown to students and used for matching,生徒画面とおすすめに使われます,웹 v17 온보딩
+v17a.age_auto,고른 단계에 맞춰 미리 골라 뒀어요,Pre-selected from the levels you picked,選んだ段階に合わせてあらかじめ選択しました,웹 v17 온보딩
 tv.age_band,{n}대,{n}s,{n}代,웹 v15 12-20
 tv.agency,소속사,Agency,所属事務所,웹 v15 12-20
 tv.get_answers,질문 답,Answers to your questions,質問への回答,웹 v15 12-20
@@ -3381,7 +3437,7 @@ tv.intro_video,소개 영상,Intro video,紹介動画,웹 v15 12-20
 tv.price_from,{price}부터,From {price},{price}から,웹 v15 12-20
 tv.sec_career,학력 · 경력,Education · career,学歴・経歴,웹 v15 12-20
 tv.style,가르치는 방식,How I teach,教え方,웹 v15 12-20
-tv.target_age,수업하는 나이,Ages I teach,教える年齢,웹 v15 12-20
+tv.target_age,학생 나이,Student ages,教える年齢,웹 v15 12-20
 tv.target_level,잘 가르치는 단계,Levels I teach best,得意な段階,웹 v15 12-20
 tv.target_type,레슨 대상,Students,レッスン対象,웹 v15 12-20
 tv.teaches,이런 학생을 가르쳐요,Who I teach,こんな生徒を教えます,웹 v15 12-20
@@ -4494,11 +4550,84 @@ qw.lv_hobby_3,기초는 있음,Have the basics,基礎はある,웹 v16 가입 �
 qw.lv_hadv_1,꾸준히 하는 중,Playing steadily,続けている,웹 v16 가입 질문 · 가르치는 학생
 qw.lv_hadv_2,수준급 곡 도전,Taking on advanced pieces,上級曲に挑戦,웹 v16 가입 질문 · 가르치는 학생
 qw.lv_hadv_3,발표회 · 연주회,Recitals · concerts,発表会・演奏会,웹 v16 가입 질문 · 가르치는 학생
+v17a.cust_title,고객정보를 알려주세요,Tell us about you,お客様情報を入力してください,웹 v17 찾기 · 가입 질문
+v17a.cust_sub,"본인 확인과 선생님 추천에 사용하며, 선생님에게는 공개되지 않습니다.",Used to verify you and suggest teachers. Teachers can't see it.,本人確認と先生のおすすめに使用し、先生には公開されません。,웹 v17 찾기 · 가입 질문
+v17a.birth,생년월일,Date of birth,生年月日,웹 v17 찾기 · 가입 질문
+v17a.birth_learner,배우는 분의 생년월일,Learner's date of birth,学ぶ方の生年月日,웹 v17 찾기 · 가입 질문
+v17a.minor_warn,만 14세 미만은 보호자가 대신 가입해야 해요. 아래에 보호자 정보를 적어 주세요.,A guardian must sign up for learners under 14. Enter the guardian's details below.,満14歳未満は保護者の登録が必要です。下に保護者の情報を入力してください。,웹 v17 찾기 · 가입 질문
+v17a.by_guardian,보호자(법정대리인)가 대신 가입합니다,I'm a parent or legal guardian signing up for the learner,保護者(法定代理人)が代わりに登録します,웹 v17 찾기 · 가입 질문
+v17a.by_guardian_sub,만 14세 미만은 보호자가 가입해야 합니다,Required if the learner is under 14,満14歳未満は保護者の登録が必要です,웹 v17 찾기 · 가입 질문
+v17a.gname,보호자 성명,Guardian's name,保護者の氏名,웹 v17 찾기 · 가입 질문
+v17a.phone,휴대폰 번호,Mobile number,携帯電話番号,웹 v17 찾기 · 가입 질문
+v17a.gphone,보호자 휴대폰 번호,Guardian's mobile number,保護者の携帯電話番号,웹 v17 찾기 · 가입 질문
+v17a.email,이메일,Email,メールアドレス,웹 v17 찾기 · 가입 질문
+v17a.gemail,보호자 이메일,Guardian's email,保護者のメールアドレス,웹 v17 찾기 · 가입 질문
+v17a.consent,법정대리인으로서 가입 및 개인정보 수집 · 이용에 동의합니다 (필수),"As the legal guardian, I agree to the sign-up and to the collection and use of personal data (required)",法定代理人として、登録および個人情報の収集・利用に同意します(必須),웹 v17 찾기 · 가입 질문
+v17a.need_birth,생년월일을 입력해 주세요,Enter the date of birth,生年月日を入力してください,웹 v17 찾기 · 가입 질문
+v17a.need_guardian,만 14세 미만은 보호자가 가입해야 합니다,A guardian must sign up for children under 14,満14歳未満は保護者の登録が必要です,웹 v17 찾기 · 가입 질문
+v17a.need_gname,보호자 성명을 입력해 주세요,Enter the guardian's name,保護者の氏名を入力してください,웹 v17 찾기 · 가입 질문
+v17a.need_phone,휴대폰 번호를 확인해 주세요,Check the mobile number,携帯電話番号を確認してください,웹 v17 찾기 · 가입 질문
+v17a.need_gphone,보호자 휴대폰 번호를 확인해 주세요,Check the guardian's mobile number,保護者の携帯電話番号を確認してください,웹 v17 찾기 · 가입 질문
+v17a.need_email,이메일을 확인해 주세요,Check the email,メールアドレスを確認してください,웹 v17 찾기 · 가입 질문
+v17a.need_gemail,보호자 이메일을 확인해 주세요,Check the guardian's email,保護者のメールアドレスを確認してください,웹 v17 찾기 · 가입 질문
+v17a.need_consent,법정대리인 동의에 체크해 주세요,Check the guardian consent box,法定代理人の同意にチェックしてください,웹 v17 찾기 · 가입 질문
+v17a.need_customer,신청하려면 고객정보를 먼저 알려 주세요,Please fill in your information before requesting,申し込むには、先にお客様情報を入力してください,웹 v17 찾기 · 가입 질문
+v17a.save_go,저장하고 계속하기,Save and continue,保存して続ける,웹 v17 찾기 · 가입 질문
+v17a.q1_teacher,학생 화면은 처음이에요. 몇 가지만 답하면 고른 악기의 선생님이 먼저 나와요.,This is your first time in student view. Answer a few questions to see teachers for your instrument first.,生徒画面は初めてですね。いくつか答えると、選んだ楽器の先生が先に表示されます。,웹 v17 찾기 · 가입 질문
+v17a.q_style,어떤 음악을 배우고 싶어요?,What music do you want to learn?,どんな音楽を学びたいですか？,웹 v17 찾기 · 가입 질문
+v17a.q_style_wants,어떤 걸 배우고 싶어요?,What do you want to learn?,何を学びたいですか？,웹 v17 찾기 · 가입 질문
+v17a.q_style_sub,여러 개 골라도 돼요 · 정하지 않았으면 그냥 넘어가도 돼요,"Pick any number, or skip if you haven't decided",複数選択できます・決めていなければそのまま進めます,웹 v17 찾기 · 가입 질문
+v17a.done_none,고르지 않은 조건은 빼고 보여 드려요,We'll leave out anything you didn't pick,選ばなかった条件は除いて表示します,웹 v17 찾기 · 가입 질문
+v17a.done_none_sub,선생님 찾기 화면에서 언제든 고를 수 있어요.,You can choose anytime on Find teachers.,先生を探す画面でいつでも選べます。,웹 v17 찾기 · 가입 질문
+v17a.go_request,신청 이어서 하기,Continue your request,申し込みを続ける,웹 v17 찾기 · 가입 질문
+v17a.go_page,보던 화면으로 가기,Back to where you were,元の画面に戻る,웹 v17 찾기 · 가입 질문
 find.level_pill,배우는 목적 · 단계,Goal · stage,学ぶ目的・段階,웹 v16 선생님 찾기
 find.level_hint,가입할 때 고른 조건,What you chose when signing up,登録時に選んだ条件,웹 v16 선생님 찾기
+v17a.f_goal,목적,Goal,目的,웹 v17 찾기 · 가입 질문
+v17a.f_level,단계,Stage,段階,웹 v17 찾기 · 가입 질문
+v17a.f_spec,전문 분야,Specialty,専門分野,웹 v17 찾기 · 가입 질문
+v17a.deg_un,학사,Bachelor's,学士,웹 v17 찾기 · 가입 질문
+v17a.deg_ms,석사,Master's,修士,웹 v17 찾기 · 가입 질문
+v17a.deg_dr,박사 · 최고연주자,Doctorate · artist diploma,博士・最高演奏家課程,웹 v17 찾기 · 가입 질문
+v17a.age_50_plus,50대 이상,50+,50代以上,웹 v17 찾기 · 가입 질문
+v17a.price_1,3만 원 이하,"Up to ₩30,000",3万ウォン以下,웹 v17 찾기 · 가입 질문
+v17a.price_2,3만~5만 원,"₩30,000–50,000",3万~5万ウォン,웹 v17 찾기 · 가입 질문
+v17a.price_3,5만~10만 원,"₩50,000–100,000",5万~10万ウォン,웹 v17 찾기 · 가입 질문
+v17a.price_4,10만 원 이상,"₩100,000 and up",10万ウォン以上,웹 v17 찾기 · 가입 질문
+v17a.multi_any,여러 개 고르면 하나라도 맞는 선생님이 나와요,Shows teachers who match any of your picks,いずれか1つでも当てはまる先生が表示されます,웹 v17 찾기 · 가입 질문
+v17a.own,가입할 때 고른 값,Picked at sign-up,登録時に選択,웹 v17 찾기 · 가입 질문
+v17a.and_more,{name} 외 {n},{name} +{n},{name} 他{n},웹 v17 찾기 · 가입 질문
+v17a.remove,{name} 빼기,Remove {name},{name}を外す,웹 v17 찾기 · 가입 질문
+v17a.lv_etc,기타,Other,その他,웹 v17 찾기 · 가입 질문
+v17a.lv_etc_sub,목록에 없으면 직접 적어 주세요,Not on the list? Type it in,一覧にない場合は直接入力してください,웹 v17 찾기 · 가입 질문
+v17a.lv_etc_aria,단계 직접 입력,Enter your stage,段階を直接入力,웹 v17 찾기 · 가입 질문
+v17a.lv_etc_ph,"예: 대학원 입시, 반주자 오디션","e.g. grad school entrance, accompanist audition",例: 大学院入試、伴奏者オーディション,웹 v17 찾기 · 가입 질문
+v17a.style_music,음악,Music,音楽,웹 v17 찾기 · 가입 질문
+v17a.style_wants,배우고 싶은 것,What to learn,学びたいこと,웹 v17 찾기 · 가입 질문
+v17a.style_other,음악 직접 입력,Enter other music,音楽を直接入力,웹 v17 찾기 · 가입 질문
+v17a.style_other_ph,목록에 없으면 직접 적어 주세요,Not on the list? Type it in,一覧にない場合は直接入力してください,웹 v17 찾기 · 가입 질문
+v17a.style_music_hint,여러 개 골라도 돼요 · 경력이 맞는 선생님이 먼저 나와요,Pick any number · teachers with matching experience come first,複数選択できます・経歴が合う先生が先に表示されます,웹 v17 찾기 · 가입 질문
+v17a.style_wants_hint,여러 개 골라도 돼요 · 내 정보에 저장돼요,Pick any number · saved to your profile,複数選択できます・マイ情報に保存されます,웹 v17 찾기 · 가입 질문
+v17a.field_inst,분야 · 악기,Field · instrument,分野・楽器,웹 v17 찾기 · 가입 질문
+v17a.change_inst,"분야 · 악기 바꾸기, 지금 {name}","Change field or instrument, now {name}",分野・楽器を変更、現在 {name},웹 v17 찾기 · 가입 질문
+v17a.mine,내 맞춤 선생님,Teachers for you,あなたに合う先生,웹 v17 찾기 · 가입 질문
+v17a.see_all_n,{n}명 모두 보기,See all {n},{n}名をすべて見る,웹 v17 찾기 · 가입 질문
+v17a.n_people,{n}명,{n},{n}名,웹 v17 찾기 · 가입 질문
+v17a.back,돌아가기,Back,戻る,웹 v17 찾기 · 가입 질문
+v17a.inst_teachers,{name} 선생님,{name} teachers,{name}の先生,웹 v17 찾기 · 가입 질문
+v17a.sort_default,기본 순서,Default order,標準の順序,웹 v17 찾기 · 가입 질문
+v17a.sort_popular,인기 많은 순,Most popular,人気順,웹 v17 찾기 · 가입 질문
+v17a.sort_recent,최신 등록 순,Newest,新着順,웹 v17 찾기 · 가입 질문
+v17a.no_match,조건에 맞는 선생님이 없어요,No teachers match,条件に合う先生がいません,웹 v17 찾기 · 가입 질문
+v17a.no_match_sub,필터를 줄이거나 초기화해 보세요.,Try fewer filters or reset them.,条件を減らすか、リセットしてみてください。,웹 v17 찾기 · 가입 질문
+v17a.no_match_q,필터를 줄이거나 다른 검색어로 찾아보세요.,Try fewer filters or another search.,条件を減らすか、別の言葉で検索してみてください。,웹 v17 찾기 · 가입 질문
+v17a.no_inst,아직 {name} 선생님이 없어요,No {name} teachers yet,まだ{name}の先生がいません,웹 v17 찾기 · 가입 질문
+v17a.no_inst_sub,다른 악기를 골라 보세요.,Try another instrument.,別の楽器を選んでみてください。,웹 v17 찾기 · 가입 질문
+v17a.fam_guitar,기타,Guitar,ギター,웹 v17 찾기 · 가입 질문
 v16.tp_products,코멘트 상품,Comment products,コメント商品,웹 v16 선생님 프로필
 v16.tp_ready,바로 시작하기,Start right away,すぐに始める,웹 v16 선생님 프로필
 v16.tp_arrive,{period} 안에 도착,Arrives within {period},{period}以内に届きます,웹 v16 선생님 프로필
+v17a.tp_arrive,선생님 수락 후 {period} 안에 도착,Arrives within {period} of acceptance,先生の承諾後{period}以内に届きます,웹 v17 찾기 · 가입 질문
 v16.tp_get_note,코멘트 노트 · 내 악보 위에 마디마다 직접 적어요,Comment note · written bar by bar on your own score,コメントノート・あなたの楽譜に小節ごとに直接書きます,웹 v16 선생님 프로필
 v16.tp_get_answers,질문 답 · 신청할 때 남긴 질문에 하나씩,Answers · one for each question you leave when you apply,質問への回答・申込時の質問に一つずつ,웹 v16 선생님 프로필
 v16.tp_get_fix,보완 요청 · 빠지거나 잘못된 곳이 있을 때만 · 받은 뒤 {n}일 안,Revision request · only if something is missing or wrong · within {n} days of delivery,補足リクエスト・抜けや誤りがあるときのみ・受け取りから{n}日以内,웹 v16 선생님 프로필
