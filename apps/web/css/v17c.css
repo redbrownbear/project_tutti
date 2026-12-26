@@ -66,7 +66,16 @@
 .w17gm .oddl { grid-template-columns: 110px minmax(0, 1fr); }
 .w17gm .oddl dd { text-align: left; overflow-wrap: anywhere; }
 .oprow.w17cx p { margin: 0; font-size: 13.5px; line-height: 1.6; color: #55554f; word-break: keep-all; }
+.w17ask { margin-top: 16px; padding-top: 14px; border-top: 1px solid #ecebe6; font-size: 14px; }
+.w17ask b { display: block; font-size: 13.5px; font-weight: 700; }
+.w17ask p { margin: 6px 0 0; line-height: 1.6; }
+.oprvh .rvtg { margin-bottom: 8px; }
+.oddl dd.w17st { word-break: keep-all; text-wrap: balance; }
+.oddl dd.w17st .st { margin: 0 2px 2px 0; }
+.cwtop .ti .sep { font-style: normal; }
 .cwqa + .cwqa { margin-top: 18px; }
+/* 악보 올리기: 고른 칩을 다른 선생님 화면과 같은 주황으로 */
+.mkup .chip.on { border-color: #fb4913; background: #fff1eb; color: #c93a0c; box-shadow: inset 0 0 0 1px #fb4913; }
 
 @media (max-width: 760px) {
   .w17rq dl { grid-template-columns: 110px minmax(0, 1fr); }
@@ -88,5 +97,27 @@
   .opflow.w17f li small { font-size: 12.5px; text-align: right; }
 }
 @media (max-width: 640px) {
+  .opsrt > span { display: none; }
+  /* 마이페이지: 긴 서류 이름 · 주소가 화면을 밀지 않게 */
+  .w15mc { min-width: 0; max-width: 100%; }
+  .w15ms .w15kv { grid-template-columns: 96px minmax(0, 1fr); }
+  .w15ms .w15kv dd { min-width: 0; overflow-wrap: anywhere; }
+  .w15ms .w15df { flex-wrap: wrap; }
+  .w15ms .trow { flex-wrap: wrap; }
+  .w15ms .w15sls { gap: 8px; }
+  .w15ms .w15sl small { display: block; width: auto; }
+  .opst td, .opst th { white-space: nowrap; }
+  .opst tr.opdet td { white-space: normal; }
+  .opst tr.opdet dl { max-width: calc(100vw - 84px); }
+  .w15ls .li .st { justify-self: start; }
+  .cwtop .r1 .ti small { text-wrap: balance; }
+  .cwtop .r1 > .ti b { white-space: normal; }
+  .cwtop .r1 { gap: 12px; }
+  .cwtop .r1 .ti em { display: block; }
+  .cwtop .r1 .ti .sep, .cwtopfx .r1 > .sv { display: none; }
+  #oplist .note, .opcols .note { text-wrap: balance; }
   .oprow .opbar li b, .oprow .opbar li small { white-space: normal !important; overflow: visible; font-size: 11px !important; line-height: 1.35; word-break: keep-all; }
 }
+
+/* 선생님 화면 본문도 학생 화면(v17a.css .wrap)처럼 머리줄 로고와 같은 선에서 시작한다(안쪽 1136px) */
+.tv .wrap:not(.mkup), .tv.wrap { max-width: 1216px; }

@@ -3370,14 +3370,11 @@ o16.how2,선생님이 악보에 코멘트를 달아요,You write comments on the
 o16.how2_sub,고칠 곳과 연습 방법을 마디마다 적어요. 종이 · 태블릿 다 괜찮아요.,"Note what to fix and how to practise, bar by bar. Paper or tablet both work.",直す所と練習方法を小節ごとに書きます。紙でもタブレットでも大丈夫です。,웹 v16 12-22 온보딩
 o16.how3,코멘트 노트를 올리면 끝,Upload the comment note and you're done,コメントノートをアップすれば完了,웹 v16 12-22 온보딩
 o16.how3_sub,사진 · 스캔 이미지를 올리고 「코멘트 보내기」를 눌러요.,Upload photos or scans and press “Send comment”.,写真・スキャン画像をアップして「コメントを送る」を押します。,웹 v16 12-22 온보딩
-o16.su1_price_sub,가격은 직접 적어 주세요 · 1천 원 단위 · 수수료를 뺀 금액이 정산돼요,"Enter your own price · in 1,000 KRW steps · you're paid the amount after fees",価格は直接入力してください・千ウォン単位・手数料を引いた金額が精算されます,웹 v16 12-22 온보딩
-o16.su1_reco,추천가 · {min}분까지 {base} · 넘으면 1분마다 {per},Suggested · {base} up to {min} min · {per} per extra minute,おすすめ価格・{min}分まで{base}・超過1分ごとに{per},웹 v16 12-22 온보딩
-o16.su1_reco_plain,추천가 · 기본 {base} · 넘으면 1분마다 {per},Suggested · base {base} · {per} per extra minute,おすすめ価格・基本{base}・超過1分ごとに{per},웹 v16 12-22 온보딩
-o16.su1_fill,추천가로 채우기,Use suggested prices,おすすめ価格を入力,웹 v16 12-22 온보딩
+o16.su1_price_sub,영상을 보며 악보에 직접 적는 작업이에요. 걸리는 시간을 생각해 적절한 가격을 적어 주세요.|1천 원 단위 · 수수료를 뺀 금액이 정산돼요,"You write directly on the score while watching the video. Set a fair price for the time it takes.|In 1,000 KRW steps · you're paid the amount after fees",動画を見ながら楽譜に直接書き込む作業です。かかる時間を考えて適切な価格を入力してください。|千ウォン単位・手数料を引いた金額が精算されます,웹 v17 시작 준비(추천가 없앰)
 o16.su1_base,연주 영상 {min}분까지,Video up to {min} min,演奏動画{min}分まで,웹 v16 12-22 온보딩
 o16.su1_per,{min}분이 넘으면 1분마다,Per minute over {min} min,{min}分を超えると1分ごと,웹 v16 12-22 온보딩
-o16.su1_ph1,예) 50000,e.g. 50000,例）50000,웹 v16 12-22 온보딩
-o16.su1_ph2,예) 10000,e.g. 10000,例）10000,웹 v16 12-22 온보딩
+o16.su1_ph1,금액 (원),Amount (KRW),金額（ウォン）,웹 v17 시작 준비
+o16.su1_ph2,금액 (원),Amount (KRW),金額（ウォン）,웹 v17 시작 준비
 o16.su1_week,한 주에 받을 코멘트,Comments per week,週に受けるコメント,웹 v16 12-22 온보딩
 o16.su1_week_sub,넘으면 그 주는 접수가 자동으로 닫혀요 · 나중에 상품 관리에서 바꿀 수 있어요,Requests close automatically for the week once you hit it · change it later in My services,超えるとその週は受付が自動で締め切られます・後で商品管理で変更できます,웹 v16 12-22 온보딩
 o16.su1_same,모든 선생님 같음,Same for all teachers,全ての先生で共通,웹 v16 12-22 온보딩
@@ -3427,6 +3424,12 @@ v17a.need_lv_each,{goals}에서 특히 잘 가르치는 단계를 하나 이상 
 v17a.quoted,「{name}」,“{name}”,「{name}」,웹 v17 온보딩
 v17a.age_sub,학생 화면과 내 맞춤 추천에 쓰여요,Shown to students and used for matching,生徒画面とおすすめに使われます,웹 v17 온보딩
 v17a.age_auto,고른 단계에 맞춰 미리 골라 뒀어요,Pre-selected from the levels you picked,選んだ段階に合わせてあらかじめ選択しました,웹 v17 온보딩
+v17a.age_r_kid,~7세,up to 7,~7歳,웹 v17 선생님 가입 학생 나이
+v17a.age_r_ele,8~13세,8–13,8~13歳,웹 v17 선생님 가입 학생 나이
+v17a.age_r_teen,14~19세,14–19,14~19歳,웹 v17 선생님 가입 학생 나이
+v17a.age_r_univ,20~24세,20–24,20~24歳,웹 v17 선생님 가입 학생 나이
+v17a.age_r_adult,25세~,25+,25歳~,웹 v17 선생님 가입 학생 나이
+v17a.age_r_senior,60세~,60+,60歳~,웹 v17 선생님 가입 학생 나이
 tv.age_band,{n}대,{n}s,{n}代,웹 v15 12-20
 tv.agency,소속사,Agency,所属事務所,웹 v15 12-20
 tv.get_answers,질문 답,Answers to your questions,質問への回答,웹 v15 12-20
@@ -3968,6 +3971,9 @@ v17c.pd_arr2,늦어도 {d},By {d} at the latest,遅くとも{d},웹 v17 코멘�
 v17c.pd_pay,결제 내역 보기,View payments,決済履歴を見る,웹 v17 코멘트 신청 · 주문
 v17c.pd_orders,내 코멘트 보기,Go to my comments,マイコメントを見る,웹 v17 코멘트 신청 · 주문
 v17c.po_tab_cx,취소 · 환불,Cancelled · refunded,キャンセル · 返金,웹 v17 코멘트 신청 · 주문
+v17c.po_m_wait_due,자료 기다림 · {d} 지나면 정산,Waiting for files · settled after {d},資料待ち・{d}を過ぎると精算,웹 v17 주문 관리
+v17c.po_none,아직 들어온 주문이 없어요,No orders yet,まだ注文はありません,웹 v17 주문 관리 · 처음 시작한 선생님
+v17c.po_none_sub,학생이 신청하면 여기에 보이고 알림으로 알려드려요,New requests appear here and we'll notify you,生徒が申し込むとここに表示され、通知でお知らせします,웹 v17 주문 관리 · 처음 시작한 선생님
 v17c.po_cx_none,취소되거나 환불된 주문이 없어요,No cancelled or refunded orders,キャンセル · 返金された注文はありません,웹 v17 코멘트 신청 · 주문
 v17c.po_cx_sub,{paid} 결제 · {at} 취소,Paid {paid} · cancelled {at},{paid} 決済 · {at} キャンセル,웹 v17 코멘트 신청 · 주문
 v17c.po_cx_acc,수락 기한 지남,Not accepted in time,承諾期限切れ,웹 v17 코멘트 신청 · 주문
@@ -3995,6 +4001,7 @@ v17c.od_ops_issue,학생이 코멘트 문제를 신고해 운영팀이 확인하
 v17c.od_ops_tail,결과가 나올 때까지 정산 확정은 멈춰요.,Your payout is on hold until there's a result.,結果が出るまで精算の確定は止まります。,웹 v17 코멘트 신청 · 주문
 v17c.od_memo,학생이 남긴 말,Student's note,生徒からのひとこと,웹 v17 코멘트 신청 · 주문
 v17c.od_reup_what,다시 올린 것,Re-uploaded,再アップしたもの,웹 v17 코멘트 신청 · 주문
+v17c.od_asks,학생 질문,Student questions,生徒の質問,웹 v17 선생님 주문 상세
 v17c.od_fx_due,학생이 {d}까지 올리지 않으면 코멘트 없이 정산돼요.,"If the student doesn't upload by {d}, it settles without comments.",生徒が{d}までにアップしなければ、コメントなしで精算されます。,웹 v17 코멘트 신청 · 주문
 po.accept,수락하기,Accept,受諾する,웹 v15 12-20
 po.accept_by,{at}까지 수락,Accept by {at},{at}までに受諾,웹 v15 12-20
@@ -4345,7 +4352,7 @@ st.p_last,지난달,Last month,先月,웹 v15 12-20
 st.p_this,이번 달,This month,今月,웹 v15 12-20
 st.popup_blocked,팝업이 막혀 있어요. 팝업을 허용해 주세요.,Pop-ups are blocked. Please allow them.,ポップアップがブロックされています。許可してください。,웹 v15 12-20
 st.statement,지급명세서,Payment statement,支払明細書,웹 v15 12-20
-st.tax_note,개인은 3.3% 원천징수 · 지급일은 정책 확정 전(가정),3.3% withholding for individuals · payout dates not final,個人は3.3%源泉徴収・支払日はポリシー確定前（仮）,웹 v15 12-20
+st.tax_note,개인은 3.3% 원천징수,3.3% withholding for individuals,個人は3.3%源泉徴収,웹 v15 12-20
 st.confirmed,정산 확정,Settled,精算確定,웹 v16 12-22
 st.foot,정산 확정 뒤에 환불이 생기면 다음 정산에서 빠져요,"If a refund happens after settlement, it is deducted from the next payout",精算確定後に返金が発生した場合、次回の精算から差し引かれます,웹 v16 12-22
 st.due_sub,{n}건 확정 · 결제 {gross} − 수수료 {fee},{n} settled · paid {gross} − fee {fee},{n}件確定・決済 {gross} − 手数料 {fee},웹 v16 12-22

@@ -88,7 +88,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
   const save = () => (chain = chain.catch(() => {}).then(saveNow));
 
   const dd = fix && f?.respondBy ? `${t("po.reply_by", { d: md(f.respondBy) })} · ${dday(f.respondBy)}` : o.dueAt ? `${t("cw.due", { d: md(o.dueAt) })} · ${dday(o.dueAt)}` : "";
-  const sub = html`${[who, purposeText(s)].filter(Boolean).join(" · ")}${who || purposeText(s) ? " · " : ""}<em>${dd}</em>`;
+  const sub = html`${[who, purposeText(s)].filter(Boolean).join(" · ")}${who || purposeText(s) ? html`<i class="sep"> · </i>` : ""}<em>${dd}</em>`;
   const head = () => {
     if (fix) {
       const steps = [[t("od.f_sent"), "dn", md(o.deliveredAt)], [t("od.f_sfix"), "dn", md(f?.createdAt)], [t("od.f_thandle"), "cur", f?.respondBy ? t("po.until", { d: md(f.respondBy) }) : ""], [t("po.st_check"), "", "—"], [t("po.st_done"), "", "—"]];

@@ -60,6 +60,9 @@ export async function proOrderPage(el, ctx, pre) {
   const ansP = (a) => html`<p class="pre">${a.body ?? t("viewer.voice")}</p>`;
   const qaBox = pairs.length || loose.length ? html`<div class="pn"><h3>${t("od.sent_answers")}</h3>${pairs.map(({ q, a }, i) => html`<div class="opqa"><b class="pre">${pairs.length > 1 ? `Q${i + 1}. ` : "Q. "}${q}</b>${a ? ansP(a) : numbered || !loose.length ? html`<p class="miss">${t("od.no_answer")}</p>` : ""}</div>`)}${loose.length ? html`<div class="opqa">${loose.map(ansP)}</div>` : ""}</div>` : "";
   const gmBox = goalCard(s, title);
+  // 보내기 전에는 학생이 적은 질문을 자료 아래에 보여 준다(보낸 뒤에는 「보낸 질문 답」에 함께 나온다). 예전 방식 메모는 곡 · 목표 칸에 이미 있다
+  const asks = (s?.request?.questions ?? []).filter(Boolean);
+  const askBox = asks.length ? html`<div class="w17ask"><b>${t("v17c.od_asks")}</b>${asks.map((q, i) => html`<p class="pre">${asks.length > 1 ? `Q${i + 1}. ` : "Q. "}${q}</p>`)}</div>` : "";
   const said = s?.resubmitNote ? html`<p class="opmsg pre">“${s.resubmitNote}”</p><small class="note">${t("v17c.od_memo")}</small>` : "";
   const opsBox = ops ? html`<div class="pn"><h3>${t("v17c.po_ops")}</h3><p class="note" style="margin:0">${t(`v17c.od_ops_${ops}`)} ${t("v17c.od_ops_tail")}</p></div>` : "";
 
@@ -89,7 +92,7 @@ export async function proOrderPage(el, ctx, pre) {
     const steps = [
       [t("po.st_paid"), "dn", md(o.paidAt)],
       [t("od.f_tfix"), "dn", md(rvAt?.at)],
-      [t("od.f_reup"), bk ? "dn" : "cur", bk ? md(s?.createdAt) : t("od.f_waiting")],
+      [t("od.f_reup"), bk ? "dn" : "cur", bk ? md(s?.createdAt) : o.materialDueAt ? t("po.until", { d: md(o.materialDueAt) }) : t("od.f_waiting")],
       [t("po.back_check"), bk ? "cur" : "", bk ? t("od.f_check_now") : "—"],
       [t("po.st_write"), "", bk && o.dueAt ? t("po.until", { d: md(o.dueAt) }) : "—"],
     ];
@@ -100,7 +103,7 @@ export async function proOrderPage(el, ctx, pre) {
       : html`<div class="pn opch"><h3>${t("od.fx_wait")}</h3><p class="note" style="margin:0">${t("od.fx_wait_sub")}</p>${o.materialDueAt ? html`<p class="note" style="margin:8px 0 0">${t("v17c.od_fx_due", { d: md(o.materialDueAt) })}</p>` : ""}</div>`;
     body = html`<div class="pgh oprvh">${back}<div class="rvtg">${crit}<span class="oplb t">${t("po.lb_teacher_fix")}</span><span class="dl${bk ? " hot" : ""}">${bk ? t("od.fx_arrived") : t("od.fx_paused")}</span></div><h1>${title}</h1><p>${[who, t("po.paid_at", { at: md(o.paidAt) }), rvAt ? t("od.fx_at", { d: md(rvAt.at) }) : ""].filter(Boolean).join(" · ")}</p></div>
       ${flow(steps, "w17f")}<div class="opcols"><div>${gmBox}<div class="pn"><h3>${t("od.my_req")}</h3>${rvAt?.reason ? html`<span class="opwhy">${rvAt.reason}</span>` : ""}<small class="note" style="display:block;margin-top:10px">${rvAt ? `${t("od.req_at", { d: md(rvAt.at) })} · ` : ""}${t("od.req_paused")}</small></div>
-        ${s ? html`<div class="pn"><h3>${bk ? t("od.reup_files") : t("od.first_files")}${bk ? html` <small>${md(s.createdAt)}</small>` : ""}</h3>${materialBox(s)}${said}</div>` : ""}</div><aside>${side}</aside></div>`;
+        ${s ? html`<div class="pn"><h3>${bk ? t("od.reup_files") : t("od.first_files")}${bk ? html` <small>${md(s.createdAt)}</small>` : ""}</h3>${materialBox(s)}${askBox}${said}</div>` : ""}</div><aside>${side}</aside></div>`;
   } else {
     const steps = [
       [t("po.st_paid"), "dn", md(o.paidAt)],
@@ -113,7 +116,7 @@ export async function proOrderPage(el, ctx, pre) {
     if (state === "X") steps.splice(o.reviewStartedAt ? 2 : 1); // 하지 않은 단계는 뺀다
     if (state === "X") steps.push([cancelWhy(o)[0], "cur", md(o.refundedAt ?? o.cancelledAt)]);
     else steps.push(...(noFile ? [] : [[t("po.st_check"), cf ? "dn" : sent && !o.fixRequestOpen && !ops ? "cur" : "", cf ? md(o.completedAt) : sent ? (o.fixRequestOpen || ops ? t("po.b_paused") : auto ? t("po.until", { d: md(auto) }) : "—") : "—"]]), [t("po.st_done"), cf ? "dn" : "", cf ? md(o.completedAt) : "—"]);
-    const mat = html`<div class="pn"><h3>${t("od.materials")}</h3>${s ? html`${materialBox(s)}${said}` : html`<p class="note" style="margin:0">${nw ? t("orders.053") : t("od.no_material")}</p>`}</div>`;
+    const mat = html`<div class="pn"><h3>${t("od.materials")}</h3>${s ? html`${materialBox(s)}${sent || state === "X" ? "" : askBox}${said}` : html`<p class="note" style="margin:0">${nw ? t("orders.053") : t("od.no_material")}</p>`}</div>`;
     const fb = o.feedback && (o.feedback.rating != null || o.feedback.headline) ? html`<div class="pn"><h3>${t("od.score_line")}</h3><p class="opmsg">${o.feedback.rating != null ? `${t("od.points", { n: o.feedback.rating, max: o.ratingRule?.max ?? "" })}` : ""}${o.feedback.rating != null && o.feedback.headline ? " · " : ""}${o.feedback.headline ? `“${o.feedback.headline}”` : ""}</p></div>` : "";
     const mine = noFile || state === "X" ? "" : sent ? html`${noteBox}${qaBox}${fb}` : noteBox;
     const stTxt = cf
@@ -121,7 +124,7 @@ export async function proOrderPage(el, ctx, pre) {
       : sent
         ? html`<span class="st y">${t("po.accept_k_amount")}</span> ${t("od.pay_after_check")}${ops ? ` · ${t("v17c.po_ops")}` : o.fixRequestOpen ? ` · ${t("od.pay_paused")}` : auto ? ` · ${t("od.pay_auto", { d: md(auto) })}` : ""}`
         : state === "X" ? html`<span class="st m">${t("v17c.po_nosettle")}</span> ${t("v17c.po_nosettle_sub")}` : html`<span class="st y">${t("po.accept_k_amount")}</span> ${t("od.pay_after_send")}`;
-    const pay = html`<div class="pn"><h3>${t("hd.settle")}</h3><dl class="oddl"><dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd>${st ? html`<dt>${t("od.fee")}</dt><dd>${won(st.feeKrw)}</dd><dt>${t("po.csv_net")}</dt><dd><b>${won(st.netKrw)}</b></dd>` : ""}<dt>${t("pro.043")}</dt><dd>${stTxt}</dd></dl></div>`;
+    const pay = html`<div class="pn"><h3>${t("hd.settle")}</h3><dl class="oddl"><dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd>${st ? html`<dt>${t("od.fee")}</dt><dd>${won(st.feeKrw)}</dd><dt>${t("po.csv_net")}</dt><dd><b>${won(st.netKrw)}</b></dd>` : ""}<dt>${t("pro.043")}</dt><dd class="w17st">${stTxt}</dd></dl></div>`;
     const hist = f ? html`<div class="pn"><h3>${t("od.fix_hist")}</h3><span class="oplb s">${t("po.lb_student_fix")}</span><b class="odk2">${FIX_LABEL[f.reasonCode] ?? f.reasonCode}</b>${f.body ? html`<p class="opmsg">“${f.body}”</p>` : ""}<small class="note">${t("od.req_at", { d: md(f.createdAt) })} · ${fOpen ? `${t("od.not_handled")}${f.respondBy ? ` · ${t("po.reply_by", { d: md(f.respondBy) })} (${dday(f.respondBy)})` : ""}` : ops === "late" ? t("v17c.po_over") : t(`od.fx_${f.status}`)}</small>
       <a class="b w${fOpen ? " dk" : ""}" style="margin-top:14px" href="/orders/${o.id}?v=rv" data-v="rv">${fOpen ? t("od.fix_handle") : t("po.fix_view")}</a></div>` : "";
     const act = state === "WAIT" ? ""
@@ -132,7 +135,7 @@ export async function proOrderPage(el, ctx, pre) {
       : nw ? html`<div class="pn"><h3>${t("od.accept_please")}${o.dueAt ? html` <small>${t("po.until", { d: md(o.dueAt) })} · ${dday(o.dueAt)}</small>` : ""}</h3><p class="note" style="margin:0 0 14px">${days ? t("od.accept_sub", { n: days, d: md(addDays(new Date().toISOString(), days)) }) : t("po.acc_note_plain")}</p><button type="button" class="b dk w" data-acc>${t("po.accept")}</button></div>`
       : state === "FIX" || state === "BACK" ? html`<div class="pn"><a class="b w${state === "BACK" ? " dk" : ""}" href="/orders/${o.id}?v=fx" data-v="fx">${state === "BACK" ? t("po.back_check") : t("po.req_view")}</a></div>`
       : html`<div class="pn"><a class="b dk w" href="/submissions/${s?.id ?? ""}">${state === "ING" ? t("po.write_more") : t("po.st_write")}</a></div>`;
-    const chip = cf ? ["g", t("po.tab_done")] : state === "X" ? ["m", t("po.cancelled")] : ops ? ["y", t("v17c.po_ops")] : o.fixRequestOpen ? ["r", t("od.c_fixing")] : sent ? ["y", t("po.tab_check")] : nw ? ["y", t("po.tab_accept")] : state === "FIX" ? ["y", t("po.lb_t")] : state === "WAIT" ? ["m", t("po.wait_material")] : ["y", t("po.st_write")];
+    const chip = cf ? ["g", t("po.tab_done")] : state === "X" ? ["m", t("po.cancelled")] : ops ? ["y", t("v17c.po_ops")] : o.fixRequestOpen ? ["r", t("od.c_fixing")] : sent ? ["y", t("po.tab_check")] : nw ? ["y", t("po.tab_accept")] : state === "FIX" ? ["y", t("po.lb_t")] : state === "WAIT" ? ["m", t("po.wait_material")] : state === "BACK" ? ["y", t("po.m_back")] : ["y", t("po.st_write")];
     body = html`<div class="pgh oprvh">${back}<div class="rvtg">${crit}${f ? html`<span class="oplb s">${t("po.lb_student_fix")}</span>` : ""}<span class="st ${chip[0]}">${chip[1]}</span></div><h1>${title}</h1><p>${[who, purposeText(s), mediaText(o.service?.mediaType, sec), t("po.paid_at", { at: md(o.paidAt) }), won(o.amountKrw)].filter(Boolean).join(" · ")}</p></div>
       ${flow(steps, "w17f")}<div class="opcols"><div>${gmBox}${mat}${mine}</div><aside>${act}${hist}${pay}</aside></div>`;
   }

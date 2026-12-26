@@ -84,7 +84,8 @@ export async function proOrdersPage(el, { query = {} } = {}) {
   const ck = (x) => x.st === "SENT" && !x.fix && !x.ops;
   const rvT = (x) => x.st === "FIX" || x.st === "BACK" || !!x.fix || !!x.ops;
   const IN = { all: () => true, acc: (x) => x.st === "NEW", run, soon, rv: rvT, ck, done, cx: (x) => x.st === "X" };
-  const ddD = (x) => x.o.dueAt;
+  // D-day순: 선생님이 할 일의 기한이 가까운 것부터. 기한이 없는 것(학생 · 운영팀을 기다림)은 그 뒤에 최근 결제 순
+  const ddD = (x) => { const d = x.fix ? x.fix.respondBy : ["NEW", "ACC", "ING", "BACK"].includes(x.st) ? x.o.dueAt : null; return d ? Date.parse(d) : Infinity; };
   const metaOf = (x) => [x.who, mediaText(x.o.service?.mediaType, x.sec), x.sub?.wantScores ? t("po.want_scores") : ""].filter(Boolean).join(" · ");
 
   const act = (x) => {
@@ -129,7 +130,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     const o = x.o;
     if (x.st === "X") {
       const [chip, why] = cancelWhy(o);
-      return html`<div class="oprow w17cx odk" data-od="${x.id}" title="${t("po.row_tip")}"><div class="t"><span class="st y">${t("po.crit")}</span><b>${x.ti}</b><small>${[x.who, t("v17c.po_cx_sub", { paid: md(o.paidAt), at: md(o.refundedAt ?? o.cancelledAt) })].filter(Boolean).join(" · ")}</small></div><p>${why}<br>${t("v17c.po_nosettle")} · ${t("v17c.po_nosettle_sub")}</p>${amount(x)}<span class="st m">${chip}</span></div>`;
+      return html`<div class="oprow w17cx odk" data-od="${x.id}" title="${t("po.row_tip")}"><div class="t"><span class="st y">${t("po.crit")}</span><b>${x.ti}</b><small>${[x.who, t("v17c.po_cx_sub", { paid: md(o.paidAt), at: md(o.refundedAt ?? o.cancelledAt) })].filter(Boolean).join(" · ")}</small></div><p>${why}</p><span class="am">${t("v17c.po_nosettle")}<small>${t("v17c.po_nosettle_sub")}</small></span><span class="st m">${chip}</span></div>`;
     }
     const lb = x.ops ? html`<span class="oplb s">${t("v17c.po_ops")}</span>` : x.st === "FIX" || x.st === "BACK" ? html`<span class="oplb t">${t("po.lb_t")}</span>` : x.fix ? html`<span class="oplb s">${t("po.lb_s")}</span>` : "";
     const qa = pairAnswers(x.sub, x.draft?.answers ?? []);
@@ -137,7 +138,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
       x.ops === "late" ? html`<em class="opdr">${t("v17c.po_over")}</em>` : "",
       o.resubmittedAfterRevision && x.st === "ING" ? html`<em class="opdr g">${t("po.m_new")}</em>` : "",
       x.st === "BACK" ? html`<em class="opdr g">${t("po.m_back")}</em>` : "",
-      x.st === "FIX" ? html`<em class="opdr">${t("po.m_wait")}</em>` : "",
+      x.st === "FIX" ? html`<em class="opdr">${o.materialDueAt ? t("v17c.po_m_wait_due", { d: md(o.materialDueAt) }) : t("po.m_wait")}</em>` : "",
       x.st === "NEW" && o.dueAt ? html`<em class="opdr">${t("po.m_cancel", { d: md(o.dueAt) })}</em>` : "",
       x.st === "ING" && x.draft ? html`<em class="opdr">${t("po.m_draft", { n: x.draft.pages.length })}${qa.pairs.length ? ` · ${t("po.m_ans", { a: qa.numbered ? qa.pairs.filter((p) => p.a).length : Math.min(1, qa.loose.length), b: qa.pairs.length })}` : ""}</em>` : "",
     ];
@@ -159,8 +160,10 @@ export async function proOrdersPage(el, { query = {} } = {}) {
   };
   const matches = (x) => !f.q.trim() || `${x.ti} ${x.who}`.toLowerCase().includes(f.q.trim().toLowerCase());
   const listed = () => {
+    // 취소 · 환불 탭은 상품 칩 · 정렬 없이 최근 것부터
+    if (f.tab === "cx") return L.filter((x) => IN.cx(x) && matches(x)).sort((a, b) => Date.parse(b.o.refundedAt ?? b.o.cancelledAt ?? b.o.paidAt) - Date.parse(a.o.refundedAt ?? a.o.cancelledAt ?? a.o.paidAt));
     const by = {
-      due: (a, b) => done(a) - done(b) || (a.st === "X") - (b.st === "X") || Date.parse(ddD(a) ?? a.o.paidAt) - Date.parse(ddD(b) ?? b.o.paidAt),
+      due: (a, b) => done(a) - done(b) || (a.st === "X") - (b.st === "X") || (ddD(a) === ddD(b) ? 0 : ddD(a) - ddD(b)) || Date.parse(b.o.paidAt) - Date.parse(a.o.paidAt),
       amt: (a, b) => b.amt - a.amt,
       amtl: (a, b) => a.amt - b.amt,
       pg: (a, b) => (b.sec || -1) - (a.sec || -1),
@@ -178,7 +181,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     const list = listed();
     if (f.tab === "cx" && !list.length) return html`<div class="w15em"><b>${t("v17c.po_cx_none")}</b></div>`;
     const fx = f.tab === "acc" ? html`<p class="note" style="margin-top:12px">${days ? t("po.acc_note", { n: days }) : t("po.acc_note_plain")}</p>` : "";
-    return html`${list.length ? list.map(row) : html`<div class="w15em"><b>${t("po.empty")}</b><span>${t("po.empty_sub")}</span></div>`}${fx}`;
+    return html`${list.length ? list.map(row) : L.length ? html`<div class="w15em"><b>${t("po.empty")}</b><span>${t("po.empty_sub")}</span></div>` : html`<div class="w15em"><b>${t("v17c.po_none")}</b><span>${t("v17c.po_none_sub")}</span></div>`}${fx}`;
   };
 
   const now = new Date();
@@ -208,7 +211,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
       ${data.intake ? html`<div class="pn oprcv"><div><b>${on ? t("po.rcv_on") : t("po.rcv_off")}</b><small>${on ? t("po.rcv_on_sub") : t("po.rcv_off_sub")}</small></div><button type="button" class="opsw${on ? " on" : ""}" data-op-on role="switch" aria-checked="${on}" aria-label="${t("po.rcv_label")}"><i></i></button></div>` : ""}
       <div class="ophd" id="opls"><h2>${t("po.list")}</h2><div class="optools"><label class="opq"><span>⌕</span><input id="opq" value="${f.q}" placeholder="${t("po.search_ph")}"></label><button type="button" class="b sm" data-op-xl>${t("po.excel_dl")}</button></div></div>
       <div class="tabs optabs">${tab("all", t("po.tab_all"), L.length)}${tab("acc", t("po.tab_accept"), L.filter(IN.acc).length)}${tab("run", t("po.tab_ing"), runL.length)}${tab("soon", t("po.tab_soon"), soonL.length)}${tab("rv", t("po.tab_fix"), L.filter(rvT).length)}${tab("ck", t("po.tab_check"), L.filter(ck).length)}${tab("done", t("po.tab_done"), dn.length)}${tab("cx", t("v17c.po_tab_cx"), L.filter(IN.cx).length)}</div>
-      ${f.tab === "rv" ? "" : html`<div class="opfrow"><div class="tkc">${[["all", t("po.all_products")], ["crit", t("po.crit")], ["mk", t("nav.market")]].map(([k, n]) => html`<button type="button" class="${f.typ === k ? "on" : ""}" data-op-typ="${k}">${n}</button>`)}</div><div class="opsrt" role="group" aria-label="${t("po.sort")}"><span>${t("po.sort")}</span>${SORTS.map((k) => html`<button type="button" class="${f.sort === k ? "on" : ""}" data-op-sort="${k}">${t(`po.sort_${k}`)}</button>`)}</div></div>`}
+      ${["rv", "cx"].includes(f.tab) ? "" : html`<div class="opfrow"><div class="tkc">${[["all", t("po.all_products")], ["crit", t("po.crit")], ["mk", t("nav.market")]].map(([k, n]) => html`<button type="button" class="${f.typ === k ? "on" : ""}" data-op-typ="${k}">${n}</button>`)}</div><div class="opsrt" role="group" aria-label="${t("po.sort")}"><span>${t("po.sort")}</span>${SORTS.map((k) => html`<button type="button" class="${f.sort === k ? "on" : ""}" data-op-sort="${k}">${t(`po.sort_${k}`)}</button>`)}</div></div>`}
       <div id="oplist">${listHtml()}</div>
       ${data.svc?.perMinuteKrw && typeof data.pol.crit_included_minutes === "number" ? html`<p class="note" style="margin-top:14px">${t("po.price_note", { min: data.pol.crit_included_minutes, base: won(data.svc.priceKrw), per: won(data.svc.perMinuteKrw) })}</p>` : ""}</div>`);
   };

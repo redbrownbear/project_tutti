@@ -5,7 +5,7 @@ import { api } from "../api.js";
 import { go } from "../router.js";
 import { refreshMe, session } from "../session.js";
 import { t, td } from "../shared/i18n.js";
-import { busy, html, raw, toast, won } from "../shared/ui.js";
+import { busy, html, raw, toast } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
 import { br, check } from "./ob-form.js";
 import { renderPayoutAccount } from "./pro-settle.js";
@@ -72,11 +72,9 @@ export async function setupView(host, data, n, back) {
     const d = { p1: cur?.priceKrw ? String(cur.priceKrw) : "", p2: cur?.perMinuteKrw ? String(cur.perMinuteKrw) : "", cap: intake?.intake?.weeklyLimit ?? 0 };
     const valid = () => num(d.p1) > 0 && num(d.p2) > 0 && num(d.p1) % 1000 === 0 && num(d.p2) % 1000 === 0;
     const withMin = typeof incl === "number";
-    const reco = { min: incl, base: `<b>${won(50000)}</b>`, per: `<b>${won(10000)}</b>` };
     el.innerHTML = String(frame(html`<h2>${br(t("o16.su1_q"))}</h2><p class="sub">${t("o16.su1_d")}</p>${howHtml()}
-      <div class="card"><h3>${t("ob.p_price")} <em class="rq">${t("join.required")}</em></h3><p class="sm">${t("o16.su1_price_sub")}</p>
-        <p class="w15rec">${raw(withMin ? t("o16.su1_reco", reco) : t("o16.su1_reco_plain", reco))}<button type="button" class="lnk" data-rec>${t("o16.su1_fill")}</button></p>
-        ${cats.length > 1 && !cur ? html`<label class="one" style="margin:0 0 12px"><span>${t("pro.041")}</span><select class="w15in" id="cat">${cats.map((c) => html`<option value="${c.id}">${td(c.name)}</option>`)}</select></label>` : ""}
+      <div class="card"><h3>${t("ob.p_price")} <em class="rq">${t("join.required")}</em></h3><p class="sm">${br(t("o16.su1_price_sub"))}</p>
+        ${cats.length > 1 && !cur ? html`<label class="one" style="margin:14px 0 12px"><span>${t("pro.041")}</span><select class="w15in" id="cat">${cats.map((c) => html`<option value="${c.id}">${td(c.name)}</option>`)}</select></label>` : ""}
         <div class="g2"><label><span>${withMin ? t("o16.su1_base", { min: incl }) : t("ob.p_base_plain")}</span><input class="w15in" data-f="p1" value="${d.p1}" placeholder="${t("o16.su1_ph1")}" inputmode="numeric" maxlength="9" autocomplete="off"></label>
           <label><span>${withMin ? t("o16.su1_per", { min: incl }) : t("ob.p_per")}</span><input class="w15in" data-f="p2" value="${d.p2}" placeholder="${t("o16.su1_ph2")}" inputmode="numeric" maxlength="9" autocomplete="off"></label></div></div>
       <div class="card"><h3>${t("o16.su1_week")}</h3><p class="sm">${t("o16.su1_week_sub")}</p><div class="ch">${[...new Set([0, 3, 5, 10, d.cap])].map((x) => html`<button type="button" class="${d.cap === x ? "on" : ""}" data-cap="${x}">${x ? t("ob.p_week_n", { n: x }) : t("ob.p_unlimited")}</button>`)}</div></div>
@@ -92,13 +90,6 @@ export async function setupView(host, data, n, back) {
     el.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
-      if ("rec" in b.dataset) {
-        d.p1 = "50000";
-        d.p2 = "10000";
-        el.querySelector('[data-f="p1"]').value = d.p1;
-        el.querySelector('[data-f="p2"]').value = d.p2;
-        return nb();
-      }
       if (b.dataset.cap != null) {
         d.cap = Number(b.dataset.cap);
         return el.querySelectorAll("[data-cap]").forEach((x) => x.classList.toggle("on", x === b));

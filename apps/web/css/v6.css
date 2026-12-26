@@ -1544,6 +1544,23 @@ html.ob16lock { overflow: hidden; }
 :where(#ob16, #ob16su) .obtop > .sp { flex: 1; }
 #ob16pv .pg > .w5Fx > .w5F { padding-left: 0; padding-right: 0; }
 #ob16pv .pg > .w5Fx > .w5F > * { padding-left: 40px; padding-right: 40px; box-sizing: border-box; }
+/* 빠진 항목: 칩 묶음은 칩에 붙지 않게 바깥에 테두리를 둔다 */
+:where(#ob16, #ob16su) :is(.obwrap, .obig).oberrf { outline: 1.5px solid #e5484d; outline-offset: 5px; border-radius: 16px; box-shadow: none !important; }
+#ob16 .obdoc .row { flex-wrap: nowrap; }
+#ob16 .obdoc .row > span { min-width: 0; overflow-wrap: anywhere; }
+#ob16 .obdoc .row > em { flex: none; }
+#ob16 .obdone p b { white-space: nowrap; }
+#ob16su .r2 { flex-wrap: wrap; gap: 2px 12px; }
+#ob16su .r2 b, #ob16su .r2 span { white-space: nowrap; }
+#ob16 .obq p, #ob16 .obdone p, #ob16su .sub { text-wrap: balance; word-break: keep-all; }
+@media (max-width: 640px) {
+  #ob16 .obseg .obch { padding: 10px 4px; font-size: 13px; }
+  #ob16pv .hd { gap: 10px 16px; }
+  #ob16pv .hd .tb { margin-left: 0; }
+  #ob16pv .hd .x { margin-left: auto; }
+  #ob16pv .pg { max-width: calc(100% - 32px); }
+  #ob16pv .pg > .w5Fx > .w5F > * { padding-left: 0; padding-right: 0; }
+}
 
 /* 머리줄: 잠긴 선생님 메뉴 · 프로필 펼침(웹 v15 ③) */
 .fnav .mn > a.lock { color: #c4c2bb; cursor: not-allowed; }
