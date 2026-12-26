@@ -578,9 +578,9 @@ request.material,자료,materials,資料,
 request.product,상품,Service,商品,
 request.field,분야,Field,分野,
 market.pay_opens,결제하면 바로 모든 쪽이 열려요. 디지털 악보라 구매 뒤 환불이 어려워요.,"All pages unlock right after payment. As a digital product, it generally can't be refunded.",支払うとすぐにすべてのページが開きます。デジタル楽譜のため、購入後の返金は難しいです。,
-market.intro,선생님이 직접 필기한 해석 악보 · 편곡 악보를 곡 단위로 사요.,"Buy scores annotated or arranged by teachers, piece by piece.",先生が書き込んだ解釈楽譜・編曲楽譜を曲ごとに購入できます。,
+market.intro,어떤 선생님이 해석하고 편곡했는지 보고 고르세요,"See which teacher annotated or arranged each score, then choose",どの先生が解釈・編曲したかを見て選べます,
 market.personal_use,개인 연습용이에요. 복제 · 공유 · 재판매는 할 수 없어요.,"For personal practice only. Copying, sharing and reselling are not allowed.",個人の練習用です。複製・共有・転売はできません。,
-market.lessons_too,레슨도 받을 수 있어요. 프로필에서 확인해 보세요.,You can also take lessons. Check the profile.,レッスンも受けられます。プロフィールを確認してみてください。,
+market.lessons_too,이 선생님에게 내 연주 악보 코멘트도 받을 수 있어요.,This teacher can also comment on your own playing.,この先生から自分の演奏へのコメントも受けられます。,
 market.buy_clean,구매하면 모든 쪽을 깨끗하게 볼 수 있어요.,Buy to view every page without watermarks.,購入するとすべてのページをきれいに閲覧できます。,
 market.no_match_sub,다른 검색어나 악기를 골라 보세요.,Try a different search or instrument.,別の検索語や楽器を選んでみてください。,
 market.no_same,아직 다른 선생님의 해석이 없어요.,No other teachers' interpretations yet.,他の先生の解釈はまだありません。,
@@ -589,9 +589,9 @@ market.no_match,조건에 맞는 악보가 없어요,No scores match,条件に�
 market.no_preview,맛보기 쪽이 아직 없어요.,No preview page yet.,お試しページはまだありません。,
 market.wm,LessonLink 맛보기,LessonLink preview,LessonLinkお試し,
 market.other_scores,이 선생님의 다른 악보,More scores from this teacher,この先生の他の楽譜,
-market.same_piece,같은 곡 다른 해석,Other interpretations of this piece,同じ曲の別の解釈,
+market.same_piece,"같은 곡, 다른 해석","Same piece, different interpretations",同じ曲、別の解釈,
 market.view_profile,선생님 프로필 보기,View teacher profile,先生のプロフィールを見る,
-market.total_purchases,누적 구매 {n},{n} sold in total,累計購入 {n},
+market.total_purchases,누적 구매 {n}명,{n} sold in total,累計購入{n}人,
 market.page_preview,{n}쪽 맛보기,Page {n} preview,{n}ページお試し,
 market.count,악보 {n}개,{n} scores,楽譜 {n}件,
 market.count_one,악보 {n}개,{n} score,楽譜 {n}件,
@@ -599,17 +599,17 @@ market.preview_first,첫 쪽 맛보기,First-page preview,1ページ目お試し
 market.total_pages,전체 {n}쪽,{n} pages total,全{n}ページ,
 market.preview_btn,첫 쪽 맛보기,First-page preview,1ページ目お試し,
 market.annotated,클래식 해석,Classical annotated,クラシック解釈,
-market.reviews_n,리뷰 {n},Reviews {n},レビュー {n},
-market.purchases_n,구매 {n},{n} sold,購入 {n},
+market.reviews_n,리뷰 {n}개,{n} reviews,レビュー{n}件,
+market.purchases_n,구매 {n}명,{n} sold,購入{n}人,
 market.arrangement,편곡 악보,Arrangements,編曲楽譜,
 market.no_reviews,리뷰 없음,No reviews,レビューなし,
 market.tab_info,악보 정보,Score info,楽譜情報,
 market.all_instruments,모든 악기,All instruments,すべての楽器,
 market.buy,구매하기,Buy,購入する,
-market.includes,담긴 것,Includes,内容,
+market.includes,이 악보에 담긴 것,What's in this score,この楽譜の内容,
 market.preview,맛보기,Preview,お試し,
-market.popular,인기,Popular,人気,
-market.recent,최신,Newest,新着,
+market.popular,인기순,Most popular,人気順,
+market.recent,최신순,Newest first,新着順,
 market.score,악보,Scores,楽譜,
 pay.load_failed_retry,결제창을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.,Couldn't load the payment window. Please try again in a moment.,決済画面を読み込めませんでした。しばらくしてからもう一度お試しください。,
 pay.confirm_failed,결제 확인에 실패했어요. 고객센터로 문의해 주세요.,Couldn't confirm the payment. Please contact customer support.,支払いを確認できませんでした。カスタマーサポートにお問い合わせください。,
@@ -3620,7 +3620,7 @@ w16c.vw_bigger,크게,Zoom in,拡大,웹 v16 학생 내 코멘트
 w16c.vw_save,이 쪽 저장,Save this page,このページを保存,웹 v16 학생 내 코멘트
 w16c.vw_prev,이전 쪽,Previous page,前のページ,웹 v16 학생 내 코멘트
 w16c.vw_next,다음 쪽,Next page,次のページ,웹 v16 학생 내 코멘트
-w16c.vw_note,선생님이 내 악보 위에 펜으로 직접 쓴 이미지예요. 내 질문의 답은 오른쪽에 따로 있어요.,These are images the teacher wrote on your score by pen. Answers to your questions are on the right.,先生があなたの楽譜にペンで直接書いた画像です。質問への回答は右側に別にあります。,웹 v16 학생 내 코멘트
+w16c.vw_note,선생님이 내 악보 위에 펜으로 직접 쓴 이미지예요. 내 질문의 답은 따로 적혀 있어요.,These are images the teacher wrote on your score by pen. Answers to your questions are listed separately.,先生があなたの楽譜にペンで直接書いた画像です。質問への回答は別に書かれています。,웹 v16 학생 내 코멘트
 w16c.vw_empty,필기한 악보가 없어요.,No annotated score pages.,書き込み楽譜はありません。,웹 v16 학생 내 코멘트
 w16c.arrive,의 코멘트 노트가 도착했어요 · 신청 후 {n}일,'s comment notes have arrived · {n} days after your request,のコメントノートが届きました・申し込みから{n}日,웹 v16 학생 내 코멘트
 w16c.rate_title,점수 · 한마디,Score · one-line remark,点数・ひとこと,웹 v16 학생 내 코멘트
@@ -4645,6 +4645,10 @@ mk.search_clear,검색어 지우기,Clear search,検索語を消す,웹 v16 악�
 mk.results_h,검색 결과,Search results,検索結果,웹 v16 악보마켓 목록
 mk.h_annotated,클래식 해석 악보,Classical annotated scores,クラシック解釈楽譜,웹 v16 악보마켓 목록
 mk.h_arrangement,편곡 악보,Arrangements,編曲楽譜,웹 v16 악보마켓 목록
+v17.mk_tab_classic,클래식,Classical,クラシック,웹 v17 악보마켓 탭
+v17.mk_tab_arr,편곡,Arrangements,編曲,웹 v17 악보마켓 탭
+v17.mk_sort_reviews,리뷰 많은 순,Most reviews,レビューが多い順,웹 v17 악보마켓 정렬
+v17.mk_same_sub,{title} · 선생님마다 달라요,{title} · each teacher differs,{title}・先生ごとに違います,웹 v17 악보마켓 상세
 mk.count_n,{n}개,{n},{n}件,웹 v16 악보마켓 목록
 mk.no_match,맞는 악보가 없어요,No matching scores,合う楽譜がありません,웹 v16 악보마켓 목록
 mk.no_match_sub,다른 악기나 검색어로 찾아보세요.,Try another instrument or search.,別の楽器や検索語で探してみてください。,웹 v16 악보마켓 목록

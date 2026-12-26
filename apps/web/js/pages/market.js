@@ -9,15 +9,16 @@ import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
 import { go } from "../router.js";
 import { bindNotePdf } from "../note-pdf.js";
+import { facePhoto } from "./v6-parts.js";
 
 const SEG = [["annotated", tr("market.annotated")], ["arrangement", tr("market.arrangement")]];
-const SORTS = [["popular", tr("market.popular")], ["rating", tr("sort.rating")], ["reviews", tr("sort.reviews")], ["recent", tr("market.recent")], ["price", tr("sort.price")], ["price_desc", tr("sort.price_desc")]];
+const SORTS = [["popular", tr("market.popular")], ["rating", tr("sort.rating")], ["reviews", tr("v17.mk_sort_reviews")], ["recent", tr("market.recent")], ["price", tr("sort.price")], ["price_desc", tr("sort.price_desc")]];
 
 const searchIc = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>');
 const downIc = raw('<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>');
 const badges = (n) => html`${n.hot ? html`<span class="hot">HOT ${n.rank}</span>` : ""}${n.isNew ? html`<span class="nw">NEW</span>` : ""}`;
 const stars = (n) => html`<span class="mrv"><i>★</i>${n.reviewCount ? html`${n.rating} <small>(${n.reviewCount})</small>` : html`<small>${tr("market.no_reviews")}</small>`}</span>`;
-const avatar = (e) => html`<span class="av0" aria-hidden="true">${e.anonymous ? "?" : (e.displayName ?? "?")[0]}</span>`;
+const avatar = (e) => html`<span class="av0" aria-hidden="true">${e.anonymous ? "?" : (e.displayName ?? "?")[0]}${e.anonymous ? "" : facePhoto(e.id)}</span>`;
 const sel = (name, opts, cur, label) => html`<label class="w5so"><select name="${name}" aria-label="${label}">${opts.map(([k, n]) => html`<option value="${k}"${cur === k ? raw(" selected") : ""}>${n}</option>`)}</select>${downIc}</label>`;
 
 /** 시안 .mkr 한 줄(웹 v15: 악보 왼쪽 · 선생님 오른쪽): 악기 · 쪽수 · 배지, 곡명, 작곡가, 한 줄 소개 | 선생님(이름 · 확인된 대표 경력) | 가격 · 평점 · 구매 수 */
@@ -43,7 +44,7 @@ export async function marketPage(el, ctx) {
   el.innerHTML = String(html`<div class="w5 w5F"><div class="w5fh mkh"><div class="fin"><a class="mkownb" id="mine" href="/my/notes" hidden></a><h1>${tr("nav.market")}</h1><p class="mks">${tr("market.intro")}</p>
       <div class="mksw"><form id="mq" class="mksr" role="search">${searchIc}<input type="search" name="q" value="${f.q}" placeholder="${tr("market.search")}" autocomplete="off" aria-label="${tr("mk.search")}"><button type="button" class="mksx" data-qx aria-label="${tr("mk.search_clear")}"${f.q ? "" : raw(" hidden")}>×</button><button type="submit" class="mkgo" data-go hidden>${tr("mk.imslp_go")} ↗</button></form>
         <div class="mkwh" role="radiogroup" aria-label="${tr("mk.where_label")}"><button type="button" role="radio" data-where="site" class="act" aria-checked="true">${tr("mk.where_site")}</button><button type="button" role="radio" data-where="imslp" aria-checked="false">${tr("mk.where_imslp")}</button></div></div>
-      <div class="mktab" role="tablist">${SEG.map(([k, n]) => html`<button type="button" role="tab" data-seg="${k}" class="${f.kind === k ? "act" : ""}" aria-selected="${f.kind === k}">${n}<i data-segn="${k}" hidden></i></button>`)}</div></div></div>
+      <div class="mktab" role="tablist">${SEG.map(([k, n]) => html`<button type="button" role="tab" data-seg="${k}" class="${f.kind === k ? "act" : ""}" aria-selected="${f.kind === k}">${tr(k === "annotated" ? "v17.mk_tab_classic" : "v17.mk_tab_arr")}<i data-segn="${k}" hidden></i></button>`)}</div></div></div>
     <div class="fin"><form id="mf" class="mklh"><h2 id="cnt"></h2><span id="tools"></span></form>
     <div id="ml"></div><p class="mkn">${tr("market.personal_use")}</p></div><div class="fsp"></div></div>`);
   const listEl = el.querySelector("#ml");
@@ -159,8 +160,8 @@ export async function marketDetailPage(el, { params, query }) {
   }
   function info(n, samePiece) {
     return html`${n.tagline ? html`<blockquote>“${n.tagline}”</blockquote>` : ""}
-      ${n.includes.length ? html`<div class="w6inc"><p>${tr("market.includes")}</p><ul>${n.includes.map((x) => html`<li>${x}</li>`)}</ul><small>${tr("market.after_pay")}</small></div>` : ""}
-      <div class="ms"><div class="mh"><h2>${tr("market.same_piece")}</h2></div>${samePiece.length ? html`<div class="mkl">${samePiece.map(row)}</div>` : html`<p class="nr">${tr("market.no_same")}</p>`}</div>`;
+      ${n.includes.length ? html`<div class="w6inc"><p>${tr("market.includes")}</p><ul>${n.includes.map((x) => html`<li>${x}</li>`)}</ul><small>${tr("mk.get_how")}</small></div>` : ""}
+      <div class="ms"><div class="mh"><h2>${tr("market.same_piece")}</h2>${samePiece.length ? html`<small>${tr("v17.mk_same_sub", { title: n.title })}</small>` : ""}</div>${samePiece.length ? html`<div class="mkl">${samePiece.map(row)}</div>` : html`<p class="nr">${tr("market.no_same")}</p>`}</div>`;
   }
   function teacherTab(n, t) {
     return html`<div class="w6tc"><div class="hd">${avatar(n.expert)}<div><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<span class="ap">${n.expert.careerLine}</span>` : ""}<small>${td(n.category?.name)} · ${tr("market.count", { n: t.noteCount })} · ${tr("market.total_purchases", { n: t.totalPurchases })}</small></div></div>
