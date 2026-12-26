@@ -10,6 +10,7 @@ import type { Cursor } from '../../lib/pagination.js';
 import type { ExpertStatus } from '../experts/service.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import type { Role } from '../users/service.js';
+import { ageOn } from '../me/service.js';
 import { audit } from './service.js';
 import { critDraftSql } from '../orders/orderStates.js';
 
@@ -41,6 +42,10 @@ export type AdminUserDetail = AdminUser & {
   ageConfirmedAt: string | null;
   marketing: { agreed: boolean; agreedAt: string | null };
   onboardedAt: string | null;
+  /** 가입 질문 1번 고객정보(0093). 옛 회원은 칸이 모두 null. 목록에는 넣지 않고 상세에서만 */
+  customer: { joinedBy: 'self' | 'guardian' | null; birthDate: string | null; age: number | null; guardianName: string | null; phone: string | null; email: string | null; guardianConsentAt: string | null };
+  englishName: string | null;
+  nickname: string | null;
   refunds: { orderId: string; amountKrw: number; at: string | null; status: string }[];
   inquiries: { id: string; title: string; status: string; createdAt: string }[];
   reports: { id: string; targetType: string; reason: string; status: string; createdAt: string }[];
@@ -173,10 +178,15 @@ export async function getUserForAdmin(db: SqlExecutor, id: string): Promise<Admi
     [id],
   );
   const extra = (
-    await db.query<{ marketing: boolean | null; marketing_agreed_at: string | null; onboarded_at: string | null }>(
+    await db.query<{
+      marketing: boolean | null; marketing_agreed_at: string | null; onboarded_at: string | null;
+      joined_by: 'self' | 'guardian' | null; birth_date: string | null; guardian_name: string | null; phone: string | null; contact_email: string | null; english_name: string | null; nickname: string | null;
+    }>(
       `select (select n.marketing from notification_settings n where n.user_id = $1) as marketing,
               (select n.marketing_agreed_at::text from notification_settings n where n.user_id = $1) as marketing_agreed_at,
-              (select s.onboarded_at::text from student_profiles s where s.user_id = $1) as onboarded_at`,
+              (select s.onboarded_at::text from student_profiles s where s.user_id = $1) as onboarded_at,
+              u.joined_by, u.birth_date::text, u.guardian_name, u.phone, u.contact_email, u.english_name, u.nickname
+         from users u where u.id = $1`,
       [id],
     )
   ).rows[0];
@@ -199,6 +209,17 @@ export async function getUserForAdmin(db: SqlExecutor, id: string): Promise<Admi
     ageConfirmedAt: row.age_confirmed_at,
     marketing: { agreed: extra?.marketing ?? false, agreedAt: extra?.marketing_agreed_at ?? null },
     onboardedAt: extra?.onboarded_at ?? null,
+    customer: {
+      joinedBy: extra?.joined_by ?? null,
+      birthDate: extra?.birth_date ?? null,
+      age: extra?.birth_date ? ageOn(extra.birth_date) : null,
+      guardianName: extra?.guardian_name ?? null,
+      phone: extra?.phone ?? null,
+      email: extra?.contact_email ?? row.email,
+      guardianConsentAt: row.guardian_consent_at,
+    },
+    englishName: extra?.english_name ?? null,
+    nickname: extra?.nickname ?? null,
     refunds: refunds.rows.map((r) => ({ orderId: r.id, amountKrw: Number(r.amount), at: r.at, status: r.status })),
     inquiries: inquiries.rows.map((r) => ({ id: r.id, title: r.title, status: r.status, createdAt: r.at })),
     reports: reports.rows.map((r) => ({ id: r.id, targetType: r.target_type, reason: r.reason, status: r.status, createdAt: r.at })),

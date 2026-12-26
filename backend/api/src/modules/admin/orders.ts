@@ -53,6 +53,9 @@ export type AdminOrder = {
     media: 'audio' | 'video' | 'youtube' | null;
     seq: number;
     at: string;
+    /** 목표별 정보 · 질문(0097). 칸이 없던 때의 제출물은 null이고 requestNote만 있다 */
+    info: Record<string, unknown> | null;
+    resubmitNote: string | null;
   } | null;
   acceptedAt: string | null;
   deliveredAt: string | null;
@@ -173,7 +176,8 @@ const ORDER_SELECT = `
          (select json_build_object('name', c.name, 'genre', c.genre) from categories c
            where c.id = coalesce((select n.category_id from comment_notes n where n.id = o.note_id), (select s.category_id from expert_services s where s.id = o.service_id))) as category,
          (select json_build_object('composer', s.composer, 'title', s.piece_title, 'movement', s.movement, 'purpose', s.purpose, 'anonymous', s.anonymous,
-                   'wantScores', s.want_scores, 'media', case when s.youtube_id is not null then 'youtube' else m.file_type end, 'seq', s.seq, 'at', s.created_at::text)
+                   'wantScores', s.want_scores, 'media', case when s.youtube_id is not null then 'youtube' else m.file_type end, 'seq', s.seq, 'at', s.created_at::text,
+                   'info', s.request_info, 'resubmitNote', s.resubmit_note)
             from submissions s left join media_files m on m.id = s.media_file_id where s.order_id = o.id order by s.seq desc limit 1) as request,
          case when o.status = 'revision_requested' then
            (select max(h.created_at)::text from order_status_history h where h.order_id = o.id and h.to_status = 'revision_requested') end as material_requested_at,
