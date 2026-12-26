@@ -1,8 +1,9 @@
 // 주문(어드민 v8) — 코멘트 · 악보마켓 두 탭. 코멘트는 마감 빠른 순. 줄을 누르면 상세(신청 내용 · 이력 · 파일 · 결제 · 정산)와 관리자 환불.
 import { api } from "../api.js";
-import { GENRE, GOAL, KIND, label, ORDER_STATUS, orderState, PAYMENT_STATUS, PURPOSE, SETTLEMENT_STATUS } from "../labels.js";
+import { END_REASON, GENRE, GOAL, KIND, label, OPS_REVIEW, ORDER_STATUS, orderState, PAYMENT_STATUS, PURPOSE, SETTLEMENT_STATUS } from "../labels.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, msText, raw, toast, view, won } from "../shared/ui.js";
 import { daysBetween, dday, link, mask, mini, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { closeFix } from "./fixRequests.js";
 import { CANCELLED_BY, LESSON_CANCEL_REASON } from "./lessons.js";
 import { openPanel } from "./panel.js";
 import { pagedTable } from "./table.js";
@@ -20,6 +21,7 @@ const STATES = [
   ["", "상태 전체"],
   ["v:urgent", "마감 임박(하루 안)"],
   ["v:active", "진행 중 전체"],
+  ["v:ops", "운영팀 확인 중"],
   ["v:fix_late", "보완 요청 답변 기한 지남"],
   ["v:fix_wait", "보완 요청 답변 대기"],
   ["v:score_missing", "점수 요청했는데 없이 도착"],
@@ -96,7 +98,7 @@ async function marketOrders(el, q, go) {
 /** 상태 칩 묶음: 상품 → 보완 요청 → 상태 */
 function chips(o) {
   const [n, c] = orderState(o);
-  const fix = o.fix && ["waiting", "escalated"].includes(o.fix.status);
+  const fix = !o.opsReview && o.fix && ["waiting", "escalated"].includes(o.fix.status);
   return html`<span class="olb"><span class="chip k">${o.kind === "crit" ? "악보 코멘트" : KIND[o.kind] ?? o.kind}</span>${fix ? html`<span class="chip ls">보완 요청 옴</span>` : ""}<span class="chip ${c}">${n}</span></span>`;
 }
 
@@ -104,6 +106,7 @@ function dueCell(o) {
   if (o.status === "submitted") return html`<small>수락</small> ${dday(o.dueAt)}`;
   if (o.status === "in_review") return html`${dday(o.dueAt)}${o.deadlineExtendedAt ? html`<br><small>하루 미룸</small>` : ""}`;
   if (o.status === "revision_requested") return html`<span class="cnt">마감 멈춤</span>`;
+  if (o.opsReview) return html`<span class="cnt">자동 확정 멈춤</span>`;
   if (o.deliveredAt) {
     const n = daysBetween(o.acceptedAt, o.deliveredAt);
     const by = { buyer: "직접 확정", system: "자동 확정", admin: "운영팀 확정" }[o.completedBy];
@@ -136,7 +139,9 @@ export async function openOrder(id, redraw) {
   p.querySelector(".pf")?.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
-    if (b.dataset.act === "refund") {
+    if (b.dataset.act === "close-fix") {
+      await closeFix(b, { ...data.order.fixRequest, orderTitle: data.order.title }, () => (openOrder(id, redraw), redraw?.()));
+    } else if (b.dataset.act === "refund") {
       const v = await confirmDialog({
         title: "강제 취소 · 전액 환불",
         body: `${esc(data?.order.title ?? "")} · ${won(data?.order.amountKrw)}<br>결제사(페이플) 결제를 전액 취소해요. 지급 전 정산은 함께 취소돼요.`,
@@ -166,10 +171,12 @@ function orderPanel(o) {
   const st = o.settlement;
   const r = o.request;
   const crit = o.kind === "crit";
+  const ops = o.opsReview;
   const snap = o.order?.service ?? {};
   const row = (k, v) => (v == null || v === "" ? "" : html`<dt>${k}</dt><dd>${v}</dd>`);
   return html`<div class="ph"><div><small>${KIND[o.kind] ?? o.kind} 주문${o.category ? ` · ${[GENRE[o.category.genre], o.category.name].filter(Boolean).join(" · ")}` : ""}</small><h2><span class="mono">${orderNo(o.id)}</span>${chips(o)}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
     <div class="pb">
+      ${ops ? html`<p class="note"><b>운영팀 확인 중</b> ${OPS_REVIEW[ops] ?? ""}. 학생 확인 · 자동 확정 · 정산이 멈춰 있어요. ${ops === "issue" ? html`<a href="#/reports?tab=disputes">리뷰 · 분쟁</a>에서 신고를 처리하거나 아래에서 환불해 주세요.` : "아래에서 처리를 마치거나 환불해 주세요."}</p>` : ""}
       <div class="sec"><h4>주문 요약</h4><dl class="kv">
         <dt>학생</dt><dd><a href="#/users?q=${o.buyer.id}">${nameOf(o.buyer)}</a>${o.buyerInfo?.guardianConsentAt ? html` <small>보호자 동의 완료</small>` : ""}</dd>
         <dt>선생님</dt><dd><a href="#/users?tab=experts&q=${o.expert.id}">${nameOf(o.expert)}</a></dd>
@@ -178,10 +185,10 @@ function orderPanel(o) {
         ${crit && r ? html`<dt>신청한 것</dt><dd>코멘트 노트${r.wantScores ? " + 점수 · 한마디" : ""} ${scoreCell(o)}</dd>` : ""}
         <dt>신청</dt><dd>${dateText(o.createdAt, true)}</dd>${row("결제", o.paidAt && dateText(o.paidAt, true))}${row("수락", o.acceptedAt && dateText(o.acceptedAt, true))}
         ${o.dueAt && ["submitted", "in_review"].includes(o.status) ? html`<dt>${o.status === "submitted" ? "수락 기한" : "마감"}</dt><dd>${dateText(o.dueAt, true)} ${dday(o.dueAt)}</dd>` : ""}
-        ${o.status === "revision_requested" ? html`<dt>마감</dt><dd>자료를 기다리는 동안 멈춤${o.deadlineRemainingSec != null ? html` <small>다시 올리면 ${Math.max(1, Math.round(o.deadlineRemainingSec / 3600))}시간 남음</small>` : ""}</dd><dt>자료 요청</dt><dd>${dateText(o.materialRequestedAt, true)}${o.materialRequestNote ? ` · ${o.materialRequestNote}` : ""}</dd>` : ""}
-        ${row("도착", o.deliveredAt && dateText(o.deliveredAt, true))}
+        ${o.status === "revision_requested" ? html`<dt>마감</dt><dd>자료를 기다리는 동안 멈춤${o.deadlineRemainingSec != null ? html` <small>다시 올리면 ${Math.max(1, Math.round(o.deadlineRemainingSec / 3600))}시간 남음</small>` : ""}</dd><dt>자료 요청</dt><dd>${dateText(o.materialRequestedAt, true)}${o.materialRequestNote ? ` · ${o.materialRequestNote}` : ""}</dd>${o.order?.materialDueAt ? html`<dt>다시 올릴 기한</dt><dd>${dateText(o.order.materialDueAt, true)} ${dday(o.order.materialDueAt)} <small>지나면 코멘트 없이 종료</small></dd>` : ""}` : ""}
+        ${row("다시 올림", o.order?.resubmittedAt && dateText(o.order.resubmittedAt, true))}${row("도착", o.deliveredAt && dateText(o.deliveredAt, true))}
         ${o.completedAt ? html`<dt>확정</dt><dd>${dateText(o.completedAt, true)} <small>${o.noComment ? "자료를 다시 올리지 않아 코멘트 없이 종료" : { buyer: "학생이 확인", system: "자동 확정", admin: "운영팀 확정" }[o.completedBy] ?? ""}</small></dd>` : ""}
-        ${o.expired ? html`<dt>기한 초과</dt><dd>${o.expired === "accept" ? "수락 기한이 지나" : "도착 마감이 지나"} 자동 전액 환불</dd>` : ""}
+        ${o.expired ? html`<dt>기한 초과</dt><dd>${o.expired === "accept" ? "수락 기한이 지나" : "도착 마감이 지나"} 자동 전액 환불</dd>` : END_REASON[o.order?.endReason] ? html`<dt>끝난 이유</dt><dd>${END_REASON[o.order.endReason]}</dd>` : ""}
         ${o.deadlineExtendedAt ? html`<dt>마감 미룸</dt><dd>${dateText(o.deadlineExtendedAt, true)} · ${o.order?.deadlineExtensionCount ?? 1}번</dd>` : ""}
         ${o.order?.discountKrw ? html`<dt>같은 곡 할인</dt><dd>− ${won(o.order.discountKrw)}${o.order.repeatOfOrderId ? html` · <a href="#/orders?q=${o.order.repeatOfOrderId}">예전 신청</a>` : ""}</dd>` : ""}
         ${o.issueReportedAt ? html`<dt>문제 신고</dt><dd><a href="#/reports?tab=disputes">${dateText(o.issueReportedAt, true)}</a></dd>` : ""}
@@ -194,14 +201,14 @@ function orderPanel(o) {
       ${o.feedback ? html`<div class="sec"><h4>선생님이 보낸 점수 · 한마디</h4><dl class="kv"><dt>점수</dt><dd>${o.feedback.rating ?? "없음"}</dd><dt>한마디</dt><dd>${o.feedback.headline || "없음"}</dd></dl></div>` : ""}
       ${o.lesson?.changeRequests?.length ? html`<div class="sec"><h4>레슨 시간 변경</h4><dl class="kv">${o.lesson.changeRequests.map((c) => html`<dt>${dateText(c.createdAt, true)}</dt><dd>${c.requestedBy === "buyer" ? "학생 부탁" : "선생님 제안"} · ${CHANGE_STATUS[c.status] ?? c.status}
         <small>${dateText(c.previousStartsAt, true)} → ${c.proposedStartsAt ? dateText(c.proposedStartsAt, true) : "시간 미정"}${c.message ? ` · ${c.message}` : ""}</small></dd>`)}</dl></div>` : ""}
-      <div class="sec"><h4>상태 변경 이력</h4><div class="tl">${[...o.history].reverse().map((h) => html`<div><b>${h.from ? `${label(ORDER_STATUS, h.from)[0]} → ` : ""}${label(ORDER_STATUS, h.to)[0]}</b> · ${!h.by ? "자동" : h.by === o.buyer.id ? "학생" : h.by === o.expert.id ? "선생님" : "운영팀"}<small>${dateText(h.at, true)}${h.reason ? ` · ${h.reason}` : ""}</small></div>`)}</div></div>
+      <div class="sec"><h4>상태 변경 이력</h4><div class="tl">${[...o.history].reverse().map((h) => html`<div><b>${h.from ? `${label(ORDER_STATUS, h.from)[0]} → ` : ""}${label(ORDER_STATUS, h.to)[0]}</b> · ${{ buyer: "학생", expert: "선생님", admin: "운영팀" }[h.role] ?? "자동"}<small>${dateText(h.at, true)}${h.reason ? ` · ${h.reason}` : ""}</small></div>`)}</div></div>
       ${crit ? html`<div class="sec"><h4>파일 목록 · 버전 <small>내용은 학생 · 선생님만 봐요</small></h4>${mini(["종류", "버전", "올린 사람", ["크기", "num"], "올린 날"], (o.files ?? []).map((f) => html`<tr><td>${{ media: MEDIA[f.type] ?? "연주", score: "악보", comment: f.type === "audio" ? "음성 코멘트" : "코멘트 노트" }[f.kind] ?? f.kind}${f.durationMs ? html` <small>${msText(f.durationMs)}</small>` : ""}</td>
         <td>v${f.version}</td><td>${f.owner === "expert" ? "선생님" : "학생"}</td><td class="num">${f.bytes == null ? "—" : bytesText(f.bytes)}</td><td>${["deleted", "expired"].includes(f.status) ? "보관 기간 지남" : dateText(f.at, true)}</td></tr>`), "올린 파일이 없어요")}</div>` : ""}
       <div class="sec"><h4>결제 · 환불</h4>${o.payments.length ? html`<dl class="kv">${o.payments.map((pm) => html`<dt>${label(PAYMENT_STATUS, pm.status)[0]}</dt><dd>${won(pm.amountKrw)} · ${dateText(pm.approvedAt ?? pm.createdAt, true)}${pm.method ? ` · ${pm.method}` : ""}<small style="display:block">거래번호 ${pm.providerOrderId}</small></dd>
           <dt>환불</dt><dd>${pm.canceledKrw ? won(pm.canceledKrw) : "없음"}</dd>`)}</dl>` : html`<p class="note">결제 기록이 없어요.</p>`}</div>
       <div class="sec"><h4>정산</h4>${st ? html`<dl class="kv"><dt>상태</dt><dd>${SETTLEMENT_STATUS[st.status] ?? st.status}</dd><dt>선생님 정산</dt><dd>${won(st.netKrw)} <small>결제 ${won(st.grossKrw)} − 수수료 ${won(st.feeKrw)}</small></dd><dt>지급일</dt><dd>${st.payableAt ? dateText(st.payableAt) : "정하지 않음"}</dd></dl>` : html`<p class="note">확정된 뒤 정산 대상이 돼요.</p>`}</div>
     </div>
-    <div class="pf">${o.status === "refund_requested" ? html`<button type="button" class="btn p" data-act="retry">결제 취소 다시 시도</button>` : ""}${REFUNDABLE.has(o.status) ? html`<button type="button" class="btn d" data-act="refund">강제 취소 · 환불</button>` : ""}</div>`;
+    <div class="pf">${["late", "dispute"].includes(ops) && o.fixRequest ? html`<button type="button" class="btn p" data-act="close-fix">보완 요청 처리 마침</button>` : ""}${o.status === "refund_requested" ? html`<button type="button" class="btn p" data-act="retry">결제 취소 다시 시도</button>` : ""}${REFUNDABLE.has(o.status) ? html`<button type="button" class="btn d" data-act="refund">강제 취소 · 환불</button>` : ""}</div>`;
 }
 
 /** 신청할 때 보낸 내용. 칸으로 받기 전의 주문은 메모 글을 그대로 보인다 */
@@ -217,6 +224,7 @@ function requestSection(o) {
       <dt>목표 정보</dt><dd>${goal || "안 적음"}</dd>
       ${i.age != null ? html`<dt>나이</dt><dd>만 ${i.age}세</dd>` : ""}
       ${i.questions?.length ? html`<dt>질문</dt><dd>${i.questions.map((q, n) => html`${n ? raw("<br>") : ""}${n + 1}. ${q}`)}</dd>` : ""}
+      ${r.resubmitNote ? html`<dt>다시 올리며 남긴 말</dt><dd>${r.resubmitNote}</dd>` : ""}
       <dt>점수 · 한마디</dt><dd>${r.wantScores ? "요청함" : "요청 안 함"}</dd></dl>
       ${!r.info && o.requestNote ? html`<div class="quote" style="margin-top:6px">${o.requestNote}</div>` : ""}</div>`;
 }

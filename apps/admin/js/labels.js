@@ -18,12 +18,14 @@ export const ORDER_STATUS = {
 /** 주문 줄의 상태 칩: 상태 값 하나로 안 드러나는 것(기한 초과 · 운영팀 확인 · 정산 완료 · 분쟁)까지 */
 export function orderState(o) {
   if (o.status === "refunded" && o.expired) return ["기한 초과", "r"];
-  if (o.fix?.status === "escalated" && o.status === "feedback_completed") return ["운영팀 확인 중", "ls"];
-  if (o.issueReportedAt && o.status === "feedback_completed") return ["분쟁", "r"];
+  if (o.opsReview) return ["운영팀 확인 중", "ls"];
   if (o.status === "completed" && o.settlement?.status === "paid") return ["정산 완료", ""];
   if (o.status === "completed" && o.kind !== "note" && o.noComment) return ["코멘트 없이 종료", ""];
   return label(ORDER_STATUS, o.status);
 }
+
+export const OPS_REVIEW = { late: "보완 요청 답 기한이 지남", dispute: "학생이 선생님 답에 동의하지 않음", issue: "학생이 문제를 신고함" };
+export const END_REASON = { accept_timeout: "수락 기한이 지나 자동 취소", deliver_timeout: "도착 마감이 지나 자동 취소", buyer: "학생이 취소", other: "선생님 · 운영팀 · 시스템이 취소" };
 
 export const PAYMENT_STATUS = {
   ready: ["결제 전", ""],

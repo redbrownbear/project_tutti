@@ -124,7 +124,7 @@ async function reportList(el, tab, query) {
   const target = query.target ?? "";
   el.innerHTML = String(html`<form class="bar" id="f"><input type="hidden" name="tab" value="${tab}">${select("group", "처리", [["active", "처리 전"], ["done", "처리 완료"], ["all", "처리 전체"]], group)}${dispute ? "" : select("target", "대상", [["", "대상 전체"], ...Object.entries(TARGET).filter(([k]) => k !== "order")], target)}</form>
     <p class="note">${dispute
-      ? "도착한 코멘트에 문제가 있다고 신고한 주문이에요. 처리할 때까지 자동 확정과 정산이 멈춰요. 환불이 필요하면 주문번호를 눌러 「강제 취소 · 환불」을 해 주세요."
+      ? "도착한 코멘트에 문제가 있다고 신고한 주문이에요. 그동안 자동 확정과 정산이 멈추고, 신고를 처리한 뒤에도 학생이 직접 확인해야 정산돼요. 환불이 필요하면 주문번호를 눌러 「강제 취소 · 환불」을 해 주세요."
       : "처리 순서는 접수 → 확인 → 조치예요. 신고 사유에 해당하지 않으면 기각해요. 누가 신고했는지는 상대에게 알리지 않아요."}</p><div id="list"></div>`);
   onFilter(el.querySelector("#f"), (v) => (location.hash = link("/reports", v)));
   const listEl = el.querySelector("#list");

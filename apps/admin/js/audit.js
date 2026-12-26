@@ -17,9 +17,10 @@ const ACTION = {
   "anonymity.approve": "이름 가리기 승인", "anonymity.reject": "이름 가리기 반려", "anonymity.revoke": "실명으로 되돌림",
   "fee_policy.create": "수수료 추가", "settlement.mark_paid": "수동 지급 완료", "payout.create": "지급 요청", "media.retry_delete": "파일 다시 지우기",
   "schedule_candidate.approve": "일정 후보 올림", "competition_source.create": "공식 페이지 추가",
+  "fix_request.close": "보완 요청 처리 마침",
   "category.create": "분야 추가", "category.update": "분야 변경",
 };
-const TARGET = { user: "회원", order: "주문", expert: "선생님", expert_profile: "선생님", expert_document: "서류", expert_media: "영상", comment_note: "악보", inquiry: "문의", report: "신고", review: "리뷰", app_setting: "정책", category: "분야", settlement: "정산", payout: "지급", media_file: "파일", fee_policy: "수수료" };
+const TARGET = { user: "회원", order: "주문", expert: "선생님", expert_profile: "선생님", expert_document: "서류", expert_media: "영상", comment_note: "악보", inquiry: "문의", comment_fix_request: "보완 요청", report: "신고", review: "리뷰", app_setting: "정책", category: "분야", settlement: "정산", payout: "지급", media_file: "파일", fee_policy: "수수료" };
 
 const KEY = { from: "이전", to: "이후", careerLine: "대표 경력", email: "이메일", status: "상태", hidden: "숨김", title: "제목", amount: "금액", count: "건수", month: "정산 달", categoryId: "분야", expertIds: "선생님", isOpen: "오픈", isActive: "노출", sortOrder: "순서", name: "이름", genre: "장르", hidePhoto: "사진 가리기" };
 const STATUS = { draft: "작성 중", pending: "심사 대기", approved: "승인", rejected: "반려", revoked: "자격 해제", active: "정상", suspended: "이용 정지", true: "예", false: "아니요" };

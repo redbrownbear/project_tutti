@@ -37,7 +37,7 @@ export async function fixRequestsPage(el, { query }) {
         <thead><tr><th>주문번호</th><th>코멘트</th><th>이유</th><th>요청</th><th>남은 기한</th><th>상태</th><th></th></tr></thead>
         <tbody>${rows.map((f) => html`<tr data-id="${f.orderId}"><td class="mono">${orderNo(f.orderId)}</td><td class="wr"><b>${f.orderTitle ?? "코멘트"}</b><br><small>${nameOf(f.expert)} · ${mask(f.buyer)}</small></td>
           <td class="wr">${REASON[f.reasonCode] ?? f.reasonCode}${f.body ? html`<br><small>학생: ${f.body}</small>` : ""}${f.replyBody ? html`<br><small>선생님: ${f.replyBody}</small>` : ""}${f.escalatedAt ? html`<br><small>${f.escalatedBy === "system" ? "답 기한 지남" : "답장에 동의 안 함"} · ${dateText(f.escalatedAt, true)}</small>` : ""}${f.closedNote ? html`<br><small>처리: ${f.closedNote}</small>` : ""}</td>
-          <td>${dateText(f.createdAt, true)}</td><td>${f.status === "waiting" ? dday(f.respondBy) : "—"}</td><td><span class="chip ${CHIP[f.status] ?? ""}">${FIX_STATUS[f.status] ?? f.status}</span></td>
+          <td>${dateText(f.createdAt, true)}</td><td>${f.status === "waiting" ? (new Date(f.respondBy) < new Date() ? html`<span class="chip r">기한 지남</span>` : dday(f.respondBy)) : "—"}</td><td><span class="chip ${CHIP[f.status] ?? ""}">${FIX_STATUS[f.status] ?? f.status}</span></td>
           <td>${f.status === "closed" ? "" : html`<button type="button" class="btn s ${f.status === "escalated" ? "p" : ""}" data-close="${f.id}">처리 마침</button>`}</td></tr>`)}</tbody></table></div>`;
     });
   await draw();
@@ -50,19 +50,24 @@ export async function fixRequestsPage(el, { query }) {
     }
     const f = rows.find((r) => r.id === b.dataset.close);
     if (!f) return;
-    const v = await confirmDialog({
-      title: "보완 요청 처리 마침",
-      body: `${esc(f.orderTitle ?? "")} · ${esc(REASON[f.reasonCode] ?? "")}<br>마치면 자동 확정이 다시 시작되고, 연결된 신고도 해결로 바뀌어요. 환불이 필요하면 먼저 주문 상세에서 환불해 주세요.`,
-      fields: [{ key: "note", label: "처리 내용(기록에 남아요)", type: "textarea", required: true }],
-      ok: "처리 마침",
-    });
-    if (!v) return;
-    await busy(b, async () => {
-      await api.closeFixRequest(f.id, v.note.trim());
-      toast("처리를 마쳤어요");
-      draw();
-    });
+    await closeFix(b, f, draw);
   };
+}
+
+/** 보완 요청 처리 마침(이 화면과 주문 상세가 함께 쓴다) */
+export async function closeFix(button, f, done) {
+  const v = await confirmDialog({
+    title: "보완 요청 처리 마침",
+    body: `${[f.orderTitle, REASON[f.reasonCode]].filter(Boolean).map(esc).join(" · ")}<br>마치면 자동 확정이 다시 시작되고, 연결된 신고도 해결로 바뀌어요. 환불이 필요하면 먼저 주문 상세에서 환불해 주세요.`,
+    fields: [{ key: "note", label: "처리 내용(기록에 남아요)", type: "textarea", required: true }],
+    ok: "처리 마침",
+  });
+  if (!v) return;
+  await busy(button, async () => {
+    await api.closeFixRequest(f.id, v.note.trim());
+    toast("처리를 마쳤어요");
+    done();
+  });
 }
 
 function orderList(el, tab) {
