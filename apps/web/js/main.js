@@ -111,7 +111,7 @@ document.addEventListener("click", (e) => {
 
 const router = createRouter(routes, document.getElementById("app"), {
   notFound: (el) => {
-    el.innerHTML = String(html`<div class="wrap pgh"><h1>${t("common.page_not_found")}</h1><p><a class="lnk" href="/">${t("common.go_home")}</a></p></div>`);
+    el.innerHTML = String(html`<div class="wrap"><div class="state empty"><b>${t("common.page_not_found")}</b><p>${t("common.not_found_sub")}</p><a class="b sm" href="/">${t("common.go_home")}</a></div></div>`);
   },
   before: async (route, ctx) => {
     if (route.redirect) return route.redirect(ctx);

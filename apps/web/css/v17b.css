@@ -176,7 +176,7 @@ body.popon #opm { z-index: 70; }
   .my17 .cols.l { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .my17 .side { position: static; min-width: 0; }
   .my17 .side .me { padding-bottom: 14px; border: 0; flex-wrap: nowrap; }
-  .my17 .side nav { display: flex; gap: 6px; overflow-x: auto; margin: 0 -18px; padding: 0 18px 4px; border: 0; scrollbar-width: none; }
+  .my17 .side nav { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; border: 0; scrollbar-width: none; }
   .my17 .side nav h6, .my17lo { display: none; }
   .my17 .side nav a { flex: none; gap: 6px; height: 38px; padding: 0 14px; border: 1px solid #e6e5e0; border-radius: 19px; font-size: 14px; }
   .my17 .side nav a.on { background: #191917; border-color: #191917; color: #fff; box-shadow: none; }
