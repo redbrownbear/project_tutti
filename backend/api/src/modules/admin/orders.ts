@@ -451,6 +451,9 @@ export async function getOrderForAdmin(db: Db, id: string): Promise<AdminOrderDe
        select 'score', s.seq, coalesce(m.file_type, ''), 'buyer', m.file_size, null, m.status, s.created_at::text
          from submissions s join media_files m on m.id = s.score_file_id where s.order_id = $1
        union all
+       select 'score', s.seq, 'imslp', 'buyer', null, null, 'uploaded', s.created_at::text
+         from submissions s where s.order_id = $1 and s.score_imslp is not null
+       union all
        select 'comment', s.seq, coalesce(m.file_type, ''), 'expert', m.file_size, m.duration_ms, m.status, c.created_at::text
          from comments c join submissions s on s.id = c.submission_id join media_files m on m.id = coalesce(c.attachment_file_id, c.voice_file_id)
         where s.order_id = $1 and c.deleted_at is null
