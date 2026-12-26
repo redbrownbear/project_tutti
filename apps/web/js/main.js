@@ -1,5 +1,6 @@
 import { finishSocialLogin, showJoinNotice } from "./login-flow.js";
 import { api } from "./api.js";
+import { maybeOnboard } from "./onboarding.js";
 import { finishPayment } from "./pay-flow.js";
 import { captureRef } from "./referral.js";
 import { createRouter, currentPath } from "./router.js";
@@ -82,7 +83,7 @@ function drawHeader() {
   const meHref = teacherMode ? "/pro/profile" : "/my";
   // 프로필을 누르면 펼침: 이름 · 학생/선생님 · 로그인 방식 + 마이페이지 · 로그아웃(잠긴 동안은 로그아웃만)
   right.push(session.user
-    ? html`<details class="pmenu"><summary class="fme${teacherMode ? " hme" : ""}${on([meHref, "/help"]) ? " on" : ""}" title="${name ? t("header.user_name", { name }) : t("header.my_info")}" aria-label="${t("header.my_info")}"><i>${((teacherMode && session.expert?.displayName) || name || "나")[0]}</i>${teacherMode && session.expert?.displayName ? html`<span>${t("hd.teacher_name", { name: session.expert.displayName })}</span>` : ""}</summary>
+    ? html`<details class="pmenu"><summary class="fme${teacherMode ? " hme" : ""}${on([meHref, "/help", ...(teacherMode ? [] : ["/schedules"])]) ? " on" : ""}" title="${name ? t("header.user_name", { name }) : t("header.my_info")}" aria-label="${t("header.my_info")}"><i>${((teacherMode && session.expert?.displayName) || name || "나")[0]}</i>${teacherMode && session.expert?.displayName ? html`<span>${t("hd.teacher_name", { name: session.expert.displayName })}</span>` : ""}</summary>
         <div class="lang-menu pm" role="menu"><div class="pmh"><b>${teacherMode && session.expert?.displayName ? t("hd.teacher_name", { name: session.expert.displayName }) : name}</b><small>${teacherMode ? t("common.teacher") : t("hd.student")} · ${loginMethod()}</small></div>
           ${teacherMode && locked ? "" : html`<a role="menuitem" href="${meHref}">${t("hd.mypage")}</a>`}<button type="button" role="menuitem" data-logout>${t("hd.logout")}</button></div></details>`
     : html`<a class="fbt ln" href="/login">${t("header.login")}</a>`);
@@ -141,8 +142,23 @@ const router = createRouter(routes, document.getElementById("app"), {
     if (current.startsWith("/pro") || ((current === "/lessons" || current === "/chat") && new URLSearchParams(location.search).get("as") === "expert")) teacherCtx = true;
     else if (!SHARED.test(current)) teacherCtx = false;
     drawHeader();
+    askSignup();
   },
 });
+// 처음 로그인한 학생에게 가입 질문을 띄운다(웹 v17: 어느 화면이든 로그인 바로 뒤). 방금 가입했으면 가입 안내 창을 닫은 뒤에
+let joinNotice = Promise.resolve();
+function askSignup() {
+  (session.user ? whenUserLoaded() : whenReady())
+    .then(() => maybeOnboard({ user: session.user, expert: session.expert, path: () => current, before: joinNotice }))
+    .catch(() => {});
+}
+window.addEventListener("lessonlink:onboarded", async () => {
+  await refreshMe();
+  drawHeader();
+  // 찾기 화면은 방금 고른 값으로 다시 그린다. 신청 등 다른 화면은 하던 그대로 둔다
+  if (current === "/" || current === "/find") router.reload();
+});
+window.addEventListener("lessonlink:logout", () => logout("/").catch(() => {}));
 // 주문 · 코멘트 화면은 링크(알림 · 공유)로 바로 들어와도 내 역할(선생님 · 수강생)에 맞는 메뉴를 보여 준다
 window.addEventListener("lessonlink:role", (e) => {
   // detail: 'expert' | 'buyer' 또는 { role, lesson } — 레슨 주문 화면이면 '레슨' 메뉴에 불을 켠다(QA L-10)
@@ -189,7 +205,7 @@ if (location.pathname === "/" && !location.search) {
 }
 // 토스 결제창에서 돌아왔으면 로그인 상태를 확인한 뒤 승인한다
 const payMessage = location.search.includes("paid=") || location.search.includes("payfail=") ? (await whenReady(), await finishPayment()) : null;
+if (joined) joinNotice = showJoinNotice(joined, { withdraw: () => api.withdraw("가입 직후 취소"), logout, toast }).catch((err) => toast(err?.message ?? t("common.failed")));
 router.start();
 if (loginError) toast(loginError);
-if (joined) showJoinNotice(joined, { withdraw: () => api.withdraw("가입 직후 취소"), logout, toast }).catch((err) => toast(err?.message ?? t("common.failed")));
 if (payMessage) toast(payMessage);
