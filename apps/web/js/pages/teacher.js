@@ -39,7 +39,7 @@ export async function teacherPage(el, { params }) {
         typeof p.comment_fix_request_days === "number" ? tr("v16.tp_get_fix", { n: p.comment_fix_request_days }) : tr("v16.tp_get_fix0"),
         tr("v16.tp_get_scores"),
       ];
-      const arrive = typeof p.order_feedback_deadline_hours === "number" ? tr("v16.tp_arrive", { period: hoursText(p.order_feedback_deadline_hours) }) : "";
+      const arrive = typeof p.order_feedback_deadline_hours === "number" ? tr("v17a.tp_arrive", { period: hoursText(p.order_feedback_deadline_hours) }) : "";
       return html`<div class="w5F tpv6"><div class="fpr"><div class="fin">
         <div class="id"><span class="av">${pic(t)}</span><div>
           <h1>${name}</h1>
