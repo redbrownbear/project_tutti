@@ -78,6 +78,9 @@ export const api = {
   uploadStatus: (id) => client.get(`/uploads/${id}`),
   pendingUploads: () => client.get("/uploads/pending"),
   submit: (orderId, body) => client.post(`/orders/${orderId}/submissions`, body),
+  // 악보 칸: IMSLP에서 곡 찾기 · 그 곡의 악보(판본)
+  imslpWorks: (q) => client.get("/imslp/works", { query: { q } }),
+  imslpScores: (page) => client.get("/imslp/scores", { query: { page } }),
   submissions: (orderId) => client.get(`/orders/${orderId}/submissions`),
   submission: (id) => client.get(`/submissions/${id}`),
   comments: (submissionId) => client.get(`/submissions/${submissionId}/comments`),

@@ -1,5 +1,6 @@
 // 신청 정보(웹 v17): 신청 화면의 목표별 칸과, 그 내용을 학생 · 선생님 화면에 같은 이름표로 보여 주는 조각.
 // 예전 주문(칸 없이 note 글만 있는 것)은 「남긴 메모」로 그대로 보인다.
+import { imslpText } from "../imslp.js";
 import { api } from "../api.js";
 import { levelName } from "../onboarding.js";
 import { t } from "../shared/i18n.js";
@@ -71,9 +72,12 @@ function perfRow(s, len) {
   const act = s.youtube ? html`<a class="b sm" href="${s.youtube.url}" target="_blank" rel="noopener">${t("v17c.sent_play")}</a>` : "";
   return fileRow(audio ? t("v17c.sent_audio") : t("v17c.sent_video"), s.youtube ? t("w16c.up_youtube") : audio ? t("w16c.up_audio") : t("w16c.up_video"), small, act);
 }
-const scoreRow = (s) =>
-  fileRow(t("v17c.sent_score"), t("w16c.up_score"), [s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize), s.score.expired ? t("viewer.score_expired") : ""].filter(Boolean).join(" · "),
-    s.score.expired ? "" : html`<button type="button" class="b sm" data-w17file="${s.score.id}">${t("v17c.sent_view")}</button>`);
+const scoreRow = (s) => {
+  const f = s.scoreImslp;
+  if (f) return fileRow(t("v17c.sent_score"), f.name, `IMSLP · ${imslpText(f)}`, html`<a class="b sm" href="${f.url}" target="_blank" rel="noopener noreferrer">${t("im.open")}</a>`);
+  return s.score ? fileRow(t("v17c.sent_score"), t("w16c.up_score"), [s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize), s.score.expired ? t("viewer.score_expired") : ""].filter(Boolean).join(" · "),
+    s.score.expired ? "" : html`<button type="button" class="b sm" data-w17file="${s.score.id}">${t("v17c.sent_view")}</button>`) : "";
+};
 
 /** 학생 「신청할 때 보낸 내용」 접힘 칸. subs = 제출물 전부(처음 + 다시 올린 것) */
 export function sentFold(o, subs, piece, md) {
@@ -84,9 +88,9 @@ export function sentFold(o, subs, piece, md) {
   const qs = questionsOf(s);
   const len = o.service?.length;
   const q = s.request ? qs : [];
-  const again = list.slice(1).map((x) => html`<h4>${t("v17c.sent_again")} <small>${md(x.createdAt)}</small></h4>${x.carried?.score || !x.score ? "" : scoreRow(x)}${x.carried?.media ? "" : perfRow(x)}${x.resubmitNote ? kv([[t("v17c.re_msg"), x.resubmitNote]]) : ""}`);
+  const again = list.slice(1).map((x) => html`<h4>${t("v17c.sent_again")} <small>${md(x.createdAt)}</small></h4>${x.carried?.score ? "" : scoreRow(x)}${x.carried?.media ? "" : perfRow(x)}${x.resubmitNote ? kv([[t("v17c.re_msg"), x.resubmitNote]]) : ""}`);
   return html`<section class="pn w17rq"><button type="button" class="hd" data-w17fold aria-expanded="false"><span><b>${t("v17c.sent_title")}</b><small>${t("v17c.sent_sub", { n: q.length })}</small></span><em>${t("v17c.sent_open")}</em></button>
-    <div class="bd" hidden><h4>${t("v17c.sent_files")}</h4>${perfRow(s, len?.durationSec)}${s.score ? scoreRow(s) : ""}${again}
+    <div class="bd" hidden><h4>${t("v17c.sent_files")}</h4>${perfRow(s, len?.durationSec)}${scoreRow(s)}${again}
       <h4>${t("v17c.gm_title")}</h4>${kv([...goalRows(last, piece), ...(!s.request && s.note ? [[t("v17c.k_memo"), html`<span class="pre">${s.note}</span>`]] : [])])}
       ${s.request || !s.note ? html`<h4>${t("v17c.sent_q")}</h4>${q.length ? html`<ol class="q">${q.map((x) => html`<li>${x}</li>`)}</ol>` : html`<p class="no">${t("v17c.sent_noq")}</p>`}` : ""}
       <h4>${t("v17c.sent_etc")}</h4>${kv([[t("v17c.sent_name"), last.anonymous ? t("v17c.sent_anon") : t("submit.my_name")], [t("v17c.sent_scores"), last.wantScores ? t("v17c.sent_scores_y") : t("v17c.sent_scores_n")]])}

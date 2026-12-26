@@ -1,5 +1,6 @@
 // 선생님 메뉴 공통 도우미 — 웹 시안 v16(2026-12-22). 날짜 · D-day · 팝업(#opm) · 주문에 딸린 자료 불러오기.
 // 날짜 계산은 한국 시간(KST) 달력 기준. 화면 값은 모두 서버에서 받은 것만 쓴다.
+import { imslpBox } from "../imslp.js";
 import { api } from "../api.js";
 import { t } from "../shared/i18n.js";
 import { html, raw } from "../shared/ui.js";
@@ -131,7 +132,7 @@ export function materialBox(s) {
   const yt = s.youtube;
   return html`<div class="cwpl"><span class="pl" aria-hidden="true">▶</span><div><b>${t("od.perf")} ${sec ? mediaText(m.fileType, sec) : ""}</b><small>${yt ? t("od.perf_yt") : m?.expired ? t("viewer.expired") : t("od.perf_note")}</small></div></div>
     ${yt ? html`<p style="margin-top:10px"><a class="b sm" href="${yt.url}" target="_blank" rel="noopener">${t("viewer.open_youtube")}</a></p>` : m && !m.expired && ["video", "audio"].includes(m.fileType) ? html`<div class="cwdl"><button type="button" class="b sm" data-media-dl="${m.id}">${t("viewer.download")}</button><label class="b sm">${t("viewer.open_downloaded")}<input type="file" data-media-open accept="${m.fileType === "video" ? "video/*" : "audio/*"}" hidden></label></div><div data-media-play></div>` : ""}
-    ${s.score ? html`<div class="cwfile" style="margin-top:12px"><span>${s.score.mimeType === "application/pdf" ? "PDF" : "IMG"}</span><div><b>${t("od.score_file")}</b><small>${s.score.expired ? t("viewer.score_expired") : t("od.score_sub")}</small></div>${s.score.expired ? "" : html`<button type="button" class="b sm" data-score-dl="${s.score.id}">${t("od.dl")}</button>`}</div>` : ""}`;
+    ${s.score ? html`<div class="cwfile" style="margin-top:12px"><span>${s.score.mimeType === "application/pdf" ? "PDF" : "IMG"}</span><div><b>${t("od.score_file")}</b><small>${s.score.expired ? t("viewer.score_expired") : t("od.score_sub")}</small></div>${s.score.expired ? "" : html`<button type="button" class="b sm" data-score-dl="${s.score.id}">${t("od.dl")}</button>`}</div>` : imslpBox(s)}`;
 }
 /** materialBox 안 버튼 동작(내려받기 · 내려받은 파일 열기 · 악보 내려받기). root에 한 번만 건다 */
 export function bindMaterial(root) {

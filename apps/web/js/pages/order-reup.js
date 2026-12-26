@@ -14,7 +14,7 @@ export function reupCard(o, s, reason) {
   const row = (k, name, first, acc) => html`<div class="f" data-re="${k}"><div><b>${name}</b><small data-first="${first}">${first}</small></div><button type="button" class="b sm" data-re-drop hidden>${t("v17c.re_drop")}</button><label class="b sm">${t("v17c.re_pick")}<input type="file" accept="${acc}" hidden></label></div>`;
   const first = (m, yt) => [t("v17c.re_first"), yt ? "YouTube" : m ? bytesText(m.fileSize) : ""].filter(Boolean).join(" · ");
   return html`<div class="pn w17re" id="reup"><h3>${t("v17c.re_title")}</h3>${reason ? html`<p class="why">${t("v17c.re_why")} · ${reason}</p>` : ""}
-    ${["video", "audio"].includes(o.service?.mediaType) ? row("score", t("v17c.re_score"), s?.score ? first(s.score) : t("v17c.v_none"), "application/pdf,image/*") : ""}
+    ${["video", "audio"].includes(o.service?.mediaType) ? row("score", t("v17c.re_score"), s?.score ? first(s.score) : s?.scoreImslp ? `IMSLP · ${s.scoreImslp.name}` : t("v17c.v_none"), "application/pdf,image/*") : ""}
     ${row("play", t("v17c.re_play"), first(s?.media, s?.youtube), accept)}
     ${video ? html`<input class="inp" data-re-yt inputmode="url" autocomplete="off" style="margin-top:8px" aria-label="${t("v17c.re_yt")}" placeholder="${t("v17c.re_yt")}">` : ""}
     ${video && s?.anonymous ? html`<label class="w2fk" data-re-face hidden><input type="checkbox"><span>${t("v16.rq_face_ok")}</span></label>` : ""}

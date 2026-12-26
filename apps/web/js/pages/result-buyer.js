@@ -1,5 +1,6 @@
 // 코멘트 결과(학생, 웹 v16): 필기한 악보 뷰어 · 점수 · 한마디 · 내가 올린 원본 · 질문 답 · 확인 · 보완 요청.
 // viewer.js가 코멘트가 도착한 학생에게 이 화면을 보여 준다(도착 전 · 선생님은 viewer.js 그대로).
+import { imslpBox } from "../imslp.js";
 import { api } from "../api.js";
 import { teacherName } from "../labels.js";
 import { t as tr } from "../shared/i18n.js";
@@ -74,7 +75,7 @@ export async function mountBuyerResult(el, data, reload) {
     <div class="pn"><h3>${tr("w16c.mine_title")}</h3>
       <div class="rsmine"><b>${s.media.fileType === "audio" ? tr("w16c.mine_audio", { d: md(s.createdAt) }) : tr("w16c.mine_video", { d: md(s.createdAt) })}</b><small>${[tr("w16c.mine_sub"), len].filter(Boolean).join(" · ")}</small><div id="rsPlay"></div></div>
       ${local ? html`<p style="margin-top:10px"><button type="button" class="b sm" id="dl">${tr("viewer.download")}</button></p><p class="note" style="margin-top:6px">${tr("viewer.download_note")}</p>` : ""}
-      ${s.score ? html`<div class="up" style="margin-top:10px">${fileIcon(true)}<div class="gr"><b>${tr("w16c.up_score")}</b><small>${[s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize), tr("w16c.mine_score_sub")].filter(Boolean).join(" · ")}</small></div>${s.score.expired ? html`<small class="note">${tr("viewer.score_expired")}</small>` : html`<button type="button" class="b sm" data-act="score">${tr("w16c.mine_view")}</button>`}</div>` : ""}
+      ${s.score ? html`<div class="up" style="margin-top:10px">${fileIcon(true)}<div class="gr"><b>${tr("w16c.up_score")}</b><small>${[s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize), tr("w16c.mine_score_sub")].filter(Boolean).join(" · ")}</small></div>${s.score.expired ? html`<small class="note">${tr("viewer.score_expired")}</small>` : html`<button type="button" class="b sm" data-act="score">${tr("w16c.mine_view")}</button>`}</div>` : imslpBox(s, "margin-top:10px")}
       ${pages.length ? html`<button type="button" class="b w" style="margin-top:10px;display:inline-flex;gap:8px;justify-content:center;align-items:center" data-act="saveall">${ICON.down}${tr("w16c.mine_save_all")}</button>` : ""}</div>
     <div class="pn"><h3>${tr("w16c.qa_title")}</h3>
       ${pairs.length ? pairs.map(({ q, a }, i) => html`<div class="w2qa"><b>${pairs.length > 1 ? `Q${i + 1}` : "Q"}</b><p>${q}</p>${a ? answer(a) : numbered || !loose.length ? html`<b class="a">A</b><p>${tr("v17c.noans")}</p>` : ""}</div>`) : html`<p class="note" style="margin:0">${tr("v17c.noq")}</p>`}

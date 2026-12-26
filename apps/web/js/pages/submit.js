@@ -8,6 +8,7 @@ import { uploadMedia, uploadOne } from "../upload.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
 import { busy, bytesText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { t as tr } from "../shared/i18n.js";
+import { imslpPanel, imslpText, mountImslp } from "../imslp.js";
 import { go } from "../router.js";
 import { startPayment } from "../pay-flow.js";
 import { youtubeDuration, youtubeIdOf } from "../youtube.js";
@@ -89,7 +90,7 @@ export async function submitPage(el, { params }) {
           </div>
           <div class="pn"><h3><i>2</i>${tr("v16.rq_score")}</h3>
             <div class="rqdrop one"><label><input type="file" id="score" accept="application/pdf,image/*" hidden>${IC_DOC}<div><b>${tr("v16.rq_score_btn")}</b><small>${tr("v16.rq_score_small")}</small></div></label></div>
-            <div id="pickedScore"></div></div>
+            <div id="pickedScore"></div>${imslpPanel()}</div>
           <div class="pn"><h3><i>3</i>${tr("v16.rq_piece_sec")}</h3>
             <label class="lab" for="piece" style="margin-top:0">${tr("v16.rq_piece")}</label><input class="inp" id="piece" maxlength="100" autocomplete="off">
             <span class="lab">${tr("v16.rq_goal")} <small>${tr("v16.rq_goal_small")}</small></span>
@@ -145,6 +146,7 @@ export async function submitPage(el, { params }) {
   let source = "file";
   let file = null;
   let score = null;
+  let imslp = null; // IMSLP에서 고른 악보(파일과 둘 중 하나만)
   let ytId = null;
   let ytSec = null; // 재생기로 잰 유튜브 길이(초). 못 재면 직접 적는다
   const schools = [];
@@ -205,7 +207,7 @@ export async function submitPage(el, { params }) {
     }
     sendBtn.textContent = beforePay ? tr("v16.rq_to_pay") : source === "youtube" ? tr("submit.link_submit") : tr("submit.upload_submit");
     const srcMissing = source === "youtube" ? !ytId || !ytLen() : !file;
-    const scoreMissing = needScore && !score;
+    const scoreMissing = needScore && !score && !imslp;
     sendBtn.disabled = srcMissing || scoreMissing || pieceMissing || !faceOk();
     const done = beforePay ? tr("submit.done_before_pay") : tr("submit.done_after_pay");
     msg.textContent =
@@ -282,12 +284,27 @@ export async function submitPage(el, { params }) {
       $("#picked").innerHTML = "";
     } else if (rm.dataset.rm === "score") {
       score = null;
+      imslp = null;
+      imslpUi.clear();
       scoreEl.value = "";
       $("#pickedScore").innerHTML = "";
     }
     refreshButton();
   });
   pieceEl.addEventListener("input", refreshButton);
+  const imslpUi = mountImslp($("#imslp"), (p) => {
+    imslp = p;
+    score = null;
+    scoreEl.value = "";
+    $("#pickedScore").innerHTML = String(upRow(`${p.title} · ${p.file.name}`, `IMSLP · ${imslpText(p.file)}`, "score"));
+    // 곡 칸이 비어 있으면 고른 곡 이름을 넣어 준다
+    if (!pieceEl.value.trim()) pieceEl.value = p.title.slice(0, 100);
+    refreshButton();
+  });
+  // 곡 이름을 적었는데 악보가 아직 없으면 알아서 찾아 둔다
+  pieceEl.addEventListener("change", () => {
+    if (!score && !imslp) imslpUi.find(pieceEl.value.trim());
+  });
   // 목표: 하나만 고른다. 고른 목표에 맞는 칸만 연다(입시 · 콩쿠르 · 연주)
   $("#goal").addEventListener("click", (e) => {
     const b = e.target.closest("[data-g]");
@@ -342,6 +359,8 @@ export async function submitPage(el, { params }) {
   });
   scoreEl.addEventListener("change", () => {
     score = scoreEl.files?.[0] ?? null;
+    imslp = null;
+    imslpUi.clear();
     $("#pickedScore").innerHTML = score ? String(upRow(score.name, `${bytesText(score.size)} · ${score.type || tr("submit.unknown_type")}`, "score")) : "";
     refreshButton();
   });
@@ -359,6 +378,7 @@ export async function submitPage(el, { params }) {
 
   const lock = (on) => {
     for (const x of [fileEl, scoreEl, ytEl, anonEl, $("#ytAdd")]) if (x) x.disabled = on;
+    imslpUi.lock(on);
   };
 
 
@@ -394,6 +414,7 @@ export async function submitPage(el, { params }) {
         // 영상은 정해졌으니 고르는 칸은 숨기고, 악보 · 남길 말은 여기서 함께 낸다
         el.querySelector("#srcPanel").hidden = true;
         scoreEl.disabled = false;
+        imslpUi.lock(false);
         refreshButton();
       } else {
         msg.textContent = tr("submit.blur_failed");
@@ -450,13 +471,16 @@ export async function submitPage(el, { params }) {
             throw new Error(tr("submit.score_failed", { name: score.name, reason: e?.message ?? tr("lesson.upload_failed") }));
           })
         : null;
-      await api.submit(params.id, { ...body, ...extra, ...(scoreMediaId ? { scoreMediaId } : {}), ...(request ? { request } : {}) });
+      await api.submit(params.id, { ...body, ...extra, ...(scoreMediaId ? { scoreMediaId } : imslp ? { scoreImslp: { page: imslp.page, fileId: imslp.fileId } } : {}), ...(request ? { request } : {}) });
       toast(beforePay ? tr("submit.uploaded_pay") : tr("submit.submitted"));
       go(`/orders/${params.id}${beforePay ? "" : "?done=1"}`);
     } catch (err) {
       msg.textContent = err?.message ?? tr("submit.retry");
       lock(!!readyMediaId);
-      if (readyMediaId) scoreEl.disabled = false;
+      if (readyMediaId) {
+        scoreEl.disabled = false;
+        imslpUi.lock(false);
+      }
       sendBtn.disabled = false;
     }
   });
