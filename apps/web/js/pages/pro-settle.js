@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { session } from "../session.js";
+import { uploadOne } from "../upload.js";
 import { kym, kymd, md } from "./tv16.js";
 
 const SETTLE = {
@@ -206,9 +207,11 @@ const SELLER = {
 /** 정산 계좌 — 페이플(실명조회) 또는 토스 셀러로 등록. 계좌번호는 지급대행 회사에만 보내고 화면에는 끝 4자리만 */
 export function renderPayoutAccount(box, { card = false, onData } = {}) {
   let provider = "toss";
+  let current = null;
   const draw = () =>
     view(box, () => api.payoutAccount(), ({ account: a, available, provider: pv }) => {
       provider = pv ?? "toss";
+      current = a ?? null;
       const st = a?.status ? SELLER[a.status] : null;
       onData?.(a ?? null);
       // 정산 화면(시안 v16): 「받는 계좌」 카드 — 은행 · 가린 계좌번호 · 예금주 · 변경
@@ -229,7 +232,7 @@ export function renderPayoutAccount(box, { card = false, onData } = {}) {
     const b = e.target.closest("[data-acct]");
     if (!b) return;
     if (provider === "payple") return savePayple(b, draw);
-    if (provider === "bank") return saveBank(b, draw);
+    if (provider === "bank") return saveBank(current, draw);
     const v = await confirmDialog({
       title: tr("pro.145"),
       body: tr("pro.146"),
@@ -302,12 +305,31 @@ async function savePayple(b, draw) {
   });
 }
 
-/** 자체 정산: 은행 · 계좌번호 · 예금주 + 수집 안내 동의. 창 안에서 저장해서 예금주가 달라도 적은 값이 남는다 */
-async function saveBank(b, draw) {
+/**
+ * 자체 정산: 먼저 개인 / 개인사업자 / 법인사업자를 고르고, 은행 · 계좌번호 · 예금주(사업자는 사업자등록번호 · 상호 · 대표자도) + 수집 안내 동의.
+ * 창 안에서 저장해서 예금주가 달라도 적은 값이 남는다. cur = 지금 등록된 계좌(있으면 구분 · 사업자 정보를 미리 채운다)
+ */
+async function saveBank(cur, draw) {
+  const k = await confirmDialog({
+    title: tr("pro.145"),
+    body: tr("pro.acct_kind_body"),
+    fields: [{ key: "type", label: tr("pro.acct_kind"), type: "select", options: BIZ, value: cur?.businessType ?? "INDIVIDUAL" }],
+    ok: tr("pro.tax_next"),
+  });
+  if (!k) return;
+  const biz = k.type !== "INDIVIDUAL";
+  const digits = (x) => String(x ?? "").replace(/\D/g, "");
   const v = await confirmDialog({
     title: tr("pro.145"),
-    body: `${tr("pro.self_bank_body")}<br><br>${tr("pro.self_bank_notice")}`,
+    body: `${tr(biz ? "pro.acct_biz_holder" : "pro.self_bank_body")}<br><br>${tr("pro.self_bank_notice")}`,
     fields: [
+      ...(biz
+        ? [
+            { key: "bizNumber", label: tr("pro.biz_no"), required: true, value: cur?.businessNumber ?? "" },
+            { key: "bizName", label: tr("pro.tax_biz_name"), required: true, value: cur?.companyName ?? "" },
+            { key: "bizOwner", label: tr("pro.biz_owner"), required: true, value: cur?.representativeName ?? "" },
+          ]
+        : []),
       { key: "bankCode", label: tr("pro.148"), type: "select", options: BANKS, value: "004" },
       { key: "accountNumber", label: tr("pro.149"), required: true },
       { key: "holderName", label: tr("pro.150"), required: true },
@@ -315,16 +337,27 @@ async function saveBank(b, draw) {
     ],
     ok: tr("pro.156"),
     validate: async (x) => {
+      if (biz && digits(x.bizNumber).length !== 10) return tr("pro.biz_no_invalid");
       if (!x.consent) return tr("pro.self_consent_required");
-      await api.savePayoutAccount({ bankCode: x.bankCode, accountNumber: String(x.accountNumber ?? "").replace(/\D/g, ""), holderName: x.holderName.trim(), consent: true });
+      await api.savePayoutAccount({
+        bankCode: x.bankCode,
+        accountNumber: digits(x.accountNumber),
+        holderName: x.holderName.trim(),
+        consent: true,
+        taxpayerKind: biz ? "business" : "individual",
+        ...(biz ? { business: { type: k.type, number: digits(x.bizNumber), name: x.bizName.trim(), owner: x.bizOwner.trim() } } : {}),
+      });
       return null;
     },
   });
   if (!v) return;
   toast(tr("pro.158"));
   draw();
+  // 구분이 바뀌면 세무 정보 · 서류 칸도 달라진다
+  document.dispatchEvent(new CustomEvent("payout-account-saved"));
 }
 
+const DOC_ST = { pending: [tr("pro.doc_pending"), "y"], verified: [tr("pro.doc_verified"), "g"], rejected: [tr("pro.doc_rejected"), "r"] };
 const PAYOUT_ST = {
   pending: [tr("pro.self_st_preparing"), "y"],
   reviewing: [tr("pro.self_st_preparing"), "y"],
@@ -340,9 +373,11 @@ const PAYOUT_ST = {
 function renderSelfSettlement(box) {
   let profile = null;
   let rrnOpen = false;
+  let kind = "individual";
   const draw = () =>
-    view(box, () => api.selfSettlement(), ({ enabled, registrationOpen, rrnOpen: ro, taxProfile, payouts, adjustments }) => {
+    view(box, () => api.selfSettlement(), ({ enabled, registrationOpen, rrnOpen: ro, taxProfile, payouts, adjustments, taxpayerKind, documents = [] }) => {
       profile = taxProfile;
+      kind = taxpayerKind ?? taxProfile?.taxpayerKind ?? "individual";
       rrnOpen = ro === true;
       if (!enabled) return raw("");
       const open = adjustments.filter((a) => a.status === "open").reduce((s, a) => s + a.amountKrw, 0);
@@ -357,6 +392,15 @@ function renderSelfSettlement(box) {
                     : ""}</dl>`
             : html`<p class="note">${registrationOpen === false ? tr("pro.self_tax_closed") : tr("pro.self_tax_none")}</p>`}
           ${registrationOpen === false ? "" : html`<p style="margin-top:12px"><button type="button" class="b dk" data-tax>${taxProfile ? tr("pro.self_tax_edit") : tr("pro.self_tax_register")}</button></p>`}</div>
+        ${documents.length
+          ? html`<div class="pn" style="margin-bottom:16px"><h3>${tr("pro.docs_title")}</h3><p class="note" style="margin-bottom:8px">${tr("pro.docs_body")}</p>
+              <dl class="kv">${documents.map((d) => {
+                const st = d.document ? DOC_ST[d.document.status] : null;
+                return html`<dt>${tr(`pro.doc_${d.type}`)} <small>(${tr(d.required ? "pro.doc_required" : "pro.doc_optional")})</small></dt>
+                  <dd>${st ? raw(`<span class="st ${st[1]}">${st[0]}</span>`) : tr("pro.doc_none")}${d.document?.status === "rejected" && d.document.reviewNote ? html` <small>${d.document.reviewNote}</small>` : ""}
+                    ${registrationOpen === false ? "" : html` <label class="b sm" style="cursor:pointer">${tr(d.document ? "pro.doc_replace" : "pro.doc_upload")}<input type="file" hidden accept="image/*,application/pdf" data-docf="${d.type}"></label>`}</dd>`;
+              })}</dl></div>`
+          : ""}
         <div class="pn" style="margin-bottom:16px"><h3>${tr("pro.self_payouts")}</h3>
           ${open < 0 ? html`<p class="note" style="margin-bottom:8px">${tr("pro.self_open_adjust", { amount: won(-open) })}</p>` : ""}
           ${payouts.length
@@ -368,16 +412,33 @@ function renderSelfSettlement(box) {
             : html`<p class="note">${tr("pro.self_no_payouts")}</p>`}</div>`;
     });
   draw();
+  // 계좌를 저장하며 구분이 바뀌면 세무 정보 · 서류 칸을 다시 그린다(화면을 떠났으면 듣기를 그만둔다)
+  const onAccount = () => (box.isConnected ? draw() : document.removeEventListener("payout-account-saved", onAccount));
+  document.addEventListener("payout-account-saved", onAccount);
+  box.onchange = (e) => {
+    const inp = e.target.closest("[data-docf]");
+    const file = inp?.files?.[0];
+    if (!file) return;
+    busy(null, async () => {
+      const fileId = await uploadOne(file, undefined, undefined, "verification");
+      await api.addSettlementDocument({ type: inp.dataset.docf, fileId });
+      toast(tr("credentials.066"));
+      draw();
+    });
+  };
   box.onclick = async (e) => {
     const b = e.target.closest("[data-tax]");
     if (!b) return;
-    // 먼저 사업자 여부를 고르고, 그에 맞는 칸만 보여 준다
-    const k = await confirmDialog({
-      title: tr("pro.self_tax_title"),
-      body: tr("pro.self_tax_body"),
-      fields: [{ key: "kind", label: tr("pro.tax_kind"), type: "select", options: [["individual", tr("pro.tax_kind_ind")], ["business", tr("pro.tax_kind_biz")]], value: profile?.taxpayerKind ?? "individual" }],
-      ok: tr("pro.tax_next"),
-    });
+    // 계좌를 등록하며 고른 구분을 그대로 쓴다. 계좌가 아직 없으면 여기서 사업자 여부를 고른다
+    const acct = (await api.payoutAccount().catch(() => null))?.account ?? null;
+    const k = acct?.provider === "bank"
+      ? { kind }
+      : await confirmDialog({
+          title: tr("pro.self_tax_title"),
+          body: tr("pro.self_tax_body"),
+          fields: [{ key: "kind", label: tr("pro.tax_kind"), type: "select", options: [["individual", tr("pro.tax_kind_ind")], ["business", tr("pro.tax_kind_biz")]], value: profile?.taxpayerKind ?? "individual" }],
+          ok: tr("pro.tax_next"),
+        });
     if (!k) return;
     const biz = k.kind === "business";
     const v = await confirmDialog({
@@ -387,7 +448,7 @@ function renderSelfSettlement(box) {
         { key: "incomeType", label: tr("pro.self_income_type"), type: "select", options: [["business", tr("pro.self_income_business")], ["other", tr("pro.self_income_other")]], value: profile?.incomeType ?? "business" },
         { key: "legalName", label: tr(biz ? "pro.154" : "pro.self_legal_name"), required: true, value: profile?.legalName ?? "" },
         ...(biz
-          ? [{ key: "bizNumber", label: tr("pro.155"), required: true, value: profile?.bizNumber ?? "" }, { key: "bizName", label: tr("pro.tax_biz_name"), required: true, value: profile?.bizName ?? "" }]
+          ? [{ key: "bizNumber", label: tr("pro.biz_no"), required: true, value: profile?.bizNumber ?? acct?.businessNumber ?? "" }, { key: "bizName", label: tr("pro.tax_biz_name"), required: true, value: profile?.bizName ?? acct?.companyName ?? "" }]
           : rrnOpen
             ? [{ key: "rrn", label: tr("pro.tax_rrn"), type: "password", required: !profile?.rrnMasked, placeholder: profile?.rrnMasked ? tr("pro.tax_rrn_keep", { no: profile.rrnMasked }) : "" }]
             : []),
@@ -401,7 +462,7 @@ function renderSelfSettlement(box) {
           legalName: x.legalName.trim(),
           consent: true,
           taxpayerKind: k.kind,
-          ...(biz ? { bizNumber: x.bizNumber, bizName: x.bizName.trim() } : x.rrn ? { rrn: x.rrn } : {}),
+          ...(biz ? { bizNumber: x.bizNumber, bizName: x.bizName.trim(), bizOwner: x.legalName.trim(), ...(acct?.businessType && acct.businessType !== "INDIVIDUAL" ? { bizType: acct.businessType } : {}) } : x.rrn ? { rrn: x.rrn } : {}),
         });
         return null;
       },

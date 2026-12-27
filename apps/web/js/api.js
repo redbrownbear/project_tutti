@@ -114,6 +114,7 @@ export const api = {
   settlements: () => client.get("/settlements"),
   selfSettlement: () => client.get("/settlements/self"),
   saveTaxProfile: (body) => client.put("/settlements/tax-profile", body),
+  addSettlementDocument: (body) => client.post("/settlements/documents", body),
   payoutAccount: () => client.get("/payout-account"),
   savePayoutAccount: (body) => client.put("/payout-account", body),
   acceptQuota: () => client.get("/experts/profile/intake"),
