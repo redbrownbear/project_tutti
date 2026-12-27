@@ -54,6 +54,17 @@ const bankAccountBody = z
     holderName: z.string().trim().min(1).max(50),
     /** 계좌 수집 안내에 동의(웹). 예전 앱은 보내지 않는다 */
     consent: z.literal(true).optional(),
+    /** 개인 / 사업자. 사업자는 business가 있어야 한다 */
+    taxpayerKind: z.enum(['individual', 'business']).optional(),
+    business: z
+      .object({
+        type: z.enum(['INDIVIDUAL_BUSINESS', 'CORPORATE']),
+        number: z.string().max(20),
+        name: z.string().trim().min(1).max(100),
+        owner: z.string().trim().min(1).max(50),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

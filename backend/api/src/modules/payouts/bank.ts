@@ -13,7 +13,10 @@ import type { Db } from '../../lib/db/types.js';
 import { csvCell } from '../../lib/csv.js';
 import { ApiError } from '../../lib/errors.js';
 import { adjustPaidSettlement, computeWithholding, currentTaxRule, getTaxProfile, logSettlementEvent } from '../settlements/tax.js';
-import type { IncomeType, TaxpayerKind } from '../settlements/tax.js';
+import type { BizType, IncomeType, TaxpayerKind } from '../settlements/tax.js';
+import { DOC_LABEL, missingSettlementDocs } from '../settlements/documents.js';
+import { validBusinessNumber } from '../experts/business.js';
+import type { BusinessType } from './toss.js';
 import { rrnOpen } from '../settlements/rrn.js';
 import { getSetting } from '../../lib/settings.js';
 import { notify } from '../me/notify.js';
@@ -55,13 +58,17 @@ type AccountRow = {
   account_masked: string;
   holder_name: string;
   account_number_enc: string | null;
+  business_type: BusinessType;
+  company_name: string | null;
+  business_number: string | null;
+  representative_name: string | null;
   updated_at: string;
 };
 
 async function activeBankAccount(db: SqlExecutor, expertId: string): Promise<AccountRow | undefined> {
   return (
     await db.query<AccountRow>(
-      `select id, bank_code, account_masked, holder_name, account_number_enc, updated_at::text
+      `select id, bank_code, account_masked, holder_name, account_number_enc, business_type, company_name, business_number, representative_name, updated_at::text
          from payout_accounts where expert_id = $1 and is_active and provider = 'bank'`,
       [expertId],
     )
@@ -72,11 +79,13 @@ function toAccount(r: AccountRow): PayoutAccount {
   return {
     id: r.id,
     provider: 'bank',
-    businessType: 'INDIVIDUAL',
+    businessType: r.business_type,
     bankCode: r.bank_code,
     accountMasked: r.account_masked,
     holderName: r.holder_name,
-    companyName: null,
+    companyName: r.company_name,
+    businessNumber: r.business_number,
+    representativeName: r.representative_name,
     status: r.account_number_enc ? 'REGISTERED' : 'REVERIFY_REQUIRED',
     canReceive: !!r.account_number_enc,
     updatedAt: r.updated_at,
@@ -97,6 +106,17 @@ async function hasOpenPayout(db: SqlExecutor, expertId: string): Promise<boolean
 }
 const accountLocked = () => new ApiError(409, 'payout.in_progress', '진행 중인 지급이 끝난 뒤에 계좌를 바꿀 수 있어요.');
 
+export type BankAccountInput = {
+  bankCode: string;
+  accountNumber: string;
+  holderName: string;
+  consent?: true | undefined;
+  /** 개인 / 사업자. 보내지 않으면(예전 앱) 이미 등록한 구분을 그대로 둔다 */
+  taxpayerKind?: TaxpayerKind | undefined;
+  /** 사업자일 때만 */
+  business?: { type: BizType; number: string; name: string; owner: string } | undefined;
+};
+
 /**
  * 계좌를 저장한다(이전 계좌는 끄고 계좌번호 원문은 지운다). 가입 중 · 심사 중에도 등록할 수 있다(지급은 승인 뒤 정산이 생겨야 나간다). 예금주 조회 업체가 연결돼 있으면 은행에 등록된 이름과 맞을 때만 저장하고, 세무 정보의 실명과 같은지는 지급할 때 확인한다.
  * 진행 중인 지급이 있으면 바꾸지 못한다(파일에 들어간 계좌와 달라지지 않게).
@@ -105,21 +125,56 @@ export async function saveBankAccount(
   db: Db,
   deps: BankPayoutDeps,
   expertId: string,
-  input: { bankCode: string; accountNumber: string; holderName: string; consent?: true | undefined },
+  input: BankAccountInput,
 ): Promise<PayoutAccount> {
+  if (input.taxpayerKind === 'business') {
+    if (!input.business) throw new ApiError(400, 'payout.company_required', '사업자 정보를 입력해 주세요.');
+    if (!validBusinessNumber(input.business.number)) throw new ApiError(400, 'business.invalid_number', '사업자등록번호를 다시 확인해 주세요.');
+  }
   const st = (await db.query<{ status: string }>('select status from expert_profiles where user_id = $1', [expertId])).rows[0]?.status;
   if (!st || st === 'suspended') throw new ApiError(403, 'expert.not_approved', '선생님으로 가입한 뒤에 정산 계좌를 등록할 수 있어요.');
   if (await hasOpenPayout(db, expertId)) throw accountLocked();
   if (deps.accountHolder) await verifyHolder(db, deps.accountHolder, expertId, input);
   await db.transaction(async (tx) => {
     if (await hasOpenPayout(tx, expertId)) throw accountLocked();
-    const before = await tx.query(
-      `update payout_accounts set is_active = false, account_number_enc = null where expert_id = $1 and is_active returning id`,
+    const before = await tx.query<{ id: string; provider: string; business_type: BusinessType; company_name: string | null; business_number: string | null; representative_name: string | null }>(
+      `update payout_accounts set is_active = false, account_number_enc = null where expert_id = $1 and is_active
+       returning id, provider, business_type, company_name, business_number, representative_name`,
       [expertId],
     );
+    // 구분: 보낸 값 → 없으면 세무 정보 → 없으면 바꾸기 전 계좌
+    const profile = await getTaxProfile(tx, expertId);
+    const prev = before.rows.find((r) => r.provider === 'bank');
+    const biz =
+      input.taxpayerKind === 'business'
+        ? { type: input.business!.type, number: input.business!.number.replace(/-/g, ''), name: input.business!.name.trim(), owner: input.business!.owner.trim() }
+        : input.taxpayerKind === 'individual'
+          ? null
+          : profile
+            ? profile.taxpayerKind === 'business' && profile.bizNumber && profile.bizName
+              ? { type: profile.bizType ?? ('INDIVIDUAL_BUSINESS' as BizType), number: profile.bizNumber, name: profile.bizName, owner: profile.bizOwner }
+              : null
+            : prev && prev.business_type !== 'INDIVIDUAL' && prev.business_number && prev.company_name
+              ? { type: prev.business_type as BizType, number: prev.business_number, name: prev.company_name, owner: prev.representative_name }
+              : null;
+    // 구분을 골라 보냈으면 세무 정보도 같은 값으로 맞춘다. 사업자로 바꾸면 주민등록번호는 지운다(saveTaxProfile과 같음)
+    if (input.taxpayerKind && profile) {
+      if (biz)
+        await tx.query(
+          `update expert_tax_profiles set taxpayer_kind = 'business', biz_number = $2, biz_name = $3, biz_type = $4, biz_owner = $5,
+                  rrn_enc = null, rrn_masked = null, is_foreigner = null, rrn_collected_at = null where user_id = $1`,
+          [expertId, biz.number, biz.name, biz.type, biz.owner],
+        );
+      else
+        await tx.query(
+          `update expert_tax_profiles set taxpayer_kind = 'individual', biz_number = null, biz_name = null, biz_type = null, biz_owner = null where user_id = $1`,
+          [expertId],
+        );
+    }
     await tx.query(
-      `insert into payout_accounts (expert_id, provider, bank_code, account_masked, holder_name, account_number_enc, holder_verified_at, holder_verified_by, consent_at)
-       values ($1, 'bank', $2, $3, $4, $5, case when $6::text is null then null else now() end, $6, case when $7 then now() end)`,
+      `insert into payout_accounts (expert_id, provider, bank_code, account_masked, holder_name, account_number_enc, holder_verified_at, holder_verified_by, consent_at,
+                                    business_type, company_name, business_number, representative_name)
+       values ($1, 'bank', $2, $3, $4, $5, case when $6::text is null then null else now() end, $6, case when $7 then now() end, $8, $9, $10, $11)`,
       [
         expertId,
         input.bankCode,
@@ -128,6 +183,10 @@ export async function saveBankAccount(
         encryptAccount(deps.accountKey, input.accountNumber),
         deps.accountHolder?.name ?? null,
         input.consent === true,
+        biz?.type ?? 'INDIVIDUAL',
+        biz?.name ?? null,
+        biz?.number ?? null,
+        biz?.owner ?? null,
       ],
     );
     // 다른 사람이 계좌를 바꿔 정산금을 가로채는 일을 본인이 바로 알 수 있게
@@ -200,6 +259,7 @@ type Row = {
   holder_verified_at: string | null;
   legal_name: string | null;
   biz_name: string | null;
+  biz_owner: string | null;
   taxpayer_kind: TaxpayerKind | null;
   failure_reason: string | null;
   reviewed_at: string | null;
@@ -216,7 +276,7 @@ const SELECT = `
   select p.id, p.expert_id, u.display_name as expert_name, p.status, p.gross_krw::text, p.adjustment_krw::text,
          p.withholding_income_krw::text, p.withholding_local_krw::text, p.amount_krw::text, p.income_type,
          coalesce(array_length(p.settlement_ids, 1), 0) as settlement_count, coalesce(array_length(p.adjustment_ids, 1), 0) as adjustment_count,
-         a.bank_code, a.account_masked, a.holder_name, a.holder_verified_at::text, t.legal_name, t.biz_name, p.taxpayer_kind, p.failure_reason,
+         a.bank_code, a.account_masked, a.holder_name, a.holder_verified_at::text, t.legal_name, t.biz_name, t.biz_owner, p.taxpayer_kind, p.failure_reason,
          p.reviewed_at::text, p.approved_at::text, p.completed_at::text, p.transfer_provider, p.created_at::text,
          p.payout_account_id, a.account_number_enc, a.is_active as account_active
     from payouts p
@@ -224,10 +284,10 @@ const SELECT = `
     left join users u on u.id = p.expert_id
     left join expert_tax_profiles t on t.user_id = p.expert_id`;
 
-/** 예금주가 세무 정보의 실명 또는 상호와 같은 이름인지 */
-export function holderMatches(holder: string, legalName: string | null, bizName: string | null): boolean {
+/** 예금주가 세무 정보의 실명 · 상호 · 대표자 가운데 하나와 같은 이름인지 */
+export function holderMatches(holder: string, legalName: string | null, bizName: string | null, bizOwner: string | null = null): boolean {
   const h = normalizeName(holder);
-  return [legalName, bizName].some((n) => !!n && normalizeName(n) === h);
+  return [legalName, bizName, bizOwner].some((n) => !!n && normalizeName(n) === h);
 }
 
 const toBankPayout = (r: Row): BankPayout => ({
@@ -248,7 +308,7 @@ const toBankPayout = (r: Row): BankPayout => ({
   holderName: r.holder_name,
   holderVerifiedAt: r.holder_verified_at,
   legalName: r.legal_name,
-  holderMatches: holderMatches(r.holder_name, r.legal_name, r.biz_name),
+  holderMatches: holderMatches(r.holder_name, r.legal_name, r.biz_name, r.biz_owner),
   taxpayerKind: r.taxpayer_kind,
   failureReason: r.failure_reason,
   reviewedAt: r.reviewed_at,
@@ -370,16 +430,19 @@ export async function createBankPayouts(db: Db, adminId: string): Promise<{ payo
       const account = await activeBankAccount(tx, e.expert_id);
       const profile = await getTaxProfile(tx, e.expert_id);
       const rule = profile ? await currentTaxRule(tx, profile.incomeType) : null;
+      const missingDocs = profile ? await missingSettlementDocs(tx, e.expert_id, profile.taxpayerKind) : [];
       const reason = !account?.account_number_enc
         ? '정산 계좌 없음'
         : !profile
           ? '세무 정보(소득 구분 · 원천징수 동의) 없음'
-          : !holderMatches(account.holder_name, profile.legalName, profile.bizName)
+          : !holderMatches(account.holder_name, profile.legalName, profile.bizName, profile.bizOwner)
             ? '예금주가 세무 정보의 실명과 다름'
           : profile.taxpayerKind === 'business' && bizWithheld === null
             ? '사업자 선생님 세금 처리 기준을 정하지 않음(정책)'
           : profile.taxpayerKind === 'individual' && needRrn && !profile.rrnMasked
             ? '주민등록번호 없음'
+          : missingDocs.length
+            ? `확인된 정산 서류 없음(${missingDocs.map((t) => DOC_LABEL[t]).join(' · ')})`
           : !rule
             ? '적용 중인 원천징수 세율 없음'
             : taxable <= 0
@@ -481,7 +544,7 @@ export async function approveBankPayout(db: Db, deps: BankPayoutDeps | undefined
     if (row.status !== 'reviewing') throw conflict('검토 중인 지급만 승인할 수 있어요.');
     if (!row.account_active || !row.account_number_enc) throw conflict('선생님 계좌가 바뀌었어요. 이 지급을 취소하고 다시 만들어 주세요.');
     if (!row.legal_name) throw conflict('선생님 세무 정보가 없어요.');
-    if (!holderMatches(row.holder_name, row.legal_name, row.biz_name))
+    if (!holderMatches(row.holder_name, row.legal_name, row.biz_name, row.biz_owner))
       throw new ApiError(409, 'payout.holder_mismatch', '예금주가 세무 정보의 실명과 달라요. 선생님이 계좌나 세무 정보를 고치도록 이 지급을 취소해 주세요.');
     await tx.query(`update payouts set approved_by = $2, approved_at = now() where id = $1`, [id, adminId]);
     await setStatus(tx, row, 'approved', adminId);

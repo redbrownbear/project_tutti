@@ -22,6 +22,9 @@ export type PayoutAccount = {
   accountMasked: string;
   holderName: string;
   companyName: string | null;
+  /** 자체 정산의 사업자 계좌만: 사업자등록번호(숫자 10자리) · 대표자 */
+  businessNumber?: string | null;
+  representativeName?: string | null;
   /** 토스: 셀러 상태, 페이플: VERIFIED | REVERIFY_REQUIRED */
   status: string | null;
   /** 지급 받을 수 있는 상태인지(본인인증까지 끝남) */

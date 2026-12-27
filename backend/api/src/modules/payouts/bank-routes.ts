@@ -15,6 +15,17 @@ import {
 } from './bank.js';
 import { exportTaxReport, getTaxReport, setTaxFiling } from '../settlements/taxReport.js';
 import { rrnOpen } from '../settlements/rrn.js';
+import { ApiError } from '../../lib/errors.js';
+import {
+  SETTLEMENT_DOC_TYPES,
+  listSettlementDocSlots,
+  listSettlementDocsForAdmin,
+  reviewSettlementDoc,
+  settlementDocFilePath,
+  settlementKind,
+  submitSettlementDoc,
+} from '../settlements/documents.js';
+import type { SettlementDocStatus } from '../settlements/documents.js';
 import type { BankPayoutStatus } from './bank.js';
 import { autoTransferReady, sendBankPayout, syncBankTransfers } from './bankTransfer.js';
 
@@ -28,6 +39,8 @@ const taxProfileBody = z
     rrn: z.string().max(20).optional(),
     bizNumber: z.string().max(20).optional(),
     bizName: z.string().trim().min(1).max(100).optional(),
+    bizType: z.enum(['INDIVIDUAL_BUSINESS', 'CORPORATE']).optional(),
+    bizOwner: z.string().trim().min(1).max(50).optional(),
   })
   .strict();
 const taxRuleBody = z
@@ -38,6 +51,9 @@ const taxRuleBody = z
     note: z.string().trim().max(500).optional(),
   })
   .strict();
+const settlementDocBody = z.object({ type: z.enum(SETTLEMENT_DOC_TYPES), fileId: z.uuid() }).strict();
+const docReasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+const DOC_STATUSES = ['pending', 'verified', 'rejected'] as const;
 const cancelBody = z.object({ reason: z.string().trim().min(1).max(300) }).strict();
 const resultBody = z
   .object({
@@ -54,7 +70,11 @@ const exportBody = z.object({ ids: z.array(z.uuid()).min(1).max(200) }).strict()
 export function registerBankSettlementRoutes(app: App, deps: AppDeps) {
   app.get('/settlements/self', async (c) => {
     const uid = c.get('user').id;
+    const kind = await settlementKind(deps.db, uid);
     return c.json({
+      /** 개인 / 사업자(세무 정보 → 계좌 순으로 본다)와 그 구분에서 받는 정산 서류 */
+      taxpayerKind: kind,
+      documents: await listSettlementDocSlots(deps.db, uid, kind),
       enabled: await selfSettlementEnabled(deps.db),
       registrationOpen: await payoutAccountOpen(deps.db),
       /** 주민등록번호를 받는 중인지. 켜져 있으면 개인 선생님은 등록해야 지급된다 */
@@ -70,10 +90,36 @@ export function registerBankSettlementRoutes(app: App, deps: AppDeps) {
     const input = await readBody(c, taxProfileBody);
     return c.json({ taxProfile: await saveTaxProfile(deps.db, deps.bankPayout?.accountKey, c.get('user').id, input) });
   });
+
+  // 정산 서류(사업자등록증 · 통장 사본) 올리기. 계좌 등록을 받는 동안만
+  app.post('/settlements/documents', async (c) => {
+    if (!(await payoutAccountOpen(deps.db))) return fail(c, 503, 'payout.account_closed', '정산 서류 등록은 준비 중이에요. 열리면 정산 화면에서 올릴 수 있어요.');
+    return c.json({ document: await submitSettlementDoc(deps.db, c.get('user').id, await readBody(c, settlementDocBody)) }, 201);
+  });
 }
 
 /** 관리자: 자체 정산 지급(검토 · 승인 · 대량이체 파일 · 결과), 원천징수 세율, 조정 원장. /admin/* 뒤에서 등록 */
 export function registerAdminBankPayoutRoutes(app: App, deps: AppDeps) {
+  app.get('/admin/settlement-documents', async (c) => {
+    const status = c.req.query('status') ?? 'pending';
+    if (!(DOC_STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
+    return c.json({ documents: await listSettlementDocsForAdmin(deps.db, status as SettlementDocStatus) });
+  });
+  app.get('/admin/settlement-documents/:id/file', async (c) => {
+    if (!deps.storage) throw new ApiError(503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    const path = await settlementDocFilePath(deps.db, idParam(c, '서류가 없어요.'));
+    if (!path) return fail(c, 404, 'not_found', '서류 파일이 없어요.');
+    return c.json({ url: await deps.storage.createDownloadUrl(path, { expiresInSec: 300 }), expiresInSec: 300 });
+  });
+  app.post('/admin/settlement-documents/:id/verify', async (c) =>
+    c.json({ document: await reviewSettlementDoc(deps.db, c.get('user').id, idParam(c, '서류가 없어요.'), true) }),
+  );
+  app.post('/admin/settlement-documents/:id/reject', async (c) => {
+    const id = idParam(c, '서류가 없어요.');
+    const { reason } = await readBody(c, docReasonBody);
+    return c.json({ document: await reviewSettlementDoc(deps.db, c.get('user').id, id, false, reason) });
+  });
+
   app.get('/admin/bank-payouts', async (c) => {
     const status = c.req.query('status');
     if (status !== undefined && !(STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');

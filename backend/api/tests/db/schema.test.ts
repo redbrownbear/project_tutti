@@ -158,6 +158,8 @@ describe('0001_init schema', () => {
       // 2026-12-21 자체 정산 기획서: 0075, 2026-12-22 사용자 결정으로 켬(0081)
       { key: 'self_settlement_enabled', value: true },
       { key: 'service_price_range', value: { min: 1000, max: 5000000 } },
+      { key: 'settlement_bankbook_doc_required', value: false },
+      { key: 'settlement_biz_doc_required', value: false },
       { key: 'settlement_payout_day', value: 10 },
       // 세무사 확인 · 처리방침 시행 뒤 켠다(0089)
       { key: 'tax_rrn_open', value: false },
