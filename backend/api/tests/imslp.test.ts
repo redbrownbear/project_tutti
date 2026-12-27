@@ -17,6 +17,7 @@ describe('IMSLP 검색어', () => {
     ['moonlight beethoven', 'Op.27 No.2 beethoven'],
   ])('%s', (raw, q) => expect(imslpQueries(raw)[0]).toBe(q));
   it('묶음 곡은 복수로 넓힌다', () => expect(imslpQueries('쇼팽 녹턴 2번 op 9')).toContain('Chopin Nocturnes Op.9'));
+  it('번호 없이 적으면 묶음 곡부터, 낱곡도', () => expect(imslpQueries('쇼팽 녹턴')).toEqual(['Chopin Nocturnes', 'Chopin Nocturne']));
   it('바꿀 수 없는 말뿐이면 찾지 않는다', () => expect(imslpQueries('우리 학교 교가')).toEqual([]));
 });
 

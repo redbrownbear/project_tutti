@@ -123,10 +123,11 @@ export function imslpQueries(raw: string): string[] {
     .trim();
   if (!/[A-Za-z]{2}/.test(q)) return [];
   const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
-  const plural = squash(q.replace(PLURAL, '$1s'));
+  const plural = squash(q.replace(PLURAL, '$1s').replace(/\bWaltz\b/gi, 'Waltzes'));
   const wide = squash(plural.replace(/\bNo\.\d+/g, ''));
   const single = squash(q.replace(/\bNo\.\d+/g, ''));
-  return [...new Set([q, plural, wide, single])].filter((x) => /[A-Za-z]{2}/.test(x)).slice(0, 4);
+  // 번호 없이 곡 종류만 적었으면(쇼팽 녹턴) 묶음 곡부터 찾는다
+  return [...new Set(/\d/.test(q) ? [q, plural, wide, single] : [plural, q])].filter((x) => /[A-Za-z]{2}/.test(x)).slice(0, 4);
 }
 
 /** "제목 (성, 이름)" → 제목 · 작곡가. 곡 페이지가 아니면 null */
@@ -137,22 +138,24 @@ function toWork(page: string): ImslpWork | null {
 
 export async function searchImslp(raw: string): Promise<{ query: string | null; works: ImslpWork[] }> {
   const queries = imslpQueries(raw);
+  const kind = !/\d/.test(queries[0] ?? '');
   const found = new Map<string, ImslpWork>();
   for (const query of queries) {
+    // 곡이 넉넉히 나오면 더 넓혀 찾지 않는다. 곡 종류만 적었으면 묶음 곡과 낱곡을 다 찾는다
+    if (!kind && found.size >= 3) break;
     const works = await cached(`q:${query.toLowerCase()}`, async () => {
-      const p = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: query, gsrlimit: '10', gsrnamespace: '0', redirects: '1', format: 'json' });
+      const p = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: query, gsrlimit: '20', gsrnamespace: '0', redirects: '1', format: 'json' });
       const d = JSON.parse(await read(`${ORIGIN}/api.php?${p}`)) as { query?: { pages?: Record<string, { title: string }> } };
       return Object.values(d.query?.pages ?? {}).map((x) => toWork(x.title)).filter((x): x is ImslpWork => !!x);
     });
+    if (kind) works.sort((a, b) => a.title.localeCompare(b.title, 'en', { numeric: true }));
     for (const x of works) found.set(x.page, found.get(x.page) ?? x);
-    // 곡이 넉넉히 나오면 더 넓혀 찾지 않는다
-    if (found.size >= 3) break;
   }
   // 적은 작곡가의 곡을 앞에(남의 편곡 · 변주곡은 뒤로)
   const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const said = new Set(fold(queries[0] ?? '').split(/[^a-z]+/).filter((x) => x.length > 2));
   const mine = (x: ImslpWork) => (fold(x.composer).split(/[^a-z]+/).some((n) => said.has(n)) ? 0 : 1);
-  return { query: queries[0] ?? null, works: [...found.values()].sort((a, b) => mine(a) - mine(b)).slice(0, 10) };
+  return { query: queries[0] ?? null, works: [...found.values()].sort((a, b) => mine(a) - mine(b)).slice(0, 20) };
 }
 
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ' };
