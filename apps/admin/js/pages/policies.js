@@ -1,7 +1,8 @@
 // 정책(어드민 v8) — 구분별 표. 아직 정하지 않은 값(마감 · 기한 · 가격 범위 · 보관 기간)과 수수료. 비워 두면 그 기능은 '정책 없음'으로 동작한다.
 import { api } from "../api.js";
 import { detailText } from "../audit.js";
-import { busy, confirmDialog, dateText, html, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { link, onTabs, tabsHtml } from "./kit.js";
 
 const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "악보마켓" };
 // 숫자 하나가 아닌 값의 입력 칸
@@ -15,10 +16,11 @@ const OBJ = {
 // 숫자 목록 칸(쉼표로 입력)
 const LIST = new Set(["optionsKrw"]);
 // 켬 · 끔 값
-const BOOL = new Set(["trade_open", "bank_auto_transfer_enabled", "tax_rrn_open", "business_teacher_withholding", "customer_info_required", "payout_identity_required", "settlement_biz_doc_required", "settlement_bankbook_doc_required", "payout_account_open", "payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "teacher_preregistration_open", "teacher_business_required", "self_settlement_enabled"]);
+const BOOL = new Set(["settlement_weekly", "trade_open", "bank_auto_transfer_enabled", "tax_rrn_open", "business_teacher_withholding", "customer_info_required", "payout_identity_required", "settlement_biz_doc_required", "settlement_bankbook_doc_required", "payout_account_open", "payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "teacher_preregistration_open", "teacher_business_required", "self_settlement_enabled"]);
 // 날짜 · 시각 값(한국 시간으로 넣고 보여 준다, 서버에는 +09:00이 붙은 ISO로)
 const TIME = new Set(["referral_event_starts_at", "referral_event_ends_at"]);
 // 구분 · 화면 이름 · 설명(시안 어드민 v8). 여기 없는 새 정책은 서버가 준 이름 그대로 「그 밖」에 보인다.
+const FEES = "수수료";
 const GROUPS = ["금액", "코멘트", "정산", "악보마켓", "선생님 찾기", "선생님", "영상 · 파일", "레슨", "추천 보상", "운영 스위치", "그 밖"];
 const META = {
   crit_included_minutes: ["금액", "기본가에 포함된 영상 길이", "넘으면 선생님이 정한 1분당 금액을 더해요", "분"],
@@ -36,7 +38,10 @@ const META = {
   feedback_rating: ["코멘트", "점수 만점 · 단위", "학생이 신청할 때 고른 경우에만 선생님이 매겨요"],
   feedback_headline_max_chars: ["코멘트", "한마디 글자 수", "", "자"],
   crit_upload_before_pay: ["코멘트", "영상 먼저 올리고 결제", "끄면 결제 뒤에 영상을 올리고, 길이 추가 금액이 없어요"],
-  settlement_payout_day: ["정산", "정산 지급일", "전월 1일~말일 확정분을 다음 달 이 날에 지급", "일"],
+  settlement_payout_day: ["정산", "정산 지급일(달 정산)", "전월 1일~말일 확정분을 다음 달 이 날에 지급. 주 1회 정산을 켜면 쓰지 않아요", "일"],
+  settlement_weekly: ["정산", "주 1회 정산", "켜고 아래 두 요일을 모두 넣으면 한 주 확정분을 다음 주에 지급해요. 끄면 달 정산. 바꾼 뒤 확정되는 정산부터 적용"],
+  settlement_week_start: ["정산", "주 정산: 한 주가 시작하는 요일", "1 월 · 2 화 · 3 수 · 4 목 · 5 금 · 6 토 · 7 일. 이 요일부터 7일이 한 묶음", "(1~7)"],
+  settlement_week_payday: ["정산", "주 정산: 지급 요일", "1 월 ~ 7 일. 한 주가 끝난 다음 주의 이 요일에 지급", "(1~7)"],
   payout_account_open: ["정산", "정산 계좌 등록 받기", "계좌 · 세무 정보. 새 처리방침 시행 뒤에 켜요"],
   self_settlement_enabled: ["정산", "자체 정산 사용", "회사 계좌에서 직접 이체 · 원천징수"],
   bank_auto_transfer_enabled: ["정산", "자동 송금", "지급을 승인하면 회사 계좌에서 바로 이체. 송금 업체 연결 뒤에 켜요"],
@@ -85,12 +90,17 @@ function valueText(key, v) {
   if (unit === "시간" && v >= 24 && v % 24 === 0) return html`${v / 24}일 <small>${v}시간</small>`;
   if (unit === "초" && v >= 60 && v % 60 === 0) return html`${v / 60}분 <small>${v}초</small>`;
   if (key === "settlement_payout_day") return `다음 달 ${v}일`;
+  if (key === "settlement_week_start" || key === "settlement_week_payday") return `${"월화수목금토일"[v - 1] ?? v}요일`;
   return `${unit === "원" ? Number(v).toLocaleString("ko-KR") : v}${unit}`;
 }
 
-export async function policiesPage(el) {
-  el.innerHTML = String(html`<p class="note">정책을 바꿔도 이미 만들어진 주문의 <b>가격 · 수수료 · 정산액은 달라지지 않아요</b>(주문할 때 값을 주문에 적어 둬요). 이미 시작된 수락 · 도착 마감도 그대로예요. 바꾼 기록은 <a href="#/operators?tab=logs&action=setting">작업 기록</a>에 남아요.</p>
-    <div class="card"><h3>수수료</h3><div id="fees"></div></div><div class="card"><h3>정책 값</h3><div id="settings"></div></div><div class="card"><h3>변경 이력 <a href="#/operators?tab=logs&action=setting">전체 보기 →</a></h3><div class="lis" id="hist"></div></div>`);
+export async function policiesPage(el, { query }) {
+  // 탭: 전체 · 수수료 · 구분마다 하나(시안 어드민 v8 12.27). 주소의 tab이 구분 이름이다
+  const tab = query.tab === FEES || GROUPS.includes(query.tab) ? query.tab : "";
+  el.innerHTML = String(html`${tabsHtml([["", "전체"], [FEES, FEES], ...GROUPS.map((g) => [g, g])], tab)}<p class="note">정책을 바꿔도 이미 만들어진 주문의 <b>가격 · 수수료 · 정산액은 달라지지 않아요</b>(주문할 때 값을 주문에 적어 둬요). 이미 시작된 수락 · 도착 마감도 그대로예요. 바꾼 기록은 <a href="#/operators?tab=logs&action=setting">작업 기록</a>에 남아요.</p>
+    <div class="card"${!tab || tab === FEES ? "" : raw(" hidden")}><h3>수수료</h3><div id="fees"></div></div><div class="card"${tab === FEES ? raw(" hidden") : ""}><h3>${tab || "정책 값"}</h3><div id="settings"></div></div>
+    <div class="card"${tab ? raw(" hidden") : ""}><h3>변경 이력 <a href="#/operators?tab=logs&action=setting">전체 보기 →</a></h3><div class="lis" id="hist"></div></div>`);
+  onTabs(el, (k) => (location.hash = link("/policies", { tab: k })));
   const sEl = el.querySelector("#settings");
   const fEl = el.querySelector("#fees");
   let settings = [];
@@ -98,9 +108,11 @@ export async function policiesPage(el) {
     view(sEl, () => api.policies(), (r) => {
       settings = [...r.settings].sort((a, b) => GROUPS.indexOf(metaOf(a)[0]) - GROUPS.indexOf(metaOf(b)[0]));
       drawHistory();
+      const shown = tab && tab !== FEES ? settings.filter((x) => metaOf(x)[0] === tab) : settings;
+      if (!shown.length) return state.empty("이 구분에는 정책이 없어요");
       return html`<div class="tw"><table class="t"><colgroup><col style="width:104px"><col style="width:26%"><col style="width:21%"><col><col style="width:100px"><col style="width:100px"></colgroup>
         <thead><tr><th>구분</th><th>항목</th><th>지금 값</th><th>설명</th><th>바뀐 날</th><th></th></tr></thead>
-        <tbody>${settings.map((s) => {
+        <tbody>${shown.map((s) => {
           const [g, n, d] = metaOf(s);
           return html`<tr><td><small>${g}</small></td><td class="wr" title="${s.label}"><b>${n}</b></td><td class="wr">${valueText(s.key, s.value)}</td><td class="wr"><small>${d}</small></td><td>${dateText(s.updatedAt)}</td><td class="num"><button type="button" class="btn s" data-key="${s.key}">수정</button></td></tr>`;
         })}</tbody></table></div>`;

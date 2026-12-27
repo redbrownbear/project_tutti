@@ -3,10 +3,13 @@
 import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { BadRequest, fail, idParam } from '../../lib/http.js';
+import { batchKeySql, batchWhereSql, getSettlementCycle } from '../../lib/settlementCycle.js';
+import type { SettlementCycle } from '../../lib/settlementCycle.js';
 import { ORDER_VIEWS } from './orders.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const WEEK = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const KST = `at time zone 'Asia/Seoul'`;
 const MONTH_START = `(date_trunc('month', now() ${KST}) ${KST})`;
 const KIND_OF = `coalesce(o.service_snapshot->>'kind', 'crit')`;
@@ -31,9 +34,11 @@ export async function dashboardExtras(db: SqlExecutor) {
   const pendingAnonymity = await count(db, `select count(*) as n from expert_profiles where anon_status = 'pending'`);
   const pendingCareerLines = await count(db, `select count(*) as n from expert_profiles where career_line is not null and career_line_status = 'pending'`);
   const pendingCandidates = await count(db, `select count(*) as n from schedule_candidates where status = 'pending'`);
+  // 가장 먼저 지급할 정산 묶음(달 정산은 확정된 달, 주 정산은 확정된 주)
+  const cycle = await getSettlementCycle(db);
   const payout = (
     await db.query<{ month: string; net: string; pay_at: string | null }>(
-      `select to_char(st.confirmed_at ${KST}, 'YYYY-MM') as month, sum(st.net_krw)::text as net, min(st.payable_at)::text as pay_at
+      `select ${batchKeySql(cycle, 'st.confirmed_at')} as month, sum(st.net_krw)::text as net, min(st.payable_at)::text as pay_at
          from settlements st where st.status in ('pending', 'payable', 'processing') and not st.is_test
         group by 1 order by 1 limit 1`,
     )
@@ -63,10 +68,13 @@ export async function dashboardExtras(db: SqlExecutor) {
   };
 }
 
-/** 확정 월(한국 시간)별 정산 묶음. 취소된 정산은 빼고 지급 뒤 환불(차감)은 따로 센다 */
-export async function settlementBatches(db: SqlExecutor) {
+/**
+ * 정산 묶음. 달 정산은 확정된 달(YYYY-MM), 주 정산은 확정된 주의 첫날(YYYY-MM-DD)로 묶는다(한국 시간) — 묶음 이름은 month 칸에 담는다.
+ * 취소된 정산은 빼고 지급 뒤 환불(차감)은 따로 센다
+ */
+export async function settlementBatches(db: SqlExecutor, cycle: SettlementCycle) {
   const { rows } = await db.query<Record<string, string | number | null>>(
-    `select to_char(st.confirmed_at ${KST}, 'YYYY-MM') as month, count(distinct st.expert_id)::int as experts, count(*)::int as n,
+    `select ${batchKeySql(cycle, 'st.confirmed_at')} as month, count(distinct st.expert_id)::int as experts, count(*)::int as n,
             sum(st.gross_krw)::text as gross, sum(st.fee_krw)::text as fee, sum(st.net_krw)::text as net,
             coalesce(sum(st.net_krw) filter (where st.status = 'adjusted'), 0)::text as adjusted,
             count(*) filter (where st.status = 'held')::int as held,
@@ -74,7 +82,7 @@ export async function settlementBatches(db: SqlExecutor) {
             count(*) filter (where st.status = 'processing')::int as processing,
             min(st.payable_at)::text as pay_at
        from settlements st where st.status <> 'cancelled' and not st.is_test
-      group by 1 order by 1 desc limit 36`,
+      group by 1 order by 1 desc limit 60`,
   );
   return rows.map((r) => ({
     month: r.month as string,
@@ -91,9 +99,9 @@ export async function settlementBatches(db: SqlExecutor) {
   }));
 }
 
-/** 한 달 묶음의 선생님별 명세와 상품별 구성 */
+/** 한 묶음(달 YYYY-MM 또는 주 YYYY-MM-DD)의 선생님별 명세와 상품별 구성 */
 export async function settlementBatch(db: SqlExecutor, month: string) {
-  const where = `to_char(st.confirmed_at ${KST}, 'YYYY-MM') = $1 and st.status <> 'cancelled' and not st.is_test`;
+  const where = `${batchWhereSql(month, 'st.confirmed_at', 1)} and st.status <> 'cancelled' and not st.is_test`;
   const experts = (
     await db.query<Record<string, string | number | null>>(
       `select st.expert_id as id, u.display_name as name, count(*)::int as n, sum(st.gross_krw)::text as gross, sum(st.fee_krw)::text as fee, sum(st.net_krw)::text as net,
@@ -306,10 +314,13 @@ export async function expertSummary(db: SqlExecutor, id: string) {
 }
 
 export function registerAdminOverviewRoutes(app: App, deps: AppDeps) {
-  app.get('/admin/settlement-batches', async (c) => c.json({ batches: await settlementBatches(deps.db) }));
+  app.get('/admin/settlement-batches', async (c) => {
+    const cycle = await getSettlementCycle(deps.db);
+    return c.json({ cycle, batches: await settlementBatches(deps.db, cycle) });
+  });
   app.get('/admin/settlement-batches/:month', async (c) => {
     const month = c.req.param('month');
-    if (!MONTH.test(month)) throw new BadRequest('달은 YYYY-MM으로 보내 주세요.');
+    if (!MONTH.test(month) && !WEEK.test(month)) throw new BadRequest('묶음은 YYYY-MM 또는 YYYY-MM-DD로 보내 주세요.');
     return c.json({ month, ...(await settlementBatch(deps.db, month)) });
   });
 

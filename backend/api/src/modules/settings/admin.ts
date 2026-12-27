@@ -72,6 +72,10 @@ export const POLICY_KEYS = {
   crit_price_unit_krw: { label: '코멘트 가격 단위(원, 기본가 · 1분당 금액)', schema: posInt },
   note_price_unit_krw: { label: '선생님 악보(노트 · 편곡 · 작곡) 가격 단위(원)', schema: posInt },
   settlement_payout_day: { label: '정산 지급일(다음 달 N일)', schema: z.number().int().min(1).max(28) },
+  // 2026-12-27 회의: 정산 주기는 주 1회 쪽으로 기울었으나 미정 → 정책값으로 둔다. 세 값이 모두 있어야 주 정산이 켜지고, 아니면 달 정산 그대로
+  settlement_weekly: { label: '주 1회 정산(끄면 한 달에 한 번)', schema: z.boolean() },
+  settlement_week_start: { label: '주 정산: 한 주가 시작하는 요일(1 월 ~ 7 일)', schema: z.number().int().min(1).max(7) },
+  settlement_week_payday: { label: '주 정산: 다음 주에 지급하는 요일(1 월 ~ 7 일)', schema: z.number().int().min(1).max(7) },
   // 추천 보상(2026-12-10 회의): 비율은 플랫폼 수수료(최대 15%) 안에서. 이벤트 시작 · 끝이 모두 있어야 켜진다
   referral_reward_pct: { label: '추천 보상(추천한 선생님 결제 금액의 %, 수수료 안에서)', schema: z.number().positive().max(15) },
   referral_event_starts_at: { label: '추천 이벤트 시작(이 시각 이후 결제부터)', schema: isoTime },

@@ -8,7 +8,8 @@ import { dday, krw, kstToday, orderNo } from "./kit.js";
 import { openOrder } from "./orders.js";
 import { bindChart, chartHtml } from "./trend-chart.js";
 
-const monthName = (m) => (m ? `${Number(m.slice(5))}월 확정분` : "");
+/** 정산 묶음 이름 → 「12월 확정분」(달 정산) · 「12.21 주 확정분」(주 정산, 그 주 첫날) */
+const monthName = (m) => (!m ? "" : m.length === 7 ? `${Number(m.slice(5))}월 확정분` : `${m.slice(5).replace("-", ".")} 주 확정분`);
 
 const cnt = (n) => html`${Number(n ?? 0).toLocaleString("ko-KR")}<small>건</small>`;
 

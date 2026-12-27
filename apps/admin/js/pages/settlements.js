@@ -47,11 +47,26 @@ export async function settlementsPage(el, { query }) {
   return itemList(listEl, status);
 }
 
-const monthRange = (m) => {
-  const [y, mm] = m.split("-").map(Number);
-  return `${m.slice(5)}-01 ~ ${m.slice(5)}-${new Date(Date.UTC(y, mm, 0)).getUTCDate()}`;
-};
-const thisMonth = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7);
+const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+/** 묶음 이름 → 대상 기간의 첫날 · 끝날(YYYY-MM-DD). 달 정산은 YYYY-MM, 주 정산은 그 주 첫날 YYYY-MM-DD가 이름이다 */
+function batchDays(key) {
+  if (key.length === 7) {
+    const [y, m] = key.split("-").map(Number);
+    return [`${key}-01`, `${key}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`];
+  }
+  return [key, new Date(Date.parse(`${key}T00:00:00Z`) + 6 * 86400_000).toISOString().slice(0, 10)];
+}
+const batchRange = (key) => batchDays(key).map((d) => d.slice(5)).join(" ~ ");
+/** 대상 기간이 아직 안 끝난 묶음 */
+const isOpen = (key) => batchDays(key)[1] >= today();
+const WEEKDAY = ["", "월", "화", "수", "목", "금", "토", "일"];
+/** 지금 정산 주기를 한 줄로(값은 정책에서 읽는다) */
+const cycleText = (c) =>
+  c?.kind === "weekly"
+    ? `주 1회 정산: ${WEEKDAY[c.weekStart]}요일부터 7일 동안 확정된 정산을 다음 주 ${WEEKDAY[c.payWeekday]}요일에 지급해요.`
+    : c?.payDay
+      ? `달 정산: 한 달 동안 확정된 정산을 다음 달 ${c.payDay}일에 지급해요.`
+      : "달 정산이고 지급일은 아직 정하지 않았어요.";
 /** 묶음의 단계: 집계(지급 전) → 지급 중 → 지급 완료. 정산 하나하나의 상태에서 읽는다 */
 const stepOf = (b) => (b.paid === b.count ? 2 : b.processing || b.paid ? 1 : 0);
 const STEPS = [["집계", "a"], ["지급 중", "k"], ["지급 완료", "g"]];
@@ -60,13 +75,13 @@ const minus = (n) => (n ? `−${won(n)}` : won(0));
 async function batchList(el, month) {
   let rows = [];
   const draw = () =>
-    view(el, () => api.settlementBatches(), ({ batches }) => {
+    view(el, () => api.settlementBatches(), ({ batches, cycle }) => {
       rows = batches;
-      const note = html`<p class="note">정산액 = 결제액 − 수수료. 코멘트는 학생이 확인하거나 자동 확정될 때, 악보마켓은 결제 즉시 확정돼요. 확정된 달(한국 시간)로 묶고, 지급 전에 환불되면 정산에서 빠지고 지급한 뒤 환불되면 다음 정산에서 빼요. 세금(원천징수)은 지급할 때 계산해요.</p>`;
+      const note = html`<p class="note">정산액 = 결제액 − 수수료. 코멘트는 학생이 확인하거나 자동 확정될 때, 악보마켓은 결제 즉시 확정돼요. 지급 전에 환불되면 정산에서 빠지고 지급한 뒤 환불되면 다음 정산에서 빼요. 세금(원천징수)은 지급할 때 계산해요.<br><b>${cycleText(cycle)}</b> 주기와 요일은 <a href="#/policies?tab=정산">정책 › 정산</a>에서 바꿔요(바꾼 뒤 확정되는 정산부터).</p>`;
       if (!rows.length) return html`${note}${state.empty("확정된 정산이 없어요")}`;
-      return html`${note}<div class="tw"><table class="t"><colgroup><col style="width:96px"><col><col style="width:80px"><col style="width:70px"><col style="width:120px"><col style="width:110px"><col style="width:110px"><col style="width:130px"><col style="width:110px"><col style="width:90px"></colgroup>
+      return html`${note}<div class="tw"><table class="t"><colgroup><col style="width:128px"><col><col style="width:80px"><col style="width:70px"><col style="width:120px"><col style="width:110px"><col style="width:110px"><col style="width:130px"><col style="width:110px"><col style="width:90px"></colgroup>
         <thead><tr><th>정산 묶음</th><th>대상 기간</th><th class="num">선생님</th><th class="num">건수</th><th class="num">결제액 합</th><th class="num">수수료 합</th><th class="num">환불 차감</th><th class="num">정산액</th><th>지급일</th><th>상태</th></tr></thead>
-        <tbody>${rows.map((b) => html`<tr data-id="${b.month}"><td><b>${b.month}</b></td><td class="wr">${monthRange(b.month)}${b.month === thisMonth() ? html` <small>진행 중</small>` : ""}</td><td class="num">${b.experts}명</td><td class="num">${b.count}건</td><td class="num">${won(b.grossKrw)}</td><td class="num">${won(b.feeKrw)}</td><td class="num">${minus(b.adjustedKrw)}</td><td class="num"><b>${won(b.netKrw)}</b>${b.held ? html` <small>보류 ${b.held}</small>` : ""}</td><td>${b.payAt ? dateText(b.payAt) : "정하지 않음"}</td><td><span class="chip ${STEPS[stepOf(b)][1]}">${STEPS[stepOf(b)][0]}</span></td></tr>`)}</tbody></table></div>`;
+        <tbody>${rows.map((b) => html`<tr data-id="${b.month}"><td><b>${b.month}</b></td><td class="wr">${batchRange(b.month)}${isOpen(b.month) ? html` <small>진행 중</small>` : ""}</td><td class="num">${b.experts}명</td><td class="num">${b.count}건</td><td class="num">${won(b.grossKrw)}</td><td class="num">${won(b.feeKrw)}</td><td class="num">${minus(b.adjustedKrw)}</td><td class="num"><b>${won(b.netKrw)}</b>${b.held ? html` <small>보류 ${b.held}</small>` : ""}</td><td>${b.payAt ? dateText(b.payAt) : "정하지 않음"}</td><td><span class="chip ${STEPS[stepOf(b)][1]}">${STEPS[stepOf(b)][0]}</span></td></tr>`)}</tbody></table></div>`;
     });
   await draw();
   el.onclick = (e) => {
@@ -82,8 +97,8 @@ async function openBatch(b) {
   const at = stepOf(b);
   await view(p, () => api.settlementBatch(b.month), (d) => html`<div class="ph"><div><small>정산 묶음</small><h2>정산 ${b.month}<span class="chip ${STEPS[at][1]}">${STEPS[at][0]}</span></h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
     <div class="pb"><div class="steps">${STEPS.map(([n], i) => html`<span class="${i < at ? "done" : i === at ? "now" : ""}">${i + 1}. ${n}</span>`)}</div>
-      ${b.month === thisMonth() ? html`<p class="note">아직 진행 중인 달이에요. 말일이 지나야 금액이 정해져요.</p>` : ""}
-      <div class="sec"><h4>묶음 합계</h4><dl class="kv"><dt>대상 기간</dt><dd>${monthRange(b.month)}</dd><dt>대상</dt><dd>선생님 ${b.experts}명 · ${b.count}건</dd><dt>결제액 합</dt><dd>${won(b.grossKrw)}</dd><dt>수수료 합</dt><dd>− ${won(b.feeKrw)}</dd>
+      ${isOpen(b.month) ? html`<p class="note">아직 대상 기간이 안 끝났어요. 끝나야 금액이 정해져요.</p>` : ""}
+      <div class="sec"><h4>묶음 합계</h4><dl class="kv"><dt>대상 기간</dt><dd>${batchRange(b.month)}</dd><dt>대상</dt><dd>선생님 ${b.experts}명 · ${b.count}건</dd><dt>결제액 합</dt><dd>${won(b.grossKrw)}</dd><dt>수수료 합</dt><dd>− ${won(b.feeKrw)}</dd>
         <dt>환불 차감</dt><dd>${b.adjustedKrw ? `− ${won(b.adjustedKrw)} (지급 뒤 환불)` : "없음"}</dd><dt>보류</dt><dd>${b.held ? `${b.held}건` : "없음"}</dd><dt>정산액</dt><dd><b>${won(b.netKrw)}</b> <small>세금은 지급할 때 계산</small></dd><dt>지급일</dt><dd>${b.payAt ? dateText(b.payAt) : "정하지 않음"}</dd></dl></div>
       <div class="sec"><h4>상품별 구성</h4><dl class="kv">${d.kinds.map((k) => html`<dt>${KIND[k.kind] ?? k.kind}</dt><dd>${k.count}건 · 결제 ${won(k.grossKrw)} · 수수료 ${won(k.feeKrw)}</dd>`)}</dl></div>
       <div class="sec"><h4>선생님별 명세</h4>${mini(["선생님", ["건수", "num"], ["환불 차감", "num"], ["정산액", "num"], "상태"], d.experts.map((x) => html`<tr data-href="#/users?tab=experts&q=${x.id}"><td><b>${x.displayName ?? "-"}</b> <small>${BIZ[x.businessType] ?? "계좌 없음"}</small></td><td class="num">${x.count}건</td><td class="num">${x.adjustedKrw ? minus(x.adjustedKrw) : "—"}</td><td class="num">${won(x.netKrw)}</td><td>${expertState(x)}</td></tr>`))}</div></div>

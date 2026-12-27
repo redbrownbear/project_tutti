@@ -1,7 +1,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { getSetting } from '../../lib/settings.js';
+import { getSettlementCycle, nextPayableAt } from '../../lib/settlementCycle.js';
 import { adjustPaidSettlement, logSettlementEvent, selfSettlementEnabled } from './tax.js';
 import { accrueReferralReward, cancelReferralRewardForRefund, makeReferralRewardsPayable } from '../referrals/service.js';
 
@@ -76,7 +76,7 @@ export function computeFee(grossKrw: number, policy: { rate_bp: number; fixed_kr
 /**
  * 주문의 정산을 만든다(이미 있으면 그대로). 지금 적용 중인 수수료 정책(상품 유형 전용 → 전체 순)이 없으면 만들지 않고
  * false — 정책이 생기면 예약 작업(backfillSettlements)이 채운다.
- * 지급 예정일은 정책값 settlement_payout_day(다음 달 N일, 한국 시간)가 있을 때만 잡는다.
+ * 지급 예정일은 정산 주기 정책(lib/settlementCycle: 달 정산은 다음 달 N일, 주 정산은 다음 주 정한 요일)을 따른다. 정책이 없으면 잡지 않는다.
  */
 export async function createSettlement(tx: SqlExecutor, orderId: string): Promise<boolean> {
   const order = (
@@ -102,16 +102,12 @@ export async function createSettlement(tx: SqlExecutor, orderId: string): Promis
   if (!policy) return false;
   const gross = Number(order.amount_krw);
   const fee = computeFee(gross, { rate_bp: policy.rate_bp, fixed_krw: Number(policy.fixed_krw) });
-  const day = await getSetting<number>(tx, 'settlement_payout_day');
-  const payableSql =
-    typeof day === 'number' && day >= 1 && day <= 28
-      ? `(date_trunc('month', now() at time zone 'Asia/Seoul') + interval '1 month' + make_interval(days => ${Math.floor(day) - 1})) at time zone 'Asia/Seoul'`
-      : 'null';
+  const payableAt = nextPayableAt(await getSettlementCycle(tx));
   const inserted = await tx.query<{ id: string }>(
     `insert into settlements (order_id, expert_id, fee_policy_id, gross_krw, fee_krw, net_krw, payable_at, is_test)
-     values ($1, $2, $3, $4, $5, $6, ${payableSql}, $7)
+     values ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8)
      on conflict (order_id) do nothing returning id`,
-    [orderId, order.expert_id, policy.id, gross, fee, gross - fee, testPaid],
+    [orderId, order.expert_id, policy.id, gross, fee, gross - fee, payableAt ? payableAt.toISOString() : null, testPaid],
   );
   // 추천 보상: 정산이 새로 생길 때 플랫폼 수수료 안에서 쌓는다(선생님 지급액 net은 그대로)
   const settlementId = inserted.rows[0]?.id;
