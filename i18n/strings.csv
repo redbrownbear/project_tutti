@@ -4740,3 +4740,11 @@ v17d.price_range,{min}부터 {max}까지 적을 수 있어요. 예) {a},Enter be
 v17d.why,확인이 필요한 칸: {list},Please check: {list},確認が必要な項目: {list},웹 v17 12.27 시작 준비 · 다음 버튼 위
 v17d.f_file,악보 파일,Score file,楽譜ファイル,웹 v17 12.27 시작 준비
 v17d.f_copyright,저작권 확인,Copyright confirmation,著作権の確認,웹 v17 12.27 시작 준비
+pro.id_title,정산받을 분 확인,Confirm who gets paid,精算を受け取る方の確認,웹 12.27 정산 계좌 본인인증
+pro.id_body,정산금은 본인 명의 계좌로만 보내요. 휴대폰 본인인증(PASS)으로 정산받을 분을 먼저 확인할게요.<br>계좌를 바꿀 때마다 다시 인증해요.,Payouts are sent only to an account in your own name. We'll first confirm who gets paid with mobile identity verification (PASS).<br>You verify again each time you change the account.,精算金はご本人名義の口座にのみ送金します。まず携帯電話の本人確認（PASS）で受け取る方を確認します。<br>口座を変更するたびに再度確認します。,HTML 태그 그대로 둔다
+pro.id_body_biz,사업자는 대표자 본인이 인증해 주세요.,"For a business, the representative must verify in person.",事業者の場合は代表者ご本人が確認してください。,웹 12.27 정산 계좌 본인인증
+pro.id_go,본인인증 하기,Verify identity,本人確認をする,웹 12.27 정산 계좌 본인인증
+pro.id_test_title,본인인증 (연습용),Identity verification (practice),本人確認（練習用）,웹 12.27 정산 계좌 본인인증
+pro.id_test_body,이 환경은 실제 PASS 창 대신 연습용 인증을 써요. 여기에 적은 이름이 인증된 이름이 돼요.,This environment uses a practice step instead of the real PASS window. The name you enter here becomes the verified name.,この環境では実際のPASS画面の代わりに練習用の確認を使います。ここに入力した名前が確認済みの名前になります。,웹 12.27 정산 계좌 본인인증
+pro.id_done,<b>{name}</b> 님으로 본인인증했어요. 이 이름의 계좌만 등록할 수 있어요.,Verified as <b>{name}</b>. Only an account in this name can be registered.,<b>{name}</b> 様として本人確認しました。この名義の口座のみ登録できます。,HTML 태그 그대로 둔다
+pro.id_soon,본인인증 연결을 준비하고 있어요. 조금만 기다려 주세요.,Identity verification is being set up. Please check back soon.,本人確認の連携を準備中です。もうしばらくお待ちください。,웹 12.27 정산 계좌 본인인증

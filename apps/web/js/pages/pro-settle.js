@@ -1,7 +1,7 @@
 // 선생님 정산 화면과 정산 받을 계좌 등록(페이플 정산지급대행 — 서버 설정이 토스면 토스 셀러).
 import { api } from "../api.js";
 import { t as tr, td } from "../shared/i18n.js";
-import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { session } from "../session.js";
 import { uploadOne } from "../upload.js";
 import { kym, kymd, md } from "./tv16.js";
@@ -309,6 +309,39 @@ async function savePayple(b, draw) {
  * 자체 정산: 먼저 개인 / 개인사업자 / 법인사업자를 고르고, 은행 · 계좌번호 · 예금주(사업자는 사업자등록번호 · 상호 · 대표자도) + 수집 안내 동의.
  * 창 안에서 저장해서 예금주가 달라도 적은 값이 남는다. cur = 지금 등록된 계좌(있으면 구분 · 사업자 정보를 미리 채운다)
  */
+/**
+ * 정산받을 분 본인인증(12.27 시안 · PASS). 정책(payout_identity_required)이 꺼져 있으면 null(인증 없이 진행),
+ * 인증하면 { name }, 그만두면 false. 30분 안에 한 인증이 남아 있으면 그대로 쓴다.
+ * 인증 창은 인증 업체 창을 띄우게 된다. 지금은 DEV 연습용(test: 적은 이름이 인증된 이름)만 있다.
+ */
+async function identityStep(biz) {
+  const st = await api.payoutIdentity().catch(() => null);
+  if (!st?.required) return null;
+  if (st.identity) return st.identity;
+  const go = await confirmDialog({ title: tr("pro.id_title"), body: `${tr("pro.id_body")}${biz ? `<br><br>${tr("pro.id_body_biz")}` : ""}`, ok: tr("pro.id_go") });
+  if (!go) return false;
+  let start;
+  try {
+    start = (await api.startPayoutIdentity()).start;
+  } catch (err) {
+    toast(err?.message ?? tr("pro.id_soon"));
+    return false;
+  }
+  if (start.provider !== "test") return toast(tr("pro.id_soon")), false;
+  let identity = null;
+  const ok = await confirmDialog({
+    title: tr("pro.id_test_title"),
+    body: tr("pro.id_test_body"),
+    fields: [{ key: "name", label: tr(biz ? "pro.biz_owner" : "pro.self_legal_name"), required: true }],
+    ok: tr("pro.id_go"),
+    validate: async (x) => {
+      identity = (await api.completePayoutIdentity({ name: x.name.trim() })).identity;
+      return null;
+    },
+  });
+  return ok ? identity : false;
+}
+
 async function saveBank(cur, draw) {
   const k = await confirmDialog({
     title: tr("pro.145"),
@@ -318,21 +351,24 @@ async function saveBank(cur, draw) {
   });
   if (!k) return;
   const biz = k.type !== "INDIVIDUAL";
+  // ① 정산받을 분 확인(정책이 켜져 있을 때): 인증한 이름이 예금주(사업자는 대표자)로 고정된다. 계좌를 바꿀 때마다 다시 인증
+  const id = await identityStep(biz);
+  if (id === false) return;
   const digits = (x) => String(x ?? "").replace(/\D/g, "");
   const v = await confirmDialog({
     title: tr("pro.145"),
-    body: `${tr(biz ? "pro.acct_biz_holder" : "pro.self_bank_body")}<br><br>${tr("pro.self_bank_notice")}`,
+    body: `${id ? `${tr("pro.id_done", { name: esc(id.name) })}<br><br>` : ""}${tr(biz ? "pro.acct_biz_holder" : "pro.self_bank_body")}<br><br>${tr("pro.self_bank_notice")}`,
     fields: [
       ...(biz
         ? [
             { key: "bizNumber", label: tr("pro.biz_no"), required: true, value: cur?.businessNumber ?? "" },
             { key: "bizName", label: tr("pro.tax_biz_name"), required: true, value: cur?.companyName ?? "" },
-            { key: "bizOwner", label: tr("pro.biz_owner"), required: true, value: cur?.representativeName ?? "" },
+            { key: "bizOwner", label: tr("pro.biz_owner"), required: true, value: id?.name ?? cur?.representativeName ?? "", readonly: !!id },
           ]
         : []),
       { key: "bankCode", label: tr("pro.148"), type: "select", options: BANKS, value: "004" },
       { key: "accountNumber", label: tr("pro.149"), required: true },
-      { key: "holderName", label: tr("pro.150"), required: true },
+      { key: "holderName", label: tr("pro.150"), required: true, ...(id && !biz ? { value: id.name, readonly: true } : {}) },
       { key: "consent", type: "checkbox", text: tr("pro.self_bank_consent") },
     ],
     ok: tr("pro.156"),
@@ -352,6 +388,11 @@ async function saveBank(cur, draw) {
   });
   if (!v) return;
   toast(tr("pro.158"));
+  // 개인 계좌를 등록했는데 주민등록번호를 받는 중이고 아직 없으면 이어서 세무 정보 창을 연다(12.27 회의: 계좌 등록 때 주민등록번호도 받는다)
+  if (!biz) {
+    const self = await api.selfSettlement().catch(() => null);
+    if (self?.enabled && self.rrnOpen && !self.taxProfile?.rrnMasked) await openTaxDialog({ profile: self.taxProfile, rrnOpen: true, kind: "individual" });
+  }
   draw();
   // 구분이 바뀌면 세무 정보 · 서류 칸도 달라진다
   document.dispatchEvent(new CustomEvent("payout-account-saved"));
@@ -426,49 +467,54 @@ function renderSelfSettlement(box) {
       draw();
     });
   };
-  box.onclick = async (e) => {
-    const b = e.target.closest("[data-tax]");
-    if (!b) return;
-    // 계좌를 등록하며 고른 구분을 그대로 쓴다. 계좌가 아직 없으면 여기서 사업자 여부를 고른다
-    const acct = (await api.payoutAccount().catch(() => null))?.account ?? null;
-    const k = acct?.provider === "bank"
-      ? { kind }
-      : await confirmDialog({
-          title: tr("pro.self_tax_title"),
-          body: tr("pro.self_tax_body"),
-          fields: [{ key: "kind", label: tr("pro.tax_kind"), type: "select", options: [["individual", tr("pro.tax_kind_ind")], ["business", tr("pro.tax_kind_biz")]], value: profile?.taxpayerKind ?? "individual" }],
-          ok: tr("pro.tax_next"),
-        });
-    if (!k) return;
-    const biz = k.kind === "business";
-    const v = await confirmDialog({
-      title: tr("pro.self_tax_title"),
-      body: !biz && rrnOpen ? tr("pro.tax_rrn_notice") : "",
-      fields: [
-        { key: "incomeType", label: tr("pro.self_income_type"), type: "select", options: [["business", tr("pro.self_income_business")], ["other", tr("pro.self_income_other")]], value: profile?.incomeType ?? "business" },
-        { key: "legalName", label: tr(biz ? "pro.154" : "pro.self_legal_name"), required: true, value: profile?.legalName ?? "" },
-        ...(biz
-          ? [{ key: "bizNumber", label: tr("pro.biz_no"), required: true, value: profile?.bizNumber ?? acct?.businessNumber ?? "" }, { key: "bizName", label: tr("pro.tax_biz_name"), required: true, value: profile?.bizName ?? acct?.companyName ?? "" }]
-          : rrnOpen
-            ? [{ key: "rrn", label: tr("pro.tax_rrn"), type: "password", required: !profile?.rrnMasked, placeholder: profile?.rrnMasked ? tr("pro.tax_rrn_keep", { no: profile.rrnMasked }) : "" }]
-            : []),
-        { key: "consent", type: "checkbox", text: tr("pro.self_consent") },
-      ],
-      ok: tr("pro.156"),
-      validate: async (x) => {
-        if (!x.consent) return tr("pro.self_consent_required");
-        await api.saveTaxProfile({
-          incomeType: x.incomeType,
-          legalName: x.legalName.trim(),
-          consent: true,
-          taxpayerKind: k.kind,
-          ...(biz ? { bizNumber: x.bizNumber, bizName: x.bizName.trim(), bizOwner: x.legalName.trim(), ...(acct?.businessType && acct.businessType !== "INDIVIDUAL" ? { bizType: acct.businessType } : {}) } : x.rrn ? { rrn: x.rrn } : {}),
-        });
-        return null;
-      },
-    });
-    if (!v) return;
-    toast(tr("pro.158"));
-    draw();
-  };
+  box.onclick = (e) => e.target.closest("[data-tax]") && openTaxDialog({ profile, rrnOpen, kind }).then((ok) => ok && draw());
 }
+
+/**
+ * 세무 정보 창(소득 구분 · 실명 · 주민등록번호 또는 사업자 정보 · 원천징수 동의). 저장했으면 true.
+ * 정산 화면의 「세무 정보 등록 · 수정」과, 개인 계좌를 등록한 바로 뒤(주민등록번호를 받는 중이고 아직 없을 때)에 연다.
+ */
+async function openTaxDialog({ profile, rrnOpen, kind }) {
+  // 계좌를 등록하며 고른 구분을 그대로 쓴다. 계좌가 아직 없으면 여기서 사업자 여부를 고른다
+  const acct = (await api.payoutAccount().catch(() => null))?.account ?? null;
+  const k = acct?.provider === "bank"
+    ? { kind }
+    : await confirmDialog({
+        title: tr("pro.self_tax_title"),
+        body: tr("pro.self_tax_body"),
+        fields: [{ key: "kind", label: tr("pro.tax_kind"), type: "select", options: [["individual", tr("pro.tax_kind_ind")], ["business", tr("pro.tax_kind_biz")]], value: profile?.taxpayerKind ?? "individual" }],
+        ok: tr("pro.tax_next"),
+      });
+  if (!k) return false;
+  const biz = k.kind === "business";
+  const v = await confirmDialog({
+    title: tr("pro.self_tax_title"),
+    body: !biz && rrnOpen ? tr("pro.tax_rrn_notice") : "",
+    fields: [
+      { key: "incomeType", label: tr("pro.self_income_type"), type: "select", options: [["business", tr("pro.self_income_business")], ["other", tr("pro.self_income_other")]], value: profile?.incomeType ?? "business" },
+      { key: "legalName", label: tr(biz ? "pro.154" : "pro.self_legal_name"), required: true, value: profile?.legalName ?? "" },
+      ...(biz
+        ? [{ key: "bizNumber", label: tr("pro.biz_no"), required: true, value: profile?.bizNumber ?? acct?.businessNumber ?? "" }, { key: "bizName", label: tr("pro.tax_biz_name"), required: true, value: profile?.bizName ?? acct?.companyName ?? "" }]
+        : rrnOpen
+          ? [{ key: "rrn", label: tr("pro.tax_rrn"), type: "password", required: !profile?.rrnMasked, placeholder: profile?.rrnMasked ? tr("pro.tax_rrn_keep", { no: profile.rrnMasked }) : "" }]
+          : []),
+      { key: "consent", type: "checkbox", text: tr("pro.self_consent") },
+    ],
+    ok: tr("pro.156"),
+    validate: async (x) => {
+      if (!x.consent) return tr("pro.self_consent_required");
+      await api.saveTaxProfile({
+        incomeType: x.incomeType,
+        legalName: x.legalName.trim(),
+        consent: true,
+        taxpayerKind: k.kind,
+        ...(biz ? { bizNumber: x.bizNumber, bizName: x.bizName.trim(), bizOwner: x.legalName.trim(), ...(acct?.businessType && acct.businessType !== "INDIVIDUAL" ? { bizType: acct.businessType } : {}) } : x.rrn ? { rrn: x.rrn } : {}),
+      });
+      return null;
+    },
+  });
+  if (!v) return false;
+  toast(tr("pro.158"));
+  return true;
+}
+

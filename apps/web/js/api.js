@@ -115,6 +115,10 @@ export const api = {
   selfSettlement: () => client.get("/settlements/self"),
   saveTaxProfile: (body) => client.put("/settlements/tax-profile", body),
   addSettlementDocument: (body) => client.post("/settlements/documents", body),
+  // 정산 계좌 본인인증(PASS): 방금 한 인증 보기 · 시작 · 결과 확인
+  payoutIdentity: () => client.get("/settlements/identity"),
+  startPayoutIdentity: () => client.post("/settlements/identity/start", {}),
+  completePayoutIdentity: (body) => client.post("/settlements/identity/complete", body),
   payoutAccount: () => client.get("/payout-account"),
   savePayoutAccount: (body) => client.put("/payout-account", body),
   acceptQuota: () => client.get("/experts/profile/intake"),

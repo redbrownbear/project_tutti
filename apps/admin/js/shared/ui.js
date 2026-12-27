@@ -166,7 +166,7 @@ export function confirmDialog({ title, body = "", fields = [], ok = t("common.ok
                 ? html`<input class="inp" data-k="${f.key}" type="file" accept="${f.accept ?? ""}">`
                 : f.type === "checkbox"
                   ? html`<span style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input data-k="${f.key}" type="checkbox"${f.value ? raw(" checked") : ""} style="margin-top:3px"><small class="note">${f.text ?? ""}</small></span>`
-                : html`<input class="inp" data-k="${f.key}" type="${f.type ?? "text"}" value="${f.value ?? ""}" placeholder="${f.placeholder ?? ""}">`}
+                : html`<input class="inp" data-k="${f.key}" type="${f.type ?? "text"}" value="${f.value ?? ""}" placeholder="${f.placeholder ?? ""}"${f.readonly ? raw(" readonly") : ""}>`}
         </label>`,
       )}
       <p class="err" data-err></p>
