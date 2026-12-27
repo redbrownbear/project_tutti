@@ -1,49 +1,66 @@
-// 대시보드(어드민 v8) — 오늘 현황 12칸 · 마감 임박 · 최근 작업 기록 · 오늘 처리할 일 · 금액 규칙. 숫자는 모두 서버가 센 실제 값.
+// 대시보드(어드민 v8 12.27) — 돈 다섯 칸 · 오늘 건수 네 칸 · 추이 그래프 · 마감 임박 · 최근 작업 기록 · 오늘 처리할 일 · 금액 규칙.
+// 숫자는 모두 서버가 센 실제 값.
 import { api } from "../api.js";
 import { auditText } from "../audit.js";
 import { label, ORDER_STATUS } from "../labels.js";
 import { dateText, html, raw, view, won } from "../shared/ui.js";
-import { dday, krw, orderNo } from "./kit.js";
+import { dday, krw, kstToday, orderNo } from "./kit.js";
 import { openOrder } from "./orders.js";
+import { bindChart, chartHtml } from "./trend-chart.js";
 
 const monthName = (m) => (m ? `${Number(m.slice(5))}월 확정분` : "");
 
+const cnt = (n) => html`${Number(n ?? 0).toLocaleString("ko-KR")}<small>건</small>`;
+
 export async function dashboardPage(el) {
+  const today = kstToday();
+  const monthKey = today.date.slice(0, 7);
+  // 다시 신청한 학생 비율은 최근 90일 동안 확인을 마친 코멘트 기준
+  const from90 = new Date(Date.parse(today.date) - 90 * 86400_000).toISOString().slice(0, 10);
+  let chart = null;
   const draw = () =>
-    view(el, () => Promise.all([api.dashboard(), api.auditLogs(), api.policies(), api.feePolicies()]), ([d, { logs }, { settings }, { policies }]) => {
-      const kpi = (name, value, href, hint, warn) => html`<a class="kpi ${warn ? "warn" : ""}" href="${href}"><span>${name}</span><b>${value}</b><i>${hint}</i></a>`;
-      const cnt = (n) => html`${Number(n ?? 0).toLocaleString("ko-KR")}<small>건</small>`;
-      const todo = [
-        ["환불 대기 다시 시도", d.refundRequested, "#/payments?tab=refunds"],
-        ["분쟁 결정", d.disputes, "#/reports?tab=disputes"],
-        ["선생님 심사", d.pendingExperts, "#/experts"],
-        ["경력 서류 확인", d.pendingDocuments, "#/documents"],
-        ["소개 영상 검수", d.pendingMedia, "#/videos"],
-        ["이름 가리기 심사", d.pendingAnonymity, "#/anonymity"],
-        ["대표 경력 한 줄 확인", d.pendingCareerLines, "#/career-lines"],
-        ["악보 검수", d.pendingNotes, "#/notes"],
-        ["문의 답변", d.openInquiries, "#/inquiries"],
-        ["학생 신고 확인", Math.max(0, (d.openReports ?? 0) - (d.disputes ?? 0)), "#/reports?tab=student"],
-        ["답변 기한 지난 보완 요청", d.fixLate, "#/fix-requests"],
-        ["점수 없이 도착한 주문", d.scoreMissing, "#/orders?view=score_missing"],
-        ["콩쿠르 일정 후보 확인", d.pendingCandidates, "#/schedules"],
-        ["지우지 못한 파일", d.deleteFailed, "#/files?tab=failed"],
-      ].filter(([, n]) => n);
-      return html`<div class="kpis">
-          ${kpi("오늘 결제액", krw(d.paidTodayKrw), "#/payments", "승인 기준 · 실패 · 테스트 제외")}
-          ${kpi("이번 달 결제액", krw(d.paidMonthKrw), "#/payments", "1일 ~ 오늘")}
-          ${kpi("신규 신청(오늘)", cnt(d.critToday), "#/orders", "악보 코멘트")}
-          ${kpi("진행 중 코멘트", cnt(d.activeCrit), "#/orders?view=active", "수락 대기 · 자료 요청 · 작성 중")}
-          ${kpi("마감 임박(하루 안)", cnt(d.urgent), "#/orders?view=urgent", "수락 기한 · 도착 마감", d.urgent)}
-          ${kpi("기한 초과(이번 달)", cnt(d.expiredMonth), "#/payments?tab=auto", "자동 전액 환불", d.expiredMonth)}
-          ${kpi("환불 대기", cnt(d.refundRequested), "#/payments?tab=refunds", "결제 취소가 안 끝남", d.refundRequested)}
-          ${kpi("분쟁 대기", cnt(d.disputes), "#/reports?tab=disputes", "도착 후 문제 신고", d.disputes)}
-          ${kpi("선생님 심사 대기", cnt(d.pendingExperts), "#/experts", "가입 심사")}
-          ${kpi("소개 영상 검수 대기", cnt(d.pendingMedia), "#/videos", "승인해야 프로필에 보임")}
-          ${kpi("답변 대기 문의", cnt(d.openInquiries), "#/inquiries", "1:1 문의")}
+    view(
+      el,
+      () => Promise.all([api.dashboard(), api.auditLogs(), api.policies(), api.feePolicies(), api.salesTrend({ by: "month", year: today.year }), api.statsSummary({ from: today.date, to: today.date }), api.statsSummary({ from: from90, to: today.date })]),
+      ([d, { logs }, { settings }, { policies }, trend, day, recent]) => {
+        chart = { by: "month", metric: "money", data: trend, table: false };
+        const kpi = (name, value, href, hint, warn) => html`<a class="kpi ${warn ? "warn" : ""}" href="${href}"><span>${name}</span><b>${value}</b><i>${hint}</i></a>`;
+        const cur = trend.points.find((p) => p.key === monthKey);
+        // 먼저 할 일 = 돈 · 분쟁 · 기한이 걸린 일, 오늘 안에 = 심사 · 검수 · 답변
+        const first = [
+          ["환불 대기 다시 시도", d.refundRequested, "#/payments?tab=refunds"],
+          ["분쟁 결정", d.disputes, "#/reports?tab=disputes"],
+          ["학생 신고 확인", Math.max(0, (d.openReports ?? 0) - (d.disputes ?? 0)), "#/reports?tab=student"],
+          ["답변 기한 지난 보완 요청", d.fixLate, "#/fix-requests"],
+        ].filter(([, n]) => n);
+        const later = [
+          ["선생님 심사", d.pendingExperts, "#/experts"],
+          ["경력 서류 확인", d.pendingDocuments, "#/documents"],
+          ["소개 영상 검수", d.pendingMedia, "#/videos"],
+          ["이름 가리기 심사", d.pendingAnonymity, "#/anonymity"],
+          ["대표 경력 한 줄 확인", d.pendingCareerLines, "#/career-lines"],
+          ["악보 검수", d.pendingNotes, "#/notes"],
+          ["문의 답변", d.openInquiries, "#/inquiries"],
+          ["점수 없이 도착한 주문", d.scoreMissing, "#/orders?view=score_missing"],
+          ["콩쿠르 일정 후보 확인", d.pendingCandidates, "#/schedules"],
+          ["지우지 못한 파일", d.deleteFailed, "#/files?tab=failed"],
+        ].filter(([, n]) => n);
+        const todo = (title, list) => (list.length ? html`<div class="td">${title}</div>${list.map(([n, c, href]) => html`<a class="li" href="${href}"><span class="gr">${n}</span><span class="chip r">${c}건</span></a>`)}` : "");
+        return html`<div class="kpis k5">
+          ${kpi("오늘 매출액", krw(day.netSalesKrw), "#/payments", "결제액 − 환불")}
+          ${kpi("이번 달 매출액", krw(cur?.salesKrw), "#/payments", `결제액 − 환불 · ${Number(today.date.slice(8))}일까지`)}
+          ${kpi("이번 달 레슨링크 수익", krw(cur?.ourKrw), `#/sales?year=${today.year}&month=${today.month}`, `수수료 ${won(cur?.feeKrw ?? 0)} − 추천 보상 ${won(cur?.rewardKrw ?? 0)}`)}
           ${kpi("다음 정산 예정액", krw(d.nextPayout?.netKrw), d.nextPayout ? `#/settlements?month=${d.nextPayout.month}` : "#/settlements", d.nextPayout ? `${monthName(d.nextPayout.month)} · ${d.nextPayout.payAt ? `${dateText(d.nextPayout.payAt)} 지급` : "지급일 미정"}` : "지급 전 정산이 없어요")}
+          ${kpi("다시 신청한 학생", recent.reorderRate == null ? "—" : html`${Math.round(recent.reorderRate * 100)}<small>%</small>`, "#/stats", "최근 90일 · 60일 안에 다시 신청")}
+        </div>
+        <div class="kp2">
+          ${kpi("신규 신청(오늘)", cnt(d.critToday), "#/orders", "")}
+          ${kpi("진행 중 코멘트", cnt(d.activeCrit), "#/orders?view=active", "")}
+          ${kpi("마감 임박(하루 안)", cnt(d.urgent), "#/orders?view=urgent", "", d.urgent)}
+          ${kpi("기한 초과(이번 달)", cnt(d.expiredMonth), "#/payments?tab=auto", "", d.expiredMonth)}
         </div>
         <div class="cols"><div>
+          <div class="card ch" id="chart">${chartHtml(chart)}</div>
           <div class="card"><h3>마감 임박 · 답 없는 건 <a href="#/orders?view=urgent">주문에서 보기 →</a></h3><div class="lis">${d.urgentOrders?.length
             ? d.urgentOrders.map((o) => {
                 const [n, c] = label(ORDER_STATUS, o.status);
@@ -54,13 +71,15 @@ export async function dashboardPage(el) {
             ? logs.slice(0, 6).map((l) => html`<div class="li"><small>${dateText(l.createdAt, true).slice(5)}</small><span class="gr">${auditText(l)}</span><small>${l.actor ?? (l.actorId ? `회원 ${l.actorId.slice(0, 8)}` : "시스템")}</small></div>`)
             : html`<div class="li"><span class="cnt">기록이 없어요</span></div>`}</div></div>
         </div><div>
-          <div class="card"><h3>오늘 처리할 일</h3><div class="lis">${todo.length
-            ? todo.map(([n, c, href]) => html`<a class="li" href="${href}"><span class="gr">${n}</span><span class="chip r">${c}건</span></a>`)
+          <div class="card"><h3>오늘 처리할 일</h3><div class="lis">${first.length || later.length
+            ? html`${todo("먼저 할 일", first)}${todo("오늘 안에", later)}`
             : html`<div class="li"><span class="cnt">처리할 일이 없어요</span></div>`}</div></div>
           <div class="card"><h3>금액 규칙 요약 <a href="#/policies">정책에서 바꾸기 →</a></h3><div style="line-height:1.8">${rules(settings, policies)}</div></div>
         </div></div>`;
-    });
+      },
+    );
   await draw();
+  bindChart(el, () => chart);
   el.onclick = (e) => {
     const a = e.target.closest("[data-order]");
     if (!a) return;

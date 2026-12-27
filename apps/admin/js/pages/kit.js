@@ -57,3 +57,21 @@ export const daysBetween = (a, b) => (a && b ? Math.max(0, kstDay(Date.parse(b))
 /** 저장된 숫자 번호를 읽기 쉽게(01012345678 → 010-1234-5678). 해외 번호는 그대로 */
 export const phoneText = (v) => (/^01\d{8,9}$/.test(v ?? "") ? v.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : v);
 export const krw = (n) => html`${Number(n ?? 0).toLocaleString("ko-KR")}<small>원</small>`;
+
+/** 한국 시간의 오늘(연 · 월 · YYYY-MM-DD) */
+export function kstToday() {
+  const d = new Date(Date.now() + 9 * 3600_000);
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, date: d.toISOString().slice(0, 10) };
+}
+/** 연 · 월 고르는 칸의 선택지 */
+export const yearOptions = (years, all = true) => [...(all ? [["", "전체 기간"]] : []), ...years.map((y) => [String(y), `${y}년`])];
+export const MONTH_OPTIONS = [["", "1년 전체"], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), `${i + 1}월`])];
+/** 지금 보이는 표를 엑셀에서 바로 열리는 CSV로 내려받는다(한글이 깨지지 않게 BOM을 붙인다) */
+export function downloadCsv(name, head, rows) {
+  const cell = (v) => (/[",\n]/.test(String(v ?? "")) ? `"${String(v).replaceAll('"', '""')}"` : String(v ?? ""));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  a.download = `${name}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

@@ -2,15 +2,16 @@
 // 지급 가능 정산은 '지급 요청'으로 선생님별로 묶어 보낸다. 페이플은 바로 이체, 토스는 상점관리자 승인 뒤 이체.
 // 지급대행 계약 전 · 예외 상황에는 직접 이체 뒤 '수동 지급 완료'로 기록할 수 있다.
 import { api } from "../api.js";
-import { bankPayoutsList, taxRulesList } from "./bank-payouts.js";
-import { taxReportPage } from "./tax-report.js";
+import { bankPayoutsList } from "./bank-payouts.js";
 import { settlementDocsList } from "./settlement-docs.js";
 import { BIZ, KIND, SETTLEMENT_STATUS } from "../labels.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { link, mini, onFilter, onTabs, select, tabsHtml } from "./kit.js";
 import { openPanel } from "./panel.js";
 
-const TABS = [["batches", "정산 묶음"], ["experts", "선생님별 명세"], ["items", "건별 정산 · 지급"], ["payouts", "지급 요청 내역"], ["bank", "자체 정산 지급"], ["docs", "정산 서류"], ["taxreport", "세금 신고"], ["tax", "원천징수 세율"]];
+const TABS = [["batches", "정산 묶음"], ["experts", "선생님별 명세"], ["items", "건별 정산 · 지급"], ["payouts", "지급 요청 내역"], ["bank", "자체 정산 지급"], ["docs", "정산 서류"]];
+/** 세금 신고 · 원천징수 세율은 「세무 자료」로 옮겼다(예전 주소는 그쪽으로 보낸다) */
+const MOVED = { taxreport: "report", tax: "rules" };
 const ITEMS = ["payable", "processing", "pending", "paid", "held", "failed", "cancelled", "adjusted"];
 const CHIP = { payable: "a", processing: "k", pending: "", paid: "g", adjusted: "r", held: "k", failed: "r", cancelled: "" };
 const NAME = SETTLEMENT_STATUS;
@@ -30,6 +31,8 @@ function seoulTomorrow() {
 }
 
 export async function settlementsPage(el, { query }) {
+  const moved = MOVED[query.tab] ?? MOVED[query.status];
+  if (moved) return location.replace(link("/tax", { tab: moved }));
   // 예전 주소(?status=payable · ?status=bank)도 받는다
   const tab = TABS.some(([k]) => k === query.tab) ? query.tab : ITEMS.includes(query.status) ? "items" : TABS.some(([k]) => k === query.status) ? query.status : "batches";
   const status = ITEMS.includes(query.status) ? query.status : "payable";
@@ -41,8 +44,6 @@ export async function settlementsPage(el, { query }) {
   if (tab === "payouts") return payoutsList(listEl);
   if (tab === "bank") return bankPayoutsList(listEl);
   if (tab === "docs") return settlementDocsList(listEl);
-  if (tab === "taxreport") return taxReportPage(listEl);
-  if (tab === "tax") return taxRulesList(listEl);
   return itemList(listEl, status);
 }
 
@@ -125,7 +126,7 @@ async function itemList(el, tab) {
       const manual = ["payable"]; // 서버는 지급 가능 상태만 수동 지급 완료로 받는다
       return html`<div class="bar"><span class="cnt">${settlements.length}건 · 결제 ${won(sum("grossKrw"))} · 수수료 ${won(sum("feeKrw"))} · 지급액 ${won(sum("netKrw"))}</span>
           ${tab === "payable" ? html`<button type="button" class="btn p" data-payout>지급 요청</button>` : ""}</div>
-        <div class="tw"><table class="t"><colgroup><col><col style="width:110px"><col style="width:84px"><col style="width:100px"><col style="width:96px"><col style="width:104px"><col style="width:104px"><col style="width:100px"><col style="width:120px"></colgroup>
+        <div class="tw"><table class="t"><colgroup><col><col style="width:110px"><col style="width:84px"><col style="width:100px"><col style="width:96px"><col style="width:104px"><col style="width:104px"><col style="width:100px"><col style="width:156px"></colgroup>
         <thead><tr><th>주문</th><th>선생님</th><th>상품</th><th class="num">결제</th><th class="num">수수료</th><th class="num">정산액</th><th>지급일</th><th>상태</th><th></th></tr></thead>
         <tbody>${settlements.map((s) => html`<tr><td class="wr"><b>${s.orderTitle ?? "-"}</b>${s.isTest ? html` <span class="chip">테스트 · 지급 안 함</span>` : ""}<br><span class="cnt">확정 ${dateText(s.confirmedAt)}${s.paidAt ? ` · 지급 ${dateText(s.paidAt)}` : ""}${s.failureReason ? ` · ${s.failureReason}` : ""}</span></td><td>${s.expertName ?? "-"}</td><td>${KIND[s.productType] ?? s.productType}</td><td class="num">${won(s.grossKrw)}</td><td class="num">${won(s.feeKrw)}</td><td class="num"><b>${won(s.netKrw)}</b></td><td>${dateText(s.payableAt)}</td><td><span class="chip ${CHIP[s.status] ?? ""}">${NAME[s.status] ?? s.status}</span></td>
           <td>${manual.includes(s.status) ? html`<button type="button" class="btn s" data-paid="${s.id}">수동 지급 완료</button>` : raw("")}</td></tr>`)}</tbody></table></div>`;

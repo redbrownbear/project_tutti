@@ -114,6 +114,11 @@ export const api = {
   retryMediaDelete: (id) => client.post(`/admin/media/${id}/retry-delete`, {}),
   statsSummary: (query) => client.get("/admin/stats/summary", { query }),
   stats: (query = {}) => client.get("/admin/stats", { query }),
+  // 매출 추이 · 매출 분석 · 추천인 순위 · 세무 자료 달별 합계(조회만)
+  salesTrend: (query = {}) => client.get("/admin/stats/trend", { query }),
+  sales: (query = {}) => client.get("/admin/sales", { query }),
+  referralRanking: (query = {}) => client.get("/admin/referral-ranking", { query }),
+  taxMonths: (year) => client.get("/admin/tax-months", { query: { year } }),
 
   // 설정
   policies: () => client.get("/admin/settings"),
