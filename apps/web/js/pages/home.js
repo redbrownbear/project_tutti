@@ -6,12 +6,11 @@ import { api } from "../api.js";
 import { session, whenReady } from "../session.js";
 import { busy, html, raw, state, toast } from "../shared/ui.js";
 import { go } from "../router.js";
-import { STUDENT_LEVELS, TYPES, ageOf, asksMusicStyle, fitMusicStyle, instGroups, isEtcLevel, levelName, levelValue, musicStyleHtml, musicStylesFor, styleName, toggleMusicStyle } from "../onboarding.js";
+import { STUDENT_LEVELS, TYPES, ageOf, asksLevel, asksMusicStyle, fitMusicStyle, instGroups, isEtcLevel, levelName, levelValue, musicStyleHtml, musicStylesFor, styleName, toggleMusicStyle } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
 import { landingPage } from "./landing.js";
 import { IC, bindCards, markFav, teacherCard } from "./v6-parts.js";
 import { RAIL_BAR, bindRails, drawRail } from "../rail.js";
-import { SPECS, specName } from "./ob-form.js";
 
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
 const PAGE = 48;
@@ -25,7 +24,6 @@ export async function homePage(el, ctx) {
 
 // 필터 알약(목적 · 음악 · 단계 뒤에 오는 것들). multi는 하나라도 맞으면 나온다. 값은 GET /experts의 같은 이름 칸으로 간다
 const FILTERS = [
-  { k: "specialties", n: t("v17a.f_spec"), multi: true, cols: true, list: SPECS.map((s) => [s, specName(s)]) },
   { k: "degrees", n: t("filter.degree"), multi: true, list: [["un", t("v17a.deg_un")], ["ms", t("v17a.deg_ms")], ["dr", t("v17a.deg_dr")]] },
   { k: "careerAny", n: t("filter.career"), multi: true, list: [["professor", t("filter.career_professor")], ["teaching", t("filter.career_teaching")], ["performer", t("filter.career_performer")]] },
   { k: "ageBands", n: t("filter.age"), multi: true, list: [["20", t("filter.age_n", { n: 20 })], ["30", t("filter.age_n", { n: 30 })], ["40", t("filter.age_n", { n: 40 })], ["50", t("v17a.age_50_plus")]] },
@@ -80,7 +78,7 @@ export async function findPage(el, ctx) {
     const st = me?.student;
     if (st?.onboardedAt) {
       const type = (st.goals ?? []).find((g) => TYPES.some(([k]) => k === g)) ?? "";
-      Object.assign(base, { type, level: type && type !== "hadv" ? levelValue(type, st.levels?.[type] ?? "") : "", style: st.musicStyle ?? null });
+      Object.assign(base, { type, level: asksLevel(type) ? levelValue(type, st.levels?.[type] ?? "") : "", style: st.musicStyle ?? null });
       // 주소에 분야가 없으면 가입 질문에서 고른 악기부터
       const mine = !q.gen && !q.genre && !q.inst ? all.find((c) => c.id === st.categoryIds?.[0] && c.parentId) : null;
       if (mine && opened.some((g) => g.id === mine.parentId)) Object.assign(sel, { gen: mine.parentId, genre: mine.genre ?? "", inst: mine.id });
@@ -190,12 +188,12 @@ export async function findPage(el, ctx) {
       const box = (part, hint) => () => html`<p class="w17syn">${hint}</p>${musicStyleHtml(s, slug, part)}`;
       styles = html`${musicStylesFor(slug).music.length ? pill("sm", t("v17a.style_music"), short([...s.music.map(styleName), s.other.trim()].filter(Boolean)), box("music", t("v17a.style_music_hint")), "wide") : ""}${pill("sw", t("v17a.style_wants"), short(s.wants.map(styleName)), box("wants", t("v17a.style_wants_hint")), "wide")}`;
     }
-    return html`${goal}${styles}${g === "hadv" ? "" : pill("ml", t("v17a.f_level"), lvText, levels)}`;
+    return html`${goal}${styles}${g && !asksLevel(g) ? "" : pill("ml", t("v17a.f_level"), lvText, levels)}`;
   }
   function filterBar() {
     const pills = FILTERS.map((x) => {
       const v = vals(x.k);
-      return pill(x.k, x.n, v.length > 1 ? t("find.n_picked", { n: v.length }) : v.length ? nameOf(x.list, v[0]) : "", () => html`${x.multi ? html`<p class="w17syn">${t("v17a.multi_any")}</p>` : ""}<div class="${x.cols ? "w17c2" : ""}">${x.multi ? "" : opt(x.k, "", t("filter.any"), !v.length)}${x.list.map(([k, n]) => opt(x.k, k, n, v.includes(k), x.multi))}</div>`, x.cols ? "wide" : "");
+      return pill(x.k, x.n, v.length > 1 ? t("find.n_picked", { n: v.length }) : v.length ? nameOf(x.list, v[0]) : "", () => html`${x.multi ? html`<p class="w17syn">${t("v17a.multi_any")}</p>` : ""}<div>${x.multi ? "" : opt(x.k, "", t("filter.any"), !v.length)}${x.list.map(([k, n]) => opt(x.k, k, n, v.includes(k), x.multi))}</div>`, x.cols ? "wide" : "");
     });
     const reset = search.q ? Object.values(search.f).some((v) => v.length) : changed();
     return html`<div class="w5fr w17fr"><div class="w5pb">${search.q ? "" : minePills()}${pills}${reset ? html`<button type="button" class="w5rs2" data-clear>${t("filter.reset")}</button>` : ""}</div></div>`;
@@ -223,7 +221,7 @@ export async function findPage(el, ctx) {
     const out = { ...catQuery(), ...filterQuery(), sort: "default" };
     if (mine.type) out.goal = mine.type;
     // 직접 적은 단계로는 거르지 않는다(목적까지만)
-    if (mine.level && !isEtc() && mine.type !== "hadv") out.stages = mine.level;
+    if (mine.level && !isEtc() && asksLevel(mine.type)) out.stages = mine.level;
     if (learnerAges.length) out.learnerAges = learnerAges.join(",");
     if (styleOn()) {
       const s = style();

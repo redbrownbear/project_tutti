@@ -70,8 +70,10 @@ export function instGroups(cats, genre) {
   return out;
 }
 
-// ── 학생에게 묻는 단계(웹 v17): 전공 4 · 취미 초보 3 + 「기타」(직접 입력). 취미 심화는 단계를 묻지 않는다 ──
-export const STUDENT_LEVELS = { major: LEVELS.major, hobby: LEVELS.hobby };
+// ── 학생에게 묻는 단계(12.27 회의): 「취미 초보」만 3 + 「기타」(직접 입력). 전공 · 입시 · 취미 심화는 단계를 묻지 않는다 ──
+export const STUDENT_LEVELS = { hobby: LEVELS.hobby };
+/** 이 목적의 학생에게 단계를 묻는지 */
+export const asksLevel = (type) => !!STUDENT_LEVELS[type];
 /** 저장된 단계가 목록에 없는 직접 입력 글자인지 */
 export const isEtcLevel = (type, value) => !!value && !LEVELS[type]?.includes(levelValue(type, value));
 
@@ -263,7 +265,7 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
     "inst",
     "goal",
     ...(!st.noInst && asksMusicStyle(st.genre, st.type) ? ["style"] : []),
-    ...(st.noType || st.type === "hadv" ? [] : ["level"]),
+    ...(asksLevel(st.type) ? ["level"] : []),
   ]);
   let step = steps()[0];
   let errs = [];

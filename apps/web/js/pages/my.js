@@ -33,7 +33,7 @@ const MENU = [
 const TITLE = { ...Object.fromEntries(MENU.flatMap(([, items]) => items.map(([k, , n]) => [k, n]))), profile: tr("my.title.profile") };
 
 // 배우는 것: 가입 질문(onboarding.js)과 같은 목적 · 단계 값을 같은 칸(goals · levels)에 저장한다 → 선생님 찾기의 내 맞춤 필터가 그대로 읽는다
-const studentLevels = (type) => (onb.STUDENT_LEVELS ? onb.STUDENT_LEVELS[type] ?? [] : type === "hadv" ? [] : onb.LEVELS[type] ?? []);
+const studentLevels = (type) => onb.STUDENT_LEVELS[type] ?? [];
 const learning = (st) => {
   const goal = (st.goals ?? []).find((g) => onb.TYPES.some(([k]) => k === g)) ?? "";
   return { goal, level: goal ? onb.levelValue(goal, st.levels?.[goal] ?? "") : "" };
