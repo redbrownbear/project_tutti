@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { idParam, readBody, UUID } from '../../lib/http.js';
+import { faceBlurAuto } from '../../lib/faceBlur.js';
 import { requireUser } from '../auth/middleware.js';
 import { listPendingSubmissionMedia, mediaAccess, ownMediaStatus } from './access.js';
 import { completeUpload, presignUpload, UPLOAD_PURPOSES } from './service.js';
@@ -28,6 +29,8 @@ const completeBody = z
 
 /** 파일 올리기 · 보기. 원본은 비공개 버킷, 주고받기는 짧은 Signed URL로만. */
 export function registerUploadRoutes(app: App, deps: AppDeps) {
+  // 올리기 화면이 미리 알아야 하는 것(로그인 없이): 얼굴 자동 모자이크를 쓰는지 — 켜져 있을 때만 「얼굴 모자이크」 체크를 보여 준다
+  app.get('/policies/upload', async (c) => c.json({ faceBlurAuto: await faceBlurAuto(deps.db) }));
   app.use('/uploads/*', requireUser(deps));
   app.use('/media/*', requireUser(deps));
 

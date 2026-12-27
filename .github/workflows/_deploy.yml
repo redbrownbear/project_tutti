@@ -24,6 +24,7 @@ on:
       test_auto_approve_emails: { type: string, required: false }  # 심사 신청하면 바로 승인하는 테스트 선생님(PG 심사용)
       admin_bootstrap_emails: { type: string, required: false }  # 관리자 역할을 처음 받을 회사 Google 이메일(쉼표 구분). 관리자 웹에 들어올 때 준다
       trade_open: { type: string, required: false }          # "1"이면 정책 trade_open과 상관없이 거래를 늘 연다(TRADE_OPEN=1). DEV 전용, LIVE는 비운다
+      face_blur_auto: { type: string, required: false }      # "1"이면 정책 face_blur_auto_enabled와 상관없이 얼굴 자동 모자이크를 늘 켠다(FACE_BLUR_AUTO=1). DEV 전용, LIVE는 비운다
       target: { type: string, default: "" }            # 수동 실행: all | api | web. 비면 바뀐 파일로 판단
 
 jobs:
@@ -108,6 +109,7 @@ jobs:
           TEST_APPROVES: ${{ inputs.test_auto_approve_emails }}
           ADMIN_BOOTSTRAP: ${{ inputs.admin_bootstrap_emails }}
           TRADE_OPEN: ${{ inputs.trade_open }}
+          FACE_BLUR_AUTO: ${{ inputs.face_blur_auto }}
         run: |
           # 쉼표가 든 값이 있어서 구분자를 |로 바꾼다(^|^)
           vars="^|^CORS_ORIGINS=$CORS|WEB_BASE_URL=$WEB_BASE"
@@ -117,6 +119,7 @@ jobs:
           if [ -n "$TEST_APPROVES" ]; then vars="$vars|TEST_AUTO_APPROVE_EMAILS=$TEST_APPROVES"; fi
           if [ -n "$ADMIN_BOOTSTRAP" ]; then vars="$vars|ADMIN_BOOTSTRAP_EMAILS=$ADMIN_BOOTSTRAP"; fi
           if [ -n "$TRADE_OPEN" ]; then vars="$vars|TRADE_OPEN=$TRADE_OPEN"; fi
+          if [ -n "$FACE_BLUR_AUTO" ]; then vars="$vars|FACE_BLUR_AUTO=$FACE_BLUR_AUTO"; fi
           gcloud run deploy lessonnote-api --source . --region "$REGION" --project "$PROJECT" --quiet \
             --update-env-vars "$vars"
           gcloud run services describe lessonnote-api --region "$REGION" --project "$PROJECT" \

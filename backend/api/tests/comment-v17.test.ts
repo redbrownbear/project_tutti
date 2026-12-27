@@ -133,13 +133,12 @@ describe('코멘트 v17', () => {
     expect(Date.parse(back.resubmittedAt)).toBeGreaterThanOrEqual(Date.parse(back.materialRequestedAt));
   });
 
-  it('자료 다시 올리기: 연주만 바꾸면 악보를 이어 쓴다. 익명이면 얼굴 확인을 다시 받는다', async () => {
+  it('자료 다시 올리기: 연주만 바꾸면 악보를 이어 쓴다(익명은 이어받고 얼굴 확인은 따로 받지 않는다)', async () => {
     const id = await accepted();
     const [first] = await subs(id);
     await w.call('POST', `/orders/${id}/revision-request`, E, { reason: '소리가 끊겨요' });
     const mediaId = await w.upload(B);
-    expect((await w.call('POST', `/orders/${id}/submissions`, B, { mediaId })).status).toBe(400);
-    expect((await w.call('POST', `/orders/${id}/submissions`, B, { mediaId, faceConfirmed: true })).status).toBe(201);
+    expect((await w.call('POST', `/orders/${id}/submissions`, B, { mediaId })).status).toBe(201);
     const second = (await subs(id, E))[1];
     expect(second.carried).toEqual({ media: false, score: true });
     expect(second.score.id).toBe(first.score.id);

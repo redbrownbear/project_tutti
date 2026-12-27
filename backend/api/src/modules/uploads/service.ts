@@ -3,6 +3,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { inspectImage } from '../../lib/images.js';
 import { getSetting } from '../../lib/settings.js';
+import { faceBlurAuto } from '../../lib/faceBlur.js';
 import type { FileStorage } from '../../lib/storage.js';
 
 export const FILE_TYPES = ['audio', 'video', 'image', 'document', 'other'] as const;
@@ -190,8 +191,8 @@ export async function presignUpload(
   if (faceBlur && (fileType !== 'video' || input.purpose !== 'submission')) {
     throw new ApiError(400, 'upload.face_blur_unsupported', '얼굴 모자이크는 제출하는 영상에만 쓸 수 있어요.');
   }
-  // 2026-12-10 회의: 자동 모자이크는 하지 않는다(정책값이 켜져 있을 때만). 모르고 얼굴이 그대로 올라가지 않게 조용히 무시하지 않고 막는다
-  if (faceBlur && (await getSetting<boolean>(db, 'face_blur_auto_enabled')) !== true) {
+  // 자동 모자이크는 켜져 있을 때만 받는다(정책값 face_blur_auto_enabled · DEV는 환경 값). 모르고 얼굴이 그대로 올라가지 않게 조용히 무시하지 않고 막는다
+  if (faceBlur && !(await faceBlurAuto(db))) {
     throw new ApiError(
       409,
       'upload.face_blur_off',

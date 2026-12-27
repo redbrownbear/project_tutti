@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, readBody } from '../../lib/http.js';
 import { tradeForcedOpen } from '../../lib/trade.js';
+import { faceBlurForcedOn } from '../../lib/faceBlur.js';
 
 /**
  * 관리자 정책값(app_settings). 고칠 수 있는 값만 여기 적는다 — 미정 정책은 코드에 두지 않고 여기서 넣고 뺀다.
@@ -97,7 +98,8 @@ export const POLICY_KEYS = {
   rrn_retention_years: { label: '주민등록번호 보관(년, 그만둔 선생님의 마지막 지급분 신고 뒤부터)', schema: posInt },
   file_retention_days: { label: '제출 파일 보관(일)', schema: posInt },
   video_compress_max_short_px: { label: '올린 제출 영상 자동 압축(짧은 변 최대 화소, 720 = 720p · 비우면 압축 안 함)', schema: posInt },
-  // 2026-12-22 사용자 결정(웹 v16): 끔 — 학생이 직접 가린 영상을 올린다(0088). 켜면 faceBlur를 함께 보낸 올리기 요청을 서버가 다시 받는다
+  // 2026-12-22 사용자 결정(웹 v16): 끔 — 학생이 직접 가린 영상을 올린다(0088). 켜면 코멘트 신청에 「얼굴 모자이크」 체크가 나오고 서버가 가린다(12.27 시안).
+  // 2026-12-27 사용자: DEV에서만 다시 켠다(환경 값 FACE_BLUR_AUTO=1). LIVE는 처리기(media-worker)를 올린 뒤 이 정책으로 켠다
   face_blur_auto_enabled: { label: '얼굴 자동 모자이크(켬: 올릴 때 맡기면 서버가 자동으로 가림 · 끔: 자동 가리기 요청을 막음 — 학생이 직접 가린 영상을 올림)', schema: z.boolean() },
   media_download_limit: { label: '원본 영상 내려받기 횟수(파일 · 사람마다, 재생은 세지 않음)', schema: posInt },
   media_max_duration_sec: { label: '영상 · 녹음 최대 길이(초)', schema: posInt },
@@ -124,8 +126,9 @@ export function registerAdminSettingRoutes(app: App, deps: AppDeps) {
     return c.json({
       settings: Object.entries(POLICY_KEYS).map(([key, def]) => {
         const row = rows.find((r) => r.key === key);
-        // 이 환경이 거래를 늘 열어 두면(TRADE_OPEN=1, DEV) 정책값을 바꿔도 그대로라는 것을 이름 옆에 알린다
-        const label = key === 'trade_open' && tradeForcedOpen() ? `${def.label} · 이 환경은 늘 켜져 있어요(TRADE_OPEN=1)` : def.label;
+        // 이 환경이 환경 값으로 늘 켜 두는 정책(거래 TRADE_OPEN=1 · 얼굴 자동 모자이크 FACE_BLUR_AUTO=1, DEV)은 정책값을 바꿔도 그대로라는 것을 이름 옆에 알린다
+        const forced = (key === 'trade_open' && tradeForcedOpen() && 'TRADE_OPEN=1') || (key === 'face_blur_auto_enabled' && faceBlurForcedOn() && 'FACE_BLUR_AUTO=1');
+        const label = forced ? `${def.label} · 이 환경은 늘 켜져 있어요(${forced})` : def.label;
         return { key, label, value: row?.value ?? null, updatedAt: row?.updated_at ?? null };
       }),
     });

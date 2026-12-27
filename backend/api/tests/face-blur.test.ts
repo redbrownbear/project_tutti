@@ -131,7 +131,7 @@ describe('job runner', () => {
     expect(n.map((x: any) => x.title)).toContain('얼굴 가리기가 끝났어요');
     // 이제 제출할 수 있다
     const order = await w.orderReady('u-job', 'video');
-    expect((await w.call('POST', `/orders/${order}/submissions`, 'u-job', { mediaId: m.id })).status).toBe(201);
+    expect((await w.call('POST', `/orders/${order}/submissions`, 'u-job', { mediaId: m.id, faceConfirmed: true })).status).toBe(201);
     expect(await processNextJob(d)).toBe(false);
   });
 

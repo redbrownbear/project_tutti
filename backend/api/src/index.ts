@@ -14,6 +14,7 @@ import { createTossPayoutClient } from './modules/payouts/toss.js';
 import { createPaypleHubClient } from './modules/payouts/payple.js';
 import { parseAccountKey } from './modules/payouts/bank.js';
 import { setTradeForcedOpen } from './lib/trade.js';
+import { setFaceBlurForcedOn } from './lib/faceBlur.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -33,6 +34,8 @@ const db = createPool(databaseUrl);
 const env = (name: string) => process.env[name]?.trim() || undefined;
 // 거래를 늘 열어 두는 환경(DEV 전용). 정책 trade_open과 상관없이 주문 · 결제를 받는다
 setTradeForcedOpen(env('TRADE_OPEN') === '1');
+// 얼굴 자동 모자이크를 늘 켜 두는 환경(DEV 전용). 정책 face_blur_auto_enabled와 상관없이 올릴 때 맡길 수 있다
+setFaceBlurForcedOn(env('FACE_BLUR_AUTO') === '1');
 const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
 const kakaoKey = env('KAKAO_REST_API_KEY');
 const naverId = env('NAVER_CLIENT_ID');

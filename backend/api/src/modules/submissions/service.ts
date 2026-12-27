@@ -202,10 +202,6 @@ export async function createSubmission(
     scoreImslp?: { page: string; fileId: number } | undefined;
   },
 ): Promise<Submission> {
-  // 익명이면 얼굴이 가려졌는지(얼굴이 나오지 않거나 직접 가린 영상인지) 확인을 받아야 한다(앱 v14 · 웹 v16)
-  if (input.anonymous && input.faceConfirmed !== true) {
-    throw new ApiError(400, 'submission.face_confirm_required', '익명으로 보내려면 얼굴이 가려졌는지 확인해 주세요.');
-  }
   const newSource = input.mediaId !== undefined || input.youtubeUrl !== undefined;
   if (input.mediaId !== undefined && input.youtubeUrl !== undefined) {
     throw new ApiError(400, 'submission.source_required', '파일이나 유튜브 링크 중 하나를 내 주세요.');
@@ -246,10 +242,6 @@ export async function createSubmission(
       if (!prev.media_ok) throw new ApiError(409, 'submission.media_not_ready', '먼저 낸 연주의 보관 기간이 지났어요. 연주도 다시 올려 주세요.');
     }
     const anonymous = input.anonymous ?? prev?.anonymous ?? false;
-    // 이어받은 익명도 새 연주를 올리면 얼굴이 가려졌는지 다시 확인받는다
-    if (anonymous && newSource && input.faceConfirmed !== true) {
-      throw new ApiError(400, 'submission.face_confirm_required', '익명으로 보내려면 얼굴이 가려졌는지 확인해 주세요.');
-    }
     const request = cleanRequestInfo(input.request);
     if (input.resubmitNote && !prev) throw new ApiError(400, 'validation', '남길 말은 자료를 다시 올릴 때만 보낼 수 있어요.');
 
@@ -268,6 +260,11 @@ export async function createSubmission(
     }
     if (input.mediaId !== undefined) {
       const media = await usableFile(tx, buyerId, input.mediaId);
+      // 12.27 시안: 익명(이름)과 얼굴 모자이크는 따로다. 서버가 얼굴을 가린 영상은 학생이 끝까지 보고 확인해야 낼 수 있다
+      // (자동으로 가려서 놓친 장면이 있을 수 있다). 모자이크를 맡기지 않은 영상 · 유튜브 링크는 확인을 받지 않는다
+      if (media.face_blur && input.faceConfirmed !== true) {
+        throw new ApiError(400, 'submission.face_confirm_required', '모자이크한 영상을 끝까지 보고 얼굴이 가려졌는지 확인해 주세요.');
+      }
       durationSec = media.duration_ms === null ? null : media.duration_ms / 1000;
       if (media.file_type !== order.media_type) {
         throw new ApiError(400, 'submission.media_type_mismatch', '이 서비스에 맞는 형식의 파일이 아니에요.');
@@ -403,10 +400,14 @@ async function latestForCarry(tx: SqlExecutor, orderId: string): Promise<CarrySo
 }
 
 /** 본인이 올린 제출용 파일이고, 올리기가 끝났고, 아직 어디에도 내지 않은 파일인지 확인한다. */
-async function usableFile(tx: SqlExecutor, ownerId: string, mediaId: string): Promise<{ file_type: string; duration_ms: number | null }> {
+async function usableFile(
+  tx: SqlExecutor,
+  ownerId: string,
+  mediaId: string,
+): Promise<{ file_type: string; duration_ms: number | null; face_blur: boolean }> {
   const media = (
-    await tx.query<{ purpose: string; status: string; file_type: string; duration_ms: number | null; expired: boolean; used: boolean }>(
-      `select purpose, status, file_type, duration_ms,
+    await tx.query<{ purpose: string; status: string; file_type: string; duration_ms: number | null; face_blur: boolean; expired: boolean; used: boolean }>(
+      `select purpose, status, file_type, duration_ms, face_blur,
               (expires_at is not null and expires_at <= now()) as expired,
               exists (select 1 from submissions where media_file_id = m.id or score_file_id = m.id) as used
          from media_files m where id = $1 and owner_id = $2`,

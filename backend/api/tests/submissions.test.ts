@@ -177,12 +177,10 @@ describe('score attachment (악보)', () => {
 });
 
 describe('앱 v14 신청 5단계 항목', () => {
-  it('익명은 얼굴 가림 확인이 있어야 하고, 곡 정보 · 목적 · 점수 받기를 함께 저장한다', async () => {
+  it('익명은 이름만 가린다(얼굴 확인을 따로 받지 않는다). 곡 정보 · 목적 · 점수 받기를 함께 저장한다', async () => {
     const orderId = await w.orderReady('v14-buyer');
     const mediaId = await w.upload('v14-buyer');
     const base = { mediaId, composer: '쇼팽', pieceTitle: '발라드 1번', movement: '코다', purpose: 'competition' };
-    const no = await w.call('POST', `/orders/${orderId}/submissions`, 'v14-buyer', { ...base, anonymous: true });
-    expect((await w.json(no)).error.code).toBe('submission.face_confirm_required');
     expect((await w.call('POST', `/orders/${orderId}/submissions`, 'v14-buyer', { ...base, purpose: 'fun' })).status).toBe(400);
     const res = await w.call('POST', `/orders/${orderId}/submissions`, 'v14-buyer', { ...base, anonymous: true, faceConfirmed: true, wantScores: false });
     expect(res.status).toBe(201);
@@ -193,5 +191,24 @@ describe('앱 v14 신청 5단계 항목', () => {
       piece: { composer: '쇼팽', title: '발라드 1번', movement: '코다', purpose: 'competition' },
     });
     expect(submission.faceConfirmedAt).not.toBeNull();
+  });
+
+  it('서버가 얼굴을 가린 영상은 끝까지 보고 확인했다는 값이 있어야 낼 수 있다(익명과 따로, 12.27 시안)', async () => {
+    await w.db.query(`update app_settings set value = 'true' where key = 'face_blur_auto_enabled'`);
+    expect((await w.json(await w.call('GET', '/policies/upload'))).faceBlurAuto).toBe(true);
+    const orderId = await w.orderReady('mz-buyer', 'video');
+    const pre = await w.json(
+      await w.call('POST', '/uploads/presign', 'mz-buyer', { purpose: 'submission', fileName: 'p.mp4', mimeType: 'video/mp4', sizeBytes: 10, faceBlur: true }),
+    );
+    // 처리기가 얼굴을 가리고 끝낸 것으로 둔다
+    await w.db.query(`update media_files set status = 'uploaded', uploaded_at = now(), duration_ms = 60000 where id = $1`, [pre.mediaId]);
+    const no = await w.call('POST', `/orders/${orderId}/submissions`, 'mz-buyer', { mediaId: pre.mediaId, anonymous: false });
+    expect(no.status).toBe(400);
+    expect((await w.json(no)).error.code).toBe('submission.face_confirm_required');
+    const ok = await w.call('POST', `/orders/${orderId}/submissions`, 'mz-buyer', { mediaId: pre.mediaId, anonymous: false, faceConfirmed: true });
+    expect(ok.status).toBe(201);
+    expect((await w.json(ok)).submission).toMatchObject({ anonymous: false });
+    await w.db.query(`update app_settings set value = 'false' where key = 'face_blur_auto_enabled'`);
+    expect((await w.json(await w.call('GET', '/policies/upload'))).faceBlurAuto).toBe(false);
   });
 });
