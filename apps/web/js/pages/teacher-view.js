@@ -42,12 +42,6 @@ export function specLines(tc) {
   return out.slice(0, 3);
 }
 
-/** 카드 스펙 줄: 항목 사이에서만 줄이 바뀐다 */
-export function specHtml(tc) {
-  const xs = specLines(tc);
-  return xs.length ? html`<small class="spc3">${raw(xs.map((x) => String(html`<span>${x}</span>`)).join(" "))}</small>` : "";
-}
-
 /** 히어로 라벨(웹 v16, 최대 4개): 재직 · 출강 한 곳 → 높은 학위 학교 둘 → 심사(없으면 가장 센 입상) */
 export function heroChips(tc) {
   const c = tc.career ?? {};

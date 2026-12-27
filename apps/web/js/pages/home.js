@@ -9,7 +9,8 @@ import { go } from "../router.js";
 import { STUDENT_LEVELS, TYPES, ageOf, asksMusicStyle, fitMusicStyle, instGroups, isEtcLevel, levelName, levelValue, musicStyleHtml, musicStylesFor, styleName, toggleMusicStyle } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
 import { landingPage } from "./landing.js";
-import { IC, bindCards, teacherCard } from "./v6-parts.js";
+import { IC, bindCards, markFav, teacherCard } from "./v6-parts.js";
+import { RAIL_BAR, bindRails, drawRail } from "../rail.js";
 import { SPECS, specName } from "./ob-form.js";
 
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
@@ -265,9 +266,8 @@ export async function findPage(el, ctx) {
     }
   }
   const card = (x) => teacherCard(x, { fav: favIds.has(x.id), loggedIn: !!session.user });
-  const arrows = (id) => html`<button type="button" class="ar" data-rl="${id}|-1" aria-label="${t("find.prev")}" hidden>‹</button><button type="button" class="ar" data-rl="${id}|1" aria-label="${t("find.next")}" hidden>›</button>`;
-  const row = (id, list) => html`<div class="rt" id="rl-${id}">${list.map(card)}</div>`;
-  const rail = (id, title, all, list) => (list.length ? html`<section class="w5rl"><div class="rh"><h2>${title}</h2>${all}${arrows(id)}</div>${row(id, list)}</section>` : "");
+  const row = (id, list) => html`<div class="rt" id="rl-${id}">${list.map(card)}</div>${raw(RAIL_BAR)}`;
+  const rail = (id, title, all, list) => (list.length ? html`<section class="w5rl"><div class="rh"><h2>${title}</h2>${all}</div>${row(id, list)}</section>` : "");
   const noMatch = (tag = "w5e") => html`<div class="${tag}"><b>${t("v17a.no_match")}</b><span>${t(tag === "w5e" ? "v17a.no_match_q" : "v17a.no_match_sub")}</span></div>`;
   function sortMenu() {
     const q1 = !!search.q;
@@ -289,7 +289,7 @@ export async function findPage(el, ctx) {
     else if (v === "pop") out = grid(t("v17a.inst_teachers", { name: isMusic() ? `${genreName()} ${instName()}` : instName() }), lists.pop, { back: true, sort: true });
     else {
       const m = lists.mine;
-      out = html`<section class="w5rl w17me"><div class="rh"><h2>${t("v17a.mine")}</h2>${m.experts.length ? html`<button type="button" class="al" data-view="mine">${t("v17a.see_all_n", { n: m.total })} ›</button>${arrows("me")}` : ""}</div>
+      out = html`<section class="w5rl w17me"><div class="rh"><h2>${t("v17a.mine")}</h2>${m.experts.length ? html`<button type="button" class="al" data-view="mine">${t("v17a.see_all_n", { n: m.total })} ›</button>` : ""}</div>
           <div id="fbar">${filterBar()}</div>${m.experts.length ? row("me", m.experts) : noMatch("w17no")}</section>
         ${rail("pop", t("find.rail_popular"), html`<button type="button" class="al" data-view="pop">${t("v15.see_all")} ›</button>`, lists.pop.experts)}${rail("new", t("v15.rail_recent"), "", lists.recent.experts)}`;
     }
@@ -297,14 +297,11 @@ export async function findPage(el, ctx) {
     bodyEl.style.minHeight = `${keep}px`; // 다시 그리는 동안 화면이 위로 튀지 않게
     bodyEl.innerHTML = String(out);
     bodyEl.style.minHeight = "";
-    drawArrows();
+    drawRails();
   }
-  // 넘치는 줄에만 ‹ ›
-  function drawArrows() {
-    for (const r of bodyEl.querySelectorAll(".rt[id]")) {
-      const over = r.scrollWidth > r.clientWidth + 2;
-      for (const b of r.closest(".w5rl").querySelectorAll(".ar")) b.hidden = !over;
-    }
+  // 넘치는 줄에만 아래 막대
+  function drawRails() {
+    for (const r of bodyEl.querySelectorAll(".rt[id]")) drawRail(r);
   }
   /** 필터 줄만 다시 그린다(펼침 · 고른 표시). 누르던 칸의 초점은 그대로 둔다 */
   function drawBar() {
@@ -358,7 +355,7 @@ export async function findPage(el, ctx) {
   };
   // 머리는 머리줄(.fnav) 바로 아래에 붙는다
   const setTop = () => el.style.setProperty("--w17nav", `${document.querySelector(".fnav")?.offsetHeight ?? 76}px`);
-  const onSize = () => (setTop(), drawArrows());
+  const onSize = () => (setTop(), drawRails());
   document.addEventListener("click", closePop);
   document.addEventListener("keydown", onKey);
   addEventListener("resize", onSize);
@@ -370,6 +367,7 @@ export async function findPage(el, ctx) {
     removeEventListener("resize", onSize);
     removeEventListener("popstate", leave);
     removeEventListener("app:navigate", leave);
+    unbindRails();
   };
   addEventListener("popstate", leave);
   addEventListener("app:navigate", leave);
@@ -503,10 +501,6 @@ export async function findPage(el, ctx) {
       else popSort = d.sort;
       shut(true);
       refresh(view()).then(() => bodyEl.querySelector('[data-pop="sort"]')?.focus());
-    } else if (d.rl) {
-      const [id, dir] = d.rl.split("|");
-      const r = bodyEl.querySelector(`#rl-${id}`);
-      r?.scrollBy({ left: Number(dir) * r.clientWidth * 0.8, behavior: "smooth" });
     } else if (d.view) {
       // 모두 보기는 주소에 남겨 뒤로 가기로 돌아올 수 있게 한다
       go(urlOf(d.view));
@@ -523,6 +517,7 @@ export async function findPage(el, ctx) {
       });
     }
   });
+  const unbindRails = bindRails(bodyEl);
   bindCards(bodyEl, {
     go,
     onFav: (id, on, btn) => {
@@ -531,10 +526,7 @@ export async function findPage(el, ctx) {
         await api.setFavorite(id, on);
         if (on) favIds.add(id);
         else favIds.delete(id);
-        for (const b of bodyEl.querySelectorAll(`[data-fav="${id}"]`)) {
-          b.classList.toggle("on", on);
-          b.setAttribute("aria-pressed", String(on));
-        }
+        markFav(bodyEl, id, on);
       });
     },
   });

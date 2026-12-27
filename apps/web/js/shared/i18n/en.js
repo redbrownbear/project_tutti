@@ -4336,6 +4336,7 @@ export default {
  "v17c.v_none": "Not filled in",
  "v17d.f_copyright": "Copyright confirmation",
  "v17d.f_file": "Score file",
+ "v17d.fav_n": "{n} saves",
  "v17d.lecture": "Lecturer",
  "v17d.need_short": "Add a one-line intro",
  "v17d.perf_add": "Add performance · affiliation",

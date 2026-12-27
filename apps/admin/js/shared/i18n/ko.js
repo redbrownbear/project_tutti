@@ -4336,6 +4336,7 @@ export default {
  "v17c.v_none": "안 적음",
  "v17d.f_copyright": "저작권 확인",
  "v17d.f_file": "악보 파일",
+ "v17d.fav_n": "찜 {n}",
  "v17d.lecture": "출강",
  "v17d.need_short": "한 줄 소개를 적어 주세요",
  "v17d.perf_add": "연주 활동 · 소속 추가",

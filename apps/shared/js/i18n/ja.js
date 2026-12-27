@@ -4336,6 +4336,7 @@ export default {
  "v17c.v_none": "未記入",
  "v17d.f_copyright": "著作権の確認",
  "v17d.f_file": "楽譜ファイル",
+ "v17d.fav_n": "お気に入り {n}",
  "v17d.lecture": "出講",
  "v17d.need_short": "ひとこと紹介を入力してください",
  "v17d.perf_add": "演奏活動・所属を追加",

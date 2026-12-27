@@ -4748,3 +4748,4 @@ pro.id_test_title,본인인증 (연습용),Identity verification (practice),本�
 pro.id_test_body,이 환경은 실제 PASS 창 대신 연습용 인증을 써요. 여기에 적은 이름이 인증된 이름이 돼요.,This environment uses a practice step instead of the real PASS window. The name you enter here becomes the verified name.,この環境では実際のPASS画面の代わりに練習用の確認を使います。ここに入力した名前が確認済みの名前になります。,웹 12.27 정산 계좌 본인인증
 pro.id_done,<b>{name}</b> 님으로 본인인증했어요. 이 이름의 계좌만 등록할 수 있어요.,Verified as <b>{name}</b>. Only an account in this name can be registered.,<b>{name}</b> 様として本人確認しました。この名義の口座のみ登録できます。,HTML 태그 그대로 둔다
 pro.id_soon,본인인증 연결을 준비하고 있어요. 조금만 기다려 주세요.,Identity verification is being set up. Please check back soon.,本人確認の連携を準備中です。もうしばらくお待ちください。,웹 12.27 정산 계좌 본인인증
+v17d.fav_n,찜 {n},{n} saves,お気に入り {n},선생님 카드 찜 수(읽어 주는 말)
