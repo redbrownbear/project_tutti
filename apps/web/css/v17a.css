@@ -255,3 +255,9 @@
 :where(#ob16, #ob16su) .obaw .r .obx { width: 28px; height: 40px; margin-bottom: 6px; cursor: pointer; }
 :where(#ob16, #ob16su) .obaw .obaddw { margin-top: 4px; }
 :where(#ob16, #ob16su) .obpn { margin: 2px 0 8px; font-size: 12.5px; line-height: 1.5; color: #8a8a83; word-break: keep-all; }
+
+/* ── 시작 준비(12.27): 가격 칸 아래 이유 · 예시, 「다음」 위에 확인할 칸 ── */
+#ob16su .w15ph { display: block; margin-top: 6px; font-size: 12.5px; font-weight: 600; line-height: 1.5; color: #c93a0e; word-break: keep-all; }
+#ob16su .w15ph[hidden], #ob16su .w15why[hidden] { display: none; }
+#ob16su .ft { flex-wrap: wrap; }
+#ob16su .ft .w15why { flex: 0 0 100%; margin: 0; border-radius: 8px; padding: 10px 14px; background: #fff4ef; font-size: 13px; font-weight: 600; color: #c93a0e; word-break: keep-all; }

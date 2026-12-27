@@ -7,6 +7,7 @@ import { refreshMe, session } from "../session.js";
 import { t, td } from "../shared/i18n.js";
 import { busy, html, raw, toast } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
+import { formatPriceInput, priceNumber, priceProblem, priceText } from "../price-input.js";
 import { br, check } from "./ob-form.js";
 import { renderPayoutAccount } from "./pro-settle.js";
 
@@ -62,29 +63,55 @@ export async function setupView(host, data, n, back) {
     toast(t("ob.ready"));
     go("/pro");
   };
-  const num = (v) => Number(String(v).replace(/\D/g, ""));
+  const num = priceNumber;
+  // 12.27 시안: 「다음」이 잠겨 있으면 버튼 위에 어느 칸을 확인할지, 가격이 규칙에 안 맞으면 칸 아래에 이유와 예시 금액
+  const hint = (k) => html`<small class="w15ph" data-h="${k}" hidden></small>`;
+  /** 칸 아래 안내와 버튼 위 안내를 고친다. probs: { 칸: 안내 }, names: { 칸: 이름 }, touched: 손댄 칸만 칸 아래에 보인다 */
+  const showWhy = (probs, names, touched) => {
+    for (const h of el.querySelectorAll("[data-h]")) {
+      const msg = touched.has(h.dataset.h) ? (probs[h.dataset.h] ?? "") : "";
+      h.textContent = msg;
+      h.hidden = !msg;
+    }
+    const bad = Object.keys(names).filter((k) => probs[k]);
+    const why = el.querySelector("[data-why]");
+    if (why) {
+      why.textContent = bad.length ? t("v17d.why", { list: bad.map((k) => names[k]).join(" · ") }) : "";
+      why.hidden = !bad.length;
+    }
+    const b = el.querySelector("[data-nx]");
+    if (b) b.disabled = bad.length > 0;
+  };
   if (n === 1) {
     const [exp, mine, intake] = await Promise.all([api.expert(data.profile.id).catch(() => null), api.myServices().catch(() => null), api.acceptQuota().catch(() => null)]);
     const incl = exp?.expert?.policies?.crit_included_minutes;
     const cats = data.profile.categories ?? [];
     // 이미 만든 상품이 있으면(뒤로 돌아왔을 때) 그 값을 고친다
     const cur = (mine?.services ?? []).find((s) => s.kind === "crit" && s.status === "active" && s.mediaType === "video");
-    const d = { p1: cur?.priceKrw ? String(cur.priceKrw) : "", p2: cur?.perMinuteKrw ? String(cur.perMinuteKrw) : "", cap: intake?.intake?.weeklyLimit ?? 0 };
-    const valid = () => num(d.p1) > 0 && num(d.p2) > 0 && num(d.p1) % 1000 === 0 && num(d.p2) % 1000 === 0;
+    const d = { p1: priceText(cur?.priceKrw ?? 0), p2: priceText(cur?.perMinuteKrw ?? 0), cap: intake?.intake?.weeklyLimit ?? 0 };
+    const unit = exp?.expert?.policies?.crit_price_unit_krw ?? 1000;
+    const probs = () => ({ p1: priceProblem(num(d.p1), { unit }), p2: priceProblem(num(d.p2), { unit }) });
+    const valid = () => !probs().p1 && !probs().p2;
     const withMin = typeof incl === "number";
+    const base = withMin ? t("o16.su1_base", { min: incl }) : t("ob.p_base_plain");
+    const per = withMin ? t("o16.su1_per", { min: incl }) : t("ob.p_per");
+    const touched = new Set(Object.keys(d).filter((k) => k !== "cap" && d[k]));
     el.innerHTML = String(frame(html`<h2>${br(t("o16.su1_q"))}</h2><p class="sub">${t("o16.su1_d")}</p>${howHtml()}
       <div class="card"><h3>${t("ob.p_price")} <em class="rq">${t("join.required")}</em></h3><p class="sm">${br(t("o16.su1_price_sub"))}</p>
         ${cats.length > 1 && !cur ? html`<label class="one" style="margin:14px 0 12px"><span>${t("pro.041")}</span><select class="w15in" id="cat">${cats.map((c) => html`<option value="${c.id}">${td(c.name)}</option>`)}</select></label>` : ""}
-        <div class="g2"><label><span>${withMin ? t("o16.su1_base", { min: incl }) : t("ob.p_base_plain")}</span><input class="w15in" data-f="p1" value="${d.p1}" placeholder="${t("o16.su1_ph1")}" inputmode="numeric" maxlength="9" autocomplete="off"></label>
-          <label><span>${withMin ? t("o16.su1_per", { min: incl }) : t("ob.p_per")}</span><input class="w15in" data-f="p2" value="${d.p2}" placeholder="${t("o16.su1_ph2")}" inputmode="numeric" maxlength="9" autocomplete="off"></label></div></div>
+        <div class="g2"><label><span>${base}</span><input class="w15in" data-f="p1" value="${d.p1}" placeholder="${t("o16.su1_ph1")}" inputmode="numeric" maxlength="11" autocomplete="off">${hint("p1")}</label>
+          <label><span>${per}</span><input class="w15in" data-f="p2" value="${d.p2}" placeholder="${t("o16.su1_ph2")}" inputmode="numeric" maxlength="11" autocomplete="off">${hint("p2")}</label></div></div>
       <div class="card"><h3>${t("o16.su1_week")}</h3><p class="sm">${t("o16.su1_week_sub")}</p><div class="ch">${[...new Set([0, 3, 5, 10, d.cap])].map((x) => html`<button type="button" class="${d.cap === x ? "on" : ""}" data-cap="${x}">${x ? t("ob.p_week_n", { n: x }) : t("ob.p_unlimited")}</button>`)}</div></div>
       <div class="card"><h3>${t("ob.p_items")} <small>${t("o16.su1_same")}</small></h3><ul class="w15ul"><li>${t("o16.kit1")}</li><li>${t("o16.kit2")}</li><li>${t("o16.kit3")}</li></ul></div>`,
-      html`<button type="button" class="pri" data-nx${valid() ? "" : raw(" disabled")}>${t("common.next")}</button>`));
-    const nb = () => (el.querySelector("[data-nx]").disabled = !valid());
+      html`<p class="w15why" data-why hidden></p><button type="button" class="pri" data-nx${valid() ? "" : raw(" disabled")}>${t("common.next")}</button>`));
+    const nb = () => showWhy(probs(), { p1: base, p2: per }, touched);
+    nb();
     el.addEventListener("input", (e) => {
       const k = e.target.dataset.f;
       if (!k) return;
+      formatPriceInput(e.target);
       d[k] = e.target.value;
+      touched.add(k);
       nb();
     });
     el.addEventListener("click", (e) => {
@@ -126,10 +153,14 @@ export async function setupView(host, data, n, back) {
   } else {
     const cats = data.profile.categories ?? [];
     const m = { none: false, files: [], n: "", c: "", p: "", ok: false, cat: cats[0]?.id ?? "" };
-    const valid = () => !!(m.n.trim() && m.c.trim() && num(m.p) >= 5000 && num(m.p) <= 50000 && num(m.p) % 1000 === 0 && m.files.length && m.ok);
+    const NOTE_PRICE = { unit: 1000, min: 5000, max: 50000 };
+    const names = { files: t("v17d.f_file"), n: t("o16.su3_title"), c: t("o16.su3_composer"), p: t("o16.su3_price"), ok: t("v17d.f_copyright") };
+    const probs = () => ({ files: m.files.length ? "" : "x", n: m.n.trim() ? "" : "x", c: m.c.trim() ? "" : "x", p: priceProblem(num(m.p), NOTE_PRICE), ok: m.ok ? "" : "x" });
+    const valid = () => Object.values(probs()).every((x) => !x);
+    const touched = new Set();
     const foot = () => (m.none
       ? html`<button type="button" class="pri" data-skip>${t("o16.su3_start")}</button>`
-      : html`<button type="button" class="sec" data-skip>${t("ob.m_skip")}</button><button type="button" class="pri" data-nx${valid() ? "" : raw(" disabled")}>${t("ob.m_go")}</button>`);
+      : html`<p class="w15why" data-why hidden></p><button type="button" class="sec" data-skip>${t("ob.m_skip")}</button><button type="button" class="pri" data-nx${valid() ? "" : raw(" disabled")}>${t("ob.m_go")}</button>`);
     const fileCard = () => html`<h3>${t("o16.su3_file")} <em class="rq">${t("join.required")}</em> <small>${t("o16.su3_file_sub")}</small></h3>
       ${m.files.length
         ? html`<div class="w15pgs">${m.files.slice(0, 6).map((f, i) => html`<div class="pg${i === 0 ? " cv" : ""}"><img src="${f.url}" alt=""><i>${t("o16.su3_page", { n: i + 1 })}</i>${i === 0 ? html`<em>${t("o16.su3_taste")}</em>` : ""}</div>`)}${m.files.length > 6 ? html`<div class="pg more">＋${t("o16.su3_page", { n: m.files.length - 6 })}</div>` : ""}</div>
@@ -142,19 +173,19 @@ export async function setupView(host, data, n, back) {
           <div class="card"><h3>${t("o16.su3_info")} <em class="rq">${t("join.required")}</em></h3>
             ${cats.length > 1 ? html`<label class="one"><span>${t("pro.041")}</span><select class="w15in" data-f="cat">${cats.map((c) => html`<option value="${c.id}"${m.cat === c.id ? raw(" selected") : ""}>${td(c.name)}</option>`)}</select></label>` : ""}
             <div class="g2" style="margin-top:14px"><label><span>${t("o16.su3_title")}</span><input class="w15in" data-f="n" value="${m.n}" placeholder="${t("o16.su3_ph_title")}" maxlength="100" autocomplete="off"></label><label><span>${t("o16.su3_composer")}</span><input class="w15in" data-f="c" value="${m.c}" placeholder="${t("o16.su3_ph_composer")}" maxlength="60" autocomplete="off"></label></div>
-            <label class="one"><span>${t("o16.su3_price")}</span><input class="w15in" data-f="p" value="${m.p}" placeholder="${t("o16.su3_ph_price")}" inputmode="numeric" maxlength="6" autocomplete="off"></label></div>
+            <label class="one"><span>${t("o16.su3_price")}</span><input class="w15in" data-f="p" value="${m.p}" placeholder="${t("o16.su3_ph_price")}" inputmode="numeric" maxlength="8" autocomplete="off">${hint("p")}</label></div>
           <label class="ok"><input type="checkbox" data-cr${m.ok ? raw(" checked") : ""}><span>${t("o16.su3_copyright")}</span></label>`}`, foot()));
       el.querySelector("[data-back]").addEventListener("click", () => setupView(host, data, 2, back));
+      nb();
     };
-    const nb = () => {
-      const b = el.querySelector("[data-nx]");
-      if (b) b.disabled = !valid();
-    };
+    const nb = () => (m.none ? null : showWhy(probs(), names, touched));
     draw();
     el.addEventListener("input", (e) => {
       const k = e.target.dataset.f;
       if (!k) return;
+      if (k === "p") formatPriceInput(e.target);
       m[k] = e.target.value;
+      touched.add(k);
       nb();
     });
     el.addEventListener("change", (e) => {

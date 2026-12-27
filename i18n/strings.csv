@@ -4734,3 +4734,9 @@ v17d.perf_add,연주 활동 · 소속 추가,Add performance · affiliation,演�
 v17d.prof_note,※ 교수는 정교수 · 부교수 · 조교수만 체크해 주세요. 체크하지 않으면 「출강」으로 보여요.,"※ Tick Professor only for full, associate or assistant professors. Otherwise it shows as “Lecturer”.",※ 教授は正教授・准教授・助教授のみチェックしてください。チェックしない場合は「出講」と表示されます。,웹 v17 12.27 선생님 가입
 v17d.need_short,한 줄 소개를 적어 주세요,Add a one-line intro,ひとこと紹介を入力してください,웹 v17 12.27 선생님 가입
 v17d.short_long,한 줄 소개는 {n}자까지 적을 수 있어요,The one-line intro can be up to {n} characters,ひとこと紹介は{n}文字までです,웹 v17 12.27 선생님 가입
+v17d.price_need,"가격을 숫자로 적어 주세요. 예) 30,000","Enter the price in numbers. e.g. 30,000","価格を数字で入力してください。例）30,000",웹 v17 12.27 시작 준비 · 가격 칸
+v17d.price_unit,{unit} 단위로 적어 주세요. 예) {a} 또는 {b},Use steps of {unit}. e.g. {a} or {b},{unit}単位で入力してください。例）{a} または {b},웹 v17 12.27 시작 준비 · 가격 칸
+v17d.price_range,{min}부터 {max}까지 적을 수 있어요. 예) {a},Enter between {min} and {max}. e.g. {a},{min}から{max}まで入力できます。例）{a},웹 v17 12.27 시작 준비 · 가격 칸
+v17d.why,확인이 필요한 칸: {list},Please check: {list},確認が必要な項目: {list},웹 v17 12.27 시작 준비 · 다음 버튼 위
+v17d.f_file,악보 파일,Score file,楽譜ファイル,웹 v17 12.27 시작 준비
+v17d.f_copyright,저작권 확인,Copyright confirmation,著作権の確認,웹 v17 12.27 시작 준비
