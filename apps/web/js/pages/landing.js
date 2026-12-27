@@ -182,7 +182,7 @@ function statsOf({ list, more }) {
 }
 const rank = (a, b) => (isProfessor(b) ? 2 : 0) - (isProfessor(a) ? 2 : 0) || (b.stats?.reviewCount ?? 0) - (a.stats?.reviewCount ?? 0);
 const instOf = (x) => td((x.categories ?? [])[0]?.name) || "";
-const lineOf = (x) => x.careerLine || x.headline || x.teachingSchool || "";
+const lineOf = (x) => x.headline || x.teachingSchool || "";
 // 사진은 「랜딩에 내 사진」에 동의한 선생님만(landingPhoto). 아니면 이름 첫 글자
 const forLanding = (x) => (x.landingPhoto ? x : { ...x, photoId: null });
 const labelOf = (x) => (isProfessor(x) ? t("landing.lb_prof") : x.isNew ? t("landing.lb_new") : t("landing.lb_teacher"));

@@ -12,7 +12,7 @@ import { busy, confirmDialog, html, raw, toast, view } from "../shared/ui.js";
 import { t } from "../shared/i18n.js";
 import { checkPhoto, uploadOne } from "../upload.js";
 import { youtubeId } from "./credentials.js";
-import { STEPS, br, careerPopup, check, commitPending, docName, docsHtml, errBox, formState, grp, hasCareer, loadSchools, markErrors, missing, onChange, onClick, onInput, profileBody, ready, stepBody } from "./ob-form.js";
+import { STEPS, br, careerPopup, check, docName, docsHtml, errBox, formState, grp, hasCareer, loadSchools, markErrors, missing, onChange, onClick, onInput, profileBody, ready, stepBody } from "./ob-form.js";
 import { approvedView, setupView } from "./ob-setup.js";
 import { renderPayoutAccount } from "./pro-settle.js";
 import { aboutHtml, ageBandOf, careerHtml, heroChips, heroSub } from "./teacher-view.js";
@@ -313,10 +313,7 @@ function onboardingView(host, data, opts) {
       });
     if ("obnext" in c.dataset)
       return busy(c, async () => {
-        if (STEPS[S].k === "car") {
-          commitPending(F);
-          if (!hasCareer(F)) return careerPopup();
-        }
+        if (STEPS[S].k === "car" && !hasCareer(F)) return careerPopup();
         const m = missing(F, S, ctx());
         if (m.length) {
           errStep = S;

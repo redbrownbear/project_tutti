@@ -2,6 +2,7 @@
 // 섹션마다 「수정」 = 가운데 팝업(가입의 그 단계 칸). 학력 · 경력 · 수상을 바꾸면 그 증명 서류를 함께 올려야 저장된다(운영팀이 서류로 다시 확인).
 // 주문 관리는 pro-orders.js, 상품 관리(접수 설정 포함)는 pro-services.js, 정산은 pro-settle.js. 승인된 선생님만 들어온다.
 import { api } from "../api.js";
+import { isProfRole, teachRole } from "../labels.js";
 import { refreshMe } from "../session.js";
 import { t, td } from "../shared/i18n.js";
 import { busy, html, raw, toast, view } from "../shared/ui.js";
@@ -17,7 +18,6 @@ const maskPhone = (s) => { const d = String(s ?? "").replace(/\D/g, ""); return 
 
 const KST_MD = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { timeZone: "Asia/Seoul", month: "long", day: "numeric" }) : "");
 const DEGREE = { hs: t("degree.hs"), un: t("degree.un"), ms: t("degree.ms"), dr: t("degree.dr") };
-const ROLE = { full: t("role.full"), assoc: t("role.assoc"), adjunct: t("role.adjunct"), lecturer: t("role.lecturer"), arts_school: t("role.arts_school") };
 const DEG_ORDER = { hs: 0, un: 1, ms: 2, dr: 3 };
 const NAV = [["base", "ob.s_basic"], ["ct", "ob.contact"], ["field", "join.s_field"], ["who", "v15.target"], ["edu", "teacher.education"], ["car", "join.s_career"], ["me", "ob.s_intro"], ["doc", "ob.s_docs"], ["set", "my.public"]];
 
@@ -69,14 +69,13 @@ export async function proProfilePage(el) {
           [t("mp.schools"), edu.length ? html`<div class="w15sls">${edu.map((e) => html`<span class="w15sl"><small>${DEGREE[e.level] ?? ""}</small>${e.school}${e.major ? ` · ${e.major}` : ""}${e.status === "enrolled" ? ` ${t("teacher.enrolled")}` : e.status === "completed" ? ` ${t("teacher.completed_course")}` : ""}</span>`)}</div>` : ""],
         ])}
         ${sec("car", "career", t("join.s_career"), t("mp.recheck"), [
-          [t("mp.teaching"), lines((c.teaching ?? []).map((x) => html`${x.school}${ROLE[x.role] ? ` ${ROLE[x.role]}` : ""}${["full", "assoc", "adjunct"].includes(x.role) ? html` <em class="w15b">${t("mp.prof")}</em>` : ""}`))],
           [t("mp.awards"), lines((c.awards ?? []).map((x) => html`${x.title}${x.year ? ` (${x.year})` : ""}${x.intl ? html` <em class="w15b ln">${t("teacher.intl")}</em>` : ""}`))],
           [t("mp.judging"), lines(c.judging ?? [])],
-          [t("mp.performing"), [...(c.performing ?? []), c.management].filter(Boolean).join(", ")],
+          [t("mp.performing"), lines([...(c.performing ?? []), c.management].filter(Boolean))],
+          [t("mp.teaching"), lines((c.teaching ?? []).map((x) => html`${x.school} ${isProfRole(x.role) ? html`<em class="w15b">${t("mp.prof")}</em>` : teachRole(x.role)}`))],
         ])}
         ${sec("me", "intro", t("ob.s_intro"), "", [
           [t("join.headline"), p.headline],
-          [t("profile_v14.070"), p.careerLine ? html`${p.careerLine} <span class="w15no">· ${t("mp.line_note")}</span>` : ""],
           [t("profile_v14.073"), chs((p.specialties ?? []).map((x) => td(x)))],
           [t("join.bio"), p.bio ? html`<p class="w15pre">${p.bio}</p>` : ""],
           [t("tv.style"), p.teachingStyle ? html`<p class="w15pre">${p.teachingStyle}</p>` : ""],

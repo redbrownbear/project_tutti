@@ -19,6 +19,11 @@ export const ORDER_STATUS = {
   refunded: [t("status.refunded.buyer"), t("status.refunded.expert"), "m"],
 };
 
+/** 재직 · 출강 직위가 교수(정교수 · 부교수 · 조교수)인지 — 서버 값 full · assoc. 그 밖(겸임 · 강사 · 예중 예고)은 「출강」(12.27 시안) */
+export const isProfRole = (role) => role === "full" || role === "assoc";
+/** 재직 · 출강 학교 뒤에 붙는 말: 교수 / 출강 */
+export const teachRole = (role) => t(isProfRole(role) ? "o16.prof" : "v17d.lecture");
+
 /** 결제 전 코멘트 — 아직 주문이 아니다(서버 critDraftSql과 같은 기준, 2026-12-15) */
 export const isCritDraft = (o) => o?.status === "pending_payment" && (o.service?.kind ?? "crit") === "crit";
 

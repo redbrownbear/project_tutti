@@ -248,3 +248,10 @@
 .oprow > .b.rd { color: #FB4913; border-color: var(--line2, #dedbd4); }
 /* 결과 화면 오른쪽 상자 제목: 작은 글씨가 길면 제목을 꺾지 않고 아랫줄로 */
 #rsSide .pn > h3 { flex-wrap: wrap; row-gap: 2px; }
+
+/* ── 선생님 가입 · 수정 5단계(12.27): 경력은 한 칸에 하나씩(입상 → 연주 활동 · 소속 → 재직 · 출강), 두 줄부터 ✕ ── */
+:where(#ob16, #ob16su) .obaw .r { display: flex; align-items: center; gap: 8px; }
+:where(#ob16, #ob16su) .obaw .r .obin { flex: 1; min-width: 0; }
+:where(#ob16, #ob16su) .obaw .r .obx { width: 28px; height: 40px; margin-bottom: 6px; cursor: pointer; }
+:where(#ob16, #ob16su) .obaw .obaddw { margin-top: 4px; }
+:where(#ob16, #ob16su) .obpn { margin: 2px 0 8px; font-size: 12.5px; line-height: 1.5; color: #8a8a83; word-break: keep-all; }

@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { t } from "../shared/i18n.js";
 import { busy, html, raw, toast } from "../shared/ui.js";
 import { checkPhoto, uploadOne } from "../upload.js";
-import { DOCS, STEPS, careerPopup, check, commitPending, docName, docNeed, errBox, formState, grp, hasCareer, loadSchools, markErrors, missing, onChange, onClick, onInput, profileBody, stepBody } from "./ob-form.js";
+import { DOCS, STEPS, careerPopup, check, docName, docNeed, errBox, formState, grp, hasCareer, loadSchools, markErrors, missing, onChange, onClick, onInput, profileBody, stepBody } from "./ob-form.js";
 
 const EDIT_STEP = { basic: 0, contact: 0, field: 1, target: 2, edu: 3, career: 4, intro: 5 };
 /**
@@ -109,7 +109,7 @@ export function editStep(key, cur, onSaved = () => {}) {
       await api.updateExpertProfile({ career: step.k === "edu" ? { ...before.career, degree: c.degree, education: c.education } : { ...before.career, teaching: c.teaching, awards: c.awards, performing: c.performing, management: c.management } });
       return need.length > 0;
     } else {
-      await api.updateExpertProfile({ headline: b.headline, bio: b.bio, careerLine: b.careerLine, specialties: b.specialties, teachingStyle: null, landingPhoto: b.landingPhoto });
+      await api.updateExpertProfile({ headline: b.headline, bio: b.bio, specialties: b.specialties, teachingStyle: null, landingPhoto: b.landingPhoto });
       if (F.yt.trim() && !(cur.creds?.media ?? []).some((m) => m.url === F.yt.trim())) await api.addExpertMedia({ url: F.yt.trim(), title: t("tv.intro_video") });
     }
     return false;
@@ -148,10 +148,7 @@ export function editStep(key, cur, onSaved = () => {}) {
     if (!c) return;
     if ("save" in c.dataset)
       return busy(c, async () => {
-        if (step.k === "car") {
-          commitPending(F);
-          if (!hasCareer(F)) return careerPopup();
-        }
+        if (step.k === "car" && !hasCareer(F)) return careerPopup();
         if (miss().length) {
           showErr = true;
           draw(true);

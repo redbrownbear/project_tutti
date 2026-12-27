@@ -3222,7 +3222,7 @@ o16.d_who,학생 홈의 맞춤 추천과 필터에 쓰여요.,Used for recommend
 o16.q_edu,학력을|알려 주세요,Tell us about|your education,学歴を|教えてください,웹 v16 12-22 온보딩
 o16.d_edu,적은 것만 프로필에 보여요. 마지막에 증명 서류로 확인해요.,Only what you enter appears on your profile. We verify it with documents at the end.,入力したものだけがプロフィールに表示されます。最後に証明書類で確認します。,웹 v16 12-22 온보딩
 o16.q_car,경력과 수상을|적어 주세요,Add your career|and awards,経歴と受賞歴を|入力してください,웹 v16 12-22 온보딩
-o16.d_car,학생 홈 카드의 「출강」 「수상」 줄과 교수 · 국제 입상 표시에 쓰여요.,"Used for the teaching and award lines on your card, and the professor · international prize badges.",生徒ホームのカードの「出講」「受賞」の行と、教授・国際入賞の表示に使われます。,웹 v16 12-22 온보딩
+o16.d_car,"학생 홈 카드의 「출강」 「수상」 줄과 교수 · 국제 입상 표시, 악보마켓의 이름 옆 경력에 쓰여요.","Used for the teaching and award lines on your card, the professor · international prize badges, and the career shown next to your name in the sheet music shop.",生徒ホームカードの「出講」「受賞」欄、教授・国際入賞の表示、楽譜マーケットの名前の横の経歴に使われます。,웹 v16 12-22 온보딩
 o16.q_me,학생에게 보일|소개를 써 주세요,Write the intro|students will see,生徒に見せる|紹介を書いてください,웹 v16 12-22 온보딩
 o16.d_me,카드 · 악보마켓 · 프로필에 나뉘어 보여요.,"Shown across your card, the sheet music shop and your profile.",カード・楽譜マーケット・プロフィールに分けて表示されます。,웹 v16 12-22 온보딩
 o16.q_doc,마지막으로|확인해 주세요,One last|check,最後に|確認してください,웹 v16 12-22 온보딩
@@ -3281,24 +3281,24 @@ o16.ph_dr,예) Hochschule für Musik Köln,e.g. Hochschule für Musik Köln,例�
 o16.hs_add,고등학교 추가,Add high school,高校を追加,웹 v16 12-22 온보딩
 o16.car_hint,아래 3가지 중 <b>한 가지 이상</b> 적어 주세요. 학생이 보는 「학력 · 경력」에 그대로 보여요.,Fill in <b>at least one</b> of the three below. It appears as-is under “Education · career”.,下の3つのうち<b>1つ以上</b>入力してください。生徒が見る「学歴・経歴」にそのまま表示されます。,웹 v16 12-22 온보딩
 o16.aff,재직 · 출강 학교,Schools where you teach,在職・出講校,웹 v16 12-22 온보딩
-o16.aff_sub,교수로 고르면 카드에 「교수」 표시가 붙어요,Choosing Professor adds a “Professor” badge to your card,教授を選ぶとカードに「教授」と表示されます,웹 v16 12-22 온보딩
+o16.aff_sub,「교수」에 체크하면 카드에 교수 표시가 붙어요,Ticking Professor adds a “Professor” badge to your card,「教授」にチェックするとカードに教授と表示されます,웹 v16 12-22 온보딩
 o16.ph_aff,학교 검색 · 예) Seoul National University,School · e.g. Seoul National University,学校を検索・例）Seoul National University,웹 v16 12-22 온보딩
 o16.prof,교수,Professor,教授,웹 v16 12-22 온보딩
 o16.other_role,그 외 직위,Other position,その他の職位,웹 v16 12-22 온보딩
 o16.role,직위,Position,職位,웹 v16 12-22 온보딩
-o16.aff_add,출강 학교 추가,Add school,出講校を追加,웹 v16 12-22 온보딩
+o16.aff_add,재직 · 출강 학교 추가,Add school,在職・出講校を追加,웹 v16 12-22 온보딩
 o16.need_school,학교 이름을 적어 주세요,Enter the school name,学校名を入力してください,웹 v16 12-22 온보딩
 o16.need_role,교수인지 그 외 직위인지 골라 주세요,Choose Professor or Other position,教授かその他の職位かを選んでください,웹 v16 12-22 온보딩
 o16.aw,입상 경력,Awards,入賞歴,웹 v16 12-22 온보딩
 o16.aw_sub,국제 콩쿠르는 체크해 주세요 · 카드에 「국제 입상」이 붙어요,Tick international competitions · your card gets an “International prize” badge,国際コンクールはチェックしてください・カードに「国際入賞」と表示されます,웹 v16 12-22 온보딩
 o16.ph_aw,예) 부산음악콩쿠르 2위,"e.g. Busan Music Competition, 2nd prize",例）釜山音楽コンクール 2位,웹 v16 12-22 온보딩
-o16.aw_add,입상 경력 더 적기,Add another award,入賞歴をさらに追加,웹 v16 12-22 온보딩
-o16.ph_perf,"예) 서울시향 첼로 단원, ○○ 트리오","e.g. Cellist, Seoul Philharmonic; ○○ Trio",例）ソウル市響チェロ団員、○○トリオ,웹 v16 12-22 온보딩
+o16.aw_add,입상 경력 추가,Add award,入賞歴を追加,웹 v16 12-22 온보딩
+o16.ph_perf,"예) 서울시향 단원, ○○ 소속사, ○○음악학원 강사","e.g. Seoul Philharmonic member, ○○ agency, ○○ music academy instructor",例）ソウル市響団員、○○所属事務所、○○音楽教室講師,웹 v16 12-22 온보딩
 o16.ph_mgmt,소속사 · 매니지먼트 (선택),Agency · management (optional),所属事務所・マネジメント（任意）,웹 v16 12-22 온보딩
 o16.car_pop,"재직 · 출강 학교, 입상 경력, 연주 활동 · 소속 중<br><b>한 가지 이상</b> 적어야 다음으로 넘어갈 수 있어요.","Add <b>at least one</b> of: schools where you teach, awards, or performance · affiliations<br>to continue.",在職・出講校、入賞歴、演奏活動・所属のうち<br><b>1つ以上</b>入力すると次へ進めます。,웹 v16 12-22 온보딩
 o16.car_pop_sub,학생이 보는 선생님 화면의 「학력 · 경력」에 그대로 보여요.,It appears as-is under “Education · career” on your teacher page.,生徒が見る先生画面の「学歴・経歴」にそのまま表示されます。,웹 v16 12-22 온보딩
-o16.short_sub,상세 화면 맨 위에 보여요 · 어떤 레슨인지 적어 주세요 · 나중에 수정할 수 있어요,Shown at the top of your page · say what your lessons are like · you can edit it later,詳細画面の一番上に表示・どんなレッスンか書いてください・後で編集できます,웹 v16 12-22 온보딩
-o16.ph_short,"예) 입시 · 콩쿠르 준비, 소리부터 해석까지 잡아 드려요","e.g. Exam and competition prep, from tone to interpretation",例）受験・コンクール準備、音から解釈まで指導します,웹 v16 12-22 온보딩
+o16.short_sub,카드와 상세 화면의 이름 아래에 보여요 · 어떤 레슨인지 적어 주세요 · 나중에 수정할 수 있어요,Shown under your name on your card and page · say what your lessons are like · you can edit it later,カードと詳細画面の名前の下に表示されます・どんなレッスンか書いてください・あとで編集できます,웹 v16 12-22 온보딩
+o16.ph_short,예) 소리부터 해석까지 잡아 드려요,e.g. From tone to interpretation,例）音から解釈まで指導します,웹 v16 12-22 온보딩
 o16.ap_sub,악보마켓 목록에서 이름 옆 괄호로 보여요,Shown in brackets next to your name in the sheet music shop,楽譜マーケットの一覧で名前の横にかっこで表示されます,웹 v16 12-22 온보딩
 o16.ph_ap,예) 한양대 겸임교수,"e.g. Adjunct professor, Hanyang Univ.",例）漢陽大 兼任教授,웹 v16 12-22 온보딩
 o16.ph_ap_plain,한양대 겸임교수,"Adjunct professor, Hanyang Univ.",漢陽大 兼任教授,웹 v16 12-22 온보딩
@@ -4728,3 +4728,9 @@ v17c.mismatch_adult,생년월일로는 만 14세 이상이에요. 위에서 「�
 v17c.cust_later_note,지금 건너뛰어도 돼요. 코멘트를 신청하거나 악보를 살 때는 꼭 필요해요.,You can skip this for now. It's required when you request a comment or buy a score.,今はスキップできます。コメントの申し込みや楽譜の購入時には必要です。,웹 v17 12.27 가입 질문 · 고객정보
 v17c.cust_fill,고객정보 입력하기,Add your information,お客様情報を入力する,웹 v17 12.27 마이 홈
 v17c.cust_fill_sub,코멘트 신청 · 악보 구매에 필요해요,Needed to request comments and buy scores,コメントの申し込み・楽譜の購入に必要です,웹 v17 12.27 마이 홈
+v17d.lecture,출강,Lecturer,出講,웹 v17 12.27 선생님 경력
+v17d.perf_sub,한 칸에 하나씩 적어 주세요,One per line,1行に1つずつ入力してください,웹 v17 12.27 선생님 가입
+v17d.perf_add,연주 활동 · 소속 추가,Add performance · affiliation,演奏活動・所属を追加,웹 v17 12.27 선생님 가입
+v17d.prof_note,※ 교수는 정교수 · 부교수 · 조교수만 체크해 주세요. 체크하지 않으면 「출강」으로 보여요.,"※ Tick Professor only for full, associate or assistant professors. Otherwise it shows as “Lecturer”.",※ 教授は正教授・准教授・助教授のみチェックしてください。チェックしない場合は「出講」と表示されます。,웹 v17 12.27 선생님 가입
+v17d.need_short,한 줄 소개를 적어 주세요,Add a one-line intro,ひとこと紹介を入力してください,웹 v17 12.27 선생님 가입
+v17d.short_long,한 줄 소개는 {n}자까지 적을 수 있어요,The one-line intro can be up to {n} characters,ひとこと紹介は{n}文字までです,웹 v17 12.27 선생님 가입

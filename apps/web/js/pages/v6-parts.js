@@ -1,6 +1,6 @@
 // 웹 v6 시안(허브 mock/web_v6 · F안) 공통 조각 — 선생님 카드(.w5cf) · 아이콘 · 사진 자리.
 // 사진 자리: 프로필 사진(웹 v15 가입 1단계)이 있으면 사진, 없으면 이름 첫 글자.
-import { teacherName } from "../labels.js";
+import { isProfRole, teacherName } from "../labels.js";
 import { html, raw } from "../shared/ui.js";
 import { specHtml } from "./teacher-view.js";
 import { t, td } from "../shared/i18n.js";
@@ -35,12 +35,12 @@ export const facePhoto = (id) => (id ? html`<img src="${window.APP_CONFIG?.apiBa
 /** 교수 여부(카드 · 레일 공통) */
 export function isProfessor(tc) {
   const c = tc.career ?? {};
-  return tc.professorType === "professor" || (c.teaching ?? []).some((x) => x.role === "full" || x.role === "assoc");
+  return tc.professorType === "professor" || (c.teaching ?? []).some((x) => isProfRole(x.role));
 }
 
-/** 카드 둘째 줄: 확인된 대표 경력 한 줄 → 한 줄 소개 → 출강 학교 → 분야 */
+/** 카드 둘째 줄: 한 줄 소개(상세 화면 이름 아래와 같은 문장, 12.27) → 출강 학교 → 분야 */
 export function shortLine(tc) {
-  return tc.careerLine || tc.headline || tc.teachingSchool || td((tc.categories ?? [])[0]?.name) || "";
+  return tc.headline || tc.teachingSchool || td((tc.categories ?? [])[0]?.name) || "";
 }
 
 /** 평점 · 코멘트 수 한 줄(시안 .mt: ★ 4.9 (38)  ♪ 126) */
