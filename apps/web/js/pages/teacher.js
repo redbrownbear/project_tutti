@@ -7,7 +7,7 @@ import { session, whenReady } from "../session.js";
 import { busy, confirmDialog, dateText, html, raw, toast, view, won } from "../shared/ui.js";
 import { go } from "../router.js";
 // 이 파일은 선생님 정보를 t라는 이름으로 쓰고 있어 문구 함수는 tr로 들여온다
-import { t as tr, td } from "../shared/i18n.js";
+import { t as tr } from "../shared/i18n.js";
 import { noteCover, pic } from "./v6-parts.js";
 import { aboutHtml, bindIntroVideo, careerHtml, heroChips, heroSub } from "./teacher-view.js";
 

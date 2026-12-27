@@ -10,7 +10,7 @@ import { busy, html, raw, toast, won } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
 import { goalCard, pairAnswers } from "./order-info.js";
 import { FIX_REASONS, extendLen } from "./order-panels.js";
-import { addDays, bindMaterial, dday, flow, latestSubmission, materialBox, md, mediaText, pieceTitle, pop, popClose, popHead, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
+import { addDays, bindMaterial, dday, flow, latestSubmission, materialBox, md, pieceTitle, pop, popClose, popHead, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
 
 const FIX_LABEL = Object.fromEntries(FIX_REASONS);
 const SCORE_KEYS = ["accuracy", "rhythm", "tone", "pedal", "interpretation"];

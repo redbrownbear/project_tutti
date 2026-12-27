@@ -6,7 +6,7 @@ import { PDF_MAX_PAGES, pdfToImages } from "../pdf-pages.js";
 import { go } from "../router.js";
 import { session, whenReady } from "../session.js";
 import { t, td } from "../shared/i18n.js";
-import { busy, dateText, html, raw, toast, view, won } from "../shared/ui.js";
+import { busy, dateText, html, raw, toast, view } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
 import { NOTE_KIND, noteChip } from "./notes.js";
 

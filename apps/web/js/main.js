@@ -1,5 +1,4 @@
 import { finishSocialLogin, showJoinNotice } from "./login-flow.js";
-import { api } from "./api.js";
 import { maybeOnboard } from "./onboarding.js";
 import { finishPayment } from "./pay-flow.js";
 import { captureRef } from "./referral.js";

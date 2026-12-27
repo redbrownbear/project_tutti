@@ -1,7 +1,7 @@
 // 선생님 정산 화면과 정산 받을 계좌 등록(페이플 정산지급대행 — 서버 설정이 토스면 토스 셀러).
 import { api } from "../api.js";
 import { t as tr, td } from "../shared/i18n.js";
-import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
 import { session } from "../session.js";
 import { uploadOne } from "../upload.js";
 import { kym, kymd, md } from "./tv16.js";

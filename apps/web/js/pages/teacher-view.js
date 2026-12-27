@@ -4,7 +4,7 @@
 //  - 학력 · 경력: 확인 안내 · 최종 학위 · 출신 학교 · 재직 · 출강 · 입상(국제) · 심사 · 연주 활동 · 소속
 import { teachRole } from "../labels.js";
 import { LEVELS, TYPES, levelName, levelValues } from "../onboarding.js";
-import { html, raw } from "../shared/ui.js";
+import { html } from "../shared/ui.js";
 import { t, td } from "../shared/i18n.js";
 import { youtubeId } from "./credentials.js";
 

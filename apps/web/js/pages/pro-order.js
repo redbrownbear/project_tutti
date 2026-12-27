@@ -7,7 +7,7 @@ import { api } from "../api.js";
 import { go } from "../router.js";
 import { session } from "../session.js";
 import { t } from "../shared/i18n.js";
-import { busy, html, raw, toast, view, won } from "../shared/ui.js";
+import { busy, html, toast, view, won } from "../shared/ui.js";
 import { goalCard, pairAnswers } from "./order-info.js";
 import { FIX_REASONS } from "./order-panels.js";
 import { stateOf } from "./pro-orders.js";
