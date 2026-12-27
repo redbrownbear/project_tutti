@@ -4339,6 +4339,8 @@ export default {
  "v17d.fav_n": "{n} saves",
  "v17d.lecture": "Lecturer",
  "v17d.need_short": "Add a one-line intro",
+ "v17d.pay_lump": "Paid in full",
+ "v17d.pay_months": "{n}-month installments",
  "v17d.perf_add": "Add performance · affiliation",
  "v17d.perf_sub": "One per line",
  "v17d.price_need": "Enter the price in numbers. e.g. 30,000",

@@ -10,7 +10,7 @@ import { EXPERT_STATUS, MEDIA_TYPE, ORDER_STATUS, isCritDraft, teacherName } fro
 import * as onb from "../onboarding.js";
 import { enablePush, pushPermission } from "../push.js";
 import { closePop, go } from "../router.js";
-import { critState, fileIcon, md, pieceTitle } from "./order-buyer.js";
+import { critState, fileIcon, md, payMethodText, pieceTitle } from "./order-buyer.js";
 import { IC, pic, shortLine } from "./v6-parts.js";
 import { dday, schedulesBody } from "./schedules.js";
 import { bindNotePdf } from "../note-pdf.js";
@@ -348,7 +348,7 @@ const BODY = {
         const [st, cls] = state3(p);
         const note = p.kind === "note";
         const d = md(p.approvedAt ?? p.createdAt);
-        return html`<a class="my17r" href="${note ? "/my/notes" : `/orders/${p.orderId}`}"><span class="dt">${d}</span><span class="t"><b>${p.pieceTitle || p.orderTitle || tr("chat.comment")}</b><small><u>${d} · </u>${teacherName(p.expertDisplayName)} · ${tr(note ? "my.market" : "w16c.kind")}</small></span><span class="am${cls}"><b>${won(p.amountKrw)}</b><small>${st}</small></span><i></i></a>`;
+        return html`<a class="my17r" href="${note ? "/my/notes" : `/orders/${p.orderId}`}"><span class="dt">${d}</span><span class="t"><b>${p.pieceTitle || p.orderTitle || tr("chat.comment")}</b><small><u>${d} · </u>${[teacherName(p.expertDisplayName), tr(note ? "my.market" : "w16c.kind"), payMethodText(p)].filter(Boolean).join(" · ")}</small></span><span class="am${cls}"><b>${won(p.amountKrw)}</b><small>${st}</small></span><i></i></a>`;
       })}</section><p class="my17p">${tr("v17b.pay_note")}</p>`,
       html`<section class="my17c"><p class="no">${tr("my.no_payments")}</p></section>`,
     );

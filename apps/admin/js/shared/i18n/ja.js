@@ -4339,6 +4339,8 @@ export default {
  "v17d.fav_n": "お気に入り {n}",
  "v17d.lecture": "出講",
  "v17d.need_short": "ひとこと紹介を入力してください",
+ "v17d.pay_lump": "一括払い",
+ "v17d.pay_months": "{n}回払い",
  "v17d.perf_add": "演奏活動・所属を追加",
  "v17d.perf_sub": "1行に1つずつ入力してください",
  "v17d.price_need": "価格を数字で入力してください。例）30,000",

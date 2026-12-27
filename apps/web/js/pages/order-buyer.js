@@ -230,7 +230,14 @@ export async function mountTeacherPhoto(root) {
 }
 
 /** 결제 직후 「신청이 끝났어요」(결제창에서 ?done=1로 돌아온 때 한 번) */
-export function payDone(o, subs, { policy } = {}) {
+/** 결제 수단 글: "신한 ****8821 · 일시불". 결제사가 돌려준 값만 쓴다(없으면 "") */
+export function payMethodText(p) {
+  if (!p?.method) return "";
+  const m = p.installmentMonths;
+  return [p.method, m === 0 ? tr("v17d.pay_lump") : m > 0 ? tr("v17d.pay_months", { n: m }) : ""].filter(Boolean).join(" · ");
+}
+
+export function payDone(o, subs, { policy, pay } = {}) {
   const s = subs[subs.length - 1];
   const a = periodText(policy?.orderAcceptHours);
   const w = periodText(policy?.orderFeedbackDeadlineHours);
@@ -238,7 +245,7 @@ export function payDone(o, subs, { policy } = {}) {
   const from = Date.parse(o.dueAt ?? "") || Date.parse(o.paidAt ?? "") + (policy?.orderAcceptHours ?? 0) * 3600_000;
   const last = a && w && from ? md(new Date(from + policy.orderFeedbackDeadlineHours * 3600_000).toISOString()) : "";
   return html`<div class="wrap"><div class="w17done"><span class="ck" aria-hidden="true"></span><h1>${tr("v17c.pd_title")}</h1><p>${a && w ? tr("v17c.pd_sub", { teacher: teacherName(o.service?.expertDisplayName), a, w }) : tr("v17c.pd_sub0")}</p>
-    <dl class="kv"><dt>${tr("v17c.pd_no")}</dt><dd>${o.id.slice(0, 8).toUpperCase()}</dd><dt>${tr("v17c.pd_amount")}</dt><dd>${won(o.amountKrw)}</dd><dt>${tr("v17c.pd_piece")}</dt><dd>${pieceTitle(o, s)}</dd>
+    <dl class="kv"><dt>${tr("v17c.pd_no")}</dt><dd>${o.id.slice(0, 8).toUpperCase()}</dd><dt>${tr("v17c.pd_amount")}</dt><dd>${won(o.amountKrw)}</dd>${payMethodText(pay) ? html`<dt>${tr("mk.pay_method")}</dt><dd>${payMethodText(pay)}</dd>` : ""}<dt>${tr("v17c.pd_piece")}</dt><dd>${pieceTitle(o, s)}</dd>
       <dt>${tr("v17c.pd_get")}</dt><dd>${tr("w16c.gets_v")}${s?.wantScores ? tr("w16c.gets_scores") : ""}</dd>${w ? html`<dt>${tr("v17c.pd_arr")}</dt><dd>${tr("v17c.pd_arr1", { w })}${last ? html`<br><small>${tr("v17c.pd_arr2", { d: last })}</small>` : ""}</dd>` : ""}</dl>
     <div class="acts"><a class="b" href="/my/payments">${tr("v17c.pd_pay")}</a><a class="b dk" href="/orders">${tr("v17c.pd_orders")}</a></div></div></div>`;
 }

@@ -4339,6 +4339,8 @@ export default {
  "v17d.fav_n": "찜 {n}",
  "v17d.lecture": "출강",
  "v17d.need_short": "한 줄 소개를 적어 주세요",
+ "v17d.pay_lump": "일시불",
+ "v17d.pay_months": "{n}개월 할부",
  "v17d.perf_add": "연주 활동 · 소속 추가",
  "v17d.perf_sub": "한 칸에 하나씩 적어 주세요",
  "v17d.price_need": "가격을 숫자로 적어 주세요. 예) 30,000",

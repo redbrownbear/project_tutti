@@ -4820,3 +4820,5 @@ v17d.rs_fix_title,고칠 곳이 있나요?,Something to fix?,直してほしい�
 v17d.rs_fix_body,표시가 안 맞거나 질문 답이 빠졌다면 [{d}까지] 보완 요청을 한 번 보낼 수 있어요. 답이 없거나 의견이 다르면 운영팀이 확인해요.,"If a marking is off or an answer is missing, you can send one fix request [until {d}]. If there is no reply or you disagree, our team checks it.",印が合わない、質問の答えが抜けている場合は[{d}まで]補完リクエストを1回送れます。返事がない、意見が違うときは運営チームが確認します。,
 v17d.rs_issue,운영팀에 문제 알리기,Report a problem to our team,運営チームに問題を知らせる,
 v17d.rs_orig,원본 내려받기,Download original,原本をダウンロード,
+v17d.pay_lump,일시불,Paid in full,一括払い,
+v17d.pay_months,{n}개월 할부,{n}-month installments,{n}回払い,

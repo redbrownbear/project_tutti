@@ -50,13 +50,15 @@ export async function orderPage(el, ctx) {
       // 학생 쪽 악보 코멘트(웹 v16): 선생님 카드 · 정책 일수를 같이 읽는다(없어도 화면은 그린다)
       const buyerCrit = order.myRole !== "expert" && (order.service?.kind ?? "crit") === "crit" && !isCritDraft(order);
       const [expert, policy] = buyerCrit ? await Promise.all([api.expert(order.expertId).then((r) => r.expert).catch(() => null), api.refundPolicy().catch(() => null)]) : [null, null];
-      return { order, subs, buyerCrit, expert, policy };
+      // 결제 완료 화면: 결제 수단은 결제사가 돌려준 값(내 결제 내역)에서 읽는다
+      const pay = buyerCrit && ctx.query?.done === "1" ? await api.payments({}).then((r) => (r.payments ?? []).find((p) => p.orderId === order.id)).catch(() => null) : null;
+      return { order, subs, buyerCrit, expert, policy, pay };
     },
-    ({ order: o, subs, toMarket, buyerCrit, expert, policy }) => {
+    ({ order: o, subs, toMarket, buyerCrit, expert, policy, pay }) => {
       if (toMarket) return "";
       const role = o.myRole;
       window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role, lesson: o.service?.kind === "lesson" } }));
-      if (buyerCrit) return ctx.query?.done === "1" && o.status === "submitted" ? payDone(o, subs, { policy }) : buyerCritDetail(o, subs, { expert, policy });
+      if (buyerCrit) return ctx.query?.done === "1" && o.status === "submitted" ? payDone(o, subs, { policy, pay }) : buyerCritDetail(o, subs, { expert, policy });
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : role === "expert" ? ORDER_STEPS_EXPERT : ORDER_STEPS;
       let idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
       // 먼저 결제한 레슨: 결제(1) → 선생님 확정(2) → 레슨 완료(3)
