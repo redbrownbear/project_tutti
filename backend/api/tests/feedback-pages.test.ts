@@ -33,11 +33,22 @@ describe('필기 피드백', () => {
     // 작성 중: 수강생은 목록 · 이미지 모두 못 본다
     expect((await w.json(await w.call('GET', `/submissions/${submissionId}/comments`, B))).comments).toEqual([]);
     expect((await w.call('GET', `/media/${p1}/access`, B)).status).toBe(404);
+    expect((await w.call('GET', `/submissions/${submissionId}/note.pdf`, B)).status).toBe(404);
 
     expect((await w.call('POST', `/orders/${orderId}/review/finish`, E)).status).toBe(200);
     const { comments } = await w.json(await w.call('GET', `/submissions/${submissionId}/comments`, B));
     expect(comments.map((c: any) => c.pageNo)).toEqual([1, 2]);
     expect((await w.call('GET', `/media/${p1}/access`, B)).status).toBe(200);
+
+    // 코멘트 노트 PDF: 쪽 이미지를 묶어 파일로 받는다(학생 · 선생님만)
+    const pdf = await w.call('GET', `/submissions/${submissionId}/note.pdf`, B);
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get('content-type')).toBe('application/pdf');
+    expect(pdf.headers.get('content-disposition')).toContain('attachment');
+    const { PDFDocument } = await import('pdf-lib');
+    expect((await PDFDocument.load(new Uint8Array(await pdf.arrayBuffer()))).getPageCount()).toBe(2);
+    expect((await w.call('GET', `/submissions/${submissionId}/note.pdf`, E)).status).toBe(200);
+    expect((await w.call('GET', `/submissions/${submissionId}/note.pdf`, 'fp-other')).status).toBe(404);
   });
 
   it('같은 쪽 번호 · 같은 이미지 두 번 · 남의 이미지 · 다른 용도 파일은 막는다', async () => {

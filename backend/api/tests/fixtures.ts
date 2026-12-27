@@ -123,7 +123,7 @@ export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]
     const { mediaId } = await json<{ mediaId: string }>(pres);
     const path = (await db.query<{ storage_path: string }>('select storage_path from media_files where id = $1', [mediaId]))
       .rows[0]!.storage_path;
-    const data = file.data ?? (body.purpose === 'note_page' ? await sampleScore(body.mimeType) : undefined);
+    const data = file.data ?? (body.purpose === 'note_page' || body.purpose === 'feedback_page' ? await sampleScore(body.mimeType) : undefined);
     storage.put(path, body.sizeBytes, body.mimeType, data);
     const done = await call('POST', '/uploads/complete', uid, { mediaId });
     if (done.status !== 200) throw new Error(`complete ${done.status} ${await done.text()}`);

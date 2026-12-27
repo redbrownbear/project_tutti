@@ -1,6 +1,9 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import type { FileStorage } from '../../lib/storage.js';
+import { buildPdf } from '../notes/pdf.js';
+import { requireStorage } from '../uploads/service.js';
 
 export type TargetType = 'time' | 'position' | 'general';
 
@@ -241,6 +244,32 @@ async function pageGuard<T>(fn: () => Promise<T>): Promise<T> {
       throw new ApiError(409, 'comment.page_taken', '이미 같은 쪽 번호의 필기가 있어요.');
     }
     throw err;
+  }
+}
+
+/**
+ * 코멘트 노트 PDF: 선생님이 쓴 쪽 이미지를 쪽 순서대로 한 파일로 묶어 돌려준다(12.27 ⑭ 「PDF 내려받기」).
+ * 읽을 수 있는 사람은 코멘트 목록과 같다(학생은 도착한 뒤). 저장소에 따로 두지 않고 요청 때마다 만든다.
+ */
+export async function commentNotePdf(db: SqlExecutor, storage: FileStorage | undefined, userId: string, submissionId: string): Promise<{ data: Buffer; pageCount: number } | null> {
+  const ctx = await submissionContext(db, submissionId);
+  if (!ctx || (ctx.buyer_id !== userId && ctx.expert_id !== userId)) return null;
+  if (ctx.expert_id !== userId && !ctx.delivered) return null;
+  const store = requireStorage(storage);
+  const { rows } = await db.query<{ storage_path: string; mime_type: string }>(
+    `select m.storage_path, m.mime_type
+       from comments c join media_files m on m.id = c.attachment_file_id
+      where c.submission_id = $1 and c.deleted_at is null and c.page_no is not null
+        and m.status = 'uploaded' and (m.expires_at is null or m.expires_at > now())
+      order by c.page_no`,
+    [submissionId],
+  );
+  if (!rows.length) throw new ApiError(409, 'comment.no_pages', '내려받을 코멘트 노트가 없어요.');
+  try {
+    return { data: await buildPdf(store, rows, 'LessonLink comment note'), pageCount: rows.length };
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(503, 'comment.pdf_failed', 'PDF를 만들지 못했어요. 잠시 후 다시 해 주세요.');
   }
 }
 

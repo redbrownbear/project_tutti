@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
-import { createComment, deleteComment, listComments, updateComment } from './service.js';
+import { commentNotePdf, createComment, deleteComment, listComments, updateComment } from './service.js';
 
 const ms = z.number().int().min(0).max(24 * 3600 * 1000);
 const unit = z.number().min(0).max(1);
@@ -52,6 +52,18 @@ export function registerCommentRoutes(app: App, deps: AppDeps) {
     const comments = await listComments(deps.db, c.get('user').id, id);
     if (!comments) return fail(c, 404, 'not_found', '제출물이 없어요.');
     return c.json({ comments });
+  });
+
+  // 코멘트 노트 PDF(쪽 이미지를 묶은 것). 파일 내용을 그대로 돌려준다
+  app.get('/submissions/:id/note.pdf', async (c) => {
+    const id = idParam(c, '제출물이 없어요.');
+    const r = await commentNotePdf(deps.db, deps.storage, c.get('user').id, id);
+    if (!r) return fail(c, 404, 'not_found', '제출물이 없어요.');
+    return c.body(new Uint8Array(r.data), 200, {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="lessonlink-comment-${id.slice(0, 8)}.pdf"`,
+      'Cache-Control': 'private, no-store',
+    });
   });
 
   app.patch('/comments/:id', async (c) => {
