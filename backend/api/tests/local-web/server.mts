@@ -134,6 +134,13 @@ createServer(async (req, res) => {
       res.end(f.body);
       return;
     }
+    // 개발용: 얼굴 모자이크 처리기가 끝낸 것처럼 둔다(로컬에는 처리기가 없다). 올린 원본이 그대로 「가린 영상」이 된다
+    if (url.pathname === '/__blur-done') {
+      const r = await w.db.query(`update media_files set status = 'uploaded', uploaded_at = now() where face_blur and status = 'processing' returning id`);
+      await w.db.query(`delete from media_jobs where kind = 'face_blur'`);
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ done: r.rows.length }));
+      return;
+    }
     // 개발용: 잡(자동 확정 · 정산 등)을 손으로 돌린다
     if (url.pathname === '/__jobs') {
       const r = await w.app.request('/jobs/orders', { method: 'POST', headers: { 'X-Jobs-Token': 'local-jobs' } });
