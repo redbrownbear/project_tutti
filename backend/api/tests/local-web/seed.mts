@@ -240,6 +240,11 @@ export async function seedRich(w: World, stored: Stored) {
     await warn('accept', await w.call('POST', `/orders/${id}/review/start`, teacher));
     await warn('comment', await w.call('POST', `/submissions/${sub}/comments`, teacher, { targetType: 'general', body: '마디 12 — 페달을 반 박자 늦게 바꾸세요. 화음이 바뀌는 첫 박을 듣고 밟아요.' }));
     await warn('comment', await w.call('POST', `/submissions/${sub}/comments`, teacher, { targetType: 'time', timeMs: 42000, body: '여기서 템포가 급해져요. 70%로 낮춰 왼손만 먼저 연습해요.' }), [200, 201, 400]);
+    // 코멘트 노트(악보 위 필기) 두 쪽 — 학생 화면의 「PDF 내려받기 · 이미지로 내려받기」 확인용
+    for (const pageNo of [1, 2]) {
+      const attachmentFileId = await put(teacher, 'feedback_page', `note-${pageNo}.png`, 'image/png', png(420, 594, [250, 249, 245]));
+      await warn('page', await w.call('POST', `/submissions/${sub}/comments`, teacher, { targetType: 'general', attachmentFileId, pageNo }));
+    }
     await warn('finish', await w.call('POST', `/orders/${id}/review/finish`, teacher));
   };
   const T = 't-yoon';
