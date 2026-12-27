@@ -62,7 +62,7 @@ type Teacher = {
 const TEACHERS: Teacher[] = [
   {
     uid: 't-yoon', name: '윤서진', en: 'Yoon Seojin', gender: 'female', birthYear: 1984, cat: 'music-piano',
-    headline: '입시 · 콩쿠르 준비, 소리부터 해석까지 잡아 드려요', line: '한양대 겸임교수',
+    headline: '소리부터 해석까지 잡아 드려요', line: '한양대 겸임교수',
     bio: '서울예고와 서울대 음대를 거쳐 줄리아드와 쾰른에서 공부했어요. 지금은 한양대에서 학생들을 가르치고, 무대에서도 꾸준히 연주하고 있어요.\n입시와 콩쿠르를 준비하는 학생부터 수준급 곡에 도전하는 성인 학생까지, 지금 연주에서 가장 먼저 고칠 한 가지를 찾아 드려요.',
     goals: ['major', 'hadv'], levels: { major: ['음대 입시', '콩쿠르 · 유학'], hadv: ['수준급 곡 도전'] }, ages: ['teen', 'univ', 'adult'],
     career: {
@@ -85,7 +85,7 @@ const TEACHERS: Teacher[] = [
   },
   {
     uid: 't-moon', name: '문태오', en: 'Taeo Moon', gender: 'male', birthYear: 1974, cat: 'music-piano',
-    headline: '지금 연주에서 가장 먼저 고칠 한 가지부터 짚어 드려요', line: '서울대 교수',
+    headline: '먼저 고칠 한 가지부터 짚어 드려요', line: '서울대 교수',
     bio: '서울예고와 서울대 음대를 거쳐 하노버 음대에서 공부했어요. 지금은 서울대 교수로 학생들을 가르치고 있어요.',
     goals: ['major'], levels: { major: ['콩쿠르 · 유학', '예중 · 예고 입시'] }, ages: ['ele', 'teen', 'univ'],
     career: {
@@ -101,7 +101,7 @@ const TEACHERS: Teacher[] = [
   },
   {
     uid: 't-jung', name: '정하린', en: 'Harin Jung', gender: 'female', birthYear: 1979, cat: 'music-violin',
-    headline: '활 쓰는 법부터 무대 위 호흡까지 차근차근 봐 드려요', line: '이화여대 교수',
+    headline: '활 쓰는 법부터 무대 호흡까지', line: '이화여대 교수',
     bio: '이화여대와 쾰른 음대에서 공부했어요. 입시생과 전공생의 소리를 15년째 듣고 있어요.',
     goals: ['major', 'hobby'], levels: { major: ['음대 입시', '음대생 · 졸업 연주'], hobby: ['기초는 있음'] }, ages: ['teen', 'univ', 'adult'],
     career: {
@@ -116,7 +116,7 @@ const TEACHERS: Teacher[] = [
   },
   {
     uid: 't-han', name: '한상원', gender: 'male', birthYear: 1988, cat: 'music-piano',
-    headline: '취미로 치는 분도 무대에 설 수 있게 도와 드려요', line: '동아콩쿠르 1위',
+    headline: '취미로 치는 분도 무대에 설 수 있게', line: '동아콩쿠르 1위',
     bio: '한예종을 졸업하고 독일에서 공부했어요. 성인 취미 학생을 많이 만나요.',
     goals: ['hobby', 'hadv'], levels: { hobby: ['완전 처음', '다시 시작'], hadv: ['꾸준히 하는 중', '발표회 · 연주회'] }, ages: ['adult', 'senior'],
     career: {
@@ -131,7 +131,7 @@ const TEACHERS: Teacher[] = [
   },
   {
     uid: 't-lee', name: '이수정', en: 'Sujung Lee', gender: 'female', birthYear: 1981, cat: 'music-voice',
-    headline: '호흡과 발음, 무대 표현까지 한 곡을 끝까지 같이 봐요', line: '연세대 교수',
+    headline: '한 곡을 끝까지 같이 봐요', line: '연세대 교수',
     bio: '이화여대와 빈 국립음대에서 공부했어요. 오페라 무대와 강단을 함께 지키고 있어요.',
     goals: ['major'], levels: { major: ['음대 입시', '콩쿠르 · 유학'] }, ages: ['teen', 'univ', 'adult'],
     career: {
@@ -147,7 +147,7 @@ const TEACHERS: Teacher[] = [
   },
   {
     uid: 't-sung', name: '성정은', gender: 'female', birthYear: 1993, cat: 'music-piano',
-    headline: '처음 받아 보는 코멘트도 부담 없게, 쉬운 말로 적어 드려요', line: '한예종 석사',
+    headline: '처음이어도 쉬운 말로 적어 드려요', line: '한예종 석사',
     bio: '한예종에서 석사를 마쳤어요. 초등 · 중등 학생과 다시 시작하는 성인을 가르쳐요.',
     goals: ['hobby', 'major'], levels: { hobby: ['완전 처음', '기초는 있음'], major: ['예중 · 예고 입시'] }, ages: ['kid', 'ele', 'teen'],
     career: {

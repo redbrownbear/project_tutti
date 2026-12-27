@@ -6,6 +6,7 @@ import { attachReferrer } from '../referrals/service.js';
 import { maskName } from './publicName.js';
 import { BUSINESS_COLS, requireBusiness, toBusiness } from './business.js';
 import type { ExpertBusiness } from './business.js';
+import { HEADLINE_MAX } from './profileFields.js';
 import type { Career, Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
 
 export type ExpertStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
@@ -250,6 +251,11 @@ async function applyInput(tx: SqlExecutor, userId: string, input: ProfileInput) 
   if (input.displayName !== undefined) {
     await tx.query('update users set display_name = $2 where id = $1', [userId, input.displayName]);
   }
+  if (input.headline !== undefined && [...input.headline].length > HEADLINE_MAX) {
+    // 예전에 길게 적어 둔 소개를 그대로 다시 보내는 것은 받는다(다른 칸만 고칠 때 막히지 않게). 새로 적는 글만 24자까지
+    const prev = (await tx.query<{ headline: string | null }>('select headline from expert_profiles where user_id = $1', [userId])).rows[0];
+    if (prev?.headline !== input.headline) throw new ApiError(400, 'expert.headline_too_long', `한 줄 소개는 ${HEADLINE_MAX}자까지 적을 수 있어요.`);
+  }
   if (input.headline !== undefined || input.bio !== undefined) {
     await tx.query(
       `update expert_profiles
@@ -344,8 +350,8 @@ export async function updateProfile(db: Db, userId: string, input: ProfileInput)
 export async function submitProfile(db: Db, userId: string): Promise<MyExpertProfile> {
   await db.transaction(async (tx) => {
     const cur = (
-      await tx.query<{ status: ExpertStatus; name: string | null; goals: number; modes: number; n: number }>(
-        `select p.status, u.display_name as name,
+      await tx.query<{ status: ExpertStatus; name: string | null; headline: string | null; goals: number; modes: number; n: number }>(
+        `select p.status, u.display_name as name, p.headline,
                 cardinality(p.lesson_goals) as goals, cardinality(p.lesson_modes) as modes,
                 (select count(*)::int from expert_categories ec where ec.expert_id = p.user_id) as n
            from expert_profiles p join users u on u.id = p.user_id where p.user_id = $1 for update of p`,
@@ -356,9 +362,10 @@ export async function submitProfile(db: Db, userId: string): Promise<MyExpertPro
     if (cur.status !== 'draft' && cur.status !== 'rejected') {
       throw new ApiError(409, 'expert.not_submittable', '지금은 검토를 요청할 수 없어요.');
     }
-    // 앱 v14 가입 7단계 필수: 이름 · 가르치는 분야 · 레슨 대상 · 레슨 방식(한 줄 소개는 선택, 가격 · 시간은 승인 뒤)
+    // 가입 7단계 필수: 이름 · 한 줄 소개(12.27 시안부터 필수) · 가르치는 분야 · 레슨 대상 · 레슨 방식(가격 · 시간은 승인 뒤)
     const missing = [
       !cur.name?.trim() && '이름',
+      !cur.headline?.trim() && '한 줄 소개',
       cur.n === 0 && '가르치는 분야',
       cur.goals === 0 && '레슨 대상',
       cur.modes === 0 && '레슨 방식',

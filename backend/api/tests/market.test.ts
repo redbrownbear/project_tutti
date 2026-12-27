@@ -33,6 +33,26 @@ describe('악보마켓', () => {
     if (daysAgo) await w.db.query(`update orders set created_at = now() - make_interval(days => $2) where id = $1`, [order.id, daysAgo]);
   }
 
+  it('선생님 이름 옆 경력은 가입 때 적은 경력에서 자동으로 고른다: 재직 · 출강 → 입상 → 연주 활동(12.27 시안)', async () => {
+    const id = await onSale('울게 하소서', '헨델', 15000);
+    const line = async () => (await w.json(await w.call('GET', `/market/notes/${id}`))).note.expert.careerLine;
+    const career = (c: object) => w.db.query(`update expert_profiles set career = $1 where user_id = $2`, [JSON.stringify(c), w.expertId]);
+    // 경력을 안 적었으면 없다. 예전에 따로 적은 「대표 경력 한 줄」은 확인됐어도 쓰지 않는다
+    await w.db.query(`update expert_profiles set career_line = '예전 한 줄', career_line_status = 'verified' where user_id = $1`, [w.expertId]);
+    expect(await line()).toBeNull();
+    await career({ performing: ['서울시향 단원', '○○ 트리오'] });
+    expect(await line()).toBe('서울시향 단원');
+    await career({ awards: [{ title: '부산음악콩쿠르 2위' }], performing: ['서울시향 단원'] });
+    expect(await line()).toBe('부산음악콩쿠르 2위');
+    await career({ teaching: [{ school: '한국예술종합학교', role: 'lecturer' }], awards: [{ title: '부산음악콩쿠르 2위' }] });
+    expect(await line()).toBe('한국예술종합학교 출강');
+    await career({ teaching: [{ school: '서울대학교', role: 'assoc' }, { school: '한국예술종합학교', role: 'lecturer' }] });
+    expect(await line()).toBe('서울대학교 교수');
+    // 익명으로 파는 선생님은 보여 주지 않는다
+    await w.db.query(`update expert_profiles set anon_status = 'approved' where user_id = $1`, [w.expertId]);
+    expect(await line()).toBeNull();
+  });
+
   it('지난 7일 구매로 순위 · HOT, 그 전 주와 비교한 변동, 검색 · 정렬, 상세', async () => {
     const a = await onSale('울게 하소서', '헨델', 15000);
     const b = await onSale('울게 하소서', '헨델', 20000);

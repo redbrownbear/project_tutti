@@ -53,8 +53,6 @@ export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]
 
   // 거래는 닫힌 채로 시작한다(0082). 거래를 보는 테스트가 대부분이라 여기서 연다 — 막힘은 trade-closed.test.ts
   await db.query(`update app_settings set value = 'true' where key = 'trade_open'`);
-  // 주문 전에 고객정보를 확인한다(0102). 주문을 만드는 테스트가 대부분이라 여기서 끈다 — 막힘은 customer-required.test.ts
-  await db.query(`update app_settings set value = 'false' where key = 'customer_info_required'`);
   // 정산 계좌 등록도 닫힌 채로 시작한다(0083). 막힘은 payout-account-closed.test.ts
   await db.query(`update app_settings set value = 'true' where key = 'payout_account_open'`);
   // 마이그레이션(0081)이 자체 정산을 켜 두므로, 지급대행을 보는 테스트에서는 끈다

@@ -18,7 +18,7 @@ describe('선생님 가입 v15 — 연락처 · 임시저장', () => {
     // 연락처는 프로필이 있어야
     expect((await w.call('PUT', '/experts/profile/contact', U, { phone: '010-1234-5678', email: 'a@b.co' })).status).toBe(404);
     const cat = (await w.db.query<any>(`select id from categories where slug = 'music-piano'`)).rows[0].id;
-    const made = await w.call('POST', '/experts/profile', U, { displayName: '윤서진', categoryIds: [cat], lessonGoals: ['major'], lessonModes: ['comment'] });
+    const made = await w.call('POST', '/experts/profile', U, { displayName: '윤서진', headline: '소리부터 해석까지', categoryIds: [cat], lessonGoals: ['major'], lessonModes: ['comment'] });
     expect(made.status, JSON.stringify(await w.json(made.clone()))).toBe(201);
     const c = await w.call('PUT', '/experts/profile/contact', U, { phone: '010-1234-5678', email: 'A@B.co' });
     expect((await w.json(c)).contact).toEqual({ phone: '01012345678', email: 'a@b.co', emailPublic: false });

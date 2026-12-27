@@ -29,7 +29,7 @@ describe('PG 심사용 테스트 선생님 자동 승인', () => {
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
     const apply = async (token: string) => {
-      await req(token, 'POST', '/experts/profile', { displayName: '심사용', categoryIds: [cat], lessonGoals: ['hobby'], lessonModes: ['comment'] });
+      await req(token, 'POST', '/experts/profile', { displayName: '심사용', headline: '심사용 소개', categoryIds: [cat], lessonGoals: ['hobby'], lessonModes: ['comment'] });
       return req(token, 'POST', '/experts/profile/submit');
     };
     return { db, apply };

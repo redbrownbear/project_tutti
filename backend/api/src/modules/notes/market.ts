@@ -5,6 +5,7 @@ import { ApiError } from '../../lib/errors.js';
 import { getSettings } from '../../lib/settings.js';
 import type { NoteKind } from './service.js';
 import { publicNameSql } from '../experts/publicName.js';
+import { PROFESSOR_ROLES } from '../experts/profileFields.js';
 
 export const MARKET_SORTS = ['popular', 'rating', 'reviews', 'recent', 'price', 'price_desc'] as const;
 export type MarketSort = (typeof MARKET_SORTS)[number];
@@ -61,6 +62,14 @@ type Row = {
 };
 
 const PAID = `o.status in ('paid', 'completed')`;
+// 선생님 이름 옆 경력(12.27 시안): 선생님이 따로 적던 「대표 경력 한 줄」을 없애고 가입 때 적은 경력에서 자동으로 고른다 —
+// 재직 · 출강(첫 학교 + 교수/출강) → 입상(첫 줄) → 연주 활동 · 소속(첫 줄) 순으로 처음 있는 것 하나. 익명으로 파는 선생님은 보여 주지 않는다(누구인지 드러나므로)
+const AUTO_CAREER_LINE = `case when coalesce(ep.anon_status = 'approved', false) then null else coalesce(
+           nullif(concat_ws(' ', ep.career->'teaching'->0->>'school',
+             case when ep.career->'teaching'->0->>'role' in (${PROFESSOR_ROLES.map((r) => `'${r}'`).join(', ')}) then '교수'
+                  when ep.career->'teaching'->0->>'school' is not null then '출강' end), ''),
+           ep.career->'awards'->0->>'title',
+           ep.career->'performing'->>0) end`;
 const BASE = `
   with sale as (
     select n.*, (select count(*) from orders o where o.note_id = n.id and ${PAID})::int as purchases,
@@ -79,7 +88,7 @@ const BASE = `
          (select count(*) from comment_note_pages p where p.note_id = r.id)::int as page_count,
          c.id as category_id, c.name as category_name, r.expert_id,
          ${publicNameSql('ep')} as expert_name,
-         case when ep.career_line_status = 'verified' then ep.career_line end as career_line, coalesce(ep.anon_status = 'approved', false) as anonymous,
+         ${AUTO_CAREER_LINE} as career_line, coalesce(ep.anon_status = 'approved', false) as anonymous,
          r.purchases,
          (select round(avg(v.stars)::numeric, 1)::text from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden) as rating,
          (select count(*) from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden)::int as review_count,
