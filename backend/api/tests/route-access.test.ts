@@ -20,6 +20,7 @@ const PUBLIC = new Set([
   'GET /notes',
   'GET /policies/refund',
   'GET /policies/notes',
+  'GET /policies/upload', // 얼굴 자동 모자이크 켬 · 끔 값 하나
   'GET /trade/status', // 거래 열림 여부(켬 · 끔 값 하나)
   'GET /schedules',
   'GET /schools',
