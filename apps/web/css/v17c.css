@@ -100,8 +100,11 @@
   .w15mc { min-width: 0; max-width: 100%; }
   .w15ms .w15kv { grid-template-columns: 96px minmax(0, 1fr); }
   .w15ms .w15kv dd { min-width: 0; overflow-wrap: anywhere; }
-  .w15ms .w15df { flex-wrap: wrap; }
-  .w15ms .trow { flex-wrap: wrap; }
+  .w15ms .w15df { flex-wrap: wrap; gap: 8px; }
+  .w15ms .w15dfile { flex: 1 1 100%; }
+  .w15ms .w15dfile > span { min-width: 0; }
+  .w15ms .trow { flex-wrap: wrap; gap: 10px; }
+  .w15ms .trow > span { flex: 1 1 100%; }
   .w15ms .w15sls { gap: 8px; }
   .w15ms .w15sl small { display: block; width: auto; }
   .opst td, .opst th { white-space: nowrap; }
@@ -290,4 +293,13 @@
   .rs17 .now, .rs17 .g2 { grid-template-columns: minmax(0, 1fr); }
   .rs17 .dl .b { flex: 1 1 100%; }
   .rs17 .rvb .b.w { width: 100%; }
+}
+
+/* ── 휴대폰 아래 메뉴(12.27 ⑱): 「홈」「마이」는 휴대폰에서만 ── */
+.fnav .mn > a.mo1 { display: none; }
+@media (max-width: 640px) {
+  .fnav .mn > a.mo1 { display: block; }
+  .fnav .mn { padding-left: 4px; padding-right: 4px; }
+  .fnav .mn > a { flex: 1 1 auto; padding: 8px 2px; text-align: center; }
+  .fnav .mn > a.on::after { left: 50%; right: auto; width: 28px; margin-left: -14px; }
 }

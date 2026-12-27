@@ -19,6 +19,7 @@ if (!window.APP_CONFIG?.firebase?.apiKey) {
 // 웹 v6 머리줄(시안 .fnav): 로그인 전 홈 · 선생님 찾기 · 악보마켓, 로그인 뒤 선생님 찾기 · 악보마켓 · 내 코멘트(마이는 오른쪽 동그라미)
 // 웹 v15: 첫 출시는 악보 코멘트 + 악보마켓만이라 레슨 일정 · 채팅(레슨 결제 뒤 열림) 메뉴는 뺐다
 // 로그인 뒤에는 "/"가 곧 선생님 찾기다. 소개(랜딩)는 /about
+// 넷째 값 true = 휴대폰 아래 메뉴에만 보인다(12.27 ⑱: 로그인 뒤 「마이」)
 const GUEST_MENU = [
   ["/", t("nav.home"), ["/", "/about"]],
   ["/find", t("nav.find_teacher"), ["/find", "/teachers", "/request"]],
@@ -28,6 +29,7 @@ const STUDENT_MENU = [
   ["/", t("nav.find_teacher"), ["/", "/find", "/teachers", "/request"]],
   ["/market", t("nav.market"), ["/market", "/notes"]],
   ["/orders", t("v15.nav_my_comments"), ["/orders", "/submissions"]],
+  ["/my", t("nav.my"), ["/my", "/schedules", "/help"], true],
 ];
 // 웹 v15 ⑧: 주문 관리 · 상품 관리 · 정산 · 마이페이지. 심사 중 · 시작 준비 중에는 흐리게 잠근다(누르면 안내만)
 const TEACHER_MENU = [
@@ -90,7 +92,7 @@ function drawHeader() {
   const lockedMenu = teacherMode && locked;
   document.getElementById("hd").innerHTML = String(html`<nav class="fnav${teacherMode ? " tch" : ""}" aria-label="${t("header.main_menu")}"><div class="fin">
     <a class="flogo" href="${teacherMode ? (lockedMenu ? "/join" : "/pro") : "/"}"><img src="/img/logo.png" alt="LessonLink" width="155" height="26">${teacherMode ? html`<small>${t("common.teacher")}</small>` : ""}</a>
-    <div class="mn">${menu.map((m) => (lockedMenu ? html`<a href="${m[0]}" class="lock" data-locked aria-disabled="true">${m[1]}</a>` : html`<a href="${m[0]}" class="${on(m[2]) ? "on" : ""}">${m[1]}</a>`))}</div>
+    <div class="mn">${menu.map((m) => (lockedMenu ? html`<a href="${m[0]}" class="lock" data-locked aria-disabled="true">${m[1]}</a>` : html`<a href="${m[0]}" class="${[on(m[2]) ? "on" : "", m[3] ? "mo1" : ""].filter(Boolean).join(" ")}">${m[1]}</a>`))}</div>
     <div class="rt${session.ready || headerTimedOut ? "" : " wait"}">${right}</div></div></nav>`);
 }
 // 잠긴 선생님 메뉴 · 프로필 펼침 메뉴
