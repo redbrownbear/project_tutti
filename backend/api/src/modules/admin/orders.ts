@@ -1,5 +1,6 @@
 // 관리자 주문 · 결제 메뉴 — 주문 검색 · 상세(상태 이력 · 결제 · 정산), 관리자 환불, 결제 내역.
 import { z } from 'zod';
+import { paymentMethodSql } from '../payments/method.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
@@ -154,14 +155,6 @@ type OrderRow = {
   note_downloaded_at: string | null;
 };
 
-/** 결제 수단 이름: 토스 raw(method · easyPay · card) · 페이플 raw(PCD_PAY_*). 카드 번호는 뒷자리 4개만 내보낸다 */
-const methodSql = (p: string) => `
-  case when ${p}.provider = 'test' then '테스트 결제'
-       else coalesce(${p}.raw->'easyPay'->>'provider',
-                     nullif(concat_ws(' ', ${p}.raw->>'PCD_PAY_CARDNAME', '****' || right(nullif(${p}.raw->>'PCD_PAY_CARDNUM', ''), 4)), ''),
-                     nullif(concat_ws(' ', ${p}.raw->>'method', '****' || right(nullif(${p}.raw->'card'->>'number', ''), 4)), ''),
-                     ${p}.raw->>'PCD_PAY_TYPE') end`;
-
 const OPS_REVIEW = `
   case when o.status <> 'feedback_completed' then null
        else coalesce(
@@ -194,7 +187,7 @@ const ORDER_SELECT = `
            (select n.stage from expert_no_responses n where n.order_id = o.id order by n.id desc limit 1) end as expired,
          ${OPS_REVIEW} as ops_review,
          (select json_build_object('status', st.status, 'netKrw', st.net_krw) from settlements st where st.order_id = o.id order by st.created_at desc limit 1) as settlement,
-         (select ${methodSql('p')} from payments p where p.order_id = o.id and p.status <> 'ready' order by p.created_at desc limit 1) as method,
+         (select ${paymentMethodSql('p')} from payments p where p.order_id = o.id and p.status <> 'ready' order by p.created_at desc limit 1) as method,
          ${PEOPLE}
     from orders o join users b on b.id = o.buyer_id join users e on e.id = o.expert_id`;
 
@@ -256,7 +249,7 @@ const PAYMENT_SELECT = `
   select p.id, p.order_id, o.service_snapshot->>'title' as order_title, o.status as order_status, ${OPS_REVIEW} as ops_review,
          json_build_object('id', b.id, 'displayName', b.display_name, 'email', b.email) as buyer,
          json_build_object('id', e.id, 'displayName', e.display_name, 'email', e.email) as expert,
-         o.service_snapshot->>'kind' as kind, o.created_at::text as order_created_at, ${methodSql('p')} as method,
+         o.service_snapshot->>'kind' as kind, o.created_at::text as order_created_at, ${paymentMethodSql('p')} as method,
          p.provider, p.provider_order_id, p.amount_krw, p.canceled_krw, p.status,
          p.approved_at::text, p.created_at::text
     from payments p join orders o on o.id = p.order_id join users b on b.id = o.buyer_id join users e on e.id = o.expert_id`;

@@ -4,6 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
 import type { OrderStatus } from '../orders/orderStates.js';
+import { installmentMonths, paymentInstallmentSql, paymentMethodSql } from '../payments/method.js';
 import type { PaymentStatus } from '../payments/service.js';
 
 // ── 결제 내역 ────────────────────────────────────────────
@@ -24,6 +25,10 @@ export type MyPayment = {
   orderStatus: OrderStatus;
   approvedAt: string | null;
   createdAt: string;
+  /** 결제 수단 이름(결제사가 돌려준 값, 카드 번호는 뒷자리 4개만). 없으면 null */
+  method: string | null;
+  /** 할부 개월(0 = 일시불). 결제사가 안 주면 null */
+  installmentMonths: number | null;
 };
 
 /** 내가 낸 결제(결제 전 · 실패는 빼고). 최신 먼저. */
@@ -48,11 +53,14 @@ export async function listMyPayments(db: SqlExecutor, userId: string, limit: num
     order_status: OrderStatus;
     approved_at: string | null;
     created_at: string;
+    method: string | null;
+    installment: string | null;
   }>(
     `select p.id, p.order_id, o.service_snapshot->>'title' as title, o.service_snapshot->>'expertDisplayName' as expert,
             o.service_snapshot->>'kind' as kind, o.note_id,
             (select nullif(concat_ws(' ', s.composer, s.piece_title, s.movement), '') from submissions s where s.order_id = o.id order by s.seq desc limit 1) as piece,
-            p.amount_krw, p.canceled_krw, p.status, o.status as order_status, p.approved_at::text, p.created_at::text
+            p.amount_krw, p.canceled_krw, p.status, o.status as order_status, p.approved_at::text, p.created_at::text,
+            ${paymentMethodSql('p')} as method, ${paymentInstallmentSql('p')} as installment
        from payments p join orders o on o.id = p.order_id
       where ${where} order by p.created_at desc, p.id desc limit $2`,
     params,
@@ -71,6 +79,8 @@ export async function listMyPayments(db: SqlExecutor, userId: string, limit: num
     orderStatus: r.order_status,
     approvedAt: r.approved_at,
     createdAt: r.created_at,
+    method: r.method,
+    installmentMonths: installmentMonths(r.installment),
   }));
   const last = items[items.length - 1];
   return { payments: items, nextCursor: rows.length > limit && last ? encodeCursor({ createdAt: last.createdAt, id: last.id }) : null };

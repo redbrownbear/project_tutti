@@ -306,7 +306,10 @@ async function applyProviderPayment(
     if (p.state === 'canceled' || p.state === 'partial_canceled') {
       const canceled = Math.min(Number(pay.amount_krw), Math.max(0, p.canceledAmount));
       await tx.query(
-        `update payments set status = $2, canceled_krw = greatest(canceled_krw, $3), payment_key = $4, raw = $5 where id = $1`,
+        // 취소 응답에는 카드 이름이 없다 — 승인 때 받은 값 위에 덮어써서 결제 수단 표시가 환불 뒤에도 남게 한다
+        `update payments set status = $2, canceled_krw = greatest(canceled_krw, $3), payment_key = $4,
+                raw = case when jsonb_typeof(raw) = 'object' and jsonb_typeof($5::jsonb) = 'object' then raw || $5::jsonb else $5::jsonb end
+          where id = $1`,
         [pay.id, p.state, canceled, p.paymentKey, raw],
       );
       return { status: p.state, cancel: null };

@@ -52,6 +52,13 @@ describe('마이 페이지', () => {
     const { payments } = await w.json(await w.call('GET', '/me/payments', 'buyer1'));
     expect(payments).toHaveLength(1);
     expect(payments[0]).toMatchObject({ orderId: a, amountKrw: 30000, status: 'done', orderTitle: 'audio 피드백', expertDisplayName: '김코치', kind: 'crit', noteId: null, pieceTitle: null });
+    // 결제 수단 · 할부는 결제사가 돌려준 값만 보여 준다(카드 번호는 뒷자리 4개). 없으면 비어 있다
+    await w.db.query(`update payments set raw = '{"PCD_PAY_CARDNAME":"신한","PCD_PAY_CARDNUM":"12345678****8821","PCD_PAY_CARDQUOTA":"00"}' where order_id = $1`, [a]);
+    const p1 = (await w.json(await w.call('GET', '/me/payments', 'buyer1'))).payments[0];
+    expect(p1).toMatchObject({ method: '신한 ****8821', installmentMonths: 0 });
+    expect(JSON.stringify(p1)).not.toContain('12345678');
+    await w.db.query(`update payments set raw = '{"method":"카드","card":{"number":"43301234****123*","installmentPlanMonths":3}}' where order_id = $1`, [a]);
+    expect((await w.json(await w.call('GET', '/me/payments', 'buyer1'))).payments[0]).toMatchObject({ method: '카드 ****123*', installmentMonths: 3 });
   });
 
   it('고객정보: 저장 · 다시 읽기, 로그인 계정 이메일이 덮어쓰지 않는다, 옛 회원은 비어 있어도 된다', async () => {
