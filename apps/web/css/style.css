@@ -197,10 +197,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 .side nav a { display: block; padding: 13px 24px; border-bottom: 1px solid var(--line); color: var(--sub); text-decoration: none; }
 .side nav a:last-child { border-bottom: 0; }
 .side nav a.on { color: var(--ink); -webkit-text-stroke: .35px currentColor; box-shadow: inset 3px 0 0 var(--au); }
-.tban { margin-top: 18px; background: var(--dark); color: #f3f2ed; padding: 28px 32px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
-.tban h3 { font-family: var(--serif); font-weight: 400; font-size: 20px; }
-.tban p { font-size: 13.5px; color: #c9c8c1; margin-top: 6px; }
-.tban .b { background: transparent; border-color: var(--aul); color: var(--aul); }
 
 /* 로그인 */
 .login { display: grid; grid-template-columns: 1.1fr .9fr; min-height: calc(100vh - 71px); min-height: calc(100dvh - 71px); }
@@ -314,7 +310,6 @@ html:not([lang="ko"]) .lg-nv { color: #fff; }
   .tc .gl { font-size: 150px; }
   .how .wrap { padding-top: 40px; padding-bottom: 40px; }
   .how ol { gap: 22px; margin-top: 20px; }
-  .tban { flex-direction: column; align-items: flex-start; padding: 22px 20px; gap: 14px; }
   .steps div { font-size: 12px; padding: 8px 2px; }
   .tbl th, .tbl td { padding: 10px 12px; }
   .login .art { height: 120px; }
@@ -497,7 +492,6 @@ textarea.inp { border-radius: var(--r); }
 .dialog { border-radius: 16px; border-top: 0; box-shadow: 0 20px 60px #19191740; background: var(--paper); }
 .cal-d{ border-radius: var(--r-sm); background: var(--paper); }
 i.rq, i.op { border-radius: 5px; }
-.tban { border-radius: var(--r-lg); }
 
 /* ───── 정렬 · 크기 맞춤(2026-12-14) ─────
    작은 조작(장르 칩 · 악기 고르기 · 찜 · 필터 · 정렬)은 모두 높이 38px · 알약 모양으로 맞추고, 한 줄에 세로 가운데 정렬한다. */

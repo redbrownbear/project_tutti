@@ -735,22 +735,10 @@ a.fme { text-decoration: none; }
 .ldF.js .lf-ctt .w i {transform:translateY(112%);transition:transform .95s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--i)*70ms)}
 .ldF.js .lf-ctt.in .w i {transform:none}
 @container ldf (max-width:999px){
- .ldF .lf-ns{grid-template-columns:repeat(6,minmax(0,1fr))}
- .ldF .lf-ns>div{grid-column:span 2}
- .ldF .lf-ns>div:nth-child(n+4){grid-column:span 3}
 }
 @container ldf (max-width:759px){
- .ldF .lf-ns{gap:10px}
- .ldF .lf-ns>div{padding:22px 10px 20px;border-radius:20px}
- .ldF .lf-ns small{font-size:13px;margin-top:10px}
- .ldF .lf-ns b{font-size:34px}
- .ldF .lf p.lf-nt{border-radius:22px}
- .ldF .lf-nt a{margin:6px 0 0}
 }
 @container ldf (max-width:559px){
- .ldF .lf-ns>div,.ldF .lf-ns>div:nth-child(n+4){grid-column:span 3}
- .ldF .lf-ns>div:first-child{grid-column:span 6}
- .ldF .lf-ns>div:first-child b{font-size:46px}
 }
 
 /* ---------- 10. FAQ ---------- */
@@ -797,18 +785,15 @@ a.fme { text-decoration: none; }
  .ldF .lf-hg{grid-template-columns:minmax(0,1fr);gap:0;text-align:center}
  .ldF .lf-ht{padding-bottom:6px}
  .ldF .lf-ht>p{margin:0 auto}
- .ldF .lf-cta,.ldF .lf-tr{justify-content:center}
+ .ldF .lf-cta {justify-content:center}
  .ldF .lf-hero:before{-webkit-mask-image:linear-gradient(#000 0,transparent 60%);mask-image:linear-gradient(#000 0,transparent 60%)}
  .ldF .lf-hero{background:radial-gradient(70% 40% at 50% 62%,#FFE7DC 0,#FFE7DC00 70%),linear-gradient(#fff 0,#F6F5F1 58%,#fff 100%);padding-bottom:36px}
  .ldF .lf-hc{margin:0 -32px}
  .ldF .lf-sec{padding:96px 0}
  .ldF .b-sc{grid-column:span 12;grid-row:auto}
  .ldF .b-on,.ldF .b-ms{grid-column:span 6}
- .ldF .b-of{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:26px;padding-bottom:26px}
- .ldF .b-of .regs{display:flex;flex-wrap:wrap}
  .ldF .lf-pain .pn{flex-basis:calc(33.333% - 12px)}
  .ldF .lf-feat{grid-template-columns:repeat(2,minmax(0,1fr))}
- .ldF .lf-rv{columns:2}
  .ldF .lf-fq{grid-template-columns:minmax(0,1fr);gap:30px}
  .ldF .lf-fq .lf-hd{position:static;text-align:center;margin:0 auto}
  .ldF .lf-cmp{gap:12px}
@@ -822,7 +807,6 @@ a.fme { text-decoration: none; }
  .ldF .lf-hd{margin-bottom:38px}
  .ldF .lf-hd p{font-size:16px}
  .ldF .b-on,.ldF .b-ms{grid-column:span 12}
- .ldF .b-of{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:26px;padding-bottom:26px}
  .ldF .lf-cmp{grid-template-columns:minmax(0,1fr);max-width:480px}
  .ldF .lf-cmp .me{order:-1;margin-top:0}
  .ldF .lf-cmp li{min-height:54px;font-size:15px}
@@ -835,12 +819,10 @@ a.fme { text-decoration: none; }
 }
 @container ldf (max-width:560px){
  .ldF .lf-hero{padding-top:24px;padding-bottom:24px}
- .ldF .lf-pill{font-size:12.5px;height:32px}
  .ldF .lf-ht h1{margin:18px 0 14px}
  .ldF .lf-ht>p{font-size:16px}
  .ldF .lf-cta{margin-top:24px}
  .ldF .lf-cta .lf-bt{flex:1 1 100%}
- .ldF .lf-tr{font-size:13px;margin-top:20px;flex-direction:column;gap:8px}
  .ldF .b-sc .gets li{font-size:13px;height:34px}
  .ldF .hcar{height:356px}
  .ldF .hcd{width:212px;margin-left:-106px;height:352px}
@@ -849,10 +831,8 @@ a.fme { text-decoration: none; }
  .ldF .bx h3,.ldF .b-sc h3{font-size:21px}
  .ldF .b-sc .paper{padding:12px 10px 4px;margin:0 -8px -8px;margin-top:auto}
  .ldF .lf-sc .hw{font-size:27px}
- .ldF .b-of{padding-top:22px;padding-bottom:22px}
  .ldF .lf-feat{grid-template-columns:minmax(0,1fr);gap:12px}
  .ldF .lf-feat article{padding:24px}
- .ldF .lf-rv{columns:1}
  .ldF .lf-tc{min-width:240px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -1078,8 +1058,6 @@ body.onb #hd, body.onb .fft { display: none; }
 :where(#ob16, #ob16su) .obx { flex: 0 0 auto; width: 36px; height: 48px; border: 0px; background: none; color: #a3a29b; font-size: 14px; }
 :where(#ob16, #ob16su) .obst label.hsx { grid-template-columns: 92px 1fr 36px; }
 :where(#ob16, #ob16su) .obst label.hsx .obx { height: 40px; }
-:where(#ob16, #ob16su) .obseg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
-:where(#ob16, #ob16su) .obseg2 .obch { height: 44px; border-radius: 12px; }
 :where(#ob16, #ob16su) .obig .r { display: grid; grid-template-columns: 60px 1fr; gap: 8px; padding: 10px 0px; border-top: 1px solid #f0eee8; }
 :where(#ob16, #ob16su) .obig .r:first-child { border-top: 0px; padding-top: 0px; }
 :where(#ob16, #ob16su) .obig .r > span { font-size: 12px; font-weight: 700; color: #8a8a83; padding-top: 9px; }
@@ -1092,9 +1070,6 @@ body.onb #hd, body.onb .fft { display: none; }
 #ob16su label.w15none { display: flex; margin: 6px 0px 4px; padding: 16px 18px; border: 1.5px solid #e6e5e0; border-radius: 10px; background: #fff; }
 #ob16su label.w15none b { display: block; font-size: 15px; }
 #ob16su label.w15none small { display: block; margin-top: 2px; font-size: 12.5px; color: #8a8a83; }
-#ob16su .w15rec { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0px 12px; padding: 10px 12px; border-radius: 8px; background: #f6f6f3; font-size: 13px; color: #55554f; }
-#ob16su .w15rec b { color: #191917; }
-#ob16su .w15rec .lnk { margin-left: auto; }
 :where(#ob16, #ob16su) .obnext:not([data-obno]):not(:disabled),#ob16su .pri:not(:disabled),#ob16pop .bx button,:where(#ob16, #ob16su) .w15pv .w15big{ background: #fb4913 !important; border-color: #fb4913 !important; color: #fff !important; }
 :where(#ob16, #ob16su) .obnext:not([data-obno]):not(:disabled):hover, #ob16su .pri:not(:disabled):hover { background: #e23f0d !important; border-color: #e23f0d !important; }
 :where(#ob16, #ob16su) .obch.on, #ob16su .ch button.on, #ob16pv .hd .tb button.on { background: #fff1ea !important; border-color: #fb4913 !important; color: #c93a0e !important; box-shadow: #fb4913 0px 0px 0px 1px inset !important; }
@@ -1162,9 +1137,6 @@ body.onb #hd, body.onb .fft { display: none; }
 :where(#ob16, #ob16su) .obaw .r .obin { margin-bottom: 6px; }
 :where(#ob16, #ob16su) .obaw label { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: #55554f; white-space: nowrap; margin-bottom: 6px; }
 :where(#ob16, #ob16su) .obaw input[type="checkbox"] { accent-color: #fb4913; }
-:where(#ob16, #ob16su) .obpre { margin: 4px 0px 0px; font-size: 12.5px; color: #8a8a83; background: #fbfaf6; border-radius: 8px; padding: 8px 10px; }
-:where(#ob16, #ob16su) .obpre b { color: #4a4a45; font-weight: 600; }
-:where(#ob16, #ob16su) .obpre span { color: #a3a29b; }
 :where(#ob16, #ob16su) .obdoc { display: flex; flex-direction: column; gap: 8px; }
 :where(#ob16, #ob16su) .obdoc .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border: 1px dashed #d4d2cb; background: #fff; border-radius: 12px; padding: 12px 14px; }
 :where(#ob16, #ob16su) .obdoc .row.on { border-style: solid; border-color: #1e9e4a; background: #f2fbf5; }
@@ -1564,9 +1536,6 @@ body.onb #toast.on { transform: translate(-50%, 0); }
 @media (max-width: 560px) { .mkup .mkup-g2, .w15up2 { grid-template-columns: 1fr; } .mkup-ft .b { flex: 1; justify-content: center; } }
 
 /* 내가 산 악보(웹 v16): 곡 정보는 보기로 가는 링크, 오른쪽에 보기 · 내려받기 */
-.lst.mkown > div { flex-wrap: wrap; }
-.lst.mkown a.gr { text-decoration: none; color: inherit; flex: 1 1 220px; }
-.lst.mkown .b { flex: none; }
 /* ── 선생님 프로필 웹 v16(시안 .w15dl · .w15ch · .w15how · .w15yt · .w15ok · .rdy · 선생님 악보 .w15sg) ── */
 .w15ch{display:flex;flex-wrap:wrap;gap:6px}
 .w15ch span{padding:6px 12px;border-radius:999px;background:#F4F3EF;font-size:13.5px;color:#33332F}

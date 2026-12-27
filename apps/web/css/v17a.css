@@ -262,7 +262,7 @@
 }
 .w6md .w6tc .fbt { margin-top: 18px; }
 .mkh .fin { padding-top: 44px; }
-.kv dd, .tdl dd { text-wrap: balance; }
+.kv dd { text-wrap: balance; }
 @media (max-width: 760px) {
   .mkh .fin { padding-top: 26px; }
   .tpv6 .fpr .kp { flex-wrap: nowrap; gap: 12px; }
