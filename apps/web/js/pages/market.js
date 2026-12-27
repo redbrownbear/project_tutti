@@ -5,6 +5,7 @@ import { api } from "../api.js";
 import { teacherName } from "../labels.js";
 import { busy, dateText, html, raw, toast, view, won } from "../shared/ui.js";
 import { t as tr, td } from "../shared/i18n.js";
+import { ensureAge } from "../login-flow.js";
 import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
 import { go } from "../router.js";
@@ -194,6 +195,8 @@ export async function marketDetailPage(el, { params, query }) {
     await whenReady();
     if (!session.user) return void go(`/login?next=${encodeURIComponent(`/market/${params.id}`)}`);
     if (data.own) return void toast(tr("mk.already"));
+    // 고객정보가 없으면 그 창부터(적으면 이어서 구매 창이 뜬다)
+    if (!(await ensureAge())) return;
     openBuy(data.note);
   });
   // 결제를 마치고 돌아왔으면(주문 화면이 ?paid=주문으로 보낸다) 완료 창을 띄운다

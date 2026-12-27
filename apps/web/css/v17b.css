@@ -64,6 +64,10 @@ a.my17r:hover .t b { text-decoration: underline; text-underline-offset: 3px; }
 .my17i dt { flex: none; width: 134px; color: #77776f; }
 .my17i dd { margin: 0; min-width: 0; font-weight: 600; color: #191917; overflow-wrap: anywhere; }
 .my17i dd.nil { font-weight: 400; color: #8a8a83; }
+/* 고객정보가 비어 있을 때 마이 홈 내 정보 아래(12.27) */
+.my17cf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 4px; border: 1px solid #fb4913; border-radius: 12px; padding: 12px 16px; background: #fff4ef; text-decoration: none; }
+.my17cf b { font-size: 14.5px; color: #d93a08; }
+.my17cf small { font-size: 13px; color: #77776f; }
 .my17n { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 20px; border: 1px solid #e6e5e0; border-radius: 16px; overflow: hidden; }
 .my17n a { padding: 20px 24px; background: #fff; color: #191917; text-decoration: none; }
 .my17n a + a { border-left: 1px solid #ecebe6; }
@@ -92,6 +96,13 @@ a.my17r:hover .t b { text-decoration: underline; text-underline-offset: 3px; }
 .my17ck input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: #fb4913; }
 .my17ck small { font-size: 13px; font-weight: 400; color: #77776f; }
 .my17sty { margin-top: 20px; }
+/* 내 정보 수정 · 고객정보 맨 위 질문(12.27) */
+.my17yn { margin-top: 4px; }
+.my17yn > div { display: flex; gap: 8px; }
+.my17yn button { min-width: 96px; height: 42px; border: 1.5px solid #dddcd6; border-radius: 10px; padding: 0 18px; background: #fff; font: inherit; font-size: 14.5px; font-weight: 700; color: #191917; cursor: pointer; }
+.my17yn button.on { border-color: #fb4913; background: #fff4ef; color: #d93a08; }
+.my17yn small { display: block; margin-top: 6px; font-size: 12.5px; color: #77776f; }
+.my17c.f > p.err { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: #c0392b; }
 .my17 .err { margin: 10px 0 0; }
 .my17s { display: flex; justify-content: flex-end; margin-top: 20px; }
 .my17s .b { min-width: 160px; }

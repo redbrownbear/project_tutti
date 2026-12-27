@@ -3,7 +3,7 @@ import { api } from "./api.js";
 import { maybeOnboard } from "./onboarding.js";
 import { finishPayment } from "./pay-flow.js";
 import { captureRef } from "./referral.js";
-import { createRouter, currentPath } from "./router.js";
+import { createRouter, currentPath, go } from "./router.js";
 import { routes } from "./routes.js";
 import { isTeacher, landingAfterLogin, logout, onSession, refreshMe, session, teacherLocked, whenReady, whenUserLoaded } from "./session.js";
 import { html, raw, toast } from "./shared/ui.js";
@@ -152,13 +152,13 @@ function askSignup() {
     .then(() => maybeOnboard({ user: session.user, expert: session.expert, path: () => current, before: joinNotice }))
     .catch(() => {});
 }
-window.addEventListener("lessonlink:onboarded", async () => {
+window.addEventListener("lessonlink:onboarded", async (e) => {
   await refreshMe();
   drawHeader();
-  // 찾기 화면은 방금 고른 값으로 다시 그린다. 신청 등 다른 화면은 하던 그대로 둔다
+  // 찾기 화면은 방금 고른 값으로 다시 그린다. 다른 화면에서 마쳤으면 찾기로 간다(신청하던 중이면 그대로 둔다)
   if (current === "/" || current === "/find") router.reload();
+  else if (e.detail?.find) go("/find");
 });
-window.addEventListener("lessonlink:logout", () => logout("/").catch(() => {}));
 // 주문 · 코멘트 화면은 링크(알림 · 공유)로 바로 들어와도 내 역할(선생님 · 수강생)에 맞는 메뉴를 보여 준다
 window.addEventListener("lessonlink:role", (e) => {
   // detail: 'expert' | 'buyer' 또는 { role, lesson } — 레슨 주문 화면이면 '레슨' 메뉴에 불을 켠다(QA L-10)
@@ -205,7 +205,7 @@ if (location.pathname === "/" && !location.search) {
 }
 // 토스 결제창에서 돌아왔으면 로그인 상태를 확인한 뒤 승인한다
 const payMessage = location.search.includes("paid=") || location.search.includes("payfail=") ? (await whenReady(), await finishPayment()) : null;
-if (joined) joinNotice = showJoinNotice(joined, { withdraw: () => api.withdraw("가입 직후 취소"), logout, toast }).catch((err) => toast(err?.message ?? t("common.failed")));
+if (joined) joinNotice = showJoinNotice(joined);
 router.start();
 if (loginError) toast(loginError);
 if (payMessage) toast(payMessage);

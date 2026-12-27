@@ -170,7 +170,7 @@ export function confirmDialog({ title, body = "", fields = [], ok = t("common.ok
         </label>`,
       )}
       <p class="err" data-err></p>
-      <div class="acts"><button type="button" class="b" data-x>${cancel}</button><button type="button" class="b ${danger ? "rd" : "dk"}" data-ok>${ok}</button></div>
+      <div class="acts">${cancel ? html`<button type="button" class="b" data-x>${cancel}</button>` : ""}<button type="button" class="b ${danger ? "rd" : "dk"}" data-ok>${ok}</button></div>
     </div>`);
     const onKey = (e) => {
       // Esc로 닫는다(QA M-8)

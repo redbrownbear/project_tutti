@@ -57,7 +57,7 @@ async function googleLogin(next) {
   await refreshMe();
   const isNew = session.me?.joinedJustNow && !session.me?.ageConfirmedAt;
   go(landingAfterLogin(next));
-  if (isNew) await showJoinNotice({ provider: "google", rejoin: false }, { withdraw: () => api.withdraw("가입 직후 취소"), logout, toast });
+  if (isNew) await showJoinNotice({ provider: "google", rejoin: false });
 }
 
 /** 방금 들어온 계정(uid)의 정보까지 받을 때까지 기다린다. 앞 계정이 남아 있을 수 있어 uid로 확인하고, 서버가 거절해도(meError) 끝난다 */

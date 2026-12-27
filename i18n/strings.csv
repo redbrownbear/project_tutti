@@ -331,8 +331,8 @@ login.other_account,다른 계정,another account,別のアカウント,
 login.welcome_2,환영해요,Lesson Link,ようこそ,h1 둘째 줄
 v16.welcome_1,LessonLink에 오신 것을,Welcome to,LessonLinkへ,웹 v16 로그인 h1 첫 줄(뒤에 줄바꿈)
 login.test_pw,비밀번호,Password,パスワード,
-login.rejoined_body,"{name} 계정으로 <b>새 회원</b> 가입이 됐어요.<br><br>탈퇴한 예전 계정과는 다른 계정이라, 예전 주문 · 코멘트 · 리뷰 · 찜은 이어지지 않아요. 예전 주문 · 결제 기록은 법에 따라 따로 보관돼요(5년).<br><br>가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.","You've signed up as a <b>new member</b> with your {name} account.<br><br>This is a different account from the one you deleted, so your previous orders, feedback, reviews and saved teachers won't carry over. Past order and payment records are kept separately as required by law (5 years).<br><br>If you don't want to sign up, tap ""Cancel sign-up"".",{name}アカウントで<b>新規会員</b>として登録しました。<br><br>退会した以前のアカウントとは別のアカウントのため、以前の注文・コメント・レビュー・お気に入りは引き継がれません。以前の注文・決済記録は法律に従い別途保管されます（5年）。<br><br>登録を希望しない場合は「登録を取り消す」を押してください。,HTML 태그 그대로 둔다
-login.joined_body,{name} 계정으로 가입했어요. 환영해요!<br><br>가입을 원하지 않으면 ‘가입 취소’를 눌러 주세요.,"You've signed up with your {name} account. Welcome!<br><br>If you don't want to sign up, tap ""Cancel sign-up"".",{name}アカウントで登録しました。ようこそ！<br><br>登録を希望しない場合は「登録を取り消す」を押してください。,HTML 태그 그대로 둔다
+login.rejoined_body,"{name} 계정으로 <b>새 회원</b> 가입이 됐어요.<br><br>탈퇴한 예전 계정과는 다른 계정이라, 예전 주문 · 코멘트 · 리뷰 · 찜은 이어지지 않아요. 예전 주문 · 결제 기록은 법에 따라 따로 보관돼요(5년).","You've signed up as a <b>new member</b> with your {name} account.<br><br>This is a different account from the one you deleted, so your previous orders, feedback, reviews and saved teachers won't carry over. Past order and payment records are kept separately as required by law (5 years).",{name}アカウントで<b>新規会員</b>として登録しました。<br><br>退会した以前のアカウントとは別のアカウントのため、以前の注文・コメント・レビュー・お気に入りは引き継がれません。以前の注文・決済記録は法律に従い別途保管されます（5年）。,HTML 태그 그대로 둔다
+login.joined_body,{name} 계정으로 가입했어요. 환영해요!,You've signed up with your {name} account. Welcome!,{name}アカウントで登録しました。ようこそ！,HTML 태그 그대로 둔다
 login.age_body,태어난 해를 알려 주세요. 만 14세 미만은 법정대리인(보호자) 동의가 필요해요.,Please tell us your birth year. Users under 14 need consent from a parent or legal guardian.,生まれた年を教えてください。14歳未満の方は法定代理人（保護者）の同意が必要です。,
 login.guardian_text,만 14세 미만이면 법정대리인(보호자)이 가입에 동의했어요,"If I'm under 14, my parent or legal guardian has agreed to this sign-up",14歳未満の場合、法定代理人（保護者）が登録に同意しています,
 login.age_needed,신청하려면 가입 정보(태어난 해)를 먼저 알려 주세요,Please enter your account details (birth year) before applying,申し込むには、先に登録情報（生まれた年）を入力してください,
@@ -4578,7 +4578,7 @@ v17a.need_gphone,보호자 휴대폰 번호를 확인해 주세요,Check the gua
 v17a.need_email,이메일을 확인해 주세요,Check the email,メールアドレスを確認してください,웹 v17 찾기 · 가입 질문
 v17a.need_gemail,보호자 이메일을 확인해 주세요,Check the guardian's email,保護者のメールアドレスを確認してください,웹 v17 찾기 · 가입 질문
 v17a.need_consent,법정대리인 동의에 체크해 주세요,Check the guardian consent box,法定代理人の同意にチェックしてください,웹 v17 찾기 · 가입 질문
-v17a.need_customer,신청하려면 고객정보를 먼저 알려 주세요,Please fill in your information before requesting,申し込むには、先にお客様情報を入力してください,웹 v17 찾기 · 가입 질문
+v17a.need_customer,코멘트 신청 · 악보 구매 전에 고객정보를 먼저 알려 주세요,Please add your information before requesting a comment or buying a score,コメントの申し込み・楽譜の購入の前に、お客様情報を入力してください,웹 v17 찾기 · 가입 질문
 v17a.save_go,저장하고 계속하기,Save and continue,保存して続ける,웹 v17 찾기 · 가입 질문
 v17a.q1_teacher,학생 화면은 처음이에요. 몇 가지만 답하면 고른 악기의 선생님이 먼저 나와요.,This is your first time in student view. Answer a few questions to see teachers for your instrument first.,生徒画面は初めてですね。いくつか答えると、選んだ楽器の先生が先に表示されます。,웹 v17 찾기 · 가입 질문
 v17a.q_style,어떤 음악을 배우고 싶어요?,What music do you want to learn?,どんな音楽を学びたいですか？,웹 v17 찾기 · 가입 질문
@@ -4717,3 +4717,14 @@ pro.doc_upload,올리기,Upload,アップロード,정산 사업자 12-27
 pro.doc_replace,다시 올리기,Upload again,再アップロード,정산 사업자 12-27
 pro.doc_required,필수,Required,必須,정산 사업자 12-27
 pro.doc_optional,선택,Optional,任意,정산 사업자 12-27
+v17c.minor_q,배우는 분이 만 14세 미만인가요?,Is the learner under 14?,学ぶ方は満14歳未満ですか？,웹 v17 12.27 가입 질문 · 고객정보
+v17c.minor_no,아니요,No,いいえ,웹 v17 12.27 가입 질문 · 고객정보
+v17c.minor_no_sub,만 14세 이상이에요. 본인 정보를 적어요.,14 or older. Enter your own details.,満14歳以上です。ご本人の情報を入力します。,웹 v17 12.27 가입 질문 · 고객정보
+v17c.minor_yes,네,Yes,はい,웹 v17 12.27 가입 질문 · 고객정보
+v17c.minor_yes_sub,보호자(법정대리인)가 대신 가입하고 동의해요.,A parent or legal guardian signs up and consents.,保護者(法定代理人)が代わりに登録し、同意します。,웹 v17 12.27 가입 질문 · 고객정보
+v17c.need_minor_q,배우는 분이 만 14세 미만인지 먼저 골라 주세요,First tell us whether the learner is under 14,学ぶ方が満14歳未満かどうかを先に選んでください,웹 v17 12.27 가입 질문 · 고객정보
+v17c.mismatch_minor,생년월일로는 만 14세 미만이에요. 위에서 「네」를 고르고 보호자 정보를 적어 주세요.,"This date of birth is under 14. Choose ""Yes"" above and enter the guardian's details.",この生年月日は満14歳未満です。上で「はい」を選び、保護者の情報を入力してください。,웹 v17 12.27 가입 질문 · 고객정보
+v17c.mismatch_adult,생년월일로는 만 14세 이상이에요. 위에서 「아니요」를 골라 주세요.,"This date of birth is 14 or older. Choose ""No"" above.",この生年月日は満14歳以上です。上で「いいえ」を選んでください。,웹 v17 12.27 가입 질문 · 고객정보
+v17c.cust_later_note,지금 건너뛰어도 돼요. 코멘트를 신청하거나 악보를 살 때는 꼭 필요해요.,You can skip this for now. It's required when you request a comment or buy a score.,今はスキップできます。コメントの申し込みや楽譜の購入時には必要です。,웹 v17 12.27 가입 질문 · 고객정보
+v17c.cust_fill,고객정보 입력하기,Add your information,お客様情報を入力する,웹 v17 12.27 마이 홈
+v17c.cust_fill_sub,코멘트 신청 · 악보 구매에 필요해요,Needed to request comments and buy scores,コメントの申し込み・楽譜の購入に必要です,웹 v17 12.27 마이 홈

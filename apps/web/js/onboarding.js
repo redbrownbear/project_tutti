@@ -1,5 +1,6 @@
 // 학생 가입 질문(웹 v17 시안) · 악기 묶음 · 목적 · 단계 · 배우고 싶은 음악 목록. 목록은 찾기 · 내 정보 · 선생님 가입이 같이 쓴다.
-//  고객정보(필수) → 악기 → 목적 → (실용음악 취미) 음악 → 단계. 첫 로그인 바로 뒤에 한 번 뜬다(main.js).
+//  고객정보 → 악기 → 목적 → (실용음악 취미) 음악 → 단계. 첫 로그인 바로 뒤에 한 번 뜬다(main.js).
+//  모두 건너뛸 수 있다. 고객정보는 「나중에 하기」로 미루면 코멘트 신청 · 악보 구매 직전에 다시 묻는다(askCustomer).
 //  첫 출시는 악보 코멘트 + 악보마켓만이라 방식은 코멘트로 저장한다. 고른 악기 · 목적 · 단계는 선생님 찾기 「내 맞춤」의 처음 값이 된다.
 import { api } from "./api.js";
 import { html, raw } from "./shared/ui.js";
@@ -155,11 +156,10 @@ export function maybeOnboard({ user, expert, path, before }) {
         // 기다리는 사이 다른 화면으로 갔을 수 있어 지금 화면을 다시 본다
         const now = path();
         if (!askHere(now, expert)) return false;
-        const home = isHome(now);
-        const ok = await onboardingDialog(me, { stay: home ? "" : /^\/(request|orders\/[^/]+\/submit)/.test(now) ? "request" : "page", teacher: !!expert, required: true });
-        if (!ok) return false;
+        if (!(await onboardingDialog(me, { teacher: !!expert }))) return false;
         asked.add(user.uid);
-        window.dispatchEvent(new Event("lessonlink:onboarded"));
+        // 마치면 선생님 찾기로 간다. 신청하던 중이면 그 화면에 그대로 둔다(하던 신청을 잃지 않게)
+        window.dispatchEvent(new CustomEvent("lessonlink:onboarded", { detail: { find: !/^\/(request|orders\/[^/]+\/submit)/.test(path()) } }));
         return true;
       }
       asked.add(user.uid);
@@ -172,7 +172,8 @@ export function maybeOnboard({ user, expert, path, before }) {
 }
 
 /**
- * 신청 직전 확인: 고객정보를 아직 안 적었으면 같은 고객정보 화면을 띄운다. 다 적혀 있거나 저장하면 true.
+ * 코멘트 신청 · 악보 구매 직전 확인: 고객정보를 아직 안 적었으면 고객정보 화면만 띄운다. 다 적혀 있거나 저장하면 true
+ * (true면 하던 신청 · 구매를 이어서 한다). 서버도 같은 것을 확인한다(user.customer_required).
  * me는 로그인한 사용자(session.me). 예전에 태어난 해만 확인한 회원은 만 14세 이상이면 다시 묻지 않는다.
  */
 export async function askCustomer(me) {
@@ -181,16 +182,9 @@ export async function askCustomer(me) {
   if (me.ageConfirmedAt && me.birthYear && year - me.birthYear > 14) return true;
   const profile = (await api.myProfile())?.profile;
   if (profile?.customer?.complete) return true;
-  // 가입 질문을 아직 안 한 회원이면 처음부터, 한 회원이면 고객정보만
-  const first = !profile?.student?.onboardedAt;
-  opening = onboardingDialog(profile, first ? { required: true, stay: "request" } : { only: "cust" });
+  opening = onboardingDialog(profile, { only: "cust" });
   try {
-    const ok = await opening;
-    if (ok && first) {
-      asked.add(me.uid);
-      window.dispatchEvent(new Event("lessonlink:onboarded"));
-    }
-    return ok;
+    return await opening;
   } finally {
     opening = null;
   }
@@ -203,27 +197,40 @@ export function ageOf(birth, now = new Date()) {
   const [y, mo, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(now).split("-").map(Number);
   return y - Number(m[1]) - (mo < Number(m[2]) || (mo === Number(m[2]) && d < Number(m[3])) ? 1 : 0);
 }
+/**
+ * 「배우는 분이 만 14세 미만인가요?」의 답(joinedBy: guardian = 네 · self = 아니요)과 생년월일이 서로 다르면 그 안내 문장, 같으면 "".
+ * 가입 질문과 내 정보 수정이 같이 쓴다
+ */
+export function minorMismatch(joinedBy, birthDate) {
+  const age = ageOf(birthDate);
+  if (!joinedBy || age === null || age < 0) return "";
+  if (age < 14 && joinedBy === "self") return t("v17c.mismatch_minor");
+  if (age >= 14 && joinedBy === "guardian") return t("v17c.mismatch_adult");
+  return "";
+}
 /** 고객정보에서 빠지거나 잘못된 것들(안내 문장). 서버가 다시 확인한다 */
 export function customerErrors(c) {
+  if (!c.joinedBy) return [t("v17c.need_minor_q")];
   const age = ageOf(c.birthDate);
   const guard = c.joinedBy === "guardian";
   const out = [];
   if (age === null || age < 0 || age > 110) out.push(t("v17a.need_birth"));
-  else if (age < 14 && !guard) out.push(t("v17a.need_guardian"));
+  else if (minorMismatch(c.joinedBy, c.birthDate)) out.push(minorMismatch(c.joinedBy, c.birthDate));
   if (guard && !c.guardianName.trim()) out.push(t("v17a.need_gname"));
   if (!/^(01\d{8,9}|\+\d{8,15})$/.test(c.phone.replace(/[\s-]/g, ""))) out.push(t(guard ? "v17a.need_gphone" : "v17a.need_phone"));
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) out.push(t(guard ? "v17a.need_gemail" : "v17a.need_email"));
-  if (age !== null && age >= 0 && age < 14 && guard && !c.guardianConsent) out.push(t("v17a.need_consent"));
+  if (guard && !c.guardianConsent) out.push(t("v17a.need_consent"));
   return out;
 }
 
 /**
- * 가입 질문(웹 v17): 고객정보(모두 필수) → 악기 → 목적 → (실용음악 취미) 음악 → 단계. 고객정보 말고는 하나씩 건너뛸 수 있다.
- * opts.stay: 마친 뒤 버튼 — "request" 신청 이어서 하기 · "page" 보던 화면으로 · "" 선생님 보러 가기. teacher: 선생님이 학생 화면에 처음 온 때.
- * opts.only: "cust"면 고객정보만 받고 바로 닫는다(신청 직전 · askCustomer).
- * opts.required: 가입 직후. 고객정보부터 묻고 닫을 수 없다(마이에서 다시 고를 때는 고객정보를 묻지 않고 닫을 수 있다). 마치면 true
+ * 가입 질문(웹 v17 · 12.27): 고객정보 → 악기 → 목적 → (실용음악 취미) 음악 → 단계.
+ * 화면마다 아래 왼쪽 버튼으로 넘길 수 있다(고객정보 「나중에 하기」 · 나머지 「건너뛰기」). 답을 골라도 저절로 넘어가지 않고 「다음」을 눌러야 한다.
+ * 가입 직후에는 끝까지 가야 닫힌다(창 밖 · Esc로 닫히지 않는다). 마치면 true.
+ * opts.teacher: 선생님이 학생 화면에 처음 온 때(안내 문장이 다르다).
+ * opts.only: "cust"면 고객정보만 받고 바로 닫는다(신청 · 구매 직전 askCustomer, 마이 홈 「고객정보 입력하기」). 「나중에 하기」로 닫으면 false
  */
-export async function onboardingDialog(me, { stay = "", teacher = false, required = false, only = "" } = {}) {
+export async function onboardingDialog(me, { teacher = false, only = "" } = {}) {
   const all = (await api.categories().catch(() => ({ categories: [] }))).categories ?? [];
   // 악기는 음악 분야의 하위 분야만(체육 등은 오픈 예정)
   const music = all.find((c) => !c.parentId && c.slug === "music");
@@ -241,15 +248,16 @@ export async function onboardingDialog(me, { stay = "", teacher = false, require
     noType: false,
     level: isEtcLevel(type0, lv0) ? "etc" : lv0,
     levelText: isEtcLevel(type0, lv0) ? lv0 : "",
+    noCust: false,
     style: old.musicStyle ?? null,
-    cust: { joinedBy: c0.joinedBy ?? "self", birthDate: c0.birthDate ?? "", guardianName: c0.guardianName ?? "", phone: c0.phone ?? "", email: c0.email ?? me?.email ?? "", guardianConsent: !!c0.guardianConsentAt },
+    cust: { joinedBy: c0.joinedBy ?? "", birthDate: c0.birthDate ?? "", guardianName: c0.guardianName ?? "", phone: c0.phone ?? "", email: c0.email ?? me?.email ?? "", guardianConsent: !!c0.guardianConsentAt },
   };
   const ofGenre = () => cats.filter((c) => !c.genre || c.genre === st.genre);
   const firstInst = () => instGroups(cats, st.genre)[0]?.[1][0]?.id ?? "";
   if (!ofGenre().some((c) => c.id === st.inst)) st.inst = firstInst();
   const slugNow = () => cats.find((c) => c.id === st.inst)?.slug;
   // 지금까지의 답에 따라 물을 질문. 목적을 건너뛰면 단계도 묻지 않는다
-  const askCust = required && !c0.complete;
+  const askCust = !c0.complete;
   const steps = () => (only ? [only] : [
     ...(askCust ? ["cust"] : []),
     "inst",
@@ -260,7 +268,6 @@ export async function onboardingDialog(me, { stay = "", teacher = false, require
   let step = steps()[0];
   let errs = [];
   let saving = false;
-  let autoGuard = false; // 만 14세 미만이라 「보호자가 대신 가입」으로 자동으로 바꾼 상태
   let drawn = "";
   const root = document.createElement("div");
   root.id = "w5qw";
@@ -281,23 +288,24 @@ export async function onboardingDialog(me, { stay = "", teacher = false, require
       .join(" · ");
   function customer() {
     const c = st.cust;
-    const age = ageOf(c.birthDate);
-    const minor = age !== null && age >= 0 && age < 14;
     const g = c.joinedBy === "guardian";
+    const warn = minorMismatch(c.joinedBy, c.birthDate);
     const rq = html` <i class="qrq">${t("join.required")}</i>`;
+    const yn = (v, name, sub) => html`<button type="button" class="${c.joinedBy === v ? "on" : ""}" data-qpm="${v}" role="radio" aria-checked="${c.joinedBy === v}"><b>${name}</b><small>${sub}</small></button>`;
     return html`<h3>${t("v17a.cust_title")}</h3><p>${t("v17a.cust_sub")}</p>
-      <div class="qf"><label for="qpB">${t(g ? "v17a.birth_learner" : "v17a.birth")}${rq}</label><input id="qpB" data-qp="birthDate" type="date" min="1920-01-01" value="${c.birthDate}" required>${minor ? html`<small class="w">${t("v17a.minor_warn")}</small>` : ""}</div>
-      <label class="qck gd"><input type="checkbox" data-qpg${raw(g ? " checked" : "")}${raw(minor && g ? " disabled" : "")}><span>${t("v17a.by_guardian")}<small>${t("v17a.by_guardian_sub")}</small></span></label>
+      <div class="qf"><span class="qlb" id="qpM">${t("v17c.minor_q")}${rq}</span><div class="qyn" role="radiogroup" aria-labelledby="qpM">${yn("self", t("v17c.minor_no"), t("v17c.minor_no_sub"))}${yn("guardian", t("v17c.minor_yes"), t("v17c.minor_yes_sub"))}</div></div>
+      ${c.joinedBy ? html`<div class="qf"><label for="qpB">${t(g ? "v17a.birth_learner" : "v17a.birth")}${rq}</label><input id="qpB" data-qp="birthDate" type="date" min="1920-01-01" value="${c.birthDate}" required><small class="w" data-qpw${raw(warn ? "" : " hidden")}>${warn}</small></div>
       ${g ? html`<div class="qf"><label for="qpG">${t("v17a.gname")}${rq}</label><input id="qpG" data-qp="guardianName" maxlength="30" autocomplete="name" value="${c.guardianName}" required></div>` : ""}
       <div class="qf2"><div class="qf"><label for="qpT">${t(g ? "v17a.gphone" : "v17a.phone")}${rq}</label><input id="qpT" data-qp="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="010-0000-0000" value="${c.phone}" required></div>
         <div class="qf"><label for="qpE">${t(g ? "v17a.gemail" : "v17a.email")}${rq}</label><input id="qpE" data-qp="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" value="${c.email}" required></div></div>
-      ${minor && g ? html`<label class="qck"><input type="checkbox" data-qpk${raw(c.guardianConsent ? " checked" : "")}><span>${t("v17a.consent")}</span></label>` : ""}`;
+      ${g ? html`<label class="qck"><input type="checkbox" data-qpk${raw(c.guardianConsent ? " checked" : "")}><span>${t("v17a.consent")}</span></label>` : ""}` : ""}
+      <p class="qnt">${t("v17c.cust_later_note")}</p>`;
   }
   const errBox = () => (errs.length ? html`<div class="qerr" role="alert">${errs.map((x) => html`<div>${x}</div>`)}</div>` : "");
   function draw() {
     if (step === "done") {
       const sum = summary();
-      pn.innerHTML = String(html`<div class="qwd"><div class="ok" aria-hidden="true">✓</div><h3>${t("qw.ready")}</h3><p>${sum || t("v17a.done_none")}</p><small>${t(sum ? "qw.ready_sub" : "v17a.done_none_sub")}</small><button type="button" class="fbt or lg" data-qwdone>${t(stay === "request" ? "v17a.go_request" : stay === "page" ? "v17a.go_page" : "qw.go")}</button></div>`);
+      pn.innerHTML = String(html`<div class="qwd"><div class="ok" aria-hidden="true">✓</div><h3>${t("qw.ready")}</h3><p>${sum || t("v17a.done_none")}</p><small>${t(sum ? "qw.ready_sub" : "v17a.done_none_sub")}</small><button type="button" class="fbt or lg" data-qwdone>${t("common.ok")}</button></div>`);
       pn.querySelector("[data-qwdone]").focus();
       return;
     }
@@ -317,23 +325,21 @@ export async function onboardingDialog(me, { stay = "", teacher = false, require
       inner = html`<h3>${t("qw.q3")}</h3><p>${t("qw.q3_sub")}</p><div class="ls">${(STUDENT_LEVELS[st.type] ?? []).map((l) => radio(st.level === l, html`data-qwl="${l}"`, levelName(st.type, l)))}${radio(st.level === "etc", html`data-qwl="etc"`, t("v17a.lv_etc"), t("v17a.lv_etc_sub"))}</div>
         ${st.level === "etc" ? html`<input class="qwlx" data-qwlx maxlength="30" aria-label="${t("v17a.lv_etc_aria")}" placeholder="${t("v17a.lv_etc_ph")}" value="${st.levelText}">` : ""}`;
     }
-    const can = step === "inst" ? !!st.inst : step === "goal" ? !!st.type : step === "level" ? !!level() : true;
+    const can = step === "cust" ? !!st.cust.joinedBy : step === "inst" ? !!st.inst : step === "goal" ? !!st.type : step === "level" ? !!level() : true;
     const list = steps();
     const n = list.indexOf(step) + 1;
     const scroll = drawn === step ? (pn.querySelector(".qwb")?.scrollTop ?? 0) : 0;
     const same = drawn === step;
     drawn = step;
-    pn.innerHTML = String(html`<div class="qwt">${only ? html`<span class="sp"></span>` : html`<button type="button" data-qwback aria-label="${t("common.prev")}"${raw(n > 1 ? "" : " disabled")}>‹</button><span class="pr"><i style="width:${(n / list.length) * 100}%"></i></span><span class="qst">${n} / ${list.length}</span>`}${only ? html`<button type="button" class="sk" data-qwlater>${t("login.later")}</button>` : step === "cust" ? html`<button type="button" class="sk" data-qwout>${t("hd.logout")}</button>` : html`<button type="button" class="sk" data-qwskip>${t("onboard.skip")}</button>`}</div>
-      <div class="qwb">${inner}${errBox()}</div><div class="qwf"><button type="button" class="fbt or" data-qwnext${raw(can ? "" : " disabled")}>${t(only ? "v17a.save_go" : "common.next")}</button></div>`);
+    pn.innerHTML = String(html`<div class="qwt">${only ? "" : html`<button type="button" data-qwback aria-label="${t("common.prev")}"${raw(n > 1 ? "" : " disabled")}>‹</button><span class="pr"><i style="width:${(n / list.length) * 100}%"></i></span><span class="qst">${n} / ${list.length}</span>`}</div>
+      <div class="qwb">${inner}${errBox()}</div><div class="qwf"><button type="button" class="fbt qsk" data-qwskip>${t(step === "cust" ? "onboard.later" : "onboard.skip")}</button><button type="button" class="fbt or" data-qwnext${raw(can ? "" : " disabled")}>${t(only ? "v17a.save_go" : "common.next")}</button></div>`);
     pn.querySelector(".qwb").scrollTop = scroll;
     if (!same) pn.querySelector("h3")?.setAttribute("tabindex", "-1"), pn.querySelector("h3")?.focus({ preventScroll: true });
     if (errs.length) pn.querySelector(".qerr").scrollIntoView({ block: "nearest" });
   }
   draw();
   return new Promise((resolve) => {
-    let timer;
     const end = (ok) => {
-      clearTimeout(timer);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("popstate", onLeave);
       document.body.style.overflow = "";
@@ -345,7 +351,7 @@ export async function onboardingDialog(me, { stay = "", teacher = false, require
     const onKey = (e) => {
       if (e.key === "Escape" && !saving) {
         if (step === "done") end(true);
-        else if (!required) end(false);
+        else if (only) end(false);
       } else if (e.key === "Enter" && e.target.matches?.("#w5qw input:not([type=checkbox])")) {
         e.preventDefault();
         pn.querySelector("[data-qwnext]:not(:disabled)")?.click();
@@ -366,13 +372,12 @@ export async function onboardingDialog(me, { stay = "", teacher = false, require
       const list = steps();
       const i = list.indexOf(step);
       errs = [];
-      if (step === "cust") {
+      if (step === "cust" && !st.noCust) {
         const c = st.cust;
         errs = customerErrors(c);
         if (errs.length) return draw();
-        const minor = ageOf(c.birthDate) < 14;
         const guard = c.joinedBy === "guardian";
-        const body = { joinedBy: c.joinedBy, birthDate: c.birthDate, guardianName: guard ? c.guardianName.trim() : null, phone: c.phone.replace(/[\s-]/g, ""), email: c.email.trim(), ...(guard && minor ? { guardianConsent: true } : {}) };
+        const body = { joinedBy: c.joinedBy, birthDate: c.birthDate, guardianName: guard ? c.guardianName.trim() : null, phone: c.phone.replace(/[\s-]/g, ""), email: c.email.trim(), ...(guard ? { guardianConsent: true } : {}) };
         if (!(await save({ customer: body }))) return;
         if (only) return end(true);
       }
@@ -409,11 +414,6 @@ export async function onboardingDialog(me, { stay = "", teacher = false, require
         saving = false;
       }
     }
-    // 하나를 고르는 질문은 누르면 잠깐 보여 주고 바로 넘어간다
-    const auto = (from) => {
-      draw();
-      timer = setTimeout(() => step === from && !saving && next(), 220);
-    };
     root.addEventListener("input", (e) => {
       const el = e.target;
       if (el.dataset.qp && el.type !== "date") st.cust[el.dataset.qp] = el.value;
@@ -426,55 +426,41 @@ export async function onboardingDialog(me, { stay = "", teacher = false, require
     root.addEventListener("change", (e) => {
       const el = e.target;
       if (el.dataset.qp === "birthDate") {
-        // 만 14세 미만 안내 · 동의 칸이 나이에 따라 바뀔 때만 다시 그린다(날짜를 적는 중에 초점을 잃지 않게)
-        const was = (ageOf(st.cust.birthDate) ?? 99) < 14;
+        // 답(만 14세 미만인지)과 생년월일이 다르면 칸 아래에 알린다. 다시 그리지 않아 날짜를 적는 중에 초점을 잃지 않는다
         st.cust.birthDate = el.value;
-        const now = (ageOf(el.value) ?? 99) < 14;
-        if (was !== now) {
-          // 만 14세 미만은 본인이 가입할 수 없어 보호자 칸으로 바꾼다. 날짜를 고쳐 14세 이상이 되면 되돌린다
-          if (now && st.cust.joinedBy !== "guardian") {
-            st.cust.joinedBy = "guardian";
-            autoGuard = true;
-          } else if (!now && autoGuard) {
-            st.cust.joinedBy = "self";
-            autoGuard = false;
-          }
-          errs = [];
-          draw();
-          pn.querySelector("#qpB")?.focus();
-        }
-      } else if ("qpg" in el.dataset) {
-        st.cust.joinedBy = el.checked ? "guardian" : "self";
-        errs = [];
-        draw();
-        pn.querySelector("[data-qpg]")?.focus();
+        const w = pn.querySelector("[data-qpw]");
+        w.textContent = minorMismatch(st.cust.joinedBy, el.value);
+        w.hidden = !w.textContent;
       } else if ("qpk" in el.dataset) st.cust.guardianConsent = el.checked;
     });
     root.addEventListener("click", (e) => {
       const b = e.target.closest("button");
-      if (!required && !saving && e.target.classList.contains("dim")) return end(false);
+      if (only && !saving && e.target.classList.contains("dim")) return end(false);
       if (!b || saving) return;
-      clearTimeout(timer);
       const d = b.dataset;
-      if (d.qwg) {
+      if (d.qpm) {
+        st.cust.joinedBy = d.qpm;
+        st.noCust = false;
+        errs = [];
+        draw();
+        pn.querySelector(`[data-qpm="${d.qpm}"]`)?.focus();
+      } else if (d.qwg) {
         st.genre = d.qwg;
         st.inst = firstInst();
         draw();
       } else if (d.qwi) {
         st.inst = d.qwi;
         st.noInst = false;
-        auto("inst");
+        draw();
       } else if (d.qwo) {
         if (st.type !== d.qwo) st.level = "";
         st.type = d.qwo;
         st.noType = false;
-        auto("goal");
+        draw();
       } else if (d.qwl) {
         st.level = d.qwl;
-        if (d.qwl === "etc") {
-          draw();
-          pn.querySelector("[data-qwlx]").focus();
-        } else auto("level");
+        draw();
+        if (d.qwl === "etc") pn.querySelector("[data-qwlx]").focus();
       } else if (d.msy) {
         st.style = toggleMusicStyle(st.style, d.msy);
         draw();
@@ -483,20 +469,19 @@ export async function onboardingDialog(me, { stay = "", teacher = false, require
         step = steps()[Math.max(0, steps().indexOf(step) - 1)];
         draw();
       } else if ("qwskip" in d) {
-        // 건너뛴 질문은 비워 둔다
-        if (step === "inst") st.noInst = true;
+        // 고객정보만 묻는 창(신청 · 구매 직전)의 「나중에 하기」는 창을 닫는다
+        if (only) return end(false);
+        // 건너뛴 질문은 비워 둔다. 고객정보는 저장하지 않고 다음 질문으로
+        if (step === "cust") st.noCust = true;
+        else if (step === "inst") st.noInst = true;
         else if (step === "goal") Object.assign(st, { noType: true, type: "", level: "" });
         else if (step === "style") st.style = { music: [], wants: [], other: "" };
         else if (step === "level") Object.assign(st, { level: "", levelText: "" });
         next();
       } else if ("qwnext" in d) {
         if (step === "inst") st.noInst = false;
+        else if (step === "cust") st.noCust = false;
         next();
-      } else if ("qwlater" in d) {
-        end(false);
-      } else if ("qwout" in d) {
-        end(false);
-        window.dispatchEvent(new Event("lessonlink:logout"));
       } else if ("qwdone" in d) end(true);
     });
   });

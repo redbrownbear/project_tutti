@@ -204,7 +204,7 @@ const BODY = {
           : ex
             ? [tr("my.apply_status", { s: EXPERT_STATUS[ex.status]?.[0] ?? ex.status }), ex.reviewNote ?? tr("my.reviewing"), tr("my.view_apply"), "/join"]
             : [tr("my.teach_q"), tr("v17b.t_sub"), tr("header.become_teacher"), "/join"];
-        return html`<section class="my17c"><h2>${tr("my.title.profile")}<a href="/my/profile">${tr("my.edit")}</a></h2><dl class="my17i">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd class="${v ? "" : "nil"}">${v || tr("v17b.nil")}</dd></div>`)}</dl></section>
+        return html`<section class="my17c"><h2>${tr("my.title.profile")}<a href="/my/profile">${tr("my.edit")}</a></h2><dl class="my17i">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd class="${v ? "" : "nil"}">${v || tr("v17b.nil")}</dd></div>`)}</dl>${c.complete ? "" : html`<a class="my17cf" href="/my/profile"><b>${tr("v17c.cust_fill")}</b><small>${tr("v17c.cust_fill_sub")}</small></a>`}</section>
           <div class="my17n"><a href="/orders"><small>${tr("w16c.my_stat_orders")}</small><b>${count}</b></a><a href="/my/notes"><small>${tr("my.menu.notes")}</small><b>${owned}</b></a><a href="/my/favorites"><small>${tr("w16c.my_stat_favs")}</small><b>${favs}</b></a></div>
           ${todo.length ? html`<section class="my17c"><h2>${tr("v17b.todo")} <em>${todo.length}</em></h2>${todo.slice(0, 3).map((o) => row(o, true))}${todo.length > 3 ? html`<a class="more" href="/orders">${tr("v17b.more_n", { n: todo.length - 3 })}</a>` : ""}</section>` : ""}
           <section class="my17c"><h2>${tr("my.recent")}<a href="/orders">${tr("my.view_all")}</a></h2>${recent.length ? recent.map((o) => row(o)) : html`<p class="no">${tr(todo.length ? "v17b.no_other" : "v17b.no_orders")}</p>`}</section>
@@ -227,7 +227,7 @@ const BODY = {
     const f = {
       name: p.displayName ?? "", en: p.englishName ?? "", nick: p.nickname ?? "",
       genre: p.student.genre ?? "", cat: null, goal: learn.goal, level: learn.level, etc: false, style: p.student.musicStyle ?? null,
-      guard: c0.joinedBy === "guardian", birth: c0.birthDate ?? "", gname: c0.guardianName ?? "", phone: phoneText(c0.phone), email: c0.email ?? p.email ?? "", agree: false,
+      by: c0.joinedBy ?? "", birth: c0.birthDate ?? "", gname: c0.guardianName ?? "", phone: phoneText(c0.phone), email: c0.email ?? p.email ?? "", agree: false,
     };
     f.etc = !!f.level && studentLevels(f.goal).length > 0 && !studentLevels(f.goal).includes(f.level);
     const email0 = f.email;
@@ -235,12 +235,7 @@ const BODY = {
     const catText = () => (f.cat ? td(curCat()?.name) : p.student.categoryIds.map((id) => td(categories.find((c) => c.id === id)?.name)).filter(Boolean).join(" · "));
     const genre = () => curCat()?.genre ?? f.genre;
     const styled = () => genre() === "popular" && ["hobby", "hadv"].includes(f.goal) && !!onb.musicStyleHtml;
-    const age = () => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.birth)) return null;
-      const now = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-      return Number(now.slice(0, 4)) - Number(f.birth.slice(0, 4)) - (now.slice(5) < f.birth.slice(5) ? 1 : 0);
-    };
-    const minor = () => age() !== null && age() >= 0 && age() < 14;
+    const age = () => onb.ageOf(f.birth);
     const req = html` <i class="my17q">${tr("v17b.req")}</i>`;
     const input = (k, label, { ph = "", type = "text", mode = "", max = 50, mark = "", auto = "" } = {}) =>
       html`<div><label class="lab" for="pf-${k}">${label}${mark}</label><input class="inp" id="pf-${k}" data-f="${k}" type="${type}" maxlength="${max}" placeholder="${ph}" value="${f[k]}"${mode ? raw(` inputmode="${mode}"`) : ""}${auto ? raw(` autocomplete="${auto}"`) : ""}></div>`;
@@ -248,28 +243,31 @@ const BODY = {
     const select = (k, label, list, cur) => html`<div><label class="lab" for="pf-${k}">${label}</label><select class="inp" id="pf-${k}" data-s="${k}"><option value="">${tr("v17b.unset")}</option>${list.map(([v, n]) => html`<option value="${v}"${v === cur ? raw(" selected") : ""}>${n}</option>`)}</select></div>`;
     const draw = () => {
       const lv = f.goal ? studentLevels(f.goal) : [];
-      const g = f.guard;
+      const g = f.by === "guardian";
+      const yn = (v, name) => html`<button type="button" class="${f.by === v ? "on" : ""}" data-by="${v}" role="radio" aria-checked="${f.by === v}">${name}</button>`;
+      const warn = onb.minorMismatch(f.by, f.birth);
       el.innerHTML = String(html`<section class="my17c f"><h2>${tr("my.name")}</h2><p class="d">${tr("v17b.name_sub")}</p><div class="g2">${input("name", tr("my.name"))}${input("en", tr("v17b.en_name"), { ph: tr("v17b.en_ph"), mark: opt })}${input("nick", tr("v17b.nick"), { ph: tr("v17b.nick_ph"), mark: opt, max: 30 })}</div></section>
         <section class="my17c f"><h2>${tr("v17b.learn")}</h2><p class="d">${tr("v17b.learn_sub")}</p><div class="g2"><div><span class="lab">${tr("v17b.inst")}</span><button type="button" class="inp my17pk" data-pick><span>${catText() || tr("v17b.pick")}</span>${IC.down}</button></div>
           ${select("goal", tr("v17b.goal"), onb.TYPES.map(([k, n]) => [k, n]), f.goal)}${lv.length ? select("level", tr("v17b.level"), [...lv.map((x) => [x, onb.levelName(f.goal, x)]), ["__etc", tr("media.other")]], f.etc ? "__etc" : f.level) : ""}${lv.length && f.etc ? input("level", tr("v17b.level_etc"), { ph: tr("v17b.level_ph"), max: 30 }) : ""}</div>
           ${styled() ? html`<div class="my17sty">${onb.musicStyleHtml(f.style, curCat()?.slug)}</div>` : ""}</section>
-        <section class="my17c f"><h2>${tr("v17b.cust")}</h2><p class="d">${tr("v17b.cust_sub")}</p><div class="g2">${input("birth", html`${tr(g ? "v17b.birth_student" : "v17b.birth")}`, { type: "date", mark: req, max: 10 })}${g ? input("gname", tr("v17b.gname"), { mark: req }) : ""}${input("phone", tr(g ? "v17b.phone_g" : "v17b.phone"), { ph: "010-0000-0000", type: "tel", mode: "tel", mark: req, max: 20, auto: "tel" })}${input("email", tr(g ? "v17b.email_g" : "v17b.email"), { ph: "name@example.com", type: "email", mark: req, max: 254, auto: "email" })}</div>
-          <label class="my17ck"><input type="checkbox" data-guard${g ? raw(" checked") : ""}><span>${tr("v17b.guard_ck")}</span></label>
-          ${minor() && !g ? html`<p class="err">${tr("v17b.minor")}</p>` : ""}${minor() && g && !c0.guardianConsentAt ? html`<label class="my17ck"><input type="checkbox" data-agree${f.agree ? raw(" checked") : ""}><span>${tr("v17b.guard_agree")}</span></label>` : ""}</section>
+        <section class="my17c f"><h2>${tr("v17b.cust")}</h2><p class="d">${tr("v17b.cust_sub")}</p>
+          <div class="my17yn"><span class="lab" id="pf-by">${tr("v17c.minor_q")}${req}</span><div role="radiogroup" aria-labelledby="pf-by">${yn("self", tr("v17c.minor_no"))}${yn("guardian", tr("v17c.minor_yes"))}</div><small>${tr(g ? "v17c.minor_yes_sub" : "v17c.minor_no_sub")}</small></div><div class="g2">${input("birth", html`${tr(g ? "v17b.birth_student" : "v17b.birth")}`, { type: "date", mark: req, max: 10 })}${g ? input("gname", tr("v17b.gname"), { mark: req }) : ""}${input("phone", tr(g ? "v17b.phone_g" : "v17b.phone"), { ph: "010-0000-0000", type: "tel", mode: "tel", mark: req, max: 20, auto: "tel" })}${input("email", tr(g ? "v17b.email_g" : "v17b.email"), { ph: "name@example.com", type: "email", mark: req, max: 254, auto: "email" })}</div>
+          ${warn ? html`<p class="err">${warn}</p>` : ""}${g && !c0.guardianConsentAt ? html`<label class="my17ck"><input type="checkbox" data-agree${f.agree ? raw(" checked") : ""}><span>${tr("v17b.guard_agree")}</span></label>` : ""}</section>
         <p class="err my17e" role="alert" hidden></p><div class="my17s"><button type="button" class="b dk" data-save>${tr("my.save")}</button></div>`);
     };
     draw();
     // 고객정보를 아직 한 번도 안 적은 옛 회원은 그 칸을 비워 둔 채로도 이름 · 배우는 것을 저장할 수 있다
-    const untouched = () => !c0.complete && !f.guard && !f.birth && !f.phone.trim() && f.email.trim() === email0;
+    const untouched = () => !c0.complete && !f.by && !f.birth && !f.phone.trim() && f.email.trim() === email0;
     const check = () => {
       if (!f.name.trim()) return ["name", tr("v17b.e_name")];
       if (untouched()) return null;
+      if (!f.by) return ["", tr("v17c.need_minor_q")];
       if (age() === null || age() < 0 || age() > 120) return ["birth", tr("v17b.e_birth")];
-      if (minor() && !f.guard) return ["birth", tr("v17b.minor")];
-      if (f.guard && !f.gname.trim()) return ["gname", tr("v17b.e_gname")];
+      if (onb.minorMismatch(f.by, f.birth)) return ["birth", onb.minorMismatch(f.by, f.birth)];
+      if (f.by === "guardian" && !f.gname.trim()) return ["gname", tr("v17b.e_gname")];
       if (!/^(01\d{8,9}|\+\d{8,15})$/.test(f.phone.replace(/[^0-9+]/g, ""))) return ["phone", tr("v17b.e_phone")];
       if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return ["email", tr("my.check_email")];
-      if (minor() && !c0.guardianConsentAt && !f.agree) return ["", tr("v17b.e_agree")];
+      if (f.by === "guardian" && !c0.guardianConsentAt && !f.agree) return ["", tr("v17b.e_agree")];
       return null;
     };
     el.addEventListener("input", (e) => {
@@ -282,7 +280,6 @@ const BODY = {
       const s = t.dataset?.s;
       if (s === "goal") Object.assign(f, { goal: t.value, level: "", etc: false });
       else if (s === "level") Object.assign(f, { etc: t.value === "__etc", level: t.value === "__etc" ? "" : t.value });
-      else if (t.dataset?.guard !== undefined) f.guard = t.checked;
       else if (t.dataset?.agree !== undefined) return void (f.agree = t.checked);
       else if (t.dataset?.f !== "birth") return;
       const id = t.id;
@@ -291,6 +288,12 @@ const BODY = {
       if (f.etc && s === "level") el.querySelector('[data-f="level"]')?.focus();
     });
     el.addEventListener("click", async (e) => {
+      const by = e.target.closest("[data-by]");
+      if (by) {
+        f.by = by.dataset.by;
+        draw();
+        return void el.querySelector(`[data-by="${f.by}"]`)?.focus();
+      }
       if (e.target.closest("[data-pick]")) {
         const id = await pickInstrument(cats, curCat());
         if (!id) return;
@@ -318,7 +321,7 @@ const BODY = {
           ...(f.cat ? { categoryIds: [f.cat], ...(curCat()?.genre ? { genre: curCat().genre } : {}) } : {}),
           goals: f.goal ? [f.goal] : [], levels: f.goal && f.level.trim() ? { [f.goal]: f.level.trim() } : null,
           ...(onb.musicStyleHtml ? { musicStyle: styled() ? f.style : null } : {}),
-          ...(skip ? {} : { customer: { joinedBy: f.guard ? "guardian" : "self", birthDate: f.birth, guardianName: f.guard ? f.gname.trim() : null, phone: f.phone.trim(), email: f.email.trim(), ...(f.agree ? { guardianConsent: true } : {}) } }),
+          ...(skip ? {} : { customer: { joinedBy: f.by, birthDate: f.birth, guardianName: f.by === "guardian" ? f.gname.trim() : null, phone: f.phone.trim(), email: f.email.trim(), ...(f.agree ? { guardianConsent: true } : {}) } }),
         });
         await refreshMe();
         toast(tr(skip ? "v17b.saved_nocust" : "my.saved"));
