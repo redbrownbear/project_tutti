@@ -163,21 +163,23 @@ export function bankPayoutsList(listEl) {
 
 export function taxRulesList(listEl) {
   const draw = () =>
-    view(listEl, () => api.taxRules(), ({ rules }) => html`<div class="bar"><span class="cnt">원천징수 세율(1bp = 0.01%). 바꾸면 새로 만드는 지급부터 적용돼요. 세무사 확인 전 임시값이에요.</span><span class="sp"></span>
+    view(listEl, () => api.taxRules(), ({ rules }) => html`<div class="bar"><span class="cnt">원천징수 세율. 지급을 만드는 날의 세율이 붙어요. 사업소득은 2027년 1월 1일 지급분부터 2% + 0.2%예요(소득세법 개정).</span><span class="sp"></span>
         <button type="button" class="btn p" data-new>세율 바꾸기</button></div>
       <div class="tw"><table class="t"><thead><tr><th>소득 구분</th><th>소득세</th><th>지방소득세</th><th>적용</th><th>메모</th></tr></thead>
       <tbody>${rules.map((r) => html`<tr><td>${INCOME[r.incomeType] ?? r.incomeType}</td><td>${(r.incomeRateBp / 100).toFixed(2)}%</td><td>${(r.localRateBp / 100).toFixed(2)}%</td>
-        <td>${dateText(r.effectiveFrom)} ~ ${r.effectiveTo ? dateText(r.effectiveTo) : "적용 중"}</td><td>${r.note ?? ""}</td></tr>`)}</tbody></table></div>`);
+        <td>${dateText(r.effectiveFrom)} ~ ${r.effectiveTo ? dateText(r.effectiveTo) : ""} ${new Date(r.effectiveFrom) > new Date() ? html`<span class="chip a">예정</span>` : !r.effectiveTo || new Date(r.effectiveTo) > new Date() ? html`<span class="chip g">적용 중</span>` : ""}</td><td>${r.note ?? ""}</td></tr>`)}</tbody></table></div>`);
   draw();
   listEl.onclick = async (e) => {
     const b = e.target.closest("[data-new]");
     if (!b) return;
+    // 적어 둔 세율(지금 적용 중인 사업소득)을 기본값으로 보여 준다
+    const now = (await api.taxRules()).rules.find((r) => r.incomeType === "business" && new Date(r.effectiveFrom) <= new Date() && (!r.effectiveTo || new Date(r.effectiveTo) > new Date()));
     const v = await confirmDialog({
       title: "원천징수 세율 바꾸기",
       fields: [
         { key: "incomeType", label: "소득 구분", type: "select", options: [["business", "사업소득"], ["other", "기타소득"]], value: "business" },
-        { key: "incomeRate", label: "소득세(%)", value: "3" },
-        { key: "localRate", label: "지방소득세(%)", value: "0.3" },
+        { key: "incomeRate", label: "소득세(%)", value: String((now?.incomeRateBp ?? 200) / 100) },
+        { key: "localRate", label: "지방소득세(%)", value: String((now?.localRateBp ?? 20) / 100) },
         { key: "note", label: "메모(근거)", type: "textarea" },
       ],
       ok: "지금부터 적용",

@@ -4,7 +4,11 @@ import { api } from "../api.js";
 import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
 
 const INCOME = { business: "사업소득", other: "기타소득" };
-const FILING = { withholding: ["원천세 신고 · 납부", "홈택스에 인원 · 지급액 · 소득세를 신고하고, 지방소득세는 위택스에 신고해요."], statement: ["간이지급명세서 제출", "내려받은 엑셀로 홈택스에 내거나, 머니핀 같은 신고 서비스 · 세무사에게 전달해요."] };
+const FILING = {
+  withholding: ["원천세 신고 · 납부", "홈택스 › 세금신고 › 원천세 신고에 아래 합계의 인원 · 지급액 · 소득세를 넣고, 소득세를 내요."],
+  local: ["지방소득세 신고 · 납부", "위택스 › 지방소득세 › 특별징수 신고에 아래 합계의 지방소득세를 넣고 내요."],
+  statement: ["간이지급명세서 제출", "홈택스 › 지급명세 · 자료 · 공익법인 › 일용 · 간이지급명세서 › 직접작성 제출에서 '거주자의 사업소득'을 고르고, 내려받은 엑셀의 선생님별 내용을 넣어요."],
+};
 
 /** 한국 시간 기준 n달 전 YYYY-MM */
 function monthBack(n) {
