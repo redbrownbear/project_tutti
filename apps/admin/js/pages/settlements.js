@@ -4,12 +4,13 @@
 import { api } from "../api.js";
 import { bankPayoutsList, taxRulesList } from "./bank-payouts.js";
 import { taxReportPage } from "./tax-report.js";
+import { settlementDocsList } from "./settlement-docs.js";
 import { BIZ, KIND, SETTLEMENT_STATUS } from "../labels.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { link, mini, onFilter, onTabs, select, tabsHtml } from "./kit.js";
 import { openPanel } from "./panel.js";
 
-const TABS = [["batches", "정산 묶음"], ["experts", "선생님별 명세"], ["items", "건별 정산 · 지급"], ["payouts", "지급 요청 내역"], ["bank", "자체 정산 지급"], ["taxreport", "세금 신고"], ["tax", "원천징수 세율"]];
+const TABS = [["batches", "정산 묶음"], ["experts", "선생님별 명세"], ["items", "건별 정산 · 지급"], ["payouts", "지급 요청 내역"], ["bank", "자체 정산 지급"], ["docs", "정산 서류"], ["taxreport", "세금 신고"], ["tax", "원천징수 세율"]];
 const ITEMS = ["payable", "processing", "pending", "paid", "held", "failed", "cancelled", "adjusted"];
 const CHIP = { payable: "a", processing: "k", pending: "", paid: "g", adjusted: "r", held: "k", failed: "r", cancelled: "" };
 const NAME = SETTLEMENT_STATUS;
@@ -39,6 +40,7 @@ export async function settlementsPage(el, { query }) {
   if (tab === "experts") return expertList(listEl, query.month);
   if (tab === "payouts") return payoutsList(listEl);
   if (tab === "bank") return bankPayoutsList(listEl);
+  if (tab === "docs") return settlementDocsList(listEl);
   if (tab === "taxreport") return taxReportPage(listEl);
   if (tab === "tax") return taxRulesList(listEl);
   return itemList(listEl, status);

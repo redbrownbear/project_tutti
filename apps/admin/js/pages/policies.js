@@ -15,7 +15,7 @@ const OBJ = {
 // 숫자 목록 칸(쉼표로 입력)
 const LIST = new Set(["optionsKrw"]);
 // 켬 · 끔 값
-const BOOL = new Set(["trade_open", "bank_auto_transfer_enabled", "tax_rrn_open", "business_teacher_withholding", "payout_account_open", "payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "teacher_preregistration_open", "teacher_business_required", "self_settlement_enabled"]);
+const BOOL = new Set(["trade_open", "bank_auto_transfer_enabled", "tax_rrn_open", "business_teacher_withholding", "settlement_biz_doc_required", "settlement_bankbook_doc_required", "payout_account_open", "payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "teacher_preregistration_open", "teacher_business_required", "self_settlement_enabled"]);
 // 날짜 · 시각 값(한국 시간으로 넣고 보여 준다, 서버에는 +09:00이 붙은 ISO로)
 const TIME = new Set(["referral_event_starts_at", "referral_event_ends_at"]);
 // 구분 · 화면 이름 · 설명(시안 어드민 v8). 여기 없는 새 정책은 서버가 준 이름 그대로 「그 밖」에 보인다.
@@ -42,6 +42,8 @@ const META = {
   bank_auto_transfer_enabled: ["정산", "자동 송금", "지급을 승인하면 회사 계좌에서 바로 이체. 송금 업체 연결 뒤에 켜요"],
   tax_rrn_open: ["정산", "주민등록번호 받기", "사업자가 없는 선생님. 세무사 확인 · 처리방침 시행 뒤에 켜요"],
   business_teacher_withholding: ["정산", "사업자 선생님도 원천징수", "정하지 않으면 사업자 선생님 지급은 만들지 않아요. 세무사 확인"],
+  settlement_biz_doc_required: ["정산", "사업자등록증 확인 뒤에만 지급", "켜면 사업자 선생님은 사업자등록증을 확인받아야 지급이 만들어져요"],
+  settlement_bankbook_doc_required: ["정산", "통장 사본 확인 뒤에만 지급", "켜면 개인 · 사업자 모두 통장 사본을 확인받아야 지급이 만들어져요"],
   tax_business_code: ["정산", "간이지급명세서 업종코드", "6자리 숫자. 세무사 확인"],
   rrn_retention_years: ["정산", "주민등록번호 보관", "그만둔 선생님의 마지막 지급분 신고 뒤부터", "년"],
   note_price_range: ["악보마켓", "악보 가격 범위", "선생님이 곡마다 정해요. 범위를 벗어나면 올릴 수 없어요"],
