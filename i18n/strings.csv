@@ -4681,7 +4681,7 @@ mk.imslp_go,IMSLP 열기,Open IMSLP,IMSLPを開く,악보마켓 검색 · 찾을
 login.admin_only,관리자 계정은 이 사이트에서 쓸 수 없어요. 관리자 화면에서 로그인해 주세요.,Admin accounts can't be used on this site. Please sign in on the admin page.,管理者アカウントはこのサイトでは使えません。管理画面からログインしてください。,서버가 403 auth.admin_account를 돌려줬을 때(로그아웃시킨 뒤 로그인 화면에서)
 im.title,악보 파일이 없으면 IMSLP에서 찾기,No score file? Find one on IMSLP,楽譜ファイルがなければIMSLPで探す,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.sub,저작권이 끝난 원본 악보를 모아 둔 무료 사이트예요. 곡을 고르고 악보를 누르면 신청에 붙고 IMSLP가 열려요,"A free library of public-domain scores. Pick a piece, then a score: it is attached and opens on IMSLP",著作権が切れた原典楽譜を集めた無料サイトです。曲を選んで楽譜を押すと、申し込みに添付されIMSLPが開きます,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.ph,예: Chopin Ballade No.1 (영어가 잘 찾아져요),Piece or composer (e.g. Chopin Ballade No.1),曲名・作曲家（例：Chopin Ballade No.1）,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
+im.ph,예: Chopin Ballade No.1,Piece or composer (e.g. Chopin Ballade No.1),曲名・作曲家（例：Chopin Ballade No.1）,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.find,찾기,Find,探す,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.finding,IMSLP에서 찾는 중이에요…,Searching IMSLP…,IMSLPで探しています…,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.none,찾은 곡이 없어요. 영문 곡명이나 작품 번호(Op.)로 다시 찾아 보세요.,No pieces found. Try the original title or an opus number.,曲が見つかりませんでした。英語の曲名や作品番号（Op.）でもう一度お試しください。,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)

@@ -1099,7 +1099,7 @@ export default {
  "im.other_work": "다른 곡 고르기",
  "im.outside": "IMSLP에서 직접 찾기",
  "im.pages": "{n}쪽",
- "im.ph": "예: Chopin Ballade No.1 (영어가 잘 찾아져요)",
+ "im.ph": "예: Chopin Ballade No.1",
  "im.pub": "출판",
  "im.sub": "저작권이 끝난 원본 악보를 모아 둔 무료 사이트예요. 곡을 고르고 악보를 누르면 신청에 붙고 IMSLP가 열려요",
  "im.tab_arr": "편곡",
