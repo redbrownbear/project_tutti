@@ -174,6 +174,19 @@ export async function listMarket(
   return (await db.query<Row>(sql, params)).rows.map((r) => toMarket(r, p.hot));
 }
 
+/**
+ * 목록 왼쪽의 악보 미리보기(12.27 시안): 판매 신청 때 서버가 만들어 둔 맛보기 이미지(위쪽만 선명 · 아래 모자이크 · 워터마크)의 저장 경로.
+ * 원본 쪽은 절대 주지 않는다. 판매 중이 아니거나 맛보기 이미지가 없으면 null
+ */
+export async function marketThumbPath(db: SqlExecutor, id: string): Promise<string | null> {
+  const r = await db.query<{ storage_path: string }>(
+    `select m.storage_path from comment_notes n join users u on u.id = n.expert_id join media_files m on m.id = n.preview_file_id
+      where n.id = $1 and n.status = 'on_sale' and u.status = 'active' and m.status = 'uploaded'`,
+    [id],
+  );
+  return r.rows[0]?.storage_path ?? null;
+}
+
 export type MarketReview = { id: string; stars: number; body: string | null; tags: string[]; createdAt: string };
 
 /** 상세 탭에 더 붙는 것: 같은 곡 다른 해석 · 이 선생님 다른 악보 · 선생님 숫자 · 리뷰 */

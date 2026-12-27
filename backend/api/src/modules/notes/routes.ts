@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
-import { listMarket, marketDetail, MARKET_SORTS, setMarketCopy } from './market.js';
+import { listMarket, marketDetail, marketThumbPath, MARKET_SORTS, setMarketCopy } from './market.js';
 import { requireUser } from '../auth/middleware.js';
 import { notePdfDownload } from './pdf.js';
 import { adminNotePages, listNotesForAdmin, noteTotals, recentNotePurchases, reviewNote } from './admin.js';
@@ -92,6 +92,15 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
     const r = marketQuery.safeParse(Object.fromEntries(['q', 'kind', 'categoryId', 'expertId', 'sort'].map((k) => [k, c.req.query(k) || undefined])));
     if (!r.success) throw new BadRequest('검색 조건이 올바르지 않아요.');
     return c.json({ notes: await listMarket(deps.db, r.data) });
+  });
+  // 목록의 악보 미리보기: <img src>로 바로 쓰도록 맛보기 이미지의 잠깐 쓰는 주소로 넘긴다(원본 쪽은 주지 않는다)
+  app.get('/market/notes/:id/thumb', async (c) => {
+    const nid = idParam(c, '미리보기가 없어요.');
+    const path = await marketThumbPath(deps.db, nid);
+    if (!path) return fail(c, 404, 'not_found', '미리보기가 없어요.');
+    if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    c.header('Cache-Control', 'public, max-age=240');
+    return c.redirect(await deps.storage.createDownloadUrl(path, { expiresInSec: 300 }), 302);
   });
   app.get('/market/notes/:id', async (c) => {
     const nid = idParam(c, '노트가 없어요.');

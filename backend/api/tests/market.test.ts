@@ -114,6 +114,24 @@ describe('악보마켓', () => {
     expect(await hot('arrangement')).toEqual([['편곡 둘', 1], ['편곡 하나', null]]);
   });
 
+  it('목록의 악보 미리보기는 서버가 만든 맛보기 이미지로만 넘긴다(로그인 없이, 판매 중일 때만)', async () => {
+    const id = await onSale('미리보기 곡', '작곡가', 12000);
+    const res = await w.call('GET', `/market/notes/${id}/thumb`);
+    expect(res.status).toBe(302);
+    const { rows } = await w.db.query<{ preview: string; page: string }>(
+      `select (select storage_path from media_files where id = n.preview_file_id) as preview,
+              (select m.storage_path from comment_note_pages p join media_files m on m.id = p.file_id where p.note_id = n.id and p.page_no = 1) as page
+         from comment_notes n where n.id = $1`,
+      [id],
+    );
+    // 원본 쪽이 아니라 맛보기 이미지의 주소다
+    expect(rows[0]!.preview).not.toBe(rows[0]!.page);
+    expect(res.headers.get('location')).toContain(encodeURI(rows[0]!.preview).split('/').pop()!);
+    // 판매를 멈추면 없다
+    await w.db.query(`update comment_notes set status = 'paused' where id = $1`, [id]);
+    expect((await w.call('GET', `/market/notes/${id}/thumb`)).status).toBe(404);
+  });
+
   it('관리자 악보 상세의 최근 구매', async () => {
     const a = await onSale('최근 구매 곡', '작곡가', 12000);
     await buy(a, 'pb1');

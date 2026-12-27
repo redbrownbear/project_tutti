@@ -10,24 +10,30 @@ import { startPayment } from "../pay-flow.js";
 import { session, whenReady } from "../session.js";
 import { go } from "../router.js";
 import { bindNotePdf } from "../note-pdf.js";
-import { facePhoto } from "./v6-parts.js";
+import { facePhoto, noteCover } from "./v6-parts.js";
 
 const SEG = [["annotated", tr("market.annotated")], ["arrangement", tr("market.arrangement")]];
 const SORTS = [["popular", tr("market.popular")], ["rating", tr("sort.rating")], ["reviews", tr("v17.mk_sort_reviews")], ["recent", tr("market.recent")], ["price", tr("sort.price")], ["price_desc", tr("sort.price_desc")]];
 
 const searchIc = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>');
 const downIc = raw('<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>');
-const badges = (n) => html`${n.hot ? html`<span class="hot">HOT ${n.rank}</span>` : ""}${n.isNew ? html`<span class="nw">NEW</span>` : ""}`;
+const badges = (n) => (n.hot || n.isNew ? html`<span class="bg">${n.hot ? html`<span class="hot">HOT ${n.hotRank}</span>` : ""}${n.isNew ? html`<span class="nw">NEW</span>` : ""}</span>` : "");
 const stars = (n) => html`<span class="mrv"><i>★</i>${n.reviewCount ? html`${n.rating} <small>(${n.reviewCount})</small>` : html`<small>${tr("market.no_reviews")}</small>`}</span>`;
 const avatar = (e) => html`<span class="av0" aria-hidden="true">${e.anonymous ? "?" : (e.displayName ?? "?")[0]}${e.anonymous ? "" : facePhoto(e.id)}</span>`;
 const sel = (name, opts, cur, label) => html`<label class="w5so"><select name="${name}" aria-label="${label}">${opts.map(([k, n]) => html`<option value="${k}"${cur === k ? raw(" selected") : ""}>${n}</option>`)}</select>${downIc}</label>`;
 
-/** 시안 .mkr 한 줄(웹 v15: 악보 왼쪽 · 선생님 오른쪽): 악기 · 쪽수 · 배지, 곡명, 작곡가, 한 줄 소개 | 선생님(이름 · 확인된 대표 경력) | 가격 · 평점 · 구매 수 */
-function row(n) {
-  return html`<a class="mkr" href="/market/${n.id}">
-    <span class="sc"><span class="kd">${td(n.category?.name) ?? ""} · ${tr("market.pages_n", { n: n.pageCount })}${badges(n)}</span><b>${n.title}</b><small>${n.composer ?? ""}</small>${n.tagline ? html`<q>${n.tagline}</q>` : ""}</span>
-    <span class="who">${avatar(n.expert)}<span class="wi w6wi"><b>${teacherName(n.expert.displayName)}</b>${n.expert.careerLine ? html`<em class="w6apx">(${n.expert.careerLine})</em>` : ""}</span></span>
-    <span class="pr"><em>${won(n.priceKrw)}</em>${stars(n)}<small>${tr("market.purchases_n", { n: n.purchaseCount })}</small></span><span class="go" aria-hidden="true">›</span></a>`;
+/** 왼쪽 악보 미리보기: 서버가 만든 맛보기 이미지(위쪽만 선명 · 워터마크). 없으면(404) 지워서 악보 그림만 남긴다 */
+const thumb = (n, i) => html`<span class="mp" aria-hidden="true">${noteCover(i)}<img src="${window.APP_CONFIG?.apiBaseUrl ?? ""}/market/notes/${n.id}/thumb" alt="" loading="lazy" onerror="this.remove()"></span>`;
+
+/**
+ * 한 줄 목록(12.27 ⑯): 왼쪽 악보 미리보기 | 배지 · 곡명(가장 크게) · 작곡가 · 해석 한 줄 · 선생님(작게: 이름 + 경력) | 가격 · 별점 · 악기와 쪽수.
+ * HOT 숫자는 서버가 탭마다 따로 매긴 순위(hotRank)다
+ */
+function row(n, i = 0) {
+  return html`<a class="mki" href="/market/${n.id}">${thumb(n, i)}
+    <span class="tx">${badges(n)}<b>${n.title}</b><small class="cm">${n.composer ?? ""}</small>${n.tagline ? html`<q>${n.tagline}</q>` : ""}
+      <span class="mw">${avatar(n.expert)}<span>${teacherName(n.expert.displayName)}${n.expert.careerLine ? html`<small>${n.expert.careerLine}</small>` : ""}</span></span></span>
+    <span class="rg"><em>${won(n.priceKrw)}</em>${stars(n)}<span class="mm">${td(n.category?.name) ?? ""} · ${tr("market.pages_n", { n: n.pageCount })}</span></span></a>`;
 }
 
 // 검색어가 있으면 같은 말로 IMSLP(저작권이 끝난 악보를 모아 둔 외부 사이트)를 새 창에서 찾아볼 수 있게 한다(2026-12-23 사용자).
@@ -67,7 +73,7 @@ export async function marketPage(el, ctx) {
       toolsEl.innerHTML = String(html`${sel("categoryId", [["", tr("market.all_instruments")], ...insts], f.categoryId, tr("home.instrument"))}${sel("sort", SORTS, f.sort, tr("find.sort"))}`);
       el.querySelector("#cnt").innerHTML = String(html`${f.q ? tr("mk.results_h") : tr(f.kind === "annotated" ? "mk.h_annotated" : "mk.h_arrangement")} ${raw(tr("mk.count_n", { n: `<em>${notes.length}</em>` }))}`);
       return html`${notes.length
-        ? html`<div class="mkl"><div class="mklt"><span>${tr("market.score")}</span><span>${tr("common.teacher")}</span><span>${tr("market.price")}</span></div>${notes.map(row)}</div>`
+        ? html`<div class="mkl">${notes.map(row)}</div>`
         : html`<div class="w5e"><b>${tr("mk.no_match")}</b><span>${f.q ? `“${f.q}” · ` : ""}${tr("mk.no_match_sub")}</span></div>`}${imslpLink(f.q)}`;
     });
   const sync = () => history.replaceState(null, "", `/market?kind=${f.kind}${f.q ? `&q=${encodeURIComponent(f.q)}` : ""}${f.categoryId ? `&cat=${f.categoryId}` : ""}${f.sort !== "popular" ? `&sort=${f.sort}` : ""}`);

@@ -513,32 +513,7 @@ a.fme { text-decoration: none; }
 .mktab button.act i{background:#191917;color:#fff}
 .mklh>span{align-items:center}
 .mkl{border-top:1px solid #191917}
-.mklt{display:grid;grid-template-columns:330px 1fr 150px 20px;gap:28px;padding:12px 8px;font-size:12px;font-weight:700;color:#8A8A83;border-bottom:1px solid #EDEBE5}
-.mklt span:nth-child(3){text-align:right}
-.mkr{display:grid;grid-template-columns:330px 1fr 150px 20px;gap:28px;align-items:center;padding:22px 8px;border-bottom:1px solid #EDEBE5;cursor:pointer;transition:background .15s}
-.mkr:hover{background:#FAF9F6}
-.mkr .who{display:flex;gap:14px;align-items:center;min-width:0}
-.mkr .who .w5pic.av,.mkr .who .av0{flex:none;width:64px;height:64px;border-radius:50%}
-.mkr .who .av0{display:grid;place-items:center;background:#F0EFEA;color:#55554F;font-size:22px;font-weight:700}
-.mkr .wi{display:flex;flex-direction:column;min-width:0}
-.mkr .wi b{font-size:17px;letter-spacing:-.02em}.mkr .wi b i{font-style:normal;font-size:13px;font-weight:500;color:#66665F}
-.mkr .wi em{font-style:normal;font-size:12.5px;font-weight:700;color:#C4360A;margin-top:1px}
-.mkr .wi small{font-size:12.5px;color:#66665F;line-height:1.5;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.mkr .wi small.rt{color:#8A8A83;margin-top:2px}.mkr .wi small.rt i{font-style:normal;color:#F5A623;margin-right:3px}
-.mkr .sc{display:flex;flex-direction:column;min-width:0}
-.mkr .sc .kd{font-size:12px;font-weight:600;color:#8A8A83;display:flex;align-items:center;gap:6px}
-.mkr .sc .kd .hot,.mkr .sc .kd .nw{font-size:10.5px;font-weight:800;border-radius:4px;padding:1px 6px;letter-spacing:.02em}
-.mkr .sc .kd .hot{background:#191917;color:#fff}.mkr .sc .kd .nw{background:#FFF0E9;color:#C4360A}
-.mkr .sc b{font-size:16.5px;line-height:1.4;letter-spacing:-.02em;margin-top:4px}
-.mkr .sc>small{font-size:13px;color:#66665F}
-.mkr .sc q{quotes:"“" "”";font-size:13.5px;color:#2B2B28;margin-top:8px;padding-left:10px;border-left:2px solid #FB4913}
-.mkr .pr{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
-.mkr .pr em{font-style:normal;font-size:18px;font-weight:700;letter-spacing:-.02em}
-.mkr .pr small{font-size:12px;color:#8A8A83}
-.mkr .go{font-size:20px;color:#B9B7AF}.mkr:hover .go{color:#191917}
 .ms .mkl{margin-top:16px}
-@media(max-width:1000px){.mklt{display:none}.mkr{grid-template-columns:1fr auto;gap:14px 18px;align-items:start}.mkr .who{grid-column:1/-1}.mkr .go{display:none}}
-@media(max-width:560px){.mkr{grid-template-columns:1fr}.mkr .pr{flex-direction:row;align-items:center;gap:10px;text-align:left}.mklh{flex-wrap:wrap;gap:12px}}
 
 .mkd{padding-bottom:88px}
 /* ===== 선생님 찾기 · 필터 띠 시안 (기존 fb0 = 연노랑) ===== */
@@ -917,9 +892,6 @@ a.fme { text-decoration: none; }
 
 /* ---- web v6 layer: 목록 괄호 어필 · 악보 상세 ---- */
 /* 목록 선생님 괄호 어필 (앱 v13 A안) */
-.mkr .wi.w6wi b{color:#191917}
-.mkr .wi em.w6apx{color:#8A8A83;font-weight:500;font-size:13px}
-.mkr .wi.w6wi small:not(.rt){-webkit-line-clamp:1}
 /* 악보 상세 B안 */
 .w6md .w6mg{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:48px;align-items:start}
 .w6md .w6mc>.bgs{display:flex;gap:6px;flex-wrap:wrap}
@@ -985,7 +957,6 @@ a.fme { text-decoration: none; }
 .w6md .av0 { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #f0efea; color: #55554f; font-weight: 700; font-size: 17px; }
 .w6md .w6tc .hd .av0 { font-size: 26px; }
 .w6by { text-decoration: none; }
-a.mkr { color: inherit; text-decoration: none; }
 
 /* 선생님 프로필(시안 .fpr / .fpb) — 웹 v16: 어두운 띠 한 가지 색, 사진이 없으면 이름 첫 글자 */
 .tpv6 .fpr { background: #1f1e1b; }
@@ -1030,9 +1001,6 @@ a.mkr { color: inherit; text-decoration: none; }
 /* ===== 웹 v15 (2026-12-19): 악보 코멘트 + 악보마켓 출시 범위 ===== */
 /* 선생님 카드: 찜 하트는 평점 · 누적 코멘트 줄 오른쪽 끝. 로그인 전에는 회색 · 비활성 */
 /* 악보마켓 목록: 악보 왼쪽 · 선생님 오른쪽 */
-.mklt,.mkr{grid-template-columns:1fr 300px 150px 20px}
-@media(max-width:1000px){.mkr{grid-template-columns:1fr auto}.mkr .sc{grid-column:1/-1}.mkr .who{grid-column:1}}
-@media(max-width:560px){.mkr{grid-template-columns:1fr}}
 /* 선생님 프로필: 숫자 3칸(후기 · 누적 코멘트 · 찜), 소개 글 전부 펼침, 「선생님 악보」 카드 */
 .tpv6 .ph2 .lnk{font-size:14px;font-weight:600;color:#55554F;text-decoration:none}.tpv6 .ph2 .lnk:hover{color:#191917}
 @media(max-width:640px){.fpr .kp.kp3{gap:24px}}

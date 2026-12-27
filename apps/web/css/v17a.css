@@ -295,3 +295,37 @@
 #ob16su .w15ph[hidden], #ob16su .w15why[hidden] { display: none; }
 #ob16su .ft { flex-wrap: wrap; }
 #ob16su .ft .w15why { flex: 0 0 100%; margin: 0; border-radius: 8px; padding: 10px 14px; background: #fff4ef; font-size: 13px; font-weight: 600; color: #c93a0e; word-break: keep-all; }
+
+/* ── 악보마켓 한 줄 목록(12.27 ⑯): 왼쪽 악보 미리보기 · 곡명 가장 크게 · 선생님은 작게 · 오른쪽 가격 ── */
+.mki { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 24px; align-items: center; padding: 20px 4px; border-bottom: 1px solid #EDEBE5; color: #191917; text-decoration: none; cursor: pointer; }
+.mki:focus-visible { outline: 2px solid var(--o); outline-offset: 3px; }
+.mki:hover b { color: var(--o); }
+.mki .mp { position: relative; display: grid; place-items: center; height: 132px; overflow: hidden; background: #fff; border: 1px solid #E6E4DC; border-radius: 4px; box-shadow: 0 6px 14px -8px #19191740; }
+.mki .mp svg { display: block; width: 100%; height: auto; pointer-events: none; }
+.mki .mp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; background: #fff; }
+.mki .tx { display: block; min-width: 0; }
+.mki .bg { display: inline-flex; gap: 5px; margin-bottom: 7px; }
+.mki .hot, .mki .nw { padding: 3px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; line-height: 1.2; }
+.mki .hot { background: #191917; color: #fff; }
+.mki .nw { background: #FFE8DD; color: #C4380C; }
+.mki b { display: block; font-size: 20px; line-height: 1.35; font-weight: 700; letter-spacing: -.025em; word-break: keep-all; text-wrap: pretty; }
+.mki .cm { display: block; margin-top: 3px; font-size: 14px; color: #66665F; }
+.mki q { quotes: none; display: block; margin-top: 8px; font-size: 14px; color: #C4380C; word-break: keep-all; }
+.mki .mw { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 12px; font-size: 13.5px; color: #44443F; }
+.mki .mw .av0 { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #F0EFEA; color: #55554F; font-size: 12px; font-weight: 700; }
+.mki .mw > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mki .mw small { margin-left: 6px; font-size: 13px; color: #77776F; }
+.mki .rg { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.mki .rg em { font-style: normal; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.mki .mrv { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.mki .mrv i { font-style: normal; color: #F5A623; margin-right: 2px; }
+.mki .mrv small { font-weight: 400; color: #77776F; }
+.mki .mm { font-size: 13px; color: #77776F; }
+@media (max-width: 760px) {
+  .mki { grid-template-columns: 76px minmax(0, 1fr); gap: 8px 16px; align-items: start; }
+  .mki .mp { height: 98px; grid-row: 1 / 3; }
+  .mki b { font-size: 17px; }
+  .mki .rg { grid-column: 2; flex-direction: row; align-items: center; gap: 10px; }
+  .mki .rg em { font-size: 17px; }
+  .mklh { flex-wrap: wrap; gap: 12px; }
+}
