@@ -126,19 +126,25 @@
 .imsl { margin: 12px 0 0; }
 .imsl .note { margin: 10px 0 0; }
 .imsl .lnk { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
-.iml { display: grid; gap: 6px; margin-top: 10px; max-height: 330px; overflow-y: auto; }
-.iml > button, .iml > div { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 13px; border: 1px solid #ecebe6; border-radius: 10px; background: #fff; color: inherit; text-align: left; }
-.iml > button { display: block; font: inherit; cursor: pointer; }
-.iml > div > button { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.iml > div > .b { flex: none; }
-.iml > button:hover, .iml > div:hover, .iml > .on { border-color: #191917; }
+.iml { display: grid; gap: 6px; margin-top: 10px; max-height: 560px; overflow-y: auto; }
+.iml > button, .imf { width: 100%; padding: 11px 13px; border: 1px solid #ecebe6; border-radius: 10px; background: #fff; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.imf { display: flex; align-items: flex-start; gap: 14px; }
+.iml > button:hover, .imf:hover { border-color: #191917; }
+.imf.on { background: #fff6f2; border-color: #fe4a12; }
+.iml h5 { margin: 10px 0 2px; font-size: 13px; color: #6b6b64; }
+.iml h5:first-child { margin-top: 0; }
+.imt { flex: none; width: 92px; height: 126px; border: 1px solid #ecebe6; border-radius: 6px; background: #f6f5f1; overflow: hidden; }
+.imt img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.imd { flex: 1; min-width: 0; }
 .iml b { font-size: 14px; overflow-wrap: anywhere; }
-.iml em { font-style: normal; font-size: 12px; color: #c2340a; }
-.iml small { display: block; margin-top: 2px; font-size: 12.5px; color: #6b6b64; overflow-wrap: anywhere; }
+.imf em { display: none; margin-left: 6px; font-style: normal; font-size: 12px; color: #c2340a; }
+.imf.on em { display: inline; }
+.iml small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: #6b6b64; overflow-wrap: anywhere; }
+.iml small i { font-style: normal; font-weight: 600; }
+.imtabs { display: flex; gap: 6px; margin-top: 10px; }
 .imh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13px; }
 .imbox b, .imbox small { overflow-wrap: anywhere; }
-.iml > .on { background: #fff6f2; border-color: #fe4a12; }
 @media (max-width: 560px) {
-  .iml > div { flex-wrap: wrap; }
-  .iml > div > button { flex: 1 1 100%; }
+  .imf { gap: 11px; padding: 10px; }
+  .imt { width: 72px; height: 99px; }
 }

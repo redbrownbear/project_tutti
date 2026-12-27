@@ -21,11 +21,14 @@ describe('IMSLP 검색어', () => {
 });
 
 describe('IMSLP 판본', () => {
-  it('PDF만, 인쇄된 전체 악보를 먼저, 편곡은 뒤에', () => {
+  it('PDF만, 페이지 순서대로, 편곡은 뒤에', () => {
     const f = parseImslpFiles(HTML);
-    expect(f[0]).toEqual({
+    expect(f.slice(0, 2).map((x) => x.id)).toEqual([592517, 592488]);
+    expect(f[1]).toEqual({
       id: 592488, name: 'Complete Score (color)', arrangement: null, sizeText: '12.29MB', pages: 17,
       edition: 'Leipzig: Breitkopf und Härtel, n.d. [1836]. Plate 5706.', copyright: 'Public Domain', downloads: 1140,
+      group: null, editor: 'First edition (German)', notes: null,
+      thumb: expect.stringMatching(/^https:\/\/(cdn\.)?imslp\.org\/images\/thumb\/\S+\.(png|jpg)$/),
     });
     expect(f.some((x) => x.id === 514682)).toBe(false); // mp3
     const first = f.findIndex((x) => x.arrangement);
@@ -67,7 +70,8 @@ describe('IMSLP 악보로 코멘트 신청', () => {
     const works = (await w.json(await w.call('GET', `/imslp/works?q=${encodeURIComponent('쇼팽 발라드 1번')}`, B))).works;
     expect(works.map((x: { page: string }) => x.page)).toEqual([PAGE, 'Fantasy on Ballade (Other, Man)']);
     const files = (await w.json(await w.call('GET', `/imslp/scores?page=${encodeURIComponent(PAGE)}`, B))).files;
-    expect(files[0].url).toBe('https://imslp.org/wiki/Special:ImagefromIndex/592488');
+    const file = files.find((x: { id: number }) => x.id === 592488);
+    expect(file.url).toBe('https://imslp.org/wiki/Special:ImagefromIndex/592488');
 
     const id = await paid();
     const r = await w.call('POST', `/orders/${id}/submissions`, B, { mediaId: await audio(), scoreImslp: { page: PAGE, fileId: 592488 } });
@@ -75,7 +79,7 @@ describe('IMSLP 악보로 코멘트 신청', () => {
     const list = async (uid: string) => (await w.json(await w.call('GET', `/orders/${id}/submissions`, uid))).submissions;
     expect(await list(E)).toEqual([]);
     expect((await w.call('POST', `/orders/${id}/review/start`, E)).status).toBe(200);
-    expect((await list(E))[0]).toMatchObject({ score: null, scoreImslp: { page: PAGE, id: 592488, pages: 17, url: files[0].url } });
+    expect((await list(E))[0]).toMatchObject({ score: null, scoreImslp: { page: PAGE, id: 592488, pages: 17, url: file.url } });
 
     expect((await w.call('POST', `/orders/${id}/revision-request`, E, { reason: '소리가 작아요' })).status).toBe(200);
     expect((await w.call('POST', `/orders/${id}/submissions`, B, { mediaId: await audio() })).status).toBe(201);

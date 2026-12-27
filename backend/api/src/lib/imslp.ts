@@ -8,7 +8,7 @@ const ORIGIN = 'https://imslp.org';
 const TIMEOUT_MS = 10_000;
 const CACHE_MS = 24 * 3600_000;
 const CACHE_MAX = 200;
-const MAX_FILES = 40;
+const MAX_FILES = 150;
 
 export type ImslpWork = { page: string; title: string; composer: string };
 export type ImslpFile = {
@@ -22,9 +22,15 @@ export type ImslpFile = {
   edition: string | null;
   copyright: string | null;
   downloads: number;
+  /** 곡 페이지의 소제목(Complete · Selections 등). 편곡이면 편곡 묶음 이름 */
+  group: string | null;
+  editor: string | null;
+  notes: string | null;
+  /** 곡 페이지에 있는 첫 장 그림 주소. 우리 서버는 받지 않고 보는 사람 브라우저가 연다 */
+  thumb: string | null;
 };
 /** 제출물에 남기는 값(submissions.score_imslp) */
-export type ImslpScore = Omit<ImslpFile, 'downloads'> & { page: string };
+export type ImslpScore = Omit<ImslpFile, 'downloads' | 'group' | 'editor' | 'notes' | 'thumb'> & { page: string };
 
 type Fetcher = (url: string) => Promise<string>;
 const defaultFetcher: Fetcher = async (url) => {
@@ -163,7 +169,7 @@ const cell = (block: string, head: RegExp) => {
   return null;
 };
 
-/** 곡 페이지에서 PDF 악보만 뽑는다. 원곡 먼저, 많이 받은 것부터 */
+/** 곡 페이지에서 PDF 악보만 페이지에 있는 순서대로 뽑는다(원곡 악보, 그다음 편곡) */
 export function parseImslpFiles(html: string): ImslpFile[] {
   const out: ImslpFile[] = [];
   const tabs = html.split(/<div class="jq-ui-tabs[^"]*" id="/).slice(1);
@@ -174,6 +180,9 @@ export function parseImslpFiles(html: string): ImslpFile[] {
     for (const block of tab.split('<div class="we">')) {
       if (block.includes('Special:ImagefromIndex/')) {
         const edition = cell(block, /^Pub/);
+        const editor = cell(block, /^Editor/);
+        const notes = cell(block, /^Misc/);
+        const thumb = /<div class="we_thumb">[\s\S]*?<img[^>]*?src="((?:\/\/cdn\.imslp\.org)?\/images\/thumb\/[^"\s<>]+\.(?:jpe?g|png|gif))"/i.exec(block)?.[1];
         const copyright = cell(block, /^Copyright/)?.replace(/\s*\]$/, '') ?? null;
         for (const f of block.split(/<div id="IMSLP(?=\d)/).slice(1)) {
           const id = Number(/^\d+/.exec(f)![0]);
@@ -188,6 +197,10 @@ export function parseImslpFiles(html: string): ImslpFile[] {
             edition,
             copyright,
             downloads: Number(/number of downloads: (\d+)/.exec(f)?.[1] ?? 0),
+            group: heading,
+            editor,
+            notes,
+            thumb: thumb ? new URL(thumb, ORIGIN).href : null,
           });
         }
       }
@@ -196,9 +209,7 @@ export function parseImslpFiles(html: string): ImslpFile[] {
       if (h) heading = text(h[1]!).slice(0, 120) || null;
     }
   }
-  // 인쇄된 전체 악보를 한 악장 · 한 부분 · 손으로 쓴 원고보다 앞에 둔다
-  const rank = (f: ImslpFile) => (f.arrangement ? 2 : /^complete/i.test(f.name) && !/manuscript|holograph|autograph/i.test(f.edition ?? '') ? 0 : 1);
-  return out.sort((a, b) => rank(a) - rank(b) || b.downloads - a.downloads).slice(0, MAX_FILES);
+  return out.sort((a, b) => Number(!!a.arrangement) - Number(!!b.arrangement)).slice(0, MAX_FILES);
 }
 
 export const imslpPageUrl = (page: string) => `${ORIGIN}/wiki/${encodeURIComponent(page.replaceAll(' ', '_'))}`;
@@ -214,6 +225,6 @@ export async function imslpFiles(page: string): Promise<ImslpFile[]> {
 export async function resolveImslpScore(page: string, fileId: number): Promise<ImslpScore> {
   const f = (await imslpFiles(page)).find((x) => x.id === fileId);
   if (!f) throw new ApiError(400, 'imslp.not_found', '고른 IMSLP 악보를 찾지 못했어요. 다시 골라 주세요.');
-  const { downloads: _, ...rest } = f;
-  return { page, ...rest };
+  const { id, name, arrangement, sizeText, pages, edition, copyright } = f;
+  return { page, id, name, arrangement, sizeText, pages, edition, copyright };
 }
