@@ -156,38 +156,12 @@ a.fme { text-decoration: none; }
 .tpv6 .fpb .ph2 a.fbt{text-decoration:none}
 @media(max-width:640px){.w15dl{grid-template-columns:96px 1fr}.w15dl li small{min-width:0;display:block}}
 /* 시안 v16 코멘트 신청(.rq16): 익명 상자 · 유튜브 링크 · 올리기 버튼 · 목표 묶음 · 입시 정보 · 질문 안내 · 점수 · 요약 */
-.w2anon{background:#191917;color:#ebeae4;padding:18px 20px;margin-bottom:18px;border-radius:4px}
-.w2anon>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.w2anon b{font-size:16px;color:#fff}
-.w2anon p{margin:6px 0 0;font-size:13.5px;color:#d8d8d1}
-.w2anon .w2face{border-top:1px solid #33332F;padding-top:8px;margin-top:10px}
-.w2anon .w2face b{font-size:13.5px;color:#FFD9C9}
-.w2anon .w2fk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13.5px;color:#fff;cursor:pointer}
-.w2anon .w2fk[hidden]{display:none}
-.w2anon .w2fk input{width:16px;height:16px;accent-color:#FB4913}
-.tg{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:48px;height:28px;padding:0;border:0;border-radius:999px;background:#D9D8D2;cursor:pointer;transition:background .2s}
-.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .2s}
-.tg.on{background:#FB4913}
-.tg.on::after{transform:translateX(20px)}
-.tg:focus-visible{outline:2px solid #FB4913;outline-offset:2px}
-.w2anon .tg{background:#55554F}
-.w2anon .tg.on{background:#FB4913}
 .w4yt{border:1px solid #d8d8d1;border-radius:12px;padding:14px;margin:0 0 12px}
 .w4yt b{display:block;font-size:14px}
 .w4yt b small{display:block;font-weight:400;color:#4a4a45;font-size:12.5px;margin-top:2px}
 .w4yt .row{display:flex;gap:8px;margin-top:10px}
 .w4yt .row .inp{flex:1;margin:0;min-width:0}
 .w4yt .row .b{flex:none;background:#FB4913;border-color:#FB4913;color:#fff}
-.w4one{font-size:13.5px;color:#26261f;background:#f3f2ed;border-radius:8px;padding:10px 12px;margin:0 0 12px}
-.w2warn{border:1px solid #d8d8d1;background:#f3f2ed;border-radius:8px;padding:10px 14px;margin:0 0 12px;font-size:13.5px}
-.w2warn ol{margin:4px 0 0;padding-left:18px;color:#4a4a45}
-.rqdrop{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.rqdrop.one{grid-template-columns:1fr}
-.rqdrop label{border:1px dashed #C9C8C1;background:#f3f2ed;border-radius:8px;padding:22px 18px;display:flex;gap:14px;align-items:center;cursor:pointer}
-.rqdrop label:hover{border-color:#191917;background:#fff}
-.rqdrop label svg{color:#FB4913;flex:none}
-.rqdrop b{display:block;font-size:14.5px;font-weight:600}
-.rqdrop small{display:block;font-size:12.5px;color:#65655f;margin-top:1px}
 .rq16 .up{display:flex;align-items:center;gap:14px;border:1px solid #d8d8d1;border-radius:8px;padding:12px 14px;background:#fff}
 .rq16 .up .gr{flex:1;min-width:0}
 .rq16 .up b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -204,9 +178,6 @@ a.fme { text-decoration: none; }
 .w2chipin span{background:#191917;color:#fff;font-size:12.5px;border-radius:4px;padding:2px 4px 2px 9px;display:inline-flex;align-items:center;gap:2px}
 .w2chipin span button{border:0;background:none;color:#fff;cursor:pointer;font-size:14px;line-height:1}
 .w2chipin input{border:0;outline:0;flex:1;min-width:120px;font-size:14px;background:none}
-.w2gq{border-left:3px solid #FB4913;background:#f3f2ed;padding:10px 14px;font-size:13.5px;margin-bottom:6px}
-.w2gq p{margin:4px 0 0;color:#4a4a45}
-.w2gq s{color:#FB4913;margin-right:6px}
 .nopt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;border:1px solid #d8d8d1;border-radius:8px;background:#fff;padding:18px;cursor:pointer;font:inherit;color:inherit}
 .nopt.on{border-color:#191917}
 .nopt i{flex:none;width:18px;height:18px;border:1.5px solid #C9C8C1;border-radius:3px;margin-top:2px;position:relative}
@@ -220,7 +191,7 @@ a.fme { text-decoration: none; }
 .tmini small{font-size:12.5px;color:#65655f;display:block;line-height:1.5}
 .rq16 .stick .kv dd{text-align:right}
 .rq16 .chip{border-radius:8px}
-@media(max-width:640px){.w2gi .g2,.rqdrop{grid-template-columns:1fr}}
+@media(max-width:640px){.w2gi .g2{grid-template-columns:1fr}}
 /* 시안 v16 로그인: 연한 주황 바탕 + 로고, 글자 버튼(아이콘 + 「~로 시작하기」) */
 .login.v16 .art{background:#FFF0E9}
 .login.v16 .art img{width:min(46%,330px);height:auto;display:block}

@@ -76,6 +76,7 @@ export const api = {
   completeUpload: (body) => client.post("/uploads/complete", body),
   mediaAccess: (id, download = false) => client.get(`/media/${id}/access${download ? "?download=1" : ""}`),
   uploadStatus: (id) => client.get(`/uploads/${id}`),
+  uploadPolicy: () => client.get("/policies/upload", pub),
   pendingUploads: () => client.get("/uploads/pending"),
   submit: (orderId, body) => client.post(`/orders/${orderId}/submissions`, body),
   // 악보 칸: IMSLP에서 곡 찾기 · 그 곡의 악보(판본)

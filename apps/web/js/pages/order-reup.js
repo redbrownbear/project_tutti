@@ -17,7 +17,7 @@ export function reupCard(o, s, reason) {
     ${["video", "audio"].includes(o.service?.mediaType) ? row("score", t("v17c.re_score"), s?.score ? first(s.score) : s?.scoreImslp ? `IMSLP · ${s.scoreImslp.name}` : t("v17c.v_none"), "application/pdf,image/*") : ""}
     ${row("play", t("v17c.re_play"), first(s?.media, s?.youtube), accept)}
     ${video ? html`<input class="inp" data-re-yt inputmode="url" autocomplete="off" style="margin-top:8px" aria-label="${t("v17c.re_yt")}" placeholder="${t("v17c.re_yt")}">` : ""}
-    ${video && s?.anonymous ? html`<label class="w2fk" data-re-face hidden><input type="checkbox"><span>${t("v16.rq_face_ok")}</span></label>` : ""}
+    ${video ? html`<p class="note" data-re-face hidden>${t("v17d.re_face_note")}</p>` : ""}
     <label class="lab" for="reMsg">${t("v17c.re_msg")} <small>${t("v16.rq_optional")}</small></label><textarea class="inp" id="reMsg" rows="2" maxlength="1000" placeholder="${t("v17c.re_msg_ph")}"></textarea>
     <div class="prog" data-re-prog hidden style="margin-top:12px"><i></i></div><p class="note" data-re-note aria-live="polite"></p>
     <button type="button" class="b dk w" data-re-send disabled style="margin-top:12px">${t("v17c.re_send")}</button></div>`;
@@ -44,7 +44,7 @@ export function mountReup(el, o, s, done) {
     }
     const play = pick.play || pick.yt;
     if (face) face.hidden = !play;
-    note.textContent = yt?.value.trim() && !pick.yt ? t("submit.not_youtube") : play && face && !face.querySelector("input").checked ? t("submit.need_no_face") : "";
+    note.textContent = yt?.value.trim() && !pick.yt ? t("submit.not_youtube") : "";
     send.disabled = sending || !(pick.score || play) || !!note.textContent;
   };
   box.addEventListener("change", (e) => {
@@ -92,7 +92,6 @@ export function mountReup(el, o, s, done) {
         body.mediaId = m.id;
       } else if (pick.yt) body.youtubeUrl = `https://youtu.be/${pick.yt}`;
       if (pick.score) body.scoreMediaId = await uploadOne(pick.score, undefined, note);
-      if (s?.anonymous && (body.mediaId || body.youtubeUrl)) body.faceConfirmed = face ? face.querySelector("input").checked : true;
       const msg = box.querySelector("#reMsg").value.trim();
       await api.submit(o.id, { ...body, ...(msg ? { resubmitNote: msg } : {}) });
       toast(t("v17c.re_done"));

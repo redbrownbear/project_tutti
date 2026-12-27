@@ -242,13 +242,6 @@
 .ldF .lf-cmp .me h3, .ldF .lf-cmp .me li { color: #191917; border-color: #FFD9C9; }
 .ldF .lf-bt.dk { background: #FB4913; color: #fff; }
 .ldF .lf-bt.dk:hover { background: #E03E0B; }
-.w2anon { background: #FFF7F2; color: #191917; border: 1px solid #FFD9C9; border-radius: 14px; }
-.w2anon b { color: #191917; }
-.w2anon p { color: #55554F; }
-.w2anon .w2face { border-top-color: #FFE1D3; }
-.w2anon .w2face b { color: #C93A0E; }
-.w2anon .w2fk { color: #191917; }
-.w2anon .tg:not(.on) { background: #CBCAC3; }
 /* 위 메뉴에서 고른 화면: 검정 굵은 글자 + 곧은 검정 밑줄(시안 12.20) */
 .fnav .mn > a.on { color: #191917; font-weight: 700; }
 .fnav .mn > a.on::after { background: #191917; border-radius: 0; }
