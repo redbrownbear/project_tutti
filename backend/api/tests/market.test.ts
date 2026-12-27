@@ -69,7 +69,7 @@ describe('악보마켓', () => {
     expect(list.map((n) => n.id)).toEqual([a, c, b]);
     expect(list[0]).toMatchObject({ rank: 1, hot: true, rankChange: 1, purchaseCount: 3, tagline: '숨 쉬는 자리까지 표시했어요', includes: ['호흡', '프레이징'], isNew: true });
     expect(list[1]).toMatchObject({ rank: 2, rankChange: -1 });
-    expect(list[2]).toMatchObject({ rank: null, hot: false, rankChange: null });
+    expect(list[2]).toMatchObject({ rank: null, hot: false, hotRank: null, rankChange: null });
     expect(list[0].expert.displayName).toBe('김코치');
 
     const price = (await w.json(await w.call('GET', '/market/notes?sort=price'))).notes.map((n: any) => n.id);
@@ -88,6 +88,30 @@ describe('악보마켓', () => {
     expect(d.reviews).toEqual([]);
     // 남의 노트 문구는 못 고친다
     expect((await w.call('PUT', `/notes/${a}/market`, 'm1', { tagline: 'x' })).status).toBe(404);
+  });
+
+  it('HOT은 탭(클래식 해석 · 편곡)마다 따로, 많이 팔린 순으로 정한 수까지 · 악보가 적은 탭은 절반까지(12.27 시안)', async () => {
+    const hot = async (kind: string) =>
+      ((await w.json(await w.call('GET', `/market/notes?kind=${kind}`))).notes as any[]).map((n) => [n.title, n.hot ? n.hotRank : null]);
+    // 클래식 해석 5개: 구매 3 · 2 · 1 · 0 · 0, 편곡 2개: 구매 1 · 0
+    const cl = [];
+    for (const [i, t] of ['가', '나', '다', '라', '마'].entries()) cl.push(await onSale(t, '작곡가', 10000 + i * 1000));
+    const ar = [await onSale('편곡 하나', '작곡가', 9000), await onSale('편곡 둘', '작곡가', 9000)];
+    await w.db.query(`update comment_notes set kind = 'arrangement' where id = any($1)`, [ar]);
+    let n = 0;
+    for (const [id, times] of [[cl[0], 3], [cl[1], 2], [cl[2], 1], [ar[0], 1]] as [string, number][]) {
+      for (let k = 0; k < times; k++) await buy(id, `hb${n++}`);
+    }
+    // 정책은 5위까지지만 한 번도 안 팔린 악보는 HOT이 아니다. 순위는 탭 안에서 1위부터
+    expect(await hot('annotated')).toEqual([['가', 1], ['나', 2], ['다', 3], ['마', null], ['라', null]]);
+    expect(await hot('arrangement')).toEqual([['편곡 하나', 1], ['편곡 둘', null]]);
+    // 정한 수를 2로 줄이면 2위까지만
+    await w.call('PUT', '/admin/settings/market_hot_count', 'w-admin', { value: 2 });
+    expect(await hot('annotated')).toEqual([['가', 1], ['나', 2], ['다', null], ['마', null], ['라', null]]);
+    // 악보가 적은 탭은 절반(올림)까지: 편곡 2개가 모두 팔려도 HOT은 하나
+    await buy(ar[1]!, 'hbz');
+    await buy(ar[1]!, 'hby');
+    expect(await hot('arrangement')).toEqual([['편곡 둘', 1], ['편곡 하나', null]]);
   });
 
   it('관리자 악보 상세의 최근 구매', async () => {

@@ -28,9 +28,12 @@ export type MarketNote = {
   rating: number | null;
   reviewCount: number;
   /** 지난 7일 순위(구매가 없으면 null) · HOT 배지 · 지난주 대비 변동(양수 = 올라감, null = 지난주 순위 없음) */
+  /** 이번 주 판매 순위(전체) · 지난주와의 차이 — 앱이 쓴다 */
   rank: number | null;
-  hot: boolean;
   rankChange: number | null;
+  /** HOT(12.27): 탭(클래식 해석 · 편곡)마다 따로, 많이 팔린 순. hot이면 hotRank위 */
+  hot: boolean;
+  hotRank: number | null;
   isNew: boolean;
   createdAt: string;
 };
@@ -57,6 +60,8 @@ type Row = {
   review_count: number;
   rank: number | null;
   prev_rank: number | null;
+  hot_rank: number | null;
+  kind_count: number;
   created_at: string;
   is_new: boolean;
 };
@@ -81,7 +86,9 @@ const BASE = `
   ), ranked as (
     select s.*,
            case when s.wk > 0 then rank() over (order by s.wk desc) end as wk_rank,
-           case when s.prev_wk > 0 then rank() over (order by s.prev_wk desc) end as prev_rank_raw
+           case when s.prev_wk > 0 then rank() over (order by s.prev_wk desc) end as prev_rank_raw,
+           case when s.purchases > 0 then row_number() over (partition by s.kind order by s.purchases desc, s.created_at) end as hot_rank,
+           count(*) over (partition by s.kind) as kind_count
       from sale s
   )
   select r.id, r.title, r.composer, r.kind, r.price_krw::text, r.preview_pages, r.preview_bars, r.tagline, r.includes, r.created_at::text,
@@ -92,7 +99,7 @@ const BASE = `
          r.purchases,
          (select round(avg(v.stars)::numeric, 1)::text from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden) as rating,
          (select count(*) from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden)::int as review_count,
-         r.wk_rank::int as rank, r.prev_rank_raw::int as prev_rank,
+         r.wk_rank::int as rank, r.prev_rank_raw::int as prev_rank, r.hot_rank::int as hot_rank, r.kind_count::int as kind_count,
          r.created_at > now() - make_interval(days => $1::int) as is_new
     from ranked r
     join users u on u.id = r.expert_id
@@ -107,7 +114,9 @@ async function policy(db: SqlExecutor) {
   };
 }
 
+/** HOT은 그 탭에서 많이 팔린 순으로 hotCount위까지. 악보가 적은 탭은 절반(올림)까지만 — 몇 개 안 되는 탭이 전부 HOT이 되지 않게 */
 function toMarket(r: Row, hotCount: number): MarketNote {
+  const hot = r.hot_rank !== null && r.hot_rank <= Math.min(hotCount, Math.ceil(r.kind_count / 2));
   return {
     id: r.id,
     title: r.title,
@@ -125,7 +134,8 @@ function toMarket(r: Row, hotCount: number): MarketNote {
     rating: r.rating === null ? null : Number(r.rating),
     reviewCount: r.review_count,
     rank: r.rank,
-    hot: r.rank !== null && r.rank <= hotCount,
+    hot,
+    hotRank: hot ? r.hot_rank : null,
     rankChange: r.rank === null || r.prev_rank === null ? null : r.prev_rank - r.rank,
     isNew: r.is_new,
     createdAt: r.created_at,
@@ -133,7 +143,7 @@ function toMarket(r: Row, hotCount: number): MarketNote {
 }
 
 const ORDER: Record<MarketSort, string> = {
-  popular: 'rank asc nulls last, purchases desc, created_at desc',
+  popular: 'purchases desc, rank asc nulls last, created_at desc',
   rating: 'rating::numeric desc nulls last, review_count desc, created_at desc',
   reviews: 'review_count desc, created_at desc',
   recent: 'created_at desc',

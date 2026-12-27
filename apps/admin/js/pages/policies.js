@@ -49,7 +49,7 @@ const META = {
   rrn_retention_years: ["정산", "주민등록번호 보관", "그만둔 선생님의 마지막 지급분 신고 뒤부터", "년"],
   note_price_range: ["악보마켓", "악보 가격 범위", "선생님이 곡마다 정해요. 범위를 벗어나면 올릴 수 없어요"],
   note_price_unit_krw: ["악보마켓", "악보 가격 단위", "코멘트 노트 · 편곡 · 작곡", "원"],
-  market_hot_count: ["악보마켓", "HOT 표시", "많이 팔린 순위", "개"],
+  market_hot_count: ["악보마켓", "HOT 표시", "탭마다 많이 팔린 순위 (악보가 적은 탭은 절반까지)", "개"],
   market_new_days: ["악보마켓", "NEW 표시", "판매를 시작한 뒤", "일"],
   curation_loved_min_reviews: ["선생님 찾기", "후기가 많은 선생님 기준", "앱 홈 줄에 쓰여요", "개 이상"],
   curation_new_expert: ["선생님 찾기", "새로 합류한 선생님 기준", "앱 홈 줄에 쓰여요"],
