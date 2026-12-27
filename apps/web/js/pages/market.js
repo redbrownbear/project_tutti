@@ -31,7 +31,7 @@ const thumb = (n, i) => html`<span class="mp" aria-hidden="true">${noteCover(i)}
  */
 function row(n, i = 0) {
   return html`<a class="mki" href="/market/${n.id}">${thumb(n, i)}
-    <span class="tx">${badges(n)}<b>${n.title}</b><small class="cm">${n.composer ?? ""}</small>${n.tagline ? html`<q>${n.tagline}</q>` : ""}
+    <span class="tx">${badges(n)}<b>${n.title}</b><small class="cm">${n.composer ?? ""}</small>
       <span class="mw">${avatar(n.expert)}<span>${teacherName(n.expert.displayName)}${n.expert.careerLine ? html`<small>${n.expert.careerLine}</small>` : ""}</span></span></span>
     <span class="rg"><em>${won(n.priceKrw)}</em>${stars(n)}<span class="mm">${td(n.category?.name) ?? ""} · ${tr("market.pages_n", { n: n.pageCount })}</span></span></a>`;
 }
