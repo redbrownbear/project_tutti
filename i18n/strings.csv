@@ -3119,7 +3119,7 @@ hd.to_student,학생으로 전환,Switch to student,生徒に切り替え,웹 v1
 hd.to_teacher,선생님으로 전환,Switch to teacher,先生に切り替え,웹 v15 12-20
 ob.a_later,지금 등록하지 않아도 심사는 그대로 진행돼요. 승인 뒤 활동을 시작하기 전에는 꼭 등록해 주세요.,Your review goes ahead without this. Please register it after approval before you start.,今登録しなくても審査はそのまま進みます。承認後、活動を始める前に必ず登録してください。,정산 계좌 12-22
 ob.a_need,정산 계좌를 먼저 등록해 주세요,Please register a payout account first,先に精算口座を登録してください,웹 v15 12-20
-ob.a_tax,사업자등록이 없는 개인은 정산할 때 3.3%를 원천징수하고 회사가 신고해요. 사업자라면 사업자로 등록해 주세요(세율 · 방식은 확정 전이에요).,"For individuals without business registration, 3.3% is withheld at settlement and we file it. If you are a business, register as one (rate and method not final yet).",事業者登録のない個人は精算時に3.3%を源泉徴収し、会社が申告します。事業者の方は事業者として登録してください（税率・方式は確定前です）。,웹 v15 12-20
+ob.a_tax,사업자등록이 없는 개인은 정산할 때 소득세를 미리 떼고(원천징수) 회사가 신고해요. 사업자라면 사업자로 등록해 주세요(세율 · 방식은 확정 전이에요).,"For individuals without business registration, income tax is withheld at settlement and we file it. If you are a business, register as one (rate and method not final yet).",事業者登録のない個人は精算時に所得税を源泉徴収し、会社が申告します。事業者の方は事業者として登録してください（税率・方式は確定前です）。,웹 v15 12-20
 ob.a_who,정산 받는 분,Who gets paid,精算を受ける方,웹 v15 12-20
 ob.add_more,더 올리기,Upload more,さらにアップ,웹 v15 12-20
 ob.bio_hint,30자 이상 · 상세 화면 소개 칸에 보여요,30+ characters · shown in the About section,30文字以上・詳細画面の紹介欄に表示,웹 v15 12-20
@@ -4352,7 +4352,7 @@ st.p_last,지난달,Last month,先月,웹 v15 12-20
 st.p_this,이번 달,This month,今月,웹 v15 12-20
 st.popup_blocked,팝업이 막혀 있어요. 팝업을 허용해 주세요.,Pop-ups are blocked. Please allow them.,ポップアップがブロックされています。許可してください。,웹 v15 12-20
 st.statement,지급명세서,Payment statement,支払明細書,웹 v15 12-20
-st.tax_note,개인은 3.3% 원천징수,3.3% withholding for individuals,個人は3.3%源泉徴収,웹 v15 12-20
+st.tax_note,개인은 소득세를 떼고 지급(원천징수),Income tax is withheld for individuals,個人は所得税を源泉徴収,웹 v15 12-20
 st.confirmed,정산 확정,Settled,精算確定,웹 v16 12-22
 st.foot,정산 확정 뒤에 환불이 생기면 다음 정산에서 빠져요,"If a refund happens after settlement, it is deducted from the next payout",精算確定後に返金が発生した場合、次回の精算から差し引かれます,웹 v16 12-22
 st.due_sub,{n}건 확정 · 결제 {gross} − 수수료 {fee},{n} settled · paid {gross} − fee {fee},{n}件確定・決済 {gross} − 手数料 {fee},웹 v16 12-22
