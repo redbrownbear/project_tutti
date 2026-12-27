@@ -8,6 +8,8 @@
  * 성공을 추측하지 않는다. unknown인 동안 묶인 정산은 processing이라 다른 지급에 들어가지 않는다.
  * 계좌번호 원문은 서버 키(SETTLEMENT_ACCOUNT_KEY)로 암호화해 두고 파일을 만들 때만 푼다.
  */
+import { consumeIdentity, identityRequired } from './identity.js';
+import type { IdentityClient } from './identity.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { csvCell } from '../../lib/csv.js';
@@ -34,6 +36,8 @@ export type BankPayoutDeps = {
   transfer?: BankTransferClient | undefined;
   /** 예금주 조회. 없으면 등록할 때 은행 확인 없이 받고, 실명과 예금주가 같은지만 본다 */
   accountHolder?: AccountHolderClient | undefined;
+  /** 본인인증(PASS) 업체. 없으면 인증을 시작할 수 없다(정책 payout_identity_required가 켜져 있으면 계좌 등록도 못 한다) */
+  identity?: IdentityClient | undefined;
 };
 
 /** 통장에 찍히는 문구 */
@@ -157,6 +161,8 @@ export async function saveBankAccount(
             : prev && prev.business_type !== 'INDIVIDUAL' && prev.business_number && prev.company_name
               ? { type: prev.business_type as BizType, number: prev.business_number, name: prev.company_name, owner: prev.representative_name }
               : null;
+    // 본인인증(정책이 켜져 있을 때): 예금주(사업자는 대표자)가 방금 인증한 이름과 같아야 한다. 바꿀 때마다 다시 인증
+    if (await identityRequired(tx)) await consumeIdentity(tx, expertId, biz ? (biz.owner ?? '') : input.holderName, !!biz);
     // 구분을 골라 보냈으면 세무 정보도 같은 값으로 맞춘다. 사업자로 바꾸면 주민등록번호는 지운다(saveTaxProfile과 같음)
     if (input.taxpayerKind && profile) {
       if (biz)

@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fakeToss, makeWorld } from '../fixtures.js';
+import { createTestIdentityClient } from '../../src/modules/payouts/identity.js';
 import { seedRich } from './seed.mjs';
 
 const PORT = Number(process.argv[2] ?? 5173);
@@ -14,7 +15,7 @@ const t = fakeToss();
 const w = await makeWorld({
   payments: { toss: t.toss, clientKey: 'test_ck_local' },
   // 가짜 은행: 접수만 하고, 조회하면 성공
-  bankPayout: { accountKey: Buffer.alloc(32, 7), transfer: { name: 'local', send: async () => ({ state: 'pending' as const }), lookup: async () => ({ state: 'success' as const, bankRef: 'LOCAL' }) } },
+  bankPayout: { accountKey: Buffer.alloc(32, 7), identity: createTestIdentityClient(), transfer: { name: 'local', send: async () => ({ state: 'pending' as const }), lookup: async () => ({ state: 'success' as const, bankRef: 'LOCAL' }) } },
   jobsToken: 'local-jobs',
   liveKit: { url: 'ws://127.0.0.1:7880', apiKey: 'devkey', apiSecret: 'secret-secret-secret-secret-secret' },
 });

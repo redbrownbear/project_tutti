@@ -28,6 +28,7 @@ import {
 import type { SettlementDocStatus } from '../settlements/documents.js';
 import type { BankPayoutStatus } from './bank.js';
 import { autoTransferReady, sendBankPayout, syncBankTransfers } from './bankTransfer.js';
+import { completeIdentity, currentIdentity, identityRequired, startIdentity } from './identity.js';
 
 const STATUSES = ['pending', 'reviewing', 'approved', 'processing', 'completed', 'failed', 'unknown', 'canceled'] as const;
 const taxProfileBody = z
@@ -54,6 +55,8 @@ const taxRuleBody = z
 const settlementDocBody = z.object({ type: z.enum(SETTLEMENT_DOC_TYPES), fileId: z.uuid() }).strict();
 const docReasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 const DOC_STATUSES = ['pending', 'verified', 'rejected'] as const;
+// 인증 업체가 화면에 돌려준 값(업체마다 다르다). 연습용(test)은 이름만
+const identityBody = z.record(z.string().max(40), z.union([z.string().max(2000), z.number(), z.boolean()]));
 const cancelBody = z.object({ reason: z.string().trim().min(1).max(300) }).strict();
 const resultBody = z
   .object({
@@ -79,6 +82,8 @@ export function registerBankSettlementRoutes(app: App, deps: AppDeps) {
       registrationOpen: await payoutAccountOpen(deps.db),
       /** 주민등록번호를 받는 중인지. 켜져 있으면 개인 선생님은 등록해야 지급된다 */
       rrnOpen: (await rrnOpen(deps.db)) && !!deps.bankPayout,
+      /** 계좌를 등록 · 변경할 때 본인인증(PASS)을 먼저 해야 하는지 */
+      identityRequired: await identityRequired(deps.db),
       taxProfile: await getTaxProfile(deps.db, uid),
       payouts: await listMyBankPayouts(deps.db, uid),
       adjustments: await listAdjustments(deps.db, { expertId: uid }),
@@ -89,6 +94,20 @@ export function registerBankSettlementRoutes(app: App, deps: AppDeps) {
     if (!(await payoutAccountOpen(deps.db))) return fail(c, 503, 'payout.account_closed', '세무 정보 등록은 준비 중이에요. 열리면 정산 화면에서 등록할 수 있어요.');
     const input = await readBody(c, taxProfileBody);
     return c.json({ taxProfile: await saveTaxProfile(deps.db, deps.bankPayout?.accountKey, c.get('user').id, input) });
+  });
+
+  // 정산 계좌 본인인증(12.27 시안): 방금 한 인증 보기 → 시작 → 결과 확인. 계좌 등록을 받는 동안만
+  app.get('/settlements/identity', async (c) =>
+    c.json({ required: await identityRequired(deps.db), available: !!deps.bankPayout?.identity, identity: await currentIdentity(deps.db, c.get('user').id) }),
+  );
+  app.post('/settlements/identity/start', async (c) => {
+    if (!(await payoutAccountOpen(deps.db))) return fail(c, 503, 'payout.account_closed', '정산 계좌 등록은 준비 중이에요.');
+    return c.json({ start: await startIdentity(deps.bankPayout?.identity, c.get('user').id) });
+  });
+  app.post('/settlements/identity/complete', async (c) => {
+    if (!(await payoutAccountOpen(deps.db))) return fail(c, 503, 'payout.account_closed', '정산 계좌 등록은 준비 중이에요.');
+    const payload = await readBody(c, identityBody);
+    return c.json({ identity: await completeIdentity(deps.db, deps.bankPayout?.identity, c.get('user').id, payload) }, 201);
   });
 
   // 정산 서류(사업자등록증 · 통장 사본) 올리기. 계좌 등록을 받는 동안만

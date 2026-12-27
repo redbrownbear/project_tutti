@@ -151,6 +151,8 @@ describe('0001_init schema', () => {
       { key: 'payment_test_mode', value: false },
       // 2026-12-22 사용자 결정: 처리방침을 고치는 동안 정산 계좌 등록 닫기(0083)
       { key: 'payout_account_open', value: false },
+      // 2026-12-27 시안: 정산 계좌 본인인증(PASS). 인증 업체 계약 전이라 끔(0103)
+      { key: 'payout_identity_required', value: false },
       // 2026-12-10 회의 결정: 추천 보상 3%(0046). 이벤트 시작 · 끝은 미정이라 넣지 않는다
       // 2026-12-11 사용자 결정: 추천 이벤트는 지금부터, 끝은 나중에(0048)
       { key: 'referral_event_starts_at', value: '2026-12-11T00:00:00+09:00' },

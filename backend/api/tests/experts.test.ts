@@ -148,7 +148,7 @@ describe('my expert profile', () => {
       expect((await json<{ error: { message: string } }>(await call('POST', '/experts/profile/submit', 'e-empty'))).error.message).toBe('한 줄 소개 · 레슨 방식 항목을 먼저 채워 주세요.');
       // 한 줄 소개는 24자까지(예전에 길게 적어 둔 것을 그대로 다시 보내는 것만 받는다)
       const long = await call('PATCH', '/experts/profile', 'e-empty', { headline: '가'.repeat(25) });
-      expect([long.status, (await json(long)).error.code]).toEqual([400, 'expert.headline_too_long']);
+      expect([long.status, (await json<{ error: { code: string } }>(long)).error.code]).toEqual([400, 'expert.headline_too_long']);
       expect((await call('PATCH', '/experts/profile', 'e-empty', { headline: '가'.repeat(24) })).status).toBe(200);
       const r2 = await call('POST', '/experts/profile/submit', 'e-empty');
       expect(r2.status).toBe(400);

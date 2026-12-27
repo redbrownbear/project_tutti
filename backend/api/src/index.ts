@@ -1,5 +1,6 @@
 import { createBoltaClient } from './modules/payouts/accountHolder.js';
 import { createTestTransferClient } from './modules/payouts/testTransfer.js';
+import { createTestIdentityClient } from './modules/payouts/identity.js';
 import { serve } from '@hono/node-server';
 import { baseCorsOrigins, createApp } from './app.js';
 import { applyMigrations, loadMigrations } from './lib/db/migrate.js';
@@ -108,12 +109,16 @@ if (env('SETTLEMENT_ACCOUNT_KEY') && !accountKey) console.error('SETTLEMENT_ACCO
 // BANK_TRANSFER_PROVIDER=test는 돈이 나가지 않는 연습용이라 DEV 접속 제한이 켜진 환경에서만 통한다.
 // BOLTA_API_KEY(볼타 개발자센터 키): 있으면 계좌를 등록할 때 은행에 등록된 예금주와 비교한다
 const testTransfer = env('BANK_TRANSFER_PROVIDER') === 'test' && env('DEV_ACCESS') === '1';
+// 정산 계좌 본인인증(PASS): 인증 업체와 계약하면 IdentityClient(payouts/identity.ts)를 만들어 identity로 넣는다.
+// IDENTITY_PROVIDER=test는 적은 이름을 그대로 인증된 것으로 치는 연습용이라 DEV 접속 제한이 켜진 환경에서만 통한다.
+const testIdentity = env('IDENTITY_PROVIDER') === 'test' && env('DEV_ACCESS') === '1';
 const boltaKey = env('BOLTA_API_KEY');
 const bankPayout = accountKey
   ? {
       accountKey,
       transfer: testTransfer ? createTestTransferClient() : undefined,
       accountHolder: boltaKey ? createBoltaClient(boltaKey) : undefined,
+      identity: testIdentity ? createTestIdentityClient() : undefined,
     }
   : undefined;
 
