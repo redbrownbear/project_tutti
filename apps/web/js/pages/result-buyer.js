@@ -1,28 +1,33 @@
-// 코멘트 결과(학생, 웹 v16): 필기한 악보 뷰어 · 점수 · 한마디 · 내가 올린 원본 · 질문 답 · 확인 · 보완 요청.
-// viewer.js가 코멘트가 도착한 학생에게 이 화면을 보여 준다(도착 전 · 선생님은 viewer.js 그대로).
-import { imslpBox } from "../imslp.js";
+// 코멘트 결과(학생, 12.27 ⑭): 한 줄 흐름 — 진행 막대 → 지금 상황 + 확인 → 코멘트 노트 | 점수 · 한마디 → 내 질문 · 선생님 답 → 보완 요청 → 신청할 때 보낸 내용.
+// 큰 악보 보기 화면은 없다. 코멘트 노트는 내려받기만(PDF · 이미지). viewer.js가 코멘트가 도착한 학생에게 이 화면을 보여 준다.
 import { api } from "../api.js";
 import { teacherName } from "../labels.js";
 import { t as tr } from "../shared/i18n.js";
-import { busy, bytesText, confirmDialog, html, msText, raw, toast } from "../shared/ui.js";
-import { mountYoutube } from "../youtube.js";
-import { askEscalate, critState, fileIcon, fixRequestDialog, flowBar, issueDialog, md, nowBox, pieceTitle, playLength, reviewDialog, rvBox } from "./order-buyer.js";
-import { bindFold, pairAnswers, sentFold } from "./order-info.js";
+import { busy, confirmDialog, html, msText, toast } from "../shared/ui.js";
+import { askEscalate, critState, fixRequestDialog, flowBar, issueDialog, md, pieceTitle, reviewDialog, rvBox } from "./order-buyer.js";
+import { bindFold, boldText, pairAnswers, sentFold } from "./order-info.js";
 
 const SCORE_KEYS = ["accuracy", "rhythm", "tone", "pedal", "interpretation"];
-const ICON = {
-  minus: raw(`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5"/></svg>`),
-  plus: raw(`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg>`),
-  down: raw(`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>`),
-};
 
 /** 코멘트가 도착한 학생인가 */
 export const isBuyerResult = (order) => order.myRole !== "expert" && !!order.deliveredAt && ["feedback_completed", "completed"].includes(order.status);
 
 export function buyerResultHtml({ s, order: o }) {
-  return html`<div class="wrap"><div class="pgh" style="padding-bottom:20px"><a class="back" href="/orders">${tr("v15.nav_my_comments")}</a><h1>${pieceTitle(o, s)}</h1></div><div id="rsFlow"></div>
-    <div class="cols w"><div><div class="viewer" id="rsView"></div><p class="note" style="margin-top:12px">${tr("w16c.vw_note")}</p><div id="rsSent" style="margin-top:18px"></div></div>
-    <aside id="rsSide"></aside></div></div>`;
+  const sub = tr("v17d.rs_sub", { name: teacherName(o.service?.expertDisplayName), service: o.service?.title ?? "", d: md(o.createdAt) });
+  return html`<div class="wrap rs17"><div class="pgh" style="padding-bottom:20px"><a class="back" href="/orders">${tr("v15.nav_my_comments")}</a><h1>${pieceTitle(o, s)}</h1><p>${sub}</p></div>
+    <div id="rsFlow"></div><div id="rsBody"></div><div id="rsSent"></div></div>`;
+}
+
+/** 파일 내용을 내려받게 한다 */
+function saveAs(href, name) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = name;
+  a.target = "_blank";
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
 }
 
 export async function mountBuyerResult(el, data, reload) {
@@ -31,159 +36,72 @@ export async function mountBuyerResult(el, data, reload) {
   const pages = comments.filter((c) => c.attachment && c.pageNo).sort((a, b) => a.pageNo - b.pageNo);
   const texts = comments.filter((c) => !(c.attachment && c.pageNo)).sort((a, b) => (a.atMs ?? -1) - (b.atMs ?? -1));
   const name = teacherName(o.service?.expertDisplayName);
+  const piece = pieceTitle(o, s);
   const fb = o.feedback;
   const rule = o.ratingRule ?? { max: 10 };
   const f = o.fixRequest;
   const waitingFix = f?.status === "waiting";
   const v = critState(o, { autoDays: data.autoDays });
-  el.querySelector("#rsFlow").innerHTML = String(html`${flowBar(v)}${nowBox(v)}`);
-  const all = await api.submissions(o.id).then((r) => r.submissions ?? []).catch(() => [s]);
-  el.querySelector("#rsSent").innerHTML = String(sentFold(o, all, pieceTitle(o, s), md));
-  bindFold(el.querySelector("#rsSent"));
+  el.querySelector("#rsFlow").innerHTML = String(flowBar(v));
   const { pairs, loose, numbered } = pairAnswers(s, texts);
-  const answer = (c) => html`<b class="a">A</b><p>${c.targetType === "time" ? html`<button type="button" class="at" data-seek="${c.atMs}">${msText(c.atMs)}</button>` : ""}${c.body ?? (c.voice ? tr("viewer.voice") : "")}</p>`;
-  const days = Math.max(1, Math.round((Date.parse(o.deliveredAt) - Date.parse(o.createdAt)) / 86400_000));
-  const len = playLength(o, s);
-  const local = !s.youtube && !s.media.expired && (s.media.fileType === "video" || s.media.fileType === "audio");
+  const answer = (c) => html`<p class="a"><b>A</b>${c.targetType === "time" ? html`<span class="at">${msText(c.atMs)}</span>` : ""}${c.body ?? (c.voice ? tr("viewer.voice") : "")}</p>`;
 
-  const after = () => {
-    if (o.status === "completed") {
-      return html`<p class="note" style="margin:0">${o.review ? tr("w16c.after_done_review") : tr("w16c.after_done")}</p>${o.review ? "" : html`<button type="button" class="b w" style="margin-top:10px" data-act="review">${tr("orders.168")}</button>`}`;
-    }
-    if (o.opsReview) return html`<button type="button" class="b w" disabled>${tr("v17c.ops_btn")}</button>`;
-    if (waitingFix) return html`<button type="button" class="b w" disabled>${tr("w16c.after_wait_btn")}</button><p class="note" style="margin-top:10px">${tr("w16c.after_wait_note")}</p>`;
-    return html`<button type="button" class="b dk w" data-act="complete">${tr("ov.confirm_ok")}</button>${o.review ? "" : html`<button type="button" class="b w" style="margin-top:8px" data-act="reviewconfirm">${tr("ov.review_confirm")}</button>`}
-      <p class="note" style="margin-top:10px">${data.autoDays ? tr("w16c.after_note", { n: data.autoDays }) : tr("w16c.after_note0")} ${o.issueReportedAt ? "" : html`<button type="button" class="lnk m" data-act="issue">${tr("orders.176")}</button>`}</p>`;
+  // 지금 상황 오른쪽: 확인 · 리뷰
+  const act = () => {
+    if (o.status === "completed") return o.review ? "" : html`<button type="button" class="b" data-act="review">${tr("orders.168")}</button>`;
+    if (o.opsReview) return html`<button type="button" class="b" disabled>${tr("v17c.ops_btn")}</button>`;
+    if (waitingFix) return html`<button type="button" class="b" disabled>${tr("w16c.after_wait_btn")}</button>`;
+    return html`<button type="button" class="b dk" data-act="complete">${tr("ov.confirm_ok")}</button>${o.review ? "" : html`<button type="button" class="b" data-act="reviewconfirm">${tr("ov.review_confirm")}</button>`}`;
   };
+  const now = v.now ? boldText(v.now) : o.status === "completed" ? (o.review ? tr("w16c.after_done_review") : tr("w16c.after_done")) : waitingFix ? tr("w16c.after_wait_note") : "";
+  const issue = o.issueReportedAt || o.status === "completed" || o.opsReview ? "" : html`<button type="button" class="lnk m" data-act="issue">${tr("v17d.rs_issue")}</button>`;
+  // 보완 요청: 주고받은 내용이 있으면 그것, 없으면 보낼 수 있는지
   const fix = () => {
-    const head = (small) => html`<h3>${tr("w16c.fix_title")}${small ? html` <small>${small}</small>` : ""}</h3>`;
-    if (o.status === "completed") return html`${head()}<p class="note" style="margin:0">${tr("w16c.fix_closed")} <a class="lnk m" href="/help">${tr("ov.contact")}</a></p>`;
+    if (f) return html`<section class="pn rvb">${rvBox(o)}</section>`;
     if (o.opsReview) return "";
-    if (o.fixRequestOpenUntil) {
-      return html`${head(tr("w16c.fix_small", { d: md(o.fixRequestOpenUntil) }))}<p class="note" style="margin:0 0 8px">${tr("w16c.fix_body")}</p><button type="button" class="b" data-act="fixreq">${tr("orders.103")}</button>`;
-    }
-    return html`${head()}<p class="note" style="margin:0">${tr("w16c.fix_over")}</p><a class="lnk m" href="/help">${tr("ov.contact")}</a>`;
+    const box = (text, btn) => html`<section class="pn now"><div><h3>${tr("v17d.rs_fix_title")}</h3><p class="w17now">${text}</p></div><div class="ac">${btn}${issue}</div></section>`;
+    if (o.status === "completed") return box(tr("w16c.fix_closed"), html`<a class="b" href="/help">${tr("ov.contact")}</a>`);
+    if (o.fixRequestOpenUntil) return box(boldText(tr("v17d.rs_fix_body", { d: md(o.fixRequestOpenUntil) })), html`<button type="button" class="b" data-act="fixreq">${tr("orders.103")}</button>`);
+    return box(tr("w16c.fix_over"), html`<a class="b" href="/help">${tr("ov.contact")}</a>`);
   };
+  const hasRate = fb?.rating != null || !!fb?.headline;
 
-  el.querySelector("#rsSide").innerHTML = String(html`<div class="arrive"><b>${name}</b>${f?.status === "resent" ? ` · ${tr("v17c.arrive_fixed", { d: md(f.resolvedAt) })}` : tr("w16c.arrive", { n: days })}</div>
-    <div class="pn" style="margin-top:14px"><h3>${tr("w16c.rate_title")} <small>${tr("w16c.rate_small")}</small></h3>
-      ${fb?.rating != null || fb?.headline
-        ? html`<div class="rate5">${fb.rating != null ? html`<div class="sc"><b>${fb.rating}</b><small>/ ${rule.max}</small></div>` : ""}<p>${fb.headline ? `“${fb.headline}”` : ""}<span>${o.service?.expertDisplayName ?? ""}</span></p></div>
-          ${fb.scores ? html`<dl class="kv" style="margin-top:14px">${SCORE_KEYS.filter((k) => fb.scores[k] != null).map((k) => html`<dt>${tr(`score.${k}`)}</dt><dd>${fb.scores[k]} / 100</dd>`)}</dl>` : ""}
-          <p class="note" style="margin-top:10px">${tr("w16c.rate_note", { max: rule.max })}</p>`
-        : html`<p class="note" style="margin:0">${tr("w16c.rate_none")}</p>`}</div>
-    <div class="pn"><h3>${tr("w16c.mine_title")}</h3>
-      <div class="rsmine"><b>${s.media.fileType === "audio" ? tr("w16c.mine_audio", { d: md(s.createdAt) }) : tr("w16c.mine_video", { d: md(s.createdAt) })}</b><small>${[tr("w16c.mine_sub"), len].filter(Boolean).join(" · ")}</small><div id="rsPlay"></div></div>
-      ${local ? html`<p style="margin-top:10px"><button type="button" class="b sm" id="dl">${tr("viewer.download")}</button></p><p class="note" style="margin-top:6px">${tr("viewer.download_note")}</p>` : ""}
-      ${s.score ? html`<div class="up" style="margin-top:10px">${fileIcon(true)}<div class="gr"><b>${tr("w16c.up_score")}</b><small>${[s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize), tr("w16c.mine_score_sub")].filter(Boolean).join(" · ")}</small></div>${s.score.expired ? html`<small class="note">${tr("viewer.score_expired")}</small>` : html`<button type="button" class="b sm" data-act="score">${tr("w16c.mine_view")}</button>`}</div>` : imslpBox(s, "margin-top:10px")}
-      ${pages.length ? html`<button type="button" class="b w" style="margin-top:10px;display:inline-flex;gap:8px;justify-content:center;align-items:center" data-act="saveall">${ICON.down}${tr("w16c.mine_save_all")}</button>` : ""}</div>
-    <div class="pn"><h3>${tr("w16c.qa_title")}</h3>
-      ${pairs.length ? pairs.map(({ q, a }, i) => html`<div class="w2qa"><b>${pairs.length > 1 ? `Q${i + 1}` : "Q"}</b><p>${q}</p>${a ? answer(a) : numbered || !loose.length ? html`<b class="a">A</b><p>${tr("v17c.noans")}</p>` : ""}</div>`) : html`<p class="note" style="margin:0">${tr("v17c.noq")}</p>`}
-      ${loose.map((c) => html`<div class="w2qa">${answer(c)}</div>`)}</div>
-    <div class="pn"><h3>${tr("w16c.after_title")}</h3>${after()}</div>
-    ${f ? html`<div class="pn">${rvBox(o)}</div>` : fix() ? html`<div class="pn">${fix()}</div>` : ""}`);
-
-  // ── 필기한 악보 뷰어 ──
-  const urls = await Promise.all(pages.map((c) => api.mediaAccess(c.attachment.mediaId).then((a) => a.url).catch(() => null)));
-  const vw = el.querySelector("#rsView");
-  let idx = 0;
-  let zoom = 1;
-  const save = (i) => {
-    if (!urls[i]) return;
-    const a = document.createElement("a");
-    a.href = urls[i];
-    a.download = `comment-note-p${pages[i].pageNo}.jpg`;
-    a.target = "_blank";
-    a.rel = "noopener";
-    document.body.append(a);
-    a.click();
-    a.remove();
-  };
-  const drawViewer = () => {
-    vw.innerHTML = String(html`<div class="vw-h"><span>${tr("w16c.vw_head", { n: pages.length })}</span>${pages.length ? html`<div class="row"><b>p.${idx + 1} / ${pages.length}</b>
-        <button type="button" class="b sm" data-zoom="-1" aria-label="${tr("w16c.vw_smaller")}">${ICON.minus}</button><button type="button" class="b sm" data-zoom="1" aria-label="${tr("w16c.vw_bigger")}">${ICON.plus}</button>
-        <button type="button" class="b sm" data-save>${ICON.down}${tr("w16c.vw_save")}</button></div>` : ""}</div>
+  const bodyEl = el.querySelector("#rsBody");
+  bodyEl.innerHTML = String(html`<section class="pn now"><div><h3>${tr("w16c.now_title")}</h3><p class="w17now">${now}</p></div><div class="ac">${act()}</div></section>
+    <div class="g2"><section class="pn nt"><h3>${tr("v17d.rs_note_title")}</h3>
       ${pages.length
-        ? html`<div class="vw-b"><div class="npg">${pages.map((c, i) => html`<button type="button" data-pg="${i}" class="${i === idx ? "on" : ""}" aria-label="${tr("viewer.page_n", { n: c.pageNo })}">${urls[i] ? html`<img src="${urls[i]}" alt="" loading="lazy">` : ""}<small>p.${i + 1}</small></button>`)}</div>
-            <div class="stage"><button type="button" class="nav p" data-step="-1" aria-label="${tr("w16c.vw_prev")}" ${idx === 0 ? raw("disabled") : ""}></button>
-              <div class="paper" style="transform:scale(${zoom})">${urls[idx] ? html`<img src="${urls[idx]}" alt="${tr("viewer.page_note_alt", { n: pages[idx].pageNo })}">` : html`<p class="sub">${tr("viewer.page_failed")}</p>`}</div>
-              <button type="button" class="nav n" data-step="1" aria-label="${tr("w16c.vw_next")}" ${idx === pages.length - 1 ? raw("disabled") : ""}></button></div></div>`
-        : html`<p class="sub" style="padding:40px 20px;text-align:center">${tr("w16c.vw_empty")}</p>`}`);
-  };
-  drawViewer();
-  vw.addEventListener("click", (e) => {
-    const pg = e.target.closest("[data-pg]");
-    const st = e.target.closest("[data-step]");
-    const zm = e.target.closest("[data-zoom]");
-    if (e.target.closest("[data-save]")) return save(idx);
-    if (pg) idx = Number(pg.dataset.pg);
-    else if (st) idx = Math.min(pages.length - 1, Math.max(0, idx + Number(st.dataset.step)));
-    else if (zm) zoom = Math.min(2, Math.max(0.6, +(zoom + Number(zm.dataset.zoom) * 0.2).toFixed(1)));
-    else return;
-    drawViewer();
-  });
+        ? html`<div class="fl"><i aria-hidden="true">PDF</i><div><b>${tr("v17d.rs_note_name", { piece })}</b><small>${tr("v17d.rs_note_sub", { n: pages.length, d: md(f?.status === "resent" && f.resolvedAt ? f.resolvedAt : o.deliveredAt) })}</small></div></div>
+          <p>${tr("v17d.rs_note_p", { name })}</p><div class="dl"><button type="button" class="b" data-act="pdf">${tr("v17d.rs_pdf")}</button><button type="button" class="b" data-act="images">${tr("v17d.rs_img")}</button></div>`
+        : html`<p class="note" style="margin:0">${tr("w16c.vw_empty")}</p>`}</section>
+      <section class="pn sc"><h3>${tr("w16c.rate_title")}</h3>
+        ${hasRate
+          ? html`${fb.rating != null ? html`<div class="pt"><b>${fb.rating}</b><small>/ ${rule.max}</small></div>` : ""}${fb.headline ? html`<p>${fb.headline}</p>` : ""}
+            ${fb.scores ? html`<dl class="kv" style="margin-top:14px">${SCORE_KEYS.filter((k) => fb.scores[k] != null).map((k) => html`<dt>${tr(`score.${k}`)}</dt><dd>${fb.scores[k]} / 100</dd>`)}</dl>` : ""}`
+          : html`<p class="note" style="margin:0">${tr("w16c.rate_none")}</p>`}</section></div>
+    <section class="pn"><h3>${tr("w16c.qa_title")}</h3>
+      ${pairs.length || loose.length
+        ? html`<ol class="qa">${pairs.map(({ q, a }, i) => html`<li><p class="q"><b>${pairs.length > 1 ? `Q${i + 1}` : "Q"}</b>${q}</p>${a ? answer(a) : numbered || !loose.length ? html`<p class="a no"><b>A</b>${tr("v17c.noans")}</p>` : ""}</li>`)}${loose.map((c) => html`<li>${answer(c)}</li>`)}</ol>`
+        : html`<p class="note" style="margin:0">${tr("v17c.noq")}</p>`}</section>
+    ${fix()}`);
 
-  // ── 내가 올린 원본: 영상 · 녹음은 서버에서 흘려 보내지 않는다 — 가진 파일을 열어 재생한다(viewer.js와 같은 방식) ──
-  const playEl = el.querySelector("#rsPlay");
-  let media = null;
-  const dlBtn = el.querySelector("#dl");
-  const showLeft = (d) => {
-    if (!dlBtn || !d) return;
-    const left = d.remaining ?? null;
-    dlBtn.textContent = left === null ? tr("viewer.download") : left > 0 ? tr("viewer.download_left", { n: left }) : tr("viewer.download_used");
-    dlBtn.disabled = left === 0;
-  };
-  dlBtn?.addEventListener("click", (e) =>
-    busy(e.currentTarget, async () => {
-      const a = await api.mediaAccess(s.media.id, true);
-      showLeft(a.downloads);
-      location.href = a.url;
-    }),
-  );
-  if (s.youtube) {
-    mountYoutube(playEl, s.youtube.id).then((p) => (media = p)).catch(() => (playEl.innerHTML = String(html`<a class="lnk" href="${s.youtube.url}" target="_blank" rel="noopener">${tr("viewer.open_youtube")}</a>`)));
-  } else if (s.media.expired) {
-    playEl.innerHTML = String(html`<p class="sub" style="margin-top:10px">${tr("viewer.expired")}</p>`);
-  } else if (local) {
-    playEl.innerHTML = String(html`<div class="localplay"><p class="sub">${tr("viewer.local_student")}</p><label class="b">${tr("viewer.open_my_video")}<input type="file" id="localFile" accept="${s.media.fileType === "video" ? "video/*" : "audio/*"}" hidden></label></div>`);
-    api.mediaAccess(s.media.id).then((a) => showLeft(a.downloads)).catch(() => {});
-    playEl.querySelector("#localFile").addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      if (media?.src?.startsWith("blob:")) URL.revokeObjectURL(media.src);
-      const m = document.createElement(s.media.fileType === "audio" ? "audio" : "video");
-      m.controls = true;
-      m.preload = "metadata";
-      m.src = URL.createObjectURL(file);
-      const wrap = playEl.querySelector(".localplay");
-      wrap.replaceChildren(m);
-      const again = document.createElement("label");
-      again.className = "lnk";
-      again.textContent = tr("viewer.open_other");
-      again.append(e.target);
-      wrap.append(again);
-      media = m;
-    });
-  } else {
-    api.mediaAccess(s.media.id).then((a) => {
-      playEl.innerHTML = String(s.media.fileType === "image" ? html`<img src="${a.url}" alt="${tr("viewer.image_alt")}" style="max-width:100%;margin-top:12px">` : html`<a class="lnk" href="${a.url}" target="_blank" rel="noopener">${tr("viewer.open_new_window")}</a>`);
-    }).catch(() => {});
-  }
+  const all = await api.submissions(o.id).then((r) => r.submissions ?? []).catch(() => [s]);
+  el.querySelector("#rsSent").innerHTML = String(sentFold(o, all, piece, md, true));
+  bindFold(el.querySelector("#rsSent"));
 
-  el.querySelector("#rsSide").addEventListener("click", (e) => {
-    const seek = e.target.closest("[data-seek]");
-    if (seek && media) {
-      media.currentTime = Number(seek.dataset.seek) / 1000;
-      media.play?.().catch?.(() => {});
-    }
+  bodyEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const run = {
-      score: async () => {
-        const a = await api.mediaAccess(s.score.id);
-        window.open(a.url, "_blank", "noopener");
+      // 코멘트 노트: 서버가 쪽 이미지를 묶은 PDF 한 파일, 또는 쪽 이미지 그대로
+      pdf: async () => {
+        const url = URL.createObjectURL(await api.commentNotePdf(s.id));
+        saveAs(url, `comment-note-${o.id.slice(0, 8)}.pdf`);
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
       },
-      saveall: async () => pages.forEach((_, i) => setTimeout(() => save(i), i * 400)),
+      images: async () => {
+        const urls = await Promise.all(pages.map((c) => api.mediaAccess(c.attachment.mediaId).then((a) => a.url)));
+        urls.forEach((u, i) => setTimeout(() => saveAs(u, `comment-note-p${pages[i].pageNo}.jpg`), i * 400));
+      },
       complete: async () => {
         if (!(await confirmDialog({ title: tr("ov.confirm_title"), body: tr("ov.confirm_body"), ok: tr("ov.confirm_ok") }))) return;
         await api.completeOrder(o.id);

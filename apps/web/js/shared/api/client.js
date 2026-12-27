@@ -85,10 +85,10 @@ export function createApiClient({
   /**
    * @param {string} method
    * @param {string} path
-   * @param {{ body?: unknown, query?: Record<string, unknown>, auth?: boolean, signal?: AbortSignal }} [opts]
-   *   auth: false면 토큰을 붙이지 않는다(공개 API).
+   * @param {{ body?: unknown, query?: Record<string, unknown>, auth?: boolean, signal?: AbortSignal, blob?: boolean }} [opts]
+   *   auth: false면 토큰을 붙이지 않는다(공개 API). blob: true면 성공한 응답을 파일 내용(Blob)으로 돌려준다.
    */
-  async function request(method, path, { body, query, auth = true, signal } = {}) {
+  async function request(method, path, { body, query, auth = true, signal, blob = false } = {}) {
     if (!baseUrl) throw new ApiError(0, "config.missing_base_url", "API 주소가 설정되지 않았어요 (js/config.js의 apiBaseUrl).");
     const url = joinUrl(baseUrl, path, query);
     const token = auth ? await getIdToken(false) : null;
@@ -101,7 +101,7 @@ export function createApiClient({
     } else if (res.status === 401 && auth) {
       onUnauthorized();
     }
-    return parse(res);
+    return blob && res.ok ? res.blob() : parse(res);
   }
 
   return {

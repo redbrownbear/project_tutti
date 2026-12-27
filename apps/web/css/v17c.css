@@ -251,3 +251,43 @@
   .w2gq dl { grid-template-columns: 1fr; gap: 2px; padding-left: 12px; }
   .w2gq dd + dt { margin-top: 8px; }
 }
+
+/* ── 도착한 코멘트(12.27 ⑭): 한 줄 흐름. 큰 악보 보기 없이 코멘트 노트는 내려받기만 ── */
+.rs17 { padding-bottom: 80px; }
+.rs17 .pgh p { font-size: 15px; color: #66665F; margin-top: 8px; }
+.rs17 .pn, .rs17 .g2 { margin: 16px 0 0; }
+.rs17 .pn h3 { margin: 0 0 12px; padding: 0; border: 0; font-size: 18px; }
+.rs17 .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 48px; align-items: center; }
+.rs17 .now .w17now { margin: 0; max-width: 62ch; }
+.rs17 .now .ac { display: flex; flex-direction: column; gap: 8px; min-width: 220px; align-items: stretch; }
+.rs17 .now .ac:empty { display: none; }
+.rs17 .ac .b { justify-content: center; text-align: center; }
+.rs17 .ac .lnk { align-self: center; padding: 6px; font-size: 14px; }
+.rs17 .g2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; }
+.rs17 .g2 .pn { margin: 0; }
+.rs17 .fl { display: flex; align-items: center; gap: 16px; }
+.rs17 .fl i { flex: none; display: grid; place-items: end center; width: 48px; height: 60px; padding-bottom: 9px; box-sizing: border-box; border: 1px solid #DAD7CD; border-radius: 6px; background: #FAF9F5; font-style: normal; font-size: 13px; font-weight: 600; color: #C8380B; }
+.rs17 .fl b { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.rs17 .fl small { font-size: 14px; color: #66665F; }
+.rs17 .nt > p:not(.note) { margin: 14px 0 18px; font-size: 14px; color: #66665F; }
+.rs17 .dl { display: flex; flex-wrap: wrap; gap: 8px; }
+.rs17 .sc .pt b { font-size: 44px; line-height: 1.1; letter-spacing: -.03em; }
+.rs17 .sc .pt small { margin-left: 6px; font-size: 14px; color: #66665F; }
+.rs17 .sc p:not(.note) { margin: 12px 0 0; font-size: 16px; line-height: 1.6; word-break: keep-all; }
+.rs17 .qa { list-style: none; margin: 0; padding: 0; }
+.rs17 .qa li { padding: 16px 0; border-top: 1px solid #ECEBE6; }
+.rs17 .qa li:first-child { border-top: 0; padding-top: 4px; }
+.rs17 .qa li:last-child { padding-bottom: 0; }
+.rs17 .qa p { position: relative; margin: 0; padding-left: 36px; font-size: 15px; line-height: 1.65; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; }
+.rs17 .qa p b { position: absolute; left: 0; }
+.rs17 .qa .q { font-weight: 600; color: #191917; }
+.rs17 .qa .q b { color: #C8380B; }
+.rs17 .qa .a { margin-top: 6px; color: #44443F; }
+.rs17 .qa .no { color: #77776F; }
+.rs17 .qa .at { margin-right: 8px; font-weight: 700; color: #C8380B; }
+.rs17 .rvb .b.w { width: auto; }
+@media (max-width: 760px) {
+  .rs17 .now, .rs17 .g2 { grid-template-columns: minmax(0, 1fr); }
+  .rs17 .dl .b { flex: 1 1 100%; }
+  .rs17 .rvb .b.w { width: 100%; }
+}

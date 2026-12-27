@@ -63,13 +63,15 @@ const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).pa
 function fileRow(tag, name, small, act) {
   return html`<div class="f"><span>${tag}</span><div><b>${name}</b><small>${small}</small></div>${act ?? ""}</div>`;
 }
-function perfRow(s, len) {
+function perfRow(s, len, orig = false) {
   const m = s.media;
   const audio = m.fileType === "audio";
   const sec = m.durationMs ? m.durationMs / 1000 : len;
   const small = [sec ? t("v17c.sent_len", { len: mmss(sec) }) : "", s.youtube ? "" : bytesText(m.fileSize), m.expired ? t("viewer.expired") : ""].filter(Boolean).join(" · ");
-  // 영상 · 녹음 파일은 서버에서 흘려 보내지 않는다(2026-12-11 결정) — 유튜브만 바로 연다
-  const act = s.youtube ? html`<a class="b sm" href="${s.youtube.url}" target="_blank" rel="noopener">${t("v17c.sent_play")}</a>` : "";
+  // 영상 · 녹음 파일은 서버에서 흘려 보내지 않는다(2026-12-11 결정) — 유튜브만 바로 열고, 올린 파일은 원본 내려받기만(횟수 제한)
+  const act = s.youtube
+    ? html`<a class="b sm" href="${s.youtube.url}" target="_blank" rel="noopener">${t("v17c.sent_play")}</a>`
+    : orig && !m.expired && (audio || m.fileType === "video") ? html`<button type="button" class="b sm" data-w17orig="${m.id}">${t("v17d.rs_orig")}</button>` : "";
   return fileRow(audio ? t("v17c.sent_audio") : t("v17c.sent_video"), s.youtube ? t("w16c.up_youtube") : audio ? t("w16c.up_audio") : t("w16c.up_video"), small, act);
 }
 const scoreRow = (s) => {
@@ -79,8 +81,8 @@ const scoreRow = (s) => {
     s.score.expired ? "" : html`<button type="button" class="b sm" data-w17file="${s.score.id}">${t("v17c.sent_view")}</button>`) : "";
 };
 
-/** 학생 「신청할 때 보낸 내용」 접힘 칸. subs = 제출물 전부(처음 + 다시 올린 것) */
-export function sentFold(o, subs, piece, md) {
+/** 학생 「신청할 때 보낸 내용」 접힘 칸. subs = 제출물 전부(처음 + 다시 올린 것). orig = 올린 연주 원본 내려받기 단추를 둔다 */
+export function sentFold(o, subs, piece, md, orig = false) {
   const list = [...subs].sort((a, b) => a.seq - b.seq);
   const s = list[0];
   if (!s) return "";
@@ -88,9 +90,9 @@ export function sentFold(o, subs, piece, md) {
   const qs = questionsOf(s);
   const len = o.service?.length;
   const q = s.request ? qs : [];
-  const again = list.slice(1).map((x) => html`<h4>${t("v17c.sent_again")} <small>${md(x.createdAt)}</small></h4>${x.carried?.score ? "" : scoreRow(x)}${x.carried?.media ? "" : perfRow(x)}${x.resubmitNote ? kv([[t("v17c.re_msg"), x.resubmitNote]]) : ""}`);
+  const again = list.slice(1).map((x) => html`<h4>${t("v17c.sent_again")} <small>${md(x.createdAt)}</small></h4>${x.carried?.score ? "" : scoreRow(x)}${x.carried?.media ? "" : perfRow(x, undefined, orig)}${x.resubmitNote ? kv([[t("v17c.re_msg"), x.resubmitNote]]) : ""}`);
   return html`<section class="pn w17rq"><button type="button" class="hd" data-w17fold aria-expanded="false"><span><b>${t("v17c.sent_title")}</b><small>${t("v17c.sent_sub", { n: q.length })}</small></span><em>${t("v17c.sent_open")}</em></button>
-    <div class="bd" hidden><h4>${t("v17c.sent_files")}</h4>${perfRow(s, len?.durationSec)}${scoreRow(s)}${again}
+    <div class="bd" hidden><h4>${t("v17c.sent_files")}</h4>${perfRow(s, len?.durationSec, orig)}${scoreRow(s)}${again}
       <h4>${t("v17c.gm_title")}</h4>${kv([...goalRows(last, piece), ...(!s.request && s.note ? [[t("v17c.k_memo"), html`<span class="pre">${s.note}</span>`]] : [])])}
       ${s.request || !s.note ? html`<h4>${t("v17c.sent_q")}</h4>${q.length ? html`<ol class="q">${q.map((x) => html`<li>${x}</li>`)}</ol>` : html`<p class="no">${t("v17c.sent_noq")}</p>`}` : ""}
       <h4>${t("v17c.sent_etc")}</h4>${kv([[t("v17c.sent_name"), last.anonymous ? t("v17c.sent_anon") : t("submit.my_name")], [t("v17c.sent_scores"), last.wantScores ? t("v17c.sent_scores_y") : t("v17c.sent_scores_n")]])}
@@ -107,11 +109,18 @@ export function bindFold(root) {
       h.querySelector("em").textContent = open ? t("v17c.sent_close") : t("v17c.sent_open");
       return;
     }
-    const f = e.target.closest("[data-w17file]");
+    const f = e.target.closest("[data-w17file],[data-w17orig]");
     if (!f || f.disabled) return;
     f.disabled = true;
     try {
-      window.open((await api.mediaAccess(f.dataset.w17file)).url, "_blank", "noopener");
+      if (f.dataset.w17orig) {
+        // 원본 내려받기는 횟수가 정해져 있다 — 받은 뒤 남은 횟수를 단추에 적는다
+        const a = await api.mediaAccess(f.dataset.w17orig, true);
+        const left = a.downloads?.remaining ?? null;
+        if (left !== null) f.textContent = left > 0 ? t("viewer.download_left", { n: left }) : t("viewer.download_used");
+        location.href = a.url;
+        if (left === 0) return;
+      } else window.open((await api.mediaAccess(f.dataset.w17file)).url, "_blank", "noopener");
     } catch (err) {
       (await import("../shared/ui.js")).toast(err?.message ?? t("common.failed"));
     }
