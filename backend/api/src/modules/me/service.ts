@@ -5,6 +5,7 @@ import { clearRrnOnWithdraw } from '../settlements/rrn.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { mayBeUnder14 } from './customer.js';
 import { cancelCritDrafts, critDraftSql } from '../orders/orderStates.js';
 
 /** 진행 중인 주문(탈퇴 · 파일 삭제를 막는다) — 끝난 상태가 아닌 것 */
@@ -207,12 +208,6 @@ async function saveCustomer(tx: SqlExecutor, userId: string, c: CustomerPatch): 
       where id = $1`,
     [userId, c.joinedBy, c.birthDate, guardian ? c.guardianName : null, c.phone, c.email, Number(c.birthDate.slice(0, 4)), minor],
   );
-}
-
-/** 만 14세 미만일 수 있는 태어난 해인지(한국 시간 올해 기준, 태어난 해만 알므로 넉넉히) */
-export function mayBeUnder14(birthYear: number, now = new Date()): boolean {
-  const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(now));
-  return year - birthYear <= 14;
 }
 
 /**

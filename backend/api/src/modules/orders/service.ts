@@ -1,4 +1,5 @@
 import { assertTradeOpen } from '../../lib/trade.js';
+import { assertCustomerInfo } from '../me/customer.js';
 import type { LengthPrice } from './critPricing.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
@@ -255,6 +256,7 @@ export async function insertOrder(
   audience?: 'hobby' | undefined,
 ): Promise<string> {
   await assertTradeOpen(tx);
+  await assertCustomerInfo(tx, buyerId);
   const svc = (
     await tx.query<{
       expert_id: string;

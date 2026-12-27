@@ -1,5 +1,6 @@
 // 악보 마켓 판매 쪽 — 판매 중 목록 · 상세 · 구매 · 구매한 노트(수강생). 목록 정렬 · 문구는 market.ts.
 import { assertTradeOpen } from '../../lib/trade.js';
+import { assertCustomerInfo } from '../me/customer.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -86,6 +87,7 @@ export async function notePagesFor(db: SqlExecutor, userId: string, id: string):
 export async function purchaseNote(db: Db, buyerId: string, id: string, input: { agreed: boolean }): Promise<Order> {
   const orderId = await db.transaction(async (tx) => {
     await assertTradeOpen(tx);
+    await assertCustomerInfo(tx, buyerId);
     if (input.agreed !== true) throw new ApiError(400, 'note.agree_required', '구매 안내에 동의해 주세요.');
     const n = (await tx.query<Row>(`${SELECT} where n.id = $1 for update of n`, [id])).rows[0];
     if (!n || n.status !== 'on_sale') throw new ApiError(404, 'not_found', '판매 중인 노트가 아니에요.');
