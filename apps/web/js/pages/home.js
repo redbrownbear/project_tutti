@@ -439,7 +439,16 @@ export async function findPage(el, ctx) {
     save();
     clearTimeout(xTimer);
     // 적는 칸은 다시 그리지 않고(커서가 튄다) 목록만 새로 받는다. 직접 적은 단계는 목록을 거르지 않는다
-    if (!isLevel) xTimer = setTimeout(() => refreshRow(), 500);
+    if (!isLevel) xTimer = setTimeout(() => !composing && refreshRow(), 500);
+  });
+  // 한글을 조합하는 동안에는 목록을 다시 그리지 않는다(입력 칸이 새로 만들어지면 글자가 끊긴다) — 조합이 끝나면 그때 받는다
+  let composing = false;
+  bodyEl.addEventListener("compositionstart", () => (composing = true));
+  bodyEl.addEventListener("compositionend", (e) => {
+    composing = false;
+    if (!("msx" in e.target.dataset)) return;
+    clearTimeout(xTimer);
+    xTimer = setTimeout(() => !composing && refreshRow(), 500);
   });
   /** 필터 창을 연 채로 내 맞춤 목록만 바꾼다 */
   async function refreshRow() {
