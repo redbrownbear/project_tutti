@@ -41,6 +41,10 @@ jobs:
       trade_open: "1"
       # 2026-12-27 사용자: 새 시안의 「얼굴 모자이크」(서버가 자동으로 가림)는 DEV에서만 다시 켠다. LIVE는 정책(face_blur_auto_enabled)으로만 켠다
       face_blur_auto: "1"
+      # 2026-12-27 사용자: 관리자 새 시안의 돈 규칙을 DEV에서만 먼저 써 본다 — 코멘트 수수료 15%, 주 1회 정산(월~일 확정분을 다음 주 수요일에),
+      # 사업자 선생님은 원천징수 안 함. 서버가 뜰 때 DEV DB에 한 번 넣고(backend/api/src/modules/settings/preset.ts), 그 뒤에는 관리자 웹에서 바꿀 수 있다.
+      # LIVE는 그대로 두고, 세무사 답 · 회의 결정 뒤 LIVE 관리자 웹에서 정한다
+      policy_preset: '{"settings":{"settlement_weekly":true,"settlement_week_start":1,"settlement_week_payday":3,"business_teacher_withholding":false},"fees":{"crit":{"rateBp":1500,"fixedKrw":0}}}'
       # 2026-12-15 사용자: DEV는 카카오 · 네이버 · Google 로그인 없이 테스트 계정(아이디 · 비밀번호)만
       dev_access_domains: none
       dev_access_accounts: pg-review@lesson-link.co,pg-teacher@lesson-link.co,student001@lesson-link.co,student002@lesson-link.co,student003@lesson-link.co,student004@lesson-link.co,student005@lesson-link.co,student006@lesson-link.co,student007@lesson-link.co,student008@lesson-link.co,student009@lesson-link.co,student010@lesson-link.co,teacher001@lesson-link.co,teacher002@lesson-link.co,teacher003@lesson-link.co,teacher004@lesson-link.co,teacher005@lesson-link.co,teacher006@lesson-link.co,teacher007@lesson-link.co,teacher008@lesson-link.co,teacher009@lesson-link.co,teacher010@lesson-link.co,teacher011@lesson-link.co

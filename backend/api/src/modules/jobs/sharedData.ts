@@ -37,6 +37,13 @@ export const ENV_SWITCHES = new Set([
   'self_settlement_enabled',
   'bank_auto_transfer_enabled',
   'tax_rrn_open',
+  // 2026-12-27: DEV에서만 시안대로 먼저 써 보는 돈 규칙(주 1회 정산 · 사업자 선생님 원천징수). LIVE는 세무사 답 · 회의 결정 뒤 관리자 웹에서 정한다
+  'settlement_weekly',
+  'settlement_week_start',
+  'settlement_week_payday',
+  'business_teacher_withholding',
+  // 환경 초기값을 넣었다는 표시(환경마다 따로)
+  'policy_preset_applied',
 ]);
 
 export type SharedTable = (typeof TABLES)[number]['table'];

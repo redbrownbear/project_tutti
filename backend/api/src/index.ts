@@ -15,6 +15,7 @@ import { createPaypleHubClient } from './modules/payouts/payple.js';
 import { parseAccountKey } from './modules/payouts/bank.js';
 import { setTradeForcedOpen } from './lib/trade.js';
 import { setFaceBlurForcedOn } from './lib/faceBlur.js';
+import { applyPolicyPreset } from './modules/settings/preset.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -136,6 +137,9 @@ if (process.env.MIGRATE_ON_START === '1') {
   const applied = await applyMigrations(db, await loadMigrations());
   console.log(applied.length ? `migrations applied: ${applied.join(', ')}` : 'migrations up to date');
 }
+// 환경 초기값(DEV 전용): POLICY_PRESET에 적힌 정책값 · 수수료를 한 번 넣는다. LIVE에는 이 값을 두지 않는다
+const preset = await applyPolicyPreset(db, env('POLICY_PRESET'));
+if (preset.applied) console.log(`policy preset applied: settings [${preset.settings.join(', ')}] fees [${preset.fees.join(', ')}]`);
 
 const app = createApp({
   verifyIdToken: createFirebaseVerifier(projectId),
