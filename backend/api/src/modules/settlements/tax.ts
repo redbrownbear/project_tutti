@@ -132,6 +132,8 @@ export async function createTaxRule(
   input: { incomeType: IncomeType; incomeRateBp: number; localRateBp: number; note?: string | undefined },
 ): Promise<TaxRule[]> {
   await db.transaction(async (tx) => {
+    // 아직 시작하지 않은 예정 세율은 지우고(지급에 붙은 적이 없다), 적용 중인 세율은 지금 끝낸다
+    await tx.query(`delete from tax_rules where income_type = $1 and effective_from > now()`, [input.incomeType]);
     await tx.query(
       `update tax_rules set effective_to = now() where income_type = $1 and (effective_to is null or effective_to > now())`,
       [input.incomeType],

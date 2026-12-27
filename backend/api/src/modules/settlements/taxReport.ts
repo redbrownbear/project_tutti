@@ -1,6 +1,7 @@
 /**
  * 매달 세금 신고 자료 — 한 달 동안 지급을 마친 자체 정산을 선생님별로 모은다.
- *  - 원천세 신고(다음 달 10일까지): 소득 구분별 인원 · 지급액 · 소득세 · 지방소득세 합계
+ *  - 원천세 신고 · 납부(다음 달 10일까지, 홈택스): 소득 구분별 인원 · 지급액 · 소득세 합계
+ *  - 지방소득세 신고 · 납부(다음 달 10일까지, 위택스): 지방소득세 합계
  *  - 간이지급명세서(다음 달 말일까지): 소득자별 이름 · 주민등록번호 · 지급액 · 세액 → CSV(엑셀)
  * 머니핀 등 신고 서비스는 공개된 연결 API를 찾지 못해, 파일을 내려받아 홈택스나 신고 서비스 · 세무사에게 넣는 방식이다.
  * 달은 지급을 마친 날(한국 시간) 기준. 지급액은 수수료를 뺀 뒤(차감 반영)의 금액이다 — 세무사 확인 필요.
@@ -13,7 +14,8 @@ import { getSetting } from '../../lib/settings.js';
 import { decryptAccount } from '../payouts/crypto.js';
 import type { IncomeType, TaxpayerKind } from './tax.js';
 
-export type FilingKind = 'withholding' | 'statement';
+export type FilingKind = 'withholding' | 'local' | 'statement';
+export const FILING_KINDS = ['withholding', 'local', 'statement'] as const;
 export type TaxReportRow = {
   expertId: string;
   expertName: string | null;
@@ -86,7 +88,7 @@ async function loadRows(db: SqlExecutor, month: string): Promise<Row[]> {
 /** 다음 달 10일 · 다음 달 말일(공휴일이면 다음 평일이지만 여기서는 원래 날짜를 준다) */
 export function dueDate(month: string, kind: FilingKind): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
-  return new Date(kind === 'withholding' ? Date.UTC(y, m, 10) : Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10);
+  return new Date(kind === 'statement' ? Date.UTC(y, m + 1, 0) : Date.UTC(y, m, 10)).toISOString().slice(0, 10);
 }
 
 export async function getTaxReport(db: SqlExecutor, month: string): Promise<TaxReport> {
@@ -122,7 +124,7 @@ export async function getTaxReport(db: SqlExecutor, month: string): Promise<TaxR
     totals,
     missingRrn: new Set(taxed.filter((r) => r.taxpayer_kind === 'individual' && !r.rrn_enc).map((r) => r.expert_id)).size,
     businessCode: await getSetting<number>(db, 'tax_business_code'),
-    filings: (['withholding', 'statement'] as const).map((kind) => {
+    filings: FILING_KINDS.map((kind) => {
       const f = filed.find((x) => x.kind === kind);
       return { kind, dueDate: dueDate(month, kind), filedAt: f?.filed_at ?? null, note: f?.note ?? null };
     }),

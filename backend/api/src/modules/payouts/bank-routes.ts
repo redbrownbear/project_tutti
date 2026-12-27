@@ -151,7 +151,7 @@ export function registerAdminBankPayoutRoutes(app: App, deps: AppDeps) {
   app.put('/admin/tax-reports/:month/filings/:kind', async (c) => {
     const month = monthOf(c.req.param('month'));
     const kind = c.req.param('kind');
-    if (kind !== 'withholding' && kind !== 'statement') throw new BadRequest('신고 종류가 올바르지 않아요.');
+    if (kind !== 'withholding' && kind !== 'local' && kind !== 'statement') throw new BadRequest('신고 종류가 올바르지 않아요.');
     return c.json({ report: await setTaxFiling(deps.db, c.get('user').id, month, kind, await readBody(c, filingBody)) });
   });
 

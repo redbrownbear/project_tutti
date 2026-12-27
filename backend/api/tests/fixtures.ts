@@ -35,6 +35,9 @@ export type World = Awaited<ReturnType<typeof makeWorld>>;
  */
 export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]; payments?: PaymentDeps; payouts?: PayoutDeps; paypleHub?: PaypleHubDeps; bankPayout?: BankPayoutDeps; jobsToken?: string; push?: PushSender; liveKit?: LiveKitConfig } = {}) {
   const db: PGlite = await freshDb();
+  // 원천징수 세율은 날짜에 따라 바뀐다(0100: 2027-01-01부터 2% + 0.2%). 테스트는 실행하는 날과 상관없도록 3% + 0.3% 하나로 고정한다
+  await db.query(`delete from tax_rules where income_type = 'business'`);
+  await db.query(`insert into tax_rules (income_type, income_rate_bp, local_rate_bp, note) values ('business', 300, 30, '테스트 고정값')`);
   const storage = createMemoryStorage();
   const app = createApp({ verifyIdToken: fakeVerify, db, storage, corsOrigins: opts.corsOrigins, payments: opts.payments, payouts: opts.payouts, paypleHub: opts.paypleHub, bankPayout: opts.bankPayout, jobsToken: opts.jobsToken, push: opts.push, liveKit: opts.liveKit });
   // 마이그레이션이 영상 상한(0021)을 넣어 두므로 테스트 값으로 덮어쓴다
