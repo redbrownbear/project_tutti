@@ -24,7 +24,7 @@ export async function categoriesPage(el, { query }) {
       barEl.innerHTML = String(html`${select("root", "큰 분류", roots.map((r) => [r.id, r.name]), root?.id)}${isMusic ? select("genre", "장르", [["", "장르 전체"], ...Object.entries(GENRE)], genre) : ""}<span class="sp"></span><button type="button" class="btn p" id="add">+ 분야 추가</button>`);
       rows = categories.filter((c) => c.parentId === root?.id && (!genre || c.genre === genre)).sort((a, b) => G.indexOf(a.genre ?? null) - G.indexOf(b.genre ?? null) || a.sortOrder - b.sortOrder);
       if (!rows.length) return state.empty("등록한 분야가 없어요");
-      return html`<div class="tw"><table class="t"><colgroup><col style="width:110px"><col style="width:120px"><col><col style="width:110px"><col style="width:120px"><col style="width:110px"></colgroup><thead><tr><th>장르</th><th>순서</th><th>악기 · 분야</th><th class="num">선생님</th><th>오픈 알림</th><th>상태</th></tr></thead><tbody>${rows.map((c, i) => {
+      return html`<div class="tw"><table class="t"><colgroup><col style="width:110px"><col style="width:136px"><col><col style="width:110px"><col style="width:120px"><col style="width:110px"></colgroup><thead><tr><th>장르</th><th>순서</th><th>악기 · 분야</th><th class="num">선생님</th><th>오픈 알림</th><th>상태</th></tr></thead><tbody>${rows.map((c, i) => {
         const same = (n) => n && (n.genre ?? "") === (c.genre ?? "");
         const no = rows.slice(0, i + 1).filter(same).length;
         return html`<tr data-id="${c.id}"><td>${GENRE[c.genre] ?? "—"}</td><td><span class="mono" style="display:inline-block;min-width:20px">${no}</span> <button type="button" class="btn s" data-mv="-1" data-c="${c.id}" aria-label="${c.name} 위로"${same(rows[i - 1]) ? "" : html` disabled`}>↑</button> <button type="button" class="btn s" data-mv="1" data-c="${c.id}" aria-label="${c.name} 아래로"${same(rows[i + 1]) ? "" : html` disabled`}>↓</button></td>
@@ -128,7 +128,7 @@ export async function schoolsPage(el, { query }) {
     view(listEl, () => api.schools(), ({ schools }) => {
       rows = schools.filter((s) => !region || s.region === region);
       return rows.length
-        ? html`<div class="bar"><span class="cnt">${rows.length}곳</span></div><div class="tw"><table class="t"><colgroup><col style="width:80px"><col><col style="width:20%"><col style="width:26%"><col style="width:90px"></colgroup><thead><tr><th>묶음</th><th>정식 이름</th><th>약칭</th><th>영문 표기</th><th>노출</th></tr></thead><tbody>${rows.map(
+        ? html`<div class="bar"><span class="cnt">${rows.length}곳</span></div><div class="tw"><table class="t"><colgroup><col style="width:96px"><col><col style="width:20%"><col style="width:26%"><col style="width:100px"></colgroup><thead><tr><th>묶음</th><th>정식 이름</th><th>약칭</th><th>영문 표기</th><th>노출</th></tr></thead><tbody>${rows.map(
             (s) => html`<tr data-id="${s.id}"><td>${s.region === "overseas" ? "해외" : "국내"}</td><td class="wr"><b>${s.name}</b></td><td>${s.shortName ?? ""}</td><td class="wr">${s.nameEn ?? ""}</td><td><span class="chip ${s.isActive ? "g" : ""}">${s.isActive ? "보임" : "숨김"}</span></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("등록된 학교가 없어요", "선생님이 학교를 고를 수 있게 먼저 추가해 주세요.");

@@ -25,7 +25,7 @@ export async function paymentsPage(el, { query }) {
     const auto = tab === "auto";
     const draw = () => pagedTable(listEl, (cursor) => api.orders(auto ? { view: "expired", cursor } : { status: "refund_requested", cursor }), "orders", {
       empty: auto ? "자동 환불된 주문이 없어요" : "환불 대기 주문이 없어요",
-      head: html`<colgroup><col style="width:92px"><col><col style="width:90px"><col style="width:100px"><col style="width:26%"><col style="width:100px"><col style="width:134px"></colgroup>
+      head: html`<colgroup><col style="width:108px"><col><col style="width:90px"><col style="width:124px"><col style="width:26%"><col style="width:100px"><col style="width:156px"></colgroup>
         <thead><tr><th>주문번호</th><th>상품</th><th>학생</th><th>선생님</th><th>사유</th><th class="num">환불액</th><th>주문일</th></tr></thead>`,
       row: (o) => html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td class="wr"><b>${o.request?.title ?? o.title ?? "-"}</b></td><td>${mask(o.buyer)}</td><td>${nameOf(o.expert)}</td>
         <td class="wr">${o.expired ? (o.expired === "accept" ? "수락 기한 지남" : "도착 마감 지남") : "취소 · 환불 처리 중"}</td><td class="num">${won(o.amountKrw)}</td><td>${dateText(o.createdAt, true)}</td></tr>`,
@@ -36,7 +36,7 @@ export async function paymentsPage(el, { query }) {
   onFilter(el.querySelector("#f"), (v) => (location.hash = link("/payments", v)));
   const draw = () => pagedTable(listEl, (cursor) => api.payments({ status: status || undefined, kind: kind || undefined, q: q || undefined, cursor }), "payments", {
     empty: "조건에 맞는 결제가 없어요",
-    head: html`<colgroup><col style="width:132px"><col style="width:92px"><col style="width:92px"><col><col style="width:128px"><col style="width:90px"><col style="width:92px"><col style="width:92px"><col style="width:100px"><col style="width:116px"></colgroup>
+    head: html`<colgroup><col style="width:140px"><col style="width:100px"><col style="width:92px"><col><col style="width:128px"><col style="width:90px"><col style="width:92px"><col style="width:92px"><col style="width:100px"><col style="width:116px"></colgroup>
       <thead><tr><th>결제일</th><th>주문번호</th><th>상품</th><th>PG 거래번호</th><th>결제 수단</th><th>학생</th><th class="num">금액</th><th class="num">환불액</th><th>상태</th><th>주문 상태</th></tr></thead>`,
     row: (pm) => {
       const [pn, pc] = label(PAYMENT_STATUS, pm.status);

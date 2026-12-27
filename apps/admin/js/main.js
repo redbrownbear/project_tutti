@@ -3,7 +3,7 @@ import { api } from "./api.js";
 import { createRouter } from "./router.js";
 import { MENU, routes } from "./routes.js";
 import { isAdmin, logout, onSession, session, whenReady } from "./session.js";
-import { html } from "./shared/ui.js";
+import { html, raw } from "./shared/ui.js";
 
 const nav = document.getElementById("nav");
 const meEl = document.getElementById("me");
@@ -13,21 +13,46 @@ const day = document.getElementById("day");
 
 let badges = {};
 let badgeAt = 0;
-let showLater = false;
 let current = "";
+
+/** 펼쳐 둔 메뉴 묶음. 처음에는 자주 쓰는 회원 · 거래만 펴 두고, 바꾼 것은 이 브라우저에 기억한다 */
+const OPEN_KEY = "ll.admin.nav";
+/** 저장소를 막아 둔 브라우저에서도 메뉴는 그대로 쓴다(기억만 못 한다) */
+function savedOpen() {
+  try {
+    return JSON.parse(localStorage.getItem(OPEN_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+const open = new Set(savedOpen() ?? MENU.filter((g) => g.open).map((g) => g.group));
 
 function drawNav() {
   const item = (m) => {
     const n = m.badge ? badges[m.badge] : 0;
     return html`<a href="#${m.path}" data-path="${m.path}" class="${m.path === current ? "on" : ""}">${m.label}${n ? html`<em aria-label="처리 대기 ${n}건">${n}</em>` : ""}</a>`;
   };
-  nav.innerHTML = String(html`${MENU.map((g) => html`${g.group ? html`<h6>${g.group}</h6>` : ""}${g.later
-    ? html`<button type="button" class="later" aria-expanded="${showLater ? "true" : "false"}"><span>출시 뒤 메뉴 ${showLater ? "접기" : "보기"}</span><b>${g.items.length}</b></button>${showLater ? g.items.map(item) : ""}`
-    : g.items.map(item)}`)}`);
+  nav.innerHTML = String(html`${MENU.map((g) => {
+    if (!g.group) return g.items.map(item);
+    const on = open.has(g.group);
+    // 접힌 묶음은 안에 있는 처리 대기 수를 제목 옆에 모아 보인다
+    const sum = on ? 0 : g.items.reduce((a, m) => a + (m.badge ? Number(badges[m.badge] ?? 0) : 0), 0);
+    const head = g.later
+      ? html`<button type="button" class="ngh later" data-group="${g.group}" aria-expanded="${on ? "true" : "false"}"><span>출시 뒤 메뉴 ${on ? "접기" : "보기"}</span><em>${g.items.length}</em></button>`
+      : html`<button type="button" class="ngh" data-group="${g.group}" aria-expanded="${on ? "true" : "false"}"><span>${g.group}<i></i></span>${sum ? html`<em aria-label="처리 대기 ${sum}건">${sum}</em>` : ""}</button>`;
+    return html`<div class="ngw ${g.later ? "ngs" : ""}">${head}<div class="ng"${on ? "" : raw(" hidden")}>${g.items.map(item)}</div></div>`;
+  })}`);
 }
 nav.addEventListener("click", (e) => {
-  if (!e.target.closest(".later")) return;
-  showLater = !showLater;
+  const h = e.target.closest(".ngh");
+  if (!h) return;
+  const g = h.dataset.group;
+  if (!open.delete(g)) open.add(g);
+  try {
+    localStorage.setItem(OPEN_KEY, JSON.stringify([...open]));
+  } catch {
+    // 기억하지 못해도 접고 펴기는 된다
+  }
   drawNav();
 });
 drawNav();
@@ -69,9 +94,10 @@ const router = createRouter(routes, document.getElementById("main"), {
   after(route) {
     ttl.textContent = route?.title ?? "";
     tds.textContent = route?.desc ?? "";
-    document.title = `${route?.title ? `${route.title} · ` : ""}Lesson Link admin`;
+    document.title = `${route?.title ? `${route.title} · ` : ""}Lesson Link 관리자`;
     current = route?.path ?? "";
-    if (route?.later) showLater = true;
+    // 지금 화면이 든 묶음은 펴 둔다(주소로 바로 들어온 경우)
+    if (route?.group) open.add(route.group);
     drawDay();
     drawNav();
     // 좁은 화면은 메뉴가 가로 줄이라 지금 메뉴가 보이게 민다

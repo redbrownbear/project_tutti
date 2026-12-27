@@ -63,7 +63,7 @@ export async function ordersPage(el, { query }) {
   const listEl = el.querySelector("#list");
   const draw = () => pagedTable(listEl, (cursor) => api.orders({ ...filter, offset: cursor }), "orders", {
     empty: "조건에 맞는 주문이 없어요",
-    head: html`<colgroup><col style="width:92px"><col style="width:128px"><col style="width:112px"><col style="width:90px"><col style="width:90px"><col style="width:112px"><col><col style="width:92px"><col style="width:92px"></colgroup>
+    head: html`<colgroup><col style="width:108px"><col style="width:128px"><col style="width:112px"><col style="width:90px"><col style="width:90px"><col style="width:112px"><col><col style="width:92px"><col style="width:108px"></colgroup>
       <thead><tr><th>주문번호</th><th>상태</th><th>마감 · 확정</th><th>학생</th><th>선생님</th><th>장르 · 악기</th><th>곡 · 목표</th><th>점수 · 한마디</th><th class="num">결제액</th></tr></thead>`,
     row: (o) => html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td>${chips(o)}</td><td>${dueCell(o)}</td><td>${mask(o.buyer)}</td><td>${nameOf(o.expert)}</td>
       <td class="wr"><small>${GENRE[o.category?.genre] ?? ""}</small> ${o.category?.name ?? "-"}</td><td class="wr">${pieceCell(o)}</td><td>${scoreCell(o)}</td><td class="num">${won(o.amountKrw)}</td></tr>`,
@@ -83,7 +83,7 @@ async function marketOrders(el, q, go) {
   const listEl = el.querySelector("#list");
   const draw = () => pagedTable(listEl, (cursor) => api.orders({ kind: "note", q: q || undefined, cursor }), "orders", {
     empty: "악보마켓 주문이 없어요",
-    head: html`<colgroup><col style="width:92px"><col style="width:132px"><col style="width:90px"><col style="width:90px"><col><col style="width:128px"><col style="width:92px"><col style="width:92px"><col style="width:84px"><col style="width:88px"></colgroup>
+    head: html`<colgroup><col style="width:108px"><col style="width:132px"><col style="width:90px"><col style="width:90px"><col><col style="width:128px"><col style="width:92px"><col style="width:92px"><col style="width:84px"><col style="width:108px"></colgroup>
       <thead><tr><th>주문번호</th><th>결제일</th><th>학생</th><th>선생님</th><th>악보</th><th>결제 수단</th><th class="num">결제액</th><th class="num">선생님 정산</th><th>내려받기</th><th>상태</th></tr></thead>`,
     row: (o) => {
       const [n, c] = orderState(o);

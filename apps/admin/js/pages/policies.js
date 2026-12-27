@@ -98,7 +98,7 @@ export async function policiesPage(el) {
     view(sEl, () => api.policies(), (r) => {
       settings = [...r.settings].sort((a, b) => GROUPS.indexOf(metaOf(a)[0]) - GROUPS.indexOf(metaOf(b)[0]));
       drawHistory();
-      return html`<div class="tw"><table class="t"><colgroup><col style="width:104px"><col style="width:26%"><col style="width:21%"><col><col style="width:100px"><col style="width:72px"></colgroup>
+      return html`<div class="tw"><table class="t"><colgroup><col style="width:104px"><col style="width:26%"><col style="width:21%"><col><col style="width:100px"><col style="width:100px"></colgroup>
         <thead><tr><th>구분</th><th>항목</th><th>지금 값</th><th>설명</th><th>바뀐 날</th><th></th></tr></thead>
         <tbody>${settings.map((s) => {
           const [g, n, d] = metaOf(s);

@@ -33,7 +33,7 @@ export async function fixRequestsPage(el, { query }) {
       const rank = { escalated: 0, waiting: 1 };
       rows = [...fixRequests].sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2));
       if (!rows.length) return state.empty("보완 요청이 없어요");
-      return html`<div class="tw"><table class="t"><colgroup><col style="width:92px"><col style="width:22%"><col><col style="width:140px"><col style="width:90px"><col style="width:130px"><col style="width:96px"></colgroup>
+      return html`<div class="tw"><table class="t"><colgroup><col style="width:108px"><col style="width:22%"><col><col style="width:140px"><col style="width:90px"><col style="width:130px"><col style="width:132px"></colgroup>
         <thead><tr><th>주문번호</th><th>코멘트</th><th>이유</th><th>요청</th><th>남은 기한</th><th>상태</th><th></th></tr></thead>
         <tbody>${rows.map((f) => html`<tr data-id="${f.orderId}"><td class="mono">${orderNo(f.orderId)}</td><td class="wr"><b>${f.pieceTitle ?? f.orderTitle ?? "코멘트"}</b><br><small>${nameOf(f.expert)} · ${mask(f.buyer)}</small></td>
           <td class="wr">${REASON[f.reasonCode] ?? f.reasonCode}${f.body ? html`<br><small>학생: ${f.body}</small>` : ""}${f.replyBody ? html`<br><small>선생님: ${f.replyBody}</small>` : ""}${f.escalatedAt ? html`<br><small>${f.escalatedBy === "system" ? "답 기한 지남" : "답장에 동의 안 함"} · ${dateText(f.escalatedAt, true)}</small>` : ""}${f.closedNote ? html`<br><small>처리: ${f.closedNote}</small>` : ""}</td>
@@ -77,7 +77,7 @@ function orderList(el, tab) {
   const ext = tab === "extended";
   const draw = () => pagedTable(el, (cursor) => api.orders({ view: tab, cursor }), "orders", {
     empty: ext ? "마감을 미룬 주문이 없어요" : "자료 수정 요청이 없어요",
-    head: html`<colgroup><col style="width:92px"><col><col style="width:110px"><col style="width:90px"><col style="width:${ext ? "150px" : "30%"}"><col style="width:150px"><col style="width:120px"></colgroup>
+    head: html`<colgroup><col style="width:108px"><col><col style="width:110px"><col style="width:90px"><col style="width:${ext ? "150px" : "30%"}"><col style="width:150px"><col style="width:152px"></colgroup>
       <thead><tr><th>주문번호</th><th>코멘트</th><th>선생님</th><th>학생</th><th>${ext ? "지금 마감" : "보낸 말"}</th><th>${ext ? "미룬 때" : "요청한 때"}</th><th>상태</th></tr></thead>`,
     row: (o) => {
       const [n, c] = orderState(o);
