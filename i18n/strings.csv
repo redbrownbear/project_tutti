@@ -4158,7 +4158,7 @@ od.wait_check,학생 확인을 기다려요,Waiting for the student to confirm,�
 od.wait_check_sub,학생이 「확인」을 누르면 정산이 확정돼요. 누르지 않아도 {d}에 자동으로 확정돼요.,"Settlement is confirmed when the student taps “Confirm”. If they don't, it's confirmed automatically on {d}.",生徒が「確認」を押すと精算が確定します。押さなくても {d}に自動で確定します。,웹 v16 12-22
 od.wait_check_plain,학생이 「확인」을 누르면 정산이 확정돼요.,Settlement is confirmed when the student taps “Confirm”.,生徒が「確認」を押すと精算が確定します。,웹 v16 12-22
 od.accept_please,수락해 주세요,Please accept,受諾してください,웹 v16 12-22
-od.accept_sub,"자료를 보고 수락하면 학생은 취소할 수 없고, 수락한 날부터 {n}일 안에(오늘 수락하면 {d}까지) 코멘트를 보내야 해요. 기한 안에 수락하지 않으면 자동으로 취소되고 학생에게 전액 환불돼요.","Once you accept, the student can't cancel and you must send your comments within {n} days of accepting (by {d} if you accept today). If you don't accept in time, the request is cancelled automatically and the student is fully refunded.",受諾すると生徒はキャンセルできず、受諾日から{n}日以内(今日受諾すると {d}まで)にコメントを送る必要があります。期限内に受諾しないと自動でキャンセルされ、生徒に全額返金されます。,웹 v16 12-22
+od.accept_sub,"수락하면 학생은 취소할 수 없고, 수락한 날부터 {n}일 안에(오늘 수락하면 {d}까지) 코멘트를 보내야 해요. 기한 안에 수락하지 않으면 자동으로 취소되고 학생에게 전액 환불돼요.","Once you accept, the student can't cancel and you must send your comments within {n} days of accepting (by {d} if you accept today). If you don't accept in time, the request is cancelled automatically and the student is fully refunded.",受諾すると生徒はキャンセルできず、受諾日から{n}日以内(今日受諾すると {d}まで)にコメントを送る必要があります。期限内に受諾しないと自動でキャンセルされ、生徒に全額返金されます。,웹 v16 12-22
 od.c_fixing,보완 요청 처리 중,Handling revision request,補足リクエスト対応中,웹 v16 12-22
 cw.due,마감 {d},Due {d},締切 {d},웹 v16 12-22
 cw.exit,나가기,Exit,出る,웹 v16 12-22
