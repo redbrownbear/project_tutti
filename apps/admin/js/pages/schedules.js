@@ -1,6 +1,7 @@
 // 운영 메뉴 — 일정(콩쿠르 · 입시 · 오디션) 관리와 콩쿠르 일정 읽기 결과 확인.
 import { api } from "../api.js";
 import { busy, confirmDialog, html, state, toast, view } from "../shared/ui.js";
+import { catOptions } from "./catalog.js";
 
 const SCHEDULE_KIND = { competition: "콩쿠르", admission: "입시", audition: "오디션", other: "기타" };
 export async function schedulesPage(el) {

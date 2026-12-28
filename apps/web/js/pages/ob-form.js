@@ -7,7 +7,7 @@
 // 값은 F 한 곳에 두고, 누를 때마다 그 단계를 다시 그린다. 서버로는 profileBody(F)를 보낸다(값 검사는 서버가 다시 한다 — experts/profileFields.ts).
 // 선택지(분야 · 직위 · 전문 분야 · 단계 · 나이)는 서버 값 그대로 쓴다. 계열(건반 · 현악 …)은 화면에서 묶어 보여 주기만 한다.
 import { api } from "../api.js";
-import { LEVELS, instGroups, levelName } from "../onboarding.js";
+import { LEVELS, instGroups, levelName, levelValues } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
 import { html, raw } from "../shared/ui.js";
 import { isProfRole } from "../labels.js";
