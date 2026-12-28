@@ -437,7 +437,8 @@ const BODY = {
     const PROVIDER = { "kakao": "카카오톡", "naver": "네이버", "google.com": "Google", "apple.com": "Apple" };
     const prov = session.me?.signInProvider;
     const mail = session.me?.email ? session.me.email.replace(/^(.{2})[^@]*/, "$1***") : "";
-    const account = [prov ? tr("w16c.set_login_with", { provider: PROVIDER[prov] ?? prov }) : "", mail].filter(Boolean).join(" · ");
+    // 간편로그인 이름은 아는 것만 적는다(테스트 계정 같은 이메일 로그인은 이메일만)
+    const account = [PROVIDER[prov] ? tr("w16c.set_login_with", { provider: PROVIDER[prov] }) : "", mail].filter(Boolean).join(" · ");
     el.innerHTML = String(html`<div class="pn"><h3>${tr("w16c.set_noti")}</h3><div class="lst"><div><div class="gr"><b>${tr("w16c.set_core")}</b><small>${tr("w16c.set_core_sub")}</small></div><span class="st">${tr("w16c.set_always")}</span></div></div><div id="noti"></div></div>
       <div class="pn"><h3>${tr("my.terms_info")}</h3><div class="lst"><a href="/terms"><div class="gr">${tr("my.terms")}</div><span class="chev"></span></a><a href="/privacy"><div class="gr">${tr("my.privacy")}</div><span class="chev"></span></a><a href="/refund"><div class="gr">${tr("my.refund_policy")}</div><span class="chev"></span></a></div></div>
       <div class="pn"><h3>${tr("my.account")}</h3><div class="lst">${account ? html`<div><div class="gr"><b>${tr("w16c.set_login_account")}</b><small>${account}</small></div></div>` : ""}<button type="button" id="out"><div class="gr">${tr("my.logout")}</div><span class="chev"></span></button><button type="button" id="leave"><div class="gr" style="color:var(--red)">${tr("my.leave")}</div><span class="chev"></span></button></div></div>
