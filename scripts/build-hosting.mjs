@@ -64,9 +64,10 @@ if (!env.index) {
   await writeFile(path.join(out, "robots.txt"), "User-agent: *\nDisallow: /\n");
 }
 
-// 개발 사이트 표시: 화면 구석에 'DEV · TEST PAY' 띠(운영과 헷갈리지 않게, 결제는 토스 테스트 키)
+// 개발 사이트 표시: 화면 오른쪽 가장자리 가운데에 'DEV · TEST PAY' 띠(운영과 헷갈리지 않게, 결제는 테스트 키).
+// 아래 구석에 두면 모바일 아래 메뉴 · 관리자 왼쪽 메뉴의 마지막 줄을 가려서 가장자리 가운데로 옮겼다
 if (envName === "dev") {
-  const badge = `<div style="position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;background:#c0392b;color:#fff;font:600 11px/1 system-ui,sans-serif;letter-spacing:.06em;padding:6px 8px;border-radius:4px;opacity:.9">DEV · TEST PAY</div>`;
+  const badge = `<div style="position:fixed;right:0;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;z-index:2147483647;pointer-events:none;background:#c0392b;color:#fff;font:600 10px/1 system-ui,sans-serif;letter-spacing:.06em;padding:8px 4px;border-radius:4px 0 0 4px;opacity:.85">DEV · TEST PAY</div>`;
   for (const file of [indexHtml, path.join(out, "admin/index.html")]) {
     const html = await readFile(file, "utf8");
     const marked = html.replace(/<\/body>/, `  ${badge}\n  </body>`);
