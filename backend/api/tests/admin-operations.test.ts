@@ -48,6 +48,13 @@ describe('관리자 회원 · 주문 · 결제', () => {
       expect(experts.users[0].expertStatus).toBe('approved');
       const all = await w.json(await w.call('GET', '/admin/users', 'w-admin'));
       expect(all.users.find((u: any) => u.provider === 'kakao')).toBeTruthy();
+      // 가입 방법으로 거르기: 카카오 / 그 밖(Google · 이메일)
+      const kakao = await w.json(await w.call('GET', '/admin/users?provider=kakao', 'w-admin'));
+      expect(kakao.users.length).toBeGreaterThan(0);
+      expect(kakao.users.every((u: any) => u.provider === 'kakao')).toBe(true);
+      const rest = await w.json(await w.call('GET', '/admin/users?provider=firebase', 'w-admin'));
+      expect(rest.users.length).toBe(all.users.length - kakao.users.length);
+      expect(rest.users.every((u: any) => u.provider === 'firebase')).toBe(true);
 
       for (const q of ['role=boss', 'status=gone', 'limit=0', 'cursor=bad']) {
         expect((await w.call('GET', `/admin/users?${q}`, 'w-admin')).status).toBe(400);

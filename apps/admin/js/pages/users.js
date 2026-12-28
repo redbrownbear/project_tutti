@@ -26,10 +26,10 @@ export async function usersPage(el, { query }) {
   // 선생님 탭에서 id로 왔는데 선생님 프로필이 없으면 회원 상세로 연다
   if (query.tab === "experts") return expertsTab(el, query);
   const status = USER_STATUS[query.status] ? query.status : "";
-  const provider = ["kakao", "naver"].includes(query.provider) ? query.provider : "";
+  const provider = PROVIDER[query.provider] ? query.provider : "";
   el.innerHTML = String(html`${tabsHtml([["users", "학생"], ["experts", "선생님"]], "users")}
     <form class="bar" id="f"><input class="in q" name="q" value="${q}" placeholder="이름 · 이메일 · 회원 id" aria-label="찾기">
-      ${select("status", "상태", [["", "상태 전체"], ...Object.entries(USER_STATUS).map(([k, [n]]) => [k, n])], status)}${select("provider", "가입 방법", [["", "가입 방법 전체"], ["kakao", "카카오톡"], ["naver", "네이버"]], provider)}<button class="btn">찾기</button><span class="sp"></span><span class="cnt">가입은 카카오 · 네이버 간편로그인만</span></form><div id="list"></div>`);
+      ${select("status", "상태", [["", "상태 전체"], ...Object.entries(USER_STATUS).map(([k, [n]]) => [k, n])], status)}${select("provider", "가입 방법", [["", "가입 방법 전체"], ...Object.entries(PROVIDER)], provider)}<button class="btn">찾기</button><span class="sp"></span><span class="cnt">가입은 카카오 · 네이버 간편로그인만</span></form><div id="list"></div>`);
   onTabs(el, (k) => (location.hash = link("/users", { tab: k === "experts" ? k : "" })));
   onFilter(el.querySelector("#f"), (v) => (location.hash = link("/users", v)));
   const listEl = el.querySelector("#list");
@@ -104,7 +104,7 @@ export async function openUser(id, redraw) {
     return html`<div class="ph"><div><small>${u.roles.map((r) => ROLE[r] ?? r).join(" · ")}</small><h2>${u.displayName ?? "(이름 없음)"}<span class="chip ${sc}">${sn}</span></h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
       <div class="pb">
         <div class="sec"><h4>회원 정보</h4><dl class="kv"><dt>회원 번호</dt><dd class="mono">${orderNo(u.id)} <small>${u.id}</small></dd><dt>가입일</dt><dd>${dateText(u.createdAt, true)}</dd>
-          <dt>가입 방법</dt><dd>${PROVIDER[u.provider] ?? u.provider} <small>간편로그인</small></dd><dt>로그인 이메일</dt><dd>${u.email ?? "없음"}</dd>
+          <dt>가입 방법</dt><dd>${PROVIDER[u.provider] ?? u.provider}</dd><dt>로그인 이메일</dt><dd>${u.email ?? "없음"}</dd>
           <dt>만 14세 미만</dt><dd>${u.guardianConsentAt ? `보호자 동의 ${dateText(u.guardianConsentAt, true)}` : "해당 없음"}</dd>
           ${u.expertStatus ? html`<dt>선생님</dt><dd>${EXPERT_STATUS[u.expertStatus] ?? u.expertStatus} <a href="#/users?tab=experts&q=${u.id}">선생님 정보 열기</a></dd>` : ""}${u.deletedAt ? html`<dt>탈퇴</dt><dd>${dateText(u.deletedAt, true)}</dd>` : ""}</dl></div>
         <div class="sec"><h4>고객정보 <small>가입 질문 1번 · 선생님에게 안 보임</small></h4><dl class="kv">

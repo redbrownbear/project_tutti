@@ -22,7 +22,7 @@ export type AdminUser = {
   id: string;
   email: string | null;
   displayName: string | null;
-  /** 로그인 방법: kakao · naver · google 등(Firebase uid 앞부분으로 판단) */
+  /** 가입 방법: kakao · naver · firebase(Google · 이메일 로그인). Firebase uid 앞부분으로 판단 */
   provider: string;
   status: UserStatus;
   roles: Role[];
@@ -138,6 +138,9 @@ export async function listUsersForAdmin(
   if (opts.provider === 'kakao' || opts.provider === 'naver') {
     params.push(`${opts.provider}:%`);
     where.push(`u.firebase_uid like $${params.length}`);
+  } else if (opts.provider === 'firebase') {
+    // 카카오 · 네이버가 아닌 가입(Google · 이메일 로그인). 로그인 방법은 따로 저장하지 않아 uid 앞부분으로만 나눈다
+    where.push(`u.firebase_uid not like 'kakao:%' and u.firebase_uid not like 'naver:%'`);
   }
   if (opts.cursor) {
     params.push(opts.cursor.createdAt, opts.cursor.id);

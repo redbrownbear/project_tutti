@@ -44,8 +44,8 @@ export async function onboardingItemsPage(el) {
 
 export async function signupPage(el) {
   const kpi = (n, v, h) => html`<div class="kpi"><span>${n}</span><b style="font-family:var(--sans);font-size:16px;font-weight:700;line-height:1.8;white-space:normal">${v}</b><i style="white-space:normal">${h}</i></div>`;
-  el.innerHTML = String(html`<p class="note">카카오 · 네이버로 로그인하고 학생 / 선생님을 고른 뒤 가입 질문을 해요. 이미 가입한 계정이면 바로 홈으로 가요. 탈퇴는 <b>진행 중인 신청이 끝나야</b> 할 수 있고(선생님은 받은 요청 · 남은 정산까지), 되돌릴 수 없어요.</p>
-    <div class="kpis">${kpi("로그인 수단", "카카오 · 네이버", "따로 만드는 아이디 · 비밀번호 없음")}${kpi("만 14세 미만", "보호자 동의 필수", "보호자(법정대리인)가 대신 가입")}${kpi("결제 기록 보관", "5년", "전자상거래법")}${kpi("재가입", "같은 계정 가능", "새 계정이 되고 예전 기록은 복구 안 됨")}</div>
+  el.innerHTML = String(html`<p class="note">카카오 · 네이버 · Google로 로그인하고 학생 / 선생님을 고른 뒤 가입 질문을 해요. 이미 가입한 계정이면 바로 홈으로 가요. 탈퇴는 <b>진행 중인 신청이 끝나야</b> 할 수 있고(선생님은 받은 요청 · 남은 정산까지), 되돌릴 수 없어요.</p>
+    <div class="kpis">${kpi("로그인 수단", "카카오 · 네이버 · Google", "따로 만드는 아이디 · 비밀번호 없음")}${kpi("만 14세 미만", "보호자 동의 필수", "보호자(법정대리인)가 대신 가입")}${kpi("결제 기록 보관", "5년", "전자상거래법")}${kpi("재가입", "같은 계정 가능", "새 계정이 되고 예전 기록은 복구 안 됨")}</div>
     <div class="card"><h3>탈퇴한 회원</h3><div id="list"></div></div>`);
   const listEl = el.querySelector("#list");
   const draw = () => pagedTable(listEl, (cursor) => api.users({ status: "deleted", cursor }), "users", {
