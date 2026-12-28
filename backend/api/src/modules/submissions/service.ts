@@ -54,7 +54,7 @@ export type Submission = {
    * 연주(영상 · 녹음) — 주문한 서비스의 형식. 유튜브 링크로 낸 것이면 id가 null이고 youtube가 채워진다
    * (화면이 형식 · 길이를 그대로 쓰도록 fileType 'video'로 둔다).
    */
-  media: Omit<SubmissionMedia, 'id'> & { id: string | null };
+  media: Omit<SubmissionMedia, 'id'> & { id: string | null; /** 서버가 얼굴을 자동 모자이크한 영상이면 true(익명 신청과는 따로다) */ faceBlur: boolean };
   /** 유튜브 링크로 낸 연주. 선생님은 앱 · 웹 안에서 재생한다 */
   youtube: { id: string; url: string } | null;
   /** 악보(PDF · 사진). 선생님이 이 위에 필기한다. 없으면 null */
@@ -91,6 +91,7 @@ type SubmissionRow = {
   media_status: string | null;
   expires_at: string | null;
   expired: boolean;
+  face_blur: boolean | null;
   score: SubmissionMedia | null;
   order_status: OrderStatus;
   buyer_id: string;
@@ -102,7 +103,7 @@ const SELECT = `
          s.anonymous, s.face_confirmed_at::text, s.composer, s.piece_title, s.movement, s.purpose, s.want_scores,
          s.request_info, s.resubmit_note, s.media_carried, s.score_carried, s.score_imslp,
          m.id as media_id, m.file_type, m.mime_type, m.file_size::text, m.duration_ms, m.width, m.height,
-         m.status as media_status, m.expires_at::text,
+         m.status as media_status, m.expires_at::text, m.face_blur,
          (m.id is not null and (m.status <> 'uploaded' or (m.expires_at is not null and m.expires_at <= now()))) as expired,
          case when sc.id is null then null else json_build_object(
            'id', sc.id, 'fileType', sc.file_type, 'mimeType', sc.mime_type, 'fileSize', sc.file_size,
@@ -142,6 +143,7 @@ function toSubmission(r: SubmissionRow, userId: string): Submission {
       status: r.media_status ?? 'uploaded',
       expiresAt: r.expires_at,
       expired: r.expired,
+      faceBlur: r.face_blur === true,
     },
     youtube: r.youtube_id ? { id: r.youtube_id, url: `https://www.youtube.com/watch?v=${r.youtube_id}` } : null,
     score: r.score ? { ...r.score, fileSize: Number(r.score.fileSize) } : null,

@@ -51,7 +51,7 @@ export function goalRows(s, piece) {
 export function goalCard(s, piece) {
   if (!s) return "";
   const rows = goalRows(s, piece).filter(([, v]) => v);
-  if (s.anonymous && s.media?.fileType === "video") rows.push([t("v17c.k_face"), t("v17c.v_face")]);
+  if (s.media?.faceBlur) rows.push([t("v17c.k_face"), t("v17c.v_face")]);
   const memo = !s.request && s.note ? s.note : "";
   return html`<div class="pn w17gm"><h3>${t("v17c.gm_title")} <small>${t("v17c.gm_sub")}</small></h3><dl class="oddl">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}${memo ? html`<dt>${t("v17c.k_memo")}</dt><dd class="pre">${memo}</dd>` : ""}</dl></div>`;
 }

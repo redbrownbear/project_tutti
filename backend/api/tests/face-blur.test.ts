@@ -131,7 +131,10 @@ describe('job runner', () => {
     expect(n.map((x: any) => x.title)).toContain('얼굴 가리기가 끝났어요');
     // 이제 제출할 수 있다
     const order = await w.orderReady('u-job', 'video');
-    expect((await w.call('POST', `/orders/${order}/submissions`, 'u-job', { mediaId: m.id, faceConfirmed: true })).status).toBe(201);
+    const sent = await w.call('POST', `/orders/${order}/submissions`, 'u-job', { mediaId: m.id, faceConfirmed: true });
+    expect(sent.status).toBe(201);
+    // 선생님 화면의 '얼굴을 가린 영상' 표시는 이 값으로 정한다(익명 신청과는 따로)
+    expect((await w.json(sent)).submission.media.faceBlur).toBe(true);
     expect(await processNextJob(d)).toBe(false);
   });
 

@@ -191,6 +191,8 @@ describe('앱 v14 신청 5단계 항목', () => {
       piece: { composer: '쇼팽', title: '발라드 1번', movement: '코다', purpose: 'competition' },
     });
     expect(submission.faceConfirmedAt).not.toBeNull();
+    // 익명으로 신청해도 얼굴 모자이크를 하지 않은 영상은 '얼굴을 가린 영상'이 아니다
+    expect(submission.media.faceBlur).toBe(false);
   });
 
   it('서버가 얼굴을 가린 영상은 끝까지 보고 확인했다는 값이 있어야 낼 수 있다(익명과 따로, 12.27 시안)', async () => {
