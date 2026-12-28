@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { GENRE } from "../labels.js";
 import { html, state, view, won } from "../shared/ui.js";
-import { downloadCsv, krw, kstToday, link, MONTH_OPTIONS, onFilter, onTabs, select, tabsHtml, yearOptions } from "./kit.js";
+import { downloadCsv, instrumentOptions, krw, kstToday, link, MONTH_OPTIONS, onFilter, onTabs, select, tabsHtml, yearOptions } from "./kit.js";
 
 const TABS = [["teacher", "선생님별"], ["category", "과목별"]];
 const SORTS = [
@@ -35,7 +35,7 @@ export async function salesPage(el, { query }) {
     (form.innerHTML = String(html`${by === "teacher" ? html`<input class="in q" name="q" value="${q}" placeholder="선생님 이름 검색" aria-label="선생님 이름 검색">` : ""}
       ${select("year", "해", yearOptions(years), year)}${year ? select("month", "달", MONTH_OPTIONS, month) : ""}
       ${select("product", "상품", PRODUCTS, product)}${select("genre", "장르", [["", "장르 전체"], ...Object.entries(GENRE)], genre)}
-      ${select("categoryId", "과목", [["", "과목 전체"], ...categories.filter((c) => !genre || c.genre === genre).map((c) => [c.id, c.name])], categoryId)}
+      ${select("categoryId", "과목", [["", "과목 전체"], ...instrumentOptions(categories, { genre, keep: categoryId })], categoryId)}
       ${select("sort", "순서", SORTS.map(([k, n]) => [k, n]), sort[0])}<span class="sp"></span><button type="button" class="btn p" data-csv>엑셀 내려받기</button>`));
   drawFilter([today.year], []);
   onFilter(form, (v) => go({ ...v, year: v.year || "all", month: v.year ? v.month ?? "" : "", sort: v.sort === SORTS[0][0] ? "" : v.sort }));
@@ -47,7 +47,7 @@ export async function salesPage(el, { query }) {
     listEl,
     () => Promise.all([api.sales({ by, year, month, product, genre, categoryId }), api.categories()]),
     ([r, { categories }]) => {
-      drawFilter(r.years, categories.filter((c) => c.genre));
+      drawFilter(r.years, categories);
       total = r.total;
       shown = r.rows.filter((x) => !q || (x.name ?? "").includes(q)).sort((a, b) => sort[2](b) - sort[2](a));
       const period = year ? `${year}년${month ? ` ${month}월` : ""}` : "전체 기간";

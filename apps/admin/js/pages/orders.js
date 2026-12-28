@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { END_REASON, GENRE, GOAL, KIND, label, OPS_REVIEW, ORDER_STATUS, orderState, PAYMENT_STATUS, PURPOSE, SETTLEMENT_STATUS } from "../labels.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, msText, raw, toast, view, won } from "../shared/ui.js";
-import { daysBetween, dday, link, mask, mini, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { daysBetween, dday, instrumentOptions, link, mask, mini, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
 import { closeFix } from "./fixRequests.js";
 import { CANCELLED_BY, LESSON_CANCEL_REASON } from "./lessons.js";
 import { openPanel } from "./panel.js";
@@ -54,10 +54,8 @@ export async function ordersPage(el, { query }) {
     go({ q: v.q, view: t === "v" ? s : "", status: t === "s" ? s : "", genre: v.genre, category: v.genre && v.genre !== genre ? "" : v.category, scores: v.scores });
   });
   api.categories().then(({ categories }) => {
-    const root = categories.find((c) => c.slug === "music");
-    const list = categories.filter((c) => c.parentId && (c.isActive || c.id === query.category) && (genre ? c.genre === genre : c.parentId === root?.id));
     const box = el.querySelector("#cats");
-    if (box) box.outerHTML = String(select("category", "악기", [["", "악기 전체"], ...list.map((c) => [c.id, genre || !c.genre ? c.name : `${GENRE[c.genre]} · ${c.name}`])], query.category ?? ""));
+    if (box) box.outerHTML = String(select("category", "악기", [["", "악기 전체"], ...instrumentOptions(categories, { genre, keep: query.category })], query.category ?? ""));
   }, () => {});
   const filter = { kind: tab === "all" ? undefined : "crit", q: q || undefined, status: state[0] === "s" ? state.slice(2) : undefined, view: state[0] === "v" ? state.slice(2) : undefined, genre: genre || undefined, category: query.category || undefined, scores: scores || undefined, sort: "due" };
   const listEl = el.querySelector("#list");

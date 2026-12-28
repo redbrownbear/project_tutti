@@ -1,4 +1,5 @@
 // 어드민 v8 화면 조각 — 탭 · 작은 표 · 주문번호 · 이름 가림 · 남은 날.
+import { GENRE } from "../labels.js";
 import { html, raw } from "../shared/ui.js";
 
 /** 탭 줄. tabs = [값, 이름, 개수?]. 누르면 go(값) */
@@ -21,6 +22,17 @@ export const select = (name, label, options, cur) =>
 /** 고르면 바로 거르는 줄. 글자 칸은 Enter로 */
 /** 요일 이름. 정책값의 요일은 1 = 월 … 7 = 일 */
 export const WEEKDAY = ["", "월", "화", "수", "목", "금", "토", "일"];
+
+/**
+ * 악기(과목) 고르기 목록 — 주문 · 매출 분석 · 추천인 순위가 같이 쓴다.
+ * 숨긴 분야는 빼고(지금 고른 것은 남긴다), 장르를 안 골랐으면 「클래식 · 피아노」처럼 장르를 붙여 같은 이름을 구분한다.
+ */
+export function instrumentOptions(categories, { genre = "", keep = "" } = {}) {
+  const music = categories.find((c) => c.slug === "music");
+  return categories
+    .filter((c) => c.parentId && (c.isActive || c.id === keep) && (genre ? c.genre === genre : c.parentId === music?.id))
+    .map((c) => [c.id, genre || !c.genre ? c.name : `${GENRE[c.genre]} · ${c.name}`]);
+}
 
 export function onFilter(form, go) {
   const send = () => go(Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])));
