@@ -7,6 +7,7 @@ import { confirmDialog, html, raw, toast, won } from "../shared/ui.js";
 import { boldText, periodText, sentFold } from "./order-info.js";
 import { FIX_REASONS } from "./order-panels.js";
 import { reupCard } from "./order-reup.js";
+import { facePhoto } from "./v6-parts.js";
 
 const DAY = 86400_000;
 /** 12월 4일(한국 시간) */
@@ -217,18 +218,8 @@ export function teacherMini(o, expert) {
   const name = teacherName(o.service?.expertDisplayName);
   const days = hoursToDays(expert?.stats?.replyAvgHours);
   const sub = [td(o.service?.category?.name), days ? tr("w16c.t_reply", { n: days }) : ""].filter(Boolean).join(" · ");
-  return html`<a class="tmini" href="/teachers/${o.expertId}"><i>${name.slice(0, 1)}<span data-tphoto="${expert?.photoId ?? ""}"></span></i><div><b>${name}</b><small>${sub}</small></div></a>`;
+  return html`<a class="tmini" href="/teachers/${o.expertId}"><i>${name.slice(0, 1)}${facePhoto(o.expertId)}</i><div><b>${name}</b><small>${sub}</small></div></a>`;
 }
-/** 선생님 사진을 뒤늦게 채운다(없으면 첫 글자 그대로) */
-export async function mountTeacherPhoto(root) {
-  for (const el of root.querySelectorAll("[data-tphoto]")) {
-    const id = el.dataset.tphoto;
-    if (!id) continue;
-    const a = await api.mediaAccess(id).catch(() => null);
-    if (a?.url) el.outerHTML = `<img src="${a.url}" alt="">`;
-  }
-}
-
 /** 결제 직후 「신청이 끝났어요」(결제창에서 ?done=1로 돌아온 때 한 번) */
 /** 결제 수단 글: "신한 ****8821 · 일시불". 결제사가 돌려준 값만 쓴다(없으면 "") */
 export function payMethodText(p) {

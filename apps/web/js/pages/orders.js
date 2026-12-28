@@ -8,7 +8,7 @@ import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STEPS_EXPERT, 
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
 import { proOrderPage } from "./pro-order.js";
-import { askEscalate, buyerCritDetail, mountTeacherPhoto, payDone } from "./order-buyer.js";
+import { askEscalate, buyerCritDetail, payDone } from "./order-buyer.js";
 import { bindFold } from "./order-info.js";
 import { mountReup } from "./order-reup.js";
 import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, followUp, lessonPanel } from "./order-panels.js";
@@ -112,7 +112,6 @@ export async function orderPage(el, ctx) {
   if (o.lesson) renderMaterials(el.querySelector("#mats"), o);
   if (o.noResponse && o.myRole !== "expert") renderSimilar(el.querySelector("#similar .sim-list"), o);
   if (data.buyerCrit) {
-    mountTeacherPhoto(el);
     const cols = el.querySelector(".cols"); // 신청 완료 화면에는 없다
     if (cols) bindFold(cols);
     mountReup(el, o, data.subs[data.subs.length - 1], () => reload());
