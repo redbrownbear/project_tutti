@@ -19,6 +19,9 @@ export function link(path, params = {}) {
 export const select = (name, label, options, cur) =>
   html`<select class="sel" name="${name}" aria-label="${label}">${options.map(([k, n]) => html`<option value="${k}"${k === cur ? raw(" selected") : ""}>${n}</option>`)}</select>`;
 /** 고르면 바로 거르는 줄. 글자 칸은 Enter로 */
+/** 요일 이름. 정책값의 요일은 1 = 월 … 7 = 일 */
+export const WEEKDAY = ["", "월", "화", "수", "목", "금", "토", "일"];
+
 export function onFilter(form, go) {
   const send = () => go(Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])));
   form.addEventListener("submit", (e) => (e.preventDefault(), send()));

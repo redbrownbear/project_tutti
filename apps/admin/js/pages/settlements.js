@@ -6,7 +6,7 @@ import { bankPayoutsList } from "./bank-payouts.js";
 import { settlementDocsList } from "./settlement-docs.js";
 import { BIZ, KIND, SETTLEMENT_STATUS } from "../labels.js";
 import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { link, mini, onFilter, onTabs, select, tabsHtml } from "./kit.js";
+import { link, mini, onFilter, onTabs, select, tabsHtml, WEEKDAY } from "./kit.js";
 import { openPanel } from "./panel.js";
 
 const TABS = [["batches", "정산 묶음"], ["experts", "선생님별 명세"], ["items", "건별 정산 · 지급"], ["payouts", "지급 요청 내역"], ["bank", "자체 정산 지급"], ["docs", "정산 서류"]];
@@ -59,7 +59,6 @@ function batchDays(key) {
 const batchRange = (key) => batchDays(key).map((d) => d.slice(5)).join(" ~ ");
 /** 대상 기간이 아직 안 끝난 묶음 */
 const isOpen = (key) => batchDays(key)[1] >= today();
-const WEEKDAY = ["", "월", "화", "수", "목", "금", "토", "일"];
 /** 지금 정산 주기를 한 줄로(값은 정책에서 읽는다) */
 const cycleText = (c) =>
   c?.kind === "weekly"

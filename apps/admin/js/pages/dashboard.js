@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { auditText } from "../audit.js";
 import { label, ORDER_STATUS } from "../labels.js";
 import { dateText, html, raw, view, won } from "../shared/ui.js";
-import { dday, krw, kstToday, orderNo } from "./kit.js";
+import { dday, krw, kstToday, orderNo, WEEKDAY } from "./kit.js";
 import { openOrder } from "./orders.js";
 import { bindChart, chartHtml } from "./trend-chart.js";
 
@@ -89,6 +89,13 @@ export async function dashboardPage(el) {
   };
 }
 
+/** 정산 주기 한 줄 — 주 1회 정산이 켜져 있고 두 요일이 다 있으면 주 정산, 아니면 달 정산(서버 lib/settlementCycle.ts와 같은 기준) */
+function payCycle(v) {
+  const [start, pay] = [v.settlement_week_start, v.settlement_week_payday];
+  if (v.settlement_weekly === true && WEEKDAY[start] && WEEKDAY[pay]) return `정산은 주 1회 — ${WEEKDAY[start]}요일부터 7일 확정분을 다음 주 ${WEEKDAY[pay]}요일에 지급`;
+  return typeof v.settlement_payout_day === "number" ? `정산은 다음 달 ${v.settlement_payout_day}일에 지급` : "정산 지급일은 아직 정하지 않았어요";
+}
+
 /** 지금 정책값으로 적은 요약(값을 코드에 적지 않는다) */
 function rules(settings, fees) {
   const v = Object.fromEntries(settings.map((s) => [s.key, s.value]));
@@ -104,6 +111,6 @@ function rules(settings, fees) {
     `결제 후 ${days(v.order_accept_hours)} 안에 수락 → 수락한 날부터 ${days(v.order_feedback_deadline_hours)} 안에 도착, 넘으면 자동 전액 환불`,
     "자료를 다시 요청하면 마감이 멈춰요",
     "정산 확정은 학생 확인 또는 자동 확정 때 · 악보마켓은 결제 즉시",
-    typeof v.settlement_payout_day === "number" ? `정산은 다음 달 ${v.settlement_payout_day}일에 지급` : "정산 지급일은 아직 정하지 않았어요",
+    payCycle(v),
   ].map((t, i) => html`${i ? raw("<br>") : ""}${t}`);
 }
