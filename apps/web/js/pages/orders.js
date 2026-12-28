@@ -270,6 +270,7 @@ export async function orderPage(el, ctx) {
         reload();
       },
       laccept: async () => {
+        const req = o.lesson?.changeRequests?.find((r) => r.status === "open") ?? null;
         let startsAt;
         if (o.myRole === "expert" && !req?.proposedStartsAt) {
           const v = await pickTimeDialog({ title: tr("orders.143"), body: tr("orders.144"), expertId: o.expertId, serviceId: o.serviceId, ok: tr("orders.145"), messageLabel: tr("orders.146") });
