@@ -6,7 +6,7 @@
 // 얼굴 모자이크(서버가 자동으로 가림)는 켜져 있는 환경에서만 체크가 나온다(GET /policies/upload). 켜고 영상을 고르면 바로 올려 얼굴을 가리고,
 // 가린 영상을 끝까지 보고 확인해야 다음으로 간다. 유튜브 링크는 가릴 수 없다. 꺼진 환경에서는 직접 가린 영상을 올린다.
 import { api } from "../api.js";
-import { uploadMedia, uploadOne } from "../upload.js";
+import { playAccept, uploadMedia, uploadOne } from "../upload.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
 import { busy, bytesText, confirmDialog, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { t as tr } from "../shared/i18n.js";
@@ -62,9 +62,9 @@ export async function submitPage(el, { params }) {
       // 얼굴 가리기 처리 중이거나 끝난, 아직 내지 않은 영상(예전에 올린 것 이어 쓰기)
       const pending = order.service?.mediaType === "video" ? await api.pendingUploads().then((r) => r.items).catch(() => []) : [];
       if (order.myRole === "buyer" && order.status === "revision_requested") return { order, toOrder: true };
-      return { order, pending, policy, mzOn: order.service?.mediaType === "video" && up.faceBlurAuto === true };
+      return { order, pending, policy, types: up.types, mzOn: order.service?.mediaType === "video" && up.faceBlurAuto === true };
     },
-    ({ order: o, toOrder, mzOn }) => {
+    ({ order: o, toOrder, mzOn, types }) => {
       if (toOrder) return "";
       if (o.myRole !== "buyer" || !canUpload(o)) {
         return html`<div class="wrap pgh">${state.empty(tr("submit.cannot_upload"), tr("submit.cannot_upload_sub"), html`<a class="b" href="/orders/${o.id}">${tr("submit.to_order")}</a>`)}</div>`;
@@ -74,7 +74,7 @@ export async function submitPage(el, { params }) {
       const name = teacherName(o.service?.expertDisplayName);
       const chips = (id, list) => html`<div class="chips" id="${id}">${list.map((x) => html`<button type="button" class="chip" data-v="${x[0]}">${x[1]}</button>`)}</div>`;
       const ck = (id, label, on) => html`<label class="rqx"><input type="checkbox" id="${id}"${on ? raw(" checked") : ""}><span><b>${label}</b></span></label>`;
-      const accept = video ? "video/*" : o.service?.mediaType === "audio" ? "audio/*,.m4a,.mp3,.wav" : o.service?.mediaType === "image" ? "image/*" : "application/pdf,image/*";
+      const accept = playAccept(o.service?.mediaType, types);
       const fileSub = pre && o.service?.perMinuteKrw ? tr("v17d.rq_file_sub") : video ? tr("submit.video_limit") : tr("submit.audio_limit");
       const tips = [["v17d.rq_tip1", "v17d.rq_tip1s"], ...(video ? [["v17d.rq_tip2", "v17d.rq_tip2s"]] : []), ["v17d.rq_tip3", "v17d.rq_tip3s"], ...(video ? [["v17d.rq_tip4", "v17d.rq_tip4s"]] : [])];
       return html`<div class="wrap rq16"><div class="pgh"><a class="back" href="${pre ? `/teachers/${o.expertId}` : `/orders/${o.id}`}">${pre ? name : tr("submit.order_detail")}</a><div class="eyebrow">Request</div>
@@ -98,7 +98,7 @@ export async function submitPage(el, { params }) {
           </div>
           <div class="pn"><h3><i>2</i>${tr("v16.rq_score")}</h3>
             <div class="w17sd" id="scorePick"><button type="button" id="imslpOpen" aria-expanded="false" aria-controls="imslpWrap">${IC_FIND}<div><b>${tr("v17d.rq_sc_find")}</b><small>${tr("v17d.rq_sc_find_sub")}</small></div></button>
-              <label><input type="file" id="score" accept="application/pdf,image/*" hidden>${IC_DOC}<div><b>${tr("v17d.rq_sc_pick")}</b><small>${tr("v17d.rq_sc_pick_sub")}</small></div></label></div>
+              <label><input type="file" id="score" accept="${playAccept("score", types)}" hidden>${IC_DOC}<div><b>${tr("v17d.rq_sc_pick")}</b><small>${tr("v17d.rq_sc_pick_sub")}</small></div></label></div>
             <div id="pickedScore"></div><div id="imslpWrap" hidden>${imslpPanel()}</div></div>
           <div class="pn"><h3><i>3</i>${tr("v16.rq_piece_sec")}</h3>
             <label class="lab" for="piece">${tr("v16.rq_piece")}</label><input class="inp" id="piece" maxlength="100" autocomplete="off">

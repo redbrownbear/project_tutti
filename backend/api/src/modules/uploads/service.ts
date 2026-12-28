@@ -125,6 +125,20 @@ const EXT_MIME: Record<string, string> = {
 };
 
 /** 용도별로 받는 파일 유형 */
+/**
+ * 올리기 화면이 파일 고르기 창에 쓸 형식(유형별 MIME · 확장자). 받는 형식은 설정값 `upload_limits`라서 화면에 적어 두지 않고 여기서 알려 준다.
+ * 설정이 아직 없으면 빈 값(화면은 종류만으로 거른다).
+ */
+export async function uploadTypes(db: SqlExecutor): Promise<Partial<Record<FileType, Pick<UploadLimit, 'mimeTypes' | 'extensions'>>>> {
+  const limits = (await getSetting<UploadLimits>(db, 'upload_limits')) ?? {};
+  const out: Partial<Record<FileType, Pick<UploadLimit, 'mimeTypes' | 'extensions'>>> = {};
+  for (const t of FILE_TYPES) {
+    const l = limits[t];
+    if (l) out[t] = { mimeTypes: l.mimeTypes, extensions: l.extensions };
+  }
+  return out;
+}
+
 function allowedTypesFor(purpose: UploadPurpose): FileType[] {
   if (purpose === 'voice_feedback') return ['audio'];
   if (purpose === 'feedback_page' || purpose === 'note_page') return ['image'];

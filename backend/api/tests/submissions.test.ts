@@ -197,7 +197,10 @@ describe('앱 v14 신청 5단계 항목', () => {
 
   it('서버가 얼굴을 가린 영상은 끝까지 보고 확인했다는 값이 있어야 낼 수 있다(익명과 따로, 12.27 시안)', async () => {
     await w.db.query(`update app_settings set value = 'true' where key = 'face_blur_auto_enabled'`);
-    expect((await w.json(await w.call('GET', '/policies/upload'))).faceBlurAuto).toBe(true);
+    const policy = await w.json(await w.call('GET', '/policies/upload'));
+    expect(policy.faceBlurAuto).toBe(true);
+    // 받는 파일 형식도 함께 알려 준다(설정값 upload_limits 그대로) — 화면의 파일 고르기 창이 이것만 보여 준다
+    expect(policy.types.video).toEqual({ mimeTypes: ['video/mp4', 'video/quicktime'], extensions: ['mp4', 'mov'] });
     const orderId = await w.orderReady('mz-buyer', 'video');
     const pre = await w.json(
       await w.call('POST', '/uploads/presign', 'mz-buyer', { purpose: 'submission', fileName: 'p.mp4', mimeType: 'video/mp4', sizeBytes: 10, faceBlur: true }),

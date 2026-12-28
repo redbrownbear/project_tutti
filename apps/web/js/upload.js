@@ -8,6 +8,18 @@ export function checkPhoto(file) {
   if (!PHOTO_ACCEPT.split(",").includes(file.type)) throw new Error(t("ob.photo_format"));
 }
 
+/**
+ * 연주 파일 고르기 창이 보여 줄 형식. 서버가 받는 형식(GET /policies/upload의 types, 설정값)만 보여 줘서 고른 뒤에 거절되는 일을 줄인다.
+ * 서버 값을 모르면 종류만으로 거른다. kind = 상품의 mediaType(video · audio · image · 그 밖은 악보 = PDF · 사진)
+ */
+export function playAccept(kind, types = {}) {
+  const of = (...names) => names.flatMap((n) => [...(types[n]?.mimeTypes ?? []), ...(types[n]?.extensions ?? []).map((e) => `.${e}`)]).join(",");
+  if (kind === "video") return of("video") || "video/*";
+  if (kind === "audio") return of("audio") || "audio/*";
+  if (kind === "image") return of("image") || "image/*";
+  return of("document", "image") || "application/pdf,image/*";
+}
+
 /** presign → 저장소에 올리기 → complete. 올린 파일의 media id를 돌려준다. */
 export async function uploadOne(f, onLoaded = () => {}, msg = { textContent: "" }, purpose = "submission") {
   return (await uploadMedia(f, { onLoaded, msg, purpose })).id;

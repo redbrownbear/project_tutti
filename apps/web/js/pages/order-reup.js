@@ -1,7 +1,7 @@
 // 학생 「자료 다시 올리기」 칸(웹 v17): 선생님이 자료를 다시 요청했을 때 주문 상세 안에서 바꿀 것만 고른다.
 // 안 바꾼 파일 · 질문 · 목표 · 보이는 이름은 서버가 앞 제출물에서 이어받는다.
 import { api } from "../api.js";
-import { uploadMedia, uploadOne } from "../upload.js";
+import { playAccept, uploadMedia, uploadOne } from "../upload.js";
 import { t } from "../shared/i18n.js";
 import { bytesText, html, toast } from "../shared/ui.js";
 import { youtubeIdOf } from "../youtube.js";
@@ -10,12 +10,11 @@ const isVideo = (o) => o.service?.mediaType === "video";
 
 export function reupCard(o, s, reason) {
   const video = isVideo(o);
-  const accept = video ? "video/*" : o.service?.mediaType === "audio" ? "audio/*,.m4a,.mp3,.wav" : o.service?.mediaType === "image" ? "image/*" : "application/pdf,image/*";
-  const row = (k, name, first, acc) => html`<div class="f" data-re="${k}"><div><b>${name}</b><small data-first="${first}">${first}</small></div><button type="button" class="b sm" data-re-drop hidden>${t("v17c.re_drop")}</button><label class="b sm">${t("v17c.re_pick")}<input type="file" accept="${acc}" hidden></label></div>`;
+  const row = (k, name, first, kind) => html`<div class="f" data-re="${k}"><div><b>${name}</b><small data-first="${first}">${first}</small></div><button type="button" class="b sm" data-re-drop hidden>${t("v17c.re_drop")}</button><label class="b sm">${t("v17c.re_pick")}<input type="file" accept="${playAccept(kind)}" data-kind="${kind}" hidden></label></div>`;
   const first = (m, yt) => [t("v17c.re_first"), yt ? "YouTube" : m ? bytesText(m.fileSize) : ""].filter(Boolean).join(" · ");
   return html`<div class="pn w17re" id="reup"><h3>${t("v17c.re_title")}</h3>${reason ? html`<p class="why">${t("v17c.re_why")} · ${reason}</p>` : ""}
-    ${["video", "audio"].includes(o.service?.mediaType) ? row("score", t("v17c.re_score"), s?.score ? first(s.score) : s?.scoreImslp ? `IMSLP · ${s.scoreImslp.name}` : t("v17c.v_none"), "application/pdf,image/*") : ""}
-    ${row("play", t("v17c.re_play"), first(s?.media, s?.youtube), accept)}
+    ${["video", "audio"].includes(o.service?.mediaType) ? row("score", t("v17c.re_score"), s?.score ? first(s.score) : s?.scoreImslp ? `IMSLP · ${s.scoreImslp.name}` : t("v17c.v_none"), "score") : ""}
+    ${row("play", t("v17c.re_play"), first(s?.media, s?.youtube), o.service?.mediaType ?? "score")}
     ${video ? html`<input class="inp" data-re-yt inputmode="url" autocomplete="off" style="margin-top:8px" aria-label="${t("v17c.re_yt")}" placeholder="${t("v17c.re_yt")}">` : ""}
     ${video ? html`<p class="note" data-re-face hidden>${t("v17d.re_face_note")}</p>` : ""}
     <label class="lab" for="reMsg">${t("v17c.re_msg")} <small>${t("v16.rq_optional")}</small></label><textarea class="inp" id="reMsg" rows="2" maxlength="1000" placeholder="${t("v17c.re_msg_ph")}"></textarea>
@@ -26,6 +25,8 @@ export function reupCard(o, s, reason) {
 export function mountReup(el, o, s, done) {
   const box = el.querySelector("#reup");
   if (!box) return;
+  // 파일 고르기 창은 서버가 받는 형식만 보여 준다(값을 받기 전에는 종류만으로 거른다)
+  api.uploadPolicy().then(({ types }) => box.querySelectorAll("input[data-kind]").forEach((i) => (i.accept = playAccept(i.dataset.kind, types)))).catch(() => {});
   const pick = { score: null, play: null, yt: null };
   let sending = false;
   const send = box.querySelector("[data-re-send]");
