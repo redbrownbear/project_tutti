@@ -95,7 +95,7 @@ async function expertsTab(el, query) {
   const match = (x) => {
     const c = x.onboarding?.career ?? {};
     const teaching = c.teaching ?? [];
-    const words = [x.displayName, ...x.categories.flatMap((k) => [k.name, GENRE[k.genre]]), ...(c.education ?? []).map((e) => e.school), ...teaching.map((t) => t.school)];
+    const words = [x.displayName, ...x.categories.flatMap((k) => [k.name, GENRE[k.genre]]), ...(c.education ?? []).map((e) => e.school), ...(c.extraEducation ?? []).flatMap((e) => [e.course, e.school]), ...teaching.map((t) => t.school)];
     return (
       (!status || x.status === status) &&
       (!genre || x.categories.some((k) => k.genre === genre)) &&

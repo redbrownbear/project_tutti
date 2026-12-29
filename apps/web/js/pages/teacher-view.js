@@ -116,11 +116,12 @@ export function careerHtml(tc, creds = null) {
   const rows = [];
   const degree = c.degree ?? edu.at(-1)?.level;
   if (DEGREE_FULL[degree]) rows.push([t("profile_v14.057"), DEGREE_FULL[degree]]);
-  const known = new Set(edu.map((e) => e.school));
+  const known = new Set([...edu, ...(c.extraEducation ?? [])].map((e) => e.school));
   const alumni = (creds?.schools ?? []).filter((s) => s.relation === "alumni" && !known.has(s.name));
   const schools = [
     ...edu.map((e) => html`<small>${DEGREE_FULL[e.level] ?? ""}</small>${e.school}${e.major ? ` · ${e.major}` : ""}${e.status === "enrolled" ? html` <span class="w15r">${t("teacher.enrolled")}</span>` : e.status === "completed" ? html` <span class="w15r">${t("teacher.completed_course")}</span>` : ""}`),
     ...alumni.map((s) => html`<small>${s.detail ?? ""}</small>${s.name}`),
+    ...(c.extraEducation ?? []).map((e) => html`<small>${e.course ?? ""}</small>${e.school}`),
   ];
   if (schools.length) rows.push([t("credentials.077"), list(schools)]);
   const teaching = [...(c.teaching ?? []).map((x) => [x.school, teachRole(x.role)]), ...(creds?.schools ?? []).filter((s) => s.relation === "teaching").map((s) => [s.name, s.detail ?? ""])];

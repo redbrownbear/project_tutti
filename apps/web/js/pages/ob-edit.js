@@ -31,7 +31,7 @@ export function editStep(key, cur, onSaved = () => {}) {
   const needDocs = () => {
     const a = before.career;
     const b = profileBody(F).career;
-    if (step.k === "edu") return J([a.degree, a.education]) !== J([b.degree, b.education]) ? ["education"] : [];
+    if (step.k === "edu") return J([a.degree, a.education, a.extraEducation ?? []]) !== J([b.degree, b.education, b.extraEducation]) ? ["education"] : [];
     const out = [];
     if (J([a.teaching, a.performing, a.management]) !== J([b.teaching, b.performing, b.management]) && docNeed(F).includes("employment")) out.push("employment");
     if (J(a.awards) !== J(b.awards) && docNeed(F).includes("award")) out.push("award");
@@ -107,7 +107,7 @@ export function editStep(key, cur, onSaved = () => {}) {
         const fileId = await uploadOne(f, undefined, undefined, "verification");
         await api.addExpertDocument({ kind: k, title: `${docName(k)} · ${f.name}`.slice(0, 100), fileId });
       }
-      await api.updateExpertProfile({ career: step.k === "edu" ? { ...before.career, degree: c.degree, education: c.education } : { ...before.career, teaching: c.teaching, awards: c.awards, performing: c.performing, management: c.management } });
+      await api.updateExpertProfile({ career: step.k === "edu" ? { ...before.career, degree: c.degree, education: c.education, extraEducation: c.extraEducation } : { ...before.career, teaching: c.teaching, awards: c.awards, performing: c.performing, management: c.management } });
       return need.length > 0;
     } else {
       await api.updateExpertProfile({ headline: b.headline, bio: b.bio, specialties: b.specialties, teachingStyle: null, landingPhoto: b.landingPhoto });

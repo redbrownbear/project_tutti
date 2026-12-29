@@ -272,7 +272,19 @@
 :where(#ob16, #ob16su) .obaw .r .obin { flex: 1; min-width: 0; }
 :where(#ob16, #ob16su) .obaw .r .obx { height: 40px; margin: 0 -4px 6px 0; cursor: pointer; }
 :where(#ob16, #ob16su) .obaw .obaddw { margin-top: 4px; }
-:where(#ob16, #ob16su) .obpf .obin::placeholder { text-overflow: ellipsis; }
+/* 4단계 추가 학력: 왼쪽 과정, 오른쪽 학교 */
+:where(#ob16, #ob16su) .obex .obrw { display: flex; gap: 6px; align-items: flex-start; }
+:where(#ob16, #ob16su) .obex .obrw .obin { flex: 1; min-width: 0; }
+:where(#ob16, #ob16su) .obex .obrw .obx { cursor: pointer; }
+:where(#ob16, #ob16su) .obex > .obaddw { margin-top: 0; }
+/* 휴대폰: 두 칸을 나란히 두면 글자가 안 보여 과정 아래에 학교를 둔다(「왼쪽 · 오른쪽」 안내는 뺀다) */
+@media (max-width: 480px) {
+  :where(#ob16, #ob16su) .obex .obrw { display: grid; grid-template-columns: 1fr 36px; gap: 0 6px; margin-bottom: 8px; }
+  :where(#ob16, #ob16su) .obex .obrw .obin { grid-column: 1; }
+  :where(#ob16, #ob16su) .obex .obrw .obx { grid-column: 2; grid-row: 1 / span 2; height: 100%; }
+  :where(#ob16, #ob16su) .obg:has(.obex) > .oblab small { display: none; }
+}
+:where(#ob16, #ob16su) .obin::placeholder { text-overflow: ellipsis; }
 :where(#ob16, #ob16su) .obpn { margin: 2px 0 10px; font-size: 13px; line-height: 1.5; color: #66665f; word-break: keep-all; }
 @media (max-width: 600px) {
   :where(#ob16, #ob16su) .obpf .obin { padding-left: 12px; padding-right: 8px; }

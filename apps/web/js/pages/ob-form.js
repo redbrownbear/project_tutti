@@ -53,6 +53,7 @@ const SCHOOLS = [
 const SLOTS = { un: 2, ms: 3, dr: 4 };
 /** 한 줄 소개 글자 수(12.27 시안: 40 → 24자 · 필수). 서버 experts/profileFields.ts HEADLINE_MAX와 같은 값 */
 export const HEADLINE_MAX = 24;
+const MAX_EX = 6;
 const MAX_AFF = 8;
 const MAX_AW = 20;
 const MAX_PERF = 10;
@@ -106,6 +107,7 @@ export function formState({ profile = null, form = null, contact = null, photoId
     hsOn: !!edu.hs?.school,
     sch: { hs: edu.hs?.school ?? "", un: edu.un?.school ?? "", ms: edu.ms?.school ?? "", dr: edu.dr?.school ?? "" },
     eduRest: edu,
+    ex: (c.extraEducation ?? []).map((x) => ({ course: x.course ?? "", school: x.school })),
     // 재직 · 출강: 학교 + 「교수」 체크(12.27). role은 예전에 고른 직위(그대로 두면 그 값으로 다시 보낸다)
     aff: (c.teaching ?? []).length ? c.teaching.map((x) => ({ school: x.school, role: x.role, prof: isProfRole(x.role) })) : [{ school: "", prof: false }],
     aw: (c.awards ?? []).length ? c.awards.map((a) => ({ ...a })) : [{ title: "", intl: false }],
@@ -122,6 +124,8 @@ export function formState({ profile = null, form = null, contact = null, photoId
 }
 
 // 적은 줄만(빈 칸은 뺀다)
+/** 추가 학력(과정 · 학교). 둘 다 비운 줄은 뺀다 */
+const extras = (F) => F.ex.map((x) => ({ course: x.course.trim(), school: x.school.trim() })).filter((x) => x.course || x.school);
 const awards = (F) => F.aw.filter((a) => a.title && a.title.trim());
 const perfs = (F) => F.perf.map((x) => x.trim()).filter(Boolean);
 const affs = (F) => F.aff.filter((a) => a.school.trim());
@@ -157,6 +161,7 @@ export function profileBody(F) {
     career: {
       degree: F.deg || null,
       education,
+      extraEducation: extras(F),
       teaching: affs(F).map((a) => ({ school: a.school.trim(), role: affRole(a) })),
       awards: awards(F).map((a) => ({ title: a.title.trim(), ...(a.year ? { year: a.year } : {}), ...(a.intl ? { intl: true } : {}) })),
       judging: F.judging,
@@ -229,7 +234,9 @@ export function stepBody(F, S, ctx = {}) {
     const rows = SCHOOLS.slice(0, SLOTS[F.deg] ?? 2).filter(([v]) => v !== "hs" || F.hsOn);
     return html`${grp(t("profile_v14.057"), "", 1, html`<div class="obseg">${DEGREES.map(([v, n]) => chip("data-obdeg", v, F.deg === v, n))}</div>`)}
       ${grp(t("credentials.077"), "", 0, html`<div class="obst">${rows.map(([v, n, ph]) => html`<label${v === "hs" ? raw(' class="hsx"') : ""}><span>${n}</span><input class="obin" data-obsch="${v}" value="${F.sch[v]}" placeholder="${ph}" maxlength="40" autocomplete="off">${v === "hs" ? html`<button type="button" class="obx" data-obhsx aria-label="${t("credentials.020")}">✕</button>` : ""}</label>`)}</div>
-        ${F.hsOn ? "" : html`<button type="button" class="obaddw" data-obhsadd>＋ ${t("o16.hs_add")}</button>`}`)}`;
+        ${F.hsOn ? "" : html`<button type="button" class="obaddw" data-obhsadd>＋ ${t("o16.hs_add")}</button>`}`)}
+      ${grp(t("o16.ex_h"), t("o16.ex_sub"), 0, html`<div class="obex">${F.ex.map((x, i) => html`<div class="obrw"><input class="obin" data-obex="${i}" data-k="course" value="${x.course}" placeholder="${t("o16.ph_ex_course")}" maxlength="40" autocomplete="off"><input class="obin" data-obex="${i}" data-k="school" value="${x.school}" placeholder="${t("o16.ph_ex_school")}" maxlength="60" autocomplete="off"><button type="button" class="obx" data-obexx="${i}" aria-label="${t("credentials.020")}">✕</button></div>`)}
+        <button type="button" class="obaddw" data-obexadd>＋ ${t("o16.ex_add")}</button></div>`)}`;
   }
   if (k === "car") {
     // 한 칸에 하나씩, 「＋ 추가」로 줄을 늘린다. 두 줄부터 ✕로 뺄 수 있다(12.27)
@@ -291,7 +298,10 @@ export function missing(F, S, ctx = {}) {
     else if (noLevel(F).length) m.push(["lv", t("v17a.need_lv_each", { goals: noLevel(F).map((g) => t("v17a.quoted", { name: WHO_NAME[g] })).join(" ") })]);
     if (!F.age.length) m.push(["age", t("o16.need_age")]);
   }
-  if (k === "edu" && !F.deg) m.push(["deg", t("ob.need_degree")]);
+  if (k === "edu") {
+    if (!F.deg) m.push(["deg", t("ob.need_degree")]);
+    if (extras(F).some((x) => !x.school)) m.push(["ex", t("o16.need_ex_school")]);
+  }
   if (k === "me") {
     if (!F.short.trim()) m.push(["short", t("v17d.need_short")]);
     else if (F.short.trim().length > HEADLINE_MAX) m.push(["short", t("v17d.short_long", { n: HEADLINE_MAX })]);
@@ -305,7 +315,7 @@ export function missing(F, S, ctx = {}) {
   return m;
 }
 export const errBox = (errs) => (errs.length ? html`<div class="oberr" role="alert"><b>${t("o16.err_title")}</b><ul>${errs.map(([, msg]) => html`<li>${msg}</li>`)}</ul></div>` : "");
-const ERR_SEL = { ph: ".obphoto .pf", sex: "[data-obsex]", inst: "[data-obinst]", who: "[data-obwho]", lv: ".w17ls:not(:has(.on)) [data-oblv]", age: "[data-obage]", deg: "[data-obdeg]", agree: ".obck:last-of-type" };
+const ERR_SEL = { ph: ".obphoto .pf", sex: "[data-obsex]", inst: "[data-obinst]", who: "[data-obwho]", lv: ".w17ls:not(:has(.on)) [data-oblv]", age: "[data-obage]", deg: "[data-obdeg]", ex: '[data-obex][data-k="school"]:placeholder-shown', agree: ".obck:last-of-type" };
 /** 빠진 칸에 빨간 테두리를 두르고, 첫 칸을 돌려준다(그리로 스크롤) */
 export function markErrors(root, errs) {
   let first = null;
@@ -339,6 +349,7 @@ function write(F, target, root) {
     return true;
   }
   if (target.dataset.obsch) return ((F.sch[target.dataset.obsch] = target.value), true);
+  if (target.dataset.obex != null) return ((F.ex[Number(target.dataset.obex)][target.dataset.k] = target.value), true);
   if (target.dataset.obaw != null) return ((F.aw[Number(target.dataset.obaw)].title = target.value), true);
   if (target.dataset.obpf != null) return ((F.perf[Number(target.dataset.obpf)] = target.value), true);
   if (target.dataset.obaff != null) return ((F.aff[Number(target.dataset.obaff)].school = target.value), true);
@@ -389,7 +400,11 @@ export function onClick(F, c, ctx = {}) {
   else if ("obhsx" in d) {
     F.hsOn = false;
     F.sch.hs = "";
-  } else if ("obaffadd" in d) {
+  } else if ("obexadd" in d) {
+    if (F.ex.length >= MAX_EX) return { toast: t("profile_v14.079") };
+    F.ex.push({ course: "", school: "" });
+  } else if (d.obexx != null) F.ex.splice(Number(d.obexx), 1);
+  else if ("obaffadd" in d) {
     if (F.aff.length >= MAX_AFF) return { toast: t("profile_v14.079") };
     F.aff.push({ school: "", prof: false });
   } else if (d.obaffx != null) F.aff.splice(Number(d.obaffx), 1);

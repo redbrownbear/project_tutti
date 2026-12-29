@@ -78,6 +78,7 @@ export async function proProfilePage(el) {
         ${sec("edu", "edu", t("teacher.education"), t("mp.recheck"), [
           [t("mp.degree"), c.degree ? (DEGREE[c.degree] ?? c.degree) : ""],
           [t("mp.schools"), edu.length ? html`<div class="w15sls">${edu.map((e) => html`<span class="w15sl"><small>${SCHOOL[e.level] ?? ""}</small>${e.school}${e.major ? ` · ${e.major}` : ""}${e.status === "enrolled" ? ` ${t("teacher.enrolled")}` : e.status === "completed" ? ` ${t("teacher.completed_course")}` : ""}</span>`)}</div>` : ""],
+          ...((c.extraEducation ?? []).length ? [[t("o16.ex_h"), html`<div class="w15sls">${c.extraEducation.map((e) => html`<span class="w15sl"><small>${e.course ?? ""}</small>${e.school}</span>`)}</div>`]] : []),
         ])}
         ${sec("car", "career", t("join.s_career"), t("mp.recheck"), [
           [t("mp.awards"), lines((c.awards ?? []).map((x) => html`${x.title}${x.year ? ` (${x.year})` : ""}${x.intl ? html` <em class="w15b ln">${t("teacher.intl")}</em>` : ""}`))],

@@ -84,7 +84,7 @@ export function openExpert(x, redraw) {
         <h5 class="ob8">3 가르치는 학생</h5><dl class="kv">
           ${line("레슨 대상", goals.map((g) => GOAL[g] ?? g).join(" · "))}${line("잘 가르치는 단계", levels)}${line("학생 나이", (f.teachAges ?? []).map((a) => AGE[a] ?? a).join(" · "))}</dl>
         <h5 class="ob8">4 학력</h5><dl class="kv">
-          ${line("최종 학위", DEGREE[degree] ?? degree)}${line("대학교 (학사)", edu("un"))}${line("석사", edu("ms"))}${line("박사", edu("dr"))}${line("고등학교", edu("hs"))}
+          ${line("최종 학위", DEGREE[degree] ?? degree)}${line("대학교 (학사)", edu("un"))}${line("석사", edu("ms"))}${line("박사", edu("dr"))}${line("고등학교", edu("hs"))}${line("추가 학력", list(c.extraEducation, (e) => (e.course ? `${e.course} · ${e.school}` : e.school)))}
           ${otherSchools.length ? line("그 밖의 학교", list(otherSchools, (s) => `${s.name} · ${s.relation === "alumni" ? "출신" : "출강"}${s.status ? ` · ${SCHOOL_STATUS[s.status] ?? s.status}` : ""}`)) : ""}</dl>
         <h5 class="ob8">5 경력 · 수상</h5><dl class="kv">
           ${line("재직 · 출강 학교", list(c.teaching, (e) => `${e.school} · ${TEACHING_ROLE[e.role] ?? e.role}`))}${line("입상 경력", list(c.awards, (e) => `${e.title}${e.year ? ` (${e.year})` : ""}${e.intl ? " · 국제" : ""}`))}

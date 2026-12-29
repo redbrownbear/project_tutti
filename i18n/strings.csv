@@ -4918,3 +4918,9 @@ w17n.order_new,새 신청,New request,新規申し込み,웹 v17 12-30
 w17n.resubmitted,자료 도착,New files,資料到着,웹 v17 12-30
 w17n.fix,보완 요청,Revision request,補足リクエスト,웹 v17 12-30
 w17n.fix_done,보완 완료,Revision answered,補足対応済み,웹 v17 12-30
+o16.ex_h,추가 학력,Additional education,追加の学歴,웹 v17 12-30
+o16.ex_sub,"왼쪽은 과정, 오른쪽은 학교","Program on the left, school on the right",左に課程、右に学校,웹 v17 12-30
+o16.ph_ex_course,과정 · 예) Artist Diploma,Program · e.g. Artist Diploma,課程 · 例）Artist Diploma,웹 v17 12-30
+o16.ph_ex_school,학교 · 예) Royal Academy of Music,School · e.g. Royal Academy of Music,学校 · 例）Royal Academy of Music,웹 v17 12-30
+o16.ex_add,추가 학력 입력,Add education,学歴を追加,웹 v17 12-30
+o16.need_ex_school,추가 학력의 학교 이름을 적어 주세요,Enter the school for your additional education,追加の学歴の学校名を入力してください,웹 v17 12-30
