@@ -2,16 +2,19 @@
 import { api } from "../api.js";
 import { session } from "../session.js";
 import { busy, confirmDialog, html, raw, toast, view } from "../shared/ui.js";
-import { t, td } from "../shared/i18n.js";
+import { lang, t, td } from "../shared/i18n.js";
 import { go } from "../router.js";
 
-const KINDS = [["competition", t("schedule.competition")], ["admission", t("schedule.admission")], ["audition", t("schedule.audition")], ["other", t("media.other")]];
+const KINDS = [["competition", t("schedule.competition")], ["admission", t("schedule.admission")], ["audition", t("v17b.k_aud")], ["other", t("media.other")]];
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
+const BASIS = { competition: t("v17b.s_comp"), admission: t("v17b.s_adm"), audition: t("v17b.s_aud") }; // 묶음 제목 오른쪽 설명
 const FIRST = 2; // 묶음마다 처음에 보이는 개수
 
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 /** 오늘(한국 시간)부터 그날까지 남은 날. 지났으면 음수 */
 export const dday = (day) => Math.round((Date.parse(String(day).slice(0, 10)) - Date.parse(kstToday())) / 86400_000);
+/** 2027년 3월 17일 */
+export const longDate = (day) => new Intl.DateTimeFormat(lang, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${String(day).slice(0, 10)}T00:00:00Z`));
 /** 2.21 ~ 28 */
 function span(a, b) {
   const [, m1, d1] = a.split("-").map(Number);
@@ -41,7 +44,7 @@ export async function schedulesBody(el) {
     const ids = (me?.categoryIds ?? []).filter((id) => cat.has(id));
     // 장르가 정해진 악기의 일정만 장르로 나눈다. 분야가 없거나 「음악」 전체면 어느 장르에서나 보인다
     const genreOf = (s) => cat.get(s.categoryId)?.genre ?? null;
-    d = { list: all.schedules, follow: mine.schedules, ids, names: ids.map((id) => td(cat.get(id).name)).join(" · "), genreOf };
+    d = { list: all.schedules, follow: mine.schedules, ids, genreOf };
     // 내 악기: 내가 고른 악기이거나, 분야를 정하지 않은 일정(전 분야), 내 악기의 윗 분야(음악 전체)
     const up = new Set(ids.map((id) => cat.get(id).parentId));
     d.isMine = (s) => !s.categoryId || ids.includes(s.categoryId) || up.has(s.categoryId);
@@ -57,27 +60,27 @@ export async function schedulesBody(el) {
     return html`<div class="w2ev"><div class="w2evd"><b>${span(s.startsOn, s.endsOn)}</b><small>${s.startsOn.slice(0, 4)}</small></div>
       <div class="w2evb"><b>${s.title}</b><small>${[s.place, s.categoryName ? td(s.categoryName) : t("v17b.all_fields")].filter(Boolean).join(" · ")}</small>${s.note ? html`<small class="nt">${s.note}</small>` : ""}
         <div class="w2evt">${dd ? html`<span class="dd">${dd}</span>` : ""}${s.applyEndsOn ? html`<span>${t("schedule.apply_ends", { date: span(s.applyEndsOn) })}</span>` : ""}</div></div>
-      <div class="w2eva">${s.url ? html`<a class="b sm" href="${s.url}" target="_blank" rel="noopener noreferrer">${t("v17b.official")} ↗</a>` : ""}<button type="button" class="b sm${on ? " on" : ""}" data-follow="${s.id}" aria-pressed="${on}">${on ? `${t("v17b.my_goal")} ✓` : t("schedule.add_goal")}</button><a class="lnk m" href="/find">${t("v17b.prep")} ›</a></div></div>`;
+      <div class="w2eva">${s.url ? html`<a class="b sm" href="${s.url}" target="_blank" rel="noopener noreferrer">${t("v17b.official")} ↗</a>` : ""}<button type="button" class="b sm${on ? " on" : ""}" data-follow="${s.id}" aria-pressed="${String(on)}">${on ? `${t("v17b.my_goal")} ✓` : t("schedule.add_goal")}</button><a class="lnk m" href="/find">${t("v17b.prep")} ›</a></div></div>`;
   };
   const render = () => {
     const goal = d.follow.find((s) => dday(s.startsOn) >= 0);
     const src = st.kind === "goal" ? d.follow : d.list.filter((s) => !d.genreOf(s) || d.genreOf(s) === st.genre);
     const list = st.mine ? src.filter(d.isMine) : src;
     const secs = KINDS.filter(([k]) => (st.kind === "all" || st.kind === "goal" ? list.some((s) => s.kind === k) : st.kind === k));
-    const chip = (k, n) => html`<button type="button" class="chip${st.kind === k ? " on" : ""}" data-kind="${k}" aria-pressed="${st.kind === k}">${n}</button>`;
-    return html`<div class="my17sc"><div class="tp"><p>${t("v17b.sched_sub")}</p><div class="seg" role="group" aria-label="${t("home.genre")}">${d.genres.map(([k, n]) => html`<button type="button" class="${k === st.genre ? "on" : ""}" data-genre="${k}" aria-pressed="${k === st.genre}">${n}</button>`)}</div></div>
-      ${goal ? html`<div class="w2goal"><small>${t("v17b.my_goal")}</small><b>${goal.title}</b><p>${[span(goal.startsOn, goal.endsOn), goal.place].filter(Boolean).join(" · ")}</p><em>${left(goal)}</em></div>` : ""}
+    const chip = (k, n) => html`<button type="button" class="chip${st.kind === k ? " on" : ""}" data-kind="${k}" aria-pressed="${String(st.kind === k)}">${n}</button>`;
+    return html`<div class="my17sc"><div class="tp"><p>${t("v17b.sched_sub")}</p><div class="seg" role="group" aria-label="${t("home.genre")}">${d.genres.map(([k, n]) => html`<button type="button" class="${k === st.genre ? "on" : ""}" data-genre="${k}" aria-pressed="${String(k === st.genre)}">${n}</button>`)}</div></div>
+      ${goal ? html`<div class="w2goal"><small>${t("v17b.my_goal")}</small><b>${goal.title}</b><p>${[longDate(goal.startsOn), goal.place].filter(Boolean).join(" · ")}</p><em>${left(goal)}</em></div>` : ""}
       <div class="w2cf"><div class="chips">${chip("all", t("orders.001"))}${KINDS.filter(([k]) => k !== "other" || d.list.some((s) => s.kind === k)).map(([k, n]) => chip(k, n))}${d.follow.length ? chip("goal", `${t("schedule.mine")} ${d.follow.length}`) : ""}</div>
-        ${d.ids.length ? html`<label class="my17ck"><input type="checkbox" data-mine${st.mine ? raw(" checked") : ""}><span>${t("v17b.only_mine")} <small>(${d.names})</small></span></label>` : ""}</div>
+        ${d.ids.length ? html`<label class="chk"><input type="checkbox" data-mine${st.mine ? raw(" checked") : ""}><span>${t("v17b.only_mine")}</span></label>` : ""}</div>
       ${secs.length
         ? secs.map(([k, n]) => {
             const L = list.filter((s) => s.kind === k);
             const open = st.open.has(k);
-            return html`<section class="w2cs"><div class="wsh"><h3>${n}</h3><span>${t("v17b.count", { n: L.length })}</span></div>${L.length ? (open ? L : L.slice(0, FIRST)).map(row) : html`<p class="no">${t("v17b.sched_none")}</p>`}
+            return html`<section class="w2cs"><div class="wsh"><h3>${n}</h3><span>${[BASIS[k], t("v17b.count", { n: L.length })].filter(Boolean).join(" · ")}</span></div>${L.length ? (open ? L : L.slice(0, FIRST)).map(row) : html`<p class="note">${t("v17b.sched_none")}</p>`}
               ${L.length > FIRST ? html`<button type="button" class="w2more" data-more="${k}">${open ? t("v17b.fold") : t("v17b.more_plus", { n: L.length - FIRST })}</button>` : ""}</section>`;
           })
         : html`<p class="no one">${t(d.list.length ? "v17b.sched_none" : "schedule.empty_all")}</p>`}
-      <div class="w2rep"><span>${t("v17b.missing")}</span><button type="button" class="b sm" data-report>${t("v17b.report")}</button></div><p class="my17p">${t("v17b.sched_note")}</p></div>`;
+      <div class="w2rep"><span>${t("v17b.missing")}</span><button type="button" class="b sm" data-report>${t("v17b.report")}</button></div><p class="note">${t("v17b.sched_note")}</p></div>`;
   };
   await view(el, load, render);
   if (!d) return;

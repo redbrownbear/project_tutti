@@ -30,9 +30,6 @@ common.teacher,선생님,Teacher,先生,
 common.teacher_name,{name} 선생님,{name},{name}先生,선생님 이름 뒤에 붙는 호칭
 status.pending_payment.buyer,결제 대기,Awaiting payment,支払い待ち,
 status.pending_payment.expert,결제 대기,Awaiting payment,支払い待ち,
-status.crit_draft,결제 전,Not paid yet,お支払い前,결제 전 코멘트(아직 주문 아님)
-orders.draft_title,아직 주문 전이에요,This isn't an order yet,まだ注文前です,
-orders.draft_body,결제를 마치면 주문이 되고 선생님에게 전달돼요. 결제하지 않으면 주문 내역에 남지 않아요.,"Once you pay, it becomes an order and is sent to the teacher. If you don't pay, it won't appear in your orders.",お支払いが完了すると注文となり、先生に届きます。お支払いしない場合は注文履歴に残りません。,
 submit.to_pay,결제 화면,Payment,お支払い画面,
 status.paid.buyer,결제 완료,Paid,支払い済み,
 status.paid.expert,결제 완료,Paid,支払い済み,
@@ -213,7 +210,6 @@ v16.rq_sub,실시간 수업이 아니에요. 선생님이 연주를 끝까지 �
 v16.rq_anon,익명 · 얼굴 가리기,Anonymous · hiding your face,匿名 · 顔を隠す,웹 v16 코멘트 신청
 v16.rq_video,연주 영상,Performance video,演奏動画,웹 v16 코멘트 신청
 v16.rq_measuring,유튜브 링크 · 길이를 재고 있어요…,YouTube link · measuring length…,YouTubeリンク · 長さを測定中…,웹 v16 코멘트 신청
-v16.rq_yt_measured,유튜브 링크 · 길이 {len} 자동 측정,YouTube link · length {len} measured,YouTubeリンク · 長さ {len} 自動測定,웹 v16 코멘트 신청
 v16.rq_yt_done,유튜브 링크,YouTube link,YouTubeリンク,웹 v16 코멘트 신청
 v16.rq_remove,지우기,Remove,削除,웹 v16 코멘트 신청
 v16.rq_file,파일 올리기,Upload a file,ファイルをアップロード,웹 v16 코멘트 신청
@@ -250,7 +246,7 @@ v16.rq_q2_ph,(선택),(optional),（任意）,웹 v16 코멘트 신청
 v16.rq_score_sec,점수,Scores,点数,웹 v16 코멘트 신청
 v16.rq_score_opt,선택 · 추가 금액 없음,optional · no extra charge,任意 · 追加料金なし,웹 v16 코멘트 신청
 v16.rq_score_b,점수도 받을게요,I'd like scores too,点数も受け取ります,웹 v16 코멘트 신청
-v16.rq_score_s,"선생님이 100점 만점 점수를 매기고, 한마디를 글 한 줄이나 녹음으로 남겨요(선생님이 골라요).",The teacher gives a score out of 100 and leaves a word as a line of text or a recording (teacher's choice).,先生が100点満点で採点し、ひとことを一行の文章または録音で残します（先生が選びます）。,웹 v16 코멘트 신청
+v16.rq_score_s,100점 만점 점수와 한 줄 평을 함께 받아요.,Get a score out of 100 with a one-line review.,100点満点の点数とひとことをもらえます。,웹 v16 코멘트 신청
 v16.rq_anon_student,익명 학생,Anonymous student,匿名の生徒,웹 v16 코멘트 신청
 v16.rq_gets,받는 것,You get,受け取るもの,웹 v16 코멘트 신청
 v16.rq_get1,코멘트 노트 (이미지 · PDF),Comment note (image · PDF),コメントノート（画像 · PDF）,웹 v16 코멘트 신청
@@ -536,9 +532,6 @@ request.pick_from_profile,선생님 프로필에서 상품을 골라 주세요,P
 request.unavailable_sub,판매가 멈췄거나 없어진 상품이에요.,It has been paused or removed.,販売が停止されたか、削除された商品です。,
 request.unavailable,지금은 신청할 수 없는 상품이에요,This service isn't available right now,現在申し込めない商品です,
 request.step_confirm,받은 코멘트를 확인하고 확정해요,Review the feedback and confirm,受け取ったコメントを確認して確定します,
-request.step_pay_first,금액을 확인하고 바로 결제해요,Check the price and pay right away,金額を確認してすぐに支払います,
-request.step_upload_after,결제한 뒤 {kind} · 악보를 올려요. 올리면 선생님에게 전달돼요,"After paying, upload your {kind} and score. It's then sent to the teacher",支払い後に{kind}・楽譜をアップロードします。アップロードすると先生に届きます,
-request.after_pay_upload,결제한 뒤 주문 화면에서 올려요. 올리기 전에는 전액 환불로 취소할 수 있어요.,Upload from the order page after paying. You can cancel for a full refund before uploading.,支払い後に注文画面からアップロードします。アップロード前なら全額返金でキャンセルできます。,
 submit.pay_no_video,영상 없이 기본 금액 {amount} 결제하기,Pay the base price {amount} without a video,動画なしで基本料金{amount}を支払う,
 submit.pay_no_video_note,영상은 결제한 뒤에 올려도 돼요. 이때는 길이 추가 금액이 없어요.,You can upload the video after paying. In that case there's no length surcharge.,動画は支払い後にアップロードしても大丈夫です。その場合、長さによる追加料金はありません。,
 request.step_upload,{kind} · 악보를 올려요,Upload your {kind} and score,{kind}・楽譜をアップロードします,
@@ -558,7 +551,7 @@ request.product,상품,Service,商品,
 request.field,분야,Field,分野,
 market.pay_opens,결제하면 바로 모든 쪽이 열려요. 디지털 악보라 구매 뒤 환불이 어려워요.,"All pages unlock right after payment. As a digital product, it generally can't be refunded.",支払うとすぐにすべてのページが開きます。デジタル楽譜のため、購入後の返金は難しいです。,
 market.intro,어떤 선생님이 해석하고 편곡했는지 보고 고르세요,"See which teacher annotated or arranged each score, then choose",どの先生が解釈・編曲したかを見て選べます,
-market.personal_use,개인 연습용이에요. 복제 · 공유 · 재판매는 할 수 없어요.,"For personal practice only. Copying, sharing and reselling are not allowed.",個人の練習用です。複製・共有・転売はできません。,
+market.personal_use,개인 연습용 악보예요 · 복제 · 공유 · 재판매는 할 수 없어요.,"For personal practice only · no copying, sharing or reselling.",個人の練習用です・複製・共有・転売はできません。,
 market.lessons_too,이 선생님에게 내 연주 악보 코멘트도 받을 수 있어요.,This teacher can also comment on your own playing.,この先生から自分の演奏へのコメントも受けられます。,
 market.buy_clean,구매하면 모든 쪽을 깨끗하게 볼 수 있어요.,Buy to view every page without watermarks.,購入するとすべてのページをきれいに閲覧できます。,
 market.no_match_sub,다른 검색어나 악기를 골라 보세요.,Try a different search or instrument.,別の検索語や楽器を選んでみてください。,
@@ -699,7 +692,6 @@ lesson.open,열기,Open,開く,
 lesson.file,파일,File,ファイル,
 lesson.cancel_reason_needed,취소 이유를 적어 주세요.,Please tell us why you're cancelling.,キャンセル理由を書いてください。,
 submit.yt_note,유튜브에 올린 영상 주소를 붙여 넣어 주세요. 선생님이 이 화면 안에서 재생하며 코멘트해요. ‘비공개’ 영상은 재생되지 않으니 ‘일부 공개’로 올려 주세요.,"Paste the link to your YouTube video. The teacher plays it right here while commenting. Private videos won't play, so upload it as Unlisted.",YouTubeにアップロードした動画のURLを貼り付けてください。先生がこの画面で再生しながらコメントします。「非公開」の動画は再生できないので「限定公開」でアップロードしてください。,
-submit.len_rule,"기본 {min}분까지이고, 넘으면 1분당 {price}이 더해져요. 길이는 올리면 자동으로 재요.",The base price covers up to {min} min; each extra minute adds {price}. Length is measured automatically on upload.,基本は{min}分までで、超えると1分ごとに{price}が加算されます。長さはアップロード時に自動で測定します。,
 submit.cannot_upload_sub,"결제가 끝나고 아직 자료를 올리지 않았거나, 선생님이 보완을 요청한 주문에서만 올릴 수 있어요.","You can only upload for paid orders without materials yet, or orders where the teacher requested a revision.",支払い済みでまだ資料をアップロードしていない注文か、先生が修正を依頼した注文でのみアップロードできます。,
 submit.blurring,"얼굴을 가리는 중이에요({pct}%). 이 화면을 닫아도 계속되고, 끝나면 알림을 드려요.","Blurring faces ({pct}%). It continues even if you close this screen, and we'll notify you when done.",顔をぼかしています（{pct}%）。この画面を閉じても続き、終わったら通知します。,
 submit.yt_len_note,금액을 정하려고 영상 길이를 받아요. 유튜브에 보이는 길이를 그대로 적어 주세요.,We need the video length to set the price. Enter the length shown on YouTube.,金額を決めるため動画の長さを入力してもらいます。YouTubeに表示される長さをそのまま入力してください。,
@@ -708,7 +700,6 @@ submit.no_face_note,"유튜브 영상은 자동으로 가릴 수 없어서, 익�
 submit.one_piece_body,담아 주세요. 다른 곡이 섞여 있으면 선생님이 보완을 요청할 수 있어요.,"please. If other pieces are mixed in, the teacher may ask you to re-upload.",にしてください。他の曲が混ざっていると、先生が再提出を依頼することがあります。,
 submit.audio_limit,mp3 · m4a · wav 녹음 파일을 90분까지 올릴 수 있어요.,"MP3, M4A or WAV recordings up to 90 minutes.",mp3・m4a・wavの録音ファイルを90分までアップロードできます。,
 submit.tip_posture,팔 · 어깨 · 다리가 함께 보이면 자세까지 봐 드릴 수 있어요.,"If your arms, shoulders and legs are visible, the teacher can check your posture too.",腕・肩・脚が一緒に映っていれば、姿勢まで見てもらえます。,
-submit.done_before_pay,"올리면 길이로 금액이 정해지고, 결제하면 선생님에게 전달돼요.","After uploading, the price is set by length; it goes to the teacher once you pay.",アップロードすると長さで金額が決まり、支払うと先生に届きます。,
 submit.anon_video,"영상 속 얼굴은 자동으로 가리고, 올린 뒤 직접 확인해요.",Faces in the video are blurred automatically; you'll check after uploading.,動画内の顔は自動でぼかし、アップロード後にご自身で確認します。,
 submit.pending_blur,얼굴 모자이크로 올린 영상이 있어요. 이어서 진행해요.,You have a video uploaded with face blur. Let's continue.,顔のぼかしでアップロードした動画があります。続きから進めます。,
 submit.blurred,얼굴을 가렸어요. 미리보기로 확인하고 제출해 주세요.,Faces blurred. Please check the preview and submit.,顔をぼかしました。プレビューで確認して提出してください。,
@@ -724,7 +715,6 @@ submit.score_failed,악보 파일({name}): {reason},Score file ({name}): {reason
 submit.done_after_pay,제출하면 선생님에게 새 요청으로 전달돼요.,"Once submitted, it goes to the teacher as a new request.",提出すると、先生に新しいリクエストとして届きます。,
 submit.need_yt_len,영상 길이를 적어 주세요(예: 4:30).,Please enter the video length (e.g. 4:30).,動画の長さを入力してください（例：4:30）。,
 submit.uploaded_pay,올렸어요. 금액을 확인하고 결제해 주세요.,Uploaded. Please check the price and pay.,アップロードしました。金額を確認して支払ってください。,
-submit.extra_rule,{min}분 넘으면 1분당 {price},{price} per minute after {min} min,{min}分を超えると1分ごとに{price},
 submit.need_yt,유튜브 주소를 넣으면 제출할 수 있어요.,Enter a YouTube link to submit.,YouTubeのURLを入力すると提出できます。,
 submit.anon_note,선생님께 이름과 사진이 보이지 않아요.,The teacher won't see your name or photo.,先生には名前と写真が表示されません。,
 submit.check_faces,얼굴이 모두 가려졌는지 확인해 주세요.,Please check that all faces are blurred.,顔がすべてぼかされているか確認してください。,
@@ -737,7 +727,6 @@ submit.blur_ok,얼굴이 모두 가려진 것을 확인했어요,I've checked th
 submit.pick_to_submit,파일을 고르면 제출할 수 있어요.,Choose a file to submit.,ファイルを選ぶと提出できます。,
 submit.title,{kind}을(를) 올려 주세요,Upload your {kind},{kind}をアップロードしてください,
 submit.tip_sound,소리가 잘 들리게 찍어 주세요.,Make sure the sound is clear.,音がよく聞こえるように撮影してください。,
-submit.uploaded_len,올린 길이 {m}분 {s}초.,Uploaded length: {m} min {s} sec.,アップロードした長さ {m}分{s}秒。,
 submit.not_youtube,유튜브 영상 주소가 아니에요.,That's not a YouTube video link.,YouTube動画のURLではありません。,
 submit.cannot_upload,지금은 자료를 올릴 수 없어요,You can't upload materials right now,現在は資料をアップロードできません,
 submit.no_face,얼굴이 나오지 않는 영상이에요,My face doesn't appear in this video,顔が映っていない動画です,
@@ -778,7 +767,6 @@ submit.item_scores,항목별 점수,Scores by category,項目別の点数,
 submit.get_scores,점수도 받기,Get scores too,点数も受け取る,
 submit.pick_score,악보 고르기,Choose score,楽譜を選ぶ,
 purpose.univ_exam,음대 입시,Music college admissions,音大入試,
-submit.extra,추가 금액,Extra charge,追加料金,
 submit.order_detail,주문 상세,Order details,注文詳細,
 submit.confirm,신청 확인,Request summary,申し込みの確認,
 submit.unknown_type,형식 모름,Unknown type,形式不明,
@@ -1138,7 +1126,7 @@ v17b.no_orders,아직 신청한 코멘트가 없어요.,You haven't requested an
 v17b.no_other,다른 신청이 없어요.,No other requests.,ほかの申し込みはありません。,웹 v17 마이페이지
 v17b.my_goal,내 목표,My goal,私の目標,웹 v17 마이페이지
 v17b.t_ok_sub,선생님 화면에서 주문과 정산을 볼 수 있어요.,See your orders and payouts in the teacher view.,先生画面で注文と精算を確認できます。,웹 v17 마이페이지
-v17b.t_sub,코멘트와 악보 판매로 수익을 만들 수 있어요.,Earn by giving comments and selling scores.,コメントと楽譜販売で収益を得られます。,웹 v17 마이페이지
+v17b.t_sub,코멘트와 악보마켓 판매로 수익을 만들 수 있어요.,Earn by giving comments and selling on the Score Market.,コメントと楽譜マーケットの販売で収益を得られます。,웹 v17 마이페이지
 v17b.name_sub,선생님에게 보이는 이름이에요. 익명으로 신청하면 「익명 학생」으로 보여요.,"This is the name teachers see. If you request anonymously, you appear as ""Anonymous student"".",先生に表示される名前です。匿名で申し込むと「匿名の生徒」と表示されます。,웹 v17 마이페이지
 v17b.en_name,영어 이름,English name,英語名,웹 v17 마이페이지
 v17b.en_ph,예: Kim Hayoon,e.g. Kim Hayoon,例: Kim Hayoon,웹 v17 마이페이지
@@ -1152,11 +1140,11 @@ v17b.learn,배우는 것,What you're learning,学んでいること,웹 v17 마�
 v17b.learn_sub,내 맞춤 선생님을 고를 때 쓰여요.,Used to pick teachers for you.,おすすめの先生を選ぶときに使います。,웹 v17 마이페이지
 v17b.cust,고객정보,Customer information,お客様情報,웹 v17 마이페이지
 v17b.cust_sub,"본인 확인과 선생님 추천에 사용하며, 선생님에게는 공개되지 않습니다.",Used to verify you and recommend teachers. It is never shown to teachers.,本人確認と先生のおすすめに使用し、先生には公開されません。,웹 v17 마이페이지
-v17b.guard_ck,보호자(법정대리인)가 대신 가입한 계정입니다,A guardian (legal representative) signed up for this account,保護者(法定代理人)が代わりに登録したアカウントです,웹 v17 마이페이지
+v17b.guard_ck,배우는 분이 만 14세 미만이라 보호자(법정대리인)가 가입한 계정이에요,"The learner is under 14, so a parent or legal guardian joined with this account",学ぶ方が14歳未満のため、保護者（法定代理人）が登録したアカウントです,웹 v17 마이페이지
 v17b.guard_agree,법정대리인으로서 가입 및 개인정보 수집 · 이용에 동의합니다 (필수),"As the legal guardian, I agree to the sign-up and to the collection and use of personal information (required)",法定代理人として登録および個人情報の収集・利用に同意します(必須),웹 v17 마이페이지
 v17b.minor,만 14세 미만은 보호자가 가입해야 해요. 위 항목을 체크해 주세요.,Children under 14 must be signed up by a guardian. Please tick the box above.,満14歳未満は保護者の登録が必要です。上の項目にチェックしてください。,웹 v17 마이페이지
 v17b.e_name,이름을 입력해 주세요.,Please enter your name.,名前を入力してください。,웹 v17 마이페이지
-v17b.e_birth,생년월일을 입력해 주세요.,Please enter the date of birth.,生年月日を入力してください。,웹 v17 마이페이지
+v17b.e_birth,생년월일을 입력해 주세요,Please enter the date of birth,生年月日を入力してください,웹 v17 마이페이지
 v17b.e_gname,보호자 성명을 입력해 주세요.,Please enter the guardian's name.,保護者氏名を入力してください。,웹 v17 마이페이지
 v17b.e_phone,휴대폰 번호를 확인해 주세요. 해외 번호는 +국가번호로 적어 주세요.,"Please check the mobile number. For numbers outside Korea, start with + and the country code.",携帯番号を確認してください。海外の番号は+国番号から入力してください。,웹 v17 마이페이지
 v17b.e_agree,법정대리인 동의에 체크해 주세요.,Please tick the guardian's consent.,法定代理人の同意にチェックしてください。,웹 v17 마이페이지
@@ -1182,7 +1170,7 @@ v17b.report,일정 제보하기,Report a schedule,日程を知らせる,웹 v17 
 v17b.report_sub,운영팀이 공식 공지를 확인한 뒤 올려요.,Our team checks the official notice before posting it.,運営チームが公式告知を確認してから掲載します。,웹 v17 마이페이지
 v17b.report_name,대회 · 오디션 이름,Competition or audition name,大会・オーディション名,웹 v17 마이페이지
 v17b.report_url,공지 링크,Link to the notice,告知のリンク,웹 v17 마이페이지
-v17b.report_done,제보해 주셔서 고마워요. 확인한 뒤 올릴게요,Thank you. We'll check and post it,ありがとうございます。確認後に掲載します,웹 v17 마이페이지
+v17b.report_done,제보를 보냈어요 · 고마워요,Sent — thank you,情報を送りました・ありがとうございます,웹 v17 마이페이지
 v17b.sched_note,신청하기 전에 꼭 공식 공지를 확인해 주세요.,Always check the official notice before you apply.,申し込む前に必ず公式告知を確認してください。,웹 v17 마이페이지
 orders.001,전체,All,すべて,
 orders.002,진행 중,In progress,進行中,
@@ -1382,11 +1370,8 @@ orders.202,학생이 자료를 다시 올리면 마감 기한이 이어져요.,T
 orders.203,학생 보완 요청에 답해 주세요(왼쪽).,Please respond to the student's revision request (left).,生徒の修正依頼に回答してください（左）。,
 orders.204,지금 할 일이 없어요.,Nothing to do right now.,今やることはありません。,
 orders.205,자료,Materials,資料,
-orders.206,{mediaType} 올리기,Upload {mediaType},{mediaType}をアップロード,
 orders.207,올린 뒤 금액을 확인하고 결제해요. 선생님에게는 결제한 뒤에 전달돼요.,"After uploading, check the price and pay. The teacher receives it after payment.",アップロード後に金額を確認して支払います。先生には支払い後に届きます。,
 orders.208,{amount} 결제하기,Pay {amount},{amount}を支払う,
-orders.209,올린 자료 바꾸기,Change uploaded materials,アップロードした資料を変更,
-orders.210,결제하면 바로 선생님에게 전달돼요.,It goes to the teacher as soon as you pay.,支払うとすぐに先生に届きます。,
 orders.211,자료 올리기,Upload materials,資料をアップロード,
 orders.212,자료를 올리기 전이라 전액 환불로 취소할 수 있어요.,"You haven't uploaded materials yet, so you can cancel for a full refund.",資料のアップロード前なので、全額返金でキャンセルできます。,
 orders.213,선생님이 자료 보완을 요청했어요,The teacher asked for revised materials,先生が資料の修正を依頼しました,
@@ -1753,9 +1738,9 @@ profile_v14.033,반주,Accompaniment,伴奏,
 profile_v14.034,무대 · 오디션,Stage · auditions,舞台・オーディション,
 profile_v14.035,유학 준비,Study abroad prep,留学準備,
 profile_v14.036,취미 · 성인,Hobby · adults,趣味・大人,
-profile_v14.037,겸직 규정,Dual-employment rules,兼職規定,
-profile_v14.038,소속 단체 규정,Organization rules,所属団体の規定,
-profile_v14.039,신변 보호,Personal safety,身辺保護,
+profile_v14.037,재직 학교 · 기관의 겸직 규정,Outside-work rules at my school or institution,在職中の学校・機関の兼職規定,
+profile_v14.038,소속 단체(오케스트라 · 합창단 등) 규정,"Rules of my organization (orchestra, choir, etc.)",所属団体（オーケストラ・合唱団など）の規定,
+profile_v14.039,신변 보호 · 사생활,Personal safety · privacy,身辺保護・プライバシー,
 profile_v14.040,기타,Other,その他,
 profile_v14.041,학교 (예: 한국예술종합학교),School (e.g. Korea National University of Arts),学校（例：韓国芸術総合学校）,
 profile_v14.042,대회 · 순위 (예: 쇼팽 국제 콩쿠르 2위),"Competition · place (e.g. Chopin International Competition, 2nd)",大会・順位（例：ショパン国際コンクール2位）,
@@ -3017,8 +3002,6 @@ v15.nav_my_comments,내 코멘트,My comments,マイコメント,웹 v15
 v15.naver_start,네이버로 시작하기,Start with Naver,NAVERで始める,웹 v15
 v15.no_notes,아직 올린 악보가 없어요,No scores uploaded yet,まだアップした楽譜はありません,웹 v15
 v15.one_title,레슨링크는 [악보 코멘트]와 [악보마켓]으로 혼자 하는 연습을 도와요,LessonLink helps your solo practice with [score comments] and the [sheet music shop],LessonLinkは[楽譜コメント]と[楽譜マーケット]でひとりの練習を支えます,웹 v15 · [ ]는 주황 글자
-v15.orders_empty,아직 신청한 코멘트가 없어요,You haven't requested any comments yet,まだ申し込んだコメントはありません,웹 v15
-v15.orders_empty_sub,선생님 프로필에서 악보 코멘트를 신청해 보세요.,Request a score comment from a teacher's profile.,先生のプロフィールから楽譜コメントを申し込んでみましょう。,웹 v15
 v15.orders_none_ing,진행 중인 코멘트가 없어요.,No comments in progress.,進行中のコメントはありません。,웹 v15
 v15.orders_sub,신청한 악보 코멘트를 한곳에서 봐요.,See all the score comments you've requested in one place.,申し込んだ楽譜コメントをまとめて見られます。,웹 v15
 v15.pain_sub,내 연주를 들어 줄 사람이 없으면 어디를 고쳐야 할지 몰라요. 유튜브 강의 수십 개를 따라 하는 것만으로는 내 손의 습관이 고쳐지지 않아요.,"Without someone to listen to your playing, you can't tell what to fix. Following dozens of YouTube lessons won't correct the habits in your own hands.",自分の演奏を聴いてくれる人がいないと、どこを直せばいいか分かりません。YouTube講座を何十本まねても、自分の手の癖は直りません。,웹 v15
@@ -3028,9 +3011,9 @@ v15.q_market,악보마켓은 뭔가요?,What is the sheet music shop?,楽譜マ�
 v15.q_type,어떤 코멘트가 필요해요?,What kind of comments do you need?,どんなコメントが必要ですか？,웹 v15
 v15.rail_recent,최근 등록한 선생님,Recently joined teachers,最近登録した先生,웹 v15
 v15.request_comment,코멘트 신청,Request a comment,コメントを申し込む,웹 v15
-v15.res_line1,마디 12 — 페달을 반 박자 늦게 바꾸세요. 화음이 바뀌는 첫 박을 듣고 밟아요.,"Bar 12 — change the pedal half a beat later. Listen for the first beat of the new chord, then press.",12小節 — ペダルを半拍遅く踏み替えましょう。和音が変わる1拍目を聴いてから踏みます。,웹 v15
-v15.res_line2,마디 208~216 — 템포를 70%로 낮추고 왼손만 먼저 연습해요.,Bars 208–216 — drop the tempo to 70% and practice the left hand alone first.,208〜216小節 — テンポを70%に落として、まず左手だけ練習します。,웹 v15
-v15.res_line3,"코다 전체 — 오른손 윗소리를 노래하듯 길게, 나머지는 한 단계 작게.","Whole coda — sing the top line of the right hand long, everything else one level softer.",コーダ全体 — 右手の上の音を歌うように長く、ほかは一段小さく。,웹 v15
+v15.res_line1,마디 208 — 프레이즈의 마무리는 가볍고 우아하게.,Bar 208 — finish the phrase light and graceful.,208小節 — フレーズの終わりは軽く優雅に。,웹 v15
+v15.res_line2,마디 208~216 — 균형 있는 흐름으로 연결해요. 텐션은 약 70%로 유지해요.,Bars 208–216 — connect in a balanced flow. Keep the tension around 70%.,208〜216小節 — バランスのよい流れでつなげます。テンションは約70%を保ちます。,웹 v15
+v15.res_line3,"마디 218 — 가벼운 터치로, 악센트 없이.","Bar 218 — a light touch, no accents.",218小節 — 軽いタッチで、アクセントなしで。,웹 v15
 v15.res_pdf,PDF로 받기,Download as PDF,PDFで受け取る,웹 v15
 v15.sc_get1,마디별 코멘트가 적힌 악보 이미지,Score images with bar-by-bar comments,小節ごとのコメント付き楽譜画像,웹 v15
 v15.sc_get2,연주 영상을 끝까지 보고 쓴 코멘트,Comments written after watching your whole video,演奏動画を最後まで見て書いたコメント,웹 v15
@@ -3039,7 +3022,7 @@ v15.sc_sub,"연주 영상과 악보를 올리면 선생님이 영상을 끝까�
 v15.sec_comment,코멘트,Comments,コメント,웹 v15
 v15.sec_notes,선생님 악보,Teacher's scores,先生の楽譜,웹 v15
 v15.see_all,모두 보기,See all,すべて見る,웹 v15
-v15.settle_sub,학생이 코멘트를 확인하거나 도착 7일이 지나면 수수료를 뺀 금액이 정산 확정돼요. 지급일이 지나면 등록한 계좌로 보내 드려요.,"Settlement is confirmed, minus fees, when the student checks the comment or 7 days after delivery. After the payout date we send it to your account.",生徒がコメントを確認するか、到着から7日経つと手数料を引いた金額が精算確定します。支払日を過ぎると登録口座にお送りします。,웹 v15
+v15.settle_sub,"코멘트는 학생이 확인하거나 도착 {n}일 뒤 자동으로 정산이 확정되고, 악보마켓은 결제되면 바로 확정돼요. 확정된 금액은 지급일에 등록한 계좌로 보내 드려요.","Comments settle when the student confirms or automatically {n} days after arrival, and score sales settle on payment. We send the settled amount to your account on the payout date.",コメントは生徒の確認または到着{n}日後に自動で精算が確定し、楽譜マーケットは決済と同時に確定します。確定した金額は支払日に登録口座へお送りします。,웹 v15
 v15.step1,*연주와 *악보를 올리세요,Upload your *playing and *score,*演奏と*楽譜をアップしましょう,웹 v15
 v15.step1_sub,"연주 영상과 악보, 지금 고민을 함께 올려요. 이름은 익명으로 보이고 얼굴은 직접 가린 영상을 올리면 돼서, 지금 배우는 선생님이 있어도 부담 없이 다른 선생님께 신청할 수 있어요.","Upload your video, your score and what's bothering you. Your name shows as anonymous and you can upload a video with your face hidden, so you can ask another teacher freely even if you already have one.",演奏動画と楽譜、今の悩みを一緒にアップします。名前は匿名で表示され、顔は自分で隠した動画をアップすればいいので、今習っている先生がいても気軽に他の先生に申し込めます。,웹 v15
 v15.step2,*악보 *위에 *코멘트가 *와요,*Comments *arrive *on *your *score,*楽譜の*上に*コメントが*届きます,웹 v15
@@ -3087,10 +3070,7 @@ hd.student,학생,Student,生徒,웹 v15 12-20
 hd.teacher_name,{name} 선생님,{name},{name} 先生,웹 v16 12-22
 hd.to_student,학생으로 전환,Switch to student,生徒に切り替え,웹 v15 12-20
 hd.to_teacher,선생님으로 전환,Switch to teacher,先生に切り替え,웹 v15 12-20
-ob.a_later,지금 등록하지 않아도 심사는 그대로 진행돼요. 승인 뒤 활동을 시작하기 전에는 꼭 등록해 주세요.,Your review goes ahead without this. Please register it after approval before you start.,今登録しなくても審査はそのまま進みます。承認後、活動を始める前に必ず登録してください。,정산 계좌 12-22
 ob.a_need,정산 계좌를 먼저 등록해 주세요,Please register a payout account first,先に精算口座を登録してください,웹 v15 12-20
-ob.a_tax,사업자등록이 없는 개인은 정산할 때 소득세를 미리 떼고(원천징수) 회사가 신고해요. 사업자라면 사업자로 등록해 주세요(세율 · 방식은 확정 전이에요).,"For individuals without business registration, income tax is withheld at settlement and we file it. If you are a business, register as one (rate and method not final yet).",事業者登録のない個人は精算時に所得税を源泉徴収し、会社が申告します。事業者の方は事業者として登録してください（税率・方式は確定前です）。,웹 v15 12-20
-ob.a_who,정산 받는 분,Who gets paid,精算を受ける方,웹 v15 12-20
 ob.add_more,더 올리기,Upload more,さらにアップ,웹 v15 12-20
 ob.bio_hint,30자 이상 · 상세 화면 소개 칸에 보여요,30+ characters · shown in the About section,30文字以上・詳細画面の紹介欄に表示,웹 v15 12-20
 ob.career_sub,재직 · 출강 / 입상 / 심사 / 연주 활동 / 소속 중 하나 이상 적어 주세요,"Add at least one: position, award, judging, performance or agency",在職・出講 / 入賞 / 審査 / 演奏活動 / 所属のうち1つ以上,웹 v15 12-20
@@ -3183,36 +3163,26 @@ ob.upload,올리기,Upload,アップ,웹 v15 12-20
 ob.video_hint,유튜브 주소 · 운영팀이 확인한 뒤 보여요,YouTube link · shown after our team checks it,YouTubeのURL・運営チームの確認後に表示,웹 v15 12-20
 o16.s_submit,확인 · 제출,Review & submit,確認・提出,웹 v16 12-22 온보딩
 o16.q_base,선생님을|소개해 주세요,Tell us|about yourself,先生のことを|教えてください,웹 v16 12-22 온보딩
-o16.d_base,학생에게 보이는 이름과 사진이에요.,This is the name and photo students see.,生徒に表示される名前と写真です。,웹 v16 12-22 온보딩
 o16.q_field,무엇을|가르치시나요?,What do|you teach?,何を|教えていますか？,웹 v16 12-22 온보딩
-o16.d_field,고른 악기의 학생에게 먼저 보여요. 여러 개 골라도 돼요.,You're shown first to students of the instruments you pick. You can pick several.,選んだ楽器の生徒に優先して表示されます。複数選べます。,웹 v16 12-22 온보딩
 o16.q_who,어떤 학생을|가르치시나요?,Who do|you teach?,どんな生徒を|教えていますか？,웹 v16 12-22 온보딩
-o16.d_who,학생 홈의 맞춤 추천과 필터에 쓰여요.,Used for recommendations and filters on the student home.,生徒ホームのおすすめとフィルターに使われます。,웹 v16 12-22 온보딩
 o16.q_edu,학력을|알려 주세요,Tell us about|your education,学歴を|教えてください,웹 v16 12-22 온보딩
-o16.d_edu,적은 것만 프로필에 보여요. 마지막에 증명 서류로 확인해요.,Only what you enter appears on your profile. We verify it with documents at the end.,入力したものだけがプロフィールに表示されます。最後に証明書類で確認します。,웹 v16 12-22 온보딩
+o16.d_edu,마지막에 증명 서류로 확인해요.,We verify it with documents at the end.,最後に証明書類で確認します。,웹 v16 12-22 온보딩
 o16.q_car,경력과 수상을|적어 주세요,Add your career|and awards,経歴と受賞歴を|入力してください,웹 v16 12-22 온보딩
-o16.d_car,"학생 홈 카드의 「출강」 「수상」 줄과 교수 · 국제 입상 표시, 악보마켓의 이름 옆 경력에 쓰여요.","Used for the teaching and award lines on your card, the professor · international prize badges, and the career shown next to your name in the sheet music shop.",生徒ホームカードの「出講」「受賞」欄、教授・国際入賞の表示、楽譜マーケットの名前の横の経歴に使われます。,웹 v16 12-22 온보딩
 o16.q_me,학생에게 보일|소개를 써 주세요,Write the intro|students will see,生徒に見せる|紹介を書いてください,웹 v16 12-22 온보딩
-o16.d_me,카드 · 악보마켓 · 프로필에 나뉘어 보여요.,"Shown across your card, the sheet music shop and your profile.",カード・楽譜マーケット・プロフィールに分けて表示されます。,웹 v16 12-22 온보딩
 o16.q_doc,마지막으로|확인해 주세요,One last|check,最後に|確認してください,웹 v16 12-22 온보딩
-o16.d_doc,운영팀이 서류를 보고 1~3일 안에 심사 결과를 알려드려요.,Our team reviews your documents and replies within 1–3 days.,運営チームが書類を確認し、1〜3日以内に審査結果をお知らせします。,웹 v16 12-22 온보딩
+o16.d_doc,심사 결과는 1~3일 안에 알려드려요.,We'll let you know the result within 1–3 days.,審査結果は1〜3日以内にお知らせします。,웹 v16 12-22 온보딩
 o16.saved,임시저장됨,draft saved,一時保存済み,웹 v16 12-22 온보딩
 o16.draft_loaded,임시저장한 내용을 불러왔어요 · {time} 저장,Draft restored · saved at {time},一時保存した内容を読み込みました・{time} 保存,웹 v16 12-22 온보딩
 o16.err_title,아직 다음으로 넘어갈 수 없어요,You can't continue yet,まだ次へ進めません,웹 v16 12-22 온보딩
-o16.photo_use,학생 홈 카드 · 악보마켓 · 프로필에 쓰여요.,"Used on your card, the sheet music shop and your profile.",生徒ホームのカード・楽譜マーケット・プロフィールに使われます。,웹 v16 12-22 온보딩
 o16.photo_up,사진 올리기,Upload photo,写真をアップ,웹 v16 12-22 온보딩
 o16.photo_change,다른 사진으로 바꾸기,Change photo,別の写真に変える,웹 v16 12-22 온보딩
 o16.ph_name,이름을 입력해 주세요,Enter your name,名前を入力してください,웹 v16 12-22 온보딩
-o16.ph_en,영문 표기 (선택) · 예) Seojin Yoon,Name in English (optional) · e.g. Seojin Yoon,英語表記（任意）・例）Seojin Yoon,웹 v16 12-22 온보딩
-o16.sex_sub,학생 필터에 쓰여요,Used in student filters,生徒のフィルターに使われます,웹 v16 12-22 온보딩
+o16.ph_en,영문 이름 (선택) · 외국인 학생에게 보여요,English name (optional) · shown to international students,英語名（任意）・海外の生徒に表示されます,웹 v16 12-22 온보딩
 o16.birth,출생연도,Birth year,生年,웹 v16 12-22 온보딩
-o16.birth_sub,나이대만 보여요 · 4자리,Only your age range is shown · 4 digits,年代のみ表示・4桁,웹 v16 12-22 온보딩
 o16.ph_birth,예) 1984,e.g. 1984,例）1984,웹 v16 12-22 온보딩
 o16.phone,휴대폰 번호,Mobile number,携帯番号,웹 v16 12-22 온보딩
 o16.ph_phone,예) 010-1234-5678,e.g. 010-1234-5678,例）010-1234-5678,웹 v16 12-22 온보딩
 o16.ph_email,예) name@example.com,e.g. name@example.com,例）name@example.com,웹 v16 12-22 온보딩
-o16.contact_why,"학생이 코멘트를 구매하면 알림으로 바로 알려드리고, 심사 결과 · 정산처럼 꼭 전해야 할 일이 생길 때를 대비해 받아 둬요.","We notify you right away when a student buys a comment, and keep this for things we must tell you, like review results and payouts.",生徒がコメントを購入するとすぐに通知でお知らせし、審査結果・精算など必ずお伝えすべきことに備えてお預かりします。,웹 v16 12-22 온보딩
-o16.anon_hint,이름 가리기(익명)는 승인 뒤 「{my} → 공개 설정」에서 신청할 수 있어요. 운영팀이 사유를 보고 정해요.,After approval you can ask to hide your name under “{my} → Visibility”. Our team decides based on your reason.,名前を隠す（匿名）は承認後に「{my} → 公開設定」から申請できます。運営チームが理由を確認して決めます。,웹 v16 12-22 온보딩
 o16.big,큰 분류,Category,大分類,웹 v16 12-22 온보딩
 o16.coming,오픈 예정,Coming soon,オープン予定,웹 v16 12-22 온보딩
 o16.genre,장르,Genre,ジャンル,웹 v16 12-22 온보딩
@@ -3237,10 +3207,6 @@ o16.who_major_sub,입시 · 콩쿠르 · 유학 · 연주회 준비,Entrance exa
 o16.who_hobby_sub,처음이거나 다시 시작하는 분,New or returning players,初めての方・再開する方,웹 v16 12-22 온보딩
 o16.who_hadv_sub,수준급 곡 · 발표회 · 무대,Advanced pieces · recitals · stage,上級曲・発表会・舞台,웹 v16 12-22 온보딩
 o16.lv,특히 잘 가르치는 단계,Levels you teach best,特に得意な段階,웹 v16 12-22 온보딩
-o16.lv_sub,학생 화면 「잘 가르치는 단계」에 보여요,Shown as “Levels I teach best” to students,生徒画面の「得意な段階」に表示されます,웹 v16 12-22 온보딩
-o16.age_sub,학생 화면 · 나이 필터에 쓰여요,Shown to students and used in the age filter,生徒画面・年齢フィルターに使われます,웹 v16 12-22 온보딩
-o16.sch_sub_none,최종 학위를 고르면 칸이 맞춰져요,Pick your highest degree and the fields adjust,最終学位を選ぶと入力欄が変わります,웹 v16 12-22 온보딩
-o16.sch_sub,최종 학위에 맞춰 칸이 바뀌어요 · 적은 학교만 카드에 보여요,Fields follow your highest degree · only schools you enter are shown,最終学位に合わせて欄が変わります・入力した学校だけ表示されます,웹 v16 12-22 온보딩
 o16.sch_un,대학교 (학사),University (bachelor's),大学（学士）,웹 v16 12-22 온보딩
 o16.sch_ms,대학원 (석사),Graduate school (master's),大学院（修士）,웹 v16 12-22 온보딩
 o16.ph_hs,예) Seoul Arts High School,e.g. Seoul Arts High School,例）Seoul Arts High School,웹 v16 12-22 온보딩
@@ -3248,50 +3214,41 @@ o16.ph_un,예) Seoul National University,e.g. Seoul National University,例）Se
 o16.ph_ms,예) Juilliard School,e.g. Juilliard School,例）Juilliard School,웹 v16 12-22 온보딩
 o16.ph_dr,예) Hochschule für Musik Köln,e.g. Hochschule für Musik Köln,例）Hochschule für Musik Köln,웹 v16 12-22 온보딩
 o16.hs_add,고등학교 추가,Add high school,高校を追加,웹 v16 12-22 온보딩
-o16.car_hint,아래 3가지 중 <b>한 가지 이상</b> 적어 주세요. 학생이 보는 「학력 · 경력」에 그대로 보여요.,Fill in <b>at least one</b> of the three below. It appears as-is under “Education · career”.,下の3つのうち<b>1つ以上</b>入力してください。生徒が見る「学歴・経歴」にそのまま表示されます。,웹 v16 12-22 온보딩
+o16.car_hint,아래 3가지 중 <b>한 가지 이상</b> 적어 주세요.,Fill in <b>at least one</b> of the three below.,下の3つのうち<b>1つ以上</b>入力してください。,웹 v16 12-22 온보딩
 o16.aff,재직 · 출강 학교,Schools where you teach,在職・出講校,웹 v16 12-22 온보딩
-o16.aff_sub,「교수」에 체크하면 카드에 교수 표시가 붙어요,Ticking Professor adds a “Professor” badge to your card,「教授」にチェックするとカードに教授と表示されます,웹 v16 12-22 온보딩
-o16.ph_aff,학교 검색 · 예) Seoul National University,School · e.g. Seoul National University,学校を検索・例）Seoul National University,웹 v16 12-22 온보딩
+o16.ph_aff,학교 검색 · 예) 선화예고,Search school · e.g. Sunhwa Arts High School,学校検索・例）ソンファ芸術高校,웹 v16 12-22 온보딩
 o16.prof,교수,Professor,教授,웹 v16 12-22 온보딩
 o16.other_role,그 외 직위,Other position,その他の職位,웹 v16 12-22 온보딩
 o16.role,직위,Position,職位,웹 v16 12-22 온보딩
-o16.aff_add,재직 · 출강 학교 추가,Add school,在職・出講校を追加,웹 v16 12-22 온보딩
+o16.aff_add,출강 학교 추가,Add a school,出講校を追加,웹 v16 12-22 온보딩
 o16.need_school,학교 이름을 적어 주세요,Enter the school name,学校名を入力してください,웹 v16 12-22 온보딩
 o16.need_role,교수인지 그 외 직위인지 골라 주세요,Choose Professor or Other position,教授かその他の職位かを選んでください,웹 v16 12-22 온보딩
 o16.aw,입상 경력,Awards,入賞歴,웹 v16 12-22 온보딩
-o16.aw_sub,국제 콩쿠르는 체크해 주세요 · 카드에 「국제 입상」이 붙어요,Tick international competitions · your card gets an “International prize” badge,国際コンクールはチェックしてください・カードに「国際入賞」と表示されます,웹 v16 12-22 온보딩
+o16.aw_sub,국제 콩쿠르는 체크해 주세요,Check the box for international competitions,国際コンクールはチェックしてください,웹 v16 12-22 온보딩
 o16.ph_aw,예) 부산음악콩쿠르 2위,"e.g. Busan Music Competition, 2nd prize",例）釜山音楽コンクール 2位,웹 v16 12-22 온보딩
 o16.aw_add,입상 경력 추가,Add award,入賞歴を追加,웹 v16 12-22 온보딩
 o16.ph_perf,"예) 서울시향 단원, ○○ 소속사, ○○음악학원 강사","e.g. Seoul Philharmonic member, ○○ agency, ○○ music academy instructor",例）ソウル市響団員、○○所属事務所、○○音楽教室講師,웹 v16 12-22 온보딩
 o16.ph_mgmt,소속사 · 매니지먼트 (선택),Agency · management (optional),所属事務所・マネジメント（任意）,웹 v16 12-22 온보딩
-o16.car_pop,"재직 · 출강 학교, 입상 경력, 연주 활동 · 소속 중<br><b>한 가지 이상</b> 적어야 다음으로 넘어갈 수 있어요.","Add <b>at least one</b> of: schools where you teach, awards, or performance · affiliations<br>to continue.",在職・出講校、入賞歴、演奏活動・所属のうち<br><b>1つ以上</b>入力すると次へ進めます。,웹 v16 12-22 온보딩
+o16.car_pop,"입상 경력, 연주 활동 · 소속, 재직 · 출강 학교 중<br><b>한 가지 이상</b> 적어야 다음으로 넘어갈 수 있어요.","Add <b>at least one</b> of: awards, performance · affiliations, or schools where you teach<br>to continue.",入賞歴、演奏活動・所属、在職・出講校のうち<br><b>1つ以上</b>入力すると次へ進めます。,웹 v16 12-22 온보딩
 o16.car_pop_sub,학생이 보는 선생님 화면의 「학력 · 경력」에 그대로 보여요.,It appears as-is under “Education · career” on your teacher page.,生徒が見る先生画面の「学歴・経歴」にそのまま表示されます。,웹 v16 12-22 온보딩
-o16.short_sub,카드와 상세 화면의 이름 아래에 보여요 · 어떤 레슨인지 적어 주세요 · 나중에 수정할 수 있어요,Shown under your name on your card and page · say what your lessons are like · you can edit it later,カードと詳細画面の名前の下に表示されます・どんなレッスンか書いてください・あとで編集できます,웹 v16 12-22 온보딩
-o16.ph_short,예) 소리부터 해석까지 잡아 드려요,e.g. From tone to interpretation,例）音から解釈まで指導します,웹 v16 12-22 온보딩
+o16.ph_short,"예) 입시 · 콩쿠르, 소리부터 해석까지 꼼꼼하게","e.g. Exams & competitions, tone to interpretation",例）受験・コンクール、音から解釈まで丁寧に,웹 v16 12-22 온보딩
 o16.preview,미리보기,Preview,プレビュー,웹 v16 12-22 온보딩
 o16.pre_name,{name} 선생님,{name},{name}先生,웹 v16 12-22 온보딩
-o16.tags_sub,프로필에 칩으로 보여요 · 1~5개,Shown as tags on your profile · 1–5,プロフィールにタグで表示・1〜5個,웹 v16 12-22 온보딩
 o16.intro,자기소개 · 가르치는 방식,About you · how you teach,自己紹介・教え方,웹 v16 12-22 온보딩
-o16.intro_sub,프로필 「선생님 소개」에 그대로 보여요 · 나중에 수정할 수 있어요,Shown as-is under “About” on your profile · you can edit it later,プロフィールの「先生の紹介」にそのまま表示・後で編集できます,웹 v16 12-22 온보딩
 o16.ph_intro,"어떤 연주자 · 선생님인지, 어떻게 가르치는지, 어떤 학생과 잘 맞는지 적어 주세요.","What kind of performer and teacher you are, how you teach, and which students you suit best.",どんな演奏家・先生か、どう教えるか、どんな生徒に合うかを書いてください。,웹 v16 12-22 온보딩
-o16.video_sub,나중에 올려도 돼요,You can add it later,後でアップしても大丈夫です,웹 v16 12-22 온보딩
 o16.ph_video,유튜브 링크 붙여넣기,Paste a YouTube link,YouTubeのリンクを貼り付け,웹 v16 12-22 온보딩
-o16.docs_sub,심사할 때 레슨링크 내부 심사팀만 봐요,Only LessonLink's review team sees these,審査時にレッスンリンクの審査チームだけが見ます,웹 v16 12-22 온보딩
+o16.docs_sub,심사팀만 봐요,Only our review team sees these,審査チームだけが見ます,웹 v16 12-22 온보딩
 o16.doc_edu_hint,졸업 · 학위 · 수료 증명서,Graduation · degree · completion certificate,卒業・学位・修了証明書,웹 v16 12-22 온보딩
 o16.doc_car_hint,재직 · 출강 확인서 · 단원 확인서 등,"Employment · teaching · membership confirmation, etc.",在職・出講確認書・団員確認書など,웹 v16 12-22 온보딩
 o16.doc_aw_hint,상장 · 입상 확인서,Certificate · prize confirmation,賞状・入賞確認書,웹 v16 12-22 온보딩
 o16.doc_done,올렸어요 · {name},Uploaded · {name},アップしました・{name},웹 v16 12-22 온보딩
 o16.doc_more,{name} 외 {n}개,{name} and {n} more,{name} ほか{n}件,웹 v16 12-22 온보딩
 o16.pv_title,학생에게 이렇게 보여요,How students see you,生徒にはこう見えます,웹 v16 12-22 온보딩
-o16.pv_sub,실제 웹 화면 그대로예요 · 선생님 찾기 카드와 선생님 상세 화면,Exactly as on the site · your card in Find a teacher and your teacher page,実際のウェブ画面そのままです・先生を探すのカードと先生の詳細画面,웹 v16 12-22 온보딩
 o16.pv_big_sub,학생 화면과 똑같은 크기로 카드 · 상세 화면을 전체 화면에서 봐요,See your card and page full screen at the same size students see,生徒画面と同じ大きさでカード・詳細画面を全画面で見ます,웹 v16 12-22 온보딩
-o16.pv_card,선생님 찾기 · 카드,Find a teacher · card,先生を探す・カード,웹 v16 12-22 온보딩
 o16.pv_card_tab,선생님 찾기 카드,Find a teacher card,先生を探すカード,웹 v16 12-22 온보딩
 o16.pv_detail,선생님 상세 화면,Teacher page,先生の詳細画面,웹 v16 12-22 온보딩
-o16.pv_half,(실제 크기의 절반 · 누르면 크게 보여요),(half size · tap to enlarge),（実際の半分の大きさ・押すと大きく表示）,웹 v16 12-22 온보딩
 o16.pv_real,실제 크기 · 미리보기,Actual size · preview,実際のサイズ・プレビュー,웹 v16 12-22 온보딩
-o16.note_title,코멘트 상품은 심사가 끝난 뒤에 구성해 주세요,Set up your comment product after the review,コメント商品は審査が終わってから設定してください,웹 v16 12-22 온보딩
-o16.note_body,악보 코멘트 가격 · 한 주에 받을 개수와 악보마켓 판매는 승인 알림을 받은 뒤 「{menu}」에서 정해요. 지금은 기본 정보만 제출하면 돼요.,"You set the comment price, weekly limit and sheet music sales under “{menu}” after you're approved. For now, just submit your basic info.",楽譜コメントの価格・週の受付数と楽譜マーケットでの販売は、承認の通知後に「{menu}」で決めます。今は基本情報だけ提出すれば大丈夫です。,웹 v16 12-22 온보딩
+o16.note_title,코멘트 가격과 악보 판매는 승인 뒤에 정해요,You'll set comment prices and score sales after approval,コメント料金と楽譜販売は承認後に決めます,웹 v16 12-22 온보딩
 o16.agree,선생님 이용약관과 정산 규정에 동의해요,I agree to the teacher terms and the payout rules,先生利用規約と精算規定に同意します,웹 v16 12-22 온보딩
 o16.terms,약관 보기,View terms,規約を見る,웹 v16 12-22 온보딩
 o16.privacy,개인정보 처리방침,Privacy policy,プライバシーポリシー,웹 v16 12-22 온보딩
@@ -3304,9 +3261,7 @@ o16.need_email,이메일을 입력해 주세요,Enter your email,メールを入
 o16.need_email_fmt,이메일 형식이 맞지 않아요 · 예) name@example.com,That email doesn't look right · e.g. name@example.com,メールの形式が正しくありません・例）name@example.com,웹 v16 12-22 온보딩
 o16.need_inst,악기 · 파트를 하나 이상 골라 주세요,Pick at least one instrument or part,楽器・パートを1つ以上選んでください,웹 v16 12-22 온보딩
 o16.need_who,가르치는 학생을 골라 주세요,Choose who you teach,教える生徒を選んでください,웹 v16 12-22 온보딩
-o16.need_lv,특히 잘 가르치는 단계를 골라 주세요,Choose the levels you teach best,特に得意な段階を選んでください,웹 v16 12-22 온보딩
-o16.need_age,수업하는 나이를 골라 주세요,Choose the ages you teach,教える年齢を選んでください,웹 v16 12-22 온보딩
-o16.need_tags,전문 분야를 하나 이상 골라 주세요,Pick at least one specialty,専門分野を1つ以上選んでください,웹 v16 12-22 온보딩
+o16.need_age,학생 나이를 골라 주세요,Choose student ages,生徒の年齢を選んでください,웹 v16 12-22 온보딩
 o16.need_doc,{kind} 서류를 올려 주세요,Upload your {kind} document,{kind}の書類をアップしてください,웹 v16 12-22 온보딩
 o16.need_agree,이용약관과 정산 규정에 동의해 주세요,Please agree to the terms and payout rules,利用規約と精算規定に同意してください,웹 v16 12-22 온보딩
 o16.done_body,운영팀이 서류를 확인하고 <b>1~3일 안에</b> 알림으로 결과를 알려드려요.,Our team checks your documents and notifies you of the result <b>within 1–3 days</b>.,運営チームが書類を確認し、<b>1〜3日以内に</b>通知で結果をお知らせします。,웹 v16 12-22 온보딩
@@ -3348,22 +3303,14 @@ o16.kit1,코멘트 노트 (마디별 코멘트가 적힌 악보 이미지),Comme
 o16.kit2,학생 질문에 대한 답 (질문이 있을 때),Answers to the student's questions (if any),生徒の質問への回答（質問があるとき）,웹 v16 12-22 온보딩
 o16.kit3,보완 요청 (코멘트에 빠지거나 잘못된 곳이 있을 때만),Revision request (only if something is missing or wrong),補完リクエスト（コメントに抜けや誤りがあるときのみ）,웹 v16 12-22 온보딩
 o16.su2_q,정산 받을|계좌를 등록해요,Register the account|for your payouts,精算を受ける|口座を登録します,웹 v16 12-22 온보딩
-o16.su2_d,코멘트 · 악보 판매 수익이 이 계좌로 들어와요.,Your comment and score earnings are paid into this account.,コメント・楽譜販売の収益がこの口座に入ります。,웹 v16 12-22 온보딩
+o16.su2_d,코멘트 · 악보 판매 수익이 이 계좌로 들어와요. 정산금은 본인 명의 계좌로만 보내요.,Comment and score earnings go to this account. We only pay out to accounts in your own name.,コメント・楽譜販売の収益がこの口座に入ります。精算金はご本人名義の口座にのみ送ります。,웹 v16 12-22 온보딩
 o16.su3_q,악보마켓에|올릴 악보가 있나요?,Got a score for|the sheet music shop?,楽譜マーケットに|アップする楽譜はありますか？,웹 v16 12-22 온보딩
 o16.su3_d,직접 필기한 해설 악보를 곡 단위로 팔아요. 운영팀 확인 뒤 악보마켓에 올라가요. 지금 안 올려도 돼요.,"Sell scores with your own annotations, piece by piece. They go live after our team checks them. You can skip this for now.",自分で書き込んだ解説楽譜を曲単位で販売します。運営チームの確認後に楽譜マーケットに掲載されます。今アップしなくても大丈夫です。,웹 v16 12-22 온보딩
 o16.su3_none,아직 올릴 악보가 없어요,I don't have a score to upload yet,まだアップする楽譜がありません,웹 v16 12-22 온보딩
 o16.su3_none_sub,나중에 「상품 관리 → 악보마켓」에서 올릴 수 있어요,You can upload later under “My services → Sheet music”,後で「商品管理 → 楽譜マーケット」からアップできます,웹 v16 12-22 온보딩
 o16.su3_file,악보 파일,Score file,楽譜ファイル,웹 v16 12-22 온보딩
-o16.su3_file_sub,이미지 (JPG · PNG 여러 장),Images (several JPG · PNG),画像（JPG・PNG 複数枚）,웹 v16 12-22 온보딩
-o16.su3_up,이미지 올리기,Upload images,画像をアップ,웹 v16 12-22 온보딩
-o16.su3_up_sub,사진 · 스캔 이미지 여러 장,Several photos or scans,写真・スキャン画像を複数枚,웹 v16 12-22 온보딩
-o16.su3_taste_note,맛보기로 첫 쪽이 보여요,Page 1 is shown as the preview,1ページ目が試し見として表示されます,웹 v16 12-22 온보딩
 o16.su3_page,{n}쪽,p. {n},{n}ページ,웹 v16 12-22 온보딩
 o16.su3_taste,맛보기,Preview,試し見,웹 v16 12-22 온보딩
-o16.su3_count,모두 {n}쪽,{n} pages,全{n}ページ,웹 v16 12-22 온보딩
-o16.su3_taste_sub,첫 쪽이 맛보기로 보여요,Page 1 is the preview,1ページ目が試し見になります,웹 v16 12-22 온보딩
-o16.su3_again,다시 고르기,Choose again,選び直す,웹 v16 12-22 온보딩
-o16.su3_only_img,JPG · PNG 이미지만 올릴 수 있어요,Only JPG or PNG images can be uploaded,JPG・PNG画像のみアップできます,웹 v16 12-22 온보딩
 o16.su3_info,악보 정보,Score details,楽譜情報,웹 v16 12-22 온보딩
 o16.su3_title,곡 이름,Piece,曲名,웹 v16 12-22 온보딩
 o16.su3_ph_title,"예) Ballade No.1 in G minor, Op.23","e.g. Ballade No.1 in G minor, Op.23","例）Ballade No.1 in G minor, Op.23",웹 v16 12-22 온보딩
@@ -3374,7 +3321,7 @@ o16.su3_ph_price,예) 15000,e.g. 15000,例）15000,웹 v16 12-22 온보딩
 o16.su3_copyright,"저작권이 끝난 곡이거나, 제가 직접 필기한 해설 악보예요","The piece is out of copyright, or this is a score I annotated myself",著作権が切れた曲、または自分で書き込んだ解説楽譜です,웹 v16 12-22 온보딩
 o16.su3_start,시작하기,Start,始める,웹 v16 12-22 온보딩
 o16.ed_title,내 정보 수정,Edit my info,マイ情報の編集,웹 v16 12-22 온보딩
-o16.ed_review,저장하면 운영팀이 서류로 다시 확인해요,Our team rechecks with your documents after you save,保存すると運営チームが書類で再確認します,웹 v16 12-22 온보딩
+o16.ed_review,저장하면 운영팀이 다시 확인해요,Our team rechecks after you save,保存すると運営チームが再確認します,웹 v16 12-22 온보딩
 o16.ed_now,저장하면 학생 화면에 바로 보여요,Shown to students as soon as you save,保存するとすぐ生徒画面に表示されます,웹 v16 12-22 온보딩
 o16.ed_h,{name} 수정,Edit {name},{name}の編集,웹 v16 12-22 온보딩
 o16.ed_review_d,바꾼 내용은 아래 증명 서류와 함께 운영팀이 확인해요.,Our team checks your changes together with the documents below.,変更内容は下の証明書類とあわせて運営チームが確認します。,웹 v16 12-22 온보딩
@@ -3388,8 +3335,6 @@ o16.ed_saved_review,저장했어요 · 운영팀이 서류를 다시 확인해�
 o16.ed_saved,저장했어요 · 학생 화면에도 바로 보여요,Saved · students see it right away,保存しました・生徒画面にもすぐ表示されます,웹 v16 12-22 온보딩
 v17a.need_lv_each,{goals}에서 특히 잘 가르치는 단계를 하나 이상 골라 주세요,Pick at least one level you teach best for {goals},{goals}で特に得意な段階を1つ以上選んでください,웹 v17 온보딩
 v17a.quoted,「{name}」,“{name}”,「{name}」,웹 v17 온보딩
-v17a.age_sub,학생 화면과 내 맞춤 추천에 쓰여요,Shown to students and used for matching,生徒画面とおすすめに使われます,웹 v17 온보딩
-v17a.age_auto,고른 단계에 맞춰 미리 골라 뒀어요,Pre-selected from the levels you picked,選んだ段階に合わせてあらかじめ選択しました,웹 v17 온보딩
 v17a.age_r_kid,~7세,up to 7,~7歳,웹 v17 선생님 가입 학생 나이
 v17a.age_r_ele,8~13세,8–13,8~13歳,웹 v17 선생님 가입 학생 나이
 v17a.age_r_teen,14~19세,14–19,14~19歳,웹 v17 선생님 가입 학생 나이
@@ -3400,7 +3345,7 @@ tv.age_band,{n}대,{n}s,{n}代,웹 v15 12-20
 tv.agency,소속사,Agency,所属事務所,웹 v15 12-20
 tv.get_answers,질문 답,Answers to your questions,質問への回答,웹 v15 12-20
 tv.get_fix,보완 요청 1회,One revision request,補足リクエスト1回,웹 v15 12-20
-tv.get_note,코멘트 노트(마디별 코멘트가 적힌 악보 이미지),Comment note (score images with bar-by-bar comments),コメントノート（小節ごとのコメント入り楽譜画像）,웹 v15 12-20
+tv.get_note,코멘트 노트 (마디별 코멘트가 적힌 악보 이미지),Comment note (score images with bar-by-bar comments),コメントノート（小節ごとのコメント入り楽譜画像）,웹 v15 12-20
 tv.get_scores,점수 · 한마디(고를 때만),Scores and a short note (if chosen),点数・ひとこと（選んだ場合のみ）,웹 v15 12-20
 tv.intro_video,소개 영상,Intro video,紹介動画,웹 v15 12-20
 tv.price_from,{price}부터,From {price},{price}から,웹 v15 12-20
@@ -3436,7 +3381,7 @@ my.public_sub,이름을 가리고 활동하려면 신청해 주세요. 운영팀
 my.saved_recheck,저장했어요 · 운영팀이 서류를 보고 다시 확인해요,Saved · our team will recheck with your documents,保存しました・運営チームが書類で再確認します,웹 v15 12-20
 my.sub,가입할 때 적은 항목이에요. 섹션마다 수정할 수 있어요.,What you entered at sign-up. Edit each section.,登録時に入力した項目です。セクションごとに修正できます。,웹 v15 12-20
 my.view_file,파일 보기,View file,ファイルを見る,웹 v15 12-20
-mp.sub,가입할 때 적은 내용이에요. 연락처 말고는 학생이 보는 프로필에 그대로 보여요.,This is what you entered when you joined. Everything except your contact details is shown on your public profile.,登録時に入力した内容です。連絡先以外は、生徒が見るプロフィールにそのまま表示されます。,웹 v16 12-22
+mp.sub,"가입할 때 적은 내용이에요. 연락처는 학생에게 보이지 않고, 나머지는 아래에서 고칠 수 있어요.",This is what you entered when you joined. Your contact details stay hidden from students; you can edit the rest below.,登録時に入力した内容です。連絡先は生徒に表示されず、その他は下で修正できます。,웹 v16 12-22
 mp.view_public,학생에게 보이는 내 프로필 보기,See my profile as students do,生徒に見える自分のプロフィールを見る,웹 v16 12-22
 mp.none,없음,None,なし,웹 v16 12-22
 mp.age_shown,학생에게는 {n}대로 보여요,Students see “{n}s”,生徒には{n}代と表示されます,웹 v16 12-22
@@ -3561,8 +3506,6 @@ w16c.al_auto_title,선생님이 {n}일 안에 수락하지 않아 자동으로 �
 w16c.al_auto_title0,선생님이 기한 안에 응답하지 않아 자동으로 취소됐어요 · {d},"The teacher didn't respond in time, so it was cancelled automatically · {d}",先生が期限内に応じなかったため自動でキャンセルされました・{d},웹 v16 학생 내 코멘트
 w16c.al_auto_body,결제한 {amount}은 전액 환불돼요. 카드사에 따라 영업일 3~5일이 걸릴 수 있어요.,Your {amount} payment is fully refunded. It may take 3–5 business days depending on your card company.,支払った{amount}は全額返金されます。カード会社によって3〜5営業日かかることがあります。,웹 v16 학생 내 코멘트
 w16c.gets_k,받는 것,You get,受け取るもの,웹 v16 학생 내 코멘트
-w16c.gets_v,코멘트 노트 + 질문 답 + 보완 요청 (빠지거나 잘못된 곳이 있을 때),Comment notes + answers to your questions + a revision request (if something is missing or wrong),コメントノート + 質問への回答 + 補足依頼（抜けや間違いがあるとき）,웹 v16 학생 내 코멘트
-w16c.gets_scores, + 점수 · 한마디, + score · one-line remark, + 点数・ひとこと,웹 v16 학생 내 코멘트
 w16c.up_video,연주 영상,Performance video,演奏動画,웹 v16 학생 내 코멘트
 w16c.up_audio,연주 녹음,Performance recording,演奏録音,웹 v16 학생 내 코멘트
 w16c.up_youtube,유튜브 링크,YouTube link,YouTubeリンク,웹 v16 학생 내 코멘트
@@ -3585,15 +3528,12 @@ w16c.cancel_keep,계속 둘게요,Keep it,そのままにする,웹 v16 학생 �
 w16c.cancel_ok,취소하고 환불받기,Cancel and refund,キャンセルして返金を受ける,웹 v16 학생 내 코멘트
 w16c.vw_empty,필기한 악보가 없어요.,No annotated score pages.,書き込み楽譜はありません。,웹 v16 학생 내 코멘트
 w16c.rate_title,점수 · 한마디,Score · one-line remark,点数・ひとこと,웹 v16 학생 내 코멘트
-w16c.rate_none,"이 신청에서는 점수를 고르지 않아, 코멘트 노트만 도착했어요.","You didn't choose a score for this request, so only the comment notes arrived.",この申し込みでは点数を選ばなかったため、コメントノートのみ届きました。,웹 v16 학생 내 코멘트
 w16c.qa_title,내 질문 · 선생님 답,My question · teacher's answer,自分の質問・先生の回答,웹 v16 학생 내 코멘트
 w16c.qa_none,글로 남긴 답은 없어요. 악보 위 필기를 봐 주세요.,No written answers. See the notes on the score.,文章での回答はありません。楽譜の書き込みを見てください。,웹 v16 학생 내 코멘트
-w16c.after_wait_btn,보완 답을 받은 뒤 확인할 수 있어요,You can confirm after the teacher replies,補足の返事を受けてから確認できます,웹 v16 학생 내 코멘트
 w16c.after_wait_note,확인을 누르면 선생님에게 정산돼요. 보낸 보완 요청에 선생님이 답하면 다시 확인할 수 있어요. 그동안 자동 확인은 멈춰요.,"Pressing Confirm pays the teacher. Once the teacher answers your revision request, you can confirm again. Auto-confirm is paused meanwhile.",確認を押すと先生に精算されます。送った補足依頼に先生が答えると、また確認できます。その間自動確認は止まります。,웹 v16 학생 내 코멘트
 w16c.after_done,확인을 마쳤어요 · 선생님에게 정산돼요.,You confirmed · the teacher gets paid.,確認が済みました・先生に精算されます。,웹 v16 학생 내 코멘트
 w16c.after_done_review,"확인을 마쳤고, 리뷰도 남겨 주셔서 고마워요.","You confirmed, and thank you for the review.",確認が済みました。レビューもありがとうございます。,웹 v16 학생 내 코멘트
 w16c.fix_waiting,보완을 요청했어요 · {reason} · 선생님 답을 기다려요 · 그동안 자동 확인은 멈춰요,Revision requested · {reason} · waiting for the teacher · auto-confirm is paused meanwhile,補足を依頼しました・{reason}・先生の返事待ち・その間自動確認は止まります,웹 v16 학생 내 코멘트
-w16c.fix_closed,확인을 마쳐서 보완 요청은 닫혔어요. 문제가 있으면 문의하기로 알려 주세요.,"You confirmed, so revision requests are closed. If something's wrong, let us know via Contact us.",確認済みのため補足依頼は締め切られました。問題があればお問い合わせからお知らせください。,웹 v16 학생 내 코멘트
 w16c.fix_over,보완 요청 기간이 끝났어요. 문제가 있으면 문의하기로 알려 주세요.,"The revision request period is over. If something's wrong, let us know via Contact us.",補足依頼の期間が終わりました。問題があればお問い合わせからお知らせください。,웹 v16 학생 내 코멘트
 w16c.fix_detail,보완 요청 내용 보기,See the revision request,補足依頼の内容を見る,웹 v16 학생 내 코멘트
 w16c.fixdlg_body,어떤 점을 고쳐 달라고 할까요? 선생님은 기한 안에 고쳐 다시 보내거나 이유를 답해요.,"What should be fixed? The teacher will fix and resend it, or explain why, within the deadline.",どこを直してほしいですか？先生は期限内に直して送り直すか、理由を返事します。,웹 v16 학생 내 코멘트
@@ -3728,7 +3668,7 @@ w16c.mk_done_own,내가 산 악보 보기,See my scores,購入した楽譜を見
 w16c.mk_done_nt,구매 내역은 악보마켓 「내가 산 악보」에 남아요.,Your purchase stays under “My scores” in the score market.,購入履歴は楽譜マーケットの「購入した楽譜」に残ります。,웹 v16 악보마켓
 v17c.gm_title,곡 · 목표,Piece · goal,曲 · 目標,웹 v17 코멘트 신청 · 주문
 v17c.gm_sub,학생이 신청 화면에 적은 그대로예요,Exactly as the student wrote it,生徒が申請画面に書いたままです,웹 v17 코멘트 신청 · 주문
-v17c.k_piece,곡,Piece,曲,웹 v17 코멘트 신청 · 주문
+v17c.k_piece,곡명,Piece,曲名,웹 v17 코멘트 신청 · 주문
 v17c.k_goal,목표,Goal,目標,웹 v17 코멘트 신청 · 주문
 v17c.k_schools,지원 학교,Schools applying to,志望校,웹 v17 코멘트 신청 · 주문
 v17c.k_track,전형,Admission track,選考区分,웹 v17 코멘트 신청 · 주문
@@ -3743,7 +3683,7 @@ v17c.k_cur,지금 다니는 학교,Current school,現在の学校,웹 v17 코멘
 v17c.k_memo,남긴 메모,Note,メモ,웹 v17 코멘트 신청 · 주문
 v17c.k_face,영상,Video,動画,웹 v17 코멘트 신청 · 주문
 v17c.v_face,얼굴을 가린 영상,Face covered,顔を隠した動画,웹 v17 코멘트 신청 · 주문
-v17c.v_age,만 {n}세,Age {n},満{n}歳,웹 v17 코멘트 신청 · 주문
+v17c.v_age,{n}세,Age {n},{n}歳,웹 v17 코멘트 신청 · 주문
 v17c.v_none,안 적음,Not filled in,未記入,웹 v17 코멘트 신청 · 주문
 v17c.rq_con,어떤 콩쿠르,Which competition,どのコンクール,웹 v17 코멘트 신청 · 주문
 v17c.rq_con_ph,예: 틴에이저 콩쿠르,e.g. Teenager Competition,例：ティーンエイジャーコンクール,웹 v17 코멘트 신청 · 주문
@@ -3753,8 +3693,7 @@ v17c.rq_perf,어떤 연주 · 오디션,Which performance · audition,どの演�
 v17c.rq_perf_ph,예: 학교 정기연주회,e.g. School concert,例：学校の定期演奏会,웹 v17 코멘트 신청 · 주문
 v17c.rq_perf_date_ph,예: 2027년 2월,e.g. February 2027,例：2027年2月,웹 v17 코멘트 신청 · 주문
 v17c.rq_age_auto,생년월일로 계산했어요,From your date of birth,生年月日から計算しました,웹 v17 코멘트 신청 · 주문
-v17c.rq_q_add,질문 더 쓰기,Add a question,質問を追加,웹 v17 코멘트 신청 · 주문
-v17c.rq_arrive,선생님 수락 후 {period} 안에 도착,Arrives within {period} after the teacher accepts,先生の承諾後{period}以内に到着,웹 v17 코멘트 신청 · 주문
+v17c.rq_arrive,선생님 수락 후 {period} 안에,Within {period} after the teacher accepts,先生の承諾後{period}以内,웹 v17 코멘트 신청 · 주문
 v17c.lb_teacher,선생님이 자료 요청,Teacher asked for materials,先生が資料を依頼,웹 v17 코멘트 신청 · 주문
 v17c.lb_mine,내가 보완 요청,I asked for a fix,自分が補足依頼,웹 v17 코멘트 신청 · 주문
 v17c.s_new,선생님 수락 기다림,Waiting for the teacher to accept,先生の承諾待ち,웹 v17 코멘트 신청 · 주문
@@ -3816,7 +3755,7 @@ v17c.n_ing0,선생님이 코멘트를 쓰고 있어요.,The teacher is writing y
 v17c.n_ext,선생님이 마감을 미뤄 늘어난 날짜예요.,This date includes the teacher's extension.,先生が締切を延ばした後の日付です。,웹 v17 코멘트 신청 · 주문
 v17c.n_fx,선생님이 자료를 다시 올려 달라고 했어요. 다시 올릴 때까지 코멘트 마감은 멈춰 있어요. [{d}까지] 올리지 않으면 코멘트 없이 끝나고 환불되지 않아요.,"The teacher asked you to upload your files again. The comment deadline is paused until you do. If you don't upload [by {d}], it ends without comments and isn't refunded.",先生が資料の再アップを依頼しました。再アップするまでコメントの締切は止まっています。[{d}まで]にアップしないとコメントなしで終わり、返金されません。,웹 v17 코멘트 신청 · 주문
 v17c.n_fx0,선생님이 자료를 다시 올려 달라고 했어요. 다시 올릴 때까지 코멘트 마감은 멈춰 있어요.,The teacher asked you to upload your files again. The comment deadline is paused until you do.,先生が資料の再アップを依頼しました。再アップするまでコメントの締切は止まっています。,웹 v17 코멘트 신청 · 주문
-v17c.n_fw,자료를 다시 올렸어요. 선생님이 확인하고 이어서 써요. [{d}까지] 도착해요. 아직 부족하면 한 번 더 요청이 올 수 있어요.,You re-uploaded your files. The teacher will check them and continue. It arrives [by {d}]. They may ask once more if something is still missing.,資料を再アップしました。先生が確認して続きを書きます。[{d}まで]に届きます。まだ足りなければもう一度依頼が来ることがあります。,웹 v17 코멘트 신청 · 주문
+v17c.n_fw,{a}에 자료를 다시 올렸어요. 선생님이 확인하고 이어서 써요. [{d}까지] 도착해요. 아직 부족하면 한 번 더 요청이 올 수 있어요.,"You re-uploaded your files on {a}. The teacher will check them and keep writing. It arrives [by {d}]. If something is still missing, they may ask once more.",{a}に資料を再アップしました。先生が確認して続けます。[{d}まで]に届きます。まだ足りなければもう一度お願いすることがあります。,웹 v17 코멘트 신청 · 주문
 v17c.n_rv,보낸 보완 요청을 선생님이 [{d}까지] 고쳐 보내거나 답장해요. 그동안 자동 확인은 멈춰요. 그때까지 답이 없으면 운영팀이 확인해요.,"The teacher will fix or reply to your request [by {d}]. Auto-confirm is paused meanwhile. If there's no reply by then, our team steps in.",送った補足依頼に先生が[{d}まで]に修正または返信します。その間、自動確認は止まります。返答がなければ運営チームが確認します。,웹 v17 코멘트 신청 · 주문
 v17c.n_rv0,보낸 보완 요청에 선생님이 답할 때까지 자동 확인은 멈춰요.,Auto-confirm is paused until the teacher answers your request.,先生が補足依頼に答えるまで自動確認は止まります。,웹 v17 코멘트 신청 · 주문
 v17c.n_ra_fixed,선생님이 고친 코멘트를 다시 보냈어요.,The teacher sent the fixed comments.,先生が修正したコメントを送り直しました。,웹 v17 코멘트 신청 · 주문
@@ -3827,7 +3766,7 @@ v17c.n_dp_late,선생님이 기한 안에 답하지 않아 운영팀이 확인�
 v17c.n_dp_dispute,선생님 답에 동의하지 않아 운영팀이 확인하고 있어요.,"You disagreed with the teacher's answer, so our team is reviewing it.",先生の返答に同意しなかったため、運営チームが確認しています。,웹 v17 코멘트 신청 · 주문
 v17c.n_dp_issue,코멘트 문제를 신고해 운영팀이 확인하고 있어요.,"You reported a problem with the comments, so our team is reviewing it.",コメントの問題を報告したため、運営チームが確認しています。,웹 v17 코멘트 신청 · 주문
 v17c.n_dp,결과가 나올 때까지 자동 확인과 선생님 정산은 멈춰요.,Auto-confirm and the teacher's payout are paused until there's a result.,結果が出るまで自動確認と先生の精算は止まります。,웹 v17 코멘트 신청 · 주문
-v17c.n_ck,코멘트가 도착했어요. 살펴보고 「코멘트 확인했어요」를 눌러 주세요. [{d}까지] 누르지 않으면 자동으로 확인되고 선생님에게 정산돼요. 고칠 곳이 있으면 그 전에 보완 요청을 보낼 수 있어요.,"Your comments have arrived. Take a look and tap “I've checked the comments”. If you don't [by {d}], it's confirmed automatically and the teacher is paid. If something needs fixing, send a fix request before then.",コメントが届きました。確認して「コメントを確認しました」を押してください。[{d}まで]に押さなければ自動で確認され、先生に精算されます。直してほしい所があれば、その前に補足依頼を送れます。,웹 v17 코멘트 신청 · 주문
+v17c.n_ck,코멘트가 도착했어요. 살펴보고 「코멘트 확인했어요」를 눌러 주세요. [{d}까지] 누르지 않으면 자동으로 확인되고 선생님에게 정산돼요. 고칠 곳이 있으면 그 전에 보완 요청을 한 번 보낼 수 있어요.,"Your comment has arrived. Take a look and press “I've checked it”. If you don't [by {d}], it is confirmed automatically and paid out to the teacher. If something needs fixing, you can send one fix request before then.",コメントが届きました。内容を見て「コメントを確認しました」を押してください。[{d}まで]に押さなければ自動で確認され、先生に精算されます。直してほしい所があれば、その前に補完リクエストを1回送れます。,웹 v17 코멘트 신청 · 주문
 v17c.n_ck0,코멘트가 도착했어요. 살펴보고 「코멘트 확인했어요」를 눌러 주세요.,Your comments have arrived. Take a look and tap “I've checked the comments”.,コメントが届きました。確認して「コメントを確認しました」を押してください。,웹 v17 코멘트 신청 · 주문
 v17c.n_cf_auto,기한이 지나 {d}에 자동으로 확인됐어요.,It was confirmed automatically on {d}.,期限が過ぎ、{d}に自動で確認されました。,웹 v17 코멘트 신청 · 주문
 v17c.n_cf,{d}에 확인을 마쳤어요.,You confirmed it on {d}.,{d}に確認を終えました。,웹 v17 코멘트 신청 · 주문
@@ -3844,7 +3783,7 @@ v17c.am_norefund,환불 없음,No refund,返金なし,웹 v17 코멘트 신청 �
 v17c.list_sub,최근 신청한 순서예요. 카드를 누르면 진행 상황과 신청할 때 보낸 내용을 볼 수 있어요.,Newest first. Tap a card to see its progress and what you sent.,新しい順です。カードを押すと進行状況と申請時に送った内容を見られます。,웹 v17 코멘트 신청 · 주문
 v17c.list_none,여기에는 아직 신청이 없어요,No requests here yet,ここにはまだ申請がありません,웹 v17 코멘트 신청 · 주문
 v17c.list_note,"선생님은 결제 후 {a} 안에 수락하고, 수락한 날부터 {w} 안에 코멘트를 보내요. 둘 중 하나라도 넘기면 자동으로 전액 환불돼요.","The teacher accepts within {a} of payment and sends comments within {w} of accepting. If either is missed, you get a full refund automatically.",先生は決済後{a}以内に承諾し、承諾日から{w}以内にコメントを送ります。どちらかを過ぎると自動で全額返金されます。,웹 v17 코멘트 신청 · 주문
-v17c.list_note2,"도착하면 {c} 안에 확인하거나 보완 요청을 보낼 수 있고, 그냥 두면 자동으로 확인돼요.","Once it arrives, confirm or ask for a fix within {c}. Otherwise it's confirmed automatically.",届いたら{c}以内に確認するか補足依頼を送れます。そのままにすると自動で確認されます。,웹 v17 코멘트 신청 · 주문
+v17c.list_note2,"도착하면 {c} 안에 확인하거나 보완 요청을 한 번 보낼 수 있고, 그냥 두면 자동으로 확인돼요.","Once it arrives, confirm or ask for a fix once within {c}. Otherwise it's confirmed automatically.",届いたら{c}以内に確認するか補足依頼を1回送れます。そのままにすると自動で確認されます。,웹 v17 코멘트 신청 · 주문
 v17c.tab_done,완료,Done,完了,웹 v17 코멘트 신청 · 주문
 v17c.tab_cx,취소 · 환불,Cancelled · refunded,キャンセル · 返金,웹 v17 코멘트 신청 · 주문
 v17c.re_title,자료 다시 올리기,Upload files again,資料を再アップ,웹 v17 코멘트 신청 · 주문
@@ -3897,7 +3836,6 @@ v17c.rv_dispute,동의하지 않아요 · 운영팀에 확인 요청,I disagree 
 v17c.rv_ops,운영팀이 확인하고 있어요. 결과는 알림으로 알려 드려요.,Our team is reviewing it. We'll notify you of the result.,運営チームが確認しています。結果は通知でお知らせします。,웹 v17 코멘트 신청 · 주문
 v17c.rv_closed,운영팀이 확인을 마쳤어요,Our team finished the review,運営チームの確認が終わりました,웹 v17 코멘트 신청 · 주문
 v17c.nocancel,선생님이 수락한 뒤에는 취소할 수 없어요.,You can't cancel after the teacher accepts.,先生が承諾した後はキャンセルできません。,웹 v17 코멘트 신청 · 주문
-v17c.ops_btn,운영팀 확인이 끝나면 확인할 수 있어요,You can confirm once our review is done,運営チームの確認後に確認できます,웹 v17 코멘트 신청 · 주문
 v17c.noans,답이 아직 없어요,No answer yet,まだ答えがありません,웹 v17 코멘트 신청 · 주문
 v17c.noq,신청할 때 질문을 적지 않았어요.,You didn't ask any questions.,申請時に質問を書きませんでした。,웹 v17 코멘트 신청 · 주문
 v17c.arrive_fixed,고친 코멘트 도착 · {d},Fixed comments arrived · {d},修正コメント到着 · {d},웹 v17 코멘트 신청 · 주문
@@ -3906,7 +3844,6 @@ v17c.pd_sub,"{teacher}이 {a} 안에 수락하고, 수락한 날부터 {w} 안�
 v17c.pd_sub0,선생님이 수락하면 알려 드릴게요,We'll let you know when the teacher accepts,先生が承諾したらお知らせします,웹 v17 코멘트 신청 · 주문
 v17c.pd_no,주문번호,Order no.,注文番号,웹 v17 코멘트 신청 · 주문
 v17c.pd_amount,결제 금액,Amount paid,決済金額,웹 v17 코멘트 신청 · 주문
-v17c.pd_piece,곡,Piece,曲,웹 v17 코멘트 신청 · 주문
 v17c.pd_get,받는 것,You get,受け取るもの,웹 v17 코멘트 신청 · 주문
 v17c.pd_arr,도착 예정,Expected,到着予定,웹 v17 코멘트 신청 · 주문
 v17c.pd_arr1,수락 후 {w} 안,Within {w} of acceptance,承諾後{w}以内,웹 v17 코멘트 신청 · 주문
@@ -3945,7 +3882,7 @@ v17c.od_ops_tail,결과가 나올 때까지 정산 확정은 멈춰요.,Your pay
 v17c.od_memo,학생이 남긴 말,Student's note,生徒からのひとこと,웹 v17 코멘트 신청 · 주문
 v17c.od_reup_what,다시 올린 것,Re-uploaded,再アップしたもの,웹 v17 코멘트 신청 · 주문
 v17c.od_asks,학생 질문,Student questions,生徒の質問,웹 v17 선생님 주문 상세
-v17c.od_fx_due,학생이 {d}까지 올리지 않으면 코멘트 없이 정산돼요.,"If the student doesn't upload by {d}, it settles without comments.",生徒が{d}までにアップしなければ、コメントなしで精算されます。,웹 v17 코멘트 신청 · 주문
+v17c.od_fx_due,학생이 {d}까지 다시 올리지 않으면 코멘트 없이 그대로 [정산 확정]돼요. 학생 사유라 환불은 없어요.,"If the student doesn't upload again by {d}, the order is [settled] without comments. There's no refund because it's on the student's side.",生徒が{d}までに再提出しない場合、コメントなしでそのまま[精算確定]されます。生徒の事由のため返金はありません。,웹 v17 코멘트 신청 · 주문
 po.accept,수락하기,Accept,受諾する,웹 v15 12-20
 po.accept_by,{at}까지 수락,Accept by {at},{at}までに受諾,웹 v15 12-20
 po.accept_k_amount,정산 예정,Expected settlement,精算予定,웹 v15 12-20
@@ -4030,7 +3967,7 @@ po.reply_by,답 기한 {d},Reply by {d},返信期限 {d},웹 v16 12-22
 po.handle,처리하기,Handle,対応する,웹 v16 12-22
 po.rv_empty,보완 요청이 없어요,No revision requests,補足リクエストはありません,웹 v16 12-22
 po.rv_note,「보완 요청 옴」 학생이 코멘트 수정을 요청 · 기한 안에 답해 주세요<br>「자료 요청함」 내가 악보 · 연주를 다시 요청 · 오면 이어 써요,“Revision requested”: the student asked you to fix the comments · please reply by the deadline<br>“Files requested”: you asked for the score or recording again · continue once it arrives,「補足リクエストあり」生徒がコメントの修正をリクエスト・期限内に返信してください<br>「資料リクエスト済み」楽譜・演奏の再提出を依頼中・届いたら続きを書きます,웹 v16 12-22
-po.acc_note,결제된 신청은 수락 기한 안에 수락해 주세요. 수락하면 학생은 취소할 수 없고 마감(수락한 날부터 {n}일)까지 코멘트를 보내야 해요. 기한 안에 수락하지 않으면 자동으로 취소되고 학생에게 전액 환불돼요.,"Please accept paid requests before the accept deadline. Once accepted, the student can't cancel and you must send your comments by the deadline ({n} days after accepting). If you don't accept in time, the request is cancelled automatically and the student is fully refunded.",決済済みの申込は受諾期限までに受諾してください。受諾すると生徒はキャンセルできず、締切(受諾日から{n}日)までにコメントを送る必要があります。期限内に受諾しないと自動でキャンセルされ、生徒に全額返金されます。,웹 v16 12-22
+po.acc_note,결제된 신청은 {a}일 안에 수락해 주세요. 수락하면 학생은 취소할 수 없고 마감(수락한 날부터 {n}일)까지 코멘트를 보내야 해요. {a}일 안에 수락하지 않으면 자동으로 취소되고 학생에게 전액 환불돼요.,"Please accept paid requests within {a} days. Once accepted, the student can't cancel and you must send your comments by the deadline ({n} days after accepting). If you don't accept within {a} days, the request is cancelled automatically and the student is fully refunded.",決済済みの申込は{a}日以内に受諾してください。受諾すると生徒はキャンセルできず、締切(受諾日から{n}日)までにコメントを送る必要があります。{a}日以内に受諾しないと自動でキャンセルされ、生徒に全額返金されます。,웹 v16 12-22
 po.acc_note_plain,결제된 신청은 수락 기한 안에 수락해 주세요. 수락하면 학생은 취소할 수 없고 마감까지 코멘트를 보내야 해요. 기한 안에 수락하지 않으면 자동으로 취소되고 학생에게 전액 환불돼요.,"Please accept paid requests before the accept deadline. Once accepted, the student can't cancel and you must send your comments by the deadline. If you don't accept in time, the request is cancelled automatically and the student is fully refunded.",決済済みの申込は受諾期限までに受諾してください。受諾すると生徒はキャンセルできず、締切までにコメントを送る必要があります。期限内に受諾しないと自動でキャンセルされ、生徒に全額返金されます。,웹 v16 12-22
 po.empty,조건에 맞는 주문이 없어요,No orders match,条件に合う注文がありません,웹 v16 12-22
 po.empty_sub,검색어나 필터를 바꿔 보세요,Try another search or filter,検索語やフィルターを変えてみてください,웹 v16 12-22
@@ -4081,7 +4018,7 @@ od.rr_cut,연주가 끝까지 담기지 않았어요,The recording doesn't go to
 od.rr_mixed,한 영상에 다른 곡이 섞여 있어요,Another piece is mixed into the video,1つの動画に別の曲が混ざっています,웹 v16 12-22
 od.rr_sound,소리가 너무 작거나 들리지 않아요,The sound is too quiet or inaudible,音が小さすぎるか聞こえません,웹 v16 12-22
 od.rr_title,자료 보완 요청하기,Request files again,資料の補足をリクエスト,웹 v16 12-22
-od.rr_note,학생이 다시 올릴 때까지 마감이 멈춰요. 다시 올리면 주문 관리에 「새 자료 도착」으로 보여요.,"The deadline pauses until the student uploads again. When they do, the order shows “New files arrived”.",生徒が再提出するまで締切が止まります。再提出されると注文管理に「新しい資料が到着」と表示されます。,웹 v16 12-22
+od.rr_note,학생이 다시 올릴 때까지 마감이 멈춰요. 다시 올리면 주문 관리에 「새 자료 도착」으로 보여요. 기한 안에 안 올리면 코멘트 없이 그대로 정산 확정돼요.,"The deadline pauses until the student uploads again. When they do, the order shows “New files arrived”. If they miss the due date, the order settles without comments.",生徒が再提出するまで締切が止まります。再提出されると注文管理に「新しい資料が到着」と表示されます。期限までに再提出されない場合は、コメントなしでそのまま精算が確定します。,웹 v16 12-22
 od.rr_go,보완 요청 보내기,Send request,補足リクエストを送る,웹 v16 12-22
 od.rr_done,자료 보완을 요청했어요 · 마감이 멈췄어요,Requested files again · the deadline is paused,資料の補足をリクエストしました・締切が止まりました,웹 v16 12-22
 od.rr_again_title,다시 보완 요청하기,Request again,もう一度補足をリクエスト,웹 v16 12-22
@@ -4130,7 +4067,7 @@ od.fx_ok_sub,마감이 다시 이어져요 ({d}까지),The deadline resumes (by 
 od.fx_again,아직 부족해요 · 다시 요청,Still missing · request again,まだ足りません・もう一度リクエスト,웹 v16 12-22
 od.fx_again_sub,무엇이 부족한지 골라 다시 보내요. 마감은 다시 멈춰요.,Choose what's missing and send again. The deadline pauses again.,足りないものを選んで再度送ります。締切はまた止まります。,웹 v16 12-22
 od.fx_wait,학생이 다시 올리기를 기다려요,Waiting for the student to upload again,生徒の再提出を待っています,웹 v16 12-22
-od.fx_wait_sub,"다시 올리면 알림이 오고, 이 화면에서 바로 보완 결과를 확인해요. 학생이 다시 올릴 때까지 마감이 멈춰요.",You'll be notified when they upload again and can check the result right here. The deadline is paused until then.,再提出されると通知が届き、この画面ですぐ補足結果を確認できます。生徒が再提出するまで締切が止まります。,웹 v16 12-22
+od.fx_wait_sub,"다시 올리면 알림이 오고, 이 화면에서 바로 보완 결과를 확인해요.",You'll be notified when they upload again and can check the result right here.,再提出されると通知が届き、この画面ですぐ補足結果を確認できます。,웹 v16 12-22
 od.fx_arrived,보완 자료 도착 · 확인 전,New files arrived · not checked yet,補足資料が到着・未確認,웹 v16 12-22
 od.fx_paused,마감 멈춤 · 다시 올리면 이어져요,Deadline paused · resumes when they upload again,締切停止中・再提出されると再開します,웹 v16 12-22
 od.fx_at,{d} 자료 보완 요청,Files requested {d},{d} 資料補足リクエスト,웹 v16 12-22
@@ -4158,7 +4095,7 @@ od.wait_check,학생 확인을 기다려요,Waiting for the student to confirm,�
 od.wait_check_sub,학생이 「확인」을 누르면 정산이 확정돼요. 누르지 않아도 {d}에 자동으로 확정돼요.,"Settlement is confirmed when the student taps “Confirm”. If they don't, it's confirmed automatically on {d}.",生徒が「確認」を押すと精算が確定します。押さなくても {d}に自動で確定します。,웹 v16 12-22
 od.wait_check_plain,학생이 「확인」을 누르면 정산이 확정돼요.,Settlement is confirmed when the student taps “Confirm”.,生徒が「確認」を押すと精算が確定します。,웹 v16 12-22
 od.accept_please,수락해 주세요,Please accept,受諾してください,웹 v16 12-22
-od.accept_sub,"수락하면 학생은 취소할 수 없고, 수락한 날부터 {n}일 안에(오늘 수락하면 {d}까지) 코멘트를 보내야 해요. 기한 안에 수락하지 않으면 자동으로 취소되고 학생에게 전액 환불돼요.","Once you accept, the student can't cancel and you must send your comments within {n} days of accepting (by {d} if you accept today). If you don't accept in time, the request is cancelled automatically and the student is fully refunded.",受諾すると生徒はキャンセルできず、受諾日から{n}日以内(今日受諾すると {d}まで)にコメントを送る必要があります。期限内に受諾しないと自動でキャンセルされ、生徒に全額返金されます。,웹 v16 12-22
+od.accept_sub,"수락하면 학생은 취소할 수 없고, 수락한 날부터 {n}일 안에(오늘 수락하면 {d}까지) 코멘트를 보내야 해요. {a}일 안에 수락하지 않으면 자동으로 취소되고 학생에게 전액 환불돼요.","Once you accept, the student can't cancel and you must send your comments within {n} days of accepting (by {d} if you accept today). If you don't accept within {a} days, the request is cancelled automatically and the student is fully refunded.",受諾すると生徒はキャンセルできず、受諾日から{n}日以内(今日受諾すると {d}まで)にコメントを送る必要があります。{a}日以内に受諾しないと自動でキャンセルされ、生徒に全額返金されます。,웹 v16 12-22
 od.c_fixing,보완 요청 처리 중,Handling revision request,補足リクエスト対応中,웹 v16 12-22
 cw.due,마감 {d},Due {d},締切 {d},웹 v16 12-22
 cw.exit,나가기,Exit,出る,웹 v16 12-22
@@ -4170,7 +4107,6 @@ cw.s_note,코멘트 노트,Comment notes,コメントノート,웹 v16 12-22
 cw.s_qa,질문 답,Answers,質問の回答,웹 v16 12-22
 cw.s_score,점수 · 한마디,Score · note,点数・ひとこと,웹 v16 12-22
 cw.s_send,확인하고 보내기,Review and send,確認して送る,웹 v16 12-22
-cw.ref_files,연주 · 원본 악보,Recording · original score,演奏・原本楽譜,웹 v16 12-22
 cw.check_h,먼저 연주와 악보를 확인해요,"First, check the recording and the score",まず演奏と楽譜を確認します,웹 v16 12-22
 cw.check_sub,오른쪽에서 연주를 끝까지 듣고 원본 악보를 내려받아 코멘트를 달아요. 실시간 수업이 아니에요.,"Listen to the whole recording on the right, then download the original score and write your comments on it. This is not a live lesson.",右側で演奏を最後まで聴き、原本楽譜をダウンロードしてコメントを書き込みます。リアルタイムの授業ではありません。,웹 v16 12-22
 cw.chk_heard,연주를 끝까지 들었어요,I listened to the whole recording,演奏を最後まで聴きました,웹 v16 12-22
@@ -4200,7 +4136,7 @@ cw.qa_ph,답을 적어 주세요,Write your answer,回答を入力してくだ�
 cw.pg_in,p.{n} 넣기,Insert p.{n},p.{n} を入れる,웹 v16 12-22
 cw.chars,{n}자,{n} chars,{n}文字,웹 v16 12-22
 cw.score_h,점수와 한마디를 남겨요,Leave a score and a one-line note,点数とひとことを残します,웹 v16 12-22
-cw.score_sub,학생이 요청했어요. 연주 전체에 {max}점 만점 점수와 한마디를 남겨요.,The student asked for this. Give the whole performance a score out of {max} and a one-line note.,生徒からのリクエストです。演奏全体に{max}点満点の点数とひとことを残します。,웹 v16 12-22
+cw.score_sub,학생이 요청했어요. 연주 전체에 {max}점 만점 점수와 한 줄 평을 남겨요.,The student asked for this. Give the whole performance a score out of {max} and a one-line review.,生徒からのリクエストです。演奏全体に{max}点満点の点数と一言評を残します。,웹 v16 12-22
 cw.line_ph,예) 첫 다섯 마디에서 노래가 들리면 합격권이에요.,"e.g. If the first five bars sing, you're in passing range.",例) 最初の5小節で歌が聞こえれば合格圏です。,웹 v16 12-22
 cw.send_h,학생에게 이렇게 보여요,This is what the student will see,生徒にはこのように表示されます,웹 v16 12-22
 cw.send_sub,"보내면 바로 학생에게 알림이 가고, 학생이 확인을 누르거나 {n}일이 지나면 정산이 확정돼요. 보낸 뒤에는 고칠 수 없어요 (학생 보완 요청이 오면 고쳐서 다시 보내요).","The student is notified as soon as you send. Settlement is confirmed when they confirm or after {n} days. You can't edit after sending (if the student asks for a revision, you fix and re-send).",送るとすぐ生徒に通知が届き、生徒が確認を押すか{n}日経つと精算が確定します。送信後は修正できません(生徒から補足リクエストが来たら修正して再送します)。,웹 v16 12-22
@@ -4215,17 +4151,17 @@ cw.next_step,다음,Next,次へ,웹 v16 12-22
 cw.send,코멘트 보내기,Send comments,コメントを送る,웹 v16 12-22
 cw.resend,고친 코멘트 다시 보내기,Re-send fixed comments,修正したコメントを再送,웹 v16 12-22
 cw.resume,이어서 써요,Continuing your draft,続きから書きます,웹 v16 12-22
-cw.resume_sub,쓰던 내용을 불러왔어요 · 코멘트 노트 {n}장 · 아직 안 한 단계부터 열었어요,Loaded your draft · {n} note pages · opened at the first unfinished step,書きかけの内容を読み込みました・コメントノート {n}枚・未完了のステップから開きました,웹 v16 12-22
+cw.resume_sub,{at}까지 쓴 내용을 불러왔어요 · 코멘트 노트 {n} · 질문 답 {q} · 아직 안 한 단계부터 열었어요,Loaded your draft from {at} · {n} note pages · answers {q} · opened at the next unfinished step,{at}までの内容を読み込みました・コメントノート {n}・質問の回答 {q}・まだ終えていないステップから開きました,웹 v16 12-22
 cw.locked,지금 단계를 먼저 마쳐야 다음 단계로 갈 수 있어요,Finish this step first to move on,今のステップを終えてから次へ進めます,웹 v16 12-22
 cw.sure,코멘트를 보낼까요?,Send the comments?,コメントを送りますか？,웹 v16 12-22
-cw.sure_sub,"보내면 학생에게 바로 알림이 가고, 보낸 뒤에는 고칠 수 없어요.","The student is notified right away, and you can't edit after sending.",送ると生徒にすぐ通知が届き、送信後は修正できません。,웹 v16 12-22
+cw.sure_sub,보내면 학생에게 바로 알림이 가요. 학생이 확인을 누르거나 {n}일이 지나면 정산이 확정돼요. 보낸 뒤에는 고칠 수 없어요.,The student is notified right away. It settles when they confirm or after {n} days. You can't edit after sending.,送るとすぐ生徒に通知されます。生徒が確認するか{n}日が過ぎると精算が確定します。送った後は修正できません。,웹 v16 12-22
 cw.sure_fix,고친 코멘트를 다시 보낼까요?,Re-send the fixed comments?,修正したコメントを再送しますか？,웹 v16 12-22
-cw.sure_fix_sub,학생 결과 화면이 새 코멘트 노트로 바뀌고 알림이 가요.,The student's result screen switches to the new notes and they're notified.,生徒の結果画面が新しいコメントノートに変わり、通知が届きます。,웹 v16 12-22
+cw.sure_fix_sub,학생 결과 화면의 코멘트 노트가 새 내용으로 바뀌고 알림이 가요.,The comment note on the student's result screen is replaced and they're notified.,生徒の結果画面のコメントノートが新しい内容に変わり、通知が届きます。,웹 v16 12-22
 cw.sure_no,다시 볼게요,Let me check again,もう一度確認します,웹 v16 12-22
 cw.sure_yes,보내기,Send,送る,웹 v16 12-22
 cw.done,코멘트를 보냈어요,Comments sent,コメントを送りました,웹 v16 12-22
 cw.done_fix,고친 코멘트를 다시 보냈어요,Fixed comments re-sent,修正したコメントを再送しました,웹 v16 12-22
-cw.done_sub,학생에게 알림이 갔어요. 보낸 코멘트는 주문 상세에서 다시 볼 수 있어요.,The student has been notified. You can see what you sent again in the order details.,生徒に通知が届きました。送ったコメントは注文詳細でもう一度確認できます。,웹 v16 12-22
+cw.done_sub,{who}에게 알림이 갔어요. 보낸 코멘트 노트는 「코멘트 노트 보관함」에 저장돼요.,{who} has been notified. The comment note you sent is saved in your note archive.,{who}に通知されました。送ったコメントノートは「コメントノート保管箱」に保存されます。,웹 v16 12-22
 cw.done_req,처리한 보완 요청,Request handled,対応した補足リクエスト,웹 v16 12-22
 cw.done_pages,다시 보낸 쪽,Pages re-sent,再送したページ,웹 v16 12-22
 cw.done_ans_only,질문 답만,Answers only,質問の回答のみ,웹 v16 12-22
@@ -4258,40 +4194,24 @@ ps.n_pages,{n}쪽,{n} pages,{n}ページ,웹 v16 12-22
 ps.n_sold,{n}건 판매,{n} sold,{n}件販売,웹 v16 12-22
 ps.reviewing,운영팀 확인 중,Under review,運営チーム確認中,웹 v16 12-22
 ps.note_new,악보 올리기,Upload a score,楽譜をアップロード,웹 v16 12-22
-ps.market_sub,코멘트 노트나 직접 필기한 해설 악보를 곡 단위로 팔아요 · 운영팀 확인 뒤 판매 · 결제되면 바로 정산 확정,Sell comment notes or your own annotated scores per piece · on sale after review · settled as soon as it's paid,コメントノートや自分で書き込んだ解説楽譜を曲単位で販売します・運営チーム確認後に販売・決済と同時に精算確定,웹 v16 12-22
-ps.no_notes,아직 올린 악보가 없어요,No scores uploaded yet,まだアップロードした楽譜がありません,웹 v16 12-22
-ps.no_notes_sub,「＋ 악보 올리기」로 직접 필기한 해설 악보를 팔 수 있어요,Use “＋ Upload a score” to sell your annotated scores,「＋ 楽譜をアップロード」で自分で書き込んだ解説楽譜を販売できます,웹 v16 12-22
+ps.market_sub,코멘트 노트나 직접 필기한 해설 악보를 곡 단위로 팔아요 · 가격 {min}~{max}원 · 운영팀 확인 뒤 판매 · 결제되면 바로 정산 확정,Sell comment notes or your own annotated scores by the piece · {min}–{max} KRW · on sale after our review · settled as soon as it is paid,コメントノートや自分で書き込んだ解説楽譜を曲単位で販売します・価格 {min}~{max}ウォン・運営チームの確認後に販売・決済と同時に精算確定,웹 v16 12-22
+ps.no_notes,올린 악보가 아직 없어요,No scores uploaded yet,アップロードした楽譜はまだありません,웹 v16 12-22
+ps.no_notes_sub,"아래 코멘트 노트 보관함에서 바로 올리거나, 새 악보를 올려 보세요","List one from the comment note archive below, or upload a new score",下のコメントノート保管箱からそのまま出すか、新しい楽譜をアップロードしてみてください,웹 v16 12-22
 ps.price_title,코멘트 가격 바꾸기,Change comment price,コメント価格を変更,웹 v16 12-22
 ps.won,원,KRW,ウォン,웹 v16 12-22
 ps.ex_title,학생이 내는 금액 예시,What the student pays (examples),生徒が支払う金額の例,웹 v16 12-22
 ps.ex_min,{n}분 영상,{n}-min video,{n}分の動画,웹 v16 12-22
 ps.price_note,바꾼 가격은 새 주문부터 적용돼요. 이미 받은 주문은 그대로예요.,The new price applies to new orders. Orders you already have stay the same.,変更した価格は新しい注文から適用されます。すでに受けた注文はそのままです。,웹 v16 12-22
 ps.price_saved,가격을 바꿨어요 · 새 주문부터 적용돼요,Price changed · applies to new orders,価格を変更しました・新しい注文から適用されます,웹 v16 12-22
-ps.note_title,악보마켓에 악보 올리기,Upload a score to the shop,楽譜マーケットに楽譜をアップロード,웹 v16 12-22
-ps.note_sub,직접 필기한 해설 악보를 곡 단위로 팔아요. 운영팀 확인 뒤 악보마켓에 올라가요.,Sell your own annotated scores per piece. They go on sale after our team reviews them.,自分で書き込んだ解説楽譜を曲単位で販売します。運営チームの確認後、楽譜マーケットに掲載されます。,웹 v16 12-22
-ps.note_file,악보 파일,Score files,楽譜ファイル,웹 v16 12-22
-ps.note_file_sub,사진 · 스캔 이미지 여러 장 (JPG · PNG),Several photos or scans (JPG · PNG),写真・スキャン画像を複数枚 (JPG・PNG),웹 v16 12-22
-ps.note_files_n,악보 이미지 {n}장,{n} score images,楽譜画像 {n}枚,웹 v16 12-22
-ps.note_preview,"첫 쪽이 맛보기로 보이고, 나머지는 결제 뒤 열려요",The first page is shown as a preview; the rest unlock after payment,最初のページがプレビューとして表示され、残りは決済後に開きます,웹 v16 12-22
-ps.note_piece_ph,"예) Ballade No.1 in G minor, Op.23","e.g. Ballade No.1 in G minor, Op.23","例) Ballade No.1 in G minor, Op.23",웹 v16 12-22
-ps.note_composer_ph,예) F. Chopin,e.g. F. Chopin,例) F. Chopin,웹 v16 12-22
-ps.note_price,가격 (원),Price (KRW),価格 (ウォン),웹 v16 12-22
-ps.note_cr,"저작권이 끝난 곡이거나, 제가 직접 필기한 해설 악보예요","The piece is out of copyright, or this is a score I annotated myself",著作権が切れた曲、または自分で書き込んだ解説楽譜です,웹 v16 12-22
-ps.note_submit,판매 신청하기,Submit for sale,販売を申請する,웹 v16 12-22
-ps.note_done,판매를 신청했어요 · 운영팀 확인 뒤 악보마켓에 올라가요,Submitted · it goes on sale after our team reviews it,販売を申請しました・運営チームの確認後に掲載されます,웹 v16 12-22
-ps.note_kept,쓰던 내용은 「작성 중」으로 남겼어요.,Your draft was kept as “Draft”.,入力内容は「作成中」として残しました。,웹 v16 12-22
 st.after,그다음 지급,Following payout,その次の支払い,웹 v15 12-20
 st.all_status,전체 상태,All statuses,全ステータス,웹 v15 12-20
-st.m_day,일별,Daily,日別,웹 v15 12-20
 st.m_item,건별,Per order,件別,웹 v15 12-20
-st.m_month,월별,Monthly,月別,웹 v15 12-20
 st.month_suffix,월, mo,月,웹 v15 12-20
 st.monthly,월별 정산 확정,Settled by month,月別精算確定,웹 v15 12-20
 st.n_items,{n}건,{n} items,{n}件,웹 v15 12-20
 st.next,다음 지급,Next payout,次の支払い,웹 v15 12-20
 st.p_3m,최근 3개월,Last 3 months,直近3か月,웹 v15 12-20
-st.p_all,전체 기간,All time,全期間,웹 v15 12-20
-st.p_last,지난달,Last month,先月,웹 v15 12-20
+st.p_last,지난 달,Last month,先月,웹 v15 12-20
 st.p_this,이번 달,This month,今月,웹 v15 12-20
 st.popup_blocked,팝업이 막혀 있어요. 팝업을 허용해 주세요.,Pop-ups are blocked. Please allow them.,ポップアップがブロックされています。許可してください。,웹 v15 12-20
 st.statement,지급명세서,Payment statement,支払明細書,웹 v15 12-20
@@ -4336,9 +4256,8 @@ step.v_accepted,선생님 수락,Teacher accepted,先生が受諾,웹 v15 12-20
 step.v_checked,확인,Checked,確認,웹 v15 12-20
 step.v_received,접수,Received,受付,웹 v15 12-20
 ob.photo_format,JPG · PNG · WEBP 사진만 올릴 수 있어요. 아이폰 HEIC 사진은 JPG로 바꿔서 올려 주세요.,"Only JPG, PNG or WEBP photos work. Please convert iPhone HEIC photos to JPG.",JPG・PNG・WEBPの写真のみアップできます。iPhoneのHEIC写真はJPGに変換してください。,웹 12-22
-ob.invite_code,초대코드,Invite code,招待コード,웹 12-22
-ob.invite_placeholder,초대코드가 있으면 적어 주세요,Enter an invite code if you have one,招待コードがあれば入力してください,웹 12-22
-ob.invite_note,초대한 분은 한 번 정하면 바꿀 수 없어요. 심사 신청 전까지만 넣을 수 있어요.,"The person who invited you can't be changed once set, and can only be added before you apply.",招待者は一度設定すると変更できません。審査申請前までのみ入力できます。,웹 12-22
+ob.invite_code,추천인 코드,Referral code,紹介コード,웹 12-22
+ob.invite_placeholder,추천한 선생님의 코드,Code of the teacher who referred you,紹介した先生のコード,웹 12-22
 ob.invite_own,내 초대코드는 넣을 수 없어요.,You can't use your own invite code.,自分の招待コードは入力できません。,웹 12-22
 ob.invite_not_found,초대코드를 찾을 수 없어요. 다시 확인해 주세요.,Invite code not found. Please check it again.,招待コードが見つかりません。もう一度確認してください。,웹 12-22
 ob.landing_title,첫 화면에 내 사진,My photo on the home page,トップページに写真を掲載,웹 12-22
@@ -4385,7 +4304,7 @@ mk.mine_note,악보마켓 악보는 구매 후 환불되지 않아요 · 언제�
 mk.bars,1~{n}마디,Bars 1–{n},1〜{n}小節,웹 v16 악보마켓 맛보기
 mk.preview_btn,맛보기 · {bars},Preview · {bars},お試し・{bars},웹 v16 악보마켓 맛보기
 mk.preview_kv,{bars} · 나머지는 모자이크,{bars} · the rest is blurred,{bars}・残りはモザイク,웹 v16 악보마켓 맛보기
-mk.preview_note,선생님이 고른 {bars}만 선명해요 · 나머지는 모자이크 · 구매하면 {n}쪽 전체를 볼 수 있어요,Only {bars} chosen by the teacher are clear · the rest is blurred · buy to see all {n} pages,先生が選んだ{bars}だけ鮮明です・残りはモザイク・購入すると全{n}ページを見られます,웹 v16 악보마켓 맛보기
+mk.preview_note,선생님이 고른 {bars}만 선명해요 · 나머지는 모자이크 · 구매하면 {n}쪽 전체를 내려받아요,Only {bars} chosen by the teacher are clear · the rest is blurred · buy to download all {n} pages,先生が選んだ{bars}だけ鮮明です・残りはモザイク・購入すると全{n}ページをダウンロードできます,웹 v16 악보마켓 맛보기
 mk.preview_pick,맛보기 구절 · 나머지는 모자이크,Preview bars · the rest is blurred,お試し小節・残りはモザイク,웹 v16 악보마켓 맛보기
 mk.preview_pick_hint,첫 쪽 위쪽만 선명하게 보여요. 판매 신청하면 맛보기 그림을 만들어요.,Only the top of the first page stays clear. The preview image is made when you submit for review.,1ページ目の上部だけ鮮明に表示されます。販売申請時にお試し画像を作成します。,웹 v16 악보마켓 맛보기
 v16.hero_b,내 악보 위에 직접 코멘트를 써서,write comments right on your score,自分の楽譜の上に直接コメントを書いて,웹 v16 소개
@@ -4393,11 +4312,11 @@ v16.hero_c,이미지로 보내줘요.,and send them as images.,画像で送り�
 v16.sc_get4,보완 요청 (빠지거나 잘못된 곳이 있을 때),Fix request (if something is missing or wrong),補足リクエスト(抜けや間違いがある時),웹 v16 소개
 v16.mk_cover,악보 자세히 보기,See this score,この楽譜を見る,웹 v16 소개
 v16.vd_tag,익명 학생 · 얼굴은 직접 가림,Anonymous student · face hidden by you,匿名の生徒・顔は自分で隠す,웹 v16 소개
-v16.vd_time,쇼팽 발라드 1번 · 4:31,Chopin Ballade No. 1 · 4:31,ショパン バラード1番・4:31,웹 v16 소개
-v16.up_video_v,쇼팽 발라드 1번 · 코다 · 4:31,Chopin Ballade No. 1 · coda · 4:31,ショパン バラード1番・コーダ・4:31,웹 v16 소개
+v16.vd_time,Minuet · 3:12,Minuet · 3:12,Minuet・3:12,웹 v16 소개
+v16.up_video_v,Minuet · 3:12,Minuet · 3:12,Minuet・3:12,웹 v16 소개
 v16.up_video_tag,얼굴 가린 영상,Face hidden,顔を隠した動画,웹 v16 소개
-v16.up_score_v,PDF 14쪽 · 고칠 곳 표시 없이 그대로,"PDF, 14 pages · as is, no markings",PDF 14ページ・書き込みなしでそのまま,웹 v16 소개
-v16.up_worry_v,코다에서 페달이 계속 뭉개져요. 어디서부터 고쳐야 할지 모르겠어요.,The pedal keeps blurring in the coda. I don't know where to start fixing it.,コーダでペダルが濁ってしまいます。どこから直せばいいか分かりません。,웹 v16 소개
+v16.up_score_v,PDF 4쪽 · 고칠 곳 표시 없이 그대로,"PDF, 4 pages · as is, no markings",PDF 4ページ・書き込みなしでそのまま,웹 v16 소개
+v16.up_worry_v,프레이즈가 자꾸 끊겨요. 어디서부터 고쳐야 할지 모르겠어요.,My phrases keep breaking up. I don't know where to start fixing it.,フレーズが何度も途切れてしまいます。どこから直せばいいか分かりません。,웹 v16 소개
 v16.up_name_v,익명 학생 · 피아노 · 음대 입시 준비,Anonymous student · piano · preparing for music college,匿名の生徒・ピアノ・音大受験準備,웹 v16 소개
 v16.cm_arrived,선생님의 코멘트가 도착했어요,Your teacher's comment has arrived,先生のコメントが届きました,웹 v16 소개
 v16.cm_meta,악보 이미지 3장 · 신청 4일 만에,3 score images · 4 days after the request,楽譜画像3枚・申し込みから4日,웹 v16 소개
@@ -4427,9 +4346,9 @@ mk.up_piece_ph,"예) Ballade No.1 in G minor, Op.23","e.g. Ballade No.1 in G min
 mk.up_composer_ph,예) F. Chopin,e.g. F. Chopin,例）F. Chopin,웹 v16 악보마켓 올리기
 mk.up_price,가격 (원),Price (KRW),価格（ウォン）,웹 v16 악보마켓 올리기
 mk.up_price_ph,예) 15000,e.g. 15000,例）15000,웹 v16 악보마켓 올리기
-mk.up_unit,{unit}원 단위,in units of {unit} KRW,{unit}ウォン単位,웹 v16 악보마켓 올리기
+mk.up_unit,{unit} 단위,in steps of {unit},{unit}単位,웹 v16 악보마켓 올리기
 mk.up_price_selling,판매 중에는 가격과 소개 문구만 바꿀 수 있어요. 바꾼 가격은 새 주문부터 적용돼요.,While on sale you can change only the price and the intro text. A new price applies to new orders.,販売中は価格と紹介文のみ変更できます。新しい価格は新規注文から適用されます。,웹 v16 악보마켓 올리기
-mk.up_copy,악보마켓 소개,Score Market intro,楽譜マーケットの紹介,웹 v16 악보마켓 올리기
+mk.up_copy,맛보기 · 악보마켓 소개,Preview · Score Market intro,お試し・楽譜マーケットの紹介,웹 v16 악보마켓 올리기
 mk.up_copy_sub,선택 · 목록과 상세에 보여요,Optional · shown in the list and on the detail page,任意・一覧と詳細に表示されます,웹 v16 악보마켓 올리기
 mk.up_submit,판매 신청하기,Submit for sale,販売を申請する,웹 v16 악보마켓 올리기
 mk.up_pdf,＋ PDF 올리기,＋ Upload PDF,＋ PDFをアップロード,웹 v16 악보마켓 올리기
@@ -4495,23 +4414,17 @@ qw.lv_major_2,음대 입시,Music college admissions,音大入試,웹 v16 가입
 qw.lv_major_3,음대생 · 졸업 연주,Music college student · graduation recital,音大生・卒業演奏,웹 v16 가입 질문 · 가르치는 학생
 qw.lv_major_4,콩쿠르 · 유학,Competitions · study abroad,コンクール・留学,웹 v16 가입 질문 · 가르치는 학생
 qw.lv_hobby_1,완전 처음,Complete beginner,まったくの初めて,웹 v16 가입 질문 · 가르치는 학생
-qw.lv_hobby_2,다시 시작,Starting again,再開,웹 v16 가입 질문 · 가르치는 학생
-qw.lv_hobby_3,기초는 있음,Have the basics,基礎はある,웹 v16 가입 질문 · 가르치는 학생
+qw.lv_hobby_2,기초는 있음,Have the basics,基礎はある,웹 v16 가입 질문 · 가르치는 학생
 qw.lv_hadv_1,꾸준히 하는 중,Playing steadily,続けている,웹 v16 가입 질문 · 가르치는 학생
 qw.lv_hadv_2,수준급 곡 도전,Taking on advanced pieces,上級曲に挑戦,웹 v16 가입 질문 · 가르치는 학생
 qw.lv_hadv_3,발표회 · 연주회,Recitals · concerts,発表会・演奏会,웹 v16 가입 질문 · 가르치는 학생
 v17a.cust_title,고객정보를 알려주세요,Tell us about you,お客様情報を入力してください,웹 v17 찾기 · 가입 질문
-v17a.cust_sub,"본인 확인과 선생님 추천에 사용하며, 선생님에게는 공개되지 않습니다.",Used to verify you and suggest teachers. Teachers can't see it.,本人確認と先生のおすすめに使用し、先生には公開されません。,웹 v17 찾기 · 가입 질문
 v17a.birth,생년월일,Date of birth,生年月日,웹 v17 찾기 · 가입 질문
-v17a.birth_learner,배우는 분의 생년월일,Learner's date of birth,学ぶ方の生年月日,웹 v17 찾기 · 가입 질문
 v17a.minor_warn,만 14세 미만은 보호자가 대신 가입해야 해요. 아래에 보호자 정보를 적어 주세요.,A guardian must sign up for learners under 14. Enter the guardian's details below.,満14歳未満は保護者の登録が必要です。下に保護者の情報を入力してください。,웹 v17 찾기 · 가입 질문
 v17a.by_guardian,보호자(법정대리인)가 대신 가입합니다,I'm a parent or legal guardian signing up for the learner,保護者(法定代理人)が代わりに登録します,웹 v17 찾기 · 가입 질문
 v17a.by_guardian_sub,만 14세 미만은 보호자가 가입해야 합니다,Required if the learner is under 14,満14歳未満は保護者の登録が必要です,웹 v17 찾기 · 가입 질문
-v17a.gname,보호자 성명,Guardian's name,保護者の氏名,웹 v17 찾기 · 가입 질문
 v17a.phone,휴대폰 번호,Mobile number,携帯電話番号,웹 v17 찾기 · 가입 질문
-v17a.gphone,보호자 휴대폰 번호,Guardian's mobile number,保護者の携帯電話番号,웹 v17 찾기 · 가입 질문
 v17a.email,이메일,Email,メールアドレス,웹 v17 찾기 · 가입 질문
-v17a.gemail,보호자 이메일,Guardian's email,保護者のメールアドレス,웹 v17 찾기 · 가입 질문
 v17a.consent,법정대리인으로서 가입 및 개인정보 수집 · 이용에 동의합니다 (필수),"As the legal guardian, I agree to the sign-up and to the collection and use of personal data (required)",法定代理人として、登録および個人情報の収集・利用に同意します(必須),웹 v17 찾기 · 가입 질문
 v17a.need_birth,생년월일을 입력해 주세요,Enter the date of birth,生年月日を入力してください,웹 v17 찾기 · 가입 질문
 v17a.need_guardian,만 14세 미만은 보호자가 가입해야 합니다,A guardian must sign up for children under 14,満14歳未満は保護者の登録が必要です,웹 v17 찾기 · 가입 질문
@@ -4522,7 +4435,6 @@ v17a.need_email,이메일을 확인해 주세요,Check the email,メールアド
 v17a.need_gemail,보호자 이메일을 확인해 주세요,Check the guardian's email,保護者のメールアドレスを確認してください,웹 v17 찾기 · 가입 질문
 v17a.need_consent,법정대리인 동의에 체크해 주세요,Check the guardian consent box,法定代理人の同意にチェックしてください,웹 v17 찾기 · 가입 질문
 v17a.need_customer,코멘트 신청 · 악보 구매 전에 고객정보를 먼저 알려 주세요,Please add your information before requesting a comment or buying a score,コメントの申し込み・楽譜の購入の前に、お客様情報を入力してください,웹 v17 찾기 · 가입 질문
-v17a.save_go,저장하고 계속하기,Save and continue,保存して続ける,웹 v17 찾기 · 가입 질문
 v17a.q1_teacher,학생 화면은 처음이에요. 몇 가지만 답하면 고른 악기의 선생님이 먼저 나와요.,This is your first time in student view. Answer a few questions to see teachers for your instrument first.,生徒画面は初めてですね。いくつか答えると、選んだ楽器の先生が先に表示されます。,웹 v17 찾기 · 가입 질문
 v17a.q_style,어떤 음악을 배우고 싶어요?,What music do you want to learn?,どんな音楽を学びたいですか？,웹 v17 찾기 · 가입 질문
 v17a.q_style_wants,어떤 걸 배우고 싶어요?,What do you want to learn?,何を学びたいですか？,웹 v17 찾기 · 가입 질문
@@ -4541,18 +4453,13 @@ v17a.price_1,3만 원 이하,"Up to ₩30,000",3万ウォン以下,웹 v17 찾�
 v17a.price_2,3만~5만 원,"₩30,000–50,000",3万~5万ウォン,웹 v17 찾기 · 가입 질문
 v17a.price_3,5만~10만 원,"₩50,000–100,000",5万~10万ウォン,웹 v17 찾기 · 가입 질문
 v17a.price_4,10만 원 이상,"₩100,000 and up",10万ウォン以上,웹 v17 찾기 · 가입 질문
-v17a.multi_any,여러 개 고르면 하나라도 맞는 선생님이 나와요,Shows teachers who match any of your picks,いずれか1つでも当てはまる先生が表示されます,웹 v17 찾기 · 가입 질문
 v17a.own,가입할 때 고른 값,Picked at sign-up,登録時に選択,웹 v17 찾기 · 가입 질문
 v17a.and_more,{name} 외 {n},{name} +{n},{name} 他{n},웹 v17 찾기 · 가입 질문
 v17a.remove,{name} 빼기,Remove {name},{name}を外す,웹 v17 찾기 · 가입 질문
-v17a.lv_etc,기타,Other,その他,웹 v17 찾기 · 가입 질문
-v17a.lv_etc_sub,목록에 없으면 직접 적어 주세요,Not on the list? Type it in,一覧にない場合は直接入力してください,웹 v17 찾기 · 가입 질문
-v17a.lv_etc_aria,단계 직접 입력,Enter your stage,段階を直接入力,웹 v17 찾기 · 가입 질문
-v17a.lv_etc_ph,"예: 대학원 입시, 반주자 오디션","e.g. grad school entrance, accompanist audition",例: 大学院入試、伴奏者オーディション,웹 v17 찾기 · 가입 질문
 v17a.style_music,음악,Music,音楽,웹 v17 찾기 · 가입 질문
 v17a.style_wants,배우고 싶은 것,What to learn,学びたいこと,웹 v17 찾기 · 가입 질문
 v17a.style_other,음악 직접 입력,Enter other music,音楽を直接入力,웹 v17 찾기 · 가입 질문
-v17a.style_other_ph,목록에 없으면 직접 적어 주세요,Not on the list? Type it in,一覧にない場合は直接入力してください,웹 v17 찾기 · 가입 질문
+v17a.style_other_ph,목록에 없으면 직접 입력,Not listed? Type it in,一覧になければ直接入力,웹 v17 찾기 · 가입 질문
 v17a.style_music_hint,여러 개 골라도 돼요 · 경력이 맞는 선생님이 먼저 나와요,Pick any number · teachers with matching experience come first,複数選択できます・経歴が合う先生が先に表示されます,웹 v17 찾기 · 가입 질문
 v17a.style_wants_hint,여러 개 골라도 돼요 · 내 정보에 저장돼요,Pick any number · saved to your profile,複数選択できます・マイ情報に保存されます,웹 v17 찾기 · 가입 질문
 v17a.field_inst,분야 · 악기,Field · instrument,分野・楽器,웹 v17 찾기 · 가입 질문
@@ -4582,12 +4489,12 @@ v16.tp_get_fix0,보완 요청 · 빠지거나 잘못된 곳이 있을 때만,Rev
 v16.tp_get_scores,점수 · 한마디 · 신청할 때 고르면 (추가 금액 없음),Scores and a short note · if you choose them when applying (no extra charge),点数・ひとこと・申込時に選んだ場合（追加料金なし）,웹 v16 선생님 프로필
 v16.tp_per_min,영상 {min}분까지 · 넘으면 1분마다 +{price},Videos up to {min} min · +{price} per extra minute,動画{min}分まで・超えると1分ごとに+{price},웹 v16 선생님 프로필
 v16.tp_apply,신청하기,Apply,申し込む,웹 v16 선생님 프로필
-v16.tp_notes_sub,{name} 선생님이 운지 · 페달 · 프레이징을 직접 필기한 해설 악보예요. 곡 단위로 사요.,"Annotated scores with fingering, pedaling and phrasing written by {name}. Buy them piece by piece.",{name}先生が運指・ペダル・フレージングを直接書き込んだ解説楽譜です。曲単位で購入できます。,웹 v16 선생님 프로필
+v16.tp_notes_sub,{name} 선생님이 운지 · 페달 · 프레이징을 직접 필기한 악보예요. 곡 단위로 사서 PDF로 받아요.,"Scores with fingering, pedaling and phrasing written by {name}. Buy them piece by piece and get a PDF.",{name}先生が運指・ペダル・フレージングを直接書き込んだ楽譜です。曲単位で購入してPDFで受け取れます。,웹 v16 선생님 프로필
 v16.tp_video_of,{name} 선생님 소개 영상,Intro video of {name},{name}先生の紹介動画,웹 v16 선생님 프로필
 v16.tp_awards,입상 경력,Awards,入賞歴,웹 v16 선생님 프로필
 v16.deg_un,대학교 (학사),University (Bachelor's),大学（学士）,웹 v16 선생님 프로필
 v16.deg_ms,대학원 (석사),Graduate school (Master's),大学院（修士）,웹 v16 선생님 프로필
-v16.tp_notes_sub2,{name} 선생님이 악보마켓에 올린 악보예요. 곡 단위로 사요.,Scores {name} has put on the market. Buy them piece by piece.,{name}先生が楽譜マーケットに出した楽譜です。曲単位で購入できます。,웹 v16 선생님 프로필
+v16.tp_notes_sub2,{name} 선생님이 악보마켓에 올린 악보예요. 곡 단위로 사서 PDF로 받아요.,Scores {name} has put on the market. Buy them piece by piece and get a PDF.,{name}先生が楽譜マーケットに出した楽譜です。曲単位で購入してPDFで受け取れます。,웹 v16 선생님 프로필
 mk.search_clear,검색어 지우기,Clear search,検索語を消す,웹 v16 악보마켓 목록
 mk.results_h,검색 결과,Search results,検索結果,웹 v16 악보마켓 목록
 mk.h_annotated,클래식 해석 악보,Classical annotated scores,クラシック解釈楽譜,웹 v16 악보마켓 목록
@@ -4619,32 +4526,25 @@ mk.where_imslp,IMSLP에서 찾기,Search IMSLP,IMSLPで探す,악보마켓 검�
 mk.imslp_ph,IMSLP에서 찾을 곡명 · 작곡가 (영문이 잘 찾아져요),Piece or composer to find on IMSLP,IMSLPで探す曲名・作曲家（英語がおすすめ）,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
 mk.imslp_go,IMSLP 열기,Open IMSLP,IMSLPを開く,악보마켓 검색 · 찾을 곳 고르기(2026-12-23)
 login.admin_only,관리자 계정은 이 사이트에서 쓸 수 없어요. 관리자 화면에서 로그인해 주세요.,Admin accounts can't be used on this site. Please sign in on the admin page.,管理者アカウントはこのサイトでは使えません。管理画面からログインしてください。,서버가 403 auth.admin_account를 돌려줬을 때(로그아웃시킨 뒤 로그인 화면에서)
-im.title,악보 파일이 없으면 IMSLP에서 찾기,No score file? Find one on IMSLP,楽譜ファイルがなければIMSLPで探す,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.sub,저작권이 끝난 원본 악보를 모아 둔 무료 사이트예요. 곡을 고르고 악보를 누르면 신청에 붙고 IMSLP가 열려요,"A free library of public-domain scores. Pick a piece, then a score: it is attached and opens on IMSLP",著作権が切れた原典楽譜を集めた無料サイトです。曲を選んで楽譜を押すと、申し込みに添付されIMSLPが開きます,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.ph,예: Chopin Ballade No.1,Piece or composer (e.g. Chopin Ballade No.1),曲名・作曲家（例：Chopin Ballade No.1）,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.find,찾기,Find,探す,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
+im.title,악보 검색,Find a score,楽譜を検索,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
+im.sub,IMSLP 무료 공개 악보를 찾아요. 곡 이름 · 작곡가 · 작품 번호로 찾아요 (영어).,"Search free public-domain scores on IMSLP by title, composer or opus number (in English).",IMSLPの無料公開楽譜を探します。曲名・作曲家・作品番号で検索（英語）。,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
+im.ph,"e.g. Chopin Etude Op.10, Beethoven Sonata Op.13","e.g. Chopin Etude Op.10, Beethoven Sonata Op.13","e.g. Chopin Etude Op.10, Beethoven Sonata Op.13",코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
+im.find,검색,Search,検索,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.finding,IMSLP에서 찾는 중이에요…,Searching IMSLP…,IMSLPで探しています…,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.none,찾은 곡이 없어요. 영문 곡명이나 작품 번호(Op.)로 다시 찾아 보세요.,No pieces found. Try the original title or an opus number.,曲が見つかりませんでした。英語の曲名や作品番号（Op.）でもう一度お試しください。,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
+im.none,찾는 악보가 없어요,No scores found,お探しの楽譜がありません,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.no_files,이 곡에는 PDF 악보가 없어요.,This piece has no PDF scores.,この曲にはPDF楽譜がありません。,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.other_work,다른 곡 고르기,Choose another piece,別の曲を選ぶ,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.attached,붙였어요,Attached,添付しました,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
+im.attached,악보를 붙였어요 · IMSLP를 새 창으로 열었어요,Score attached · IMSLP opened in a new window,楽譜を添付しました · IMSLPを新しいウィンドウで開きました,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.tab_score,악보,Scores,楽譜,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.tab_arr,편곡,Arrangements,編曲,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.downloads,{n}번 받음,{n} downloads,ダウンロード{n}回,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.editor,편집,Editor,校訂,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.pub,출판,Publisher,出版,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.copyright,저작권,Copyright,著作権,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.notes,메모,Notes,メモ,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
+im.editor,편집,Ed.,校訂,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.open,악보 열기,Open score,楽譜を開く,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.outside,IMSLP에서 직접 찾기,Search on IMSLP,IMSLPで直接探す,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.pages,{n}쪽,{n} pp.,{n}ページ,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.note,선생님은 붙인 악보를 IMSLP에서 열어 봐요. 내 악보에 적어 둔 것이 있으면 그 파일을 올려 주세요.,"Your teacher opens the attached score on IMSLP. If you have your own marked copy, upload that file instead.",先生は添付された楽譜をIMSLPで開きます。書き込みのある楽譜をお持ちなら、そのファイルをアップロードしてください。,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 pro.acct_kind,정산 받는 분,Who gets paid,精算を受け取る方,정산 사업자 12-27
-pro.acct_kind_body,사업자등록이 있으면 사업자를 골라 주세요. 구분에 따라 세금 처리와 올릴 서류가 달라요.,"If you have a business registration, choose a business type. Tax handling and required documents differ by type.",事業者登録がある場合は事業者を選んでください。区分によって税金の処理と提出書類が変わります。,정산 사업자 12-27
 pro.acct_biz_holder,사업자 계좌는 예금주가 상호나 대표자 이름과 같아야 해요.,"For a business account, the account holder must match the business name or the representative's name.",事業者の口座は、口座名義が商号または代表者名と同じである必要があります。,정산 사업자 12-27
 pro.biz_no,사업자등록번호(숫자 10자리),Business registration no. (10 digits),事業者登録番号（数字10桁）,정산 사업자 12-27
 pro.biz_owner,대표자,Representative,代表者,정산 사업자 12-27
-pro.biz_no_invalid,사업자등록번호 10자리를 다시 확인해 주세요.,Please check the 10-digit business registration number.,事業者登録番号10桁をもう一度確認してください。,정산 사업자 12-27
 pro.docs_title,정산 서류,Payout documents,精算書類,정산 사업자 12-27
 pro.docs_body,운영팀만 확인해요. 사진이나 PDF로 올려 주세요.,Only our team sees these. Upload a photo or PDF.,運営チームのみが確認します。写真またはPDFでアップロードしてください。,정산 사업자 12-27
 pro.doc_business_registration,사업자등록증,Business registration certificate,事業者登録証,정산 사업자 12-27
@@ -4659,25 +4559,22 @@ pro.doc_required,필수,Required,必須,정산 사업자 12-27
 pro.doc_optional,선택,Optional,任意,정산 사업자 12-27
 v17c.minor_q,배우는 분이 만 14세 미만인가요?,Is the learner under 14?,学ぶ方は満14歳未満ですか？,웹 v17 12.27 가입 질문 · 고객정보
 v17c.minor_no,아니요,No,いいえ,웹 v17 12.27 가입 질문 · 고객정보
-v17c.minor_no_sub,만 14세 이상이에요. 본인 정보를 적어요.,14 or older. Enter your own details.,満14歳以上です。ご本人の情報を入力します。,웹 v17 12.27 가입 질문 · 고객정보
+v17c.minor_no_sub,만 14세 이상 · 본인 가입,14 or older · signing up yourself,満14歳以上・ご本人の登録,웹 v17 12.27 가입 질문 · 고객정보
 v17c.minor_yes,네,Yes,はい,웹 v17 12.27 가입 질문 · 고객정보
-v17c.minor_yes_sub,보호자(법정대리인)가 대신 가입하고 동의해요.,A parent or legal guardian signs up and consents.,保護者(法定代理人)が代わりに登録し、同意します。,웹 v17 12.27 가입 질문 · 고객정보
+v17c.minor_yes_sub,만 14세 미만 · 보호자 가입,Under 14 · guardian signs up,満14歳未満・保護者の登録,웹 v17 12.27 가입 질문 · 고객정보
 v17c.need_minor_q,배우는 분이 만 14세 미만인지 먼저 골라 주세요,First tell us whether the learner is under 14,学ぶ方が満14歳未満かどうかを先に選んでください,웹 v17 12.27 가입 질문 · 고객정보
-v17c.mismatch_minor,생년월일로는 만 14세 미만이에요. 위에서 「네」를 고르고 보호자 정보를 적어 주세요.,"This date of birth is under 14. Choose ""Yes"" above and enter the guardian's details.",この生年月日は満14歳未満です。上で「はい」を選び、保護者の情報を入力してください。,웹 v17 12.27 가입 질문 · 고객정보
-v17c.mismatch_adult,생년월일로는 만 14세 이상이에요. 위에서 「아니요」를 골라 주세요.,"This date of birth is 14 or older. Choose ""No"" above.",この生年月日は満14歳以上です。上で「いいえ」を選んでください。,웹 v17 12.27 가입 질문 · 고객정보
-v17c.cust_later_note,지금 건너뛰어도 돼요. 코멘트를 신청하거나 악보를 살 때는 꼭 필요해요.,You can skip this for now. It's required when you request a comment or buy a score.,今はスキップできます。コメントの申し込みや楽譜の購入時には必要です。,웹 v17 12.27 가입 질문 · 고객정보
+v17c.mismatch_minor,만 14세 미만이에요. 맨 위에서 「네」를 골라 주세요.,"Under 14. Please choose ""Yes"" at the top.",満14歳未満です。一番上で「はい」を選んでください。,웹 v17 12.27 가입 질문 · 고객정보
+v17c.mismatch_adult,만 14세 이상이에요. 맨 위에서 「아니요」를 골라 주세요.,"14 or older. Please choose ""No"" at the top.",満14歳以上です。一番上で「いいえ」を選んでください。,웹 v17 12.27 가입 질문 · 고객정보
 v17c.cust_fill,고객정보 입력하기,Add your information,お客様情報を入力する,웹 v17 12.27 마이 홈
-v17c.cust_fill_sub,코멘트 신청 · 악보 구매에 필요해요,Needed to request comments and buy scores,コメントの申し込み・楽譜の購入に必要です,웹 v17 12.27 마이 홈
 v17d.lecture,출강,Lecturer,出講,웹 v17 12.27 선생님 경력
-v17d.perf_sub,한 칸에 하나씩 적어 주세요,One per line,1行に1つずつ入力してください,웹 v17 12.27 선생님 가입
+v17d.perf_sub,연주 활동이나 소속을 한 칸에 하나씩,One performance or affiliation per line,演奏活動や所属を1欄に1つずつ,웹 v17 12.27 선생님 가입
 v17d.perf_add,연주 활동 · 소속 추가,Add performance · affiliation,演奏活動・所属を追加,웹 v17 12.27 선생님 가입
-v17d.prof_note,※ 교수는 정교수 · 부교수 · 조교수만 체크해 주세요. 체크하지 않으면 「출강」으로 보여요.,"※ Tick Professor only for full, associate or assistant professors. Otherwise it shows as “Lecturer”.",※ 教授は正教授・准教授・助教授のみチェックしてください。チェックしない場合は「出講」と表示されます。,웹 v17 12.27 선생님 가입
+v17d.prof_note,※ 교수는 정교수 · 부교수 · 조교수만 체크해 주세요.,"* Check ""Professor"" only for full, associate or assistant professors.",※ 教授は正教授・副教授・助教授のみチェックしてください。,웹 v17 12.27 선생님 가입
 v17d.need_short,한 줄 소개를 적어 주세요,Add a one-line intro,ひとこと紹介を入力してください,웹 v17 12.27 선생님 가입
 v17d.short_long,한 줄 소개는 {n}자까지 적을 수 있어요,The one-line intro can be up to {n} characters,ひとこと紹介は{n}文字までです,웹 v17 12.27 선생님 가입
 v17d.price_need,"가격을 숫자로 적어 주세요. 예) 30,000","Enter the price in numbers. e.g. 30,000","価格を数字で入力してください。例）30,000",웹 v17 12.27 시작 준비 · 가격 칸
-v17d.price_unit,{unit} 단위로 적어 주세요. 예) {a} 또는 {b},Use steps of {unit}. e.g. {a} or {b},{unit}単位で入力してください。例）{a} または {b},웹 v17 12.27 시작 준비 · 가격 칸
-v17d.price_range,{min}부터 {max}까지 적을 수 있어요. 예) {a},Enter between {min} and {max}. e.g. {a},{min}から{max}まで入力できます。例）{a},웹 v17 12.27 시작 준비 · 가격 칸
-v17d.why,확인이 필요한 칸: {list},Please check: {list},確認が必要な項目: {list},웹 v17 12.27 시작 준비 · 다음 버튼 위
+v17d.price_unit,{unit} 단위로 적어 주세요. 예) {a},Use steps of {unit}. e.g. {a},{unit}単位で入力してください。例）{a},웹 v17 12.27 시작 준비 · 가격 칸
+v17d.price_range,{min}부터 {max}까지 적을 수 있어요.,Enter between {min} and {max}.,{min}から{max}まで入力できます。,웹 v17 12.27 시작 준비 · 가격 칸
 v17d.f_file,악보 파일,Score file,楽譜ファイル,웹 v17 12.27 시작 준비
 v17d.f_copyright,저작권 확인,Copyright confirmation,著作権の確認,웹 v17 12.27 시작 준비
 pro.id_title,정산받을 분 확인,Confirm who gets paid,精算を受け取る方の確認,웹 12.27 정산 계좌 본인인증
@@ -4686,7 +4583,6 @@ pro.id_body_biz,사업자는 대표자 본인이 인증해 주세요.,"For a bus
 pro.id_go,본인인증 하기,Verify identity,本人確認をする,웹 12.27 정산 계좌 본인인증
 pro.id_test_title,본인인증 (연습용),Identity verification (practice),本人確認（練習用）,웹 12.27 정산 계좌 본인인증
 pro.id_test_body,이 환경은 실제 PASS 창 대신 연습용 인증을 써요. 여기에 적은 이름이 인증된 이름이 돼요.,This environment uses a practice step instead of the real PASS window. The name you enter here becomes the verified name.,この環境では実際のPASS画面の代わりに練習用の確認を使います。ここに入力した名前が確認済みの名前になります。,웹 12.27 정산 계좌 본인인증
-pro.id_done,<b>{name}</b> 님으로 본인인증했어요. 이 이름의 계좌만 등록할 수 있어요.,Verified as <b>{name}</b>. Only an account in this name can be registered.,<b>{name}</b> 様として本人確認しました。この名義の口座のみ登録できます。,HTML 태그 그대로 둔다
 pro.id_soon,본인인증 연결을 준비하고 있어요. 조금만 기다려 주세요.,Identity verification is being set up. Please check back soon.,本人確認の連携を準備中です。もうしばらくお待ちください。,웹 12.27 정산 계좌 본인인증
 v17d.fav_n,찜 {n},{n} saves,お気に入り {n},선생님 카드 찜 수(읽어 주는 말)
 v17d.rq_anon,익명으로 신청,Request anonymously,匿名で申し込む,코멘트 신청 맨 위 체크
@@ -4721,7 +4617,7 @@ v17d.rq_yt_note,「일부 공개」 영상도 돼요 · 채널이나 재생 목�
 v17d.rq_one,[한 영상에 한 곡만] 담아 주세요. 곡마다 따로 신청해요.,"[One piece per video], please. Request each piece separately.",[1つの動画に1曲だけ]収めてください。曲ごとに別々に申し込みます。,[ ] 안은 굵게
 v17d.rq_one_audio,[한 파일에 한 곡만] 담아 주세요. 곡마다 따로 신청해요.,"[One piece per file], please. Request each piece separately.",[1つのファイルに1曲だけ]収めてください。曲ごとに別々に申し込みます。,[ ] 안은 굵게
 v17d.rq_sc_find,악보 검색하기,Search for a score,楽譜を検索,
-v17d.rq_sc_find_sub,IMSLP 무료 공개 악보를 찾아요 · 클래식,Find free public-domain scores on IMSLP · classical,IMSLPの無料公開楽譜を探します · クラシック,
+v17d.rq_sc_find_sub,IMSLP 무료 공개 악보를 찾아 붙여요 · 클래식,Find and attach free public-domain scores from IMSLP · classical,IMSLPの無料公開楽譜を探して添付します · クラシック,
 v17d.rq_sc_pick,내 기기에서 고르기,Choose from my device,端末から選ぶ,
 v17d.rq_sc_pick_sub,PDF · 사진,PDF · photo,PDF · 写真,
 v17d.rq_q_good,좋은 예,Good example,良い例,
@@ -4731,7 +4627,6 @@ v17d.rq_sum_mz,모자이크,Blurred,モザイク,
 v17d.rq_sum_asis,그대로,As is,そのまま,
 v17d.rq_mz_file,모자이크한 영상,Blurred video,モザイクした動画,
 v17d.rq_mz_yt,[유튜브 링크는 얼굴 모자이크가 안 돼요.] 영상 속 얼굴이 그대로 보여요. 가리려면 지우고 파일로 올려 주세요.,"[YouTube links can't be face-blurred.] Faces are shown as they are. To hide them, remove the link and upload a file.",[YouTubeリンクは顔モザイクができません。] 動画の顔はそのまま見えます。隠すにはリンクを消してファイルでアップしてください。,[ ] 안은 굵게
-v17d.rq_mz_on,[얼굴 모자이크가 켜져 있어요.] 영상을 올리면 가린 영상을 여기에서 바로 확인할 수 있어요.,"[Face blur is on.] After you upload, you can check the blurred video right here.",[顔モザイクがオンです。] 動画をアップすると、隠した動画をここですぐ確認できます。,[ ] 안은 굵게
 v17d.rq_mz_up,영상을 올리는 중이에요({pct}%). 다 올리면 얼굴을 가려요.,Uploading the video ({pct}%). Faces are blurred once it finishes.,動画をアップ中です（{pct}%）。完了すると顔を隠します。,
 v17d.rq_mz_watch,모자이크 영상 끝까지 보기,Watch the blurred video to the end,モザイク動画を最後まで見る,
 v17d.rq_mz_watched,끝까지 봤어요,Watched to the end,最後まで見ました,
@@ -4775,3 +4670,240 @@ my.inq_cat.suggestion,건의,Suggestion,ご意見,건의하기 12-29
 pro.id_window,새 창에서 PASS · 카카오 · 네이버 · 토스 등으로 인증하면 이 화면이 저절로 넘어가요.,"Verify in the new window with PASS, Kakao, Naver, Toss and more. This screen continues on its own when you finish.",新しいウィンドウでPASS・カカオ・ネイバー・トスなどで認証すると、この画面は自動で進みます。,웹 정산 계좌 본인인증 창(이니시스)
 pro.id_failed,본인인증을 마치지 못했어요. 다시 눌러 새로 인증해 주세요.,Verification was not completed. Press the button again to retry.,本人確認が完了しませんでした。もう一度押してやり直してください。,웹 정산 계좌 본인인증 창(이니시스)
 pro.id_closed,인증 창이 닫혔어요. 다시 눌러 인증해 주세요.,The verification window was closed. Press the button again to verify.,認証ウィンドウが閉じられました。もう一度押して認証してください。,웹 정산 계좌 본인인증 창(이니시스)
+footer.tagline,세계 수준의 선생님께|내 연주에 맞는 코멘트를 받아보세요,Get comments that fit your playing|from world-class teachers,世界レベルの先生から|自分の演奏に合うコメントを,| 자리에서 줄을 바꾼다
+footer.col_student,학생,Students,生徒,웹 v17 12-29
+footer.col_teacher,선생님,Teachers,先生,웹 v17 12-29
+footer.col_service,서비스,Service,サービス,웹 v17 12-29
+footer.col_terms,약관,Legal,規約,웹 v17 12-29
+footer.settle_guide,정산 안내,Payout guide,精算のご案内,웹 v17 12-29
+footer.fix_request,보완 요청,Follow-up request,補足リクエスト,웹 v17 12-29
+footer.email_ask,이메일 문의,Contact us,お問い合わせ,웹 v17 12-29
+footer.privacy_short,개인정보처리방침,Privacy policy,プライバシーポリシー,웹 v17 12-29
+footer.terms_short,이용약관,Terms of service,利用規約,웹 v17 12-29
+footer.brand_home,레슨링크 홈,LessonLink home,LessonLinkホーム,웹 v17 12-29
+lp17.ex,예시,Example,例,웹 v17 12-29
+lp17.ex_note,이해를 돕기 위해 레슨링크가 적어 본 코멘트예요,A sample comment written by LessonLink to show how it works,分かりやすいようにLessonLinkが書いてみたコメントです,웹 v17 12-29
+lp17.score_alt,"예시: 선생님이 악보 위에 주황색 펜으로 이음줄과 화살표, 짧은 코멘트를 적은 모습","Example: a teacher's orange-pen slurs, arrows and short comments on a score",例: 先生が楽譜にオレンジのペンでスラーや矢印、短いコメントを書き込んだ様子,웹 v17 12-29
+lp17.sheet_alt,예시: Minuet 악보 위에 선생님이 주황색 펜으로 적은 필기,Example: a teacher's orange-pen notes on a Minuet score,例: Minuetの楽譜に先生がオレンジのペンで書き込んだメモ,웹 v17 12-29
+lp17.s1,시작은 가볍고 안정적으로,Start light and steady,始まりは軽く安定して,랜딩 악보 손글씨(짧게)
+lp17.s2,프레이즈의 흐름을 유지하며,Keep the phrase flowing,フレーズの流れを保って,랜딩 악보 손글씨(짧게)
+lp17.s3,자연스럽게 연결,connect naturally,自然につなげる,랜딩 악보 손글씨(짧게)
+lp17.s4,정점은 충분히 노래하며,Let the peak sing,頂点は十分に歌って,랜딩 악보 손글씨(짧게)
+lp17.s5,음의 폭을 넓게,with a wide tone,音の幅を広く,랜딩 악보 손글씨(짧게)
+lp17.s6,마무리는 여운을 살려,Let the ending linger,終わりは余韻を生かして,랜딩 악보 손글씨(짧게)
+lp17.s7,차분하게,calmly,落ち着いて,랜딩 악보 손글씨(짧게)
+lp17.m1,프레이즈의 마무리는,End the phrase,フレーズの終わりは,랜딩 악보 손글씨(짧게)
+lp17.m2,가볍고 우아하게,light and graceful,軽く優雅に,랜딩 악보 손글씨(짧게)
+lp17.m3,208–216 균형 있는 흐름으로 연결,208–216 connect in a balanced flow,208–216 バランスよくつなげる,랜딩 악보 손글씨(짧게)
+lp17.m4,(텐션을 약 70%로 유지),(keep tension around 70%),(テンションは約70%で),랜딩 악보 손글씨(짧게)
+lp17.m5,음을 충분히 연결하여,Connect the notes fully,音を十分につなげて,랜딩 악보 손글씨(짧게)
+lp17.m6,선율의 방향성 유지,keep the line moving,旋律の方向を保つ,랜딩 악보 손글씨(짧게)
+lp17.m7,가벼운 터치로 악센트 없이,"Light touch, no accents",軽いタッチでアクセントなし,랜딩 악보 손글씨(짧게)
+lp17.m8,모티브를 살려,Bring out the motif,モチーフを生かして,랜딩 악보 손글씨(짧게)
+lp17.m9,밝고 명확하게 마무리,finish bright and clear,明るくはっきり締める,랜딩 악보 손글씨(짧게)
+lp17.lb_intl,국제 콩쿠르 입상,International competition winner,国際コンクール入賞,웹 v17 12-29
+lp17.lb_teach,{school} 출강,Teaches at {school},{school}出講,웹 v17 12-29
+lp17.lb_award,콩쿠르 입상,Competition winner,コンクール入賞,웹 v17 12-29
+lp17.lb_player,현역 연주자,Active performer,現役演奏家,웹 v17 12-29
+lp17.from,{schools} 출신,Studied at {schools},{schools}出身,웹 v17 12-29
+lp17.cmp_a8,여러 선생님에게 받기 어려움,Hard to hear from several teachers,複数の先生から受けにくい,웹 v17 12-29
+lp17.cmp_any,전 세계 어디 선생님이든,Teachers from anywhere in the world,世界中どこの先生でも,웹 v17 12-29
+lp17.cmp_c7,레슨보다 훨씬 저렴하게,Far cheaper than lessons,レッスンよりずっとお得に,웹 v17 12-29
+lp17.a4,선생님이 직접 정해서 선생님마다 달라요. 코멘트 가격은 프로필에서 볼 수 있어요.,Each teacher sets their own price. You can see it on their profile.,先生が自分で決めるため、先生によって異なります。コメントの料金はプロフィールで確認できます。,웹 v17 12-29
+lp17.mk_sub,운지 · 페달 · 프레이징 필기와 해설 한 쪽이 담긴 PDF예요. 첫 쪽은 미리 볼 수 있어요.,"A PDF with fingering, pedal and phrasing notes plus a page of commentary. You can preview the first page.",運指・ペダル・フレージングの書き込みと解説1ページが入ったPDFです。最初のページは試し見できます。,웹 v17 12-29
+lp17.an_sub_mz,이름 대신 익명으로 신청할 수 있어요. 신청할 때 「얼굴 모자이크」를 고르면 얼굴도 가릴 수 있어요(보내기 전에 직접 확인). 지금 배우는 선생님이 있어도 다른 선생님의 의견을 부담 없이 들어볼 수 있어요.,"You can request anonymously instead of using your name. Choose “Face blur” when you request to hide your face too (you check it before sending). Even if you already have a teacher, you can hear another teacher's view without pressure.",名前の代わりに匿名で申し込めます。申し込む時に「顔のぼかし」を選べば顔も隠せます(送る前に自分で確認)。今習っている先生がいても、他の先生の意見を気軽に聞けます。,얼굴 모자이크가 켜진 환경에서만
+lp17.step1_sub_mz,"연주 영상과 악보, 지금 고민을 함께 올려요. 이름은 익명으로 보이고 얼굴은 신청할 때 「얼굴 모자이크」를 고르면 가릴 수 있어서, 지금 배우는 선생님이 있어도 부담 없이 다른 선생님께 신청할 수 있어요.","Upload your video, your score and what's bothering you. Your name shows as anonymous and “Face blur” hides your face, so you can ask another teacher freely even if you already have one.",演奏動画と楽譜、今の悩みを一緒にアップします。名前は匿名で表示され、顔は「顔のぼかし」で隠せるので、今習っている先生がいても気軽に他の先生に申し込めます。,얼굴 모자이크가 켜진 환경에서만
+lp17.f6_sub_mz,이름은 「익명 학생」으로 가려요. 신청할 때 「얼굴 모자이크」를 고르면 얼굴도 가릴 수 있어요(보내기 전에 직접 확인). 누가 보냈는지 선생님도 몰라요,Your name shows as “Anonymous student.” Choose “Face blur” to hide your face too (you check it before sending). Even the teacher doesn't know who sent it,名前は「匿名の生徒」と表示されます。「顔のぼかし」を選べば顔も隠せます(送る前に自分で確認)。誰が送ったか先生にも分かりません,얼굴 모자이크가 켜진 환경에서만
+lp17.a_anon_mz,"네. 선생님께는 이름 · 사진 대신 「익명 학생」으로 보여요. 얼굴은 신청할 때 「얼굴 모자이크」를 고르고 영상을 파일로 올리면 가려지고, 보내기 전에 끝까지 보고 확인하면 돼요. 유튜브 링크는 모자이크가 안 돼요. 지금 배우는 선생님이 있어도 부담 없이 다른 선생님 의견을 들어볼 수 있어요.","Yes. Teachers see “Anonymous student” instead of your name and photo. Choose “Face blur” and upload a video file to hide your face, then watch it through before sending. YouTube links can't be blurred. Even if you already have a teacher, you can hear another teacher's view without pressure.",はい。先生には名前・写真の代わりに「匿名の生徒」と表示されます。「顔のぼかし」を選んで動画をファイルでアップすると顔が隠れ、送る前に最後まで見て確認できます。YouTubeリンクはぼかせません。今習っている先生がいても、気軽に他の先生の意見を聞けます。,얼굴 모자이크가 켜진 환경에서만
+w16c.gets_1,코멘트 노트,Comment note,コメントノート,웹 v17 주문 상세 · 신청 완료
+v17c.sent_face,얼굴 모자이크 적용,Face blurred,顔モザイク適用,웹 v17 신청할 때 보낸 내용
+v17c.sent_face_no,얼굴 모자이크 안 함,Face not blurred,顔モザイクなし,웹 v17 신청할 때 보낸 내용
+v17c.sent_audio_only,녹음만 올림,Audio only,録音のみ,웹 v17 신청할 때 보낸 내용
+v17c.sent_re,선생님 요청으로 다시 올림,Uploaded again at the teacher's request,先生の依頼で再アップ,웹 v17 신청할 때 보낸 내용
+v17c.pd_note,기한 안에 도착하지 않으면 자동으로 전액 환불돼요.,"If it doesn't arrive in time, you get a full automatic refund.",期限内に届かなければ自動で全額返金されます。,웹 v17 신청 완료
+v17c.pay_back,신청 내용 고치기,Edit request,申請内容を修正,웹 v17 결제 내용 확인
+v17c.pay_title,결제 내용을 확인해 주세요,Check your payment details,決済内容をご確認ください,웹 v17 결제 내용 확인
+v17c.pay_order,주문 내용,Order,注文内容,웹 v17 결제 내용 확인
+v17c.pay_product,상품,Product,商品,웹 v17 결제 내용 확인
+v17c.pay_item,{title} 1건,1 × {title},{title} 1件,웹 v17 결제 내용 확인
+v17c.pay_piece,곡 · 내용,Piece,曲 · 内容,웹 v17 결제 내용 확인
+v17c.pay_refund,환불 규정,Refund policy,返金規定,웹 v17 결제 내용 확인
+v17c.pay_rf1,선생님이 수락하기 전에는 취소하면 전액 환불돼요,Cancel before the teacher accepts for a full refund,先生が承諾する前にキャンセルすると全額返金されます,웹 v17 결제 내용 확인
+v17c.pay_rf2,선생님이 결제 후 {a} 안에 수락하지 않으면 자동으로 전액 환불돼요,"If the teacher doesn't accept within {a} of payment, you get a full automatic refund",先生が決済後{a}以内に承諾しなければ自動で全額返金されます,웹 v17 결제 내용 확인
+v17c.pay_rf3,선생님이 수락한 날부터 {w} 안에 도착하지 않으면 자동으로 전액 환불돼요,"If it doesn't arrive within {w} of acceptance, you get a full automatic refund",先生の承諾日から{w}以内に届かなければ自動で全額返金されます,웹 v17 결제 내용 확인
+v17c.pay_total,합계,Total,合計,웹 v17 결제 내용 확인
+v17c.pay_ag1,주문 내용과 환불 규정을 확인했어요 (필수),I have checked the order and refund policy (required),注文内容と返金規定を確認しました（必須）,웹 v17 결제 내용 확인
+v17c.pay_ag2,결제 대행 서비스 이용약관에 동의해요 (필수),I agree to the payment service terms (required),決済代行サービスの利用規約に同意します（必須）,웹 v17 결제 내용 확인
+v17c.pay_note,결제 수단과 할부는 다음에 열리는 결제창에서 골라요.,Choose your payment method and instalments in the payment window that opens next.,支払い方法と分割は次に開く決済画面で選びます。,웹 v17 결제 내용 확인
+v17a.fam_other_winds,기타 관악,Other winds,その他の管楽器,웹 v17 12-29
+v17b.birth_home_g,배우는 분 생년월일,Learner's date of birth,学ぶ方の生年月日,웹 v17 12-29
+v17b.bd_ph,예) 19900315,e.g. 19900315,例) 19900315,웹 v17 12-29
+v17b.bd_help,숫자 8자리로 적어 주세요,Enter 8 digits (YYYYMMDD),数字8桁で入力してください,웹 v17 12-29
+v17b.bd_bad,날짜를 다시 확인해 주세요,Please check the date,日付をもう一度ご確認ください,웹 v17 12-29
+v17b.e_birth8,생년월일을 숫자 8자리로 다시 확인해 주세요,Please check the date of birth (8 digits),生年月日を数字8桁でもう一度ご確認ください,웹 v17 12-29
+v17b.e_minor,만 14세 미만은 보호자가 가입해야 합니다. 위 항목을 체크해 주세요.,Learners under 14 must join through a guardian. Please tick the box above.,14歳未満の方は保護者の登録が必要です。上の項目にチェックしてください。,웹 v17 12-29
+v17b.e_adult,생년월일로는 만 14세 이상이에요. 위 체크를 풀어 주세요.,The date of birth shows age 14 or over. Please untick the box above.,生年月日では14歳以上です。上のチェックを外してください。,웹 v17 12-29
+v17b.style_h,배우고 싶은 음악,Music you want to learn,学びたい音楽,웹 v17 12-29
+v17b.need_cust,코멘트를 신청하거나 악보를 사려면 고객정보가 필요해요.,We need your customer details before you request a comment or buy a score.,コメントの申し込みや楽譜の購入にはお客様情報が必要です。,웹 v17 12-29
+v17b.t_wait,선생님 심사 중이에요,Your teacher application is under review,先生審査中です,웹 v17 12-29
+v17b.t_wait_sub,운영팀이 서류를 확인하고 있어요. 보통 1~3일 안에 끝나요.,Our team is checking your documents. It usually takes 1–3 days.,運営チームが書類を確認しています。通常1〜3日以内に終わります。,웹 v17 12-29
+v17b.t_wait_go,심사 현황,Review status,審査状況,웹 v17 12-29
+v17b.score_info,악보 정보,Score details,楽譜情報,웹 v17 12-29
+v17b.fav_none_sub,프로필에서 찜해 두면 여기에서 바로 볼 수 있어요.,Save teachers from their profiles and find them here.,プロフィールでお気に入りに入れると、ここですぐ見られます。,웹 v17 12-29
+v17b.fdel_t,이 파일을 지울까요?,Delete this file?,このファイルを削除しますか？,웹 v17 12-29
+v17b.fdel_b,지운 파일은 되돌릴 수 없어요.,Deleted files can't be restored.,削除したファイルは元に戻せません。,웹 v17 12-29
+v17b.fdel_no,그대로 둘게요,Keep it,そのままにする,웹 v17 12-29
+v17b.fdel_ok,지우기,Delete,削除する,웹 v17 12-29
+v17b.out_t,로그아웃할까요?,Log out?,ログアウトしますか？,웹 v17 12-29
+v17b.out_b,다시 들어올 때는 카카오 · 네이버 · 구글로 로그인해요. 진행 중인 신청은 그대로 있어요.,"Sign back in with Kakao, Naver or Google. Your requests in progress stay as they are.",次回はKakao・Naver・Googleでログインします。進行中の申し込みはそのまま残ります。,웹 v17 12-29
+v17b.leave_t,탈퇴하면 되돌릴 수 없어요,Leaving can't be undone,退会すると元に戻せません,웹 v17 12-29
+v17b.leave_b,· 이름 · 이메일 · 찜한 선생님 · 올린 영상 · 악보는 지워져요<br>· 받은 코멘트 · 산 악보도 볼 수 없어요<br>· 남긴 리뷰 · 질문은 이름 없이 「탈퇴한 회원」으로 남아요<br>· 주문 · 결제 · 환불 기록은 법에 따라 5년 보관돼요<br>· 같은 계정으로 다시 가입하면 새 계정으로 시작해요. 예전 기록은 돌아오지 않아요.,"· Your name, email, saved teachers, uploaded videos and scores are deleted<br>· You can no longer see comments you received or scores you bought<br>· Your reviews and questions stay as “Former member”<br>· Order, payment and refund records are kept for 5 years as required by law<br>· If you join again with the same account, you start fresh. Old records don't come back.",· 名前・メール・お気に入りの先生・アップした映像・楽譜は削除されます<br>· 受け取ったコメント・購入した楽譜も見られません<br>· 残したレビュー・質問は名前なしで「退会した会員」として残ります<br>· 注文・決済・返金の記録は法律により5年間保管されます<br>· 同じアカウントで再登録すると新しいアカウントになります。以前の記録は戻りません。,웹 v17 12-29
+v17b.leave_b_t,· 선생님 프로필 · 상품 · 판매 중인 악보는 더 이상 보이지 않아요,"· Your teacher profile, products and scores on sale are no longer shown",· 先生プロフィール・商品・販売中の楽譜は表示されなくなります,웹 v17 12-29
+v17b.ask_t,문의 남기기,Send a question,問い合わせを送る,웹 v17 12-29
+v17b.ask_ph,문의 내용을 적어 주세요,Write your question,お問い合わせ内容を入力してください,웹 v17 12-29
+v17b.ask_done,문의를 남겼어요,Your question was sent,お問い合わせを送りました,웹 v17 12-29
+v17b.help_out_h,무엇을 도와드릴까요?,How can we help?,どのようなご用件ですか？,웹 v17 12-29
+v17b.s_comp,콩쿠르 달력 · 주최 측 공지 기준,Based on competition calendars and organizer notices,コンクールカレンダー・主催者の告知基準,웹 v17 12-29
+v17b.s_adm,대학 · 예고 요강 기준,Based on university and arts high school guidelines,大学・芸術高校の要項基準,웹 v17 12-29
+v17b.s_aud,악단 · 아카데미 공지,Orchestra and academy notices,楽団・アカデミーの告知,웹 v17 12-29
+v17b.k_aud,오디션 · 마스터클래스,Auditions · Masterclasses,オーディション・マスタークラス,웹 v17 12-29
+v17b.leave_ok,탈퇴하기,Delete account,退会する,웹 v17 12-29
+v17b.inst_field,악기 · 분야,Instrument · Field,楽器・分野,웹 v17 12-29
+im.count,IMSLP에서 찾은 결과 {n}개,{n} results from IMSLP,IMSLPの検索結果 {n}件,코멘트 신청 · 악보 검색 팝업
+im.none_sub,저작권이 끝나지 않은 곡은 IMSLP에 없을 수 있어요 · 「내 기기에서 고르기」로 올려 주세요,Works still under copyright may not be on IMSLP · upload your own file instead,著作権が切れていない曲はIMSLPにない場合があります · 「端末から選ぶ」でアップしてください,코멘트 신청 · 악보 검색 팝업
+im.pick,판본을 골라 주세요. 고르면 신청에 붙고 IMSLP가 새 창으로 열려요.,Choose an edition. It is attached to your request and IMSLP opens in a new window.,版を選んでください。申請に添付され、IMSLPが新しいウィンドウで開きます。,코멘트 신청 · 악보 검색 팝업
+im.back,검색으로,Back to search,検索に戻る,코멘트 신청 · 악보 검색 팝업
+v17b.just_now,방금,Just now,たった今,웹 v17 12-29
+v17a.learner_info,배우는 분 정보,Learner's information,学ぶ方の情報,웹 v17 12-29
+v17a.my_info,내 정보,My information,ご本人の情報,웹 v17 12-29
+v17a.guardian_info,보호자(법정대리인) 정보,Parent / legal guardian,保護者(法定代理人)の情報,웹 v17 12-29
+v17a.guardian_name,성명,Full name,氏名,웹 v17 12-29
+v17a.gate_req,신청하려면 고객정보가 필요해요,We need your information to place this request,お申し込みにはお客様情報が必要です,웹 v17 12-29
+v17a.gate_buy,악보를 사려면 고객정보가 필요해요,We need your information to buy this score,楽譜の購入にはお客様情報が必要です,웹 v17 12-29
+v17a.gate_req_ok,입력하고 신청하기,Save and request,入力して申し込む,웹 v17 12-29
+v17a.gate_buy_ok,입력하고 구매하기,Save and buy,入力して購入する,웹 v17 12-29
+v17c.rq_avg,평균 {n}일 안에 도착,arrives in {n} days on average,平均{n}日以内に到着,웹 v17 코멘트 신청
+v17c.rq_one,코멘트 1건,1 comment,コメント1件,웹 v17 코멘트 신청
+v17c.rq_first,최초 {n}분,first {n} min,最初の{n}分,웹 v17 코멘트 신청
+v17c.rq_over_k,{inc}분 초과 {n}분,{n} min over {inc} min,{inc}分超過 {n}分,웹 v17 코멘트 신청
+v17c.rq_over,{inc}분 넘은 {n}분 +{amount},{n} min over {inc} min +{amount},{inc}分を超えた{n}分 +{amount},웹 v17 코멘트 신청
+v17c.rq_noextra,추가 금액 없음,no extra charge,追加料金なし,웹 v17 코멘트 신청
+v17c.rq_next,다음 화면에서 결제 내용을 확인해요.,You check the payment details on the next screen.,次の画面で決済内容を確認します。,웹 v17 코멘트 신청
+v17a.q_field,분야,Field,分野,웹 v17 12-29
+v17c.rs_thanks,리뷰를 남겨 주셔서 고마워요,Thank you for leaving a review,レビューをありがとうございます,웹 v17 코멘트 결과
+v17a.no_notes_sub,악보마켓에서 다른 선생님의 해설 악보를 볼 수 있어요.,You can see other teachers' annotated scores on the market.,楽譜マーケットで他の先生の解説楽譜を見られます。,웹 v17 12-29
+v17a.no_reviews,아직 후기가 없어요. 첫 후기를 남겨주세요.,No reviews yet. Be the first to leave one.,まだレビューがありません。最初のレビューを残してください。,웹 v17 12-29
+v17a.tp_name,악보 코멘트 1회,1 score comment,楽譜コメント1回,웹 v17 12-29
+v17a.chars,자, chars,字,웹 v17 12-29
+v17a.wh_btn,어디에 보여요?,Where does it show?,どこに表示？,웹 v17 12-29
+v17a.wh_aria,{name} · 학생 화면 어디에 보이는지 보기,{name} · see where students see it,{name}・生徒画面のどこに表示されるか見る,웹 v17 12-29
+v17a.wh_title1,「{name}」는 여기에 보여요,"""{name}"" shows here",「{name}」はここに表示されます,웹 v17 12-29
+v17a.wh_title2,「{name}」은 여기에 보여요,"""{name}"" shows here",「{name}」はここに表示されます,웹 v17 12-29
+v17a.wh_tab_pd,선생님 상세,Teacher page,先生の詳細,웹 v17 12-29
+v17a.wh_tab_cd,선생님 카드,Teacher card,先生カード,웹 v17 12-29
+v17a.wh_short_pd,"선생님 상세 맨 위, 이름 바로 아래에 보여요.","At the top of your page, right under your name.",先生詳細の一番上、お名前のすぐ下に表示されます。,웹 v17 12-29
+v17a.wh_short_cd,선생님 찾기 카드의 이름 아래 주황색 문구로 보여요.,As the orange line under your name on the search card.,先生検索カードのお名前の下にオレンジ色で表示されます。,웹 v17 12-29
+v17a.wh_intro,선생님 상세의 「선생님 소개」 본문으로 보여요.,"As the text of ""About the teacher"" on your page.",先生詳細の「先生紹介」本文として表示されます。,웹 v17 12-29
+v17a.wh_yt,선생님 상세의 「선생님 소개」 맨 아래 「소개 영상」으로 보여요.,"As ""Intro video"" at the end of ""About the teacher"".",先生詳細の「先生紹介」の一番下に「紹介動画」として表示されます。,웹 v17 12-29
+v17a.wh_empty,아직 적지 않아서 예시로 보여 드려요.,"Nothing entered yet, so this is an example.",まだ入力がないため、例を表示しています。,웹 v17 12-29
+v17a.wh_ex_short,"입시 · 콩쿠르, 소리부터 해석까지 꼼꼼하게","Exams & competitions, from tone to interpretation",受験・コンクール、音から解釈まで丁寧に,웹 v17 12-29
+v17a.wh_ex_intro,"서울예고와 서울대 음대를 거쳐 줄리아드와 쾰른에서 공부했어요.
+지금 연주에서 가장 먼저 고칠 한 가지를 찾아 드려요.","I studied at Seoul National University, Juilliard and Cologne.
+I find the one thing to fix first in your playing.","ソウル大学、ジュリアード、ケルンで学びました。
+今の演奏で最初に直すべき一つを見つけます。",웹 v17 12-29
+v17a.doc_wait,운영팀이 증명 서류를 확인하면 「서류 확인 완료」가 붙어요,"""Documents verified"" appears once our team checks your documents",運営チームが証明書類を確認すると「書類確認済み」が付きます,웹 v17 12-29
+v17b.mk_cmt_rv,코멘트 후기,comment reviews,コメントのレビュー,웹 v17 12-29
+v17b.mk_bought,구매 {n},{n} sold,購入 {n},웹 v17 12-29
+v17b.mk_hot,HOT {n}위,HOT #{n},HOT {n}位,웹 v17 12-29
+v17b.mk_get,결제 후 바로 내려받기 · 언제든 다시 받기,Download right after payment · again anytime,決済後すぐダウンロード・いつでも再ダウンロード,웹 v17 12-29
+v17b.mk_other_h,{name}의 다른 악보,More scores by {name},{name}の他の楽譜,웹 v17 12-29
+v17b.mk_same_inst,같은 악기 악보,Scores for the same instrument,同じ楽器の楽譜,웹 v17 12-29
+v17b.mk_scores_n,악보 {n}개,{n} scores,楽譜 {n}件,웹 v17 12-29
+v17b.mk_buy_rv,구매 후기,verified purchase,購入レビュー,웹 v17 12-29
+v17b.mk_pdf_n,{n}쪽 PDF,{n}-page PDF,{n}ページPDF,웹 v17 12-29
+v17c.n_nf_d,선생님이 {a}에 자료를 다시 요청했지만 {u}까지 올리지 않아 코멘트 없이 끝났어요. 이 경우에는 환불되지 않아요.,"The teacher asked for your files again on {a}, but they weren't uploaded by {u}, so it ended without comments. This case isn't refunded.",先生が{a}に資料を再依頼しましたが、{u}までにアップされずコメントなしで終わりました。この場合は返金されません。,웹 v17 코멘트 신청 · 주문
+v17c.n_cf_auto_n,도착하고 {n}일이 지나 {d}에 자동으로 확인됐어요.,"It was confirmed automatically on {d}, {n} days after it arrived.",到着から{n}日が過ぎ、{d}に自動で確認されました。,웹 v17 코멘트 신청 · 주문
+v17c.n_cx_late_d,선생님이 {a}에 수락했지만 {u}까지 코멘트가 오지 않아 자동으로 취소됐어요.,"The teacher accepted on {a} but the comments didn't arrive by {u}, so it was cancelled automatically.",先生が{a}に承諾しましたが、{u}までにコメントが届かず自動でキャンセルされました。,웹 v17 코멘트 신청 · 주문
+v17c.n_dp_late_d,선생님이 {d}까지 답하지 않아 운영팀이 확인하고 있어요.,"The teacher didn't reply by {d}, so our team is reviewing it.",先生が{d}までに返答しなかったため、運営チームが確認しています。,웹 v17 코멘트 신청 · 주문
+v17b.mk_agree_b,구매 후에는 환불되지 않는 것,it can't be refunded after purchase,購入後は返金されないこと,웹 v17 12-29
+v17b.mk_agree_t,을 확인했어요,.,を確認しました,웹 v17 12-29
+v17c.od_req_due,{d}까지 안 올리면 그대로 정산 확정,settled as is if not uploaded by {d},{d}までに提出がなければそのまま精算確定,웹 v17 코멘트 신청 · 주문
+v17c.od_reply_n,받은 날부터 {n}일이에요.,{n} days from the request.,受け取った日から{n}日です。,웹 v17 코멘트 신청 · 주문
+hd.logged_out,로그아웃했어요,You're logged out,ログアウトしました,웹 v17 12-29
+hd.t_review,선생님 심사 중,Teacher · under review,先生・審査中,웹 v17 12-29
+hd.t_setup,선생님 · 시작 준비 중,Teacher · getting set up,先生・準備中,웹 v17 12-29
+cw.sure_sub_plain,보내면 학생에게 바로 알림이 가요. 보낸 뒤에는 고칠 수 없어요.,The student is notified right away. You can't edit after sending.,送るとすぐ生徒に通知されます。送った後は修正できません。,웹 v17 코멘트 쓰기
+cw.ref_score,원본 악보,Original score,原本楽譜,웹 v17 코멘트 쓰기
+cw.pg_ref,({n}쪽 참고),(see p.{n}),({n}ページ参照),웹 v17 코멘트 쓰기
+cw.exit_saved,임시 저장했어요 · 주문 관리에서 「이어서 쓰기」로 이어 써요,Draft saved · continue it from your orders,一時保存しました・注文管理から続きを書けます,웹 v17 코멘트 쓰기
+cw.exit_fix,보완 요청 처리를 닫았어요,Closed the request,補足リクエストの対応を閉じました,웹 v17 코멘트 쓰기
+v17a.why, 칸을 확인해 주세요., — please check., の欄を確認してください。,웹 v17 12-29
+ob.setup2_short,정산 계좌,Payout account,精算口座,웹 v17 12-29
+v17a.py_how,정산 받는 방식,How you get paid,精算の受け取り方,웹 v17 12-29
+v17a.py_ind,개인 (3.3% 원천징수),Individual (3.3% withheld),個人（3.3%源泉徴収）,웹 v17 12-29
+v17a.py_biz,사업자 (원천징수 없음),Business (no withholding),事業者（源泉徴収なし）,웹 v17 12-29
+v17a.py_acct,계좌,Account,口座,웹 v17 12-29
+v17a.py_holder,예금주 {name},Account holder {name},口座名義 {name},웹 v17 12-29
+v17a.py_same,본인인증한 이름과 같아요,Matches your verified name,本人確認の氏名と一致,웹 v17 12-29
+v17a.py_change,다른 계좌로 바꾸기,Use a different account,別の口座に変更,웹 v17 12-29
+v17a.py_who,정산받을 분 확인,Confirm who gets paid,精算を受け取る方の確認,웹 v17 12-29
+v17a.py_who_biz,대표자 확인,Confirm the representative,代表者の確認,웹 v17 12-29
+v17a.py_why,정산금이 다른 사람에게 가지 않도록 선생님 본인인지 휴대폰으로 확인해요. 확인한 이름과 예금주가 같아야 정산돼요.,"We verify by phone that it's you, so payouts don't go to someone else. The account holder must match the verified name.",精算金が別の方に渡らないよう、先生ご本人か携帯電話で確認します。確認した氏名と口座名義が同じである必要があります。,웹 v17 12-29
+v17a.py_why_biz,정산금이 다른 사람에게 가지 않도록 대표자 본인인지 휴대폰으로 확인해요. 확인한 이름과 예금주가 같아야 정산돼요.,"We verify the representative by phone, so payouts don't go to someone else. The account holder must match.",精算金が別の方に渡らないよう、代表者ご本人か携帯電話で確認します。確認した氏名と口座名義が同じである必要があります。,웹 v17 12-29
+v17a.py_pass,PASS로 본인인증하기,Verify with PASS,PASSで本人確認,웹 v17 12-29
+v17a.py_done,본인인증 완료,Identity verified,本人確認済み,웹 v17 12-29
+v17a.py_done_toast,본인인증을 마쳤어요 · 이제 계좌를 적어 주세요,Verified — now enter your account,本人確認が完了しました・口座を入力してください,웹 v17 12-29
+v17a.py_locked,본인인증을 마치면 계좌를 적을 수 있어요.,You can enter your account after verification.,本人確認が終わると口座を入力できます。,웹 v17 12-29
+v17a.py_bank,은행,Bank,銀行,웹 v17 12-29
+v17a.py_bank_ph,은행 고르기,Choose a bank,銀行を選ぶ,웹 v17 12-29
+v17a.py_num,계좌번호,Account number,口座番号,웹 v17 12-29
+v17a.py_num_ph,숫자만 적어 주세요,Digits only,数字のみ入力,웹 v17 12-29
+v17a.py_fixed,예금주는 본인인증한 이름으로 정해져요. 이름이 다른 계좌는 등록할 수 없어요.,The account holder is set to your verified name. Accounts in other names can't be registered.,口座名義は本人確認の氏名に固定されます。別名義の口座は登録できません。,웹 v17 12-29
+v17a.py_own,본인 명의 계좌만 등록할 수 있어요.,Only accounts in your own name can be registered.,ご本人名義の口座のみ登録できます。,웹 v17 12-29
+v17a.py_check,계좌 확인하기,Check account,口座を確認する,웹 v17 12-29
+v17a.py_need_both,본인인증과 정산 계좌,Identity verification and payout account,本人確認と精算口座,웹 v17 12-29
+v17a.py_flow,정산은 이렇게 돼요,How payouts work,精算の流れ,웹 v17 12-29
+v17a.py_flow_d,"코멘트는 학생이 확인하거나 도착 {n}일 뒤 자동으로 정산이 확정되고, 악보마켓 판매는 결제 즉시 확정돼요.",Comments are settled when the student confirms or automatically {n} days after delivery. Score sales are settled right after payment.,コメントは生徒が確認するか、到着から{n}日後に自動で精算が確定し、楽譜販売は決済後すぐに確定します。,웹 v17 12-29
+v17a.py_flow_d0,"코멘트는 학생이 확인하면 정산이 확정되고, 악보마켓 판매는 결제 즉시 확정돼요.",Comments are settled when the student confirms. Score sales are settled right after payment.,コメントは生徒が確認すると精算が確定し、楽譜販売は決済後すぐに確定します。,웹 v17 12-29
+v17d.won_1k,1천 원,"1,000 KRW","1,000ウォン",웹 v17 상품 관리
+mk.up_back,돌아가기,Back,戻る,웹 v17 상품 관리
+mk.up_price_name,가격,Price,価格,웹 v17 상품 관리
+mk.up_box_loading,코멘트 노트를 가져오는 중이에요…,Loading your comment note…,コメントノートを読み込んでいます…,웹 v17 상품 관리
+mk.up_box_failed,코멘트 노트 그림을 가져오지 못했어요 · 파일을 직접 올려 주세요,Couldn't load the comment note images · please upload the files,コメントノートの画像を読み込めませんでした・ファイルを直接アップロードしてください,웹 v17 상품 관리
+mk.up_box_label,코멘트 노트 이미지 {n}장,{n} comment note images,コメントノート画像 {n}枚,웹 v17 상품 관리
+mk.up_box_sub,학생 이름 · 영상 · 질문 답은 빠지고 코멘트 노트만 올라가요,"Only the comment note is uploaded — no student name, video or answers",生徒の名前・動画・質問の回答は除かれ、コメントノートだけがアップされます,웹 v17 상품 관리
+ps.box,코멘트 노트 보관함,Comment note archive,コメントノート保管箱,웹 v17 상품 관리
+ps.box_n,{n}개,{n},{n}件,웹 v17 상품 관리
+ps.box_sub,악보 코멘트로 보낸 코멘트 노트가 자동으로 모여요. 악보마켓에 올리면 학생 이름 · 영상 · 질문 답은 빠지고 코멘트 노트만 남아요.,"Comment notes you sent are collected here automatically. When you list one, the student name, video and answers are left out — only the note remains.",送ったコメントノートが自動で集まります。楽譜マーケットに出すと、生徒の名前・動画・質問の回答は除かれ、コメントノートだけが残ります。,웹 v17 상품 관리
+ps.box_sent,{d} 코멘트 보냄,Sent {d},{d} コメント送信,웹 v17 상품 관리
+ps.box_up,악보마켓에 올리기,List in the shop,楽譜マーケットに出す,웹 v17 상품 관리
+ps.box_none,아직 보낸 코멘트 노트가 없어요,No comment notes sent yet,まだ送ったコメントノートがありません,웹 v17 상품 관리
+ps.box_none_sub,악보 코멘트를 보내면 여기에 자동으로 모여요,They show up here after you send comments,コメントを送るとここに自動で集まります,웹 v17 상품 관리
+ps.market_sub_plain,코멘트 노트나 직접 필기한 해설 악보를 곡 단위로 팔아요 · 운영팀 확인 뒤 판매 · 결제되면 바로 정산 확정,Sell comment notes or your own annotated scores by the piece · on sale after our review · settled as soon as it is paid,コメントノートや自分で書き込んだ解説楽譜を曲単位で販売します・運営チームの確認後に販売・決済と同時に精算確定,웹 v17 상품 관리
+ps.paused,접수 멈춤,Paused,受付停止,웹 v17 상품 관리
+ps.not_yet,만들기 전,Not set up,作成前,웹 v17 상품 관리
+ps.price_intro,영상을 보며 악보에 직접 적는 작업이에요. 걸리는 시간을 생각해 적절한 가격을 적어 주세요.,You'll watch the video and write on the score yourself. Set a fair price for the time it takes.,動画を見ながら楽譜に直接書き込む作業です。かかる時間を考えて適切な価格を入力してください。,웹 v17 상품 관리
+ps.rcv_on,코멘트 접수를 다시 받아요,Taking comment requests again,コメントの受付を再開しました,웹 v17 상품 관리
+ps.rcv_off,코멘트 접수를 잠시 멈췄어요 · 학생에게 「접수 마감」으로 보여요,Comment requests paused · students see “Closed”,コメントの受付を一時停止しました・生徒には「受付終了」と表示されます,웹 v17 상품 관리
+ps.cap_n,한 주에 {n}개까지 받아요,Up to {n} per week,週に{n}件まで受け付けます,웹 v17 상품 관리
+ps.cap_none,한 주 개수 제한 없이 받아요,No weekly limit,週の件数制限なしで受け付けます,웹 v17 상품 관리
+v17a.su_p1,연주 영상 {min}분까지 가격,Price for up to {min} min,演奏動画{min}分までの価格,웹 v17 12-29
+v17a.su_p2,{min}분이 넘을 때 1분마다 가격,Price per extra minute over {min} min,{min}分を超えた1分ごとの価格,웹 v17 12-29
+st.excluded,정산 제외 · 환불,Excluded · refunded,精算対象外・返金,웹 v17 정산
+v17a.go_back,돌아가기,Back,戻る,웹 v17 12-29
+v17a.py_again,계좌를 바꾸려면 본인인증을 다시 해요.,You'll verify your identity again to change the account.,口座を変更するには本人確認をもう一度行います。,웹 v17 12-29
+st.sub0,"코멘트는 학생이 확인하면 정산이 확정되고, 악보마켓은 결제되면 바로 확정돼요. 확정된 금액은 지급일에 등록한 계좌로 보내 드려요.","Comments settle when the student confirms, and score sales settle on payment. We send the settled amount to your account on the payout date.",コメントは生徒が確認すると精算が確定し、楽譜マーケットは決済と同時に確定します。確定した金額は支払日に登録口座へお送りします。,웹 v17 정산
+st.excluded_k,정산 제외,Excluded,精算対象外,웹 v17 정산
+st.excluded_why,학생에게 환불돼서 정산하지 않아요,"Refunded to the student, so nothing is paid out",生徒に返金されたため精算しません,웹 v17 정산
+v17a.sch_un,대학교,University,大学,웹 v17 12-29
+mp.sh_title,학생에게 이렇게 보여요,How students see you,生徒にはこう見えます,웹 v17 12-29
+mp.sh_sub,지금 저장된 내용 그대로 상세 화면을 열어요,Opens your page exactly as saved now,保存済みの内容のまま詳細画面を開きます,웹 v17 12-29
+an.now,지금,Now,現在,웹 v17 12-29
+an.after,승인되면,If approved,承認後,웹 v17 12-29
+an.teacher,{name} 선생님,{name},{name} 先生,웹 v17 12-29
+an.note,학력 · 경력 · 수상은 그대로 보여요. 운영팀은 실명과 서류를 이미 확인했어요.,"Education, career and awards stay visible. Our team has already checked your real name and documents.",学歴・経歴・受賞歴はそのまま表示されます。運営チームは実名と書類を確認済みです。,웹 v17 12-29
+an.file_btn,규정 · 확인서 올리기,Upload rules or a confirmation,規定・確認書をアップ,웹 v17 12-29
+an.file_del,지우기,Remove,削除,웹 v17 12-29
+an.done,운영팀이 사유를 확인하고 알림으로 알려 드려요.,Our team will review your reason and notify you.,運営チームが理由を確認し、通知でお知らせします。,웹 v17 12-29
+an.done2,승인 전까지는 지금처럼 실명으로 보여요.,Your real name stays visible until it's approved.,承認されるまでは今と同じく実名で表示されます。,웹 v17 12-29
+v17a.doc_ok,확인 완료,Verified,確認完了,웹 v17 12-29

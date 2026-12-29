@@ -8,6 +8,7 @@ import { busy, confirmDialog, dateText, html, raw, toast, view, won } from "../s
 import { go } from "../router.js";
 // 이 파일은 선생님 정보를 t라는 이름으로 쓰고 있어 문구 함수는 tr로 들여온다
 import { t as tr } from "../shared/i18n.js";
+import { longDate } from "./schedules.js";
 import { noteCover, pic } from "./v6-parts.js";
 import { aboutHtml, bindIntroVideo, careerHtml, heroChips, heroSub } from "./teacher-view.js";
 
@@ -42,7 +43,7 @@ export async function teacherPage(el, { params }) {
       const arrive = typeof p.order_feedback_deadline_hours === "number" ? tr("v17a.tp_arrive", { period: hoursText(p.order_feedback_deadline_hours) }) : "";
       return html`<div class="w5F tpv6"><div class="fpr"><div class="fin">
         <div class="id"><span class="av">${pic(t)}</span><div>
-          <h1>${name}</h1>
+          <h1>${name}${t.englishName ? html`<em class="w15rom">${t.englishName}</em>` : ""}</h1>
           ${t.headline ? html`<p class="tl">${t.headline}</p>` : ""}
           <p class="sm" id="hsm">${heroSub(t, null)}</p>
           ${heroChips(t)}
@@ -61,7 +62,7 @@ export async function teacherPage(el, { params }) {
         <section id="fs-pp"><div class="ph2"><h2>${tr("v16.tp_products")}</h2></div>
           ${services.length ? html`<h5 class="rdy">${tr("v16.tp_ready")}</h5>` : ""}
           ${services.map(
-            (s) => html`<div class="pk"><div class="t"><h3>${s.title}</h3>${arrive ? html`<span>◷ ${arrive}</span>` : ""}</div>
+            (s) => html`<div class="pk"><div class="t"><h3>${tr("v17a.tp_name")}</h3>${arrive ? html`<span>◷ ${arrive}</span>` : ""}</div>
               ${s.description ? html`<p class="ds">${s.description}</p>` : ""}
               <ul>${gets.map((x) => html`<li>${x}</li>`)}</ul>
               <div class="f"><div><b>${s.perMinuteKrw ? tr("tv.price_from", { price: won(s.priceKrw) }) : won(s.priceKrw)}</b><small>${s.perMinuteKrw && typeof p.crit_included_minutes === "number" ? tr("v16.tp_per_min", { min: p.crit_included_minutes, price: won(s.perMinuteKrw) }) : tr("teacher.v6_once")}</small></div><span>
@@ -97,7 +98,7 @@ export async function teacherPage(el, { params }) {
     return notes.length
       ? html`<p class="w15sub">${tr(notes.every((n) => n.kind === "annotated") ? "v16.tp_notes_sub" : "v16.tp_notes_sub2", { name: data.expert.displayName || tr("home.no_name") })}</p>
         <div class="w15sg">${notes.map((n, i) => html`<a class="w15sc" href="/market/${n.id}"><span class="cv">${noteCover(i)}</span><b>${n.title}</b><small>${[n.composer, tr("market.pages_n", { n: n.pageCount })].filter(Boolean).join(" · ")}</small><em>${won(n.priceKrw)}</em></a>`)}</div>`
-      : html`<p class="nr">${tr("v15.no_notes")}</p>`;
+      : html`<div class="w15se"><b>${tr("v15.no_notes")}</b><span>${tr("v17a.no_notes_sub")}</span></div>`;
   });
   // 접수 멈춤 · 이번 주 마감이면 '코멘트 받기'를 막는다
   api.expertIntake(params.id).then((i) => {
@@ -141,18 +142,17 @@ const REVIEWS_FIRST = 5;
 
 /** 후기: 평균 · 별점 분포(받아 온 후기가 전부일 때만) · 후기 줄 */
 function reviewsView(reviews, summary) {
-  if (!reviews.length)
-    return html`<p class="nr">${tr("teacher.no_reviews")}${summary.completedCount ? ` ${tr("teacher.done_count", { n: summary.completedCount })}` : ""}</p>`;
+  if (!reviews.length) return html`<p class="nr">${tr("v17a.no_reviews")}</p>`;
   const all = reviews.length === summary.reviewCount;
   const dist = [5, 4, 3, 2, 1].map((n) => [n, Math.round((reviews.filter((r) => r.stars === n).length / reviews.length) * 100)]);
-  const stars = (n) => `${"★".repeat(n)}${"☆".repeat(5 - n)}`;
-  return html`<div class="rs${all ? "" : " one"}"><div class="ra"><b>${summary.averageStars ?? "-"} <small>/ 5</small></b><span class="srs">${stars(Math.round(summary.averageStars ?? 0))}</span><small>${tr("teacher.v6_review_basis", { n: summary.reviewCount })}</small></div>
+  const stars = (n, cls = "") => html`<span class="fst ${cls}" role="img" aria-label="${n} / 5">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= n ? "on" : ""}">★</i>`)}</span>`;
+  return html`<div class="rs${all ? "" : " one"}"><div class="ra"><b>${summary.averageStars == null ? "-" : Number(summary.averageStars).toFixed(1)} <small>/ 5</small></b>${stars(Math.round(summary.averageStars ?? 0), "lg")}<small>${tr("teacher.v6_review_basis", { n: summary.reviewCount })}</small></div>
     ${all ? html`<div class="rb"><small>${tr("teacher.v6_all_rating")}</small>${dist.map(([n, p]) => html`<div><span>${n}</span><i><em style="width:${p}%"></em></i></div>`)}</div>` : ""}</div>
     ${reviews.map(
-      (r, i) => html`<div class="rr"${i >= REVIEWS_FIRST ? raw(" hidden") : ""}><span class="srs">${stars(r.stars)}</span>
+      (r, i) => html`<div class="rr"${i >= REVIEWS_FIRST ? raw(" hidden") : ""}>${stars(r.stars)}
         ${r.tags.length ? html`<p class="chips" style="margin:8px 0 0">${r.tags.map((x) => html`<span class="chip">${x}</span>`)}</p>` : ""}
         ${r.body ? html`<p style="white-space:pre-line">${r.body}</p>` : ""}
-        <div class="who"><span class="av0">${(r.author ?? "?")[0]}</span><span><b>${r.author ?? tr("teacher.deleted_member")}</b><small>${dateText(r.createdAt)} · ${r.serviceTitle}</small></span></div></div>`,
+        <div class="who"><span class="av0">${(r.author ?? "?")[0]}</span><span><b>${r.author ?? tr("teacher.deleted_member")}</b><small>${longDate(dateText(r.createdAt).replaceAll(".", "-"))} · ${r.serviceTitle}</small></span></div></div>`,
     )}
     ${reviews.length > REVIEWS_FIRST ? html`<button type="button" class="more" data-rvmore>${tr("common.more")}</button>` : ""}`;
 }

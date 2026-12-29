@@ -18,15 +18,16 @@ export function formatPriceInput(input) {
   return n;
 }
 
+/** 안내에 쓰는 단위 이름: 1000 → 「1천 원」 */
+export const unitText = (unit) => (unit === 1000 ? t("v17d.won_1k") : won(unit));
+
 /**
  * 가격이 규칙에 맞는지. 맞으면 "", 아니면 칸 아래에 보일 안내(이유 + 예시 금액).
  * rule: { unit: 단위(원), min, max }
  */
 export function priceProblem(n, { unit = 1000, min = unit, max = Infinity } = {}) {
   if (!n) return t("v17d.price_need");
-  if (n < min || n > max) return t("v17d.price_range", { min: won(min), max: won(max), a: won(Math.min(Math.max(Math.round(n / unit) * unit, min), max)) });
+  if (n < min || n > max) return t("v17d.price_range", { min: won(min), max: won(max) });
   if (n % unit === 0) return "";
-  const lo = Math.max(Math.floor(n / unit) * unit, min);
-  const hi = Math.min(lo + unit, max);
-  return t("v17d.price_unit", { unit: won(unit), a: won(lo), b: won(hi) });
+  return t("v17d.price_unit", { unit: unitText(unit), a: priceText(Math.min(Math.max(Math.round(n / unit) * unit, min), max)) });
 }

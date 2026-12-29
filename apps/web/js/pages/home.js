@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { FIND_KEY, session, whenReady } from "../session.js";
 import { busy, html, raw, state, toast } from "../shared/ui.js";
 import { go } from "../router.js";
-import { STUDENT_LEVELS, TYPES, ageOf, asksLevel, asksMusicStyle, fitMusicStyle, instGroups, isEtcLevel, levelName, levelValue, musicStyleHtml, musicStylesFor, styleName, toggleMusicStyle } from "../onboarding.js";
+import { STUDENT_LEVELS, TYPES, ageOf, asksLevel, asksMusicStyle, fitMusicStyle, instGroups, isEtcLevel, levelName, levelValue, musicStyleHtml, musicStylesFor, stageValues, styleName, toggleMusicStyle } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
 import { IC, bindCards, markFav, teacherCard } from "./v6-parts.js";
 import { RAIL_BAR, bindRails, drawRail } from "../rail.js";
@@ -156,7 +156,7 @@ export async function findPage(el, ctx) {
   const vals = (k) => F()[k] ?? [];
   const styleOn = () => isMusic() && asksMusicStyle(sel.genre, mine.type);
   const style = () => fitMusicStyle(mine.style, inst()?.slug);
-  const isEtc = () => mine.level === "etc" || isEtcLevel(mine.type, mine.level);
+  const isEtc = () => isEtcLevel(mine.type, mine.level); // 예전에 직접 적은 단계(지금 목록에 없는 값)
   const changed = () => {
     const k = (x) => JSON.stringify([x.type, x.level, asksMusicStyle(sel.genre, x.type) ? fitMusicStyle(x.style, inst()?.slug) : null]);
     return Object.values(mine.f).some((v) => v.length) || k(mine) !== k(base);
@@ -179,26 +179,21 @@ export async function findPage(el, ctx) {
   function drawField() {
     const host = headEl.querySelector("#fhg");
     const scroll = host.querySelector(".fhp")?.scrollTop ?? 0;
-    host.innerHTML = String(html`<button type="button" class="fhc${open === "hg" ? " op" : ""}" data-pop="hg" aria-expanded="${open === "hg"}" aria-label="${t("v17a.change_inst", { name: `${td(top()?.name)} ${isMusic() ? `${genreName()} ` : ""}${instName()}` })}"><small>${td(top()?.name)}</small><span>${isMusic() ? `${genreName()} · ${instName()}` : instName()}</span>${IC.down}</button>${open === "hg" ? fieldPop() : ""}`);
+    host.innerHTML = String(html`<button type="button" class="fhc${open === "hg" ? " op" : ""}" data-pop="hg" aria-expanded="${String(open === "hg")}" aria-label="${t("v17a.change_inst", { name: `${td(top()?.name)} ${isMusic() ? `${genreName()} ` : ""}${instName()}` })}"><small>${td(top()?.name)}</small><span>${isMusic() ? `${genreName()} · ${instName()}` : instName()}</span>${IC.down}</button>${open === "hg" ? fieldPop() : ""}`);
     if (scroll) host.querySelector(".fhp").scrollTop = scroll;
   }
 
   // ---- 필터 줄 ----
   const opt = (k, val, text, on, multi, own) => html`<label class="w5opt"><input type="${multi ? "checkbox" : "radio"}" name="${k}" value="${val}"${on ? raw(" checked") : ""}><span>${text}${own ? html` <em class="w17mine">${t("v17a.own")}</em>` : ""}</span></label>`;
   function pill(k, name, picked, body, wide = "") {
-    return html`<div class="w5pp"><button type="button" class="${picked ? "on" : ""}${open === k ? " op" : ""}" data-pop="${k}" aria-expanded="${open === k}">${name}${picked ? ` · ${picked}` : ""}${IC.down}</button>${open === k ? html`<div class="w5pop ${wide}"><section class="w5fs"><h4>${name}</h4>${body()}</section></div>` : ""}</div>`;
+    return html`<div class="w5pp"><button type="button" class="${picked ? "on" : ""}${open === k ? " op" : ""}" data-pop="${k}" aria-expanded="${String(open === k)}">${name}${picked ? ` · ${picked}` : ""}${IC.down}</button>${open === k ? html`<div class="w5pop ${wide}"><section class="w5fs"><h4>${name}</h4>${body()}</section></div>` : ""}</div>`;
   }
   const short = (list) => (list.length > 1 ? t("v17a.and_more", { name: list[0], n: list.length - 1 }) : list[0] ?? "");
   function minePills() {
     const g = mine.type;
     const goal = pill("mg", t("v17a.f_goal"), g && nameOf(TYPES, g), () => html`${opt("mg", "", t("filter.any"), !g)}${TYPES.map(([k, n]) => opt("mg", k, n, g === k, false, base.type === k))}`);
-    const levels = () => {
-      const own = (k, l) => base.type === k && base.level === l;
-      const list = Object.entries(STUDENT_LEVELS).filter(([k]) => !g || k === g);
-      return html`${opt("ml", "", t("filter.any"), !mine.level)}${list.map(([k, ls]) => html`${g ? "" : html`<p class="w17gl">${nameOf(TYPES, k)}</p>`}${ls.map((l) => opt("ml", `${k}|${l}`, levelName(k, l), g === k && mine.level === l, false, own(k, l)))}`)}
-        ${g ? html`${opt("ml", `${g}|etc`, t("v17a.lv_etc"), isEtc(), false, isEtcLevel(base.type, base.level) && base.type === g)}${isEtc() ? html`<input class="w17lx" data-lx maxlength="30" aria-label="${t("v17a.lv_etc_aria")}" placeholder="${t("v17a.lv_etc_ph")}" value="${mine.level === "etc" ? "" : mine.level}">` : ""}` : ""}`;
-    };
-    const lvText = isEtc() ? (mine.level === "etc" ? t("v17a.lv_etc") : mine.level) : mine.level && levelName(g, mine.level);
+    const levels = () => html`${opt("ml", "", t("filter.any"), !mine.level)}${STUDENT_LEVELS[g].map((l) => opt("ml", l, levelName(g, l), mine.level === l, false, base.type === g && base.level === l))}`;
+    const lvText = mine.level && levelName(g, mine.level);
     let styles = "";
     if (styleOn()) {
       const s = style();
@@ -206,12 +201,12 @@ export async function findPage(el, ctx) {
       const box = (part, hint) => () => html`<p class="w17syn">${hint}</p>${musicStyleHtml(s, slug, part)}`;
       styles = html`${musicStylesFor(slug).music.length ? pill("sm", t("v17a.style_music"), short([...s.music.map(styleName), s.other.trim()].filter(Boolean)), box("music", t("v17a.style_music_hint")), "wide") : ""}${pill("sw", t("v17a.style_wants"), short(s.wants.map(styleName)), box("wants", t("v17a.style_wants_hint")), "wide")}`;
     }
-    return html`${goal}${styles}${g && !asksLevel(g) ? "" : pill("ml", t("v17a.f_level"), lvText, levels)}`;
+    return html`${goal}${styles}${asksLevel(g) ? pill("ml", t("v17a.f_level"), lvText, levels) : ""}`;
   }
   function filterBar() {
     const pills = FILTERS.map((x) => {
       const v = vals(x.k);
-      return pill(x.k, x.n, v.length > 1 ? t("find.n_picked", { n: v.length }) : v.length ? nameOf(x.list, v[0]) : "", () => html`${x.multi ? html`<p class="w17syn">${t("v17a.multi_any")}</p>` : ""}<div>${x.multi ? "" : opt(x.k, "", t("filter.any"), !v.length)}${x.list.map(([k, n]) => opt(x.k, k, n, v.includes(k), x.multi))}</div>`, x.cols ? "wide" : "");
+      return pill(x.k, x.n, v.length > 1 ? t("find.n_picked", { n: v.length }) : v.length ? nameOf(x.list, v[0]) : "", () => html`<div>${opt(x.k, "", t("filter.any"), !v.length, x.multi)}${x.list.map(([k, n]) => opt(x.k, k, n, v.includes(k), x.multi))}</div>`, x.cols ? "wide" : "");
     });
     const reset = search.q ? Object.values(search.f).some((v) => v.length) : changed();
     return html`<div class="w5fr w17fr"><div class="w5pb">${search.q ? "" : minePills()}${pills}${reset ? html`<button type="button" class="w5rs2" data-clear>${t("filter.reset")}</button>` : ""}</div></div>`;
@@ -239,7 +234,7 @@ export async function findPage(el, ctx) {
     const out = { ...catQuery(), ...filterQuery(), sort: "default" };
     if (mine.type) out.goal = mine.type;
     // 직접 적은 단계로는 거르지 않는다(목적까지만)
-    if (mine.level && !isEtc() && asksLevel(mine.type)) out.stages = mine.level;
+    if (mine.level && !isEtc() && asksLevel(mine.type)) out.stages = stageValues(mine.type, mine.level).join(",");
     if (learnerAges.length) out.learnerAges = learnerAges.join(",");
     if (styleOn()) {
       const s = style();
@@ -289,10 +284,10 @@ export async function findPage(el, ctx) {
     const q1 = !!search.q;
     const cur = q1 ? search.sort : popSort;
     const list = q1 ? [["", t("v17a.sort_default")], ...SORTS] : SORTS;
-    return html`<span class="w17s"><button type="button" class="w17sb${open === "sort" ? " op" : ""}" data-pop="sort" aria-haspopup="menu" aria-expanded="${open === "sort"}">${SORT_ICON}${cur ? nameOf(SORTS, cur) : t("find.sort")}</button>${open === "sort" ? html`<span class="w5pop w17mn" role="menu">${list.map(([k, n]) => html`<button type="button" role="menuitemradio" aria-checked="${k === cur}" class="${k === cur ? "on" : ""}" data-sort="${k}">${n}${k === cur ? CHECK : ""}</button>`)}</span>` : ""}</span>`;
+    return html`<span class="w17s"><button type="button" class="w17sb${open === "sort" ? " op" : ""}" data-pop="sort" aria-haspopup="menu" aria-expanded="${String(open === "sort")}">${SORT_ICON}${cur ? nameOf(SORTS, cur) : t("find.sort")}</button>${open === "sort" ? html`<span class="w5pop w17mn" role="menu">${list.map(([k, n]) => html`<button type="button" role="menuitemradio" aria-checked="${String(k === cur)}" class="${k === cur ? "on" : ""}" data-sort="${k}">${n}${k === cur ? CHECK : ""}</button>`)}</span>` : ""}</span>`;
   }
   function grid(title, data, { back, sort, filter }) {
-    return html`<div class="w5rh w17rh"><div><h1>${title}</h1><p>${t("v17a.n_people", { n: data.total })}</p></div><span class="w5fx">${back ? html`<button type="button" class="w17bk" data-back>‹ ${t("v17a.back")}</button>` : ""}${sort ? sortMenu() : ""}</span></div>
+    return html`<div class="w5rh w17rh"><div><h1>${title}</h1><p>${t("v17a.n_people", { n: data.total })}</p></div><span class="w5fx">${back ? html`<button type="button" class="w5btn" data-back>‹ ${t("v17a.back")}</button>` : ""}${sort ? sortMenu() : ""}</span></div>
       ${filter ? html`<div id="fbar">${filterBar()}</div>${activeChips()}` : ""}${data.experts.length ? html`<div class="w5g4f">${data.experts.map(card)}</div>${data.next !== null ? html`<div class="w5more"><button type="button" class="fbt ol" data-more>${t("common.more")}</button></div>` : ""}` : noMatch()}`;
   }
   function renderBody() {
@@ -448,14 +443,12 @@ export async function findPage(el, ctx) {
   }
   let xTimer;
   bodyEl.addEventListener("input", (e) => {
-    const isLevel = "lx" in e.target.dataset;
-    if (!isLevel && !("msx" in e.target.dataset)) return;
-    if (isLevel) mine.level = e.target.value.trim() ? e.target.value : "etc";
-    else setStyle({ music: [], wants: [], ...mine.style, other: e.target.value });
+    if (!("msx" in e.target.dataset)) return;
+    setStyle({ music: [], wants: [], ...mine.style, other: e.target.value });
     save();
     clearTimeout(xTimer);
-    // 적는 칸은 다시 그리지 않고(커서가 튄다) 목록만 새로 받는다. 직접 적은 단계는 목록을 거르지 않는다
-    if (!isLevel) xTimer = setTimeout(() => !composing && refreshRow(), 500);
+    // 적는 칸은 다시 그리지 않고(커서가 튄다) 목록만 새로 받는다
+    xTimer = setTimeout(() => !composing && refreshRow(), 500);
   });
   // 한글을 조합하는 동안에는 목록을 다시 그리지 않는다(입력 칸이 새로 만들어지면 글자가 끊긴다) — 조합이 끝나면 그때 받는다
   let composing = false;
@@ -484,20 +477,17 @@ export async function findPage(el, ctx) {
       mine.type = value;
       open = "";
     } else if (name === "ml") {
-      const [type, level] = value.split("|");
-      if (type) mine.type = type;
-      mine.level = level ?? "";
-      if (level !== "etc") open = "";
+      mine.level = value;
+      open = "";
     } else {
       const x = FILTERS.find((f) => f.k === name);
       if (!x) return;
-      const list = x.multi ? [...bodyEl.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value) : value ? [value] : [];
+      const list = x.multi && value ? [...bodyEl.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value).filter(Boolean) : value ? [value] : [];
       F()[name] = list;
       if (!x.multi) open = "";
     }
     applied();
-    if (name === "ml" && isEtc()) bodyEl.querySelector("[data-lx]")?.focus();
-    else if (!open) bodyEl.querySelector(`[data-pop="${name}"]`)?.focus({ preventScroll: true });
+    if (!open) bodyEl.querySelector(`[data-pop="${name}"]`)?.focus({ preventScroll: true });
   });
   bodyEl.addEventListener("click", (e) => {
     const b = e.target.closest("button");

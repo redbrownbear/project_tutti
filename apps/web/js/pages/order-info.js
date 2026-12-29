@@ -51,6 +51,7 @@ export function goalRows(s, piece) {
 export function goalCard(s, piece) {
   if (!s) return "";
   const rows = goalRows(s, piece).filter(([, v]) => v);
+  if (rows.length && piece) rows[0][0] = t("po.acc_piece");
   if (s.media?.faceBlur) rows.push([t("v17c.k_face"), t("v17c.v_face")]);
   const memo = !s.request && s.note ? s.note : "";
   return html`<div class="pn w17gm"><h3>${t("v17c.gm_title")} <small>${t("v17c.gm_sub")}</small></h3><dl class="oddl">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}${memo ? html`<dt>${t("v17c.k_memo")}</dt><dd class="pre">${memo}</dd>` : ""}</dl></div>`;
@@ -63,21 +64,22 @@ const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).pa
 function fileRow(tag, name, small, act) {
   return html`<div class="f"><span>${tag}</span><div><b>${name}</b><small>${small}</small></div>${act ?? ""}</div>`;
 }
-function perfRow(s, len, orig = false) {
+function perfRow(s, len, orig = false, again = false) {
   const m = s.media;
   const audio = m.fileType === "audio";
   const sec = m.durationMs ? m.durationMs / 1000 : len;
-  const small = [sec ? t("v17c.sent_len", { len: mmss(sec) }) : "", s.youtube ? "" : bytesText(m.fileSize), m.expired ? t("viewer.expired") : ""].filter(Boolean).join(" · ");
+  const face = m.fileType === "video" || s.youtube ? t(m.faceBlur ? "v17c.sent_face" : "v17c.sent_face_no") : audio ? t("v17c.sent_audio_only") : "";
+  const small = [...(again ? [t("v17c.sent_re")] : [sec ? t("v17c.sent_len", { len: mmss(sec) }) : "", face]), m.expired ? t("viewer.expired") : ""].filter(Boolean).join(" · ");
   // 영상 · 녹음 파일은 서버에서 흘려 보내지 않는다(2026-12-11 결정) — 유튜브만 바로 열고, 올린 파일은 원본 내려받기만(횟수 제한)
   const act = s.youtube
     ? html`<a class="b sm" href="${s.youtube.url}" target="_blank" rel="noopener">${t("v17c.sent_play")}</a>`
     : orig && !m.expired && (audio || m.fileType === "video") ? html`<button type="button" class="b sm" data-w17orig="${m.id}">${t("v17d.rs_orig")}</button>` : "";
   return fileRow(audio ? t("v17c.sent_audio") : t("v17c.sent_video"), s.youtube ? t("w16c.up_youtube") : audio ? t("w16c.up_audio") : t("w16c.up_video"), small, act);
 }
-const scoreRow = (s) => {
+const scoreRow = (s, again = false) => {
   const f = s.scoreImslp;
   if (f) return fileRow(t("v17c.sent_score"), f.name, `IMSLP · ${imslpText(f)}`, html`<a class="b sm" href="${f.url}" target="_blank" rel="noopener noreferrer">${t("im.open")}</a>`);
-  return s.score ? fileRow(t("v17c.sent_score"), t("w16c.up_score"), [s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize), s.score.expired ? t("viewer.score_expired") : ""].filter(Boolean).join(" · "),
+  return s.score ? fileRow(t("v17c.sent_score"), t("w16c.up_score"), [...(again ? [t("v17c.sent_re")] : [s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize)]), s.score.expired ? t("viewer.score_expired") : ""].filter(Boolean).join(" · "),
     s.score.expired ? "" : html`<button type="button" class="b sm" data-w17file="${s.score.id}">${t("v17c.sent_view")}</button>`) : "";
 };
 
@@ -90,13 +92,13 @@ export function sentFold(o, subs, piece, md, orig = false) {
   const qs = questionsOf(s);
   const len = o.service?.length;
   const q = s.request ? qs : [];
-  const again = list.slice(1).map((x) => html`<h4>${t("v17c.sent_again")} <small>${md(x.createdAt)}</small></h4>${x.carried?.score ? "" : scoreRow(x)}${x.carried?.media ? "" : perfRow(x, undefined, orig)}${x.resubmitNote ? kv([[t("v17c.re_msg"), x.resubmitNote]]) : ""}`);
+  const again = list.slice(1).map((x) => html`<h4>${t("v17c.sent_again")} <small>${md(x.createdAt)}</small></h4>${x.carried?.score ? "" : scoreRow(x, true)}${x.carried?.media ? "" : perfRow(x, undefined, orig, true)}${x.resubmitNote ? kv([[t("v17c.re_msg"), x.resubmitNote]]) : ""}`);
   return html`<section class="pn w17rq"><button type="button" class="hd" data-w17fold aria-expanded="false"><span><b>${t("v17c.sent_title")}</b><small>${t("v17c.sent_sub", { n: q.length })}</small></span><em>${t("v17c.sent_open")}</em></button>
     <div class="bd" hidden><h4>${t("v17c.sent_files")}</h4>${perfRow(s, len?.durationSec, orig)}${scoreRow(s)}${again}
       <h4>${t("v17c.gm_title")}</h4>${kv([...goalRows(last, piece), ...(!s.request && s.note ? [[t("v17c.k_memo"), html`<span class="pre">${s.note}</span>`]] : [])])}
       ${s.request || !s.note ? html`<h4>${t("v17c.sent_q")}</h4>${q.length ? html`<ol class="q">${q.map((x) => html`<li>${x}</li>`)}</ol>` : html`<p class="no">${t("v17c.sent_noq")}</p>`}` : ""}
       <h4>${t("v17c.sent_etc")}</h4>${kv([[t("v17c.sent_name"), last.anonymous ? t("v17c.sent_anon") : t("submit.my_name")], [t("v17c.sent_scores"), last.wantScores ? t("v17c.sent_scores_y") : t("v17c.sent_scores_n")]])}
-      <h4>${t("v17c.sent_pay")}</h4>${kv([[t("v17c.sent_date"), md(o.createdAt)], [t("v17c.sent_amount"), `${won(o.amountKrw)}${len?.extraKrw ? ` ${t("v17c.sent_extra", { min: len.includedMin, amount: won(len.extraKrw) })}` : ""}`], [t("v17c.sent_no"), o.id.slice(0, 8).toUpperCase()]])}</div></section>`;
+      <h4>${t("v17c.sent_pay")}</h4>${kv([[t("v17c.sent_date"), md(o.createdAt)], [t("v17c.sent_amount"), `${won(o.amountKrw)}${len?.extraKrw ? ` ${t("v17c.sent_extra", { min: len.includedMin, amount: won(len.extraKrw) })}` : ""}`], ...(o.payMethod ? [[t("mk.pay_method"), o.payMethod]] : []), [t("v17c.sent_no"), o.id.slice(0, 8).toUpperCase()]])}</div></section>`;
 }
 /** 접힘 칸 펼치기 · 올린 악보 보기. 화면에 한 번만 건다 */
 export function bindFold(root) {

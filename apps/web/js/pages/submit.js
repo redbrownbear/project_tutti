@@ -6,13 +6,12 @@
 // 얼굴 모자이크(서버가 자동으로 가림)는 켜져 있는 환경에서만 체크가 나온다(GET /policies/upload). 켜고 영상을 고르면 바로 올려 얼굴을 가리고,
 // 가린 영상을 끝까지 보고 확인해야 다음으로 간다. 유튜브 링크는 가릴 수 없다. 꺼진 환경에서는 직접 가린 영상을 올린다.
 import { api } from "../api.js";
-import { playAccept, uploadMedia, uploadOne } from "../upload.js";
+import { mediaDuration, playAccept, uploadMedia, uploadOne } from "../upload.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
-import { busy, bytesText, confirmDialog, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { bytesText, confirmDialog, html, raw, state, toast, view, won, wonHtml } from "../shared/ui.js";
 import { t as tr } from "../shared/i18n.js";
-import { imslpPanel, imslpText, mountImslp } from "../imslp.js";
+import { imslpText, pickImslp } from "../imslp.js";
 import { go } from "../router.js";
-import { startPayment } from "../pay-flow.js";
 import { youtubeDuration, youtubeIdOf } from "../youtube.js";
 import { LEVELS, TYPES, levelName } from "../onboarding.js";
 import { facePhoto } from "./v6-parts.js";
@@ -20,7 +19,6 @@ import { CUR_SCHOOLS, TRACKS, boldText as bold, goalFields, periodText } from ".
 
 // 처음 올릴 때만 이 화면을 쓴다. 선생님이 자료를 다시 요청한 주문은 주문 상세의 「자료 다시 올리기」(order-reup.js)에서 바꿀 것만 올린다
 const OPEN = ["waiting_submission"];
-const MAX_Q = 5;
 /** 생년월일 → 만 나이(한국 날짜 기준). 모르면 null */
 function ageOf(birth) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(birth ?? "");
@@ -45,11 +43,11 @@ export function parseLength(v) {
 const GOAL_PURPOSE = { "예중 · 예고 입시": "arts_school_exam", "음대 입시": "univ_exam", "음대생 · 졸업 연주": "recital", "콩쿠르 · 유학": "competition", "발표회 · 연주회": "recital" };
 const lenText = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 const IC_UP = raw('<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4M5 19h14"/></svg>');
-const IC_FIND = raw('<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>');
+const IC_FIND = raw('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>');
 const IC_VID = raw('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3"/></svg>');
 const IC_MZ = raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h3v3H9zM12 12h3v3h-3z" fill="currentColor"/></svg>');
 const DOWN = raw('<svg viewBox="0 0 12 12" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>');
-const IC_DOC = raw('<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>');
+const IC_DOC = raw('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>');
 
 export async function submitPage(el, { params }) {
   // 나이는 내 정보의 생년월일로 계산한다(/auth/me에는 없어서 /me를 읽는다). 없으면 직접 적는다
@@ -62,7 +60,11 @@ export async function submitPage(el, { params }) {
       // 얼굴 가리기 처리 중이거나 끝난, 아직 내지 않은 영상(예전에 올린 것 이어 쓰기)
       const pending = order.service?.mediaType === "video" ? await api.pendingUploads().then((r) => r.items).catch(() => []) : [];
       if (order.myRole === "buyer" && order.status === "revision_requested") return { order, toOrder: true };
-      return { order, pending, policy, types: up.types, mzOn: order.service?.mediaType === "video" && up.faceBlurAuto === true };
+      // 결제 전에 한 번 올렸으면(결제 내용 확인에서 「신청 내용 고치기」) 적었던 것을 다시 채운다. 파일은 다시 고른다
+      const before = order.myRole === "buyer" && order.status === "pending_payment" ? await api.submissions(order.id).then((r) => (r.submissions ?? []).at(-1), () => null) : null;
+      // 왼쪽 선생님 카드의 평균 회신 · 길이 가격의 기준 분(정책값)
+      const expert = await api.expert(order.expertId).then((r) => r.expert).catch(() => null);
+      return { order, before, expert, pending, policy, types: up.types, mzOn: order.service?.mediaType === "video" && up.faceBlurAuto === true };
     },
     ({ order: o, toOrder, mzOn, types }) => {
       if (toOrder) return "";
@@ -92,32 +94,30 @@ export async function submitPage(el, { params }) {
             <div id="picked"></div>
             ${video ? html`<div id="ytLenRow" hidden><input class="inp" id="ytLen" placeholder="${tr("submit.yt_len")}" autocomplete="off"><p class="note" style="margin-top:6px">${tr("submit.yt_len_note")}</p></div>` : ""}
             <div id="mzBox"></div>
-            <p class="vsl">${bold(video ? tr("v17d.rq_one") : tr("v17d.rq_one_audio"))}</p>
+            <p class="vsl" id="oneNote">${bold(video ? tr("v17d.rq_one") : tr("v17d.rq_one_audio"))}</p>
             <details class="vsd"><summary class="vsg">${tr("v17d.rq_tips")}${DOWN}</summary><ul class="vst">${tips.map(([b, sub]) => html`<li><b>${tr(b)}</b><span>${tr(sub)}</span></li>`)}</ul></details>
-            ${o.service?.perMinuteKrw ? html`<p class="note vsr">${o.service?.length ? `${tr("submit.uploaded_len", { m: Math.floor(o.service.length.durationSec / 60), s: o.service.length.durationSec % 60 })} ` : ""}${tr("submit.len_rule", { min: o.service?.length?.includedMin ?? 4, price: won(o.service.perMinuteKrw) })}</p>` : ""}
           </div>
           <div class="pn"><h3><i>2</i>${tr("v16.rq_score")}</h3>
-            <div class="w17sd" id="scorePick"><button type="button" id="imslpOpen" aria-expanded="false" aria-controls="imslpWrap">${IC_FIND}<div><b>${tr("v17d.rq_sc_find")}</b><small>${tr("v17d.rq_sc_find_sub")}</small></div></button>
+            <div class="w17sd" id="scorePick"><button type="button" id="imslpOpen" aria-haspopup="dialog">${IC_FIND}<div><b>${tr("v17d.rq_sc_find")}</b><small>${tr("v17d.rq_sc_find_sub")}</small></div></button>
               <label><input type="file" id="score" accept="${playAccept("score", types)}" hidden>${IC_DOC}<div><b>${tr("v17d.rq_sc_pick")}</b><small>${tr("v17d.rq_sc_pick_sub")}</small></div></label></div>
-            <div id="pickedScore"></div><div id="imslpWrap" hidden>${imslpPanel()}</div></div>
+            <div id="pickedScore"></div></div>
           <div class="pn"><h3><i>3</i>${tr("v16.rq_piece_sec")}</h3>
             <label class="lab" for="piece">${tr("v16.rq_piece")}</label><input class="inp" id="piece" maxlength="100" autocomplete="off">
             <span class="lab">${tr("v16.rq_goal")}</span>
             <div id="goal">${TYPES.map(([k, n]) => html`<div class="w15gg"><small>${n}</small><div class="chips">${LEVELS[k].map((l) => html`<button type="button" class="chip" data-g="${k}" data-v="${l}">${levelName(k, l)}</button>`)}</div></div>`)}</div>
-            <div class="w2gi" id="gi" hidden><p class="note" style="margin:0 0 2px">${tr("v16.rq_gi_note")}</p>
-              <div class="g2" data-gi="exam contest perform">
+            <div class="w2gi" id="gi"><p class="note" style="margin:0 0 2px" data-gi="exam contest perform" hidden>${tr("v16.rq_gi_note")}</p>
+              <div class="g2" data-gi="exam contest perform" hidden>
                 <div data-gi="contest perform"><label class="lab" for="giN" id="giNl"></label><input class="inp" id="giN" maxlength="60" autocomplete="off"></div>
                 <div data-gi="contest perform"><label class="lab" for="giD">${tr("v17c.k_date")}</label><input class="inp" id="giD" maxlength="30" autocomplete="off"></div>
                 <div data-gi="contest"><label class="lab" for="giP">${tr("v17c.k_part")}</label><input class="inp" id="giP" maxlength="40" placeholder="${tr("v17c.rq_part_ph")}" autocomplete="off"></div>
                 <div data-gi="exam"><label class="lab" for="giS">${tr("v16.rq_gi_school")} <small>${tr("v16.rq_gi_many")}</small></label><div class="w2chipin" id="giSBox"><input id="giS" maxlength="30" placeholder="${tr("v16.rq_gi_school_ph")}" autocomplete="off"></div></div>
                 <div data-gi="exam contest"><label class="lab" for="giA">${tr("v16.rq_gi_age")}</label><input class="inp" id="giA" ${birthAge ? raw(`value="${tr("v17c.v_age", { n: birthAge })}" readonly`) : raw('inputmode="numeric" maxlength="2"')} autocomplete="off">${birthAge ? html`<p class="note" style="margin:4px 0 0">${tr("v17c.rq_age_auto")}</p>` : ""}</div></div>
-              <div data-gi="exam"><span class="lab">${tr("v16.rq_gi_track")}</span>${chips("giT", TRACKS)}</div>
+              <div data-gi="exam" hidden><span class="lab">${tr("v16.rq_gi_track")}</span>${chips("giT", TRACKS)}</div>
               <div data-gi="school"><span class="lab">${tr("v16.rq_gi_cur")} <small>${tr("v16.rq_optional")}</small></span>${chips("giC", CUR_SCHOOLS)}</div></div></div>
           <div class="pn"><h3><i>4</i>${tr("v16.rq_q_sec")} <small>${tr("v16.rq_q_small")}</small></h3>
             <div class="w2gq"><b>${tr("v16.rq_q_guide")}</b><dl><dt>${tr("v16.rq_q_bad")}</dt><dd><s>${tr("v16.rq_q_bad1")}</s><s>${tr("v16.rq_q_bad2")}</s><s>${tr("v16.rq_q_bad3")}</s></dd><dt class="ok">${tr("v17d.rq_q_good")}</dt><dd>${tr("v17d.rq_q_good_ex")}</dd></dl></div>
             <div id="qs"><label class="lab" for="q0">Q1</label><input class="inp" id="q0" data-q maxlength="200" placeholder="${tr("v16.rq_q1_ph")}" autocomplete="off">
-            <label class="lab" for="q1">Q2</label><input class="inp" id="q1" data-q maxlength="200" placeholder="${tr("v16.rq_q2_ph")}" autocomplete="off"></div>
-            <button type="button" class="b sm w17addq" id="qAdd">${tr("v17c.rq_q_add")}</button></div>
+            <label class="lab" for="q1">Q2</label><input class="inp" id="q1" data-q maxlength="200" placeholder="${tr("v16.rq_q2_ph")}" autocomplete="off"></div></div>
           <div class="pn"><h3><i>5</i>${tr("v16.rq_score_sec")} <small>${tr("v16.rq_score_opt")}</small></h3>
             <button type="button" class="nopt" id="scoreOpt" aria-pressed="false"><i></i><div><b>${tr("v16.rq_score_b")}</b><small>${tr("v16.rq_score_s")}</small></div></button><input type="checkbox" id="wantScores" hidden></div>
         </div><aside class="stick"><div class="pn"><div class="tmini"><i>${(o.service?.expertDisplayName ?? "?")[0]}${facePhoto(o.expertId)}</i><div><b>${name}</b><small id="sumArr"></small></div></div>
@@ -125,15 +125,12 @@ export async function submitPage(el, { params }) {
           <button type="button" class="b dk w" style="margin-top:20px" id="send" disabled>${pre ? tr("v16.rq_to_pay") : tr("submit.upload_submit")}</button>
           <div class="prog" hidden id="prog"><i></i></div>
           <p class="note" style="margin-top:12px" id="msg"></p>
-          ${pre ? html`<button type="button" class="b w" style="margin-top:12px" id="payNoVideo">${tr("submit.pay_no_video", { amount: won(o.service?.priceKrw ?? o.amountKrw) })}</button><p class="note" style="margin-top:6px">${tr("submit.pay_no_video_note")}</p>` : ""}
         </div></aside></div></div>`;
     },
   );
   if (data?.toOrder) return go(`/orders/${data.order.id}`, { replace: true });
   if (!data?.order || !canUpload(data.order)) return;
   const beforePay = data.order.status === "pending_payment";
-  // 영상 없이 결제: 기본 금액(2026-12-15 사용자). 이미 결제 전에 낸 영상이 있으면 그 길이로 정해진 금액이라 주문 화면에서 결제한다
-  el.querySelector("#payNoVideo")?.addEventListener("click", (e) => busy(e.currentTarget, () => startPayment(data.order.id)));
 
   const $ = (s) => el.querySelector(s);
   const fileEl = $("#file");
@@ -158,6 +155,7 @@ export async function submitPage(el, { params }) {
   let score = null;
   let imslp = null; // IMSLP에서 고른 악보(파일과 둘 중 하나만)
   let ytId = null;
+  let fileSec = null; // 고른 파일의 길이(초). 브라우저가 못 읽으면 null — 금액은 올린 뒤 서버가 정한다
   let ytSec = null; // 재생기로 잰 유튜브 길이(초). 못 재면 직접 적는다
   const schools = [];
   const picked = { giT: "", giC: "" };
@@ -166,11 +164,18 @@ export async function submitPage(el, { params }) {
   let polling = null;
   let sending = false;
 
-  if (typeof arriveH === "number") $("#sumArr").textContent = tr("v17c.rq_arrive", { period: periodText(arriveH) });
+  const days = Math.max(1, Math.round((data.expert?.stats?.replyAvgHours ?? 0) / 24));
+  $("#sumArr").textContent = [data.order.service?.title, data.expert?.stats?.replyAvgHours ? tr("v17c.rq_avg", { n: days }) : ""].filter(Boolean).join(" · ");
+  // 길이 가격: 기준 분을 넘은 만큼(시작한 분은 1분으로) 더한다 — 서버(critPricing.ts)와 같은 셈. 기준 분 · 1분당 금액이 없으면 단일가
+  const incMin = data.expert?.policies?.crit_included_minutes ?? data.order.service?.length?.includedMin;
+  const perMin = beforePay && incMin ? data.order.service?.perMinuteKrw : 0;
+  const playSec = () => (source === "youtube" ? ytSec || parseLength(ytLenEl?.value) : fileSec) || null;
+  const extraMin = () => (perMin && playSec() ? Math.max(0, Math.ceil(playSec() / 60) - incMin) : 0);
+  const extraText = () => (!perMin || !playSec() ? "" : extraMin() ? html` · <em>${tr("v17c.rq_over", { inc: incMin, n: extraMin(), amount: won(extraMin() * perMin) })}</em>` : ` · ${tr("v17c.rq_noextra")}`);
   const setProgress = (ratio) => (prog.firstElementChild.style.width = `${Math.round(Math.min(1, ratio) * 100)}%`);
   const mzOn = () => !!mzEl?.checked;
   const mzBusy = () => mz.state === "up" || mz.state === "blur";
-  const ytLen = () => (beforePay ? ytSec ?? parseLength(ytLenEl?.value) : 1);
+  const ytLen = () => (beforePay ? ytSec || parseLength(ytLenEl?.value) : 1);
   /** 신청 정보: 고른 목표에 맞는 칸만 담는다. 아무것도 안 적었으면 null */
   function requestInfo() {
     const r = {};
@@ -190,8 +195,8 @@ export async function submitPage(el, { params }) {
       }
       if (f.kind === "contest") put("eventPart", val("#giP"));
       if (f.kind === "exam" || f.kind === "contest") put("age", birthAge ?? (Number.parseInt(val("#giA"), 10) || 0));
-      if (f.school) put("currentSchool", picked.giC);
     }
+    if (!$("#giC").closest("[data-gi]").hidden) put("currentSchool", picked.giC);
     const questions = [...el.querySelectorAll("[data-q]")].map((x) => x.value.trim()).filter(Boolean);
     if (questions.length) r.questions = questions;
     return Object.keys(r).length ? r : null;
@@ -209,23 +214,26 @@ export async function submitPage(el, { params }) {
   function drawSummary() {
     const o = data.order;
     const gets = [tr("v16.rq_get1"), tr("v16.rq_get2"), tr("v16.rq_get3"), ...(scoresEl.checked ? [tr("v16.rq_get4")] : [])];
-    $("#summary").innerHTML = String(html`<dt>${o.service?.title ?? ""}</dt><dd>${won(o.service?.priceKrw ?? o.amountKrw)}</dd>
+    const base = o.service?.priceKrw ?? o.amountKrw;
+    const more = extraMin();
+    $("#summary").innerHTML = String(html`<dt>${tr("v17c.rq_one")}${perMin ? html` <small>${tr("v17c.rq_first", { n: incMin })}</small>` : ""}</dt><dd>${won(base)}</dd>
+      ${more ? html`<dt>${tr("v17c.rq_over_k", { inc: incMin, n: more })}</dt><dd>+${won(more * perMin)}</dd>` : ""}
       <dt>${tr("submit.sender")}</dt><dd>${anonEl.checked ? tr("v16.rq_anon_student") : tr("submit.my_name")}</dd>
       ${isVideo ? html`<dt>${tr("v17d.rq_sum_face")}</dt><dd>${tr(mzOn() ? "v17d.rq_sum_mz" : "v17d.rq_sum_asis")}</dd>` : ""}
       <dt>${tr("v16.rq_gets")}</dt><dd>${raw(gets.map((x) => String(html`${x}`)).join("<br>"))}</dd>
       ${typeof arriveH === "number" ? html`<dt>${tr("step.arrived")}</dt><dd>${tr("v17c.rq_arrive", { period: periodText(arriveH) })}<br>${tr("v16.rq_late")}</dd>` : ""}
-      ${beforePay && o.service?.perMinuteKrw ? html`<dt>${tr("submit.extra")}</dt><dd>${tr("submit.extra_rule", { min: o.service?.length?.includedMin ?? 4, price: won(o.service.perMinuteKrw) })}</dd>` : ""}
-      <dt class="tot">${beforePay ? tr("request.base_amount") : tr("request.pay_amount")}</dt><dd class="tot">${won(beforePay ? o.service?.priceKrw ?? o.amountKrw : o.amountKrw)}</dd>`);
+      <dt class="tot">${tr("request.pay_amount")}</dt><dd class="tot">${wonHtml(beforePay ? base + more * perMin : o.amountKrw)}</dd>`);
   }
   /** 고른 영상 한 줄(파일 · 유튜브 링크 · 모자이크한 영상). 고르면 탭과 올리기 칸은 접는다 */
   function drawPicked() {
     const have = file || ytId || mz.mediaId;
     $("#srcPick").hidden = !!have;
+    $("#oneNote").hidden = !!have;
     const row = (title, sub, key) => html`<div class="vsf"><span class="ii">${isVideo ? IC_VID : IC_DOC}</span><div><b>${title}</b><small>${sub}</small></div>${mzBusy() || sending ? "" : html`<button type="button" class="vsx" data-rm="${key}">${tr("v16.rq_remove")}</button>`}</div>`;
     $("#picked").innerHTML = String(
-      ytId ? row(`youtu.be/${ytId}`, ytSec ? tr("v16.rq_yt_measured", { len: lenText(ytSec) }) : ytSec === 0 ? tr("v16.rq_yt_done") : tr("v16.rq_measuring"), "yt")
-        : file ? row(file.name, `${bytesText(file.size)} · ${file.type || tr("submit.unknown_type")}`, "file")
-        : mz.mediaId ? row(mz.name || tr("v17d.rq_mz_file"), tr("submit.blur"), "file")
+      ytId ? row(`youtu.be/${ytId}`, ytSec ? html`${tr("v17d.rq_tab_yt")} · ${lenText(ytSec)}${extraText()}` : ytSec === 0 ? tr("v16.rq_yt_done") : tr("v16.rq_measuring"), "yt")
+        : file ? row(file.name, fileSec ? html`${lenText(fileSec)}${extraText()}` : bytesText(file.size), "file")
+        : mz.mediaId ? row(mz.name || tr("v17d.rq_mz_file"), fileSec ? html`${lenText(fileSec)}${extraText()}` : tr("submit.blur"), "file")
         : "",
     );
   }
@@ -241,7 +249,7 @@ export async function submitPage(el, { params }) {
       return;
     }
     mzBox.innerHTML = String(
-      mz.state === "idle" ? note(bold(tr("v17d.rq_mz_on")))
+      mz.state === "idle" ? ""
         : mz.state === "up" ? note(tr("v17d.rq_mz_up", { pct: mz.pct }))
         : mz.state === "blur" ? note(tr("submit.blurring", { pct: mz.pct }))
         : mz.state === "fail" ? note(tr("submit.blur_failed"))
@@ -268,14 +276,14 @@ export async function submitPage(el, { params }) {
     sendBtn.disabled = sending || srcMissing || scoreMissing || pieceMissing || mzUnchecked;
     if (sending) return;
     msg.textContent =
-      source === "youtube" && ytId && !ytLen() ? tr("submit.need_yt_len")
+      source === "youtube" && ytId && !ytLen() ? tr(ytSec === null ? "v16.rq_measuring" : "submit.need_yt_len")
         : useMz && mzBusy() ? tr("v17d.rq_mz_wait")
         : srcMissing || scoreMissing ? (needScore ? beforePay ? tr("v16.rq_need") : tr("v16.rq_need_submit") : tr("submit.pick_to_submit"))
         : mzUnchecked ? tr(beforePay ? "v17d.rq_mz_need" : "v17d.rq_mz_need_submit")
         : pieceMissing ? tr("submit.need_piece")
-        : beforePay ? tr("submit.done_before_pay") : tr("submit.done_after_pay");
+        : beforePay ? tr("v17c.rq_next") : tr("submit.done_after_pay");
   }
-  const upRow = (title, sub, key) => html`<div class="up" style="margin-top:12px"><div class="gr"><b>${title}</b><small>${sub}</small></div><button type="button" class="b sm" data-rm="${key}">${tr("v16.rq_remove")}</button></div>`;
+  const upRow = (title, sub, key) => html`<div class="up"><span class="fi">${IC_DOC}</span><div class="gr"><b>${title}</b><small>${sub}</small></div><button type="button" class="b sm" data-rm="${key}">${tr("v16.rq_remove")}</button></div>`;
 
   // ── 얼굴 모자이크: 켜고 영상을 고르면 바로 올려 서버가 가린다. 끝나면 가린 영상을 끝까지 보고 확인한다 ──
   function resetMz() {
@@ -422,13 +430,12 @@ export async function submitPage(el, { params }) {
       $("#ytLenRow").hidden = true;
       showTab("yt");
     } else if (rm.dataset.rm === "file") {
-      file = null;
+      file = fileSec = null;
       fileEl.value = "";
       if (mz.state !== "idle") resetMz();
     } else if (rm.dataset.rm === "score") {
       score = null;
       imslp = null;
-      imslpUi.clear();
       scoreEl.value = "";
       $("#pickedScore").innerHTML = "";
       $("#scorePick").hidden = false;
@@ -436,29 +443,19 @@ export async function submitPage(el, { params }) {
     refreshButton();
   });
   pieceEl.addEventListener("input", refreshButton);
-  const imslpWrap = $("#imslpWrap");
-  const openImslp = (on) => {
-    imslpWrap.hidden = !on;
-    $("#imslpOpen").setAttribute("aria-expanded", String(on));
-  };
-  $("#imslpOpen").addEventListener("click", () => {
-    openImslp(imslpWrap.hidden);
-    if (!imslpWrap.hidden) imslpWrap.querySelector("[data-im-q]").focus();
-  });
-  const imslpUi = mountImslp($("#imslp"), (p) => {
+  // 악보 검색: 적어 둔 곡명이 있으면 그 이름으로 찾아 둔다
+  $("#imslpOpen").addEventListener("click", async () => {
+    const p = await pickImslp(pieceEl.value.trim());
+    if (!p) return;
     imslp = p;
     score = null;
     scoreEl.value = "";
     $("#pickedScore").innerHTML = String(upRow(`${p.title} · ${p.file.name}`, `IMSLP · ${imslpText(p.file)}`, "score"));
+    $("#scorePick").hidden = true;
+    toast(tr("im.attached"));
     // 곡 칸이 비어 있으면 고른 곡 이름을 넣어 준다
     if (!pieceEl.value.trim()) pieceEl.value = p.title.slice(0, 100);
     refreshButton();
-  });
-  // 곡 이름을 적었는데 악보가 아직 없으면 알아서 찾아 둔다
-  pieceEl.addEventListener("change", () => {
-    if (score || imslp || !pieceEl.value.trim()) return;
-    openImslp(true);
-    imslpUi.find(pieceEl.value.trim());
   });
   // 목표: 하나만 고른다. 고른 목표에 맞는 칸만 연다(입시 · 콩쿠르 · 연주)
   $("#goal").addEventListener("click", (e) => {
@@ -467,8 +464,10 @@ export async function submitPage(el, { params }) {
     goal = goal && goal[1] === b.dataset.v ? null : [b.dataset.g, b.dataset.v];
     el.querySelectorAll("#goal [data-g]").forEach((x) => x.classList.toggle("on", !!goal && x.dataset.v === goal[1]));
     const f = goalFields(goal?.[1]);
-    $("#gi").hidden = !f.kind && !f.school;
-    for (const x of el.querySelectorAll("[data-gi]")) x.hidden = !x.dataset.gi.split(" ").some((k) => k === f.kind || (k === "school" && f.school));
+    // 지금 다니는 학교는 취미 목표를 골랐을 때만 묻지 않는다
+    const school = !goal || f.school;
+    $("#gi").hidden = !f.kind && !school;
+    for (const x of el.querySelectorAll("[data-gi]")) x.hidden = !x.dataset.gi.split(" ").some((k) => k === f.kind || (k === "school" && school));
     const con = f.kind === "contest";
     $("#giNl").textContent = con ? tr("v17c.rq_con") : tr("v17c.rq_perf");
     $("#giN").placeholder = con ? tr("v17c.rq_con_ph") : tr("v17c.rq_perf_ph");
@@ -498,14 +497,6 @@ export async function submitPage(el, { params }) {
     e.preventDefault();
     addSchool();
   });
-  // 질문은 두 칸에서 시작해 다섯 칸까지 늘린다
-  $("#qAdd").addEventListener("click", (e) => {
-    const n = el.querySelectorAll("[data-q]").length;
-    if (n >= MAX_Q) return;
-    $("#qs").insertAdjacentHTML("beforeend", String(html`<label class="lab" for="q${n}">Q${n + 1}</label><input class="inp" id="q${n}" data-q maxlength="200" placeholder="${tr("v16.rq_q2_ph")}" autocomplete="off">`));
-    $(`#q${n}`).focus();
-    e.currentTarget.hidden = n + 1 >= MAX_Q;
-  });
   $("#giSBox").addEventListener("click", (e) => {
     const b = e.target.closest("[data-sx]");
     if (!b) return;
@@ -515,9 +506,8 @@ export async function submitPage(el, { params }) {
   scoreEl.addEventListener("change", () => {
     score = scoreEl.files?.[0] ?? null;
     imslp = null;
-    imslpUi.clear();
-    openImslp(false);
-    $("#pickedScore").innerHTML = score ? String(upRow(score.name, `${bytesText(score.size)} · ${score.type || tr("submit.unknown_type")}`, "score")) : "";
+    $("#pickedScore").innerHTML = score ? String(upRow(score.name, [/pdf$/i.test(score.type || score.name) ? "PDF" : "", bytesText(score.size)].filter(Boolean).join(" · "), "score")) : "";
+    $("#scorePick").hidden = !!score;
     refreshButton();
   });
   fileEl.addEventListener("change", () => {
@@ -525,7 +515,12 @@ export async function submitPage(el, { params }) {
     if (!f) return; // 고르기를 취소하면 그대로 둔다
     file = f;
     source = "file";
-    ytId = ytSec = null;
+    ytId = ytSec = fileSec = null;
+    mediaDuration(f).then((ms) => {
+      if (file !== f && mz.name !== f.name) return;
+      fileSec = ms ? Math.round(ms / 1000) : null;
+      refreshButton();
+    });
     if (mz.state !== "idle") resetMz();
     if (mzOn()) startMz();
     refreshButton();
@@ -538,11 +533,37 @@ export async function submitPage(el, { params }) {
     waitForBlur(resume.media.id);
     toast(tr("submit.pending_blur"));
   }
+  if (data.before) refill(data.before);
   refreshButton();
+
+  function refill(s) {
+    const r = s.request ?? {};
+    anonEl.checked = s.anonymous !== false;
+    if (s.wantScores !== scoresEl.checked) $("#scoreOpt").click();
+    pieceEl.value = s.piece?.title ?? "";
+    if (r.goal) el.querySelector(`#goal [data-g="${r.goalGroup}"][data-v="${CSS.escape(r.goal)}"]`)?.click();
+    const kind = goalFields(r.goal).kind;
+    if (kind) $("#giN").value = r.eventName ?? "";
+    $("#giD").value = r.eventDate ?? "";
+    $("#giP").value = r.eventPart ?? "";
+    if (!birthAge && r.age) $("#giA").value = r.age;
+    schools.push(...(r.schools ?? []));
+    drawSchools();
+    if (r.track) $(`#giT [data-v="${r.track}"]`)?.click();
+    if (r.currentSchool) $(`#giC [data-v="${r.currentSchool}"]`)?.click();
+    (r.questions ?? []).forEach((q, i) => {
+      if (i > 1) $("#qs").insertAdjacentHTML("beforeend", String(html`<label class="lab" for="q${i}">Q${i + 1}</label><input class="inp" id="q${i}" data-q maxlength="200" autocomplete="off">`)); // 예전에 셋 넘게 적은 것
+      $(`#q${i}`).value = q;
+    });
+    if (s.youtube) {
+      ytEl.value = `https://youtu.be/${s.youtube.id ?? s.youtube}`;
+      addYoutube();
+    }
+    document.activeElement?.blur();
+  }
 
   const lock = (on) => {
     for (const x of [fileEl, scoreEl, ytEl, anonEl, mzEl, $("#ytAdd"), $("#imslpOpen")]) if (x) x.disabled = on;
-    imslpUi.lock(on);
   };
 
   sendBtn.addEventListener("click", async () => {

@@ -5,12 +5,12 @@
 import { api } from "../api.js";
 import { go } from "../router.js";
 import { session } from "../session.js";
-import { t } from "../shared/i18n.js";
+import { lang, t } from "../shared/i18n.js";
 import { busy, html, raw, toast, won } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
 import { goalCard, pairAnswers } from "./order-info.js";
 import { FIX_REASONS, extendLen } from "./order-panels.js";
-import { addDays, bindMaterial, dday, flow, latestSubmission, materialBox, md, pieceTitle, pop, popClose, popHead, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
+import { addDays, bindMaterial, dday, flow, latestSubmission, materialBox, md, pieceTitle, pop, popClose, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
 
 const FIX_LABEL = Object.fromEntries(FIX_REASONS);
 const SCORE_KEYS = ["accuracy", "rhythm", "tone", "pedal", "interpretation"];
@@ -21,6 +21,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
   const f = o.fixRequest;
   const pol = session.expert?.id ? await api.expert(session.expert.id).then((r) => r.expert?.policies ?? {}).catch(() => ({})) : {};
   const rule = o.ratingRule ?? { max: 10, step: 0.5 };
+  const autoDays = typeof pol.order_auto_confirm_days === "number" ? pol.order_auto_confirm_days : null;
   const title = pieceTitle(o, s);
   const who = whoText(s);
   const seenKey = `ll.cw.seen.${o.id}`;
@@ -60,6 +61,9 @@ export async function proWritePage(el, { s, comments, order: o }) {
   }
   let done = null;
   let resumed = !fix && hadDraft;
+  // 마지막으로 저장된 때는 서버에 있는 쪽 · 답의 고친 시각에서 읽는다
+  const lastAt = Math.max(0, ...[...pages, ...slots.map((x) => x.c)].filter(Boolean).map((c) => Date.parse(c.updatedAt) || 0));
+  const resumeText = t("cw.resume_sub", { at: lastAt ? new Date(lastAt).toLocaleString(lang, { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—", n: pages.length, q: asked ? `${slots.filter((x) => x.text.trim()).length}/${slots.length}` : slots.filter((x) => x.text.trim()).length });
 
   /** 질문 답 · 점수 · 한마디를 서버에 저장 */
   const saveNow = async () => {
@@ -97,7 +101,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
     return html`<div class="cwtop"><div class="r1"><button type="button" class="bk" data-cw-exit>‹ ${t("cw.exit")}</button><div class="ti"><b>${t("po.st_write")} · ${title}</b><small>${sub}</small></div><span class="sv" id="cwsv">✓ ${t("cw.autosaved")}</span></div>
       <ol class="cwst">${STEPS.map((n, i) => { const ok = i < STEPS.length - 1 && sOk(i); return html`<li class="${i === k ? "on" : ""}${ok ? " ok" : ""}${i !== k && lockAt(i) ? " lk" : ""}"><button type="button" data-cw-go="${i}"><i>${ok && i !== k ? "✓" : i + 1}</i>${t(`cw.s_${n}`)}</button></li>`; })}</ol></div>`;
   };
-  const ref = () => html`<aside class="cwref">${goalCard(s, title)}<div class="pn"><h3>${t("cw.ref_files")}</h3>${materialBox(s)}</div>
+  const ref = () => html`<aside class="cwref">${goalCard(s, title)}<div class="pn"><h3>${t("od.perf")}</h3>${materialBox(s, "perf")}</div><div class="pn"><h3>${t("cw.ref_score")}</h3>${materialBox(s, "score")}</div>
     ${s.resubmitNote ? html`<div class="pn"><h3>${t("v17c.od_memo")}</h3><p class="cwq pre">“${s.resubmitNote}”</p></div>` : ""}
     ${fix && f ? html`<div class="pn cwrv"><h3>${t("od.f_sfix")}</h3><span class="opwhy">${FIX_LABEL[f.reasonCode] ?? f.reasonCode}</span>${f.body ? html`<p class="cwq">“${f.body}”</p>` : ""}</div>` : ""}</aside>`;
   const thumb = (c) => (urls.get(c.attachment.mediaId) ? html`<img src="${urls.get(c.attachment.mediaId)}" alt="p.${c.pageNo}">` : "");
@@ -125,33 +129,32 @@ export async function proWritePage(el, { s, comments, order: o }) {
         <input class="cwin" data-cw-line maxlength="40" value="${fb.headline}" placeholder="${t("cw.line_ph")}">
         <p class="note" style="margin-top:22px">${t("viewer.scores_requested")}</p><div class="cwscs">${SCORE_KEYS.map((x) => html`<label><span>${t(`score.${x}`)}</span><input type="number" min="0" max="100" data-cw-score="${x}" value="${fb.scores[x] ?? ""}"></label>`)}</div>`;
     }
-    const auto = typeof pol.order_auto_confirm_days === "number" ? pol.order_auto_confirm_days : null;
-    return html`<h2>${t("cw.send_h")}</h2><p class="sub">${auto ? t("cw.send_sub", { n: auto }) : t("cw.send_sub_plain")}</p>
+    return html`<h2>${t("cw.send_h")}</h2><p class="sub">${autoDays ? t("cw.send_sub", { n: autoDays }) : t("cw.send_sub_plain")}</p>
       <div class="cwpv"><div class="phd"><b>${title}</b><small>${t("cw.pv_sub", { name: session.expert?.displayName ?? "", n: pages.length })}</small></div><div class="cwstrip">${pages.map((c) => html`<div>${thumb(c)}</div>`)}</div>
-        ${slots.map((x, i) => (asked || x.text.trim() ? html`<div class="cwpqa"><b class="pre">${qLabel(i)}</b><p class="pre">${x.text.trim() || raw(`<em>${t("cw.pv_no_ans")}</em>`)}</p></div>` : ""))}
-        ${s.wantScores ? html`<div class="cwpqa sc"><b>${fb.rating ?? "—"}<small>/${rule.max}</small></b><p>${fb.headline.trim() ? `“${fb.headline.trim()}”` : raw(`<em>${t("cw.pv_no_line")}</em>`)}</p></div>` : ""}</div>
+        ${slots.map((x, i) => (asked || x.text.trim() ? html`<div class="cwpqa"><b class="pre">${asked ? `Q. ${x.q}` : qLabel(i)}</b><p class="pre">${x.text.trim() || raw(`<em>${t("cw.pv_no_ans")}</em>`)}</p></div>` : ""))}
+        ${s.wantScores ? html`<div class="cwpqa sc"><b>${fb.rating ?? "—"}<small>/${rule.max}</small></b><p>${fb.headline.trim() ? `“${fb.headline.trim()}”` : raw(`<em>${t("cw.pv_no_line")}</em>`)}</p></div>${SCORE_KEYS.some((x) => fb.scores[x] != null) ? html`<div class="cwpqa">${SCORE_KEYS.filter((x) => fb.scores[x] != null).map((x) => html`<p>${t(`score.${x}`)} · ${fb.scores[x]} / 100</p>`)}</div>` : ""}` : ""}</div>
       <ul class="cwok">${STEPS.slice(0, -1).map((n0, i) => html`<li class="${sOk(i) ? "ok" : ""}"><i>${sOk(i) ? "✓" : "!"}</i>${t(`cw.s_${n0}`)}${sOk(i) ? "" : html` <button type="button" data-cw-go="${i}">${t("cw.fill")}</button>`}</li>`)}</ul>`;
   };
   const draw = (keep = false) => {
     const sc = el.querySelector(".cwbody");
     const y = keep && sc ? sc.scrollTop : 0;
     if (done) {
-      el.innerHTML = String(html`<div id="w15cw"><div class="cwdone"><span class="ck">✓</span><h2>${fix ? t("cw.done_fix") : t("cw.done")}</h2><p>${t("cw.done_sub")}</p>
+      el.innerHTML = String(html`<div id="w15cw"><div class="cwdone"><span class="ck">✓</span><h2>${fix ? t("cw.done_fix") : t("cw.done")}</h2><p>${t("cw.done_sub", { who: whoText(s) || t("po.anon") })}</p>
         <dl>${fix ? html`<dt>${t("cw.done_req")}</dt><dd>${FIX_LABEL[f?.reasonCode] ?? ""}</dd><dt>${t("cw.done_pages")}</dt><dd>${d.fixed.size ? pages.filter((c) => d.fixed.has(c.id)).map((c) => `p.${c.pageNo}`).join(", ") : t("cw.done_ans_only")}</dd>` : html`<dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd><dt>${t("po.st_done")}</dt><dd>${done.auto ? t("cw.done_auto", { d: md(done.auto) }) : t("od.pay_after_check")}</dd><dt>${t("cw.s_note")}</dt><dd>${t("od.n_pages", { n: pages.length })}</dd>`}</dl>
         ${done.next ? html`<a class="b dk" href="/submissions/${done.next.subId}">${t("cw.next", { title: done.next.title, d: dday(done.next.dueAt) })}</a>` : ""}<a class="b" href="/pro">${t("cw.to_orders")}</a></div></div>`);
       return;
     }
     const last = k === STEPS.length - 1;
     const main = fix
-      ? html`<div class="cwmain"><div class="in"><section class="cwfx">${part("note")}</section><section class="cwfx">${part("qa")}</section><div class="cwft"><button type="button" class="b" data-cw-exit>${t("common.cancel")}</button><button type="button" class="b dk" data-cw-next${pages.length ? "" : raw(" disabled")}>${t("cw.resend")}</button></div></div></div>`
-      : html`<div class="cwmain"><div class="in">${resumed && k > 0 ? html`<div class="cwrs"><b>${t("cw.resume")}</b><span>${t("cw.resume_sub", { n: pages.length })}</span><button type="button" data-cw-rsx aria-label="${t("common.close")}">✕</button></div>` : ""}${part(STEPS[k])}
+      ? html`<div class="cwmain"><div class="in"><section class="cwfx">${part("note")}</section><section class="cwfx">${part("qa")}</section><div class="cwft"><button type="button" class="b" data-cw-exit>${t("common.cancel")}</button><button type="button" class="b dk" data-cw-next${sOk(1) && sOk(2) ? "" : raw(" disabled")}>${t("cw.resend")}</button></div></div></div>`
+      : html`<div class="cwmain"><div class="in">${resumed && k > 0 ? html`<div class="cwrs"><b>${t("cw.resume")}</b><span>${resumeText}</span><button type="button" data-cw-rsx aria-label="${t("common.close")}">✕</button></div>` : ""}${part(STEPS[k])}
           <div class="cwft"><button type="button" class="b" data-cw-prev${k ? "" : raw(" disabled")}>${t("cw.prev")}</button><button type="button" class="b" data-cw-save>${t("cw.save")}</button><button type="button" class="b dk" data-cw-next${(last ? allOk() : sOk(k)) ? "" : raw(" disabled")}>${last ? t("cw.send") : t("cw.next_step")}</button></div></div></div>`;
     el.innerHTML = String(html`<div id="w15cw">${head()}<div class="cwbody">${main}${ref()}</div></div>`);
     if (keep) el.querySelector(".cwbody").scrollTop = y;
   };
   const upd = () => {
     const b = el.querySelector("[data-cw-next]");
-    if (b) b.disabled = fix ? !pages.length : !(k === STEPS.length - 1 ? allOk() : sOk(k));
+    if (b) b.disabled = fix ? !(sOk(1) && sOk(2)) : !(k === STEPS.length - 1 ? allOk() : sOk(k));
     el.querySelectorAll(".cwst li").forEach((li, i) => {
       const ok = i < STEPS.length - 1 && sOk(i);
       li.classList.toggle("ok", ok);
@@ -238,7 +241,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
     const q = (sel) => e.target.closest(sel);
     if (q("a[href]")) return;
     if (q("[data-cw-exit]")) {
-      await saving(save);
+      if (!done && (await saving(save))) toast(t(fix ? "cw.exit_fix" : "cw.exit_saved"));
       return go(fix ? `/orders/${o.id}?v=rv` : "/pro");
     }
     if (q("[data-cw-rsx]")) return ((resumed = false), draw(true));
@@ -300,8 +303,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
     const pg = q("[data-cw-pg]");
     if (pg) {
       const ta = pg.closest(".cwqa").querySelector("[data-cw-a]");
-      const at = ta.selectionStart ?? ta.value.length;
-      ta.value = `${ta.value.slice(0, at)}p.${pg.dataset.cwPg} ${ta.value.slice(at)}`;
+      ta.value = `${ta.value.trimEnd()}${ta.value.trim() ? " " : ""}${t("cw.pg_ref", { n: pg.dataset.cwPg })}`;
       ta.dispatchEvent(new Event("input", { bubbles: true }));
       return ta.focus();
     }
@@ -322,14 +324,14 @@ export async function proWritePage(el, { s, comments, order: o }) {
       return draw();
     }
     if (!(await saving(save))) return;
-    const box = pop(String(html`${popHead(fix ? t("cw.sure_fix") : t("cw.sure"))}<div class="bd"><p class="nt">${fix ? t("cw.sure_fix_sub") : t("cw.sure_sub")}</p></div><div class="ft"><button type="button" class="b" data-opx>${t("cw.sure_no")}</button><button type="button" class="b dk" data-cw-sure>${fix ? t("cw.resend") : t("cw.sure_yes")}</button></div>`), { small: true });
+    const box = pop(String(html`<div class="tp"><b>${fix ? t("cw.sure_fix") : t("cw.sure")}</b></div><div class="bd"><p class="nt">${fix ? t("cw.sure_fix_sub") : autoDays ? t("cw.sure_sub", { n: autoDays }) : t("cw.sure_sub_plain")}</p></div><div class="ft"><button type="button" class="b" data-opx>${t("cw.sure_no")}</button><button type="button" class="b dk" data-cw-sure>${t("cw.sure_yes")}</button></div>`), { small: true });
     box.querySelector("[data-cw-sure]").addEventListener("click", (ev) =>
       busy(ev.currentTarget, async () => {
         if (fix) await api.fixResend(o.id);
         else await api.finishReview(o.id);
         popClose();
         sessionStorage.removeItem(seenKey);
-        done = { auto: typeof pol.order_auto_confirm_days === "number" ? addDays(new Date().toISOString(), pol.order_auto_confirm_days) : null, next: null };
+        done = { auto: autoDays ? addDays(new Date().toISOString(), autoDays) : null, next: null };
         if (!fix) {
           const list = (await api.orders({ role: "expert", kind: "crit", limit: 50 }).catch(() => ({ orders: [] }))).orders ?? [];
           const n = list.filter((x) => x.status === "in_review" && x.id !== o.id && x.dueAt).sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))[0];

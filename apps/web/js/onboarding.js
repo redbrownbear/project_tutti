@@ -12,13 +12,13 @@ export const TYPES = [["major", t("qw.goal_major"), t("qw.t_major_sub")], ["hobb
 // 레벨 값은 서버에 한국어 그대로 저장한다. 화면 글자만 levelName()으로 바꾼다(문구 키 qw.lv_<유형>_<순서>. level.* 키는 앱이 예전 단계 이름으로 쓴다)
 export const LEVELS = {
   major: ["예중 · 예고 입시", "음대 입시", "음대생 · 졸업 연주", "콩쿠르 · 유학"],
-  hobby: ["완전 처음", "다시 시작", "기초는 있음"],
+  hobby: ["완전 처음", "기초는 있음"],
   hadv: ["꾸준히 하는 중", "수준급 곡 도전", "발표회 · 연주회"],
 };
 // 웹 v16에서 단계 이름이 바뀌었다. 예전에 저장한 값은 가까운 새 단계로 읽는다(다시 저장하면 새 값으로 남는다)
 const OLD_LEVELS = {
   major: { "예중 입시": "예중 · 예고 입시", "예고 입시": "예중 · 예고 입시", "음대 재학": "음대생 · 졸업 연주", "대학원 · 유학 준비": "콩쿠르 · 유학", 현역: "콩쿠르 · 유학" },
-  hobby: { 처음이에요: "완전 처음", "1년 미만": "기초는 있음", "1~3년": "기초는 있음" },
+  hobby: { 처음이에요: "완전 처음", "1년 미만": "기초는 있음", "1~3년": "기초는 있음", "다시 시작": "기초는 있음" },
   hadv: { "3~5년": "꾸준히 하는 중", "5년 이상": "수준급 곡 도전", "연주회 · 대회 준비": "발표회 · 연주회" },
 };
 /** 저장된 단계 값을 지금 쓰는 값으로(예전 이름이면 새 이름) */
@@ -34,8 +34,9 @@ const FAMILIES = {
   classical: [
     ["o16.fam_keys", ["piano", "organ"]],
     ["o16.fam_strings", ["violin", "viola", "cello", "contrabass", "harp", "cl-guitar"]],
-    ["o16.fam_woodwind", ["flute", "oboe", "clarinet", "bassoon", "saxophone", "recorder", "harmonica"]],
+    ["o16.fam_woodwind", ["flute", "oboe", "clarinet", "bassoon", "saxophone", "recorder"]],
     ["o16.fam_brass", ["horn", "trumpet", "trombone", "tuba"]],
+    ["v17a.fam_other_winds", ["harmonica", "accordion"]],
     ["o16.fam_perc", ["percussion", "marimba"]],
     ["o16.fam_voice_theory", ["voice", "composition-cl", "conducting", "theory"]],
   ],
@@ -44,7 +45,8 @@ const FAMILIES = {
     ["o16.fam_keys", ["pop-keys", "jazz-piano"]],
     ["v17a.fam_guitar", ["el-guitar", "ac-guitar", "bass"]],
     ["o16.fam_perc", ["drums", "pop-percussion"]],
-    ["o16.fam_wind", ["jazz-sax", "pop-trumpet", "pop-harmonica"]],
+    ["o16.fam_wind", ["jazz-sax", "pop-trumpet"]],
+    ["v17a.fam_other_winds", ["pop-harmonica", "pop-accordion"]],
     ["o16.fam_compose", ["pop-compose", "arrange", "midi"]],
   ],
   gugak: [
@@ -70,11 +72,14 @@ export function instGroups(cats, genre) {
   return out;
 }
 
-// ── 학생에게 묻는 단계(12.27 회의): 「취미 초보」만 3 + 「기타」(직접 입력). 전공 · 입시 · 취미 심화는 단계를 묻지 않는다 ──
+/** 찾기에서 이 단계로 거를 때 보낼 값들: 지금 이름 + 같은 뜻의 예전 이름(선생님이 예전에 저장해 둔 값도 걸리게) */
+export const stageValues = (type, value) => [value, ...Object.entries(OLD_LEVELS[type] ?? {}).filter(([, v]) => v === value).map(([k]) => k)];
+
+// ── 학생에게 묻는 단계: 「취미 초보」만. 전공 · 입시 · 취미 심화는 단계를 묻지 않는다 ──
 export const STUDENT_LEVELS = { hobby: LEVELS.hobby };
 /** 이 목적의 학생에게 단계를 묻는지 */
 export const asksLevel = (type) => !!STUDENT_LEVELS[type];
-/** 저장된 단계가 목록에 없는 직접 입력 글자인지 */
+/** 저장된 단계가 목록에 없는 글자인지(예전에 직접 적은 단계) */
 export const isEtcLevel = (type, value) => !!value && !LEVELS[type]?.includes(levelValue(type, value));
 
 // ── 배우고 싶은 음악(실용음악을 취미로 배우는 학생만) — 값은 한국어 그대로 저장, 화면 글자만 styleName() ──
@@ -132,7 +137,7 @@ export function toggleMusicStyle(style, key) {
 export function musicStyleHtml(style, slug, part) {
   const l = musicStylesFor(slug);
   const s = fitMusicStyle(style, slug);
-  const btns = (k) => html`<div>${l[k].map((x) => html`<button type="button" class="${s[k].includes(x) ? "on" : ""}" aria-pressed="${s[k].includes(x)}" data-msy="${k}|${x}">${styleName(x)}</button>`)}</div>`;
+  const btns = (k) => html`<div>${l[k].map((x) => html`<button type="button" class="${s[k].includes(x) ? "on" : ""}" aria-pressed="${String(s[k].includes(x))}" data-msy="${k}|${x}">${styleName(x)}</button>`)}</div>`;
   return html`<div class="w17sy">${part === "wants" || !l.music.length ? "" : html`${part ? "" : html`<h6>${t("v17a.style_music")}</h6>`}${btns("music")}<input data-msx maxlength="30" aria-label="${t("v17a.style_other")}" placeholder="${t("v17a.style_other_ph")}" value="${s.other}">`}
     ${part === "music" ? "" : html`${part ? "" : html`<h6>${t("v17a.style_wants")} <small>${t("join.optional")}</small></h6>`}${btns("wants")}`}</div>`;
 }
@@ -178,13 +183,13 @@ export function maybeOnboard({ user, expert, path, before }) {
  * (true면 하던 신청 · 구매를 이어서 한다). 서버도 같은 것을 확인한다(user.customer_required).
  * me는 로그인한 사용자(session.me). 예전에 태어난 해만 확인한 회원은 만 14세 이상이면 다시 묻지 않는다.
  */
-export async function askCustomer(me) {
+export async function askCustomer(me, gate = location.pathname.startsWith("/request") ? "req" : "buy") {
   if (opening) await opening;
   const year = new Date().getFullYear();
   if (me.ageConfirmedAt && me.birthYear && year - me.birthYear > 14) return true;
   const profile = (await api.myProfile())?.profile;
   if (profile?.customer?.complete) return true;
-  opening = onboardingDialog(profile, { only: "cust" });
+  opening = onboardingDialog(profile, { only: "cust", gate });
   try {
     return await opening;
   } finally {
@@ -198,6 +203,25 @@ export function ageOf(birth, now = new Date()) {
   if (!m) return null;
   const [y, mo, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(now).split("-").map(Number);
   return y - Number(m[1]) - (mo < Number(m[2]) || (mo === Number(m[2]) && d < Number(m[3])) ? 1 : 0);
+}
+/** 생년월일 칸: 숫자 8자리를 적으면 점을 찍어 보여 준다. birthText 2008. 05. 14 · birthIso 2008-05-14(없는 날짜 · 앞날은 "") · birthHint [안내, 클래스] */
+const birthDigits = (v) => String(v ?? "").replace(/\D/g, "").slice(0, 8);
+export const birthText = (v) => birthDigits(v).replace(/^(\d{4})(\d{1,2})(\d*)$/, (_, y, m, d) => [y, m, d].filter(Boolean).join(". "));
+export function birthIso(v) {
+  const iso = birthDigits(v).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+  const day = new Date(`${iso}T00:00:00Z`);
+  return iso.length === 10 && iso >= "1900" && !Number.isNaN(+day) && day.toISOString().startsWith(iso) && +day <= Date.now() ? iso : "";
+}
+export const birthHint = (v) => (birthDigits(v).length < 8 ? [t("v17b.bd_help"), ""] : birthIso(v) ? ["", ""] : [t("v17b.bd_bad"), " bad"]);
+/** 적는 중인 생년월일 칸에 점을 찍는다. 커서는 적던 숫자 뒤에 그대로 둔다 */
+export function formatBirth(input) {
+  const end = input.selectionStart === input.value.length;
+  const n = input.value.slice(0, input.selectionStart).replace(/\D/g, "").length;
+  input.value = birthText(input.value);
+  if (end) return;
+  let i = 0;
+  for (let c = 0; i < input.value.length && c < n; i++) if (/\d/.test(input.value[i])) c++;
+  input.setSelectionRange(i, i);
 }
 /**
  * 「배우는 분이 만 14세 미만인가요?」의 답(joinedBy: guardian = 네 · self = 아니요)과 생년월일이 서로 다르면 그 안내 문장, 같으면 "".
@@ -216,7 +240,7 @@ export function customerErrors(c) {
   const age = ageOf(c.birthDate);
   const guard = c.joinedBy === "guardian";
   const out = [];
-  if (age === null || age < 0 || age > 110) out.push(t("v17a.need_birth"));
+  if (age === null || age < 0 || age > 110) out.push(t(c.birthRaw ? "v17b.e_birth8" : "v17a.need_birth"));
   else if (minorMismatch(c.joinedBy, c.birthDate)) out.push(minorMismatch(c.joinedBy, c.birthDate));
   if (guard && !c.guardianName.trim()) out.push(t("v17a.need_gname"));
   if (!/^(01\d{8,9}|\+\d{8,15})$/.test(c.phone.replace(/[\s-]/g, ""))) out.push(t(guard ? "v17a.need_gphone" : "v17a.need_phone"));
@@ -230,9 +254,10 @@ export function customerErrors(c) {
  * 화면마다 아래 왼쪽 버튼으로 넘길 수 있다(고객정보 「나중에 하기」 · 나머지 「건너뛰기」). 답을 골라도 저절로 넘어가지 않고 「다음」을 눌러야 한다.
  * 가입 직후에는 끝까지 가야 닫힌다(창 밖 · Esc로 닫히지 않는다). 마치면 true.
  * opts.teacher: 선생님이 학생 화면에 처음 온 때(안내 문장이 다르다).
- * opts.only: "cust"면 고객정보만 받고 바로 닫는다(신청 · 구매 직전 askCustomer, 마이 홈 「고객정보 입력하기」). 「나중에 하기」로 닫으면 false
+ * opts.only: "cust"면 고객정보만 받고 바로 닫는다. 「나중에 하기」로 닫으면 false.
+ * opts.gate: 그때의 제목 · 버튼("req" 신청 직전 · "buy" 악보 구매 직전 · "my" 마이 홈)
  */
-export async function onboardingDialog(me, { teacher = false, only = "" } = {}) {
+export async function onboardingDialog(me, { teacher = false, only = "", gate = "my" } = {}) {
   const all = (await api.categories().catch(() => ({ categories: [] }))).categories ?? [];
   // 악기는 음악 분야의 하위 분야만(체육 등은 오픈 예정)
   const music = all.find((c) => !c.parentId && c.slug === "music");
@@ -248,11 +273,10 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
     noInst: false,
     type: type0,
     noType: false,
-    level: isEtcLevel(type0, lv0) ? "etc" : lv0,
-    levelText: isEtcLevel(type0, lv0) ? lv0 : "",
+    level: isEtcLevel(type0, lv0) ? "" : lv0,
     noCust: false,
     style: old.musicStyle ?? null,
-    cust: { joinedBy: c0.joinedBy ?? "", birthDate: c0.birthDate ?? "", guardianName: c0.guardianName ?? "", phone: c0.phone ?? "", email: c0.email ?? me?.email ?? "", guardianConsent: !!c0.guardianConsentAt },
+    cust: { joinedBy: c0.joinedBy ?? "", birth: birthText(c0.birthDate), guardianName: c0.guardianName ?? "", phone: c0.phone ?? "", email: c0.email ?? me?.email ?? "", guardianConsent: !!c0.guardianConsentAt },
   };
   const ofGenre = () => cats.filter((c) => !c.genre || c.genre === st.genre);
   const firstInst = () => instGroups(cats, st.genre)[0]?.[1][0]?.id ?? "";
@@ -277,13 +301,12 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
   document.body.appendChild(root);
   document.body.style.overflow = "hidden";
   const pn = root.querySelector(".pn");
-  const radio = (on, attr, name, sub = "") => html`<button type="button" class="${on ? "on" : ""}" ${attr} aria-pressed="${on}"><i></i><span><b>${name}</b>${sub ? html`<small>${sub}</small>` : ""}</span></button>`;
-  const level = () => (st.level === "etc" ? st.levelText.trim() : st.level);
+  const radio = (on, attr, name, sub = "") => html`<button type="button" class="${on ? "on" : ""}" ${attr} aria-pressed="${String(on)}"><i></i><span><b>${name}</b>${sub ? html`<small>${sub}</small>` : ""}</span></button>`;
   const summary = () =>
     [
       st.noInst ? "" : `${GENRES.find(([k]) => k === st.genre)?.[1]} · ${td(cats.find((c) => c.id === st.inst)?.name ?? "")}`,
       TYPES.find(([k]) => k === st.type)?.[1],
-      st.level ? (st.level === "etc" ? level() : levelName(st.type, st.level)) : "",
+      st.level ? levelName(st.type, st.level) : "",
       steps().includes("style") && st.style ? [...st.style.music.map(styleName), st.style.other.trim()].filter(Boolean).join(", ") : "",
     ]
       .filter(Boolean)
@@ -291,17 +314,17 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
   function customer() {
     const c = st.cust;
     const g = c.joinedBy === "guardian";
-    const warn = minorMismatch(c.joinedBy, c.birthDate);
+    const warn = minorMismatch(c.joinedBy, birthIso(c.birth));
     const rq = html` <i class="qrq">${t("join.required")}</i>`;
-    const yn = (v, name, sub) => html`<button type="button" class="${c.joinedBy === v ? "on" : ""}" data-qpm="${v}" role="radio" aria-checked="${c.joinedBy === v}"><b>${name}</b><small>${sub}</small></button>`;
-    return html`<h3>${t("v17a.cust_title")}</h3><p>${t("v17a.cust_sub")}</p>
-      <div class="qf"><span class="qlb" id="qpM">${t("v17c.minor_q")}${rq}</span><div class="qyn" role="radiogroup" aria-labelledby="qpM">${yn("self", t("v17c.minor_no"), t("v17c.minor_no_sub"))}${yn("guardian", t("v17c.minor_yes"), t("v17c.minor_yes_sub"))}</div></div>
-      ${c.joinedBy ? html`<div class="qf"><label for="qpB">${t(g ? "v17a.birth_learner" : "v17a.birth")}${rq}</label><input id="qpB" data-qp="birthDate" type="date" min="1920-01-01" value="${c.birthDate}" required><small class="w" data-qpw${raw(warn ? "" : " hidden")}>${warn}</small></div>
-      ${g ? html`<div class="qf"><label for="qpG">${t("v17a.gname")}${rq}</label><input id="qpG" data-qp="guardianName" maxlength="30" autocomplete="name" value="${c.guardianName}" required></div>` : ""}
-      <div class="qf2"><div class="qf"><label for="qpT">${t(g ? "v17a.gphone" : "v17a.phone")}${rq}</label><input id="qpT" data-qp="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="010-0000-0000" value="${c.phone}" required></div>
-        <div class="qf"><label for="qpE">${t(g ? "v17a.gemail" : "v17a.email")}${rq}</label><input id="qpE" data-qp="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" value="${c.email}" required></div></div>
-      ${g ? html`<label class="qck"><input type="checkbox" data-qpk${raw(c.guardianConsent ? " checked" : "")}><span>${t("v17a.consent")}</span></label>` : ""}` : ""}
-      <p class="qnt">${t("v17c.cust_later_note")}</p>`;
+    const yn = (v, name, sub) => html`<button type="button" class="${c.joinedBy === v ? "on" : ""}" data-qpm="${v}" role="radio" aria-checked="${String(c.joinedBy === v)}"><i></i><span><b>${name}</b><small>${sub}</small></span></button>`;
+    const field = (id, k, label, attrs, value) => html`<div class="qf"><label for="${id}">${label}${rq}</label><input id="${id}" data-qp="${k}" ${raw(attrs)} value="${value}" required></div>`;
+    const [hint, bad] = birthHint(c.birth);
+    return html`<h3>${t(only ? { req: "v17a.gate_req", buy: "v17a.gate_buy" }[gate] ?? "v17a.cust_title" : "v17a.cust_title")}</h3>
+      <div class="q14" role="radiogroup" aria-labelledby="q14l"><b id="q14l">${t("v17c.minor_q")}${rq}</b><div>${yn("self", t("v17c.minor_no"), t("v17c.minor_no_sub"))}${yn("guardian", t("v17c.minor_yes"), t("v17c.minor_yes_sub"))}</div></div>
+      ${c.joinedBy ? html`<div class="q3g"><b>${t(g ? "v17a.learner_info" : "v17a.my_info")}</b><div class="qf"><label for="qpB">${t("v17a.birth")}${rq}</label><input id="qpB" data-qp="birth" type="text" inputmode="numeric" autocomplete="bday" maxlength="12" placeholder="${t("v17b.bd_ph")}" value="${c.birth}" required><small class="w17bdt${bad}" aria-live="polite">${hint}</small><small class="w" data-qpw${raw(warn ? "" : " hidden")}>${warn}</small></div>
+      ${g ? html`</div><div class="q3g"><b>${t("v17a.guardian_info")}</b>${field("qpG", "guardianName", t("v17a.guardian_name"), 'maxlength="30" autocomplete="name"', c.guardianName)}` : ""}
+      <div class="qf2">${field("qpT", "phone", t("v17a.phone"), 'type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="010-0000-0000"', c.phone)}${field("qpE", "email", t("v17a.email"), 'type="email" maxlength="254" autocomplete="email" placeholder="name@example.com"', c.email)}</div>
+      ${g ? html`<label class="qck"><input type="checkbox" data-qpk${raw(c.guardianConsent ? " checked" : "")}><span>${t("v17a.consent")}</span></label>` : ""}</div>` : ""}`;
   }
   const errBox = () => (errs.length ? html`<div class="qerr" role="alert">${errs.map((x) => html`<div>${x}</div>`)}</div>` : "");
   function draw() {
@@ -315,26 +338,25 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
     if (step === "cust") inner = customer();
     else if (step === "inst") {
       inner = html`<h3>${t("qw.q1")}</h3><p>${t(teacher ? "v17a.q1_teacher" : "qw.q1_sub")}</p>
-        <div class="lab">${t("o16.big")}</div><div class="ch qbig">${tops.map((c) => (c.id === music?.id ? html`<button type="button" class="on" aria-pressed="true">${td(c.name)}</button>` : html`<button type="button" disabled>${td(c.name)}<small>${t("o16.coming")}</small></button>`))}</div>
-        <div class="lab">${t("home.genre")}</div><div class="ch">${GENRES.map(([k, n]) => html`<button type="button" class="${st.genre === k ? "on" : ""}" data-qwg="${k}" aria-pressed="${st.genre === k}">${n}</button>`)}</div>
-        <div class="lab">${t("home.instrument")}</div>${instGroups(cats, st.genre).map(([name, items]) => html`<div class="qig"><span>${name}</span><div class="ch">${items.map((c) => html`<button type="button" class="${st.inst === c.id ? "on" : ""}" data-qwi="${c.id}" aria-pressed="${st.inst === c.id}">${td(c.name)}</button>`)}</div></div>`)}`;
+        <div class="lab">${t("v17a.q_field")}</div><div class="ch qbig">${tops.map((c) => (c.id === music?.id ? html`<button type="button" class="on" aria-pressed="true">${td(c.name)}</button>` : html`<button type="button" disabled>${td(c.name)}<small>${t("home.coming_soon")}</small></button>`))}</div>
+        <div class="lab">${t("home.genre")}</div><div class="ch">${GENRES.map(([k, n]) => html`<button type="button" class="${st.genre === k ? "on" : ""}" data-qwg="${k}" aria-pressed="${String(st.genre === k)}">${n}</button>`)}</div>
+        <div class="lab">${t("home.instrument")}</div>${instGroups(cats, st.genre).map(([name, items]) => html`<div class="qig"><span>${name}</span><div class="ch">${items.map((c) => html`<button type="button" class="${st.inst === c.id ? "on" : ""}" data-qwi="${c.id}" aria-pressed="${String(st.inst === c.id)}">${td(c.name)}</button>`)}</div></div>`)}`;
     } else if (step === "goal") {
       inner = html`<h3>${t("v15.q_type")}</h3><p>${t("qw.q2_sub")}</p><div class="ls">${[["major", "qw.major_sub"], ["hobby", "qw.hobby_sub"], ["hadv", "qw.hadv_sub"]].map(([k, sub]) => radio(st.type === k, html`data-qwo="${k}"`, TYPES.find(([x]) => x === k)[1], t(sub)))}</div>`;
     } else if (step === "style") {
       st.style = fitMusicStyle(st.style, slugNow());
       inner = html`<h3>${t(musicStylesFor(slugNow()).music.length ? "v17a.q_style" : "v17a.q_style_wants")}</h3><p>${t("v17a.q_style_sub")}</p>${musicStyleHtml(st.style, slugNow())}`;
     } else {
-      inner = html`<h3>${t("qw.q3")}</h3><p>${t("qw.q3_sub")}</p><div class="ls">${(STUDENT_LEVELS[st.type] ?? []).map((l) => radio(st.level === l, html`data-qwl="${l}"`, levelName(st.type, l)))}${radio(st.level === "etc", html`data-qwl="etc"`, t("v17a.lv_etc"), t("v17a.lv_etc_sub"))}</div>
-        ${st.level === "etc" ? html`<input class="qwlx" data-qwlx maxlength="30" aria-label="${t("v17a.lv_etc_aria")}" placeholder="${t("v17a.lv_etc_ph")}" value="${st.levelText}">` : ""}`;
+      inner = html`<h3>${t("qw.q3")}</h3><p>${t("qw.q3_sub")}</p><div class="ls">${(STUDENT_LEVELS[st.type] ?? []).map((l) => radio(st.level === l, html`data-qwl="${l}"`, levelName(st.type, l)))}</div>`;
     }
-    const can = step === "cust" ? !!st.cust.joinedBy : step === "inst" ? !!st.inst : step === "goal" ? !!st.type : step === "level" ? !!level() : true;
+    const can = step === "cust" ? !!st.cust.joinedBy : step === "inst" ? !!st.inst : step === "goal" ? !!st.type : step === "level" ? !!st.level : true;
     const list = steps();
     const n = list.indexOf(step) + 1;
     const scroll = drawn === step ? (pn.querySelector(".qwb")?.scrollTop ?? 0) : 0;
     const same = drawn === step;
     drawn = step;
-    pn.innerHTML = String(html`<div class="qwt">${only ? "" : html`<button type="button" data-qwback aria-label="${t("common.prev")}"${raw(n > 1 ? "" : " disabled")}>‹</button><span class="pr"><i style="width:${(n / list.length) * 100}%"></i></span><span class="qst">${n} / ${list.length}</span>`}</div>
-      <div class="qwb">${inner}${errBox()}</div><div class="qwf"><button type="button" class="fbt qsk" data-qwskip>${t(step === "cust" ? "onboard.later" : "onboard.skip")}</button><button type="button" class="fbt or" data-qwnext${raw(can ? "" : " disabled")}>${t(only ? "v17a.save_go" : "common.next")}</button></div>`);
+    pn.innerHTML = String(html`${only ? "" : html`<div class="qwt"><button type="button" data-qwback aria-label="${t("common.prev")}"${raw(n > 1 ? "" : " disabled")}>‹</button><span class="pr"><i style="width:${(n / list.length) * 100}%"></i></span><span class="qst">${n} / ${list.length}</span></div>`}
+      <div class="qwb">${inner}${errBox()}</div><div class="qwf"><button type="button" class="w17cxb" data-qwskip>${t(step === "cust" ? "onboard.later" : "onboard.skip")}</button><button type="button" class="fbt or" data-qwnext${raw(can ? "" : " disabled")}>${t(only ? { req: "v17a.gate_req_ok", buy: "v17a.gate_buy_ok" }[gate] ?? "my.save" : "common.next")}</button></div>`);
     pn.querySelector(".qwb").scrollTop = scroll;
     if (!same) pn.querySelector("h3")?.setAttribute("tabindex", "-1"), pn.querySelector("h3")?.focus({ preventScroll: true });
     if (errs.length) pn.querySelector(".qerr").scrollIntoView({ block: "nearest" });
@@ -353,7 +375,7 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
     const onKey = (e) => {
       if (e.key === "Escape" && !saving) {
         if (step === "done") end(true);
-        else if (only) end(false);
+        else pn.querySelector("[data-qwskip]")?.click(); // 「나중에 하기」 · 「건너뛰기」와 같다
       } else if (e.key === "Enter" && e.target.matches?.("#w5qw input:not([type=checkbox])")) {
         e.preventDefault();
         pn.querySelector("[data-qwnext]:not(:disabled)")?.click();
@@ -375,7 +397,7 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
       const i = list.indexOf(step);
       errs = [];
       if (step === "cust" && !st.noCust) {
-        const c = st.cust;
+        const c = { ...st.cust, birthDate: birthIso(st.cust.birth), birthRaw: st.cust.birth };
         errs = customerErrors(c);
         if (errs.length) return draw();
         const guard = c.joinedBy === "guardian";
@@ -387,11 +409,10 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
         step = list[i + 1];
         return draw();
       }
-      const lv = level();
       const ok = await save({
         ...(st.noInst ? { categoryIds: [] } : { genre: st.genre, categoryIds: [st.inst] }),
         goals: st.type ? [st.type] : [],
-        levels: st.type && list.includes("level") && lv ? { [st.type]: lv } : null,
+        levels: st.type && list.includes("level") && st.level ? { [st.type]: st.level } : null,
         ...(list.includes("style") ? { musicStyle: { ...st.style, other: st.style.other.trim() } } : old.musicStyle ? { musicStyle: null } : {}),
         methods: ["comment"],
         region: null,
@@ -418,22 +439,22 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
     }
     root.addEventListener("input", (e) => {
       const el = e.target;
-      if (el.dataset.qp && el.type !== "date") st.cust[el.dataset.qp] = el.value;
+      if (el.dataset.qp === "birth") {
+        formatBirth(el);
+        st.cust.birth = el.value;
+        const [hint, bad] = birthHint(el.value);
+        const h = el.nextElementSibling;
+        h.className = `w17bdt${bad}`;
+        h.textContent = hint;
+        // 답(만 14세 미만인지)과 생년월일이 다르면 칸 아래에 알린다. 다시 그리지 않아 적는 중에 초점을 잃지 않는다
+        const w = pn.querySelector("[data-qpw]");
+        w.textContent = minorMismatch(st.cust.joinedBy, birthIso(el.value));
+        w.hidden = !w.textContent;
+      } else if (el.dataset.qp) st.cust[el.dataset.qp] = el.value;
       else if ("msx" in el.dataset) st.style.other = el.value;
-      else if ("qwlx" in el.dataset) {
-        st.levelText = el.value;
-        pn.querySelector("[data-qwnext]").disabled = !level();
-      }
     });
     root.addEventListener("change", (e) => {
-      const el = e.target;
-      if (el.dataset.qp === "birthDate") {
-        // 답(만 14세 미만인지)과 생년월일이 다르면 칸 아래에 알린다. 다시 그리지 않아 날짜를 적는 중에 초점을 잃지 않는다
-        st.cust.birthDate = el.value;
-        const w = pn.querySelector("[data-qpw]");
-        w.textContent = minorMismatch(st.cust.joinedBy, el.value);
-        w.hidden = !w.textContent;
-      } else if ("qpk" in el.dataset) st.cust.guardianConsent = el.checked;
+      if ("qpk" in e.target.dataset) st.cust.guardianConsent = e.target.checked;
     });
     root.addEventListener("click", (e) => {
       const b = e.target.closest("button");
@@ -462,7 +483,6 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
       } else if (d.qwl) {
         st.level = d.qwl;
         draw();
-        if (d.qwl === "etc") pn.querySelector("[data-qwlx]").focus();
       } else if (d.msy) {
         st.style = toggleMusicStyle(st.style, d.msy);
         draw();
@@ -478,7 +498,7 @@ export async function onboardingDialog(me, { teacher = false, only = "" } = {}) 
         else if (step === "inst") st.noInst = true;
         else if (step === "goal") Object.assign(st, { noType: true, type: "", level: "" });
         else if (step === "style") st.style = { music: [], wants: [], other: "" };
-        else if (step === "level") Object.assign(st, { level: "", levelText: "" });
+        else if (step === "level") st.level = "";
         next();
       } else if ("qwnext" in d) {
         if (step === "inst") st.noInst = false;

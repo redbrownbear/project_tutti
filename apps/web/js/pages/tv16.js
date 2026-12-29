@@ -126,13 +126,15 @@ export function revisionPop(orderId, { again = false } = {}) {
 }
 
 /** 학생이 보낸 연주 · 악보 상자. 연주는 내려받은 파일을 열어 듣는다(서버가 흘려 보내지 않음, 2026-12-11 결정) */
-export function materialBox(s) {
+export function materialBox(s, part = "") {
   const m = s.media;
   const sec = m?.durationMs ? m.durationMs / 1000 : 0;
   const yt = s.youtube;
-  return html`<div class="cwpl"><span class="pl" aria-hidden="true">▶</span><div><b>${t("od.perf")} ${sec ? mediaText(m.fileType, sec) : ""}</b><small>${yt ? t("od.perf_yt") : m?.expired ? t("viewer.expired") : t("od.perf_note")}</small></div></div>
-    ${yt ? html`<p style="margin-top:10px"><a class="b sm" href="${yt.url}" target="_blank" rel="noopener">${t("viewer.open_youtube")}</a></p>` : m && !m.expired && ["video", "audio"].includes(m.fileType) ? html`<div class="cwdl"><button type="button" class="b sm" data-media-dl="${m.id}">${t("viewer.download")}</button><label class="b sm">${t("viewer.open_downloaded")}<input type="file" data-media-open accept="${m.fileType === "video" ? "video/*" : "audio/*"}" hidden></label></div><div data-media-play></div>` : ""}
-    ${s.score ? html`<div class="cwfile" style="margin-top:12px"><span>${s.score.mimeType === "application/pdf" ? "PDF" : "IMG"}</span><div><b>${t("od.score_file")}</b><small>${s.score.expired ? t("viewer.score_expired") : t("od.score_sub")}</small></div>${s.score.expired ? "" : html`<button type="button" class="b sm" data-score-dl="${s.score.id}">${t("od.dl")}</button>`}</div>` : imslpBox(s)}`;
+  const perf = html`<div class="cwpl"><span class="pl" aria-hidden="true">▶</span><div><b>${t("od.perf")} ${sec ? mediaText(m.fileType, sec) : ""}</b><small>${yt ? t("od.perf_yt") : m?.expired ? t("viewer.expired") : t("od.perf_note")}</small></div></div>
+    ${yt ? html`<p style="margin-top:10px"><a class="b sm" href="${yt.url}" target="_blank" rel="noopener">${t("viewer.open_youtube")}</a></p>` : m && !m.expired && ["video", "audio"].includes(m.fileType) ? html`<div class="cwdl"><button type="button" class="b sm" data-media-dl="${m.id}">${t("viewer.download")}</button><label class="b sm">${t("viewer.open_downloaded")}<input type="file" data-media-open accept="${m.fileType === "video" ? "video/*" : "audio/*"}" hidden></label></div><div data-media-play></div>` : ""}`;
+  if (part === "perf") return html`${perf}<div class="cwwv" aria-hidden="true">${raw("<i></i>".repeat(47))}</div>`;
+  const score = html`${s.score ? html`<div class="cwfile"${part ? "" : raw(' style="margin-top:12px"')}><span>${s.score.mimeType === "application/pdf" ? "PDF" : "IMG"}</span><div><b>${t("od.score_file")}</b><small>${s.score.expired ? t("viewer.score_expired") : t("od.score_sub")}</small></div>${s.score.expired ? "" : html`<button type="button" class="b sm" data-score-dl="${s.score.id}">${t("od.dl")}</button>`}</div>` : imslpBox(s)}`;
+  return part ? score : html`${perf}${score}`;
 }
 /** materialBox 안 버튼 동작(내려받기 · 내려받은 파일 열기 · 악보 내려받기). root에 한 번만 건다 */
 export function bindMaterial(root) {

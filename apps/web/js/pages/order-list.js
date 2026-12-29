@@ -81,6 +81,7 @@ export async function ordersPage(el, { query = {} } = {}) {
   let orders = [];
   // 카드에 쓰는 덧붙임: 가장 최근 제출(곡 이름 · 길이 · 결과 화면 주소), 정책 일수
   const subs = new Map();
+  const pays = new Map(); // 결제 수단 이름(결제사가 돌려준 값)
   const x = { acceptHours: null, autoDays: null, writeHours: null };
   const load = async () => {
     let cursor;
@@ -93,7 +94,8 @@ export async function ordersPage(el, { query = {} } = {}) {
   };
   /** 목록 응답에 없는 것(연주 길이 · 결과 화면 주소 · 정책 일수)을 채운다 — 화면에 먼저 그리고 뒤따라 고친다 */
   const enrich = async () => {
-    const [policy, expert] = await Promise.all([api.refundPolicy().catch(() => null), orders[0] ? api.expert(orders[0].expertId).catch(() => null) : null]);
+    const [policy, expert, paid] = await Promise.all([api.refundPolicy().catch(() => null), orders[0] ? api.expert(orders[0].expertId).catch(() => null) : null, api.payments({}).catch(() => null)]);
+    for (const p of paid?.payments ?? []) if (p.method) pays.set(p.orderId, p.method.replace(/\s*\*+\d*$/, ""));
     x.acceptHours = policy?.orderAcceptHours ?? null;
     x.writeHours = policy?.orderFeedbackDeadlineHours ?? null;
     x.autoDays = expert?.expert?.policies?.order_auto_confirm_days ?? null;
@@ -108,10 +110,8 @@ export async function ordersPage(el, { query = {} } = {}) {
     const show = orders.filter(f);
     const [a, w] = [periodText(x.acceptHours), periodText(x.writeHours)];
     return html`<div class="tabs oc" role="tablist">${MY_TABS.map(([k, n, g]) => html`<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${n}<em>${orders.filter(g).length}</em></button>`)}</div>
-      <div class="sordl" style="padding-bottom:40px">${orders.length
-        ? html`${show.length ? show.map((o) => orderCard(o, subs.get(o.id), x)) : html`<div class="w17no"><b>${tr("v17c.list_none")}</b></div>`}
-          <p class="note" style="margin-top:16px">${a && w ? `${tr("v17c.list_note", { a, w })} ` : ""}${x.autoDays ? tr("v17c.list_note2", { c: tr("unit.days", { n: x.autoDays }) }) : ""}</p>`
-        : state.empty(tr("v15.orders_empty"), tr("v15.orders_empty_sub"), html`<a class="b" href="/">${tr("orders.020")}</a>`)}</div>`;
+      <div class="sordl" style="padding-bottom:40px">${show.length ? show.map((o) => orderCard(o, subs.get(o.id), x, pays.get(o.id))) : state.empty(tr("v17c.list_none"))}
+          <p class="note" style="margin-top:6px">${a && w ? `${tr("v17c.list_note", { a, w })} ` : ""}${x.autoDays ? tr("v17c.list_note2", { c: tr("unit.days", { n: x.autoDays }) }) : ""}</p></div>`;
   };
   await view(listEl, load, draw);
   enrich().then(() => listEl.isConnected && (listEl.innerHTML = String(draw()))).catch(() => {});

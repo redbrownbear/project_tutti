@@ -2,7 +2,7 @@
 //  1 기본 정보(사진 · 이름 · 성별 · 출생연도 · 연락처)  2 가르치는 분야(큰 분류 · 장르 · 계열별 악기 · 파트)
 //  3 가르치는 학생(대상 · 잘 가르치는 단계 · 수업하는 나이)  4 학력(최종 학위 · 출신 학교 · 고등학교 추가)
 //  5 경력 · 수상(입상 경력 → 연주 활동 · 소속 → 재직 · 출강 학교(교수 체크) — 셋 중 하나 이상. 12.27 시안: 한 칸에 하나씩 「＋ 추가」)
-//  6 내 소개(한 줄 소개(필수 · 24자) · 전문 분야 · 자기소개 · 가르치는 방식 한 칸 · 소개 영상)  7 확인 · 제출(증명 서류 · 미리보기 · 동의)
+//  6 내 소개(한 줄 소개(필수 · 24자) · 자기소개 · 가르치는 방식 한 칸 · 소개 영상)  7 확인 · 제출(증명 서류 · 미리보기 · 동의)
 //  「대표 경력 한 줄」은 12.27 시안에서 없앴다 — 악보마켓 이름 옆 경력은 서버가 경력에서 자동으로 고른다(notes/market.ts)
 // 값은 F 한 곳에 두고, 누를 때마다 그 단계를 다시 그린다. 서버로는 profileBody(F)를 보낸다(값 검사는 서버가 다시 한다 — experts/profileFields.ts).
 // 선택지(분야 · 직위 · 전문 분야 · 단계 · 나이)는 서버 값 그대로 쓴다. 계열(건반 · 현악 …)은 화면에서 묶어 보여 주기만 한다.
@@ -15,12 +15,12 @@ import { PHOTO_ACCEPT } from "../upload.js";
 import { youtubeId } from "./credentials.js";
 
 export const STEPS = [
-  { k: "base", n: t("ob.s_basic"), q: t("o16.q_base"), d: t("o16.d_base"), m: 1 },
-  { k: "field", n: t("join.s_field"), q: t("o16.q_field"), d: t("o16.d_field"), m: 1 },
-  { k: "who", n: t("v15.target"), q: t("o16.q_who"), d: t("o16.d_who"), m: 1 },
+  { k: "base", n: t("ob.s_basic"), q: t("o16.q_base"), m: 1 },
+  { k: "field", n: t("join.s_field"), q: t("o16.q_field"), m: 1 },
+  { k: "who", n: t("v15.target"), q: t("o16.q_who"), m: 1 },
   { k: "edu", n: t("teacher.education"), q: t("o16.q_edu"), d: t("o16.d_edu"), m: 1 },
-  { k: "car", n: t("join.s_career"), q: t("o16.q_car"), d: t("o16.d_car"), m: 2 },
-  { k: "me", n: t("ob.s_intro"), q: t("o16.q_me"), d: t("o16.d_me"), m: 2 },
+  { k: "car", n: t("join.s_career"), q: t("o16.q_car"), m: 2 },
+  { k: "me", n: t("ob.s_intro"), q: t("o16.q_me"), m: 2 },
   { k: "doc", n: t("o16.s_submit"), q: t("o16.q_doc"), d: t("o16.d_doc"), m: 1 },
 ];
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
@@ -30,15 +30,12 @@ const WHO = [
   ["hadv", t("goal.hadv"), t("o16.who_hadv_sub")],
 ];
 export const WHO_NAME = Object.fromEntries(WHO.map(([k, n]) => [k, n]));
-// 「특히 잘 가르치는 단계」는 고른 대상마다 하나 이상 고른다(웹 v17). 취미 심화도 물어본다(12-26 사용자 결정, 시안 최종 화면과 다름)
-const LEVEL_GOALS = ["major", "hobby", "hadv"];
-// 학생 나이를 아직 안 골랐으면 고른 단계에 맞춰 미리 골라 둔다(웹 v17). 손대면 그대로 둔다
-const LEVEL_AGES = { "예중 · 예고 입시": ["ele", "teen"], "음대 입시": ["teen"], "음대생 · 졸업 연주": ["univ"], "콩쿠르 · 유학": ["teen", "univ"] };
+// 「특히 잘 가르치는 단계」는 취미 초보에게만 묻고 하나 이상 고른다(시안 v17). 예전에 고른 다른 대상의 단계는 그대로 두고 보내기만 한다
+const LEVEL_GOALS = ["hobby"];
+// 학생 나이를 아직 안 골랐으면 고른 대상에 맞춰 미리 골라 둔다. 손대면 그대로 둔다
 function autoAge(F) {
   if (F.ageT) return;
-  const picked = new Set(LEVEL_GOALS.filter((g) => F.who[g]).flatMap((g) => F.lv[g]).flatMap((l) => LEVEL_AGES[l] ?? []));
-  if (F.who.hobby || F.who.hadv) picked.add("adult");
-  if (F.who.major && !picked.size) picked.add("teen");
+  const picked = new Set([...(F.who.major ? ["teen", "univ"] : []), ...(F.who.hobby || F.who.hadv ? ["adult"] : [])]);
   F.age = AGES.map(([k]) => k).filter((k) => picked.has(k));
 }
 /** 고른 대상 중 단계를 하나도 안 고른 것 */
@@ -59,10 +56,6 @@ export const HEADLINE_MAX = 24;
 const MAX_AFF = 8;
 const MAX_AW = 20;
 const MAX_PERF = 10;
-// 전문 분야: 값은 서버 그대로(한국어), 순서는 시안
-export const SPECS = ["입시", "콩쿠르", "유학 준비", "무대 · 오디션", "기초", "테크닉", "음악 해석", "초견", "반주", "앙상블", "취미 · 성인", "이론 · 화성"];
-const SPEC_LABEL = { "입시": t("profile_v14.025"), "콩쿠르": t("profile_v14.026"), "기초": t("profile_v14.027"), "테크닉": t("profile_v14.028"), "음악 해석": t("profile_v14.029"), "초견": t("profile_v14.030"), "이론 · 화성": t("profile_v14.031"), "앙상블": t("profile_v14.032"), "반주": t("profile_v14.033"), "무대 · 오디션": t("profile_v14.034"), "유학 준비": t("profile_v14.035"), "취미 · 성인": t("profile_v14.036") };
-export const specName = (s) => SPEC_LABEL[s] ?? td(s);
 export const DOCS = [
   ["education", t("ob.doc_edu"), t("o16.doc_edu_hint")],
   ["employment", t("ob.doc_career"), t("o16.doc_car_hint")],
@@ -106,7 +99,7 @@ export function formState({ profile = null, form = null, contact = null, photoId
     gen: first?.genre ?? "classical",
     cats,
     who: Object.fromEntries((p.lessonGoals ?? []).map((g) => [g, true])),
-    lv: Object.fromEntries(LEVEL_GOALS.map((g) => [g, [...levelValues(g, lv[g])]])),
+    lv: Object.fromEntries(Object.keys(LEVELS).map((g) => [g, [...levelValues(g, lv[g])]])),
     age: [...(p.teachAges ?? [])],
     ageT: !!p.teachAges?.length,
     deg,
@@ -189,9 +182,11 @@ export function profileBody(F) {
 const chip = (attr, val, on, label, dis = false) => html`<button type="button" class="obch${on ? " on" : ""}${dis ? " dis" : ""}" ${raw(attr)}="${val}"${dis ? raw(" disabled") : ""}>${label}</button>`;
 const inp = (F, k, ph, max, type = "") => html`<input class="obin" data-obf="${k}" value="${F[k]}" placeholder="${ph}" maxlength="${max}"${type ? raw(` type="${type}"`) : ""} autocomplete="off">`;
 /** need: 1 필수 · 0 선택 · 그 밖은 표시 없음 */
-export const lab = (title, sub = "", need = -1) =>
-  html`<div class="oblab"><b>${title}${need === 1 ? html` <i class="obrq">${t("join.required")}</i>` : need === 0 ? html` <i class="obop">${t("join.optional")}</i>` : ""}</b>${sub ? html`<small>${sub}</small>` : ""}</div>`;
-export const grp = (title, sub, need, body, attrs = "") => html`<section class="obg"${raw(attrs)}>${lab(title, sub, need)}${body}</section>`;
+// 「어디에 보여요?」 버튼이 붙는 칸(내 소개) → 팝업은 join.js wherePopup
+const where = (key, title) => html`<button type="button" class="whb" data-whb="${key}" aria-haspopup="dialog" aria-label="${t("v17a.wh_aria", { name: title })}">${t("v17a.wh_btn")}</button>`;
+export const lab = (title, sub = "", need = -1, wh = "") =>
+  html`<div class="oblab${wh ? " whl" : ""}"><b>${title}${need === 1 ? html` <i class="obrq">${t("join.required")}</i>` : need === 0 ? html` <i class="obop">${t("join.optional")}</i>` : ""}</b>${sub ? html`<small>${sub}</small>` : ""}${wh ? where(wh, title) : ""}</div>`;
+export const grp = (title, sub, need, body, wh = "") => html`<section class="obg">${lab(title, sub, need, wh)}${body}</section>`;
 
 function fieldGroups(F, categories) {
   const kids = categories.filter((c) => c.parentId === F.big);
@@ -202,20 +197,18 @@ function fieldGroups(F, categories) {
 
 /**
  * 그 단계의 칸.
- * ctx: { categories, docs(올린 서류), docsHtml(7단계 서류 칸), preview(7단계 미리보기), extra(7단계 덧붙일 칸), invite(초대코드 칸 html) }
+ * ctx: { categories, docs(올린 서류), docsHtml(7단계 서류 칸), preview(7단계 미리보기), invite(추천인 코드 칸 html), landing(첫 화면 사진 동의 칸 — 마이페이지 수정에서만) }
  */
 export function stepBody(F, S, ctx = {}) {
   const k = STEPS[S].k;
   if (k === "base") {
     return html`${grp(t("ob.photo"), t("ob.photo_hint"), 1, html`<div class="obphoto"><label class="pf">${F.photoUrl ? html`<img src="${F.photoUrl}" alt="">` : html`<span>＋</span>`}<input type="file" data-obphoto accept="${PHOTO_ACCEPT}" hidden></label>
-        <div><p data-obphm>${t("o16.photo_use")}</p><label class="lnk">${F.photoUrl || F.photoId ? t("o16.photo_change") : t("o16.photo_up")}<input type="file" data-obphoto accept="${PHOTO_ACCEPT}" hidden></label></div></div>`)}
+        <div><p data-obphm></p><label class="lnk">${F.photoUrl || F.photoId ? t("o16.photo_change") : t("o16.photo_up")}<input type="file" data-obphoto accept="${PHOTO_ACCEPT}" hidden></label></div></div>`)}
       ${grp(t("join.name"), "", 1, html`${inp(F, "nm", t("o16.ph_name"), 20)}${inp(F, "en", t("o16.ph_en"), 40)}`)}
-      <div class="obrow2">${grp(t("credentials.032"), t("o16.sex_sub"), 1, html`<div class="obseg">${[["female", t("credentials.034")], ["male", t("credentials.035")]].map(([v, n]) => chip("data-obsex", v, F.sex === v, n))}</div>`)}
-        ${grp(t("o16.birth"), t("o16.birth_sub"), 1, inp(F, "by", t("o16.ph_birth"), 4, "tel"))}</div>
-      ${grp(t("ob.contact"), t("ob.contact_hidden"), 1, html`<div class="w15ct"><label><span>${t("o16.phone")}</span>${inp(F, "tel", t("o16.ph_phone"), 13, "tel")}</label><label><span>${t("ob.email")}</span>${inp(F, "em", t("o16.ph_email"), 60, "email")}</label></div>
-        <p class="w15cn">${t("o16.contact_why")}</p>`)}
-      ${ctx.invite ?? ""}
-      <p class="obhint">${t("o16.anon_hint", { my: t("hd.mypage") })}</p>`;
+      <div class="obrow2">${grp(t("credentials.032"), "", 1, html`<div class="obseg">${[["female", t("credentials.034")], ["male", t("credentials.035")]].map(([v, n]) => chip("data-obsex", v, F.sex === v, n))}</div>`)}
+        ${grp(t("o16.birth"), "", 1, inp(F, "by", t("o16.ph_birth"), 4, "tel"))}</div>
+      ${grp(t("ob.contact"), t("ob.contact_hidden"), 1, html`<div class="w15ct"><label><span>${t("o16.phone")}</span>${inp(F, "tel", t("o16.ph_phone"), 13, "tel")}</label><label><span>${t("ob.email")}</span>${inp(F, "em", t("o16.ph_email"), 60, "email")}</label></div>`)}
+      ${ctx.invite ?? ""}`;
   }
   if (k === "field") {
     const cats = ctx.categories ?? [];
@@ -228,42 +221,39 @@ export function stepBody(F, S, ctx = {}) {
         ${names.length ? html`<p class="obsel">${t("o16.picked")} · <b>${names.join(", ")}</b></p>` : ""}`)}`;
   }
   if (k === "who") {
-    const lvGoals = LEVEL_GOALS.filter((g) => F.who[g]);
-    return html`${grp(t("v15.target"), t("o16.multi"), 1, html`<div class="obls">${WHO.map(([v, n, sub]) => html`<button type="button" class="${F.who[v] ? "on" : ""}" data-obwho="${v}" aria-pressed="${!!F.who[v]}"><i></i><span><b>${n}</b><small>${sub}</small></span></button>`)}</div>`)}
-      ${lvGoals.length ? grp(t("o16.lv"), t("o16.lv_sub"), 1, html`${lvGoals.map((g) => html`<div class="w17ls">${lvGoals.length > 1 ? html`<small>${WHO_NAME[g]}</small>` : ""}<div class="obwrap">${LEVELS[g].map((l) => html`<button type="button" class="obch${F.lv[g].includes(l) ? " on" : ""}" data-oblv="${g}" data-v="${l}" aria-pressed="${F.lv[g].includes(l)}">${levelName(g, l)}</button>`)}</div></div>`)}`) : ""}
-      ${grp(t("tv.target_age"), F.ageT || !F.age.length ? t("v17a.age_sub") : t("v17a.age_auto"), 1, html`<div class="obwrap">${AGES.map(([v, n]) => chip("data-obage", v, F.age.includes(v), html`${n} <small>${AGE_RANGE[v]}</small>`))}</div>`)}`;
+    return html`${grp(t("v15.target"), t("o16.multi"), 1, html`<div class="obls">${WHO.map(([v, n, sub]) => html`<button type="button" class="${F.who[v] ? "on" : ""}" data-obwho="${v}" aria-pressed="${String(!!F.who[v])}"><i></i><span><b>${n}</b><small>${sub}</small></span></button>`)}</div>`)}
+      ${LEVEL_GOALS.filter((g) => F.who[g]).map((g) => grp(t("o16.lv"), WHO_NAME[g], 1, html`<div class="w17ls"><div class="obwrap">${LEVELS[g].map((l) => html`<button type="button" class="obch${F.lv[g].includes(l) ? " on" : ""}" data-oblv="${g}" data-v="${l}" aria-pressed="${String(F.lv[g].includes(l))}">${levelName(g, l)}</button>`)}</div></div>`))}
+      ${grp(t("tv.target_age"), "", 1, html`<div class="obwrap obage">${AGES.map(([v, n]) => chip("data-obage", v, F.age.includes(v), html`${n} <small>${AGE_RANGE[v]}</small>`))}</div>`)}`;
   }
   if (k === "edu") {
     const rows = SCHOOLS.slice(0, SLOTS[F.deg] ?? 2).filter(([v]) => v !== "hs" || F.hsOn);
     return html`${grp(t("profile_v14.057"), "", 1, html`<div class="obseg">${DEGREES.map(([v, n]) => chip("data-obdeg", v, F.deg === v, n))}</div>`)}
-      ${grp(t("credentials.077"), F.deg ? t("o16.sch_sub") : t("o16.sch_sub_none"), 0, html`<div class="obst">${rows.map(([v, n, ph]) => html`<label${v === "hs" ? raw(' class="hsx"') : ""}><span>${n}</span><input class="obin" data-obsch="${v}" value="${F.sch[v]}" placeholder="${ph}" maxlength="40" autocomplete="off">${v === "hs" ? html`<button type="button" class="obx" data-obhsx aria-label="${t("credentials.020")}">✕</button>` : ""}</label>`)}</div>
+      ${grp(t("credentials.077"), "", 0, html`<div class="obst">${rows.map(([v, n, ph]) => html`<label${v === "hs" ? raw(' class="hsx"') : ""}><span>${n}</span><input class="obin" data-obsch="${v}" value="${F.sch[v]}" placeholder="${ph}" maxlength="40" autocomplete="off">${v === "hs" ? html`<button type="button" class="obx" data-obhsx aria-label="${t("credentials.020")}">✕</button>` : ""}</label>`)}</div>
         ${F.hsOn ? "" : html`<button type="button" class="obaddw" data-obhsadd>＋ ${t("o16.hs_add")}</button>`}`)}`;
   }
   if (k === "car") {
     // 한 칸에 하나씩, 「＋ 추가」로 줄을 늘린다. 두 줄부터 ✕로 뺄 수 있다(12.27)
     const x = (attr, i, n) => (n > 1 ? html`<button type="button" class="obx" ${raw(attr)}="${i}" aria-label="${t("credentials.020")}">✕</button>` : "");
-    return html`<p class="obhint carhint${hasCareer(F) ? "" : " on"}">${raw(t("o16.car_hint"))}</p>
+    return html`<div class="obhw"><p class="obhint carhint${hasCareer(F) ? "" : " on"}">${raw(t("o16.car_hint"))}</p></div>
       ${grp(t("o16.aw"), t("o16.aw_sub"), -1, html`<div class="obaw">${F.aw.map((a, i) => html`<div class="r"><input class="obin" data-obaw="${i}" value="${a.title ?? ""}" placeholder="${t("o16.ph_aw")}" maxlength="80" autocomplete="off"><label><input type="checkbox" data-obawi="${i}"${a.intl ? raw(" checked") : ""}>${t("profile_v14.044")}</label>${x("data-obawx", i, F.aw.length)}</div>`)}
         <button type="button" class="obaddw" data-obawadd>＋ ${t("o16.aw_add")}</button></div>`)}
-      ${grp(t("profile_v14.065"), t("v17d.perf_sub"), -1, html`<div class="obaw">${F.perf.map((v, i) => html`<div class="r"><input class="obin" data-obpf="${i}" value="${v}" placeholder="${t("o16.ph_perf")}" maxlength="80" autocomplete="off">${x("data-obpfx", i, F.perf.length)}</div>`)}
+      ${grp(t("profile_v14.065"), t("v17d.perf_sub"), -1, html`<div class="obaw obpf">${F.perf.map((v, i) => html`<div class="r"><input class="obin" data-obpf="${i}" value="${v}" placeholder="${t("o16.ph_perf")}" maxlength="60" autocomplete="off">${x("data-obpfx", i, F.perf.length)}</div>`)}
         <button type="button" class="obaddw" data-obpfadd>＋ ${t("v17d.perf_add")}</button></div>`)}
-      ${grp(t("o16.aff"), t("o16.aff_sub"), -1, html`<div class="obaw">${F.aff.map((a, i) => html`<div class="r"><input class="obin" data-obaff="${i}" value="${a.school}" placeholder="${t("o16.ph_aff")}" maxlength="60" list="obschl" autocomplete="off"><label><input type="checkbox" data-obaffp="${i}"${a.prof ? raw(" checked") : ""}>${t("o16.prof")}</label>${x("data-obaffx", i, F.aff.length)}</div>`)}
+      ${grp(t("o16.aff"), "", -1, html`<div class="obaw">${F.aff.map((a, i) => html`<div class="r"><input class="obin" data-obaff="${i}" value="${a.school}" placeholder="${t("o16.ph_aff")}" maxlength="60" list="obschl" autocomplete="off"><label><input type="checkbox" data-obaffp="${i}"${a.prof ? raw(" checked") : ""}>${t("o16.prof")}</label>${x("data-obaffx", i, F.aff.length)}</div>`)}
         <datalist id="obschl">${(ctx.schools ?? []).map((s) => html`<option value="${s}"></option>`)}</datalist>
         <p class="obpn">${t("v17d.prof_note")}</p>
         <button type="button" class="obaddw" data-obaffadd>＋ ${t("o16.aff_add")}</button></div>`)}`;
   }
   if (k === "me") {
-    return html`${grp(t("join.headline"), t("o16.short_sub"), 1, html`${inp(F, "short", t("o16.ph_short"), HEADLINE_MAX)}<small class="obcnt" data-obcnt="short">${F.short.length} / ${HEADLINE_MAX}</small>`)}
-      ${grp(t("profile_v14.073"), t("o16.tags_sub"), 1, html`<div class="obwrap">${SPECS.map((s) => chip("data-obtag", s, F.tags.includes(s), specName(s), !F.tags.includes(s) && F.tags.length >= 5))}</div>`)}
-      ${grp(t("o16.intro"), t("o16.intro_sub"), 0, html`<div class="obta"><textarea class="obin" data-obf="intro" placeholder="${t("o16.ph_intro")}" maxlength="1000" rows="4">${F.intro}</textarea><small data-obcnt="intro">${F.intro.length} / 1000</small></div>`)}
-      ${grp(t("tv.intro_video"), t("o16.video_sub"), 0, inp(F, "yt", t("o16.ph_video"), 300))}
-      ${ctx.landing === false ? "" : grp(t("ob.landing_title"), "", 0, html`<label class="obck" style="margin:0"><input type="checkbox" data-oblanding${F.landing ? raw(" checked") : ""}><span><b>${t("ob.landing_agree")}</b><small>${t("ob.landing_note")}</small></span></label>`)}`;
+    return html`${grp(t("join.headline"), "", 1, html`${inp(F, "short", t("o16.ph_short"), HEADLINE_MAX)}<small class="obcnt"><span data-obcnt="short">${F.short.length} / ${HEADLINE_MAX}</span>${t("v17a.chars")}</small>`, "short")}
+      ${grp(t("o16.intro"), "", 0, html`<div class="obta"><textarea class="obin" data-obf="intro" placeholder="${t("o16.ph_intro")}" maxlength="1000" rows="4">${F.intro}</textarea><small data-obcnt="intro">${F.intro.length} / 1000</small></div>`, "intro")}
+      ${grp(t("tv.intro_video"), "", 0, inp(F, "yt", t("o16.ph_video"), 300), "yt")}
+      ${!ctx.landing ? "" : grp(t("ob.landing_title"), "", 0, html`<label class="obck" style="margin:0"><input type="checkbox" data-oblanding${F.landing ? raw(" checked") : ""}><span><b>${t("ob.landing_agree")}</b><small>${t("ob.landing_note")}</small></span></label>`)}`;
   }
   // 확인 · 제출
   return html`${grp(t("ob.s_docs"), t("o16.docs_sub"), 1, html`<div data-obdocs>${ctx.docsHtml ?? ""}</div>`)}
-    ${grp(t("o16.pv_title"), t("o16.pv_sub"), -1, html`<div data-obpv>${ctx.preview ?? ""}</div>`)}
-    <div class="obnote"><b>${t("o16.note_title")}</b><p>${t("o16.note_body", { menu: t("nav.pro_services") })}</p></div>
-    ${ctx.extra ?? ""}
+    ${grp(t("o16.pv_title"), "", -1, html`<div data-obpv>${ctx.preview ?? ""}</div>`)}
+    <div class="obnote"><b>${t("o16.note_title")}</b></div>
     <label class="obck"><input type="checkbox" data-obagree${F.agree ? raw(" checked") : ""}><span><b>${t("o16.agree")} <i>${t("join.required")}</i></b><small><a href="/terms" target="_blank" rel="noopener">${t("o16.terms")} ›</a> · <a href="/privacy" target="_blank" rel="noopener">${t("o16.privacy")} ›</a></small></span></label>`;
 }
 
@@ -305,7 +295,6 @@ export function missing(F, S, ctx = {}) {
   if (k === "me") {
     if (!F.short.trim()) m.push(["short", t("v17d.need_short")]);
     else if (F.short.trim().length > HEADLINE_MAX) m.push(["short", t("v17d.short_long", { n: HEADLINE_MAX })]);
-    if (!F.tags.length) m.push(["tags", t("o16.need_tags")]);
     if (F.yt.trim() && !youtubeId(F.yt)) m.push(["yt", t("credentials.072")]);
   }
   if (k === "doc") {
@@ -316,7 +305,7 @@ export function missing(F, S, ctx = {}) {
   return m;
 }
 export const errBox = (errs) => (errs.length ? html`<div class="oberr" role="alert"><b>${t("o16.err_title")}</b><ul>${errs.map(([, msg]) => html`<li>${msg}</li>`)}</ul></div>` : "");
-const ERR_SEL = { ph: ".obphoto .pf", sex: "[data-obsex]", inst: "[data-obinst]", who: "[data-obwho]", lv: ".w17ls:not(:has(.on)) [data-oblv]", age: "[data-obage]", deg: "[data-obdeg]", tags: "[data-obtag]", agree: ".obck:last-of-type" };
+const ERR_SEL = { ph: ".obphoto .pf", sex: "[data-obsex]", inst: "[data-obinst]", who: "[data-obwho]", lv: ".w17ls:not(:has(.on)) [data-oblv]", age: "[data-obage]", deg: "[data-obdeg]", agree: ".obck:last-of-type" };
 /** 빠진 칸에 빨간 테두리를 두르고, 첫 칸을 돌려준다(그리로 스크롤) */
 export function markErrors(root, errs) {
   let first = null;
@@ -384,7 +373,7 @@ export function onClick(F, c, ctx = {}) {
   } else if (d.obwho) {
     F.who[d.obwho] = !F.who[d.obwho];
     // 대상을 빼면 그 단계도 같이 뺀다
-    if (!F.who[d.obwho]) F.lv[d.obwho] = [];
+    if (!F.who[d.obwho] && LEVEL_GOALS.includes(d.obwho)) F.lv[d.obwho] = [];
     autoAge(F);
   } else if (d.oblv) {
     toggle(F.lv[d.oblv], d.v);
@@ -412,14 +401,11 @@ export function onClick(F, c, ctx = {}) {
     if (F.perf.length >= MAX_PERF) return { toast: t("profile_v14.079") };
     F.perf.push("");
   } else if (d.obpfx != null) F.perf.splice(Number(d.obpfx), 1);
-  else if (d.obtag) {
-    if (!F.tags.includes(d.obtag) && F.tags.length >= 5) return { toast: t("profile_v14.078") };
-    toggle(F.tags, d.obtag);
-  } else return false;
+  else return false;
   return true;
 }
 /** 그 단계의 필수 항목을 다 채웠는지(「다음」 버튼 색) */
-export const ready = (F, S, ctx) => (STEPS[S].k === "car" ? hasCareer(F) : missing(F, S, ctx).length === 0);
+export const ready = (F, S, ctx) => STEPS[S].k === "car" || missing(F, S, ctx).length === 0;
 
 /** 제목의 | 자리에서 줄을 바꾼다 */
 export const br = (s) => raw(String(html`${s}`).replace(/\|/g, "<br>"));

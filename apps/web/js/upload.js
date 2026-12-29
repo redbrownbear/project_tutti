@@ -59,7 +59,7 @@ function putFile(upload, file, onProgress) {
 }
 
 /** 영상 · 녹음이면 길이를 읽어 서버에 알린다(못 읽으면 보내지 않음). */
-function mediaDuration(file) {
+export function mediaDuration(file) {
   if (!/^(audio|video)\//.test(file.type)) return Promise.resolve(null);
   return new Promise((resolve) => {
     const m = document.createElement(file.type.startsWith("video") ? "video" : "audio");

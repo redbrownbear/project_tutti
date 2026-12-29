@@ -14,7 +14,7 @@ export function reupCard(o, s, reason) {
   const first = (m, yt) => [t("v17c.re_first"), yt ? "YouTube" : m ? bytesText(m.fileSize) : ""].filter(Boolean).join(" · ");
   return html`<div class="pn w17re" id="reup"><h3>${t("v17c.re_title")}</h3>${reason ? html`<p class="why">${t("v17c.re_why")} · ${reason}</p>` : ""}
     ${["video", "audio"].includes(o.service?.mediaType) ? row("score", t("v17c.re_score"), s?.score ? first(s.score) : s?.scoreImslp ? `IMSLP · ${s.scoreImslp.name}` : t("v17c.v_none"), "score") : ""}
-    ${row("play", t("v17c.re_play"), first(s?.media, s?.youtube), o.service?.mediaType ?? "score")}
+    ${row("play", video ? t("w16c.up_video") : o.service?.mediaType === "audio" ? t("w16c.up_audio") : t("v17c.re_play"), first(s?.media, s?.youtube), o.service?.mediaType ?? "score")}
     ${video ? html`<input class="inp" data-re-yt inputmode="url" autocomplete="off" style="margin-top:8px" aria-label="${t("v17c.re_yt")}" placeholder="${t("v17c.re_yt")}">` : ""}
     ${video ? html`<p class="note" data-re-face hidden>${t("v17d.re_face_note")}</p>` : ""}
     <label class="lab" for="reMsg">${t("v17c.re_msg")} <small>${t("v16.rq_optional")}</small></label><textarea class="inp" id="reMsg" rows="2" maxlength="1000" placeholder="${t("v17c.re_msg_ph")}"></textarea>

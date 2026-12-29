@@ -8,7 +8,7 @@ import { LESSON_STEPS, MEDIA_TYPE, NOTE_STEPS, ORDER_STEPS, ORDER_STEPS_EXPERT, 
 import { t as tr, td } from "../shared/i18n.js";
 import { busy, bytesText, confirmDialog, dateText, esc, html, raw, toast, view, won } from "../shared/ui.js";
 import { proOrderPage } from "./pro-order.js";
-import { askEscalate, buyerCritDetail, payDone } from "./order-buyer.js";
+import { askEscalate, buyerCritDetail, findPayment, payConfirm, payDone, payMethodText } from "./order-buyer.js";
 import { bindFold } from "./order-info.js";
 import { mountReup } from "./order-reup.js";
 import { timeline, actions, renderSimilar, REVISION_PRESETS, FIX_REASONS, extendLen, fixPanel, followUp, lessonPanel } from "./order-panels.js";
@@ -48,33 +48,32 @@ export async function orderPage(el, ctx) {
         ? []
         : ((await api.submissions(order.id)).submissions ?? []);
       // 학생 쪽 악보 코멘트(웹 v16): 선생님 카드 · 정책 일수를 같이 읽는다(없어도 화면은 그린다)
-      const buyerCrit = order.myRole !== "expert" && (order.service?.kind ?? "crit") === "crit" && !isCritDraft(order);
-      const [expert, policy] = buyerCrit ? await Promise.all([api.expert(order.expertId).then((r) => r.expert).catch(() => null), api.refundPolicy().catch(() => null)]) : [null, null];
-      // 결제 완료 화면: 결제 수단은 결제사가 돌려준 값(내 결제 내역)에서 읽는다
-      const pay = buyerCrit && ctx.query?.done === "1" ? await api.payments({}).then((r) => (r.payments ?? []).find((p) => p.orderId === order.id)).catch(() => null) : null;
-      return { order, subs, buyerCrit, expert, policy, pay };
+      const buyerCrit = order.myRole !== "expert" && (order.service?.kind ?? "crit") === "crit";
+      if (buyerCrit && isCritDraft(order) && !subs.length) return { order, toSubmit: true };
+      // 결제 수단은 결제사가 돌려준 값(내 결제 내역)에서 읽는다
+      const [expert, policy, pay] = buyerCrit ? await Promise.all([api.expert(order.expertId).then((r) => r.expert).catch(() => null), api.refundPolicy().catch(() => null), findPayment(order.id)]) : [null, null, null];
+      order.payMethod = payMethodText(pay);
+      return { order, subs, buyerCrit, expert, policy };
     },
-    ({ order: o, subs, toMarket, buyerCrit, expert, policy, pay }) => {
-      if (toMarket) return "";
+    ({ order: o, subs, toMarket, buyerCrit, expert, policy, toSubmit }) => {
+      if (toMarket || toSubmit) return "";
       const role = o.myRole;
       window.dispatchEvent(new CustomEvent("lessonlink:role", { detail: { role, lesson: o.service?.kind === "lesson" } }));
-      if (buyerCrit) return ctx.query?.done === "1" && o.status === "submitted" ? payDone(o, subs, { policy, pay }) : buyerCritDetail(o, subs, { expert, policy });
+      // 결제 전: 자료를 올렸으면 결제 내용 확인(자료가 없으면 위에서 올리기 화면으로 보낸다)
+      if (buyerCrit && isCritDraft(o)) return payConfirm(o, subs, { expert, policy });
+      if (buyerCrit) return ctx.query?.done === "1" && o.status === "submitted" ? payDone(o, subs, { policy }) : buyerCritDetail(o, subs, { expert, policy });
       const STEPS = o.service?.kind === "lesson" ? LESSON_STEPS : o.service?.kind === "note" ? NOTE_STEPS : role === "expert" ? ORDER_STEPS_EXPERT : ORDER_STEPS;
       let idx = STEPS.reduce((n, s, i) => (s[1].includes(o.status) ? i : n), -1);
       // 먼저 결제한 레슨: 결제(1) → 선생님 확정(2) → 레슨 완료(3)
       if (o.service?.kind === "lesson" && o.status === "scheduled") idx = awaitingAccept(o) ? 1 : 2;
       const lesson = o.service?.kind === "lesson";
-      // 결제 전 코멘트는 아직 주문이 아니다(주문 내역에 없음) → 선생님 프로필로 돌아가고 '결제 전'으로 보인다
-      const draft = isCritDraft(o);
       const back = lesson
         ? html`<a class="back" href="/lessons${role === "expert" ? "?as=expert" : ""}">${role === "expert" ? tr("orders.029") : tr("orders.030")}</a>`
-        : draft ? html`<a class="back" href="/teachers/${o.expertId}">${tr("request.teacher_profile")}</a>`
         : role === "expert" ? html`<a class="back" href="/pro">${tr("orders.031")}</a>` : html`<a class="back" href="/orders">${tr("orders.032")}</a>`;
-      return html`<div class="wrap"><div class="pgh">${back}<div>${draft ? raw(`<span class="st m">${tr("status.crit_draft")}</span>`) : raw(statusChip(o.status, role, o.service?.kind, awaitingAccept(o)))}</div>
+      return html`<div class="wrap"><div class="pgh">${back}<div>${raw(statusChip(o.status, role, o.service?.kind, awaitingAccept(o)))}</div>
         <h1>${o.service?.title ?? tr("orders.015")}</h1>
         <p>${role === "expert" ? tr("orders.008") : `${teacherName(o.service?.expertDisplayName)}`} ${tr("orders.068", { name: td(o.service?.category?.name) ?? "", created: dateText(o.createdAt) })}</p></div>
         <div class="cols af"><div>
-          ${draft ? html`<div class="alert" style="margin-bottom:16px"><b>${tr("orders.draft_title")}</b><p style="margin-top:4px">${tr("orders.draft_body")}</p></div>` : ""}
           ${o.status === "cancelled" ? html`<div class="alert gd" style="margin-bottom:16px"><b>${tr("orders.033")}</b></div>` : ""}
           ${o.status === "refunded" ? html`<div class="alert gd" style="margin-bottom:16px"><b>${tr("orders.034")}</b><p style="margin-top:4px">${won(o.amountKrw)}${o.refundedAt ? ` · ${dateText(o.refundedAt, true)}` : ""}${tr("orders.035")}</p></div>` : ""}
           ${o.noResponse && role !== "expert" ? html`<div class="pn" id="similar"><h3>${tr("orders.038")} <small>${td(o.service?.category?.name) ?? ""}</small></h3><p class="sub">${tr("orders.039", { noResponse: o.noResponse === "accept" ? tr("orders.036") : tr("orders.037") })}</p><div class="sim-list"></div></div>` : ""}
@@ -107,12 +106,15 @@ export async function orderPage(el, ctx) {
     },
   );
   if (!data) return;
+  if (data.toSubmit) return go(`/orders/${data.order.id}/submit`, { replace: true });
   if (data.toMarket) return go(`/market/${data.order.noteId}?paid=${data.order.id}`, { replace: true });
   const o = data.order;
   if (o.lesson) renderMaterials(el.querySelector("#mats"), o);
   if (o.noResponse && o.myRole !== "expert") renderSimilar(el.querySelector("#similar .sim-list"), o);
   if (data.buyerCrit) {
     const cols = el.querySelector(".cols"); // 신청 완료 화면에는 없다
+    const agrees = [...el.querySelectorAll("[data-agree]")]; // 결제 내용 확인: 둘 다 동의해야 결제할 수 있다
+    for (const x of agrees) x.addEventListener("change", () => (el.querySelector('[data-act="pay"]').disabled = !agrees.every((y) => y.checked)));
     if (cols) bindFold(cols);
     mountReup(el, o, data.subs[data.subs.length - 1], () => reload());
   }

@@ -1,6 +1,6 @@
 // 선생님 상세 · 카드 조각(웹 v15 ④ — 가입 항목 그대로 보여 준다). 공개 상세(teacher.js)와 가입 7단계 미리보기(join.js)가 같이 쓴다.
 //  - 히어로(웹 v16): 이름 · 큰 줄 = 한 줄 소개 · 작은 줄 = 장르 악기 · 나이대 · 라벨 최대 4개(재직 · 학위 학교 · 심사)
-//  - 선생님 소개: 자기소개 · 이런 학생을 가르쳐요(표 + 알약) · 가르치는 방식(칸) · 소개 영상(카드) · 전문 분야
+//  - 선생님 소개: 자기소개 · 이런 학생을 가르쳐요(표 + 알약) · 가르치는 방식(칸) · 소개 영상(카드)
 //  - 학력 · 경력: 확인 안내 · 최종 학위 · 출신 학교 · 재직 · 출강 · 입상(국제) · 심사 · 연주 활동 · 소속
 import { teachRole } from "../labels.js";
 import { LEVELS, TYPES, levelName, levelValues } from "../onboarding.js";
@@ -63,11 +63,10 @@ export function heroSub(tc, ageBand) {
   return [[genre, cats.map((c) => td(c.name)).join(" · ")].filter(Boolean).join(" "), ageBand].filter(Boolean).join(" · ");
 }
 
-/** 이런 학생을 가르쳐요: 레슨 대상 · 잘 가르치는 단계 · 수업하는 나이 */
+/** 이런 학생을 가르쳐요: 레슨 대상 · 잘 가르치는 단계(취미 초보만) · 학생 나이 */
 export function targetTable(tc) {
   const goals = tc.lessonGoals ?? [];
-  const levels = tc.lessonLevels ?? {};
-  const lv = TYPES.filter(([k]) => goals.includes(k)).flatMap(([k]) => levelValues(k, levels[k]).filter((l) => LEVELS[k].includes(l)).map((l) => levelName(k, l)));
+  const lv = goals.includes("hobby") ? levelValues("hobby", (tc.lessonLevels ?? {}).hobby).filter((l) => LEVELS.hobby.includes(l)).map((l) => levelName("hobby", l)) : [];
   const rows = [
     [t("tv.target_type"), TYPES.filter(([k]) => goals.includes(k)).map(([, n]) => n)],
     [t("tv.target_level"), lv],
@@ -100,15 +99,13 @@ export function bindIntroVideo(root) {
   });
 }
 
-/** 선생님 소개 칸 본문: 자기소개 → 이런 학생을 가르쳐요 → 가르치는 방식 → 소개 영상 → 전문 분야 */
+/** 선생님 소개 칸 본문: 자기소개 → 이런 학생을 가르쳐요 → 가르치는 방식 → 소개 영상 */
 export function aboutHtml(tc, media) {
-  const bio = (tc.bio ?? "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
-  const spec = [...(tc.specialties ?? []).map((x) => td(x)), ...(tc.categories ?? []).map((c) => td(c.name))];
-  return html`${bio.length ? html`<div class="abt x">${bio.map((p) => html`<p style="white-space:pre-line">${p}</p>`)}</div>` : html`<p class="sub">${t("teacher.no_bio")}</p>`}
+  const bio = (tc.bio ?? "").split(/\n+/).map((p) => p.trim()).filter(Boolean);
+  return html`${bio.length ? html`<div class="abt x">${bio.map((p) => html`<p>${p}</p>`)}</div>` : html`<p class="sub">${t("teacher.no_bio")}</p>`}
     ${targetTable(tc)}
     ${tc.teachingStyle ? html`<h6>${t("tv.style")}</h6><p class="w15how" style="white-space:pre-line">${tc.teachingStyle}</p>` : ""}
-    ${introVideo(media, tc.anonymous ? "" : tc.displayName ?? "")}
-    ${spec.length ? html`<h6>${t("profile_v14.073")}</h6><div class="spc">${[...new Set(spec)].map((x) => html`<span>${x}</span>`)}</div>` : ""}`;
+    ${introVideo(media, tc.anonymous ? "" : tc.displayName ?? "")}`;
 }
 
 /** 학력 · 경력 칸 본문(웹 v16 표). creds = 공개 경력(학교 · 확인 여부) — 없으면 프로필 값만 */
@@ -127,11 +124,11 @@ export function careerHtml(tc, creds = null) {
   ];
   if (schools.length) rows.push([t("credentials.077"), list(schools)]);
   const teaching = [...(c.teaching ?? []).map((x) => [x.school, teachRole(x.role)]), ...(creds?.schools ?? []).filter((s) => s.relation === "teaching").map((s) => [s.name, s.detail ?? ""])];
-  if (teaching.length) rows.push([t("tv.teaching"), list(teaching.map(([s, r]) => html`${s} <span class="w15r">${r}</span>`))]);
+  if (teaching.length) rows.push([t("tv.teaching"), list(teaching.map(([s, r]) => html`${s} <span class="w15r">${r}</span>${/^(정교수|부교수|조교수|교수)/.test(r) ? html`<i class="w15b">${t("o16.prof")}</i>` : ""}`))]);
   if ((c.awards ?? []).length) rows.push([t("v16.tp_awards"), list(c.awards.map((x) => html`${x.title}${x.year ? html` <span class="w15r">${x.year}</span>` : ""}${x.intl ? html`<i class="w15b ln">${t("teacher.intl")}</i>` : ""}`))]);
-  if ((c.judging ?? []).length) rows.push([t("teacher.judging"), list(c.judging)]);
+  if ((c.judging ?? []).length) rows.push([t("v16.row_judging"), c.judging.join(" · ")]);
   const stage = [...(c.performing ?? []), c.management].filter(Boolean);
-  if (stage.length) rows.push([t("profile_v14.065"), list(stage)]);
+  if (stage.length) rows.push([t("profile_v14.065"), stage.join(" · ")]);
   const verified = creds ? creds.verified : tc.verified;
   return html`${verified ? html`<p class="w15ok">✓ ${t("tv.verified")}</p>` : ""}
     ${rows.length ? html`<dl class="w15dl">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : html`<p class="sub">${t("credentials.080")}</p>`}`;

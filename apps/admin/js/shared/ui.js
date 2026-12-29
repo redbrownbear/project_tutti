@@ -39,6 +39,8 @@ export function won(n) {
   if (n == null || Number.isNaN(Number(n))) return "—";
   return t("common.won", { n: Number(n).toLocaleString("ko-KR") });
 }
+/** 큰 가격 표시: 숫자만 숫자 글씨체(.won)로 */
+export const wonHtml = (n) => raw(won(n).replace(/[\d,]+/, '<span class="won">$&</span>'));
 
 /** 날짜 · 시각은 보는 사람의 기기 시간대와 상관없이 한국 시간(KST, UTC+9)으로 보여 준다 */
 export function dateText(iso, withTime = false) {
@@ -155,9 +157,9 @@ export function confirmDialog({ title, body = "", fields = [], ok = t("common.ok
     const ov = document.createElement("div");
     ov.className = "dialog-ov";
     ov.innerHTML = String(html`<div class="dialog" role="dialog" aria-modal="true" aria-label="${title}">
-      <h3>${title}</h3>${body ? html`<p class="sub">${raw(body)}</p>` : ""}
+      <button type="button" class="xbtn" data-x aria-label="${t("common.close")}" hidden></button><h3>${title}</h3>${body ? html`<p class="sub">${raw(body)}</p>` : ""}
       ${fields.map(
-        (f) => html`<label class="lab">${f.label}${f.required ? " *" : ""}
+        (f) => html`<label class="lab${f.label ? "" : " nl"}">${f.label}${f.required ? " *" : ""}
           ${f.type === "textarea"
             ? html`<textarea class="inp" data-k="${f.key}" placeholder="${f.placeholder ?? ""}">${f.value ?? ""}</textarea>`
             : f.type === "select"

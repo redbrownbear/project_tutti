@@ -44,9 +44,10 @@ const OPEN_WITHOUT_LOGIN = new Set(["/login", "/login/test", "/test", "/terms", 
 
 // 지구본 언어 선택(머리줄, '선생님으로 시작하기' 왼쪽). 펼친 채로 다른 곳을 누르면 닫는다
 const GLOBE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>';
+const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0112 0v6l1.5 2h-15z"/><path d="M10 21h4"/></svg>';
 function langPicker() {
   return html`<details class="lang"><summary aria-label="${t("lang.label")}" title="${t("lang.label")}">${raw(GLOBE)}<span>${lang.toUpperCase()}</span></summary>
-    <div class="lang-menu" role="menu">${LANGS.map(([k, name]) => html`<button type="button" role="menuitemradio" aria-checked="${k === lang}" data-lang="${k}" class="${k === lang ? "on" : ""}">${name}</button>`)}</div></details>`;
+    <div class="lang-menu" role="menu">${LANGS.map(([k, name]) => html`<button type="button" role="menuitemradio" aria-checked="${String(k === lang)}" data-lang="${k}" class="${k === lang ? "on" : ""}">${name}</button>`)}</div></details>`;
 }
 document.addEventListener("click", (e) => {
   const pick = e.target.closest?.(".lang [data-lang]");
@@ -56,7 +57,7 @@ document.addEventListener("click", (e) => {
 // 주문 상세 · 코멘트 보기는 수강생 · 선생님이 같이 쓰는 화면이라, 선생님 모드에서 들어왔으면 선생님 메뉴를 그대로 둔다
 let teacherCtx = false;
 let lessonPath = null;
-const SHARED = /^\/(orders|submissions)\/[^/]+$|^\/chat(\/[^/]+)?$/;
+const SHARED = /^\/(orders|submissions)\/[^/]+$/;
 // 로그인 확인이 늦어도(네트워크 · Firebase 불러오기 실패) 3초 뒤에는 오른쪽 버튼을 보여 준다
 let headerTimedOut = false;
 setTimeout(() => {
@@ -81,11 +82,12 @@ function drawHeader() {
   if (teacherMode) right.push(html`<a class="fsw" href="/">${t("hd.to_student")}<i aria-hidden="true"></i></a>`);
   else if (session.user) right.push(html`<a class="fsw" href="${isTeacher() && !locked ? "/pro" : "/join"}">${t("hd.to_teacher")}<i aria-hidden="true"></i></a>`);
   else right.push(html`<a class="ftx" href="/join">${t("header.become_teacher")}</a>`);
+  if (teacherMode && !locked) right.push(html`<a class="bell" href="/my/notifications" aria-label="${t("w16c.my_menu_noti")}" title="${t("w16c.my_menu_noti")}">${raw(BELL)}</a>`);
   const meHref = teacherMode ? "/pro/profile" : "/my";
   // 프로필을 누르면 펼침: 이름 · 학생/선생님 · 로그인 방식 + 마이페이지 · 로그아웃(잠긴 동안은 로그아웃만)
   right.push(session.user
     ? html`<details class="pmenu"><summary class="fme${teacherMode ? " hme" : ""}${on([meHref, "/help", ...(teacherMode ? [] : ["/schedules"])]) ? " on" : ""}" title="${name ? t("header.user_name", { name }) : t("header.my_info")}" aria-label="${t("header.my_info")}"><i>${((teacherMode && session.expert?.displayName) || name || "나")[0]}</i>${teacherMode && session.expert?.displayName ? html`<span>${t("hd.teacher_name", { name: session.expert.displayName })}</span>` : ""}</summary>
-        <div class="lang-menu pm" role="menu"><div class="pmh"><b>${teacherMode && session.expert?.displayName ? t("hd.teacher_name", { name: session.expert.displayName }) : name}</b><small>${teacherMode ? t("common.teacher") : t("hd.student")} · ${loginMethod()}</small></div>
+        <div class="lang-menu pm" role="menu"><div class="pmh"><b>${teacherMode && session.expert?.displayName ? t("hd.teacher_name", { name: session.expert.displayName }) : name}</b><small>${!teacherMode ? t("hd.student") : !locked ? t("common.teacher") : session.expert?.status === "pending" ? t("hd.t_review") : t("hd.t_setup")} · ${loginMethod()}</small></div>
           ${teacherMode && locked ? "" : html`<a role="menuitem" href="${meHref}">${t("hd.mypage")}</a>`}<button type="button" role="menuitem" data-logout>${t("hd.logout")}</button></div></details>`
     : html`<a class="fbt ln" href="/login">${t("header.login")}</a>`);
   const lockedMenu = teacherMode && locked;
@@ -106,7 +108,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (e.target.closest?.("[data-logout]")) {
-    logout("/").catch(() => {});
+    logout("/").then(() => toast(t("hd.logged_out"))).catch(() => {});
     return;
   }
   for (const d of document.querySelectorAll("details.pmenu[open]")) if (!d.contains(e.target) || e.target.closest("a")) d.open = false;
@@ -142,9 +144,10 @@ const router = createRouter(routes, document.getElementById("app"), {
     current = ctx.path;
     // 가입 전체 화면(머리줄 · 바닥글 숨김)은 /join에서만
     if (current !== "/join") document.body.classList.remove("onb");
-    if (current.startsWith("/pro") || ((current === "/lessons" || current === "/chat") && new URLSearchParams(location.search).get("as") === "expert")) teacherCtx = true;
+    if (current.startsWith("/pro") || (current === "/lessons" && new URLSearchParams(location.search).get("as") === "expert")) teacherCtx = true;
     else if (!SHARED.test(current)) teacherCtx = false;
     drawHeader();
+    drawFooter(current);
     askSignup();
   },
 });
@@ -175,28 +178,46 @@ window.addEventListener("lessonlink:role", (e) => {
   drawHeader();
 });
 
-// 푸터 사업자 정보 — 값은 js/config.js의 business에서. 빈 칸은 빼고 보여 준다
-function drawFooter() {
+// 바닥글(웹 v17 시안): 소개 · 선생님 찾기 · 선생님 상세는 다섯 칸, 나머지 화면은 두 칸. 아래 사업자 정보는 둘 다 같다.
+// 사업자 정보 값은 js/config.js의 business에서. 빈 칸은 빼고 보여 준다
+const WIDE_FOOTER = /^\/(find|about|teachers)?(\/|$)/;
+const footCol = (title, links) => html`<div class="c"><h5>${title}</h5>${links.map(([href, name]) => html`<a href="${href}">${name}</a>`)}</div>`;
+function bizInfo() {
   const b = window.APP_CONFIG?.business ?? {};
-  const items = [
-    [t("footer.biz_name"), b.name],
-    [t("footer.biz_ceo"), b.ceo],
-    [t("footer.biz_no"), b.bizNo],
-    [t("footer.biz_mail_order"), b.mailOrderNo],
-    [t("footer.biz_address"), b.address],
-    [t("footer.support"), b.phone],
-    [t("footer.biz_email"), b.email],
-    [t("footer.biz_privacy"), b.privacyOfficer],
-    [t("footer.biz_hosting"), b.hosting],
-  ].filter((x) => x[1]);
+  const rows = [
+    [[t("footer.biz_name"), b.name], [t("footer.biz_ceo"), b.ceo], [t("footer.biz_no"), b.bizNo], [t("footer.biz_mail_order"), b.mailOrderNo]],
+    [[t("footer.biz_address"), b.address]],
+    [[t("footer.support"), b.phone], [t("footer.biz_email"), b.email], [t("footer.biz_privacy"), b.privacyOfficer], [t("footer.biz_hosting"), b.hosting]],
+  ].map((r) => r.filter((x) => x[1])).filter((r) => r.length);
   const digits = String(b.bizNo ?? "").replace(/\D/g, "");
   const check = digits.length === 10 ? html`<a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${digits}" target="_blank" rel="noopener">${t("footer.biz_check")} ↗</a>` : "";
-  // 한 줄씩 이어 쓰는 작은 글씨(내용이 없으면 줄째 뺀다)
-  document.getElementById("ftbiz").innerHTML = String(html`${items.length ? html`<p class="fbz">${items.map((x) => html`<span><em>${x[0]}</em>${x[1]}</span>`)}</p>` : ""}
-    <p class="cp">© ${new Date().getFullYear()} ${b.name || "Lesson Link"}. All rights reserved.${check ? html` ${check}` : ""}</p>`);
+  return html`${rows.map((r) => html`<p>${r.map((x) => html`<span>${x[0]} ${x[1]}</span>`)}</p>`)}
+    <p class="cp"><span>© ${new Date().getFullYear()} ${b.name || "LessonLink"}</span>${check ? html`<span>${check}</span>` : ""}</p>`;
+}
+let footKind = null;
+function drawFooter(path) {
+  const wide = WIDE_FOOTER.test(path);
+  if (footKind === wide) return; // 같은 바닥글이면 다시 그리지 않는다
+  footKind = wide;
+  const el = document.getElementById("ft");
+  el.className = wide ? "fft" : "ft0";
+  const logo = html`<a class="flogo" href="/" aria-label="${t("footer.brand_home")}"><img src="/img/logo.png" alt="LessonLink" height="26"></a>`;
+  const [t1, t2 = ""] = t("footer.tagline").split("|");
+  el.innerHTML = String(wide
+    ? html`<div class="fin"><div class="l">${logo}<p>${t1}<br>${t2}</p></div>
+        ${footCol(t("footer.col_student"), [["/find", t("nav.find_teacher")], ["/market", t("nav.market")]])}
+        ${footCol(t("footer.col_teacher"), [["/join", t("header.become_teacher")], ["/help", t("footer.settle_guide")]])}
+        ${footCol(t("footer.col_service"), [["/find", t("landing.mq_comment")], ["/market", t("nav.market")], ["/help", t("footer.fix_request")]])}
+        ${footCol(t("footer.support"), [["/help", t("footer.email_ask")]])}
+        ${footCol(t("footer.col_terms"), [["/privacy", t("footer.privacy_short")], ["/terms", t("footer.terms_short")], ["/refund", t("footer.refund")]])}</div>
+      <div class="fin bt"><div class="ftbiz">${bizInfo()}</div></div>`
+    : html`<div class="wrap"><div>${logo}</div>
+        ${footCol(t("footer.col_service"), [["/", t("nav.home")], ["/orders", t("v15.nav_my_comments")], ["/market", t("nav.market")], ["/join", t("header.become_teacher")]])}
+        ${footCol(t("footer.help"), [["/help", t("footer.support")], ["/terms", t("footer.terms")], ["/privacy", t("footer.privacy")], ["/refund", t("footer.refund")]])}</div>
+      <div class="wrap ftbiz">${bizInfo()}</div>`);
 }
 applyStatic();
-drawFooter();
+drawFooter(location.pathname);
 
 onSession(drawHeader);
 whenReady().then(drawHeader);

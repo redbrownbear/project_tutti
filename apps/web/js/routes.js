@@ -37,8 +37,6 @@ export const routes = [
   { path: "/notes/:id", page: lazy(() => import("./pages/notes.js"), (m) => m.notePage), pop: 1060 },
   { path: "/market", page: lazy(() => import("./pages/market.js"), (m) => m.marketPage) },
   { path: "/market/:id", page: lazy(() => import("./pages/market.js"), (m) => m.marketDetailPage) },
-  { path: "/chat", page: lazy(() => import("./pages/chat.js"), (m) => m.chatListPage), auth: true },
-  { path: "/chat/:id", page: lazy(() => import("./pages/chat.js"), (m) => m.chatPage), auth: true },
   { path: "/schedules", page: my("schedules"), pop: 900 },
   { path: "/my", page: my("home"), auth: true },
   { path: "/my/profile", page: my("profile"), auth: true, pop: 720 },

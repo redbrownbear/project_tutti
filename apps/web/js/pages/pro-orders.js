@@ -45,13 +45,14 @@ export async function proOrdersPage(el, { query = {} } = {}) {
       } while (cursor && out.length < 500);
       return out.filter((o) => o.paidAt);
     };
-    const [crit, notes, st, intake, pol, svc] = await Promise.all([
+    const [crit, notes, st, intake, pol, svc, accH] = await Promise.all([
       all("crit"),
       all("note"),
       api.settlements().catch(() => ({ settlements: [] })),
       api.acceptQuota().then((r) => r.intake).catch(() => null),
       session.expert?.id ? api.expert(session.expert.id).then((r) => r.expert?.policies ?? {}).catch(() => ({})) : {},
       api.myServices().then((r) => (r.services ?? []).find((s) => s.kind === "crit" && s.status !== "deleted") ?? null).catch(() => null),
+      api.refundPolicy().then((r) => r.orderAcceptHours).catch(() => null),
     ]);
     // 수락한 주문은 곡 · 익명 · 점수 요청을 제출에서, 쓰는 중이면 임시 저장 수를, 학생 보완 요청이 있으면 그 내용을 받는다
     const need = crit.filter((o) => o.reviewStartedAt && !["cancelled", "refunded"].includes(o.status)).slice(0, 80);
@@ -63,7 +64,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
       if (o.fixRequestOpen) x.fix = (await api.order(o.id)).order?.fixRequest ?? null;
       extra.set(o.id, x);
     });
-    return { crit, notes, settlements: st.settlements ?? [], intake, pol, svc, extra };
+    return { crit, notes, settlements: st.settlements ?? [], intake, pol, svc, extra, accDays: typeof accH === "number" ? Math.round(accH / 24) : 0 };
   }, () => "");
   if (!data) return;
   const net = new Map(data.settlements.filter((s) => s.status !== "cancelled").map((s) => [s.orderId, s]));
@@ -180,7 +181,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     }
     const list = listed();
     if (f.tab === "cx" && !list.length) return html`<div class="w15em"><b>${t("v17c.po_cx_none")}</b></div>`;
-    const fx = f.tab === "acc" ? html`<p class="note" style="margin-top:12px">${days ? t("po.acc_note", { n: days }) : t("po.acc_note_plain")}</p>` : "";
+    const fx = f.tab === "acc" ? html`<p class="note" style="margin-top:12px">${days && data.accDays ? t("po.acc_note", { a: data.accDays, n: days }) : t("po.acc_note_plain")}</p>` : "";
     return html`${list.length ? list.map(row) : L.length ? html`<div class="w15em"><b>${t("po.empty")}</b><span>${t("po.empty_sub")}</span></div>` : html`<div class="w15em"><b>${t("v17c.po_none")}</b><span>${t("v17c.po_none_sub")}</span></div>`}${fx}`;
   };
 
@@ -206,9 +207,9 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     const tab = (k, n, c) => html`<button type="button" class="${f.tab === k ? "on" : ""}" data-op-tab="${k}">${n}<em>${c}</em></button>`;
     const name = session.expert?.displayName ?? "";
     root.innerHTML = String(html`<section class="ophero"><div class="wrap"><div class="h"><h1>${raw(t("po.hero", { name: html`${name}`, m, n: monthL.length }))}</h1><p>${t("po.hero_sub", { m, d: now.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", day: "numeric" }).replace(/\D/g, ""), c: nc, k: monthL.length - nc })}</p></div>
-      <div class="opks">${card("run", t("po.tab_ing"), cnt(runL.length), t("po.k_run_sub", { amount: won(runL.reduce((a, x) => a + x.amt, 0)) }))}${card("soon", t("po.tab_soon"), cnt(soonL.length), t("po.k_soon_sub"), soonL.length ? "hot" : "")}${card("rv", t("po.tab_fix"), cnt(L.filter(rvT).length), O.length ? (minRv ? t("po.k_rv_due", { d: dday(minRv) }) : t("po.k_rv_open")) : nFX ? t("po.k_rv_wait") : t("po.k_rv_none"), O.length || nBK ? "hot" : "")}${card("done", t("po.k_done", { m }), won(sa), payAt ? t("po.k_done_sub", { n: dnM.length, d: md(payAt) }) : t("st.n_items", { n: dnM.length }), "dk")}</div></div></section>
+      <div class="opks">${card("run", t("po.tab_ing"), cnt(runL.length), t("po.k_run_sub", { amount: won(runL.reduce((a, x) => a + x.amt, 0)) }))}${card("soon", t("po.tab_soon"), cnt(soonL.length), t("po.k_soon_sub"), soonL.length ? "hot" : "")}${card("rv", t("po.tab_fix"), cnt(L.filter(rvT).length), O.length ? (minRv ? t("po.k_rv_due", { d: dday(minRv) }) : t("po.k_rv_open")) : nFX ? t("po.k_rv_wait") : t("po.k_rv_none"), O.length || nBK ? "hot" : "")}${card("done", t("po.k_done", { m }), won(sa).replace(/원$/, "<small>원</small>"), payAt ? t("po.k_done_sub", { n: dnM.length, d: md(payAt) }) : t("st.n_items", { n: dnM.length }), "dk")}</div></div></section>
       <div class="wrap opw">
-      ${data.intake ? html`<div class="pn oprcv"><div><b>${on ? t("po.rcv_on") : t("po.rcv_off")}</b><small>${on ? t("po.rcv_on_sub") : t("po.rcv_off_sub")}</small></div><button type="button" class="opsw${on ? " on" : ""}" data-op-on role="switch" aria-checked="${on}" aria-label="${t("po.rcv_label")}"><i></i></button></div>` : ""}
+      ${data.intake ? html`<div class="pn oprcv"><div><b>${on ? t("po.rcv_on") : t("po.rcv_off")}</b><small>${on ? t("po.rcv_on_sub") : t("po.rcv_off_sub")}</small></div><button type="button" class="opsw${on ? " on" : ""}" data-op-on role="switch" aria-checked="${String(on)}" aria-label="${t("po.rcv_label")}"><i></i></button></div>` : ""}
       <div class="ophd" id="opls"><h2>${t("po.list")}</h2><div class="optools"><label class="opq"><span>⌕</span><input id="opq" value="${f.q}" placeholder="${t("po.search_ph")}"></label><button type="button" class="b sm" data-op-xl>${t("po.excel_dl")}</button></div></div>
       <div class="tabs optabs">${tab("all", t("po.tab_all"), L.length)}${tab("acc", t("po.tab_accept"), L.filter(IN.acc).length)}${tab("run", t("po.tab_ing"), runL.length)}${tab("soon", t("po.tab_soon"), soonL.length)}${tab("rv", t("po.tab_fix"), L.filter(rvT).length)}${tab("ck", t("po.tab_check"), L.filter(ck).length)}${tab("done", t("po.tab_done"), dn.length)}${tab("cx", t("v17c.po_tab_cx"), L.filter(IN.cx).length)}</div>
       ${["rv", "cx"].includes(f.tab) ? "" : html`<div class="opfrow"><div class="tkc">${[["all", t("po.all_products")], ["crit", t("po.crit")], ["mk", t("nav.market")]].map(([k, n]) => html`<button type="button" class="${f.typ === k ? "on" : ""}" data-op-typ="${k}">${n}</button>`)}</div><div class="opsrt" role="group" aria-label="${t("po.sort")}"><span>${t("po.sort")}</span>${SORTS.map((k) => html`<button type="button" class="${f.sort === k ? "on" : ""}" data-op-sort="${k}">${t(`po.sort_${k}`)}</button>`)}</div></div>`}

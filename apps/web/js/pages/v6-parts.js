@@ -53,7 +53,7 @@ export function metaLine(tc) {
 /** 찜 하트(카드 오른쪽 위). 로그인 전에는 눌러도 로그인 안내만 나온다(찜되지 않음) */
 export function favButton(id, { fav = false, loggedIn = true } = {}) {
   return loggedIn
-    ? html`<button type="button" class="w17eh${fav ? " on" : ""}" data-fav="${id}" aria-pressed="${fav}" aria-label="${t("home.favorites")}">${IC.heart}</button>`
+    ? html`<button type="button" class="w17eh${fav ? " on" : ""}" data-fav="${id}" aria-pressed="${String(fav)}" aria-label="${t("home.favorites")}">${IC.heart}</button>`
     : html`<button type="button" class="w17eh" data-fav="${id}" aria-disabled="true" title="${t("v15.fav_login")}" aria-label="${t("v15.fav_login")}">${IC.heart}</button>`;
 }
 

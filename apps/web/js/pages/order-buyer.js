@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { ORDER_STATUS, teacherName } from "../labels.js";
 import { t as tr, td } from "../shared/i18n.js";
-import { confirmDialog, html, raw, toast, won } from "../shared/ui.js";
+import { busy, confirmDialog, html, raw, toast, won, wonHtml } from "../shared/ui.js";
 import { boldText, periodText, sentFold } from "./order-info.js";
 import { FIX_REASONS } from "./order-panels.js";
 import { reupCard } from "./order-reup.js";
@@ -70,7 +70,7 @@ export function critState(o, x = {}) {
         return {
           ...base, key: "refile", tab: "fix", labels: theirs, chip: ["y", k("s_fw")], note: k("l_fw"),
           steps: [step(k("st_acc"), "dn", acc), step(k("st_req"), "dn", md(reqAt)), step(k("st_reup"), "dn", md(o.resubmittedAt)), step(k("st_filecheck"), "cur"), step(k("st_write"), "", until(o.dueAt))],
-          now: o.dueAt ? k("n_fw", { d: md(o.dueAt) }) : k("l_fw"),
+          now: o.dueAt ? k("n_fw", { a: md(o.resubmittedAt), d: md(o.dueAt) }) : k("l_fw"),
         };
       }
       return {
@@ -92,8 +92,8 @@ export function critState(o, x = {}) {
         const n = f?.respondBy ? Math.round((Date.parse(f.respondBy) - Date.parse(f.createdAt)) / DAY) : 0;
         return {
           ...base, key: "ops", tab: "fix", chip: ["y", k("s_dp")],
-          steps: [step(k("st_arr"), "dn", arr), ...(noFix ? [step(k("st_issue"), "dn", md(o.issueReportedAt))] : [step(k("st_mine"), "dn", md(f?.createdAt)), step(k("st_reply"), "dn", late ? (n ? k("u_noans", { n }) : k("u_noans0")) : md(f?.resolvedAt))]), step(k("st_ops"), "cur", k("u_paused")), step(k("st_ck"))],
-          note: `${late ? k("l_dp_late") : k("l_dp")} · ${k("l_rv")}`, now: `${k(`n_dp_${o.opsReview}`)} ${k("n_dp")}`,
+          steps: [step(k("st_arr"), "dn", arr), ...(noFix ? [step(k("st_issue"), "dn", md(o.issueReportedAt))] : [step(k("st_mine"), "dn", md(f?.createdAt)), step(k("st_reply"), "dn", late ? (n ? k("u_noans", { n }) : k("u_noans0")) : md(f?.resolvedAt))]), step(k("st_ops"), "cur", k("u_paused")), step(k("st_ck"), "", k("u_paused"))],
+          note: `${late ? k("l_dp_late") : k("l_dp")} · ${k("l_rv")}`, now: `${late && f?.respondBy ? k("n_dp_late_d", { d: md(f.respondBy) }) : k(`n_dp_${o.opsReview}`)} ${k("n_dp")}`,
         };
       }
       if (f?.status === "waiting") {
@@ -124,14 +124,15 @@ export function critState(o, x = {}) {
         return {
           ...base, key: "nofile", tab: "cf", done: true, labels: theirs, chip: ["m", k("s_nf")], amSub: k("am_norefund"),
           steps: [step(k("st_acc"), "dn", acc), step(k("st_req"), "dn", md(reqAt)), step(k("st_reup"), "dn", k("u_noup")), step(k("st_end"), "cur", at)],
-          note: `${k("l_nf")} · ${k("am_norefund")}`, now: k("n_nf", { a: md(reqAt), d: at }),
+          note: `${k("l_nf")} · ${k("am_norefund")}`, now: o.materialDueAt ? k("n_nf_d", { a: md(reqAt), u: md(o.materialDueAt) }) : k("n_nf", { a: md(reqAt), d: at }),
         };
       }
+      const days = from && o.completedAt ? Math.round((Date.parse(o.completedAt) - from) / DAY) : 0;
       const end = o.completedBy === "auto" ? k("u_auto", { d: at }) : at;
       return {
         ...base, key: "done", tab: "cf", done: true, chip: ["g", k("s_cf")],
         steps: f ? [step(k("st_arr"), "dn", md(o.deliveredAt)), step(k("st_mine"), "dn", md(f.createdAt)), step(k("st_reply"), "dn", md(f.resolvedAt)), step(k("st_ck"), "dn", end)] : five(5, [paidAt, acc, "", md(o.deliveredAt), end]),
-        now: `${o.completedBy === "auto" ? k("n_cf_auto", { d: at }) : k("n_cf", { d: at })} ${k("n_cf2")}`,
+        now: `${o.completedBy === "auto" ? (days ? k("n_cf_auto_n", { n: days, d: at }) : k("n_cf_auto", { d: at })) : k("n_cf", { d: at })} ${k("n_cf2")}`,
       };
     }
     case "refund_requested":
@@ -150,7 +151,7 @@ export function critState(o, x = {}) {
       if (why === "deliver_timeout") {
         return {
           ...v, key: "auto", chip: ["m", k("s_auto")], steps: [step(k("st_recv"), "dn", paidAt), step(k("st_acc"), "dn", acc), step(k("st_write"), "", k("u_nodel")), step(k("st_autocx"), "cur", d)],
-          note: k("l_cx_late"), now: k("n_cx_late", { a: acc, d }) + refund,
+          note: k("l_cx_late"), now: (o.dueAt ? k("n_cx_late_d", { a: acc, u: md(o.dueAt) }) : k("n_cx_late", { a: acc, d })) + refund,
         };
       }
       const self = why === "buyer";
@@ -165,7 +166,7 @@ export function critState(o, x = {}) {
 }
 
 const bar = (cls, steps, dash = false) => html`<ol class="${cls}">${steps.map((s) => html`<li class="${s.c}"><i></i><b>${s.l}</b><small>${s.s || (dash ? "—" : "")}</small></li>`)}</ol>`;
-const labels = (v) => html`<span class="st y">${tr("w16c.kind")}</span>${v.labels.map(([c, n]) => html`<span class="oplb ${c}">${n}</span>`)}`;
+export const labels = (v) => html`<span class="st y">${tr("w16c.kind")}</span>${v.labels.map(([c, n]) => html`<span class="oplb ${c}">${n}</span>`)}`;
 /** 큰 진행 막대 + 「지금 상황」(주문 상세 · 코멘트 결과가 같이 쓴다) */
 export const flowBar = (v) => bar("opflow w17f", v.steps, true);
 export const nowBox = (v) => (v.now ? html`<div class="pn w17sit"><h3>${tr("w16c.now_title")}</h3><p class="w17now">${boldText(v.now)}</p></div>` : "");
@@ -196,8 +197,8 @@ export async function askEscalate(o) {
   return true;
 }
 
-/** 「내 코멘트」 카드 한 장. sub = 가장 최근 제출(없을 수 있다) */
-export function orderCard(o, sub, x) {
+/** 「내 코멘트」 카드 한 장. sub = 가장 최근 제출(없을 수 있다) · method = 결제 수단 이름 */
+export function orderCard(o, sub, x, method = "") {
   const v = critState(o, x);
   const delivered = sub && o.deliveredAt && ["feedback_completed", "completed"].includes(o.status);
   const href = delivered ? `/submissions/${sub.id}` : v.key === "upload" ? `/orders/${o.id}/submit` : `/orders/${o.id}`;
@@ -205,7 +206,7 @@ export function orderCard(o, sub, x) {
   return html`<a class="oprow sord${v.done ? " dn" : ""}" href="${href}"><div class="t">${labels(v)}<b>${pieceTitle(o, sub)}</b>
     <small>${teacherName(o.service?.expertDisplayName)} · ${tr("orders.012", { created: md(o.createdAt) })}${len ? ` · ${len}` : ""}</small>${v.note ? html`<em class="opdr">${v.note}</em>` : ""}</div>
     ${bar("opbar", v.steps)}
-    <span class="am">${won(o.amountKrw)}${v.amSub ? html`<small>${v.amSub}</small>` : ""}</span>
+    <span class="am">${won(o.amountKrw)}${v.amSub || method ? html`<small>${v.amSub || method}</small>` : ""}</span>
     ${v.btn ? html`<span class="b sm ${v.btn[0]}">${v.btn[1]}</span>` : html`<span class="st ${v.chip[0]}">${v.chip[1]}</span>`}</a>`;
 }
 
@@ -220,7 +221,12 @@ export function teacherMini(o, expert) {
   const sub = [td(o.service?.category?.name), days ? tr("w16c.t_reply", { n: days }) : ""].filter(Boolean).join(" · ");
   return html`<a class="tmini" href="/teachers/${o.expertId}"><i>${name.slice(0, 1)}${facePhoto(o.expertId)}</i><div><b>${name}</b><small>${sub}</small></div></a>`;
 }
-/** 결제 직후 「신청이 끝났어요」(결제창에서 ?done=1로 돌아온 때 한 번) */
+/** 이 주문의 결제 한 건(내 결제 내역에서). 못 찾으면 null */
+export const findPayment = (orderId) => api.payments({}).then((r) => (r.payments ?? []).find((p) => p.orderId === orderId) ?? null, () => null);
+/** 받는 것: 코멘트 노트 · 질문 답 · (골랐으면) 점수 · 한마디 — 한 줄에 하나 */
+const getsText = (s) => raw([tr("w16c.gets_1"), tr("v16.rq_get2"), ...(s?.wantScores ? [tr("v16.rq_get4")] : [])].map((x) => String(html`${x}`)).join("<br>"));
+/** 받는 것을 한 줄로(결제 내용 확인 · 신청 완료) */
+const getsLine = (s) => [tr("w16c.gets_1"), tr("v16.rq_get2"), tr("v16.rq_get3"), ...(s?.wantScores ? [tr("v16.rq_get4")] : [])].join(" ");
 /** 결제 수단 글: "신한 ****8821 · 일시불". 결제사가 돌려준 값만 쓴다(없으면 "") */
 export function payMethodText(p) {
   if (!p?.method) return "";
@@ -228,7 +234,26 @@ export function payMethodText(p) {
   return [p.method, m === 0 ? tr("v17d.pay_lump") : m > 0 ? tr("v17d.pay_months", { n: m }) : ""].filter(Boolean).join(" · ");
 }
 
-export function payDone(o, subs, { policy, pay } = {}) {
+/** 결제 전 「결제 내용을 확인해 주세요」: 자료를 올린 뒤 결제창으로 가기 전 화면 */
+export function payConfirm(o, subs, { expert, policy } = {}) {
+  const s = subs[subs.length - 1];
+  const a = periodText(policy?.orderAcceptHours);
+  const w = periodText(policy?.orderFeedbackDeadlineHours);
+  const len = o.service?.length;
+  const item = tr("v17c.pay_item", { title: o.service?.title ?? "" });
+  const agree = (k) => html`<label class="chk"><input type="checkbox" data-agree><span>${tr(k)}</span></label>`;
+  return html`<div class="wrap w17pay"><div class="pgh"><a class="back" href="/orders/${o.id}/submit">${tr("v17c.pay_back")}</a><h1>${tr("v17c.pay_title")}</h1></div>
+    <div class="cols"><div>
+      <div class="pn"><h3>${tr("v17c.pay_order")}</h3><a class="tmini" href="/teachers/${o.expertId}"><i>${(o.service?.expertDisplayName ?? "?")[0]}${facePhoto(o.expertId)}</i><div><b>${teacherName(o.service?.expertDisplayName)}</b><small>${[td(o.service?.category?.name), expert?.headline].filter(Boolean).join(" · ")}</small></div></a><dl class="kv"><dt>${tr("v17c.pay_product")}</dt><dd>${item}</dd><dt>${tr("v17c.pay_piece")}</dt><dd>${pieceTitle(o, s)}</dd><dt>${tr("v17c.pd_get")}</dt><dd>${getsLine(s)}</dd>${w ? html`<dt>${tr("step.arrived")}</dt><dd>${tr("v17c.rq_arrive", { period: w })} · ${tr("v16.rq_late")}</dd>` : ""}</dl></div>
+      <div class="pn"><h3>${tr("v17c.pay_refund")}</h3><ul><li>${tr("v17c.pay_rf1")}</li>${a ? html`<li>${tr("v17c.pay_rf2", { a })}</li>` : ""}${w ? html`<li>${tr("v17c.pay_rf3", { w })}</li>` : ""}</ul></div>
+    </div><aside class="stick"><div class="pn"><h3>${tr("v17c.pd_amount")}</h3>
+      <dl class="kv"><dt>${item}</dt><dd>${won(o.amountKrw)}${len?.extraKrw ? html`<br><small>${tr("v17c.sent_extra", { min: len.extraMin, amount: won(len.extraKrw) })}</small>` : ""}</dd><dt class="tot">${tr("v17c.pay_total")}</dt><dd class="tot">${wonHtml(o.amountKrw)}</dd></dl>
+      <div class="ag">${agree("v17c.pay_ag1")}${agree("v17c.pay_ag2")}</div>
+      <button type="button" class="b dk w" data-act="pay" disabled>${tr("orders.208", { amount: won(o.amountKrw) })}</button><p class="note">${tr("v17c.pay_note")}</p><button type="button" class="lnk m" data-act="cancel">${tr("orders.073")}</button></div></aside></div></div>`;
+}
+
+/** 결제 직후 「신청이 끝났어요」(결제창에서 ?done=1로 돌아온 때 한 번) */
+export function payDone(o, subs, { policy } = {}) {
   const s = subs[subs.length - 1];
   const a = periodText(policy?.orderAcceptHours);
   const w = periodText(policy?.orderFeedbackDeadlineHours);
@@ -236,8 +261,8 @@ export function payDone(o, subs, { policy, pay } = {}) {
   const from = Date.parse(o.dueAt ?? "") || Date.parse(o.paidAt ?? "") + (policy?.orderAcceptHours ?? 0) * 3600_000;
   const last = a && w && from ? md(new Date(from + policy.orderFeedbackDeadlineHours * 3600_000).toISOString()) : "";
   return html`<div class="wrap"><div class="w17done"><span class="ck" aria-hidden="true"></span><h1>${tr("v17c.pd_title")}</h1><p>${a && w ? tr("v17c.pd_sub", { teacher: teacherName(o.service?.expertDisplayName), a, w }) : tr("v17c.pd_sub0")}</p>
-    <dl class="kv"><dt>${tr("v17c.pd_no")}</dt><dd>${o.id.slice(0, 8).toUpperCase()}</dd><dt>${tr("v17c.pd_amount")}</dt><dd>${won(o.amountKrw)}</dd>${payMethodText(pay) ? html`<dt>${tr("mk.pay_method")}</dt><dd>${payMethodText(pay)}</dd>` : ""}<dt>${tr("v17c.pd_piece")}</dt><dd>${pieceTitle(o, s)}</dd>
-      <dt>${tr("v17c.pd_get")}</dt><dd>${tr("w16c.gets_v")}${s?.wantScores ? tr("w16c.gets_scores") : ""}</dd>${w ? html`<dt>${tr("v17c.pd_arr")}</dt><dd>${tr("v17c.pd_arr1", { w })}${last ? html`<br><small>${tr("v17c.pd_arr2", { d: last })}</small>` : ""}</dd>` : ""}</dl>
+    <dl class="kv"><dt>${tr("v17c.pd_no")}</dt><dd>${o.id.slice(0, 8).toUpperCase()}</dd><dt>${tr("v17c.pd_amount")}</dt><dd>${won(o.amountKrw)}</dd>${o.payMethod ? html`<dt>${tr("mk.pay_method")}</dt><dd>${o.payMethod}</dd>` : ""}<dt>${tr("v17c.pd_get")}</dt><dd>${getsLine(s)}</dd>${w ? html`<dt>${tr("v17c.pd_arr")}</dt><dd>${tr("v17c.pd_arr1", { w })}${last ? html`<br>${tr("v17c.pd_arr2", { d: last })}` : ""}</dd>` : ""}</dl>
+    <p class="note">${tr("v17c.pd_note")}</p>
     <div class="acts"><a class="b" href="/my/payments">${tr("v17c.pd_pay")}</a><a class="b dk" href="/orders">${tr("v17c.pd_orders")}</a></div></div></div>`;
 }
 
@@ -266,7 +291,7 @@ export function buyerCritDetail(o, subs, { expert, policy } = {}) {
       ${o.noResponse ? html`<div class="pn" id="similar"><h3>${tr("orders.038")} <small>${td(o.service?.category?.name) ?? ""}</small></h3><p class="sub">${tr("orders.039", { noResponse: o.noResponse === "accept" ? tr("orders.036") : tr("orders.037") })}</p><div class="sim-list"></div></div>` : ""}
       ${sentFold(o, subs, pieceTitle(o, s), md)}
     </div><aside class="stick"><div class="pn">${teacherMini(o, expert)}
-      <dl class="kv"><dt>${tr("w16c.k_pay")}</dt><dd>${won(o.amountKrw)}</dd><dt>${tr("w16c.k_state")}</dt><dd>${paidState}</dd><dt>${tr("w16c.gets_k")}</dt><dd>${tr("w16c.gets_v")}${s?.wantScores ? tr("w16c.gets_scores") : ""}</dd></dl>
+      <dl class="kv"><dt>${tr("w16c.k_pay")}</dt><dd>${won(o.amountKrw)}</dd><dt>${tr("w16c.k_state")}</dt><dd>${paidState}</dd><dt>${tr("w16c.gets_k")}</dt><dd>${getsText(s)}</dd></dl>
       <div id="acts">${side}</div>
       <a class="b w" style="margin-top:10px" href="/help">${tr("ov.contact")}</a></div></aside></div></div>`;
 }
@@ -276,7 +301,7 @@ function sheet(inner, wire) {
   return new Promise((resolve) => {
     const ov = document.createElement("div");
     ov.className = "dialog-ov";
-    ov.innerHTML = String(html`<div class="dialog" role="dialog" aria-modal="true">${inner}</div>`);
+    ov.innerHTML = String(html`<div class="dialog" role="dialog" aria-modal="true"><button type="button" class="xbtn" data-x aria-label="${tr("common.close")}"></button>${inner}</div>`);
     const onKey = (e) => e.key === "Escape" && close(null);
     const close = (val) => {
       document.removeEventListener("keydown", onKey);
@@ -296,8 +321,8 @@ function sheet(inner, wire) {
 export function fixRequestDialog() {
   return sheet(
     html`<h3>${tr("orders.103")}</h3><p class="sub">${tr("w16c.fixdlg_body")}</p>
-      <div class="chips" style="margin-top:14px">${FIX_REASONS.map(([k, n]) => html`<button type="button" class="chip" data-k="${k}">${n}</button>`)}</div>
-      <textarea class="inp" rows="3" style="margin-top:12px" placeholder="${tr("w16c.fixdlg_ph")}"></textarea><p class="err" data-err></p>
+      <div class="chips ch">${FIX_REASONS.map(([k, n]) => html`<button type="button" class="chip" data-k="${k}">${n}</button>`)}</div>
+      <textarea class="inp" rows="3" placeholder="${tr("w16c.fixdlg_ph")}"></textarea><p class="err" data-err></p>
       <div class="acts"><button type="button" class="b" data-x>${tr("common.close")}</button><button type="button" class="b dk" data-ok>${tr("w16c.fixdlg_ok")}</button></div>`,
     (ov, close) => {
       let code = "";
@@ -322,34 +347,36 @@ export function fixRequestDialog() {
 export function issueDialog() {
   return sheet(
     html`<h3>${tr("w16c.issue_title")}</h3><p class="sub">${tr("w16c.issue_body")}</p>
-      <div class="chips" style="margin-top:16px">${[1, 2, 3, 4].map((i) => html`<button type="button" class="chip" data-v="${tr(`w16c.issue_${i}`)}">${tr(`w16c.issue_${i}`)}</button>`)}</div>
-      <div class="acts" style="margin-top:16px"><button type="button" class="b" data-x>${tr("common.close")}</button></div>`,
+      <div class="chips ch">${[1, 2, 3, 4].map((i) => html`<button type="button" class="chip" data-v="${tr(`w16c.issue_${i}`)}">${tr(`w16c.issue_${i}`)}</button>`)}</div>
+      <div class="acts"><button type="button" class="b" data-x>${tr("common.close")}</button></div>`,
     (ov, close) => ov.addEventListener("click", (e) => e.target.closest("[data-v]") && close(e.target.closest("[data-v]").dataset.v)),
   );
 }
 
-/** 리뷰 창(별점 · 글) → { stars, tags: [], body? }. confirmed = 이미 확인을 마친 주문 */
-export function reviewDialog(o, confirmed) {
-  return sheet(
-    html`<h3>${tr("w16c.rv_title", { name: teacherName(o.service?.expertDisplayName) })}</h3><p class="sub">${confirmed ? tr("w16c.rv_body_post") : tr("w16c.rv_body_pre")}</p>
-      <span class="lab">${tr("orders.170")}</span><div class="stars">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="${tr("w16c.rv_star_n", { n })}">★</button>`)}</div>
-      <label class="lab">${tr("w16c.rv_text")} <small>${tr("w16c.rv_optional")}</small><textarea class="inp" maxlength="2000" placeholder="${tr("w16c.rv_ph")}"></textarea></label>
+/** 리뷰 쓰기 화면(시안 review). root에 그리고, 올리면 onSend({ stars, tags, body? })를 부른다. back = 돌아갈 결과 화면 주소 */
+export function mountReview(root, o, back, onSend) {
+  const confirmed = o.status === "completed";
+  root.innerHTML = String(html`<div class="wrap rv17"><div class="pgh"><a class="back" href="${back}">${tr("v17d.rs_note_title")}</a>
+      <h1>${tr("w16c.rv_title", { name: teacherName(o.service?.expertDisplayName) })}</h1><p>${confirmed ? tr("w16c.rv_body_post") : tr("w16c.rv_body_pre")}</p></div>
+    <div class="pn"><span class="lab" style="margin-top:0">${tr("orders.170")}</span><div class="stars">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-pressed="false" aria-label="${tr("w16c.rv_star_n", { n })}">★</button>`)}</div>
+      <label class="lab" for="rvText">${tr("w16c.rv_text")} <small>${tr("w16c.rv_optional")}</small></label><textarea class="inp" id="rvText" maxlength="2000" placeholder="${tr("w16c.rv_ph")}"></textarea>
       <p class="note" style="margin-top:12px">${tr("w16c.rv_note")}</p>
-      <div class="acts" style="margin-top:14px"><button type="button" class="b" data-x>${tr("w16c.rv_later")}</button><button type="button" class="b dk" data-ok disabled>${confirmed ? tr("w16c.rv_ok_post") : tr("w16c.rv_ok_pre")}</button></div>`,
-    (ov, close) => {
-      let stars = 0;
-      ov.addEventListener("click", (e) => {
-        const st = e.target.closest("[data-star]");
-        if (st) {
-          stars = Number(st.dataset.star);
-          for (const b of ov.querySelectorAll("[data-star]")) b.classList.toggle("on", Number(b.dataset.star) <= stars);
-          ov.querySelector("[data-ok]").disabled = false;
-        }
-        if (e.target.closest("[data-ok]") && stars) {
-          const body = ov.querySelector("textarea").value.trim();
-          close({ stars, tags: [], ...(body ? { body } : {}) });
-        }
-      });
-    },
-  );
+      <div class="jnav"><a class="b" href="${back}">${tr("w16c.rv_later")}</a><button type="button" class="b dk" data-ok disabled>${confirmed ? tr("w16c.rv_ok_post") : tr("w16c.rv_ok_pre")}</button></div></div></div>`);
+  let stars = 0;
+  const ok = root.querySelector("[data-ok]");
+  root.querySelector(".stars").addEventListener("click", (e) => {
+    const st = e.target.closest("[data-star]");
+    if (!st) return;
+    stars = Number(st.dataset.star);
+    for (const b of root.querySelectorAll("[data-star]")) {
+      b.classList.toggle("on", Number(b.dataset.star) <= stars);
+      b.setAttribute("aria-pressed", String(Number(b.dataset.star) === stars));
+    }
+    ok.disabled = false;
+  });
+  ok.addEventListener("click", () => {
+    if (!stars) return;
+    const body = root.querySelector("textarea").value.trim();
+    busy(ok, () => onSend({ stars, tags: [], ...(body ? { body } : {}) }));
+  });
 }
