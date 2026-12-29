@@ -231,9 +231,9 @@ export async function seedRich(w: World, stored: Stored) {
     });
     return id;
   };
-  const submit = async (id: string, buyer = B) => {
+  const submit = async (id: string, buyer = B, extra: Record<string, unknown> = {}) => {
     const mediaId = await put(buyer, 'submission', 'ballade.mp4', 'video/mp4', Buffer.from('local video'));
-    const res = await warn('submission', await w.call('POST', `/orders/${id}/submissions`, buyer, { mediaId }));
+    const res = await warn('submission', await w.call('POST', `/orders/${id}/submissions`, buyer, { mediaId, ...extra }));
     return (await w.json(res)).submission?.id as string;
   };
   const deliver = async (id: string, sub: string, teacher: string) => {
@@ -277,6 +277,62 @@ export async function seedRich(w: World, stored: Stored) {
     await submit(o7);
     await w.db.query(`update orders set due_at = now() - interval '1 minute' where id = $1`, [o7]);
     await w.app.request('/jobs/orders', { method: 'POST', headers: { 'X-Jobs-Token': 'local-jobs' } });
+    // 시안 v17 「내 코멘트」의 나머지 경우. 신청 정보(목표별 칸 · 질문)도 채운다
+    const jobs = () => w.app.request('/jobs/orders', { method: 'POST', headers: { 'X-Jobs-Token': 'local-jobs' } });
+    const back = (what: string, id: string) => w.db.query(`update orders set ${what} = now() - interval '1 minute' where id = $1`, [id]);
+    const EXAM = { pieceTitle: '발라드 1번 Op.23', composer: '쇼팽', request: { goal: '음대 입시', goalGroup: 'major', schools: ['서울대', '한예종'], track: 'susi', age: 18, currentSchool: 'high', questions: ['코다에서 왼손이 자꾸 늦어요. 어떻게 연습하면 좋을까요?', '도입부 루바토가 과한가요?'] }, wantScores: true };
+    const CONTEST = { pieceTitle: '소나타 K.330 1악장', composer: '모차르트', request: { goal: '콩쿠르 · 유학', goalGroup: 'major', eventName: '음악춘추 콩쿠르', eventDate: '2027-03-14', eventPart: '고등부', age: 17, currentSchool: 'high', questions: ['반복할 때 무엇을 다르게 하면 좋을까요?'] } };
+    const HOBBY = { pieceTitle: '달빛', composer: '드뷔시', request: { goal: '꾸준히 하는 중', goalGroup: 'hadv' }, anonymous: true };
+    const askRevision = async (id: string) => {
+      await w.call('POST', `/orders/${id}/review/start`, T);
+      await warn('revision', await w.call('POST', `/orders/${id}/revision-request`, T, { reason: '연주 앞부분 소리가 끊겨요. 처음부터 다시 올려 주세요.' }));
+    };
+    const askFix = async (id: string) => warn('fix', await w.call('POST', `/orders/${id}/fix-request`, B, { reasonCode: 'answer', body: '두 번째 질문 답이 없어요.' }));
+    // 8) 자료를 다시 올렸고 선생님이 확인 중
+    const o8 = await paid(T);
+    await submit(o8, B, EXAM);
+    await askRevision(o8);
+    await submit(o8, B, { resubmitNote: '앞부분부터 다시 찍었어요.' });
+    // 9) 자료를 안 올려 코멘트 없이 종료
+    const o9 = await paid(T);
+    await submit(o9, B, CONTEST);
+    await askRevision(o9);
+    await w.db.query(`update order_status_history set created_at = now() - interval '30 days' where order_id = $1 and to_status = 'revision_requested'`, [o9]);
+    // 10) 마감이 지나 자동 환불
+    const o10 = await paid(T);
+    await submit(o10, B, HOBBY);
+    await w.call('POST', `/orders/${o10}/review/start`, T);
+    await back('due_at', o10);
+    await jobs();
+    // 11) 마감을 하루 미룸
+    const o11 = await paid(T);
+    await submit(o11, B, EXAM);
+    await w.call('POST', `/orders/${o11}/review/start`, T);
+    await warn('extend', await w.call('POST', `/orders/${o11}/extend-deadline`, T));
+    // 12) 보완 답 도착(고친 코멘트) · 13) 답장
+    const o12 = await paid(T);
+    await deliver(o12, await submit(o12, B, EXAM), T);
+    await askFix(o12);
+    await warn('resend', await w.call('POST', `/orders/${o12}/fix-request/resend`, T));
+    const o13 = await paid(T);
+    await deliver(o13, await submit(o13, B, CONTEST), T);
+    await askFix(o13);
+    await warn('reply', await w.call('POST', `/orders/${o13}/fix-request/reply`, T, { body: '두 번째 질문은 2쪽 24마디 옆에 적어 두었어요.' }));
+    // 14) 선생님이 3일 안에 답하지 않아 운영팀 확인 중
+    const o14 = await paid(T);
+    await deliver(o14, await submit(o14, B, EXAM), T);
+    await askFix(o14);
+    await w.db.query(`update comment_fix_requests set respond_by = now() - interval '1 minute' where order_id = $1`, [o14]);
+    await jobs();
+    // 15) 도착 7일 뒤 자동 확인
+    const o15 = await paid(T);
+    await deliver(o15, await submit(o15, B, HOBBY), T);
+    await w.db.query(`update orders set delivered_at = now() - interval '30 days' where id = $1`, [o15]);
+    await jobs();
+    // 16) 수락 전에 직접 취소
+    const o16 = await paid(T);
+    await submit(o16, B, EXAM);
+    await warn('cancel', await w.call('POST', `/orders/${o16}/cancel`, B, {}));
     // 다른 학생 주문 2건(선생님 화면이 비지 않게)
     for (const buyer of ['w-buyer2', 'w-buyer3']) {
       await w.call('GET', '/auth/me', buyer);
@@ -291,6 +347,6 @@ export async function seedRich(w: World, stored: Stored) {
     await w.call('POST', `/orders/${o}/review`, B, { stars: 5, tags: [], body: '입시곡 해석에 큰 도움이 됐어요.' });
   }
   // 찜
-  for (const uid of ['t-yoon', 't-moon']) if (expert[uid]) await w.call('PUT', `/favorites/${expert[uid]}`, B);
+  for (const uid of ['t-yoon', 't-moon']) if (expert[uid]) await w.call('PUT', `/me/favorites/${expert[uid]}`, B);
   return { expert, svc };
 }
