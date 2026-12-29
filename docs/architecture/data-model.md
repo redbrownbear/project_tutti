@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | `users` | `id` · `firebase_uid` 유일 | 이메일, 표시 이름, 상태(`active`·`suspended`·`deleted`) |
 | `user_roles` | (`user_id`, `role`) | `user`·`expert`·`admin`. 한 사람이 여러 역할을 가진다 |
-| `devices` | `id` · `fcm_token` 유일 | 푸시 토큰, 플랫폼(`android`·`ios`·`web`) |
+| `push_tokens` | `token` | 푸시 토큰과 플랫폼. 처음 설계의 `devices`를 대신한다(0108에서 지움) |
 
 ### 카테고리 · 전문가
 | 테이블 | 키 | 내용 |

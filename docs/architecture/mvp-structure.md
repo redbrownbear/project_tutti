@@ -118,7 +118,7 @@ stateDiagram-v2
 | 정산 | (예정) `GET /settlements`, `/settlements/:id` | settlements, fee_policies, payout_accounts | 앱 전문가 › 정산 | ⬜ | 수수료율, 정산 주기 · 시점 |
 | 관리자 기본 | `GET /admin/experts`, `POST /admin/experts/:id/approve·reject` 외 (예정) users · orders · payments · settlements · reports · audit-logs · media/deletion-failures | audit_logs 외 전부 | 관리자 웹 | 🟡 전문가 검토만 | — |
 | 신고 | (예정) `POST /reports`, `/admin/reports` | reports | 앱 신고, 관리자 › 신고 | ⬜ | — |
-| 기본 푸시 | (예정) `POST /devices` + 상태 변경 때 발송 | devices | 앱 알림 권한 | ⬜ | Firebase 앱 등록(앱 ID 확정 뒤) |
+| 기본 푸시 | `POST·DELETE /me/push-tokens` + 예약 작업 `POST /jobs/push` | push_tokens, notifications | 앱 · 웹 알림 권한 | ✅ | — |
 
 후순위(기획서 17장): 추천 · AI 분석 · 자동 채점 · 랭킹 · 커뮤니티 · 화상 통화 · 실시간 채팅 · 구독 · 통계. 넣지 않는다.
 
