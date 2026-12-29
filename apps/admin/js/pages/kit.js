@@ -12,6 +12,23 @@ export function onTabs(el, go) {
     if (b) go(b.dataset.tab);
   });
 }
+/** 탭 이름 옆 개수를 나중에 채운다(목록을 먼저 보이고). counts = {탭 값: 수} */
+export function fillCounts(el, counts) {
+  for (const b of el.querySelectorAll(".tabs [data-tab]")) {
+    const n = counts[b.dataset.tab];
+    if (n == null) continue;
+    const i = b.querySelector("i") ?? b.appendChild(document.createElement("i"));
+    i.textContent = n;
+  }
+}
+/** 상태마다 목록을 따로 받는 화면의 탭 개수. jobs = {탭 값: () => 응답}, key = 목록이 든 칸. 다음 쪽이 있거나 상한만큼 왔으면 「200+」 */
+export function countTabs(el, jobs, key, cap = 200) {
+  for (const [k, load] of Object.entries(jobs))
+    load().then((r) => {
+      const n = r[key].length;
+      fillCounts(el, { [k]: r.nextCursor || n >= cap ? `${n}+` : n });
+    }, () => {});
+}
 /** 빈 값은 빼고 주소를 만든다 */
 export function link(path, params = {}) {
   const p = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
@@ -19,7 +36,6 @@ export function link(path, params = {}) {
 }
 export const select = (name, label, options, cur) =>
   html`<select class="sel" name="${name}" aria-label="${label}">${options.map(([k, n]) => html`<option value="${k}"${k === cur ? raw(" selected") : ""}>${n}</option>`)}</select>`;
-/** 고르면 바로 거르는 줄. 글자 칸은 Enter로 */
 /** 요일 이름. 정책값의 요일은 1 = 월 … 7 = 일 */
 export const WEEKDAY = ["", "월", "화", "수", "목", "금", "토", "일"];
 
@@ -34,10 +50,12 @@ export function instrumentOptions(categories, { genre = "", keep = "" } = {}) {
     .map((c) => [c.id, genre || !c.genre ? c.name : `${GENRE[c.genre]} · ${c.name}`]);
 }
 
+/** 고르면 바로 거르는 줄. 글자 칸은 Enter로 */
 export function onFilter(form, go) {
   const send = () => go(Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])));
   form.addEventListener("submit", (e) => (e.preventDefault(), send()));
-  form.addEventListener("change", (e) => e.target.matches("select") && send());
+  // 글자를 적고 칸을 벗어나도 거른다(찾기 단추가 없다)
+  form.addEventListener("change", (e) => e.target.matches("select, input.q") && send());
 }
 
 /** 상세 패널 안 작은 표 */
@@ -62,16 +80,16 @@ export const nameOf = (p) => p?.displayName || p?.email || (p?.id ? `회원 ${p.
 
 const kstDay = (t) => Math.floor((t + 9 * 3600_000) / 86400_000);
 /** 마감까지 남은 날(한국 날짜 기준) */
-export function dday(iso) {
+export function dday(iso, lead = "") {
   if (!iso) return html`<span class="cnt">—</span>`;
   const n = kstDay(Date.parse(iso)) - kstDay(Date.now());
   const past = Date.parse(iso) < Date.now();
-  return html`<span class="dn ${n <= 1 || past ? "red" : ""}">${past ? "기한 지남" : n === 0 ? "D-DAY" : `D-${n}`}</span>`;
+  return html`<span class="dn ${n <= 1 || past ? "red" : ""}">${past ? "" : lead}${past ? "기한 지남" : n === 0 ? "D-DAY" : `D-${n}`}</span>`;
 }
 export const daysBetween = (a, b) => (a && b ? Math.max(0, kstDay(Date.parse(b)) - kstDay(Date.parse(a))) : null);
 /** 저장된 숫자 번호를 읽기 쉽게(01012345678 → 010-1234-5678). 해외 번호는 그대로 */
 export const phoneText = (v) => (/^01\d{8,9}$/.test(v ?? "") ? v.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : v);
-export const krw = (n) => html`${Number(n ?? 0).toLocaleString("ko-KR")}<small>원</small>`;
+export const krw = (n) => html`${Number(n ?? 0).toLocaleString("ko-KR").replace("-", "−")}<small>원</small>`;
 
 /** 한국 시간의 오늘(연 · 월 · YYYY-MM-DD) */
 export function kstToday() {
@@ -79,7 +97,7 @@ export function kstToday() {
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, date: d.toISOString().slice(0, 10) };
 }
 /** 연 · 월 고르는 칸의 선택지 */
-export const yearOptions = (years, all = true) => [...(all ? [["", "전체 기간"]] : []), ...years.map((y) => [String(y), `${y}년`])];
+export const yearOptions = (years, all = true) => [...(all ? [["", "전체 연도"]] : []), ...years.map((y) => [String(y), `${y}년`])];
 export const MONTH_OPTIONS = [["", "1년 전체"], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), `${i + 1}월`])];
 /** 지금 보이는 표를 엑셀에서 바로 열리는 CSV로 내려받는다(한글이 깨지지 않게 BOM을 붙인다) */
 export function downloadCsv(name, head, rows) {

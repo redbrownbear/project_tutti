@@ -1,8 +1,9 @@
 // 주문(어드민 v8) — 코멘트 · 악보마켓 두 탭. 코멘트는 마감 빠른 순. 줄을 누르면 상세(신청 내용 · 이력 · 파일 · 결제 · 정산)와 관리자 환불.
 import { api } from "../api.js";
-import { END_REASON, GENRE, GOAL, KIND, label, OPS_REVIEW, ORDER_STATUS, orderState, PAYMENT_STATUS, PURPOSE, SETTLEMENT_STATUS } from "../labels.js";
-import { busy, bytesText, confirmDialog, dateText, esc, html, msText, raw, toast, view, won } from "../shared/ui.js";
-import { daysBetween, dday, instrumentOptions, link, mask, mini, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { dateText, stampText } from "../dates.js";
+import { END_REASON, GENRE, GOAL, KIND, label, OPS_REVIEW, ORDER_STATUS, orderState, PAYMENT_STATUS, PG, PURPOSE, SETTLEMENT_STATUS } from "../labels.js";
+import { busy, bytesText, confirmDialog, esc, html, msText, raw, toast, view, won } from "../shared/ui.js";
+import { countTabs, daysBetween, dday, instrumentOptions, link, mask, mini, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
 import { closeFix } from "./fixRequests.js";
 import { CANCELLED_BY, LESSON_CANCEL_REASON } from "./lessons.js";
 import { openPanel } from "./panel.js";
@@ -19,17 +20,20 @@ const MEDIA = { video: "영상", audio: "녹음", youtube: "유튜브 링크" };
 // 상태 고르기: 묶음(view:)과 상태 하나(status:)를 한 칸에서
 const STATES = [
   ["", "상태 전체"],
-  ["v:urgent", "마감 임박(하루 안)"],
+  ["v:urgent", "마감 임박 (D-1 이하)"],
   ["v:active", "진행 중 전체"],
   ["v:ops", "운영팀 확인 중"],
   ["v:fix_late", "보완 요청 답변 기한 지남"],
   ["v:fix_wait", "보완 요청 답변 대기"],
-  ["v:score_missing", "점수 요청했는데 없이 도착"],
+  ["v:score_missing", "점수 · 한마디 요청했는데 없이 도착"],
   ["v:extended", "마감 미룬 주문"],
-  ["v:issue", "분쟁(문제 신고)"],
-  ["v:expired", "기한 초과(자동 환불)"],
+  ["v:issue", "분쟁"],
+  ["v:expired", "기한 초과"],
   ...["submitted", "revision_requested", "in_review", "feedback_completed", "completed", "cancelled", "refund_requested", "refunded", "pending_payment"].map((s) => [`s:${s}`, ORDER_STATUS[s][0]]),
 ];
+
+/** 두 탭 이름 옆 개수(서버가 한 번에 50건까지 준다) */
+const counts = (el) => countTabs(el, { crit: () => api.orders({ kind: "crit", sort: "due", limit: 50 }), note: () => api.orders({ kind: "note", limit: 50 }) }, "orders");
 
 export async function ordersPage(el, { query }) {
   const q = query.q ?? "";
@@ -42,12 +46,12 @@ export async function ordersPage(el, { query }) {
   const scores = ["1", "0"].includes(query.scores) ? query.scores : "";
   const genre = GENRE[query.genre] ? query.genre : "";
   el.innerHTML = String(html`${tabsHtml([["crit", "코멘트"], ["note", "악보마켓"]], tab === "all" ? "crit" : tab)}
-    <form class="bar" id="f"><input class="in q" name="q" value="${q}" placeholder="주문번호 · 학생 · 선생님 · 곡명" aria-label="찾기">
+    <form class="bar" id="f"><input class="in q" name="q" value="${q}" placeholder="주문번호 · 학생 · 선생님 · 곡명 검색" aria-label="주문번호 · 학생 · 선생님 · 곡명 검색">
       ${select("state", "상태", STATES, state)}${select("genre", "장르", [["", "장르 전체"], ...Object.entries(GENRE)], genre)}<span id="cats"></span>
-      ${select("scores", "점수 · 한마디", [["", "점수 · 한마디 전체"], ["1", "점수 · 한마디 요청함"], ["0", "요청 안 함"]], scores)}<button class="btn">찾기</button><span class="sp"></span><span class="cnt">마감 빠른 순</span></form>
-    <p class="note">코멘트로 받는 것은 <b>선생님의 코멘트 노트</b>예요. <b>점수 · 한마디</b>는 학생이 신청할 때 고른 주문에만 붙어요. 여기의 점수는 선생님이 연주에 매긴 점수로, 학생이 선생님에게 남기는 리뷰 별점과 달라요.</p>
+      ${select("scores", "점수 · 한마디", [["", "점수 · 한마디 전체"], ["1", "점수 · 한마디 요청함"], ["0", "요청 안 함"]], scores)}<span class="sp"></span><span class="cnt" id="n">마감 빠른 순</span></form>
     <div id="list"></div>`);
   onTabs(el, (k) => go(k === "note" ? { tab: "note" } : {}));
+  counts(el);
   const form = el.querySelector("#f");
   onFilter(form, (v) => {
     const [t, s] = [v.state?.[0], v.state?.slice(2)];
@@ -59,8 +63,9 @@ export async function ordersPage(el, { query }) {
   }, () => {});
   const filter = { kind: tab === "all" ? undefined : "crit", q: q || undefined, status: state[0] === "s" ? state.slice(2) : undefined, view: state[0] === "v" ? state.slice(2) : undefined, genre: genre || undefined, category: query.category || undefined, scores: scores || undefined, sort: "due" };
   const listEl = el.querySelector("#list");
-  const draw = () => pagedTable(listEl, (cursor) => api.orders({ ...filter, offset: cursor }), "orders", {
+  const draw = () => pagedTable(listEl, (cursor) => api.orders({ ...filter, limit: 50, offset: cursor }), "orders", {
     empty: "조건에 맞는 주문이 없어요",
+    onCount: (n) => (el.querySelector("#n").textContent = `${n}건 · 마감 빠른 순`),
     head: html`<colgroup><col style="width:108px"><col style="width:128px"><col style="width:112px"><col style="width:90px"><col style="width:90px"><col style="width:112px"><col><col style="width:92px"><col style="width:108px"></colgroup>
       <thead><tr><th>주문번호</th><th>상태</th><th>마감 · 확정</th><th>학생</th><th>선생님</th><th>장르 · 악기</th><th>곡 · 목표</th><th>점수 · 한마디</th><th class="num">결제액</th></tr></thead>`,
     row: (o) => html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td>${chips(o)}</td><td>${dueCell(o)}</td><td>${mask(o.buyer)}</td><td>${nameOf(o.expert)}</td>
@@ -74,18 +79,19 @@ export async function ordersPage(el, { query }) {
 
 async function marketOrders(el, q, go) {
   el.innerHTML = String(html`${tabsHtml([["crit", "코멘트"], ["note", "악보마켓"]], "note")}
-    <p class="note">학생이 산 악보 주문이에요. 결제하면 바로 내려받고 그 자리에서 정산 확정돼요(구매 후 환불 없음). 학생 「내가 산 악보」 · 선생님 「주문 관리」에 같은 주문이 보여요.</p>
-    <form class="bar" id="f"><input class="in q" name="q" value="${q}" placeholder="주문번호 · 학생 · 선생님 · 악보" aria-label="찾기"><button class="btn">찾기</button></form><div id="list"></div>`);
+    <form class="bar" id="f"><input class="in q" name="q" value="${q}" placeholder="주문번호 · 학생 · 선생님 · 악보 검색" aria-label="주문번호 · 학생 · 선생님 · 악보 검색"><span class="sp"></span><span class="cnt" id="n"></span></form><div id="list"></div>`);
+  counts(el);
   onTabs(el, (k) => go(k === "note" ? { tab: "note" } : {}));
   onFilter(el.querySelector("#f"), (v) => go({ tab: "note", q: v.q }));
   const listEl = el.querySelector("#list");
-  const draw = () => pagedTable(listEl, (cursor) => api.orders({ kind: "note", q: q || undefined, cursor }), "orders", {
+  const draw = () => pagedTable(listEl, (cursor) => api.orders({ kind: "note", limit: 50, q: q || undefined, cursor }), "orders", {
     empty: "악보마켓 주문이 없어요",
+    onCount: (n) => (el.querySelector("#n").textContent = `${n}건`),
     head: html`<colgroup><col style="width:108px"><col style="width:132px"><col style="width:90px"><col style="width:90px"><col><col style="width:128px"><col style="width:92px"><col style="width:92px"><col style="width:84px"><col style="width:108px"></colgroup>
       <thead><tr><th>주문번호</th><th>결제일</th><th>학생</th><th>선생님</th><th>악보</th><th>결제 수단</th><th class="num">결제액</th><th class="num">선생님 정산</th><th>내려받기</th><th>상태</th></tr></thead>`,
     row: (o) => {
       const [n, c] = orderState(o);
-      return html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td>${dateText(o.paidAt ?? o.createdAt, true)}</td><td>${mask(o.buyer)}</td><td>${nameOf(o.expert)}</td><td class="wr"><b>${o.title || "-"}</b></td>
+      return html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td>${stampText(o.paidAt ?? o.createdAt)}</td><td>${mask(o.buyer)}</td><td>${nameOf(o.expert)}</td><td class="wr"><b>${o.title || "-"}</b></td>
         <td>${o.payMethod ?? "—"}</td><td class="num">${won(o.amountKrw)}</td><td class="num">${o.settlement ? won(o.settlement.netKrw) : "—"}</td><td>${!o.paidAt ? "—" : o.noteDownloadedAt ? html`<span class="chip g">내려받음</span>` : html`<span class="chip a">아직</span>`}</td><td><span class="chip ${c}">${n}</span></td></tr>`;
     },
     onRow: (o) => openOrder(o.id, draw),
@@ -140,9 +146,10 @@ export async function openOrder(id, redraw) {
     if (b.dataset.act === "close-fix") {
       await closeFix(b, { ...data.order.fixRequest, orderTitle: data.order.title }, () => (openOrder(id, redraw), redraw?.()));
     } else if (b.dataset.act === "refund") {
+      const pg = [...new Set((data?.order.payments ?? []).filter((x) => x.approvedAt).map((x) => PG[x.provider] ?? x.provider))].join(" · ");
       const v = await confirmDialog({
         title: "강제 취소 · 전액 환불",
-        body: `${esc(data?.order.title ?? "")} · ${won(data?.order.amountKrw)}<br>결제사(페이플) 결제를 전액 취소해요. 지급 전 정산은 함께 취소돼요.${data?.order.kind === "note" ? "<br>악보마켓은 구매 후 환불이 없는 상품이에요. 결제 오류 같은 예외일 때만 써 주세요." : ""}`,
+        body: `${esc(data?.order.title ?? "")} · ${won(data?.order.amountKrw)}<br>${pg ? `결제사(${esc(pg)}) 결제를` : "결제를"} 전액 취소해요. 지급 전 정산은 함께 취소돼요.${data?.order.kind === "note" ? "<br>악보마켓은 구매 후 환불이 없는 상품이에요. 결제 오류 같은 예외일 때만 써 주세요." : ""}`,
         fields: [{ key: "reason", label: "환불 사유(기록에 남아요)", type: "textarea", required: true }],
         ok: "환불",
         danger: true,
@@ -181,7 +188,7 @@ function orderPanel(o) {
         ${crit ? html`<dt>곡 · 목표</dt><dd>${pieceOf(r) || "안 적음"}${goalOf(r) ? ` · ${goalOf(r)}` : ""}</dd>` : html`<dt>${o.kind === "note" ? "악보" : "레슨"}</dt><dd>${o.title || "-"}</dd>`}
         ${crit && snap.priceKrw != null ? html`<dt>코멘트 가격</dt><dd>${won(snap.priceKrw)}${snap.length?.extraKrw ? ` · 길이 추가 ${won(snap.length.extraKrw)}` : ""} <small>결제 ${won(o.amountKrw)}</small></dd>` : html`<dt>금액</dt><dd>${won(o.amountKrw)}</dd>`}
         ${crit && r ? html`<dt>신청한 것</dt><dd>코멘트 노트${r.wantScores ? html` + 점수 · 한마디 ${scoreCell(o)}` : html` <small>점수 · 한마디는 요청 안 함</small>`}</dd>` : ""}
-        <dt>신청</dt><dd>${dateText(o.createdAt, true)}</dd>${row("결제", o.paidAt && dateText(o.paidAt, true))}${row("수락", o.acceptedAt && dateText(o.acceptedAt, true))}
+        <dt>접수</dt><dd>${dateText(o.createdAt, true)}</dd>${row("결제", o.paidAt && dateText(o.paidAt, true))}${row("수락", o.acceptedAt && dateText(o.acceptedAt, true))}
         ${o.dueAt && ["submitted", "in_review"].includes(o.status) ? html`<dt>${o.status === "submitted" ? "수락 기한" : "마감"}</dt><dd>${dateText(o.dueAt, true)} ${dday(o.dueAt)}</dd>` : ""}
         ${o.status === "revision_requested" ? html`<dt>마감</dt><dd>자료를 기다리는 동안 멈춤${o.deadlineRemainingSec != null ? html` <small>다시 올리면 ${Math.max(1, Math.round(o.deadlineRemainingSec / 3600))}시간 남음</small>` : ""}</dd><dt>자료 요청</dt><dd>${dateText(o.materialRequestedAt, true)}${o.materialRequestNote ? ` · ${o.materialRequestNote}` : ""}</dd>${o.order?.materialDueAt ? html`<dt>다시 올릴 기한</dt><dd>${dateText(o.order.materialDueAt, true)} ${dday(o.order.materialDueAt)} <small>지나면 코멘트 없이 종료</small></dd>` : ""}` : ""}
         ${row("다시 올림", o.order?.resubmittedAt && dateText(o.order.resubmittedAt, true))}${row("도착", o.deliveredAt && dateText(o.deliveredAt, true))}

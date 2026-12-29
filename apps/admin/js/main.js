@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { createRouter } from "./router.js";
 import { MENU, routes } from "./routes.js";
 import { isAdmin, logout, onSession, session, whenReady } from "./session.js";
+import { mountPager } from "./pager.js";
 import { html, raw } from "./shared/ui.js";
 
 const nav = document.getElementById("nav");
@@ -77,7 +78,7 @@ function drawDay() {
 
 function drawMe() {
   meEl.innerHTML = session.user
-    ? String(html`<b>${session.me?.displayName || session.me?.email || session.user.email || "관리자"}</b><br>${isAdmin() ? "관리자" : "관리자 권한 없음"}<br><button type="button" id="out">로그아웃</button>`)
+    ? String(html`<b>${session.me?.displayName || "관리자"}</b> · ${isAdmin() ? "관리자" : "관리자 권한 없음"}<br><span>${session.me?.email || session.user.email || ""}</span><br><button type="button" id="out">로그아웃</button>`)
     : "";
   meEl.querySelector("#out")?.addEventListener("click", logout);
 }
@@ -106,4 +107,5 @@ const router = createRouter(routes, document.getElementById("main"), {
     loadBadges();
   },
 });
+mountPager();
 router.start();

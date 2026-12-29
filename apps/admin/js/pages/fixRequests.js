@@ -1,9 +1,10 @@
 // 보완 · 마감(어드민 v8) — 학생의 코멘트 보완 요청 · 선생님의 마감 미루기 · 선생님의 자료 수정 요청.
 // 보완 요청은 선생님 답 기한이 지났거나 학생이 이견을 내면 운영팀 확인으로 넘어온다. 환불이 필요하면 주문 상세의 강제 취소 · 환불을 쓴다.
 import { api } from "../api.js";
+import { dateText, stampText } from "../dates.js";
 import { orderState } from "../labels.js";
-import { busy, confirmDialog, dateText, esc, html, state, toast, view } from "../shared/ui.js";
-import { dday, link, mask, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { busy, confirmDialog, esc, html, state, toast, view } from "../shared/ui.js";
+import { countTabs, dday, fillCounts, link, mask, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
 import { FIX_STATUS, openOrder } from "./orders.js";
 import { pagedTable } from "./table.js";
 
@@ -16,11 +17,10 @@ export async function fixRequestsPage(el, { query }) {
   const status = FIX_STATUS[query.status] ? query.status : FIX_STATUS[query.tab] ? query.tab : "";
   el.innerHTML = String(html`${tabsHtml([["fix", "코멘트 보완 요청"], ["extended", "마감 미루기"], ["material", "자료 수정 요청"]], tab)}
     ${tab === "fix" ? html`<form class="bar" id="f">${select("status", "상태", [["", "상태 전체"], ...Object.entries(FIX_STATUS)], status)}</form>` : ""}
-    <p class="note">${{
-      fix: "코멘트가 도착한 뒤 학생이 한 번 보낼 수 있어요. 선생님은 고쳐서 다시 보내거나 답장해요. 답이 없거나 학생이 답장에 동의하지 않으면 운영팀이 확인하고, 그동안 자동 확정 · 정산이 멈춰요.",
-      extended: "선생님이 마감을 미룬 주문이에요. 미루면 학생에게 알림이 가고, 자동 환불 기준도 함께 늦춰져요. 횟수 · 시간은 정책에서 정해요.",
-      material: "다른 곡이 섞였거나 잘 들리지 않는 등 자료를 다시 받아야 할 때 선생님이 보낸 요청이에요. 학생이 다시 올리면 멈췄던 마감이 이어져요.",
-    }[tab]}</p><div id="list"></div>`);
+    <div id="list"></div>`);
+  // 보완 요청 개수는 아직 끝나지 않은 것만(답 대기 · 운영팀 확인)
+  api.fixRequests().then((r) => fillCounts(el, { fix: r.fixRequests.filter((f) => ["waiting", "escalated"].includes(f.status)).length }), () => {});
+  countTabs(el, { extended: () => api.orders({ view: "extended", limit: 50 }), material: () => api.orders({ view: "material", limit: 50 }) }, "orders");
   onTabs(el, (k) => (location.hash = link("/fix-requests", { tab: k === "fix" ? "" : k })));
   const listEl = el.querySelector("#list");
   if (tab !== "fix") return orderList(listEl, tab);
@@ -37,7 +37,7 @@ export async function fixRequestsPage(el, { query }) {
         <thead><tr><th>주문번호</th><th>코멘트</th><th>이유</th><th>요청</th><th>남은 기한</th><th>상태</th><th></th></tr></thead>
         <tbody>${rows.map((f) => html`<tr data-id="${f.orderId}"><td class="mono">${orderNo(f.orderId)}</td><td class="wr"><b>${f.pieceTitle ?? f.orderTitle ?? "코멘트"}</b><br><small>${nameOf(f.expert)} · ${mask(f.buyer)}</small></td>
           <td class="wr">${REASON[f.reasonCode] ?? f.reasonCode}${f.body ? html`<br><small>학생: ${f.body}</small>` : ""}${f.replyBody ? html`<br><small>선생님: ${f.replyBody}</small>` : ""}${f.escalatedAt ? html`<br><small>${f.escalatedBy === "system" ? "답 기한 지남" : "답장에 동의 안 함"} · ${dateText(f.escalatedAt, true)}</small>` : ""}${f.closedNote ? html`<br><small>처리: ${f.closedNote}</small>` : ""}</td>
-          <td>${dateText(f.createdAt, true)}</td><td>${f.status === "waiting" ? (new Date(f.respondBy) < new Date() ? html`<span class="chip r">기한 지남</span>` : dday(f.respondBy)) : "—"}</td><td><span class="chip ${CHIP[f.status] ?? ""}">${FIX_STATUS[f.status] ?? f.status}</span></td>
+          <td>${stampText(f.createdAt)}</td><td>${f.status === "waiting" ? (new Date(f.respondBy) < new Date() ? html`<span class="chip r">기한 지남</span>` : dday(f.respondBy)) : "—"}</td><td><span class="chip ${CHIP[f.status] ?? ""}">${FIX_STATUS[f.status] ?? f.status}</span></td>
           <td>${f.status === "closed" ? "" : html`<button type="button" class="btn s ${f.status === "escalated" ? "p" : ""}" data-close="${f.id}">처리 마침</button>`}</td></tr>`)}</tbody></table></div>`;
     });
   await draw();

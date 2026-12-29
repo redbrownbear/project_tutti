@@ -1,15 +1,14 @@
 // 대시보드 추이 그래프(어드민 v8 12.27) — 월별(한 해 12칸) / 년별 × 매출액 · 수익 / 신청 건수 / 신규 회원.
 // 막대 하나가 한 달(또는 한 해). 매출액 막대 안의 진한 부분이 레슨링크 수익(수수료 − 추천 보상)이다.
-// 위 숫자는 수익을 크게, 전체 매출액을 작게 보인다(12.27 회의).
 // 색만으로 구분하지 않게 범례 · 막대 위 값(가장 큰 칸과 마지막 칸) · 마우스를 올리면 뜨는 값 · 「표로 보기」를 함께 둔다.
 import { api } from "../api.js";
 import { html, raw, won } from "../shared/ui.js";
 
 const METRICS = [["money", "매출액 · 수익"], ["orders", "신청 건수"], ["signups", "신규 회원"]];
 const UNIT = { orders: "건", signups: "명" };
-const W = 720;
-const H = 250;
-const PAD = { l: 46, r: 12, t: 22, b: 26 };
+const W = 760;
+const H = 270;
+const PAD = { l: 56, r: 8, t: 24, b: 32 };
 
 const valueOf = (p, metric) => (metric === "money" ? Math.max(0, p.salesKrw) : p[metric]);
 const label = (key, by) => (by === "month" ? `${Number(key.slice(5))}월` : `${key}년`);
@@ -38,32 +37,32 @@ function plot({ by, metric, data }) {
   const pw = W - PAD.l - PAD.r;
   const ph = H - PAD.t - PAD.b;
   const slot = pw / pts.length;
-  const bw = Math.min(26, slot * 0.5);
+  const bw = by === "year" ? Math.min(56, slot * 0.5) : Math.min(30, slot * 0.5);
   const y = (v) => PAD.t + ph - (v / max) * ph;
   const peak = pts.reduce((a, p, i) => (valueOf(p, metric) > valueOf(pts[a], metric) ? i : a), 0);
   // 값이 있는 마지막 칸(이번 달)
   const last = pts.reduce((a, p, i) => (valueOf(p, metric) > 0 ? i : a), -1);
   const grid = Array.from({ length: ticks + 1 }, (_, i) => {
     const v = step * i;
-    return `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${y(v)}" y2="${y(v)}" stroke="${i ? "#f0efea" : "#d9d8d1"}"/><text x="${PAD.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#77776f">${i ? short(v, metric) : "0"}</text>`;
+    return `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${y(v)}" y2="${y(v)}" stroke="${i ? "#f0efea" : "#d9d8d1"}"/><text x="${PAD.l - 10}" y="${y(v) + 4}" text-anchor="end" font-size="11.5" fill="#77776f">${i ? short(v, metric) : "0"}</text>`;
   });
   const bars = pts.map((p, i) => {
     const v = valueOf(p, metric);
     const x = PAD.l + slot * i + (slot - bw) / 2;
     const yv = y(v);
     const h = PAD.t + ph - yv;
-    // 수익은 매출액 막대의 아래쪽. 두 조각 사이는 2px 띄운다
+    // 수익은 매출액 막대의 아래쪽
     const our = metric === "money" ? Math.max(0, Math.min(p.ourKrw, v)) : 0;
     const oh = our > 0 ? Math.max(2, (our / max) * ph) : 0;
     const body =
       v <= 0
         ? ""
         : metric === "money"
-          ? `<path class="s" d="${roundTop(x, yv, bw, Math.max(0, h - oh - (oh ? 2 : 0)), 4)}"/>${oh ? `<rect class="f" x="${x}" y="${PAD.t + ph - oh}" width="${bw}" height="${oh}"/>` : ""}`
-          : `<path class="f" d="${roundTop(x, yv, bw, h, 4)}"/>`;
-    const tag = v > 0 && (i === peak || i === last) ? `<text x="${x + bw / 2}" y="${yv - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#191917">${short(v, metric)}</text>` : "";
-    return `<g class="b" data-i="${i}" tabindex="0" role="img" aria-label="${label(p.key, by)} ${tip(p, metric).replace(/<[^>]+>/g, " ")}"><rect class="h" x="${PAD.l + slot * i}" y="${PAD.t}" width="${slot}" height="${ph}" fill="transparent"/>${body}${tag}
-      <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#77776f">${label(p.key, by)}</text></g>`;
+          ? `<path class="s" d="${roundTop(x, yv, bw, Math.max(0, h - oh), 5)}"/>${oh ? `<rect class="f" x="${x}" y="${PAD.t + ph - oh}" width="${bw}" height="${oh}"/>` : ""}`
+          : `<path class="f" d="${roundTop(x, yv, bw, h, 5)}"/>`;
+    const tag = v > 0 && (by === "year" || i === peak || i === last) ? `<text x="${x + bw / 2}" y="${yv - 8}" text-anchor="middle" font-size="12" font-weight="700" fill="#191917">${short(v, metric)}</text>` : "";
+    return `<g class="b" data-i="${i}" tabindex="0" role="img" aria-label="${label(p.key, by)} ${tip(p, metric).replace(/<[^>]+>/g, " ")}"><rect class="h" x="${PAD.l + slot * i + 2}" y="${PAD.t}" width="${slot - 4}" height="${ph}" rx="8" fill="transparent"/>${body}${tag}
+      <text x="${x + bw / 2}" y="${H - 10}" text-anchor="middle" font-size="12.5" fill="#55554f">${label(p.key, by)}</text></g>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="추이 그래프">${grid.join("")}${bars.join("")}</svg>`;
 }
@@ -74,25 +73,26 @@ function roundTop(x, y, w, h, r) {
   return `M${x},${y + h}V${y + q}Q${x},${y} ${x + q},${y}H${x + w - q}Q${x + w},${y} ${x + w},${y + q}V${y + h}Z`;
 }
 function tip(p, metric) {
-  if (metric === "money") return `<b>${won(p.salesKrw)}</b>레슨링크 수익 ${won(p.ourKrw)}<br>수수료 ${won(p.feeKrw)} − 추천 보상 ${won(p.rewardKrw)}`;
+  if (metric === "money") return `<b>매출액 ${won(p.salesKrw)}</b>수수료 ${won(p.feeKrw)}<br>추천 보상 −${won(p.rewardKrw)}<br>레슨링크 수익 ${won(p.ourKrw)}`;
   return `<b>${p[metric].toLocaleString("ko-KR")}${UNIT[metric]}</b>`;
 }
 
 export function chartHtml(c) {
   const { by, metric, data, table } = c;
   const sum = (k) => data.points.reduce((a, p) => a + p[k], 0);
-  const period = by === "month" ? `${data.year}년 합계` : "전체 기간 합계";
+  const [y0, y1] = [data.points[0], data.points.at(-1)].map((p) => p?.key);
+  const period = by === "month" ? `${data.year}년 합계` : y0 === y1 ? `${y0 ?? data.year}년 합계` : `${y0}~${y1}년 합계`;
   const seg = (name, list, cur) => html`<div class="sg" role="group">${list.map(([k, n]) => html`<button type="button" class="${k === cur ? "on" : ""}" aria-pressed="${k === cur ? "true" : "false"}" data-${name}="${k}">${n}</button>`)}</div>`;
   const years = data.years;
   const at = years.indexOf(data.year);
   return html`<div class="hd"><h3>추이</h3>${seg("by", [["month", "월별"], ["year", "년별"]], by)}${seg("metric", METRICS, metric)}<button type="button" class="tg" data-table>${table ? "그래프로 보기" : "표로 보기"}</button></div>
     <div class="big">${metric === "money"
-      ? html`<div class="q"><small><i></i>레슨링크 수익</small><b>${won(sum("ourKrw"))}</b></div><div class="sm"><small><i></i>매출액</small><b>${won(sum("salesKrw"))}</b></div><span>${period}<br>수수료 ${won(sum("feeKrw"))} − 추천 보상 ${won(sum("rewardKrw"))}</span>`
-      : html`<div class="q"><small><i></i>${METRICS.find(([k]) => k === metric)[1]}</small><b>${sum(metric).toLocaleString("ko-KR")}${UNIT[metric]}</b></div><span>${period}</span>`}
+      ? html`<div><small><i></i>매출액</small><b>${won(sum("salesKrw"))}</b></div><div class="q"><small><i></i>레슨링크 수익</small><b>${won(sum("ourKrw"))}</b></div><span>${period}<br>수수료 ${won(sum("feeKrw"))} − 추천 보상 ${won(sum("rewardKrw"))}</span>`
+      : html`<b>${sum(metric).toLocaleString("ko-KR")}${UNIT[metric]}</b><span>${period}</span>`}
       ${by === "month" ? html`<span class="yr"><button type="button" data-year="${years[at + 1] ?? ""}" aria-label="이전 해"${years[at + 1] ? "" : raw(" disabled")}>‹</button>${data.year}년<button type="button" data-year="${years[at - 1] ?? ""}" aria-label="다음 해"${at > 0 ? "" : raw(" disabled")}>›</button></span>` : ""}</div>
     ${table
-      ? html`<div class="miniw"><table class="mini"><thead><tr><th>${by === "month" ? "달" : "해"}</th><th class="num">매출액</th><th class="num">수수료</th><th class="num">추천 보상</th><th class="num">레슨링크 수익</th><th class="num">신청</th><th class="num">신규 회원</th></tr></thead>
-          <tbody>${data.points.map((p) => html`<tr><td>${label(p.key, by)}</td><td class="num">${won(p.salesKrw)}</td><td class="num">${won(p.feeKrw)}</td><td class="num">${won(p.rewardKrw)}</td><td class="num">${won(p.ourKrw)}</td><td class="num">${p.orders}건</td><td class="num">${p.signups}명</td></tr>`)}</tbody></table></div>`
+      ? html`<div class="miniw"><table class="mini"><thead><tr><th>${by === "month" ? "달" : "해"}</th>${metric === "money" ? html`<th class="num">매출액</th><th class="num">수수료</th><th class="num">추천 보상</th><th class="num">레슨링크 수익</th>` : html`<th class="num">${METRICS.find(([k]) => k === metric)[1]}</th>`}</tr></thead>
+          <tbody>${data.points.map((p) => html`<tr><td>${label(p.key, by)}</td>${metric === "money" ? html`<td class="num">${won(p.salesKrw)}</td><td class="num">${won(p.feeKrw)}</td><td class="num">${won(p.rewardKrw)}</td><td class="num">${won(p.ourKrw)}</td>` : html`<td class="num">${p[metric].toLocaleString("ko-KR")}${UNIT[metric]}</td>`}</tr>`)}</tbody></table></div>`
       : html`<div class="pl">${raw(plot(c))}<div class="tp" hidden></div></div>`}`;
 }
 

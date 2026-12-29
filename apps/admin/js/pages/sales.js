@@ -11,13 +11,13 @@ const SORTS = [
   ["our", "레슨링크 수익 높은 순", (r) => r.ourKrw],
   ["count", "건수 많은 순", (r) => r.critCount + r.noteCount],
 ];
-const PRODUCTS = [["", "상품 전체"], ["crit", "코멘트"], ["note", "악보마켓"]];
+const PRODUCTS = [["", "상품 전체"], ["crit", "악보 코멘트"], ["note", "악보마켓"]];
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
 
 export async function salesPage(el, { query }) {
   const by = query.by === "category" ? "category" : "teacher";
   const today = kstToday();
-  // 처음에는 올해. 「전체 기간」을 고르면 year=all로 온다
+  // 처음에는 올해. 「전체 연도」를 고르면 year=all로 온다
   const year = query.year === "all" ? "" : /^\d{4}$/.test(query.year ?? "") ? query.year : String(today.year);
   const month = year && /^([1-9]|1[0-2])$/.test(query.month ?? "") ? query.month : "";
   const product = PRODUCTS.some(([k]) => k === query.product) ? query.product : "";
@@ -50,19 +50,19 @@ export async function salesPage(el, { query }) {
       drawFilter(r.years, categories);
       total = r.total;
       shown = r.rows.filter((x) => !q || (x.name ?? "").includes(q)).sort((a, b) => sort[2](b) - sort[2](a));
-      const period = year ? `${year}년${month ? ` ${month}월` : ""}` : "전체 기간";
+      const period = year ? `${year}년${month ? ` ${month}월` : ""}` : "전체 연도";
       const kpis = html`<div class="kpis">
-        <div class="kpi"><span>매출액</span><b>${krw(total.grossKrw)}</b><i>${period} · 정산 확정분</i></div>
+        <div class="kpi"><span>매출액</span><b>${krw(total.grossKrw)}</b><i>${period}</i></div>
         <div class="kpi"><span>레슨링크 수익</span><b>${krw(total.ourKrw)}</b><i>수수료 ${won(total.feeKrw)} − 추천 보상 ${won(total.rewardKrw)}</i></div>
-        <div class="kpi"><span>선생님 몫</span><b>${krw(total.expertKrw)}</b><i>매출액 − 수수료 · 세금 떼기 전</i></div>
+        <div class="kpi"><span>선생님 몫</span><b>${krw(total.expertKrw)}</b><i>추천 보상은 따로</i></div>
         <div class="kpi"><span>${by === "teacher" ? "상위 3명 비중" : "상위 3과목 비중"}</span><b>${total.top3Share == null ? "—" : html`${Math.round(total.top3Share * 100)}<small>%</small>`}</b><i>코멘트 ${total.critCount.toLocaleString("ko-KR")}건 · 악보 ${total.noteCount.toLocaleString("ko-KR")}건</i></div>
       </div>`;
       if (!shown.length) return html`${kpis}${state.empty(q ? "찾는 선생님이 없어요" : "이 기간에 확정된 정산이 없어요")}`;
       const share = (x) => (total.grossKrw > 0 ? x.grossKrw / total.grossKrw : 0);
-      return html`${kpis}<div class="tw"><table class="t"><colgroup><col style="width:70px"><col><col style="width:14%"><col style="width:80px"><col style="width:80px"><col style="width:12%"><col style="width:11%"><col style="width:10%"><col style="width:12%"><col style="width:150px"></colgroup>
-        <thead><tr><th>순위</th><th>${by === "teacher" ? "선생님" : "과목"}</th><th>${by === "teacher" ? "과목" : "장르 · 선생님"}</th><th class="num">코멘트</th><th class="num">악보</th><th class="num">매출액</th><th class="num">수수료</th><th class="num">추천 보상</th><th class="num">레슨링크 수익</th><th>비중</th></tr></thead>
-        <tbody>${shown.map((x, i) => html`<tr${by === "teacher" && x.id ? html` data-href="${link("/users", { tab: "experts", q: x.id })}"` : ""}><td>${i < 3 ? html`<b class="rk">${i + 1}</b>` : html`<span class="rk n">${i + 1}</span>`}</td><td><b>${x.name ?? "-"}</b></td>
-          <td>${by === "teacher" ? x.subject ?? "—" : html`${GENRE[x.subject] ?? "—"} <small>${x.teachers}명</small>`}</td><td class="num">${x.critCount}건</td><td class="num">${x.noteCount}건</td><td class="num"><b>${won(x.grossKrw)}</b></td><td class="num">${won(x.feeKrw)}</td>
+      return html`${kpis}<div class="tw"><table class="t" style="min-width:1120px"><colgroup><col style="width:70px"><col><col style="width:11%"><col style="width:80px"><col style="width:80px"><col style="width:11%"><col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:150px"></colgroup>
+        <thead><tr><th>순위</th><th>${by === "teacher" ? "선생님" : "과목"}</th><th>${by === "teacher" ? "과목" : "선생님"}</th><th class="num">코멘트</th><th class="num">악보</th><th class="num">매출액</th><th class="num">수수료</th><th class="num">추천 보상</th><th class="num">레슨링크 수익</th><th>비중</th></tr></thead>
+        <tbody>${shown.map((x, i) => html`<tr${by === "teacher" && x.id ? html` data-href="${link("/users", { tab: "experts", q: x.id })}"` : ""}><td>${i < 3 ? html`<b class="rk">${i + 1}</b>` : html`<span class="rk n">${i + 1}</span>`}</td><td><b>${x.name ?? "-"}</b>${by === "category" && GENRE[x.subject] ? html` <small>${GENRE[x.subject]}</small>` : ""}</td>
+          <td>${by === "teacher" ? x.subject ?? "—" : `${x.teachers}명`}</td><td class="num">${x.critCount}건</td><td class="num">${x.noteCount}건</td><td class="num"><b>${won(x.grossKrw)}</b></td><td class="num">${won(x.feeKrw)}</td>
           <td class="num">${x.rewardKrw ? won(x.rewardKrw) : "—"}</td><td class="num">${won(x.ourKrw)}</td><td><span class="sh"><u><i style="width:${Math.round(share(x) * 100)}%"></i></u>${pct(share(x))}</span></td></tr>`)}</tbody></table></div>`;
     },
   );

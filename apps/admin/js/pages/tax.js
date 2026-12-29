@@ -30,13 +30,13 @@ async function monthsList(el, yearQuery) {
       return html`<div class="bar">${select("year", "해", yearOptions(r.years.includes(year) ? r.years : [year, ...r.years], false), String(year))}
           <span class="cnt">매출 · 수수료는 정산이 확정된 달, 원천징수 · 지급액은 지급을 마친 달 기준이에요</span><span class="sp"></span><button type="button" class="btn p" data-csv${used.length ? "" : raw(" disabled")}>엑셀 내려받기</button></div>
         <div class="kpis">
-          <div class="kpi"><span>매출액(정산 확정분)</span><b>${krw(sum("grossKrw"))}</b><i>${year}년 · ${sum("count").toLocaleString("ko-KR")}건</i></div>
+          <div class="kpi"><span>매출액</span><b>${krw(sum("grossKrw"))}</b><i>정산 확정분 · 환불 뺀 금액</i></div>
           <div class="kpi"><span>레슨링크 수익</span><b>${krw(sum("ourKrw"))}</b><i>수수료 ${won(sum("feeKrw"))} − 추천 보상 ${won(sum("rewardKrw"))}</i></div>
-          <div class="kpi"><span>원천징수</span><b>${krw(sum("withheldKrw"))}</b><i>소득세 + 지방소득세 · 지급을 마친 정산</i></div>
-          <div class="kpi"><span>선생님 지급액</span><b>${krw(sum("paidKrw"))}</b><i>세금 뗀 뒤 보낸 돈${sum("businessPaidKrw") ? ` · 이 중 원천징수 안 한 지급 ${won(sum("businessPaidKrw"))}` : ""}</i></div>
+          <div class="kpi"><span>원천징수</span><b>${krw(sum("withheldKrw"))}</b><i>개인 선생님만 · 사업자는 떼지 않음</i></div>
+          <div class="kpi"><span>선생님 지급액</span><b>${krw(sum("paidKrw"))}</b><i>${sum("heldKrw") ? `보류 ${won(sum("heldKrw"))} 제외` : "지급을 마친 정산"}</i></div>
         </div>
         ${used.length
-          ? html`<div class="tw"><table class="t"><colgroup><col style="width:80px"><col style="width:80px"><col style="width:70px"><col><col><col><col><col><col><col style="width:128px"></colgroup><thead><tr><th>달</th><th class="num">선생님</th><th class="num">건수</th><th class="num">매출액</th><th class="num">수수료</th><th class="num">추천 보상</th><th class="num">레슨링크 수익</th><th class="num">원천징수</th><th class="num">선생님 지급액</th><th></th></tr></thead>
+          ? html`<div class="tw"><table class="t"><colgroup><col style="width:80px"><col style="width:80px"><col style="width:70px"><col><col><col><col><col><col><col style="width:128px"></colgroup><thead><tr><th>정산 달</th><th class="num">선생님</th><th class="num">건수</th><th class="num">매출액</th><th class="num">수수료</th><th class="num">추천 보상</th><th class="num">레슨링크 수익</th><th class="num">원천징수</th><th class="num">선생님 지급액</th><th></th></tr></thead>
             <tbody>${used.map((m) => html`<tr><td><b>${Number(m.month.slice(5))}월</b></td><td class="num">${m.experts}명</td><td class="num">${m.count}건</td><td class="num">${won(m.grossKrw)}</td><td class="num">${won(m.feeKrw)}</td><td class="num">${m.rewardKrw ? won(m.rewardKrw) : "—"}</td>
               <td class="num"><b>${won(m.ourKrw)}</b></td><td class="num">${won(m.withheldKrw)}</td><td class="num">${won(m.paidKrw)}${m.heldKrw ? html`<br><small>보류 ${won(m.heldKrw)}</small>` : ""}</td>
               <td class="act">${m.count ? html`<a class="btn s" href="${link("/settlements", { month: m.month })}">정산 묶음</a>` : ""}</td></tr>`)}</tbody></table></div>`

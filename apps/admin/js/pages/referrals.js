@@ -4,7 +4,8 @@
 // 정산이 지급 대상이 되면 보상도 지급 대상이 된다. 실제 이체는 운영팀이 직접 하고 '지급 완료'로 기록한다
 // (보상 받을 계좌 등록 방식은 아직 정하지 않음). 지급 전에 환불되면 자동으로 취소된다.
 import { api } from "../api.js";
-import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { dateText } from "../dates.js";
+import { busy, confirmDialog, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { downloadCsv, instrumentOptions, krw, kstToday, link, MONTH_OPTIONS, onFilter, onTabs, select, tabsHtml, yearOptions } from "./kit.js";
 
 const TABS = [
@@ -17,9 +18,9 @@ const CHIP = { payable: "a", pending: "", paid: "g", cancelled: "" };
 const NAME = Object.fromEntries(TABS);
 
 const SORTS = [
-  ["referred", "추천해서 가입 많은 순", (r) => r.referred],
+  ["referred", "추천한 선생님 많은 순", (r) => r.referred],
   ["sales", "추천받은 선생님 매출 높은 순", (r) => r.salesKrw],
-  ["reward", "추천 보상 높은 순", (r) => r.rewardKrw],
+  ["reward", "추천 보상 많은 순", (r) => r.rewardKrw],
   ["fresh", "새로 등록 많은 순", (r) => r.fresh],
 ];
 
@@ -36,12 +37,13 @@ async function rankList(el, query) {
   const year = query.year === "all" ? "" : /^\d{4}$/.test(query.year ?? "") ? query.year : String(today.year);
   const month = year && /^([1-9]|1[0-2])$/.test(query.month ?? "") ? query.month : "";
   const categoryId = query.categoryId ?? "";
+  const q = (query.q ?? "").trim();
   const sort = SORTS.find(([k]) => k === query.sort) ?? SORTS[0];
-  const go = (n) => (location.hash = link("/referrals", { year: year || "all", month, categoryId, sort: sort === SORTS[0] ? "" : sort[0], ...n }));
+  const go = (n) => (location.hash = link("/referrals", { year: year || "all", month, categoryId, q, sort: sort === SORTS[0] ? "" : sort[0], ...n }));
   el.innerHTML = String(html`<form class="bar" id="f"></form><div id="list"></div>`);
   const form = el.querySelector("#f");
   const drawFilter = (years, categories) =>
-    (form.innerHTML = String(html`${select("year", "해", yearOptions(years), year)}${year ? select("month", "달", MONTH_OPTIONS, month) : ""}
+    (form.innerHTML = String(html`<input class="in q" name="q" value="${q}" placeholder="선생님 이름 · 코드 검색" aria-label="선생님 이름 · 코드 검색">${select("year", "해", yearOptions(years), year)}${year ? select("month", "달", MONTH_OPTIONS, month) : ""}
       ${select("categoryId", "추천한 선생님의 과목", [["", "과목 전체"], ...instrumentOptions(categories, { keep: categoryId })], categoryId)}${select("sort", "순서", SORTS.map(([k, n]) => [k, n]), sort[0])}
       <span class="sp"></span><button type="button" class="btn p" data-csv>엑셀 내려받기</button>`));
   drawFilter([today.year], []);
@@ -53,18 +55,18 @@ async function rankList(el, query) {
     () => Promise.all([api.referralRanking({ year, month, categoryId }), api.categories()]),
     ([r, { categories }]) => {
       drawFilter(r.years, categories);
-      shown = [...r.rows].sort((a, b) => sort[2](b) - sort[2](a));
-      const period = year ? `${year}년${month ? ` ${month}월` : ""}` : "전체 기간";
+      shown = r.rows.filter((x) => !q || (x.name ?? "").includes(q) || (x.code ?? "").toLowerCase().includes(q.toLowerCase())).sort((a, b) => sort[2](b) - sort[2](a));
+      const period = year ? `${year}년${month ? ` ${month}월` : ""}` : "전체 연도";
       const n = (v) => html`${v.toLocaleString("ko-KR")}<small>명</small>`;
       const kpis = html`<div class="kpis">
-        <div class="kpi"><span>추천받아 가입한 선생님</span><b>${n(r.total.referred)}</b><i>지금까지 · 심사 중 ${r.total.pending}명은 따로</i></div>
-        <div class="kpi"><span>새로 등록</span><b>${n(r.total.fresh)}</b><i>${period}에 추천 코드를 넣은 선생님</i></div>
-        <div class="kpi"><span>이 선생님들 매출</span><b>${krw(r.total.salesKrw)}</b><i>${period} · 정산 확정분</i></div>
-        <div class="kpi"><span>추천 보상${r.rewardPct ? ` ${r.rewardPct}%` : ""}</span><b>${krw(r.total.rewardKrw)}</b><i>수수료 안에서 나가요 · <a class="lk" href="#/referrals?tab=pay">보상 지급</a></i></div>
+        <div class="kpi"><span>추천받아 가입한 선생님</span><b>${n(r.total.referred)}</b><i>심사 중 ${r.total.pending}명</i></div>
+        <div class="kpi"><span>새로 등록</span><b>${n(r.total.fresh)}</b><i>${period}</i></div>
+        <div class="kpi"><span>이 선생님들 매출</span><b>${krw(r.total.salesKrw)}</b><i>${period}</i></div>
+        <div class="kpi"><span>추천 보상${r.rewardPct ? ` ${r.rewardPct}%` : ""}</span><b>${krw(r.total.rewardKrw)}</b><i>추천한 분에게 지급</i></div>
       </div>`;
-      if (!shown.length) return html`${kpis}${state.empty("추천받아 가입한 선생님이 아직 없어요")}`;
+      if (!shown.length) return html`${kpis}${state.empty(q ? "찾는 분이 없어요" : "추천받아 가입한 선생님이 아직 없어요")}`;
       return html`${kpis}<div class="tw"><table class="t"><colgroup><col style="width:70px"><col><col style="width:16%"><col style="width:13%"><col style="width:11%"><col style="width:9%"><col style="width:9%"><col style="width:15%"><col style="width:12%"></colgroup>
-        <thead><tr><th>순위</th><th>추천한 분</th><th>과목</th><th>추천인 코드</th><th class="num">추천해서 가입</th><th class="num">심사 중</th><th class="num">새로 등록</th><th class="num">추천받은 선생님 매출</th><th class="num">추천 보상</th></tr></thead>
+        <thead><tr><th>순위</th><th>추천한 분</th><th>과목</th><th>추천인 코드</th><th class="num">추천해서 가입</th><th class="num">심사 중</th><th class="num">새로 등록</th><th class="num">추천받은 선생님 매출</th><th class="num">추천 보상${r.rewardPct ? ` ${r.rewardPct}%` : ""}</th></tr></thead>
         <tbody>${shown.map((x, i) => html`<tr data-href="${link("/users", { q: x.id })}"><td>${i < 3 ? html`<b class="rk">${i + 1}</b>` : html`<span class="rk n">${i + 1}</span>`}</td><td><b>${x.name || "(이름 없음)"}</b></td><td>${x.subject ?? "—"}</td><td class="mono">${x.code ?? "—"}</td>
           <td class="num"><b>${x.referred}명</b></td><td class="num">${x.pending ? `${x.pending}명` : "—"}</td><td class="num">${x.fresh ? `${x.fresh}명` : "—"}</td><td class="num">${won(x.salesKrw)}</td><td class="num">${x.rewardKrw ? won(x.rewardKrw) : "—"}</td></tr>`)}</tbody></table></div>`;
     },

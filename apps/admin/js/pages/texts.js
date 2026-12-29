@@ -1,7 +1,8 @@
 // 알림톡 · 문자(솔라피). 종류마다 카카오에 등록할 문구를 복사하고, 승인받은 템플릿 id를 넣는다. 아래에 최근 발송 기록.
 // 템플릿 id가 없는 종류는 같은 내용을 문자로 보낸다. 전체 켬 · 끔과 시험 번호는 정책(운영 스위치)에 있다.
 import { api } from "../api.js";
-import { confirmDialog, dateText, html, state, toast, view } from "../shared/ui.js";
+import { stampText } from "../dates.js";
+import { confirmDialog, html, state, toast, view } from "../shared/ui.js";
 
 const STATE = { sent: ["보냄", "g"], failed: ["실패", "r"], unknown: ["결과 모름", "a"], skipped: ["안 보냄", ""] };
 const CHANNEL = { alimtalk: "알림톡", sms: "문자" };
@@ -25,7 +26,7 @@ export async function textsPage(el) {
   const data = await view(
     el,
     () => api.textAlerts(),
-    (d) => html`<p class="note"><b>${statusText(d)}</b><br>받는 사람이 알림톡을 껐거나 휴대폰 번호가 없으면 보내지 않아요. 밤 9시 ~ 아침 8시에는 야간 알림에 동의한 사람에게만 보내고, 나머지는 아침에 보내요.</p>
+    (d) => html`<p class="note"><b>확인할 것</b> <b>${statusText(d)}</b> 받는 사람이 알림톡을 껐거나 휴대폰 번호가 없으면 보내지 않아요. 밤 9시 ~ 아침 8시에는 야간 알림에 동의한 사람에게만 보내고, 나머지는 아침에 보내요.</p>
       <div class="tw"><table class="t"><colgroup><col style="width:90px"><col><col style="width:26%"><col style="width:90px"><col style="width:180px"></colgroup>
         <thead><tr><th>받는 사람</th><th>언제</th><th>템플릿 id</th><th>상태</th><th></th></tr></thead>
         <tbody>${d.events.map((e) => html`<tr><td>${e.to === "expert" ? "선생님" : "학생"}</td><td><b>${e.label}</b></td><td class="mono wr">${e.templateId ?? "없음 (문자로 보냄)"}</td>
@@ -35,7 +36,7 @@ export async function textsPage(el) {
         d.recent.length
           ? html`<div class="tw"><table class="t"><thead><tr><th>시각</th><th>종류</th><th>받는 사람</th><th>방법</th><th>결과</th><th>메모</th></tr></thead><tbody>${d.recent.map((r) => {
               const [name, tone] = STATE[r.state] ?? [r.state, ""];
-              return html`<tr><td>${dateText(r.createdAt, true)}</td><td>${r.label}</td><td>${r.name || "(이름 없음)"}${r.phoneLast4 ? ` · ${r.phoneLast4}` : ""}</td><td>${CHANNEL[r.channel] ?? r.channel}</td><td><span class="chip ${tone}">${name}</span></td><td class="wr">${r.note ?? "—"}</td></tr>`;
+              return html`<tr><td>${stampText(r.createdAt)}</td><td>${r.label}</td><td>${r.name || "(이름 없음)"}${r.phoneLast4 ? ` · ${r.phoneLast4}` : ""}</td><td>${CHANNEL[r.channel] ?? r.channel}</td><td><span class="chip ${tone}">${name}</span></td><td class="wr">${r.note ?? "—"}</td></tr>`;
             })}</tbody></table></div>`
           : state.empty("아직 보낸 기록이 없어요")
       }</div>`,

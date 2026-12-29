@@ -60,3 +60,5 @@ export const SCHOOL_STATUS = { graduated: "졸업", completed: "수료", enrolle
 export const BIZ = { INDIVIDUAL: "개인", INDIVIDUAL_BUSINESS: "개인사업자", CORPORATE: "법인" };
 const BANK = { "002": "산업", "003": "기업", "004": "국민", "007": "수협", "011": "농협", "012": "단위농협", "020": "우리", "023": "SC제일", "027": "씨티", "031": "iM뱅크", "032": "부산", "034": "광주", "035": "제주", "037": "전북", "039": "경남", "045": "새마을금고", "048": "신협", "050": "저축은행", "064": "산림조합", "071": "우체국", "081": "하나", "088": "신한", "089": "케이뱅크", "090": "카카오뱅크", "092": "토스뱅크" };
 export const bankName = (code) => BANK[code] ?? `은행 ${code}`;
+/** 결제사 이름(결제 줄의 provider) */
+export const PG = { payple: "페이플", toss: "토스페이먼츠", test: "테스트" };

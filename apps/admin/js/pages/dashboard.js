@@ -1,9 +1,10 @@
 // 대시보드(어드민 v8 12.27) — 돈 다섯 칸 · 오늘 건수 네 칸 · 추이 그래프 · 마감 임박 · 최근 작업 기록 · 오늘 처리할 일 · 금액 규칙.
 // 숫자는 모두 서버가 센 실제 값.
 import { api } from "../api.js";
-import { auditText } from "../audit.js";
+import { dateText, stampText } from "../dates.js";
+import { auditParts } from "../audit.js";
 import { label, ORDER_STATUS } from "../labels.js";
-import { dateText, html, raw, view, won } from "../shared/ui.js";
+import { html, raw, view, won } from "../shared/ui.js";
 import { dday, krw, kstToday, orderNo, WEEKDAY } from "./kit.js";
 import { openOrder } from "./orders.js";
 import { bindChart, chartHtml } from "./trend-chart.js";
@@ -29,7 +30,7 @@ export async function dashboardPage(el) {
         const cur = trend.points.find((p) => p.key === monthKey);
         // 먼저 할 일 = 돈 · 분쟁 · 기한이 걸린 일, 오늘 안에 = 심사 · 검수 · 답변
         const first = [
-          ["환불 대기 다시 시도", d.refundRequested, "#/payments?tab=refunds"],
+          ["환불 요청 다시 시도", d.refundRequested, "#/payments?tab=refunds"],
           ["분쟁 결정", d.disputes, "#/reports?tab=disputes"],
           ["학생 신고 확인", Math.max(0, (d.openReports ?? 0) - (d.disputes ?? 0)), "#/reports?tab=student"],
           ["답변 기한 지난 보완 요청", d.fixLate, "#/fix-requests"],
@@ -39,11 +40,10 @@ export async function dashboardPage(el) {
           ["경력 서류 확인", d.pendingDocuments, "#/documents"],
           ["소개 영상 검수", d.pendingMedia, "#/videos"],
           ["이름 가리기 심사", d.pendingAnonymity, "#/anonymity"],
-          ["대표 경력 한 줄 확인", d.pendingCareerLines, "#/career-lines"],
+          ["악보마켓 이름 옆 경력 확인", d.pendingCareerLines, "#/career-lines"],
           ["악보 검수", d.pendingNotes, "#/notes"],
           ["문의 답변", d.openInquiries, "#/inquiries"],
-          ["점수 없이 도착한 주문", d.scoreMissing, "#/orders?view=score_missing"],
-          ["콩쿠르 일정 후보 확인", d.pendingCandidates, "#/schedules"],
+          ["점수 · 한마디 없이 도착한 주문", d.scoreMissing, "#/orders?view=score_missing"],
           ["지우지 못한 파일", d.deleteFailed, "#/files?tab=failed"],
         ].filter(([, n]) => n);
         const todo = (title, list) => (list.length ? html`<div class="td">${title}</div>${list.map(([n, c, href]) => html`<a class="li" href="${href}"><span class="gr">${n}</span><span class="chip r">${c}건</span></a>`)}` : "");
@@ -51,31 +51,31 @@ export async function dashboardPage(el) {
           ${kpi("오늘 매출액", krw(day.netSalesKrw), "#/payments", "결제액 − 환불")}
           ${kpi("이번 달 매출액", krw(cur?.salesKrw), "#/payments", `결제액 − 환불 · ${Number(today.date.slice(8))}일까지`)}
           ${kpi("이번 달 레슨링크 수익", krw(cur?.ourKrw), `#/sales?year=${today.year}&month=${today.month}`, `수수료 ${won(cur?.feeKrw ?? 0)} − 추천 보상 ${won(cur?.rewardKrw ?? 0)}`)}
-          ${kpi("다음 정산 예정액", krw(d.nextPayout?.netKrw), d.nextPayout ? `#/settlements?month=${d.nextPayout.month}` : "#/settlements", d.nextPayout ? `${monthName(d.nextPayout.month)} · ${d.nextPayout.payAt ? `${dateText(d.nextPayout.payAt)} 지급` : "지급일 미정"}` : "지급 전 정산이 없어요")}
-          ${kpi("다시 신청한 학생", recent.reorderRate == null ? "—" : html`${Math.round(recent.reorderRate * 100)}<small>%</small>`, "#/stats", "최근 90일 · 60일 안에 다시 신청")}
+          ${kpi("다음 정산 예정액", krw(d.nextPayout?.netKrw), d.nextPayout ? `#/settlements?month=${d.nextPayout.month}` : "#/settlements", d.nextPayout ? `${monthName(d.nextPayout.month)} · ${d.nextPayout.payAt ? `${dateText(d.nextPayout.payAt).replaceAll("-", "-\u2060")} 지급` : "지급일 미정"}` : "지급 전 정산이 없어요")}
+          ${kpi("다시 신청한 학생", recent.reorderRate == null ? "—" : html`${Math.round(recent.reorderRate * 100)}<small>%</small>`, "#/stats", "60일 안에 다시 신청")}
         </div>
         <div class="kp2">
-          ${kpi("신규 신청(오늘)", cnt(d.critToday), "#/orders", "")}
+          ${kpi("신규 신청 (오늘)", cnt(d.critToday), "#/orders", "")}
           ${kpi("진행 중 코멘트", cnt(d.activeCrit), "#/orders?view=active", "")}
-          ${kpi("마감 임박(하루 안)", cnt(d.urgent), "#/orders?view=urgent", "", d.urgent)}
-          ${kpi("기한 초과(이번 달)", cnt(d.expiredMonth), "#/payments?tab=auto", "", d.expiredMonth)}
+          ${kpi("마감 임박", cnt(d.urgent), "#/orders?view=urgent", "", d.urgent)}
+          ${kpi("기한 초과", cnt(d.expiredMonth), "#/payments?tab=auto", "", d.expiredMonth)}
         </div>
         <div class="cols"><div>
           <div class="card ch" id="chart">${chartHtml(chart)}</div>
           <div class="card"><h3>마감 임박 · 답 없는 건 <a href="#/orders?view=urgent">주문에서 보기 →</a></h3><div class="lis">${d.urgentOrders?.length
             ? d.urgentOrders.map((o) => {
                 const [n, c] = label(ORDER_STATUS, o.status);
-                return html`<a class="li" href="#/orders" data-order="${o.id}">${dday(o.dueAt)}<span class="chip ${c}">${n}</span><span class="gr">${o.expertName ?? "-"} 선생님 · ${o.title ?? "코멘트"}</span><small>${orderNo(o.id)}</small></a>`;
+                return html`<a class="li" href="#/orders" data-order="${o.id}">${dday(o.dueAt, o.status === "submitted" ? "수락 " : "")}<small>${dateText(o.dueAt).slice(5)}까지</small><span class="chip ${c}">${n}</span><span class="gr">${o.expertName ?? "-"} 선생님 · ${o.title ?? "코멘트"}</span><small>${orderNo(o.id)}</small></a>`;
               })
             : html`<div class="li"><span class="cnt">임박한 주문이 없어요</span></div>`}</div></div>
           <div class="card"><h3>최근 작업 기록 <a href="#/operators?tab=logs">전체 보기 →</a></h3><div class="lis">${logs.length
-            ? logs.slice(0, 6).map((l) => html`<div class="li"><small>${dateText(l.createdAt, true).slice(5)}</small><span class="gr">${auditText(l)}</span><small>${l.actor ?? (l.actorId ? `회원 ${l.actorId.slice(0, 8)}` : "시스템")}</small></div>`)
+            ? logs.slice(0, 6).map((l) => html`<div class="li"><small>${stampText(l.createdAt)}</small><span class="gr"><b>${auditParts(l)[0]}</b>${auditParts(l)[1]}</span><small>${l.actor ?? (l.actorId ? `회원 ${l.actorId.slice(0, 8)}` : "시스템")}</small></div>`)
             : html`<div class="li"><span class="cnt">기록이 없어요</span></div>`}</div></div>
         </div><div>
           <div class="card"><h3>오늘 처리할 일</h3><div class="lis">${first.length || later.length
             ? html`${todo("먼저 할 일", first)}${todo("오늘 안에", later)}`
             : html`<div class="li"><span class="cnt">처리할 일이 없어요</span></div>`}</div></div>
-          <div class="card"><h3>금액 규칙 요약 <a href="#/policies">정책에서 바꾸기 →</a></h3><div style="line-height:1.8">${rules(settings, policies)}</div></div>
+          <div class="card"><details><summary>금액 규칙 요약</summary><div>${rules(settings, policies)}</div></details></div>
         </div></div>`;
       },
     );

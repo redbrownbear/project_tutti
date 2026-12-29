@@ -1,5 +1,6 @@
 // 작업 기록을 읽기 쉬운 말로. 모르는 작업은 원래 이름 그대로 보인다.
 import { ORDER_STATUS } from "./labels.js";
+import { policyName, policyValue } from "./pages/policies.js";
 
 const ACTION = {
   "user.suspend": "이용 정지", "user.activate": "정지 해제", "user.withdraw": "회원 탈퇴",
@@ -13,7 +14,7 @@ const ACTION = {
   "order.refund": "관리자 환불", "order.retry_refund": "환불 다시 시도",
   "inquiry.answer": "문의 답변", "report.reviewing": "신고 확인 시작", "report.resolved": "신고 조치", "report.dismissed": "신고 기각",
   "review.hide": "리뷰 숨김", "review.show": "리뷰 다시 보임", "setting.update": "정책 변경", "text_alert.update": "알림톡 설정",
-  "career_line.verify": "대표 경력 한 줄 확인", "career_line.fix_request": "대표 경력 한 줄 수정 요청",
+  "career_line.verify": "악보마켓 이름 옆 경력 확인", "career_line.fix_request": "악보마켓 이름 옆 경력 수정 요청",
   "anonymity.approve": "이름 가리기 승인", "anonymity.reject": "이름 가리기 반려", "anonymity.revoke": "실명으로 되돌림",
   "fee_policy.create": "수수료 추가", "settlement.mark_paid": "수동 지급 완료", "payout.create": "지급 요청", "media.retry_delete": "파일 다시 지우기",
   "schedule_candidate.approve": "일정 후보 올림", "competition_source.create": "공식 페이지 추가",
@@ -29,6 +30,7 @@ export const actionName = (a) => ACTION[a] ?? a;
 export function targetName(l) {
   if (!l.targetType) return "";
   const id = String(l.targetId ?? "");
+  if (l.targetType === "app_setting") return policyName(id);
   return `${TARGET[l.targetType] ?? l.targetType} ${/^[0-9a-f-]{36}$/i.test(id) ? id.slice(0, 8).toUpperCase() : id}`.trim();
 }
 /** 기록 내용: 바뀐 값은 「이전 → 이후」, 나머지는 사유 · 메모만 */
@@ -42,4 +44,10 @@ export function detailText(d) {
   }
   return Object.entries(d).filter(([, x]) => x != null && x !== "").map(([k, x]) => (["reason", "note"].includes(k) ? v(x) : `${KEY[k] ?? k}: ${v(x)}`)).join(" · ");
 }
-export const auditText = (l) => [actionName(l.action), targetName(l), l.detail?.reason ?? l.detail?.note].filter(Boolean).join(" · ");
+/** 기록 한 줄의 내용. 정책은 화면에 보이는 말로 */
+export const logDetail = (l) => (l.targetType === "app_setting" && l.detail && "after" in l.detail ? `${policyValue(l.targetId, l.detail.before)} → ${policyValue(l.targetId, l.detail.after)}` : detailText(l.detail));
+/** 작업 이름과 그 뒤에 붙는 대상 · 사유(대시보드는 이름만 굵게) */
+export const auditParts = (l) => {
+  const rest = [targetName(l), l.detail?.reason ?? l.detail?.note].filter(Boolean).join(" · ");
+  return [actionName(l.action), rest ? ` · ${rest}` : ""];
+};

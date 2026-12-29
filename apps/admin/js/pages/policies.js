@@ -1,8 +1,9 @@
 // 정책(어드민 v8) — 구분별 표. 아직 정하지 않은 값(마감 · 기한 · 가격 범위 · 보관 기간)과 수수료. 비워 두면 그 기능은 '정책 없음'으로 동작한다.
 import { api } from "../api.js";
-import { detailText } from "../audit.js";
-import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { link, onTabs, tabsHtml } from "./kit.js";
+import { dateText, stampText } from "../dates.js";
+import { logDetail } from "../audit.js";
+import { busy, confirmDialog, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { fillCounts, link, onTabs, tabsHtml } from "./kit.js";
 
 const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "악보마켓" };
 // 숫자 하나가 아닌 값의 입력 칸
@@ -11,6 +12,7 @@ const OBJ = {
   note_price_range: [["min", "최저(원)"], ["max", "최고(원)"]],
   service_price_range: [["min", "최저(원)"], ["max", "최고(원)"]],
   curation_new_expert: [["maxDays", "승인 후 며칠 안(일)"], ["maxComments", "누적 코멘트 몇 건 미만"]],
+  note_preview_clear_ratio: [["4", "4마디 (0~1)"], ["6", "6마디 (0~1)"], ["8", "8마디 (0~1)"]],
   order_deadline_extension: [["maxCount", "주문당 횟수"], ["hours", "한 번에 몇 시간"]],
 };
 // 숫자 목록 칸(쉼표로 입력)
@@ -54,6 +56,7 @@ const META = {
   settlement_bankbook_doc_required: ["정산", "통장 사본 확인 뒤에만 지급", "켜면 개인 · 사업자 모두 통장 사본을 확인받아야 지급이 만들어져요"],
   tax_business_code: ["정산", "간이지급명세서 업종코드", "6자리 숫자. 세무사 확인"],
   rrn_retention_years: ["정산", "주민등록번호 보관", "그만둔 선생님의 마지막 지급분 신고 뒤부터", "년"],
+  note_preview_clear_ratio: ["악보마켓", "맛보기로 보이는 만큼", "맛보기 구절마다 첫 쪽을 위에서 이만큼 선명하게 보이고 나머지는 모자이크로 가려요"],
   note_price_range: ["악보마켓", "악보 가격 범위", "선생님이 곡마다 정해요. 범위를 벗어나면 올릴 수 없어요"],
   note_price_unit_krw: ["악보마켓", "악보 가격 단위", "코멘트 노트 · 편곡 · 작곡", "원"],
   market_hot_count: ["악보마켓", "HOT 표시", "탭마다 많이 팔린 순위 (악보가 적은 탭은 절반까지)", "개"],
@@ -71,6 +74,9 @@ const META = {
   media_download_limit: ["영상 · 파일", "원본 영상 내려받기 횟수", "파일 · 사람마다. 재생은 세지 않아요", "번"],
   video_compress_max_short_px: ["영상 · 파일", "올린 영상 자동 압축", "짧은 변 최대 화소. 비우면 압축하지 않아요", "px"],
   face_blur_auto_enabled: ["영상 · 파일", "얼굴 자동 가리기", "끄면 학생이 직접 가린 영상을 올려요"],
+  referral_reward_pct: ["추천 보상", "추천 보상 비율", "추천받은 선생님의 결제 금액에서 추천한 분에게. 수수료 안에서만 줘요", "%"],
+  referral_event_starts_at: ["추천 보상", "추천 이벤트 시작", "이 시각 이후 결제된 주문부터 보상해요"],
+  referral_event_ends_at: ["추천 보상", "추천 이벤트 끝", "이 시각 전 결제까지 모두 같이 끝나요. 비우면 계속해요"],
   text_alerts_enabled: ["운영 스위치", "알림톡 · 문자 자동 발송", "솔라피 키를 넣은 뒤에 켜요. 문구 · 템플릿은 「알림톡 · 문자」 메뉴"],
   text_test_numbers: ["운영 스위치", "알림톡 · 문자 시험 번호", "개발 환경은 여기 적은 휴대폰 번호로만 보내요. 여러 개는 쉼표로 나눠요"],
   customer_info_required: ["운영 스위치", "고객정보가 있어야 신청 · 구매", "켜면 생년월일 · 연락처를 적은 회원만 코멘트 신청 · 악보 구매를 할 수 있어요. 가입 때는 나중에 하기로 미룰 수 있어요"],
@@ -79,6 +85,10 @@ const META = {
   lesson_room_test_mode: ["운영 스위치", "화상 레슨 테스트", "신청하면 결제 없이 바로 입장. 출시 전에 꺼요"],
 };
 const metaOf = (s) => META[s.key] ?? [s.key.startsWith("lesson_") ? "레슨" : s.key.startsWith("referral_") ? "추천 보상" : "그 밖", s.label, ""];
+/** 작업 기록에 쓰는 정책 이름 · 값(글자만) */
+export const policyName = (key) => META[key]?.[1] ?? key;
+export const policyValue = (key, v) => String(valueText(key, v) ?? "").replace(/<[^>]*>/g, "");
+const sameValue = (a, b) => (a && b && typeof a === "object" && typeof b === "object" ? Object.keys({ ...a, ...b }).every((k) => sameValue(a[k], b[k])) : (a ?? null) === (b ?? null));
 const kstInput = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 16) : "");
 
 function valueText(key, v) {
@@ -88,6 +98,7 @@ function valueText(key, v) {
   if (key === "curation_new_expert") return `승인 후 ${v.maxDays}일 안 또는 누적 코멘트 ${v.maxComments}건 미만`;
   if (key === "order_deadline_extension") return `${v.maxCount}번 · ${v.hours}시간씩`;
   if (TIME.has(key)) return `${dateText(v, true)} (한국 시간)`;
+  if (key === "note_preview_clear_ratio") return Object.entries(v).map(([k, n]) => `${k}마디 ${Math.round(n * 100)}%`).join(" · ");
   if (typeof v === "boolean") return v ? "켬" : "끔";
   if (typeof v === "object") return JSON.stringify(v);
   const unit = META[key]?.[3] ?? "";
@@ -101,9 +112,9 @@ function valueText(key, v) {
 export async function policiesPage(el, { query }) {
   // 탭: 전체 · 수수료 · 구분마다 하나(시안 어드민 v8 12.27). 주소의 tab이 구분 이름이다
   const tab = query.tab === FEES || GROUPS.includes(query.tab) ? query.tab : "";
-  el.innerHTML = String(html`${tabsHtml([["", "전체"], [FEES, FEES], ...GROUPS.map((g) => [g, g])], tab)}<p class="note">정책을 바꿔도 이미 만들어진 주문의 <b>가격 · 수수료 · 정산액은 달라지지 않아요</b>(주문할 때 값을 주문에 적어 둬요). 이미 시작된 수락 · 도착 마감도 그대로예요. 바꾼 기록은 <a href="#/operators?tab=logs&action=setting">작업 기록</a>에 남아요.</p>
-    <div class="card"${!tab || tab === FEES ? "" : raw(" hidden")}><h3>수수료</h3><div id="fees"></div></div><div class="card"${tab === FEES ? raw(" hidden") : ""}><h3>${tab || "정책 값"}</h3><div id="settings"></div></div>
-    <div class="card"${tab ? raw(" hidden") : ""}><h3>변경 이력 <a href="#/operators?tab=logs&action=setting">전체 보기 →</a></h3><div class="lis" id="hist"></div></div>`);
+  el.innerHTML = String(html`${tabsHtml([["", "전체"], [FEES, FEES], ...GROUPS.map((g) => [g, g])], tab)}
+    <div${tab === FEES ? raw(" hidden") : ""} id="settings"></div><div class="card"${!tab || tab === FEES ? "" : raw(" hidden")}><h3>수수료</h3><div id="fees"></div></div>
+    <div class="card"><h3>변경 이력 <a href="#/operators?tab=logs&action=setting">전체 보기 →</a></h3><div class="lis" id="hist"></div></div>`);
   onTabs(el, (k) => (location.hash = link("/policies", { tab: k })));
   const sEl = el.querySelector("#settings");
   const fEl = el.querySelector("#fees");
@@ -112,32 +123,34 @@ export async function policiesPage(el, { query }) {
     view(sEl, () => api.policies(), (r) => {
       settings = [...r.settings].sort((a, b) => GROUPS.indexOf(metaOf(a)[0]) - GROUPS.indexOf(metaOf(b)[0]));
       drawHistory();
+      fillCounts(el, { "": settings.length, ...Object.fromEntries(GROUPS.map((g) => [g, settings.filter((x) => metaOf(x)[0] === g).length])) });
       const shown = tab && tab !== FEES ? settings.filter((x) => metaOf(x)[0] === tab) : settings;
       if (!shown.length) return state.empty("이 구분에는 정책이 없어요");
       return html`<div class="tw"><table class="t"><colgroup><col style="width:104px"><col style="width:26%"><col style="width:21%"><col><col style="width:100px"><col style="width:100px"></colgroup>
         <thead><tr><th>구분</th><th>항목</th><th>지금 값</th><th>설명</th><th>바뀐 날</th><th></th></tr></thead>
         <tbody>${shown.map((s) => {
           const [g, n, d] = metaOf(s);
-          return html`<tr><td><small>${g}</small></td><td class="wr" title="${s.label}"><b>${n}</b></td><td class="wr">${valueText(s.key, s.value)}</td><td class="wr"><small>${d}</small></td><td>${dateText(s.updatedAt)}</td><td class="num"><button type="button" class="btn s" data-key="${s.key}">수정</button></td></tr>`;
+          return html`<tr><td><small>${g}</small></td><td class="wr" title="${s.label}"><b>${n}</b></td><td class="wr"><b>${valueText(s.key, s.value)}</b></td><td class="wr">${d}</td><td>${dateText(s.updatedAt)}</td><td class="num"><button type="button" class="btn tx" data-key="${s.key}">수정 ›</button></td></tr>`;
         })}</tbody></table></div>`;
     });
   const drawHistory = () =>
     api.auditLogs({ action: "setting.update" }).then(({ logs }) => {
       const box = el.querySelector("#hist");
       if (!box) return;
+      const mine = tab && tab !== FEES ? logs.filter((l) => settings.some((x) => x.key === (l.detail?.key ?? l.targetId) && metaOf(x)[0] === tab)) : logs;
       const nameOf = (l) => {
         const s = settings.find((x) => x.key === (l.detail?.key ?? l.targetId));
         return s ? metaOf(s)[1] : l.targetId ?? "정책";
       };
-      box.innerHTML = String(logs.length ? html`${logs.slice(0, 8).map((l) => html`<div class="li"><small>${dateText(l.createdAt, true)}</small><span class="gr"><b>${nameOf(l)}</b> ${detailText(l.detail)}</span><small>${l.actor ?? (l.actorId ? `회원 ${l.actorId.slice(0, 8)}` : "시스템")}</small></div>`)}` : html`<div class="li"><span class="cnt">아직 바꾼 적이 없어요</span></div>`);
+      box.innerHTML = String(mine.length ? html`${mine.slice(0, 8).map((l) => html`<div class="li"><small>${dateText(l.createdAt, true)}</small><span class="gr"><b>${nameOf(l)}</b> ${logDetail(l)}</span><small>${l.actor ?? (l.actorId ? `회원 ${l.actorId.slice(0, 8)}` : "시스템")}</small></div>`)}` : html`<div class="li"><span class="cnt">아직 바꾼 적이 없어요</span></div>`);
     }, () => {});
   const drawFees = () =>
-    view(fEl, () => api.feePolicies(), ({ policies }) =>
+    view(fEl, () => api.feePolicies(), ({ policies }) => (fillCounts(el, { [FEES]: policies.length }),
       html`<div class="bar"><span class="cnt">새 수수료는 넣는 순간부터 확정되는 정산에 적용돼요. 이미 확정된 정산은 바뀌지 않아요.</span><span class="sp"></span><button type="button" class="btn p" id="addFee">수수료 추가</button></div>
         ${policies.length
           ? html`<div class="tw"><table class="t"><thead><tr><th>상품</th><th class="num">1건 고정</th><th class="num">비율</th><th>적용 시작</th><th>적용 끝</th><th>메모</th></tr></thead>
-            <tbody>${policies.map((f) => html`<tr><td>${f.productType ? KIND[f.productType] ?? f.productType : "전체(기본)"}</td><td class="num">${won(f.fixedKrw)}</td><td class="num">${f.rateBp / 100}%</td><td>${dateText(f.effectiveFrom, true)}</td><td>${f.effectiveTo ? dateText(f.effectiveTo, true) : html`<span class="chip g">적용 중</span>`}</td><td class="wr">${f.note ?? ""}</td></tr>`)}</tbody></table></div>`
-          : state.empty("수수료 정책이 없어요")}`,
+            <tbody>${policies.map((f) => html`<tr><td>${f.productType ? KIND[f.productType] ?? f.productType : "전체(기본)"}</td><td class="num">${won(f.fixedKrw)}</td><td class="num">${f.rateBp / 100}%</td><td>${stampText(f.effectiveFrom)}</td><td>${f.effectiveTo ? dateText(f.effectiveTo, true) : html`<span class="chip g">적용 중</span>`}</td><td class="wr">${f.note ?? ""}</td></tr>`)}</tbody></table></div>`
+          : state.empty("수수료 정책이 없어요")}`),
     );
   await Promise.all([drawSettings(), drawFees()]);
 
@@ -146,6 +159,8 @@ export async function policiesPage(el, { query }) {
     const s = b && settings.find((x) => x.key === b.dataset.key);
     if (!s) return;
     const parts = OBJ[s.key];
+    // 칸을 나눌 줄 모르는 묶음 값은 빈 칸으로 열려 지워지지 않게 막는다
+    if (!parts && s.value && typeof s.value === "object") return toast("이 값은 아직 화면에서 고칠 수 없어요. 개발 담당에게 말해 주세요");
     // 켬 · 끔 값은 목록에 없어도 지금 값이 true/false면 스위치로 연다(QA M-8: 빈 숫자 칸으로 열리던 것)
     const bool = BOOL.has(s.key) || typeof s.value === "boolean";
     const time = TIME.has(s.key);
@@ -177,13 +192,13 @@ export async function policiesPage(el, { query }) {
     let saved = false;
     const v = await confirmDialog({
       title: metaOf(s)[1],
-      body: bool ? "켬 · 끔 · 정하지 않음 중에서 골라요." : time ? "추천 이벤트는 시작 · 끝이 모두 있어야 켜져요. 비우고 저장하면 '정하지 않음'(이벤트 꺼짐)으로 돌아가요." : "칸을 모두 비우고 저장하면 '정하지 않음'으로 돌아가요.",
+      body: bool ? "켬 · 끔 · 정하지 않음 중에서 골라요." : time ? "추천 이벤트는 시작 · 끝이 모두 있어야 켜져요. 비우고 저장하면 '정하지 않음'(이벤트 꺼짐)으로 돌아가요." : "이미 만들어진 주문의 가격 · 수수료 · 마감은 바뀌지 않아요. 칸을 모두 비우고 저장하면 '정하지 않음'으로 돌아가요.",
       fields,
       ok: "저장",
       validate: async (raw) => {
         const r = toValue(raw);
         if (r.error) return r.error;
-        if (JSON.stringify(r.value ?? null) === JSON.stringify(s.value ?? null)) return null; // 그대로면 저장하지 않음
+        if (sameValue(r.value, s.value)) return null; // 그대로면 저장하지 않음
         await api.updatePolicy(s.key, r.value);
         saved = true;
         return null;

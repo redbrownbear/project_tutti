@@ -1,7 +1,8 @@
 // 세금 신고 — 한 달 동안 지급을 마친 자체 정산의 원천세 합계와 선생님별 명세, 신고용 엑셀(CSV), 신고 완료 표시.
 // 화면에는 주민등록번호를 가려서 보여 주고, 원문은 사유를 적고 내려받는 파일에만 들어간다(서버가 감사 기록을 남긴다).
 import { api } from "../api.js";
-import { busy, confirmDialog, dateText, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { dateText } from "../dates.js";
+import { busy, confirmDialog, html, raw, state, toast, view, won } from "../shared/ui.js";
 
 const INCOME = { business: "사업소득", other: "기타소득" };
 const FILING = {
@@ -26,22 +27,22 @@ export function taxReportPage(listEl) {
         r.totals.length && !r.businessCode ? "업종코드가 정해지지 않았어요(정책)" : "",
       ].filter(Boolean);
       const taxed = r.rows.some((x) => x.withheld);
-      return html`<div class="bar"><select class="inp" data-month style="width:auto" aria-label="지급한 달">${Array.from({ length: 13 }, (_, i) => monthBack(i)).map((m) => html`<option value="${m}"${m === month ? raw(" selected") : ""}>${m.replace("-", "년 ")}월 지급분</option>`)}</select>
+      return html`<div class="bar"><select class="sel" data-month aria-label="지급한 달">${Array.from({ length: 13 }, (_, i) => monthBack(i)).map((m) => html`<option value="${m}"${m === month ? raw(" selected") : ""}>${m.replace("-", "년 ")}월 지급분</option>`)}</select>
           <span class="cnt">지급을 마친 날 기준</span><span class="sp"></span>
           ${taxed ? html`<button type="button" class="btn p" data-dl>신고용 엑셀 내려받기</button>` : ""}</div>
         ${warn.length ? html`<p class="cnt" style="margin-bottom:10px">${warn.join(" · ")}</p>` : ""}
-        <div class="tw" style="margin-bottom:12px"><table class="t"><thead><tr><th>신고</th><th>기한</th><th>상태</th><th></th></tr></thead>
+        <div class="tw" style="margin-bottom:12px"><table class="t"><thead><tr><th>신고</th><th style="width:170px">기한</th><th style="width:180px">상태</th><th style="width:170px"></th></tr></thead>
           <tbody>${r.filings.map((f) => {
             const late = !f.filedAt && taxed && f.dueDate < today();
-            return html`<tr><td style="white-space:normal"><b>${FILING[f.kind][0]}</b><br><span class="cnt">${FILING[f.kind][1]}</span></td><td>${f.dueDate}<br><span class="cnt">휴일이면 다음 평일</span></td>
+            return html`<tr><td class="wr"><b>${FILING[f.kind][0]}</b><br><span class="cnt" style="white-space:normal">${FILING[f.kind][1]}</span></td><td>${f.dueDate}<br><span class="cnt">휴일이면 다음 평일</span></td>
               <td>${f.filedAt ? html`<span class="chip g">완료</span> <span class="cnt">${dateText(f.filedAt)}${f.note ? ` · ${f.note}` : ""}</span>` : taxed ? html`<span class="chip ${late ? "r" : "a"}">${late ? "기한 지남" : "할 일"}</span>` : html`<span class="chip">신고할 지급 없음</span>`}</td>
-              <td>${f.filedAt ? html`<button type="button" class="btn" data-undo="${f.kind}">완료 취소</button>` : taxed ? html`<button type="button" class="btn" data-done="${f.kind}">신고 완료로 표시</button>` : ""}</td></tr>`;
+              <td>${f.filedAt ? html`<button type="button" class="btn s" data-undo="${f.kind}">완료 취소</button>` : taxed ? html`<button type="button" class="btn s" data-done="${f.kind}">신고 완료로 표시</button>` : ""}</td></tr>`;
           })}</tbody></table></div>
-        ${r.totals.length ? html`<div class="tw" style="margin-bottom:12px"><table class="t"><thead><tr><th>소득 구분</th><th>인원</th><th>지급액</th><th>소득세</th><th>지방소득세</th></tr></thead>
-          <tbody>${r.totals.map((t) => html`<tr><td>${INCOME[t.incomeType]}</td><td>${t.people}명</td><td>${won(t.paidKrw)}</td><td><b>${won(t.incomeTaxKrw)}</b></td><td><b>${won(t.localTaxKrw)}</b></td></tr>`)}</tbody></table></div>` : ""}
-        ${r.rows.length ? html`<div class="tw"><table class="t"><thead><tr><th>선생님</th><th>등록번호</th><th>지급액</th><th>소득세</th><th>지방소득세</th><th>실지급액</th></tr></thead>
+        ${r.totals.length ? html`<div class="tw" style="margin-bottom:12px"><table class="t"><thead><tr><th>소득 구분</th><th class="num">인원</th><th class="num">지급액</th><th class="num">소득세</th><th class="num">지방소득세</th></tr></thead>
+          <tbody>${r.totals.map((t) => html`<tr><td>${INCOME[t.incomeType]}</td><td class="num">${t.people}명</td><td class="num">${won(t.paidKrw)}</td><td class="num"><b>${won(t.incomeTaxKrw)}</b></td><td class="num"><b>${won(t.localTaxKrw)}</b></td></tr>`)}</tbody></table></div>` : ""}
+        ${r.rows.length ? html`<div class="tw"><table class="t"><thead><tr><th>선생님</th><th>등록번호</th><th class="num">지급액</th><th class="num">소득세</th><th class="num">지방소득세</th><th class="num">실지급액</th></tr></thead>
           <tbody>${r.rows.map((x) => html`<tr><td><b>${x.legalName ?? x.expertName ?? "-"}</b><br><span class="cnt">${x.taxpayerKind === "business" ? "사업자" : INCOME[x.incomeType]}${x.withheld ? "" : " · 원천징수 안 함"} · 지급 ${x.payoutCount}건</span></td>
-            <td>${x.taxpayerKind === "business" ? x.bizNumber ?? "-" : x.rrnMasked ?? html`<span class="chip r">없음</span>`}</td><td>${won(x.paidKrw)}</td><td>${won(x.incomeTaxKrw)}</td><td>${won(x.localTaxKrw)}</td><td>${won(x.netKrw)}</td></tr>`)}</tbody></table></div>` : state.empty("이 달에 지급을 마친 정산이 없어요")}`;
+            <td>${x.taxpayerKind === "business" ? x.bizNumber ?? "-" : x.rrnMasked ?? html`<span class="chip r">없음</span>`}</td><td class="num">${won(x.paidKrw)}</td><td class="num">${won(x.incomeTaxKrw)}</td><td class="num">${won(x.localTaxKrw)}</td><td class="num"><b>${won(x.netKrw)}</b></td></tr>`)}</tbody></table></div>` : state.empty("이 달에 지급을 마친 정산이 없어요")}`;
     });
   draw();
   listEl.onchange = (e) => {
