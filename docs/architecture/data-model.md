@@ -33,7 +33,7 @@
 ### 주문 · 제출물 · 피드백
 | 테이블 | 키 | 내용 |
 | --- | --- | --- |
-| `orders` | `id` | 구매자, 전문가, 서비스, 주문 당시 서비스 사본(`service_snapshot`), 금액(`amount_krw` — 서버가 서비스 가격으로 정함), 상태(기획서 7장 10가지). 구매자 ≠ 전문가 |
+| `orders` | `id` | 구매자, 전문가, 서비스, 주문 당시 서비스 사본(`service_snapshot`), 금액(`amount_krw` — 서버가 서비스 가격으로 정함), 상태(기획서 7장 10가지). 구매자 ≠ 전문가. `submitted_at`은 처음 접수된 때(상태 기록에서 옮겨 적은 값 — 선생님 평균 회신 시간에 쓴다. 자료를 다시 올려도 바뀌지 않는다) |
 | `order_status_history` | `id` | 상태가 바뀔 때마다 이전 → 다음, 바꾼 사람, 이유. 추가만 |
 | `media_files` | `id` · `storage_path` 유일 | GCS 객체의 메타데이터. 용도, 유형, MIME, 크기, 길이 · 가로세로, 상태(`pending_upload`·`uploaded`·`expired`·`deleted`·`delete_failed`), `expires_at`, `deleted_at`, 삭제 시도 횟수 · 마지막 오류 |
 | `submissions` | `id` · (`order_id`, `seq`) 유일 | 주문에 낸 결과물 하나 = 파일 하나. 재제출은 `seq`가 늘어난다(횟수 제한은 정책 미정) |
