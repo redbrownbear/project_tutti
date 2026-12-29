@@ -22,6 +22,7 @@ const TARGET = { expert: "선생님", review: "리뷰", intro_video: "소개 영
 const isId = (q) => /^[0-9a-f-]{36}$/i.test(q);
 
 export async function usersPage(el, { query }) {
+  // 관리자 계정은 이 목록에서 뺀다(운영자 화면에서 본다). 이름 · id로 찾을 때는 그대로 나온다
   const q = query.q ?? "";
   // 선생님 탭에서 id로 왔는데 선생님 프로필이 없으면 회원 상세로 연다
   if (query.tab === "experts") return expertsTab(el, query);
@@ -29,11 +30,11 @@ export async function usersPage(el, { query }) {
   const provider = PROVIDER[query.provider] ? query.provider : "";
   el.innerHTML = String(html`${tabsHtml([["users", "학생"], ["experts", "선생님"]], "users")}
     <form class="bar" id="f"><input class="in q" name="q" value="${q}" placeholder="이름 · 이메일 · 회원 id" aria-label="찾기">
-      ${select("status", "상태", [["", "상태 전체"], ...Object.entries(USER_STATUS).map(([k, [n]]) => [k, n])], status)}${select("provider", "가입 방법", [["", "가입 방법 전체"], ...Object.entries(PROVIDER)], provider)}<button class="btn">찾기</button><span class="sp"></span><span class="cnt">가입은 카카오 · 네이버 간편로그인만</span></form><div id="list"></div>`);
+      ${select("status", "상태", [["", "상태 전체"], ...Object.entries(USER_STATUS).map(([k, [n]]) => [k, n])], status)}${select("provider", "가입 방법", [["", "가입 방법 전체"], ...Object.entries(PROVIDER)], provider)}<button class="btn">찾기</button><span class="sp"></span><span class="cnt">가입은 카카오 · 네이버 · Google 간편로그인만</span></form><div id="list"></div>`);
   onTabs(el, (k) => (location.hash = link("/users", { tab: k === "experts" ? k : "" })));
   onFilter(el.querySelector("#f"), (v) => (location.hash = link("/users", v)));
   const listEl = el.querySelector("#list");
-  const draw = () => pagedTable(listEl, (cursor) => api.users({ status: status || undefined, provider: provider || undefined, q: q || undefined, cursor }), "users", {
+  const draw = () => pagedTable(listEl, (cursor) => api.users({ status: status || undefined, provider: provider || undefined, q: q || undefined, noAdmin: q ? undefined : "1", cursor }), "users", {
     empty: "찾는 회원이 없어요",
     head: html`<colgroup><col style="width:108px"><col><col style="width:110px"><col style="width:110px"><col style="width:96px"><col style="width:120px"><col style="width:120px"><col style="width:100px"></colgroup>
       <thead><tr><th>회원 번호</th><th>이름(가림)</th><th>가입 방법</th><th>가입일</th><th class="num">신청 건수</th><th class="num">결제액</th><th>보호자 동의</th><th>상태</th></tr></thead>`,

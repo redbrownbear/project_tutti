@@ -114,7 +114,16 @@ function toUser(r: UserRow): AdminUser {
 
 export async function listUsersForAdmin(
   db: SqlExecutor,
-  opts: { q?: string | undefined; role?: Role | undefined; provider?: string | undefined; status?: UserStatus | undefined; limit: number; cursor?: Cursor | undefined },
+  opts: {
+    q?: string | undefined;
+    role?: Role | undefined;
+    provider?: string | undefined;
+    status?: UserStatus | undefined;
+    /** 관리자 계정을 뺀다(회원 목록의 「학생」 탭 — 운영자는 운영자 화면에서 본다) */
+    noAdmin?: boolean | undefined;
+    limit: number;
+    cursor?: Cursor | undefined;
+  },
 ): Promise<{ users: AdminUser[]; nextCursor: string | null }> {
   const params: unknown[] = [opts.limit + 1];
   const where: string[] = [];
@@ -131,6 +140,7 @@ export async function listUsersForAdmin(
     params.push(opts.role);
     where.push(`exists (select 1 from user_roles r where r.user_id = u.id and r.role = $${params.length})`);
   }
+  if (opts.noAdmin) where.push(`not exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'admin')`);
   if (opts.status) {
     params.push(opts.status);
     where.push(`u.status = $${params.length}`);
@@ -294,6 +304,7 @@ export function registerAdminUserRoutes(app: App, deps: AppDeps) {
         role: role as Role | undefined,
         status: status as UserStatus | undefined,
         provider: c.req.query('provider'),
+        noAdmin: c.req.query('noAdmin') === '1',
         limit: parseLimit(c.req.query('limit')),
         cursor: parseCursor(c.req.query('cursor')),
       }),
