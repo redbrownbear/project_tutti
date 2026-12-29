@@ -133,6 +133,8 @@ const router = createRouter(routes, document.getElementById("app"), {
     if (!route.auth && !route.teacher) return null;
     await whenReady();
     if (!session.user) return `/login?next=${encodeURIComponent(currentPath())}`;
+    // 방금 로그인해 선생님 정보가 아직 오지 않았으면 기다린다(안 기다리면 선생님이 가입 화면으로 밀려난다)
+    if (route.teacher && !session.me && !session.meError) await whenUserLoaded();
     // 심사 중에 승인됐으면 이 탭의 정보는 아직 "심사 중"이다. 막기 전에 한 번 새로 받는다
     if (route.teacher && !isTeacher() && session.expert) await refreshMe();
     if (route.teacher && !isTeacher()) return "/join";

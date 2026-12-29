@@ -2,7 +2,7 @@
 // 웹 v15(2026-12-19): 제목 + 시작하기 버튼만 둔다. 구글은 그때 뺐다가 2026-12-22 사용자 요청으로 다시 넣었다.
 import { api } from "../api.js";
 import { showJoinNotice, startSocialLogin } from "../login-flow.js";
-import { ADMIN_ONLY, landingAfterLogin, logout, onSession, refreshMe, safeNext, session, whenReady } from "../session.js";
+import { ADMIN_ONLY, landingAfterLogin, logout, onSession, refreshMe, safeNext, session, whenReady, whenUserLoaded } from "../session.js";
 import { prepareGoogleSignIn, signInWithEmail, signInWithGoogle } from "../shared/api/auth.js";
 import { busy, esc, html, raw, toast } from "../shared/ui.js";
 import { t } from "../shared/i18n.js";
@@ -27,6 +27,7 @@ export async function loginPage(el, ctx) {
       </div></div></div>`);
   await whenReady();
   if (session.user) {
+    if (!session.me && !session.meError) await whenUserLoaded(); // 선생님이면 갈 곳이 달라 내 정보를 기다린다
     go(landingAfterLogin(next));
     return;
   }
