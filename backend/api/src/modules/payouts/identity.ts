@@ -1,7 +1,8 @@
 // 정산 계좌 본인인증(12.27 시안 · PASS): ① 정산받을 분 확인 → ② 은행 · 계좌번호.
 // 정책 payout_identity_required가 켜져 있으면 계좌를 등록 · 변경할 때마다 방금 한 본인인증이 있어야 하고,
 // 예금주(사업자는 대표자)는 인증한 이름과 같아야 한다 — "정산금은 본인 명의 계좌로만 보내요".
-// 인증 업체(PASS)와 계약하면 IdentityClient를 만들어 BankPayoutDeps.identity로 넣는다(index.ts). 지금은 DEV 연습용(test)만 있다.
+// 업체마다 IdentityClient 하나(KG이니시스 통합인증 = inicis.ts). 키가 있으면 index.ts가 BankPayoutDeps.identity로 넣고, 없으면 DEV만 연습용(test).
+import { randomBytes } from 'node:crypto';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
@@ -10,10 +11,12 @@ export type IdentityResult = { name: string; birthDate?: string | null; txId: st
 export type IdentityClient = {
   /** 업체 이름(기록용) */
   provider: string;
-  /** 인증 창을 열 때 화면에 줄 값(업체 창 주소 · 거래 번호 등) */
-  start(userId: string): Promise<Record<string, unknown>>;
-  /** 화면이 돌려준 값으로 업체에 결과를 확인한다. 인증이 안 됐으면 ApiError */
-  complete(userId: string, payload: Record<string, unknown>): Promise<IdentityResult>;
+  /** 업체 창이 결과를 서버(/settlements/identity/return/:id)로 직접 보내는지. 아니면 화면이 /complete로 보낸다 */
+  byReturn?: boolean;
+  /** 인증 창을 열 때 화면에 줄 값(업체 창 주소 · 폼 값 등). requestId = 이번 인증의 거래 번호(20자) */
+  start(userId: string, requestId: string): Promise<Record<string, unknown>>;
+  /** 돌아온 값으로 업체에 결과를 확인한다. 인증이 안 됐으면 ApiError */
+  complete(userId: string, payload: Record<string, unknown>, requestId: string): Promise<IdentityResult>;
 };
 export type Identity = { name: string; verifiedAt: string; expiresAt: string };
 
@@ -47,20 +50,62 @@ export function createTestIdentityClient(): IdentityClient {
 
 const unavailable = () => new ApiError(503, 'identity.unavailable', '본인인증을 아직 연결하지 않았어요. 열리면 다시 알려 드릴게요.');
 
-export async function startIdentity(client: IdentityClient | undefined, userId: string): Promise<Record<string, unknown>> {
+/** 인증 창을 열어 둘 수 있는 시간(분) */
+const REQUEST_MINUTES = 15;
+
+export async function startIdentity(db: SqlExecutor, client: IdentityClient | undefined, userId: string): Promise<Record<string, unknown>> {
   if (!client) throw unavailable();
-  return { provider: client.provider, ...(await client.start(userId)) };
+  const id = randomBytes(10).toString('hex');
+  if (client.byReturn) await db.query('insert into identity_requests (id, user_id, provider) values ($1, $2, $3)', [id, userId, client.provider]);
+  return { provider: client.provider, ...(await client.start(userId, id)) };
 }
 
-/** 인증 결과를 업체에 확인하고 남긴다. 계좌 등록에 한 번 쓸 수 있다 */
+const save = (db: SqlExecutor, userId: string, provider: string, r: IdentityResult) =>
+  db.query(
+    `insert into identity_verifications (user_id, purpose, provider, verified_name, birth_date, provider_tx) values ($1, $2, $3, $4, $5::date, $6)`,
+    [userId, PURPOSE, provider, r.name, r.birthDate ?? null, r.txId],
+  );
+
+/** 화면이 보낸 인증 결과를 업체에 확인하고 남긴다. 계좌 등록에 한 번 쓸 수 있다 */
 export async function completeIdentity(db: SqlExecutor, client: IdentityClient | undefined, userId: string, payload: Record<string, unknown>): Promise<Identity> {
   if (!client) throw unavailable();
-  const r = await client.complete(userId, payload);
-  await db.query(
-    `insert into identity_verifications (user_id, purpose, provider, verified_name, birth_date, provider_tx) values ($1, $2, $3, $4, $5::date, $6)`,
-    [userId, PURPOSE, client.provider, r.name, r.birthDate ?? null, r.txId],
-  );
+  if (client.byReturn) throw new ApiError(400, 'identity.use_window', '인증 창에서 본인인증을 마쳐 주세요.');
+  await save(db, userId, client.provider, await client.complete(userId, payload, ''));
   return (await currentIdentity(db, userId))!;
+}
+
+/**
+ * 업체 창이 직접 보낸 결과. 로그인 정보가 없으므로 거래 번호로 누구의 인증인지 찾고, 한 번만 받는다.
+ * 돌려주는 값은 성공 여부뿐이다(창에 이름을 보여 주지 않는다).
+ */
+export async function finishIdentityReturn(db: SqlExecutor, client: IdentityClient | undefined, requestId: string, payload: Record<string, unknown>): Promise<boolean> {
+  if (!client?.byReturn) throw unavailable();
+  const req = (
+    await db.query<{ user_id: string }>(
+      `update identity_requests set finished_at = now()
+        where id = $1 and provider = $2 and finished_at is null and created_at > now() - make_interval(mins => ${REQUEST_MINUTES}) returning user_id`,
+      [requestId, client.provider],
+    )
+  ).rows[0];
+  if (!req) return false;
+  let result = 'ok';
+  try {
+    await save(db, req.user_id, client.provider, await client.complete(req.user_id, payload, requestId));
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    result = 'result' in err ? String(err.result) : err.code;
+  }
+  await db.query('update identity_requests set result = $2 where id = $1', [requestId, result.slice(0, 100)]);
+  return result === 'ok';
+}
+
+/** 가장 최근에 연 인증 창의 상태(화면이 창을 닫을 때를 아는 데 쓴다): 기다리는 중 / 성공 / 실패 */
+export async function lastIdentityRequest(db: SqlExecutor, userId: string): Promise<'waiting' | 'done' | 'failed' | null> {
+  const r = (
+    await db.query<{ finished_at: string | null; result: string | null }>('select finished_at, result from identity_requests where user_id = $1 order by created_at desc limit 1', [userId])
+  ).rows[0];
+  if (!r) return null;
+  return r.result === null ? 'waiting' : r.result === 'ok' ? 'done' : 'failed';
 }
 
 /** 아직 쓰지 않은 방금 한 인증(없으면 null) */

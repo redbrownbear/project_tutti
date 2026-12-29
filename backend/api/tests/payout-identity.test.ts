@@ -28,7 +28,7 @@ describe('정산 계좌 본인인증(정책 payout_identity_required)', () => {
 
   it('켜면 인증 없이는 막고, 인증한 이름과 예금주가 같아야 하며, 계좌를 바꿀 때마다 다시 인증한다', async () => {
     await set('payout_identity_required', true);
-    expect(await w.json(await w.call('GET', '/settlements/identity', E))).toEqual({ required: true, available: true, identity: null });
+    expect(await w.json(await w.call('GET', '/settlements/identity', E))).toEqual({ required: true, available: true, provider: 'test', identity: null, window: null });
     expect(await code(await save())).toEqual([400, 'payout.identity_required']);
     expect((await w.json(await w.call('POST', '/settlements/identity/start', E))).start).toMatchObject({ provider: 'test' });
     expect(await code(await verify(''))).toEqual([400, 'identity.failed']);

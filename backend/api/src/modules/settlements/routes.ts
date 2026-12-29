@@ -11,7 +11,7 @@ import {
   markSettlementPaid,
 } from './service.js';
 import type { SettlementStatus } from './service.js';
-import { registerBankSettlementRoutes } from '../payouts/bank-routes.js';
+import { registerBankSettlementRoutes, registerIdentityReturnRoute } from '../payouts/bank-routes.js';
 
 const STATUSES = ['pending', 'payable', 'processing', 'paid', 'adjusted', 'failed', 'held', 'cancelled'] as const;
 const paidBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
@@ -26,6 +26,7 @@ const feeBody = z
 
 /** 정산 — 선생님은 내 정산, 관리자는 전체 · 지급 완료 기록 · 수수료 정책. */
 export function registerSettlementRoutes(app: App, deps: AppDeps) {
+  registerIdentityReturnRoute(app, deps);
   app.use('/settlements', requireUser(deps));
   app.use('/settlements/*', requireUser(deps));
 

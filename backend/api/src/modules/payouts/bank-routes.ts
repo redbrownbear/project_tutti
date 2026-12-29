@@ -28,7 +28,7 @@ import {
 import type { SettlementDocStatus } from '../settlements/documents.js';
 import type { BankPayoutStatus } from './bank.js';
 import { autoTransferReady, sendBankPayout, syncBankTransfers } from './bankTransfer.js';
-import { completeIdentity, currentIdentity, identityRequired, startIdentity } from './identity.js';
+import { completeIdentity, currentIdentity, finishIdentityReturn, identityRequired, lastIdentityRequest, startIdentity } from './identity.js';
 
 const STATUSES = ['pending', 'reviewing', 'approved', 'processing', 'completed', 'failed', 'unknown', 'canceled'] as const;
 const taxProfileBody = z
@@ -69,6 +69,26 @@ const reportExportBody = z.object({ reason: z.string().trim().min(1).max(200) })
 const filingBody = z.object({ filed: z.boolean(), note: z.string().trim().max(300).optional() }).strict();
 const exportBody = z.object({ ids: z.array(z.uuid()).min(1).max(200) }).strict();
 
+/**
+ * 본인인증 업체 창이 결과를 보내는 곳. 로그인 전 단계라 인증 미들웨어보다 먼저 등록한다(누구의 인증인지는 거래 번호로 안다).
+ * 팝업이면 스스로 닫고, 팝업이 막혀 같은 창에서 열었으면 단추로 정산 화면에 돌아간다.
+ */
+export function registerIdentityReturnRoute(app: App, deps: AppDeps) {
+  app.on(['GET', 'POST'], '/settlements/identity/return/:id', async (c) => {
+    const form = c.req.method === 'POST' ? await c.req.parseBody().catch(() => ({})) : c.req.query();
+    const ok = await finishIdentityReturn(deps.db, deps.bankPayout?.identity, c.req.param('id'), form);
+    c.header('Cache-Control', 'no-store');
+    c.header('X-Robots-Tag', 'noindex');
+    c.header('Referrer-Policy', 'no-referrer');
+    return c.html(identityReturnPage(ok, deps.bankPayout?.webBaseUrl ?? ''));
+  });
+}
+
+const identityReturnPage = (ok: boolean, web: string) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>본인인증</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;font:16px/1.6 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-align:center;color:#1c1c1c}h1{font-size:20px;margin:0}p{margin:0;color:#666}a{margin-top:12px;padding:12px 22px;border-radius:999px;background:#f26a1b;color:#fff;text-decoration:none;font-weight:700}</style></head>
+<body><h1>${ok ? '본인인증을 마쳤어요' : '본인인증을 마치지 못했어요'}</h1><p>${ok ? '이 창을 닫고 계좌 등록을 이어서 해 주세요.' : '이 창을 닫고 다시 시도해 주세요.'}</p>
+<a href="${web.replace(/["<>&]/g, '')}/pro/settle">정산 화면으로</a><script>window.close()</script></body></html>`;
+
 /** 선생님: 자체 정산 현황(세무 정보 · 지급 내역 · 차감). /settlements/:id보다 먼저 등록한다 */
 export function registerBankSettlementRoutes(app: App, deps: AppDeps) {
   app.get('/settlements/self', async (c) => {
@@ -98,11 +118,18 @@ export function registerBankSettlementRoutes(app: App, deps: AppDeps) {
 
   // 정산 계좌 본인인증(12.27 시안): 방금 한 인증 보기 → 시작 → 결과 확인. 계좌 등록을 받는 동안만
   app.get('/settlements/identity', async (c) =>
-    c.json({ required: await identityRequired(deps.db), available: !!deps.bankPayout?.identity, identity: await currentIdentity(deps.db, c.get('user').id) }),
+    c.json({
+      required: await identityRequired(deps.db),
+      available: !!deps.bankPayout?.identity,
+      /** 인증 업체. 'test'는 DEV 연습용 */
+      provider: deps.bankPayout?.identity?.provider ?? null,
+      identity: await currentIdentity(deps.db, c.get('user').id),
+      window: await lastIdentityRequest(deps.db, c.get('user').id),
+    }),
   );
   app.post('/settlements/identity/start', async (c) => {
     if (!(await payoutAccountOpen(deps.db))) return fail(c, 503, 'payout.account_closed', '정산 계좌 등록은 준비 중이에요.');
-    return c.json({ start: await startIdentity(deps.bankPayout?.identity, c.get('user').id) });
+    return c.json({ start: await startIdentity(deps.db, deps.bankPayout?.identity, c.get('user').id) });
   });
   app.post('/settlements/identity/complete', async (c) => {
     if (!(await payoutAccountOpen(deps.db))) return fail(c, 503, 'payout.account_closed', '정산 계좌 등록은 준비 중이에요.');
