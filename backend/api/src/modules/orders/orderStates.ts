@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import { orderKindSql } from '../../lib/sql.js';
 import { notifyOrderTransition } from '../notifications/notify.js';
 import { cancelSettlementForRefund, createSettlement } from '../settlements/service.js';
 
@@ -78,6 +79,7 @@ const STAMP: Partial<Record<OrderStatus, string>> = {
  *  - 수락(접수 → 작성 중): 완료 마감 = 지금 + order_feedback_deadline_hours
  *  - 보완 요청: 남은 시간을 적어 두고 마감을 멈춤 / 다시 내면 남은 시간만큼 이어짐
  *  - 작성 시작: review_started_at(처음 한 번) / 도착: delivered_at, 마감 해제
+ *  - 처음 접수된 시각(submitted_at)은 transitionOrder가 함께 적는다
  */
 async function timingUpdate(tx: SqlExecutor, from: OrderStatus, to: OrderStatus): Promise<string[]> {
   // 접수: 선생님 수락 기한(정책 order_accept_hours, 회의 결정 3일). 없으면 예전처럼 작성 마감을 바로 건다
@@ -127,7 +129,7 @@ async function timingUpdate(tx: SqlExecutor, from: OrderStatus, to: OrderStatus)
  * 행은 영상 · 금액을 붙이려고 남기지만 주문 목록 · 집계 · 진행 중 주문 검사에서는 뺀다. a: 테이블 별칭(예: 'o.')
  */
 export const critDraftSql = (a = '') =>
-  `(${a}status = 'pending_payment' and coalesce(${a}service_snapshot->>'kind', 'crit') = 'crit')`;
+  `(${a}status = 'pending_payment' and ${orderKindSql(a)} = 'crit')`;
 
 /** 결제 전 코멘트를 정리한다(탈퇴 · 선생님 자격 해제). 결제 전 취소는 알림이 없다. */
 export async function cancelCritDrafts(tx: SqlExecutor, who: 'buyer_id' | 'expert_id', userId: string, reason: string) {
@@ -150,7 +152,12 @@ export async function transitionOrder(
     throw new ApiError(409, 'order.invalid_transition', '지금 주문 상태에서는 할 수 없는 일이에요.');
   }
   const stamp = STAMP[to];
-  const sets = ['status = $2', ...(stamp ? [`${stamp} = now()`] : []), ...(await timingUpdate(tx, cur.status, to))];
+  const sets = [
+    'status = $2',
+    ...(stamp ? [`${stamp} = now()`] : []),
+    ...(to === 'submitted' ? ['submitted_at = coalesce(submitted_at, now())'] : []),
+    ...(await timingUpdate(tx, cur.status, to)),
+  ];
   await tx.query(`update orders set ${sets.join(', ')} where id = $1`, [orderId, to]);
   await tx.query(
     `insert into order_status_history (order_id, from_status, to_status, actor_id, reason) values ($1, $2, $3, $4, $5)`,

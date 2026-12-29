@@ -75,13 +75,19 @@ const AUTO_CAREER_LINE = `case when coalesce(ep.anon_status = 'approved', false)
                   when ep.career->'teaching'->0->>'school' is not null then '출강' end), ''),
            ep.career->'awards'->0->>'title',
            ep.career->'performing'->>0) end`;
+// 판매 수 · 별점은 악보마다 따로 세지 않고 한 번에 묶어 센 뒤 붙인다(순위를 매기려면 판매 중인 악보가 모두 필요하다)
 const BASE = `
-  with sale as (
-    select n.*, (select count(*) from orders o where o.note_id = n.id and ${PAID})::int as purchases,
-           (select count(*) from orders o where o.note_id = n.id and ${PAID} and o.created_at > now() - interval '7 days')::int as wk,
-           (select count(*) from orders o where o.note_id = n.id and ${PAID}
-              and o.created_at > now() - interval '14 days' and o.created_at <= now() - interval '7 days')::int as prev_wk
-      from comment_notes n join users u on u.id = n.expert_id
+  with sold as (
+    select o.note_id, count(*)::int as purchases,
+           count(*) filter (where o.created_at > now() - interval '7 days')::int as wk,
+           count(*) filter (where o.created_at > now() - interval '14 days' and o.created_at <= now() - interval '7 days')::int as prev_wk
+      from orders o where o.note_id is not null and ${PAID} group by o.note_id
+  ), stars as (
+    select o.note_id, round(avg(v.stars)::numeric, 1)::text as rating, count(*)::int as review_count
+      from reviews v join orders o on o.id = v.order_id where o.note_id is not null and not v.is_hidden group by o.note_id
+  ), sale as (
+    select n.*, coalesce(k.purchases, 0) as purchases, coalesce(k.wk, 0) as wk, coalesce(k.prev_wk, 0) as prev_wk
+      from comment_notes n join users u on u.id = n.expert_id left join sold k on k.note_id = n.id
      where n.status = 'on_sale' and u.status = 'active'
   ), ranked as (
     select s.*,
@@ -96,15 +102,16 @@ const BASE = `
          c.id as category_id, c.name as category_name, r.expert_id,
          ${publicNameSql('ep')} as expert_name,
          ${AUTO_CAREER_LINE} as career_line, coalesce(ep.anon_status = 'approved', false) as anonymous,
-         r.purchases,
-         (select round(avg(v.stars)::numeric, 1)::text from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden) as rating,
-         (select count(*) from reviews v join orders o on o.id = v.order_id where o.note_id = r.id and not v.is_hidden)::int as review_count,
+         r.purchases, st.rating, coalesce(st.review_count, 0) as review_count,
          r.wk_rank::int as rank, r.prev_rank_raw::int as prev_rank, r.hot_rank::int as hot_rank, r.kind_count::int as kind_count,
          r.created_at > now() - make_interval(days => $1::int) as is_new
     from ranked r
     join users u on u.id = r.expert_id
     left join expert_profiles ep on ep.user_id = r.expert_id
-    join categories c on c.id = r.category_id`;
+    join categories c on c.id = r.category_id
+    left join stars st on st.note_id = r.id`;
+/** 같은 곡인지 볼 때: 띄어쓰기 · 대소문자를 무시한 제목과 작곡가 */
+const pieceKey = (a: string) => `lower(regexp_replace(${a}.title || '|' || coalesce(${a}.composer, ''), '\\s+', '', 'g'))`;
 
 async function policy(db: SqlExecutor) {
   const s = await getSettings(db, ['market_hot_count', 'market_new_days']);
@@ -192,12 +199,18 @@ export type MarketReview = { id: string; stars: number; body: string | null; tag
 /** 상세 탭에 더 붙는 것: 같은 곡 다른 해석 · 이 선생님 다른 악보 · 선생님 숫자 · 리뷰 */
 export async function marketDetail(db: SqlExecutor, id: string) {
   const p = await policy(db);
-  const all = (await db.query<Row>(`select * from (${BASE}) m`, [p.newDays])).rows.map((r) => toMarket(r, p.hot));
-  const note = all.find((n) => n.id === id);
+  // 이 악보 · 같은 곡 다른 해석 · 이 선생님의 다른 악보만 가져온다(순위는 전체 기준으로 매긴 값)
+  const { rows } = await db.query<Row & { same_piece: boolean }>(
+    `select m.*, ${pieceKey('m')} = ${pieceKey('t')} as same_piece
+       from (${BASE}) m join comment_notes t on t.id = $2 where m.id = t.id or m.expert_id = t.expert_id or ${pieceKey('m')} = ${pieceKey('t')}
+      order by m.purchases desc, m.created_at desc, m.id`,
+    [p.newDays, id],
+  );
+  const near = rows.map((r) => ({ samePiece: r.same_piece, note: toMarket(r, p.hot) }));
+  const note = near.find((n) => n.note.id === id)?.note;
   if (!note) return null;
-  const norm = (s: string | null) => (s ?? '').replace(/\s+/g, '').toLowerCase();
-  const samePiece = all.filter((n) => n.id !== id && norm(n.title) === norm(note.title) && norm(n.composer) === norm(note.composer));
-  const byTeacher = all.filter((n) => n.expert.id === note.expert.id);
+  const samePiece = near.filter((n) => n.samePiece && n.note.id !== id).map((n) => n.note);
+  const byTeacher = near.filter((n) => n.note.expert.id === note.expert.id).map((n) => n.note);
   const reviews = (
     await db.query<{ id: string; stars: number; body: string | null; tags: string[]; created_at: string }>(
       `select v.id, v.stars, v.body, v.tags, v.created_at::text from reviews v join orders o on o.id = v.order_id

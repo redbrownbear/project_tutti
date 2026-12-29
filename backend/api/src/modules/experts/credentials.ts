@@ -1,5 +1,6 @@
 // 선생님 경력 — 학교(출신 · 출강) · 나이대 · 교수 형태 · 인증 서류 · 소개 영상.
 // 서류는 관리자가 확인한 것만, 영상은 관리자가 승인한 것만 공개한다.
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -168,19 +169,21 @@ export async function replaceSchools(
       if (n !== ids.length) throw new ApiError(400, 'validation', '없는 학교가 들어 있어요.');
     }
     await tx.query('delete from expert_schools where expert_id = $1', [expertId]);
-    const seen = new Set<string>();
-    for (const s of list) {
-      const k = `${s.schoolId}:${s.relation}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      // 졸업 · 수료 · 재학 중은 출신 학교에만 둔다
-      await tx.query('insert into expert_schools (expert_id, school_id, relation, detail, status) values ($1, $2, $3, $4, $5)', [
-        expertId,
-        s.schoolId,
-        s.relation,
-        s.detail?.trim() || null,
-        s.relation === 'alumni' ? (s.status ?? null) : null,
-      ]);
+    // 같은 학교 · 관계가 두 번 오면 먼저 온 것만
+    const rows = [...new Map(list.map((s) => [`${s.schoolId}:${s.relation}`, s] as const).reverse()).values()];
+    if (rows.length) {
+      await tx.query(
+        `insert into expert_schools (expert_id, school_id, relation, detail, status)
+         select $1, s.* from unnest($2::uuid[], $3::text[], $4::text[], $5::text[]) as s`,
+        [
+          expertId,
+          rows.map((s) => s.schoolId),
+          rows.map((s) => s.relation),
+          rows.map((s) => s.detail?.trim() || null),
+          // 졸업 · 수료 · 재학 중은 출신 학교에만 둔다
+          rows.map((s) => (s.relation === 'alumni' ? (s.status ?? null) : null)),
+        ],
+      );
     }
   });
   return schoolsOf(db, expertId);
@@ -256,10 +259,7 @@ export async function reviewDocument(db: Db, adminId: string, id: string, verify
       )
     ).rows[0];
     if (!d) throw new ApiError(409, 'document.not_pending', '확인을 기다리는 서류가 아니에요.');
-    await tx.query(
-      'insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, $3, $4, $5)',
-      [adminId, verify ? 'expert_document.verify' : 'expert_document.reject', 'expert_document', id, JSON.stringify(reason ? { reason } : {})],
-    );
+    await audit(tx, { actorId: adminId, action: verify ? 'expert_document.verify' : 'expert_document.reject', targetType: 'expert_document', targetId: id, detail: reason ? { reason } : {} });
     await notify(tx, d.expert_id, {
       kind: 'notice',
       title: verify ? `경력 서류를 확인했어요: ${d.title}` : `경력 서류를 확인하지 못했어요: ${d.title}`,
@@ -281,10 +281,7 @@ export async function reviewMedia(db: Db, adminId: string, id: string, approve: 
       )
     ).rows[0];
     if (!v) throw new ApiError(409, 'media.not_pending', '확인을 기다리는 영상이 아니에요.');
-    await tx.query(
-      'insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, $3, $4, $5)',
-      [adminId, approve ? 'expert_media.approve' : 'expert_media.reject', 'expert_media', id, JSON.stringify(reason ? { reason } : {})],
-    );
+    await audit(tx, { actorId: adminId, action: approve ? 'expert_media.approve' : 'expert_media.reject', targetType: 'expert_media', targetId: id, detail: reason ? { reason } : {} });
     await notify(tx, v.expert_id, {
       kind: 'notice',
       title: approve ? '소개 영상이 프로필에 올라갔어요' : '소개 영상을 올리지 못했어요',

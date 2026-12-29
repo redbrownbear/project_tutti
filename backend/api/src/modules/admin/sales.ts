@@ -8,24 +8,30 @@
 import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { BadRequest, UUID } from '../../lib/http.js';
+import { kstAt, kstDate } from '../../lib/kst.js';
+import { getSetting } from '../../lib/settings.js';
+import { KST, orderKindSql, REAL_PAID, REAL_SETTLED } from '../../lib/sql.js';
 
-const KST = `at time zone 'Asia/Seoul'`;
-const KIND_OF = `coalesce(o.service_snapshot->>'kind', 'crit')`;
-const REAL_PAID = `p.status in ('done', 'canceled', 'partial_canceled') and p.provider <> 'test'`;
-const REAL_SETTLED = `st.status <> 'cancelled' and not st.is_test`;
+const KIND_OF = orderKindSql('o.');
 const num = (v: unknown) => Number(v ?? 0);
 
 export type Period = { year: number | null; month: number | null };
 
-/** 기간 조건(한국 시간). year · month가 비면 그 조건은 뺀다. $1 = year, $2 = month */
-const inPeriod = (col: string) =>
-  `($1::int is null or extract(year from ${col} ${KST}) = $1::int) and ($2::int is null or extract(month from ${col} ${KST}) = $2::int)`;
+/** 기간 조건: 시작 이상 · 끝 미만. 비면 그 조건은 뺀다. $1 = 시작, $2 = 끝(periodRange가 만든 값) */
+const inPeriod = (col: string) => `($1::timestamptz is null or ${col} >= $1::timestamptz) and ($2::timestamptz is null or ${col} < $2::timestamptz)`;
+
+/** 한국 시간의 한 해(또는 그해 한 달)를 실제 시각 [시작, 끝)으로. 해를 안 고르면 전체 */
+export function periodRange({ year, month }: Period): [string | null, string | null] {
+  if (year === null) return [null, null];
+  const first = (y: number, m: number) => kstAt(`${m > 12 ? y + 1 : y}-${String(m > 12 ? 1 : m).padStart(2, '0')}-01`, 0).toISOString();
+  return month === null ? [first(year, 1), first(year + 1, 1)] : [first(year, month), first(year, month + 1)];
+}
 
 /** 자료가 있는 첫 해 ~ 올해(한국 시간) */
 async function yearsWithData(db: SqlExecutor): Promise<number[]> {
   const r = (
     await db.query<{ first: number | null; now: number }>(
-      `select least((select min(extract(year from created_at ${KST})) from users), (select min(extract(year from confirmed_at ${KST})) from settlements))::int as first,
+      `select extract(year from least((select min(created_at) from users), (select min(confirmed_at) from settlements)) ${KST})::int as first,
               extract(year from now() ${KST})::int as now`,
     )
   ).rows[0]!;
@@ -37,25 +43,25 @@ export type TrendPoint = { key: string; salesKrw: number; feeKrw: number; reward
 
 /** 달별(한 해 12칸) 또는 해별 추이 */
 export async function salesTrend(db: SqlExecutor, by: 'month' | 'year', year: number): Promise<{ by: 'month' | 'year'; year: number; years: number[]; points: TrendPoint[] }> {
-  const years = await yearsWithData(db);
   const fmt = by === 'month' ? 'YYYY-MM' : 'YYYY';
   const key = (col: string) => `to_char(${col} ${KST}, '${fmt}')`;
   // 달별은 그 해만, 해별은 전부
-  const scope = (col: string) => (by === 'month' ? `extract(year from ${col} ${KST}) = $1::int` : `$1::int is not null`);
-  const grouped = async (sql: string) => new Map((await db.query<{ k: string; v: string }>(sql, [year])).rows.map((r) => [r.k, num(r.v)]));
-  const [paid, refunded, fee, reward, orders, signups] = await Promise.all([
-    grouped(`select ${key('p.approved_at')} as k, sum(p.amount_krw)::text as v from payments p where ${REAL_PAID} and p.approved_at is not null and ${scope('p.approved_at')} group by 1`),
+  const range = periodRange({ year: by === 'month' ? year : null, month: null });
+  const grouped = async (sql: string) => new Map((await db.query<{ k: string; v: string }>(sql, range)).rows.map((r) => [r.k, num(r.v)]));
+  const [years, paid, refunded, fee, reward, orders, signups] = await Promise.all([
+    yearsWithData(db),
+    grouped(`select ${key('p.approved_at')} as k, sum(p.amount_krw)::text as v from payments p where ${REAL_PAID} and p.approved_at is not null and ${inPeriod('p.approved_at')} group by 1`),
     grouped(
       `select ${key('o.refunded_at')} as k, sum(p.canceled_krw)::text as v from payments p join orders o on o.id = p.order_id
-        where ${REAL_PAID} and o.refunded_at is not null and ${scope('o.refunded_at')} group by 1`,
+        where ${REAL_PAID} and o.refunded_at is not null and ${inPeriod('o.refunded_at')} group by 1`,
     ),
-    grouped(`select ${key('st.confirmed_at')} as k, sum(st.fee_krw)::text as v from settlements st where ${REAL_SETTLED} and ${scope('st.confirmed_at')} group by 1`),
+    grouped(`select ${key('st.confirmed_at')} as k, sum(st.fee_krw)::text as v from settlements st where ${REAL_SETTLED} and ${inPeriod('st.confirmed_at')} group by 1`),
     grouped(
       `select ${key('st.confirmed_at')} as k, sum(rr.amount_krw)::text as v from referral_rewards rr join settlements st on st.order_id = rr.order_id
-        where rr.status <> 'cancelled' and ${REAL_SETTLED} and ${scope('st.confirmed_at')} group by 1`,
+        where rr.status <> 'cancelled' and ${REAL_SETTLED} and ${inPeriod('st.confirmed_at')} group by 1`,
     ),
-    grouped(`select ${key('o.paid_at')} as k, count(*)::text as v from orders o where ${KIND_OF} = 'crit' and o.paid_at is not null and ${scope('o.paid_at')} group by 1`),
-    grouped(`select ${key('u.created_at')} as k, count(*)::text as v from users u where ${scope('u.created_at')} group by 1`),
+    grouped(`select ${key('o.paid_at')} as k, count(*)::text as v from orders o where ${KIND_OF} = 'crit' and o.paid_at is not null and ${inPeriod('o.paid_at')} group by 1`),
+    grouped(`select ${key('u.created_at')} as k, count(*)::text as v from users u where ${inPeriod('u.created_at')} group by 1`),
   ]);
   const keys = by === 'month' ? Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`) : [...years].reverse().map(String);
   const points = keys.map((k) => {
@@ -71,9 +77,10 @@ export type SalesFilter = Period & { product: 'crit' | 'note' | null; genre: str
 /** 정산 확정분 한 건씩: 선생님 · 상품 · 과목 · 금액 · 추천 보상 */
 const SALES_BASE = `
   select st.expert_id, st.gross_krw, st.fee_krw, st.net_krw, ${KIND_OF} as kind, c.id as category_id, c.name as category, c.genre,
-         coalesce((select rr.amount_krw from referral_rewards rr where rr.order_id = st.order_id and rr.status <> 'cancelled'), 0) as reward_krw
+         coalesce(rr.amount_krw, 0) as reward_krw
     from settlements st
     join orders o on o.id = st.order_id
+    left join referral_rewards rr on rr.order_id = st.order_id and rr.status <> 'cancelled' -- 주문마다 하나(유일)
     left join expert_services sv on sv.id = o.service_id
     left join comment_notes n on n.id = o.note_id
     left join categories c on c.id = coalesce(n.category_id, sv.category_id)
@@ -84,19 +91,18 @@ type SalesRow = { id: string | null; name: string | null; subject: string | null
 
 /** 매출 분석: 선생님별 또는 과목별. 순서는 매출액 높은 순(화면에서 다시 정렬한다) */
 export async function salesAnalysis(db: SqlExecutor, f: SalesFilter, by: 'teacher' | 'category') {
-  const params = [f.year, f.month, f.product, f.genre, f.categoryId];
+  const params = [...periodRange(f), f.product, f.genre, f.categoryId];
   const sums = `count(*) filter (where b.kind <> 'note')::int as crit, count(*) filter (where b.kind = 'note')::int as note,
                 sum(b.gross_krw)::text as gross, sum(b.fee_krw)::text as fee, sum(b.reward_krw)::text as reward`;
-  const { rows } = await db.query<SalesRow>(
+  const sql =
     by === 'teacher'
       ? `with b as (${SALES_BASE})
          select b.expert_id as id, u.display_name as name, string_agg(distinct b.category, ' · ') as subject, 1 as teachers, ${sums}
            from b join users u on u.id = b.expert_id group by b.expert_id, u.display_name order by sum(b.gross_krw) desc, u.display_name`
       : `with b as (${SALES_BASE})
          select b.category_id as id, coalesce(b.category, '분류 없음') as name, min(b.genre) as subject, count(distinct b.expert_id)::int as teachers, ${sums}
-           from b group by b.category_id, b.category order by sum(b.gross_krw) desc, 2`,
-    params,
-  );
+           from b group by b.category_id, b.category order by sum(b.gross_krw) desc, 2`;
+  const [{ rows }, years] = await Promise.all([db.query<SalesRow>(sql, params), yearsWithData(db)]);
   const list = rows.map((r) => {
     const fee = num(r.fee);
     const reward = num(r.reward);
@@ -106,7 +112,7 @@ export async function salesAnalysis(db: SqlExecutor, f: SalesFilter, by: 'teache
   const gross = sum('grossKrw');
   return {
     by,
-    years: await yearsWithData(db),
+    years,
     rows: list,
     total: {
       grossKrw: gross,
@@ -124,7 +130,7 @@ export async function salesAnalysis(db: SqlExecutor, f: SalesFilter, by: 'teache
 
 /** 추천인 순위: 선생님을 추천한 회원마다 추천한 선생님 수 · 그 선생님들의 매출(정산 확정분) · 추천 보상 */
 export async function referralRanking(db: SqlExecutor, p: Period, categoryId: string | null) {
-  const { rows } = await db.query<{
+  type Row = {
     id: string;
     name: string | null;
     code: string | null;
@@ -134,8 +140,8 @@ export async function referralRanking(db: SqlExecutor, p: Period, categoryId: st
     fresh: number;
     sales: string;
     reward: string;
-  }>(
-    `select u.id, u.display_name as name, u.referral_code as code,
+  };
+  const sql = `select u.id, u.display_name as name, u.referral_code as code,
             (select string_agg(c.name, ' · ' order by c.sort_order, c.name) from expert_categories ec join categories c on c.id = ec.category_id where ec.expert_id = u.id) as subject,
             count(*) filter (where ep.status in ('approved', 'suspended'))::int as referred,
             count(*) filter (where ep.status = 'pending')::int as pending,
@@ -149,15 +155,17 @@ export async function referralRanking(db: SqlExecutor, p: Period, categoryId: st
       where ep.status in ('pending', 'approved', 'suspended')
         and ($3::uuid is null or exists (select 1 from expert_categories ec where ec.expert_id = u.id and ec.category_id = $3::uuid))
       group by u.id, u.display_name, u.referral_code
-      order by count(*) filter (where ep.status in ('approved', 'suspended')) desc, 2`,
-    [p.year, p.month, categoryId],
-  );
-  const pct = Number((await db.query<{ value: unknown }>(`select value from app_settings where key = 'referral_reward_pct'`)).rows[0]?.value ?? 0) || null;
+      order by count(*) filter (where ep.status in ('approved', 'suspended')) desc, 2`;
+  const [{ rows }, years, rewardPct] = await Promise.all([
+    db.query<Row>(sql, [...periodRange(p), categoryId]),
+    yearsWithData(db),
+    getSetting(db, 'referral_reward_pct'),
+  ]);
   const list = rows.map((r) => ({ id: r.id, name: r.name, code: r.code, subject: r.subject, referred: r.referred, pending: r.pending, fresh: r.fresh, salesKrw: num(r.sales), rewardKrw: num(r.reward) }));
   const sum = (k: 'referred' | 'pending' | 'fresh' | 'salesKrw' | 'rewardKrw') => list.reduce((a, r) => a + r[k], 0);
   return {
-    years: await yearsWithData(db),
-    rewardPct: pct,
+    years,
+    rewardPct: Number(rewardPct ?? 0) || null,
     rows: list,
     total: { referred: sum('referred'), pending: sum('pending'), fresh: sum('fresh'), salesKrw: sum('salesKrw'), rewardKrw: sum('rewardKrw') },
   };
@@ -169,35 +177,32 @@ export async function referralRanking(db: SqlExecutor, p: Period, categoryId: st
  */
 export async function taxMonths(db: SqlExecutor, year: number) {
   const key = (col: string) => `to_char(${col} ${KST}, 'YYYY-MM')`;
-  const y = (col: string) => `extract(year from ${col} ${KST}) = $1::int`;
-  const settled = (
-    await db.query<{ k: string; gross: string; fee: string; held: string; experts: number; n: number }>(
+  const range = periodRange({ year, month: null });
+  const [years, settled, rewards, paid] = await Promise.all([
+    yearsWithData(db),
+    db.query<{ k: string; gross: string; fee: string; held: string; experts: number; n: number }>(
       `select ${key('st.confirmed_at')} as k, sum(st.gross_krw)::text as gross, sum(st.fee_krw)::text as fee,
               coalesce(sum(st.net_krw) filter (where st.status = 'held'), 0)::text as held, count(distinct st.expert_id)::int as experts, count(*)::int as n
-         from settlements st where ${REAL_SETTLED} and ${y('st.confirmed_at')} group by 1`,
-      [year],
-    )
-  ).rows;
-  const rewards = (
-    await db.query<{ k: string; v: string }>(
+         from settlements st where ${REAL_SETTLED} and ${inPeriod('st.confirmed_at')} group by 1`,
+      range,
+    ),
+    db.query<{ k: string; v: string }>(
       `select ${key('st.confirmed_at')} as k, sum(rr.amount_krw)::text as v from referral_rewards rr join settlements st on st.order_id = rr.order_id
-        where rr.status <> 'cancelled' and ${REAL_SETTLED} and ${y('st.confirmed_at')} group by 1`,
-      [year],
-    )
-  ).rows;
-  const paid = (
-    await db.query<{ k: string; withheld: string; net: string; business: string; people: number }>(
+        where rr.status <> 'cancelled' and ${REAL_SETTLED} and ${inPeriod('st.confirmed_at')} group by 1`,
+      range,
+    ),
+    db.query<{ k: string; withheld: string; net: string; business: string; people: number }>(
       `select ${key('p.completed_at')} as k, sum(p.withholding_income_krw + p.withholding_local_krw)::text as withheld, sum(p.amount_krw)::text as net,
               coalesce(sum(p.amount_krw) filter (where not p.withheld), 0)::text as business, count(distinct p.expert_id)::int as people
-         from payouts p where p.provider = 'bank' and p.status = 'completed' and ${y('p.completed_at')} group by 1`,
-      [year],
-    )
-  ).rows;
+         from payouts p where p.provider = 'bank' and p.status = 'completed' and ${inPeriod('p.completed_at')} group by 1`,
+      range,
+    ),
+  ]);
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`).map((month) => {
-    const s = settled.find((r) => r.k === month);
-    const p = paid.find((r) => r.k === month);
+    const s = settled.rows.find((r) => r.k === month);
+    const p = paid.rows.find((r) => r.k === month);
     const fee = num(s?.fee);
-    const reward = num(rewards.find((r) => r.k === month)?.v);
+    const reward = num(rewards.rows.find((r) => r.k === month)?.v);
     return {
       month,
       experts: s?.experts ?? 0,
@@ -213,7 +218,7 @@ export async function taxMonths(db: SqlExecutor, year: number) {
       paidPeople: p?.people ?? 0,
     };
   });
-  return { year, years: await yearsWithData(db), months };
+  return { year, years, months };
 }
 
 function intParam(v: string | undefined, min: number, max: number, name: string): number | null {
@@ -228,7 +233,7 @@ function periodOf(q: (k: string) => string | undefined): Period {
   if (month !== null && year === null) throw new BadRequest('달을 고르려면 해도 골라 주세요.');
   return { year, month };
 }
-const kstYear = () => new Date(Date.now() + 9 * 3600_000).getUTCFullYear();
+const kstYear = () => Number(kstDate(Date.now()).slice(0, 4));
 
 export function registerAdminSalesRoutes(app: App, deps: AppDeps) {
   app.get('/admin/stats/trend', async (c) => {

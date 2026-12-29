@@ -24,11 +24,11 @@ export async function mediaAccess(
               (m.owner_id = $2
                or exists (select 1 from submissions s join orders o on o.id = s.order_id
                            -- 선생님은 수락한 주문의 자료만(수락 전에는 영상 · 악보를 못 본다)
-                           where m.id in (s.media_file_id, s.score_file_id)
+                           where (s.media_file_id = m.id or s.score_file_id = m.id)
                              and (o.buyer_id = $2 or (o.expert_id = $2 and o.review_started_at is not null)))
                or exists (select 1 from comments c join submissions s on s.id = c.submission_id
                             join orders o on o.id = s.order_id
-                           where m.id in (c.voice_file_id, c.attachment_file_id) and c.deleted_at is null
+                           where (c.voice_file_id = m.id or c.attachment_file_id = m.id) and c.deleted_at is null
                              -- 수강생은 피드백이 도착한 뒤에만(작성 중인 임시 저장은 선생님만)
                              and (o.expert_id = $2 or (o.buyer_id = $2 and o.delivered_at is not null)))
                -- 레슨 미리 볼 자료: 그 예약의 수강생 · 선생님

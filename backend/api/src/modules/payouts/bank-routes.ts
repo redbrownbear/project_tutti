@@ -94,19 +94,29 @@ export function registerBankSettlementRoutes(app: App, deps: AppDeps) {
   app.get('/settlements/self', async (c) => {
     const uid = c.get('user').id;
     const kind = await settlementKind(deps.db, uid);
+    const [documents, enabled, registrationOpen, rrn, identity, taxProfile, payouts, adjustments] = await Promise.all([
+      listSettlementDocSlots(deps.db, uid, kind),
+      selfSettlementEnabled(deps.db),
+      payoutAccountOpen(deps.db),
+      rrnOpen(deps.db),
+      identityRequired(deps.db),
+      getTaxProfile(deps.db, uid),
+      listMyBankPayouts(deps.db, uid),
+      listAdjustments(deps.db, { expertId: uid }),
+    ]);
     return c.json({
       /** 개인 / 사업자(세무 정보 → 계좌 순으로 본다)와 그 구분에서 받는 정산 서류 */
       taxpayerKind: kind,
-      documents: await listSettlementDocSlots(deps.db, uid, kind),
-      enabled: await selfSettlementEnabled(deps.db),
-      registrationOpen: await payoutAccountOpen(deps.db),
+      documents,
+      enabled,
+      registrationOpen,
       /** 주민등록번호를 받는 중인지. 켜져 있으면 개인 선생님은 등록해야 지급된다 */
-      rrnOpen: (await rrnOpen(deps.db)) && !!deps.bankPayout,
+      rrnOpen: rrn && !!deps.bankPayout,
       /** 계좌를 등록 · 변경할 때 본인인증(PASS)을 먼저 해야 하는지 */
-      identityRequired: await identityRequired(deps.db),
-      taxProfile: await getTaxProfile(deps.db, uid),
-      payouts: await listMyBankPayouts(deps.db, uid),
-      adjustments: await listAdjustments(deps.db, { expertId: uid }),
+      identityRequired: identity,
+      taxProfile,
+      payouts,
+      adjustments,
     });
   });
 

@@ -4,7 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { buildNotePreview } from '../../lib/images.js';
-import { getSetting } from '../../lib/settings.js';
+import { getSetting, getSettings } from '../../lib/settings.js';
 import type { FileStorage } from '../../lib/storage.js';
 import { requireStorage } from '../uploads/service.js';
 import { publicNameSql } from '../experts/publicName.js';
@@ -133,27 +133,24 @@ export type NoteInput = {
   kind?: NoteKind | undefined;
 };
 
-/** 올리기 화면 안내용 가격 정책(범위 · 단위). 검사는 checkPrice가 저장할 때 다시 한다 */
+/** 악보 가격 정책(범위 · 단위). 노트 범위가 없으면 상품 공통 범위(service_price_range)를 쓴다(QA H-2: 1천만 원 노트). 올리기 화면 안내에도 쓴다 */
 export async function notePricePolicy(db: SqlExecutor): Promise<{ priceRange: { min: number; max: number } | null; priceUnitKrw: number | null }> {
-  const range =
-    (await getSetting<{ min: number; max: number }>(db, 'note_price_range')) ??
-    (await getSetting<{ min: number; max: number }>(db, 'service_price_range'));
-  const unit = await getSetting<number>(db, 'note_price_unit_krw');
-  return { priceRange: range ?? null, priceUnitKrw: typeof unit === 'number' && unit > 0 ? unit : null };
+  const s = await getSettings(db, ['note_price_range', 'service_price_range', 'note_price_unit_krw']);
+  const unit = s.note_price_unit_krw;
+  return {
+    priceRange: (s.note_price_range ?? s.service_price_range) as { min: number; max: number } | null,
+    priceUnitKrw: typeof unit === 'number' && unit > 0 ? unit : null,
+  };
 }
 
 async function checkPrice(db: SqlExecutor, price: number) {
-  // 노트 범위가 없으면 상품 공통 범위(service_price_range)를 쓴다(QA H-2: 1천만 원 노트)
-  const range =
-    (await getSetting<{ min: number; max: number }>(db, 'note_price_range')) ??
-    (await getSetting<{ min: number; max: number }>(db, 'service_price_range'));
+  const { priceRange: range, priceUnitKrw: unit } = await notePricePolicy(db);
   if (!(price > 0)) throw new ApiError(400, 'validation', '악보 가격은 0원보다 커야 해요.');
   if (range && (price < range.min || price > range.max)) {
     throw new ApiError(400, 'validation', `악보 가격은 ${range.min.toLocaleString()}~${range.max.toLocaleString()}원이에요.`);
   }
   // 가격 단위(정책값 note_price_unit_krw, 시안 1천 원). 없으면 단위 검사 안 함
-  const unit = await getSetting<number>(db, 'note_price_unit_krw');
-  if (typeof unit === 'number' && unit > 0 && price % unit !== 0) {
+  if (unit !== null && price % unit !== 0) {
     throw new ApiError(400, 'validation', `악보 가격은 ${unit.toLocaleString()}원 단위로 적어 주세요.`);
   }
 }
@@ -351,7 +348,7 @@ export async function dropNotePreview(db: SqlExecutor, storage: FileStorage | un
 
 /** 검수 요청. 저작권 확인 · 쪽 1개 이상 · 가격 범위를 보고, 첫 쪽으로 맛보기 이미지를 만든다. */
 export async function submitNote(db: Db, storage: FileStorage | undefined, expertId: string, id: string): Promise<CommentNote> {
-  await db.transaction(async (tx) => {
+  const oldPreview = await db.transaction(async (tx) => {
     await lockOwn(tx, expertId, id);
     const n = (await getNote(tx, id))!;
     if (!n.copyrightConfirmed) throw new ApiError(400, 'note.copyright_required', '저작권 확인에 동의해 주세요.');
@@ -366,8 +363,10 @@ export async function submitNote(db: Db, storage: FileStorage | undefined, exper
       preview.fileId,
       [preview.pageNo],
     ]);
-    await dropNotePreview(tx, storage, old);
+    return old;
   });
+  // 원본 삭제는 되돌릴 수 없으므로 새 맛보기로 바뀐 것이 저장된 뒤에
+  await dropNotePreview(db, storage, oldPreview);
   return (await getNote(db, id))!;
 }
 

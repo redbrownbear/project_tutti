@@ -30,7 +30,10 @@ const completeBody = z
 /** 파일 올리기 · 보기. 원본은 비공개 버킷, 주고받기는 짧은 Signed URL로만. */
 export function registerUploadRoutes(app: App, deps: AppDeps) {
   // 올리기 화면이 미리 알아야 하는 것(로그인 없이): 얼굴 자동 모자이크를 쓰는지(켜져 있을 때만 「얼굴 모자이크」 체크를 보여 준다) · 받는 파일 형식(파일 고르기 창이 같은 것만 보여 준다)
-  app.get('/policies/upload', async (c) => c.json({ faceBlurAuto: await faceBlurAuto(deps.db), types: await uploadTypes(deps.db) }));
+  app.get('/policies/upload', async (c) => {
+    const [auto, types] = await Promise.all([faceBlurAuto(deps.db), uploadTypes(deps.db)]);
+    return c.json({ faceBlurAuto: auto, types });
+  });
   app.use('/uploads/*', requireUser(deps));
   app.use('/media/*', requireUser(deps));
 

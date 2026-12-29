@@ -1,4 +1,5 @@
 // 악보 마켓 관리자 — 심사 목록 · 승인/반려 · 심사용 페이지 보기.
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -64,10 +65,7 @@ export async function reviewNote(
       `update comment_notes set status = $2, review_note = $3, reviewed_by = $4, reviewed_at = now() where id = $1`,
       [id, to, note ?? null, adminId],
     );
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, 'comment_note', $3, $4)`,
-      [adminId, `note.${action}`, id, JSON.stringify({ note: note ?? null })],
-    );
+    await audit(tx, { actorId: adminId, action: `note.${action}`, targetType: 'comment_note', targetId: id, detail: { note: note ?? null } });
     // 올린 선생님에게 검수 결과를 알린다(반려 · 중단은 사유를 함께)
     await notify(tx, cur.expert_id, {
       kind: 'notice',
@@ -94,14 +92,13 @@ export async function adminNotePages(
       [id],
     )
   ).rows;
-  const pages = [];
-  for (const r of rows) {
-    const url =
-      storage && r.status === 'uploaded'
-        ? await storage.createDownloadUrl(r.storage_path, { expiresInSec: DOWNLOAD_URL_TTL_SEC })
-        : null;
-    pages.push({ pageNo: r.page_no, preview: note.previewPages.includes(r.page_no), url });
-  }
+  const pages = await Promise.all(
+    rows.map(async (r) => ({
+      pageNo: r.page_no,
+      preview: note.previewPages.includes(r.page_no),
+      url: storage && r.status === 'uploaded' ? await storage.createDownloadUrl(r.storage_path, { expiresInSec: DOWNLOAD_URL_TTL_SEC }) : null,
+    })),
+  );
   const pv = (
     await db.query<{ storage_path: string }>(
       `select m.storage_path from comment_notes n join media_files m on m.id = n.preview_file_id where n.id = $1 and m.status = 'uploaded'`,

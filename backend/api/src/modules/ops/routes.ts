@@ -1,16 +1,14 @@
-// 운영 기능 — 오픈 알림 신청 · 일정(공개 · 내 목표 일정) · 관리자 대시보드 · 통계 · 분야 · 일정 · 운영 기록 · 파일 삭제 실패.
+// 운영 기능 — 오픈 알림 신청 · 일정(공개 · 내 목표 일정) · 관리자의 분야 · 일정 · 운영 기록.
 import { z } from 'zod';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import { ApiError } from '../../lib/errors.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
+import { YMD } from '../../lib/kst.js';
+import { KST_TODAY } from '../../lib/sql.js';
 import { requireUser } from '../auth/middleware.js';
-import { dashboardExtras } from '../admin/overview.js';
-import { audit } from '../../lib/audit.js';
-import { critDraftSql } from '../orders/orderStates.js';
 
-const KST_TODAY = `(now() at time zone 'Asia/Seoul')::date`;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SCHEDULE_KINDS = ['competition', 'admission', 'audition', 'other'] as const;
 
 type ScheduleRow = {
@@ -51,9 +49,9 @@ const scheduleBody = z
     categoryId: z.string().regex(UUID).nullable().optional(),
     kind: z.enum(SCHEDULE_KINDS),
     title: z.string().trim().min(1).max(200),
-    startsOn: z.string().regex(DATE),
-    endsOn: z.string().regex(DATE).nullable().optional(),
-    applyEndsOn: z.string().regex(DATE).nullable().optional(),
+    startsOn: z.string().regex(YMD),
+    endsOn: z.string().regex(YMD).nullable().optional(),
+    applyEndsOn: z.string().regex(YMD).nullable().optional(),
     place: z.string().trim().max(200).nullable().optional(),
     url: z.string().trim().max(500).regex(/^https?:\/\//).nullable().optional(),
     note: z.string().trim().max(1000).nullable().optional(),
@@ -137,53 +135,6 @@ export function registerOpsRoutes(app: App, deps: AppDeps) {
 
 /** 관리자 운영 메뉴. /admin/* 미들웨어 뒤에서 등록한다. */
 export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
-  const one = async (sql: string, params: unknown[] = []) => Number((await deps.db.query<{ n: string | number }>(sql, params)).rows[0]?.n ?? 0);
-
-  app.get('/admin/dashboard', async (c) => {
-    const today = `o.created_at >= (${KST_TODAY})::timestamp at time zone 'Asia/Seoul'`;
-    const [ordersToday, paidToday, overdue, refunds, reports, inquiries, experts, docs, media, notes, payable, deleteFailed] = await Promise.all([
-      one(`select count(*) as n from orders o where ${today} and not ${critDraftSql('o.')}`),
-      // 통계와 같은 기준(오늘 승인된 결제, 뒤에 환불돼도 포함 · 테스트 결제 제외, QA L-1)
-      one(`select coalesce(sum(p.amount_krw), 0) as n from payments p where p.status in ('done', 'canceled', 'partial_canceled') and p.provider <> 'test' and p.approved_at >= (${KST_TODAY})::timestamp at time zone 'Asia/Seoul'`),
-      one(`select count(*) as n from orders o where o.status in ('submitted', 'in_review') and o.due_at < now()`),
-      one(`select count(*) as n from orders o where o.status = 'refund_requested'`),
-      one(`select count(*) as n from reports where status in ('open', 'reviewing')`),
-      one(`select count(*) as n from inquiries where status = 'open'`),
-      one(`select count(*) as n from expert_profiles where status = 'pending'`),
-      one(`select count(*) as n from expert_documents where status = 'pending'`),
-      one(`select count(*) as n from expert_media where status = 'pending'`),
-      one(`select count(*) as n from comment_notes where status = 'pending'`),
-      one(`select coalesce(sum(net_krw), 0) as n from settlements where status = 'payable' and not is_test`),
-      one(`select count(*) as n from media_files where status = 'delete_failed'`),
-    ]);
-    return c.json({ ordersToday, paidTodayKrw: paidToday, overdue, refundRequested: refunds, openReports: reports, openInquiries: inquiries, pendingExperts: experts, pendingDocuments: docs, pendingMedia: media, pendingNotes: notes, payableKrw: payable, deleteFailed, ...(await dashboardExtras(deps.db)) });
-  });
-
-  app.get('/admin/stats', async (c) => {
-    const from = c.req.query('from');
-    const to = c.req.query('to');
-    if ((from && !DATE.test(from)) || (to && !DATE.test(to))) throw new BadRequest('날짜는 YYYY-MM-DD로 보내 주세요.');
-    if (from && to && from > to) throw new BadRequest('시작일이 끝나는 날보다 늦어요.'); // QA L-19
-    const { rows } = await deps.db.query<{ day: string; orders: number; paid_krw: string; refunded_krw: string; signups: number; completed: number }>(
-      `with days as (
-         select d::date as day from generate_series(coalesce($1::date, ${KST_TODAY} - 29), coalesce($2::date, ${KST_TODAY}), interval '1 day') d
-       )
-       select days.day::text,
-              (select count(*)::int from orders o where (o.created_at at time zone 'Asia/Seoul')::date = days.day and not ${critDraftSql('o.')}) as orders,
-              (select coalesce(sum(p.amount_krw), 0)::text from payments p where p.status in ('done', 'canceled', 'partial_canceled') and p.provider <> 'test' and (p.approved_at at time zone 'Asia/Seoul')::date = days.day) as paid_krw,
-              (select coalesce(sum(o.amount_krw), 0)::text from orders o where o.status = 'refunded' and (o.refunded_at at time zone 'Asia/Seoul')::date = days.day
-                and not exists (select 1 from payments tp where tp.order_id = o.id and tp.provider = 'test')) as refunded_krw,
-              (select count(*)::int from users u where (u.created_at at time zone 'Asia/Seoul')::date = days.day) as signups,
-              (select count(*)::int from orders o where o.status = 'completed' and (o.completed_at at time zone 'Asia/Seoul')::date = days.day) as completed
-         from days order by days.day`,
-      [from ?? null, to ?? null],
-    );
-    if (rows.length > 366) throw new BadRequest('기간은 1년 안으로 골라 주세요.');
-    return c.json({
-      days: rows.map((r) => ({ day: r.day, orders: r.orders, paidKrw: Number(r.paid_krw), refundedKrw: Number(r.refunded_krw), signups: r.signups, completed: r.completed })),
-    });
-  });
-
   // 분야
   app.get('/admin/categories', async (c) => {
     const { rows } = await deps.db.query<{ id: string; parent_id: string | null; slug: string; name: string; media_types: string[]; sort_order: number; is_open: boolean; is_active: boolean; genre: string | null; experts: number; waitlist: number }>(
@@ -242,7 +193,7 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
   });
 
   // 일정
-  app.get('/admin/schedules', async (c) => c.json({ schedules: await listSchedules(deps.db, { all: true, from: c.req.query('from') && DATE.test(c.req.query('from')!) ? c.req.query('from') : '2000-01-01' }) }));
+  app.get('/admin/schedules', async (c) => c.json({ schedules: await listSchedules(deps.db, { all: true, from: c.req.query('from') && YMD.test(c.req.query('from')!) ? c.req.query('from') : '2000-01-01' }) }));
   app.post('/admin/schedules', async (c) => {
     const b = await readBody(c, scheduleBody);
     // 끝나는 날이 시작일보다 빠르면 DB 제약에서 500이 나던 것(QA M-11)
@@ -306,25 +257,5 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
       logs: rows.map((r) => ({ id: r.id, action: r.action, targetType: r.target_type, targetId: r.target_id, detail: r.detail, createdAt: r.created_at, actor: r.actor ?? r.actor_email, actorId: r.actor_id })),
       nextBefore: rows.length === 100 ? rows[rows.length - 1]!.id : null,
     });
-  });
-
-  // 파일 삭제 실패
-  app.get('/admin/media/deletion-failures', async (c) => {
-    const { rows } = await deps.db.query<{ id: string; purpose: string; storage_path: string; delete_attempts: number; last_delete_error: string | null; expires_at: string | null; owner: string | null }>(
-      `select m.id, m.purpose, m.storage_path, m.delete_attempts, m.last_delete_error, m.expires_at::text, u.display_name as owner
-         from media_files m left join users u on u.id = m.owner_id where m.status = 'delete_failed' order by m.expires_at limit 200`,
-    );
-    return c.json({
-      files: rows.map((r) => ({ id: r.id, purpose: r.purpose, storagePath: r.storage_path, attempts: r.delete_attempts, lastError: r.last_delete_error, expiresAt: r.expires_at, owner: r.owner })),
-    });
-  });
-  app.post('/admin/media/:id/retry-delete', async (c) => {
-    const id = idParam(c, '파일이 없어요.');
-    await deps.db.transaction(async (tx) => {
-      const r = await tx.query(`update media_files set delete_attempts = 0 where id = $1 and status = 'delete_failed' returning id`, [id]);
-      if (!r.rows.length) throw new ApiError(409, 'media.not_failed', '삭제에 실패한 파일이 아니에요.');
-      await audit(tx, { actorId: c.get('user').id, action: 'media.retry_delete', targetType: 'media', targetId: id });
-    });
-    return c.json({ ok: true });
   });
 }

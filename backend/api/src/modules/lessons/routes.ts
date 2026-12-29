@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { ApiError } from '../../lib/errors.js';
-import { getSetting } from '../../lib/settings.js';
+import { getSettings } from '../../lib/settings.js';
+import { isYmd, YMD } from '../../lib/kst.js';
 import { getPublicExpert } from '../experts/service.js';
 import { getOrderFor } from '../orders/service.js';
 import { cancelLessonDay, expertCancelLesson, moveLessonDay, requestLessonChange, respondLessonChange } from './changes.js';
@@ -15,11 +16,10 @@ import {
   readAvailability,
   saveAvailability,
   SLOT_MIN,
-  validDate,
 } from './schedule.js';
 
 const iso = z.string().datetime({ offset: true });
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const date = z.string().regex(YMD);
 const availabilityBody = z
   .object({
     slots: z
@@ -44,7 +44,7 @@ async function requireExpert(deps: AppDeps, userId: string) {
 }
 
 function dayParam(d: string | undefined): string {
-  if (!d || !validDate(d)) throw new ApiError(400, 'validation', '날짜(YYYY-MM-DD)가 올바르지 않아요.');
+  if (!d || !isYmd(d)) throw new ApiError(400, 'validation', '날짜(YYYY-MM-DD)가 올바르지 않아요.');
   return d;
 }
 
@@ -121,14 +121,12 @@ export function registerLessonRoutes(app: App, deps: AppDeps) {
       durationMin = s.opt.durationMin;
     }
     const configured = (await deps.db.query('select 1 from expert_availability where expert_id = $1 limit 1', [id])).rows.length > 0;
+    const policy = await getSettings(deps.db, ['lesson_free_cancel_hours', 'lesson_room_open_before_min']);
     return c.json({
       timezone: 'Asia/Seoul',
       slotMin: SLOT_MIN,
       // 화면 안내용 정책값(무료 취소 기한 · 입장 몇 분 전). 검사는 서버가 예약 때 다시 한다
-      policy: {
-        freeCancelHours: await getSetting<number>(deps.db, 'lesson_free_cancel_hours'),
-        roomOpenBeforeMin: await getSetting<number>(deps.db, 'lesson_room_open_before_min'),
-      },
+      policy: { freeCancelHours: policy.lesson_free_cancel_hours, roomOpenBeforeMin: policy.lesson_room_open_before_min },
       // 가능 시간을 정하지 않은 선생님은 빈 칸이 없다(예전처럼 희망 시간을 적어 요청)
       configured,
       days: configured ? await freeSlots(deps.db, id, from, to, { durationMin }) : [],
@@ -136,14 +134,15 @@ export function registerLessonRoutes(app: App, deps: AppDeps) {
   });
 
   // 환불 정책 화면이 실제 규칙과 같은 숫자를 보여 주도록 공개하는 정책값(QA H-7). 없으면 null
-  app.get('/policies/refund', async (c) =>
-    c.json({
-      lessonFreeCancelHours: (await getSetting<number>(deps.db, 'lesson_free_cancel_hours')) ?? null,
-      orderAcceptHours: (await getSetting<number>(deps.db, 'order_accept_hours')) ?? null,
-      orderFeedbackDeadlineHours: (await getSetting<number>(deps.db, 'order_feedback_deadline_hours')) ?? null,
-      commentFixRequestDays: (await getSetting<number>(deps.db, 'comment_fix_request_days')) ?? null,
-    }),
-  );
+  app.get('/policies/refund', async (c) => {
+    const p = await getSettings(deps.db, ['lesson_free_cancel_hours', 'order_accept_hours', 'order_feedback_deadline_hours', 'comment_fix_request_days']);
+    return c.json({
+      lessonFreeCancelHours: p.lesson_free_cancel_hours,
+      orderAcceptHours: p.order_accept_hours,
+      orderFeedbackDeadlineHours: p.order_feedback_deadline_hours,
+      commentFixRequestDays: p.comment_fix_request_days,
+    });
+  });
 
   // ── 주문(레슨): 시간 변경 부탁 · 제안 · 답, 선생님 사정 취소
   app.post('/orders/:id/lesson/change-request', async (c) => {

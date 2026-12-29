@@ -263,16 +263,8 @@ const filtersQuery = z
     teachAge: z.enum(TEACH_AGES).optional(),
     // 앱 v14 필터 시트(모두 기본 무관): 최종 학위(이상) · 경력(쉼표, 모두 만족) · 레슨 방식(쉼표, 모두 가능) · 코멘트 가격대
     degree: z.enum(['un', 'ms', 'dr']).optional(),
-    career: z
-      .string()
-      .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))])
-      .pipe(z.array(z.enum(CAREER_FLAGS)).min(1))
-      .optional(),
-    method: z
-      .string()
-      .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))])
-      .pipe(z.array(z.enum(FIT_MODES)).min(1))
-      .optional(),
+    career: csvOf(z.enum(CAREER_FLAGS)),
+    method: csvOf(z.enum(FIT_MODES)),
     priceMin: z.coerce.number().int().min(0).max(10_000_000).optional(),
     priceMax: z.coerce.number().int().min(0).max(10_000_000).optional(),
     segment: z.enum(SEGMENTS).optional(),
@@ -290,11 +282,7 @@ const filtersQuery = z
     // 맞춤 추천 3문항(모두 선택): 단계 · 곡(30자) · 방식(쉼표로 여러 개)
     level: z.enum(FIT_LEVELS).optional(),
     piece: z.string().trim().min(1).max(30).optional(),
-    modes: z
-      .string()
-      .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))])
-      .pipe(z.array(z.enum(FIT_MODES)).min(1))
-      .optional(),
+    modes: csvOf(z.enum(FIT_MODES)),
   })
   .strict();
 const FILTER_KEYS = [

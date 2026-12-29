@@ -127,9 +127,9 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
   async function delivered(expertId: string, hours: number) {
     const o = (
       await db.query<{ id: string }>(
-        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, delivered_at)
-         select $1, $2, s.id, '{}', 1000, 'feedback_completed', now() from expert_services s where s.expert_id = $2 and s.kind = 'crit' limit 1 returning id`,
-        [buyer, expertId],
+        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, delivered_at, submitted_at)
+         select $1, $2, s.id, '{}', 1000, 'feedback_completed', now(), now() - make_interval(hours => $3) from expert_services s where s.expert_id = $2 and s.kind = 'crit' limit 1 returning id`,
+        [buyer, expertId, hours],
       )
     ).rows[0]!.id;
     await db.query(`insert into order_status_history (order_id, to_status, created_at) values ($1, 'submitted', now() - make_interval(hours => $2))`, [o, hours]);

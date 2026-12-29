@@ -15,7 +15,10 @@ import { registerAdminPayoutRoutes } from '../payouts/routes.js';
 import { registerAdminBankPayoutRoutes } from '../payouts/bank-routes.js';
 import { registerAdminReferralRoutes } from '../referrals/routes.js';
 import { registerAdminOrderRoutes } from './orders.js';
+import { registerAdminDashboardRoutes } from './dashboard.js';
+import { registerAdminFileRoutes } from './files.js';
 import { expertMetrics, registerAdminOverviewRoutes } from './overview.js';
+import { registerAdminStatsRoutes } from './stats.js';
 import { registerAdminSalesRoutes } from './sales.js';
 import { registerAdminLessonRoutes } from './lessons.js';
 import { launchChecks } from './launch.js';
@@ -40,7 +43,10 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
     return c.json({ id: u.id, email: u.email, displayName: u.displayName, roles: u.roles });
   });
 
+  registerAdminDashboardRoutes(app, deps);
+  registerAdminStatsRoutes(app, deps);
   registerAdminOverviewRoutes(app, deps);
+  registerAdminFileRoutes(app, deps);
   registerAdminSalesRoutes(app, deps);
   registerAdminTextRoutes(app, deps);
 
@@ -57,8 +63,8 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
       preregisteredOnly: pre === '1',
     });
     // 기한 안에 응답하지 않은 횟수(내부 기록, 공개하지 않음)
-    const noResp = await noResponseCounts(deps.db, experts.map((e) => e.id));
-    const metrics = await expertMetrics(deps.db, experts.map((e) => e.id));
+    const ids = experts.map((e) => e.id);
+    const [noResp, metrics] = await Promise.all([noResponseCounts(deps.db, ids), expertMetrics(deps.db, ids)]);
     return c.json({ experts: experts.map((e) => ({ ...e, noResponseCount: noResp.get(e.id) ?? 0, metrics: metrics.get(e.id) ?? null })) });
   });
 

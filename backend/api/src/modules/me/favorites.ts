@@ -2,7 +2,7 @@
 // 모두 로그인한 본인 것만 다룬다(사용자 id는 토큰에서 온 값만 쓴다).
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
-import { getPublicExpert } from '../experts/service.js';
+import { getPublicExpert, getPublicExperts } from '../experts/service.js';
 import type { PublicExpert } from '../experts/service.js';
 
 // ── 찜 ───────────────────────────────────────────────────
@@ -12,12 +12,12 @@ export async function listFavorites(db: SqlExecutor, userId: string): Promise<(P
     'select expert_id, created_at::text from favorites where user_id = $1 order by created_at desc limit 200',
     [userId],
   );
-  const out: (PublicExpert & { favoritedAt: string })[] = [];
-  for (const r of rows) {
-    const e = await getPublicExpert(db, r.expert_id); // 승인이 풀린 선생님은 목록에서 빠진다
-    if (e) out.push({ ...e, favoritedAt: r.created_at });
-  }
-  return out;
+  const experts = await getPublicExperts(db, rows.map((r) => r.expert_id));
+  // 승인이 풀린 선생님은 목록에서 빠진다
+  return rows.flatMap((r) => {
+    const e = experts.get(r.expert_id);
+    return e ? [{ ...e, favoritedAt: r.created_at }] : [];
+  });
 }
 
 export async function setFavorite(db: SqlExecutor, userId: string, expertId: string, on: boolean) {

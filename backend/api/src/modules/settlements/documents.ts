@@ -1,9 +1,10 @@
 // 정산 서류(2026-12-27 사용자 요청): 선생님이 사업자등록증 · 통장 사본을 올리고 운영팀이 확인한다.
 // 어떤 서류가 해당되는지는 개인 / 사업자 구분으로 서버가 정한다. 꼭 받아야 지급할지는 정책값(기본 끔).
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { getSetting } from '../../lib/settings.js';
+import { getSettings } from '../../lib/settings.js';
 import { notify } from '../notifications/notify.js';
 import type { TaxpayerKind } from './tax.js';
 
@@ -58,9 +59,8 @@ export async function settlementKind(db: SqlExecutor, expertId: string): Promise
 }
 
 async function requiredTypes(db: SqlExecutor, kind: TaxpayerKind): Promise<SettlementDocType[]> {
-  const out: SettlementDocType[] = [];
-  for (const t of DOCS_FOR[kind]) if ((await getSetting<boolean>(db, REQUIRED_SETTING[t])) === true) out.push(t);
-  return out;
+  const settings = await getSettings(db, DOCS_FOR[kind].map((t) => REQUIRED_SETTING[t]));
+  return DOCS_FOR[kind].filter((t) => settings[REQUIRED_SETTING[t]] === true);
 }
 
 /** 이 구분에서 받는 서류 칸과 지금 올라와 있는 서류 */
@@ -170,13 +170,7 @@ export async function reviewSettlementDoc(db: Db, adminId: string, id: string, v
       )
     ).rows[0];
     if (!d) throw new ApiError(409, 'document.not_pending', '확인을 기다리는 서류가 아니에요.');
-    await tx.query('insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, $3, $4, $5)', [
-      adminId,
-      verify ? 'settlement_document.verify' : 'settlement_document.reject',
-      'settlement_document',
-      id,
-      JSON.stringify(reason ? { reason } : {}),
-    ]);
+    await audit(tx, { actorId: adminId, action: verify ? 'settlement_document.verify' : 'settlement_document.reject', targetType: 'settlement_document', targetId: id, detail: reason ? { reason } : {} });
     await notify(tx, d.expert_id, {
       kind: 'notice',
       title: verify ? `정산 서류를 확인했어요: ${DOC_LABEL[d.doc_type]}` : `정산 서류를 다시 올려 주세요: ${DOC_LABEL[d.doc_type]}`,
