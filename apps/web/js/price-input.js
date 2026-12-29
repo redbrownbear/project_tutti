@@ -27,7 +27,8 @@ export const unitText = (unit) => (unit === 1000 ? t("v17d.won_1k") : won(unit))
  */
 export function priceProblem(n, { unit = 1000, min = unit, max = Infinity } = {}) {
   if (!n) return t("v17d.price_need");
-  if (n < min || n > max) return t("v17d.price_range", { min: won(min), max: won(max) });
+  // 위 한도가 없는 칸(코멘트 가격)은 「얼마부터」만 말한다
+  if (n < min || n > max) return max === Infinity ? t("v17d.price_min", { min: won(min) }) : t("v17d.price_range", { min: won(min), max: won(max) });
   if (n % unit === 0) return "";
   return t("v17d.price_unit", { unit: unitText(unit), a: priceText(Math.min(Math.max(Math.round(n / unit) * unit, min), max)) });
 }

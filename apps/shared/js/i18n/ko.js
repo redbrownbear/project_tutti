@@ -4464,6 +4464,7 @@ export default {
  "v17d.pay_months": "{n}개월 할부",
  "v17d.perf_add": "연주 활동 · 소속 추가",
  "v17d.perf_sub": "연주 활동이나 소속을 한 칸에 하나씩",
+ "v17d.price_min": "{min}부터 적을 수 있어요.",
  "v17d.price_need": "가격을 숫자로 적어 주세요. 예) 30,000",
  "v17d.price_range": "{min}부터 {max}까지 적을 수 있어요.",
  "v17d.price_unit": "{unit} 단위로 적어 주세요. 예) {a}",

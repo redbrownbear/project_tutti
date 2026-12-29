@@ -4464,6 +4464,7 @@ export default {
  "v17d.pay_months": "{n}-month installments",
  "v17d.perf_add": "Add performance · affiliation",
  "v17d.perf_sub": "One performance or affiliation per line",
+ "v17d.price_min": "Enter {min} or more.",
  "v17d.price_need": "Enter the price in numbers. e.g. 30,000",
  "v17d.price_range": "Enter between {min} and {max}.",
  "v17d.price_unit": "Use steps of {unit}. e.g. {a}",

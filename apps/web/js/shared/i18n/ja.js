@@ -4464,6 +4464,7 @@ export default {
  "v17d.pay_months": "{n}回払い",
  "v17d.perf_add": "演奏活動・所属を追加",
  "v17d.perf_sub": "演奏活動や所属を1欄に1つずつ",
+ "v17d.price_min": "{min}から入力できます。",
  "v17d.price_need": "価格を数字で入力してください。例）30,000",
  "v17d.price_range": "{min}から{max}まで入力できます。",
  "v17d.price_unit": "{unit}単位で入力してください。例）{a}",
