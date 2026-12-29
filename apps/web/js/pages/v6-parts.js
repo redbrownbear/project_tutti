@@ -14,23 +14,23 @@ export const IC = {
   arrow: raw(svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')),
 };
 
-/** 공개 사진 주소(승인 · 이름 안 가린 선생님). 미리보기는 tc.photoUrl을 그대로 쓴다 */
-export function photoSrc(tc) {
+/** 공개 사진 주소(승인 · 이름 안 가린 선생님). 미리보기는 tc.photoUrl을 그대로 쓴다. w: 받을 가로 크기(320 · 640) */
+export function photoSrc(tc, w = 320) {
   if (tc?.photoUrl) return tc.photoUrl;
   if (!tc?.photoId || tc.anonymous || !tc.id) return null;
-  return `${window.APP_CONFIG?.apiBaseUrl ?? ""}/experts/${tc.id}/photo`;
+  return `${window.APP_CONFIG?.apiBaseUrl ?? ""}/experts/${tc.id}/photo?w=${w}`;
 }
 
 /** 사진 자리: 사진이 있으면 사진, 없으면 이름 첫 글자 */
 export function pic(tc, cls = "w5pic") {
   const name = tc?.displayName || "";
   const src = photoSrc(tc);
-  if (src) return html`<span class="${cls} ph" aria-hidden="true"><img src="${src}" alt="" loading="lazy"></span>`;
+  if (src) return html`<span class="${cls} ph" aria-hidden="true"><img src="${src}" alt="" loading="lazy" decoding="async"></span>`;
   return html`<span class="${cls} ini" aria-hidden="true">${tc?.anonymous ? "?" : name[0] ?? ""}</span>`;
 }
 
 /** 사진이 있는지 모르는 곳(악보마켓 · 주문)의 사진: 이름 첫 글자 위에 얹고, 공개 사진이 없으면(404) 지워서 글자만 남긴다 */
-export const facePhoto = (id) => (id ? html`<img src="${window.APP_CONFIG?.apiBaseUrl ?? ""}/experts/${id}/photo" alt="" loading="lazy" onerror="this.remove()">` : "");
+export const facePhoto = (id) => (id ? html`<img src="${window.APP_CONFIG?.apiBaseUrl ?? ""}/experts/${id}/photo?w=320" alt="" loading="lazy" onerror="this.remove()">` : "");
 
 /** 교수 여부(카드 · 레일 공통) */
 export function isProfessor(tc) {

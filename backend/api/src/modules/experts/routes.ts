@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { MiddlewareHandler } from 'hono';
 import type { App, AppDeps, AppEnv } from '../../lib/context.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { sendThumb } from '../../lib/thumbs.js';
 import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
@@ -361,12 +362,14 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
   app.get('/experts/regions', async (c) => c.json({ regions: await listOfflineRegions(deps.db) }));
   app.get('/experts/category-counts', async (c) => c.json({ counts: await listExpertCategoryCounts(deps.db) }));
 
-  // 공개 프로필 사진: <img src>로 바로 쓰도록 잠깐 쓰는 주소로 넘긴다(승인 · 이름 안 가린 선생님만)
+  // 공개 프로필 사진: <img src>로 바로 쓰도록 잠깐 쓰는 주소로 넘긴다(승인 · 이름 안 가린 선생님만). ?w=320 · 640이면 줄인 사진을 바로 준다
   app.get('/experts/:id/photo', async (c) => {
     const id = idParam(c, '사진이 없어요.');
     const path = await publicPhotoPath(deps.db, id);
     if (!path) return fail(c, 404, 'not_found', '사진이 없어요.');
     if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    const small = await sendThumb(c, deps.storage, path);
+    if (small) return small;
     c.header('Cache-Control', 'public, max-age=240');
     return c.redirect(await deps.storage.createDownloadUrl(path, { expiresInSec: 300 }), 302);
   });

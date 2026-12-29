@@ -189,7 +189,7 @@ const labelOf = (x) => (isProfessor(x) ? t("landing.lb_prof") : x.isNew ? t("lan
 
 function heroCard(x, i, n) {
   const lines = [lineOf(x), x.teachingSchool && x.teachingSchool !== lineOf(x) ? x.teachingSchool : ""].filter(Boolean);
-  const src = photoSrc(forLanding(x));
+  const src = photoSrc(forLanding(x), 640);
   return html`<div class="hcd" data-href="/teachers/${x.id}"><div class="hph${src ? "" : " ini"}">${src ? html`<img src="${src}" alt="">` : ""}<span>${instOf(x)}</span>${src ? "" : html`<b aria-hidden="true">${x.anonymous ? "?" : (x.displayName || "")[0] ?? ""}</b>`}</div><div class="in"><em>${String(i + 1).padStart(2, "0")} / ${String(n).padStart(2, "0")}</em><b>${x.displayName}</b><small>${labelOf(x)}</small><ul>${lines.map((l) => html`<li>${l}</li>`)}</ul></div></div>`;
 }
 const teacherChip = (x, hidden) => html`<a class="lf-tc" href="/teachers/${x.id}"${hidden ? raw(' tabindex="-1" aria-hidden="true"') : ""}>${pic(forLanding(x), "w5pic ph")}<span class="tx"><b>${x.displayName}</b><small>${labelOf(x)}${instOf(x) ? ` · ${instOf(x)}` : ""}</small></span><span class="rt">${x.stats?.reviewCount ? html`<i>★</i>${Number(x.stats.averageStars ?? 0).toFixed(1)}` : t("landing.lb_new")}</span></a>`;
