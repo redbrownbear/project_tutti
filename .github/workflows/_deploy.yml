@@ -66,7 +66,7 @@ jobs:
             api=false; web=false
             if echo "$files" | grep -qE '^(backend/api/|database/migrations/|infra/gcs/|Dockerfile$|\.gcloudignore$)'; then api=true; fi
             if echo "$files" | grep -qE '^\.github/workflows/(_deploy|deploy|deploy-live)\.yml$'; then api=true; web=true; fi
-            if echo "$files" | grep -qE '^(apps/web/|apps/admin/|i18n/|firebase\.json$|\.firebaserc$|scripts/(build-hosting|hosting-env)\.mjs$)'; then web=true; fi
+            if echo "$files" | grep -qE '^(apps/web/|apps/admin/|i18n/|firebase\.json$|\.firebaserc$|scripts/((build-hosting|bundle-web|hosting-env)\.mjs|package(-lock)?\.json)$)'; then web=true; fi
           fi
           echo "api=$api" >> "$GITHUB_OUTPUT"; echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "[$APP_ENV] API 배포: $api / 웹 배포: $web"
@@ -148,9 +148,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # 화면 JS는 빌드 없이 올라가므로, 가져오지 않고 쓴 이름이 있으면 여기서 멈춘다
+      # 묶기(build-hosting.mjs)는 없는 이름을 잡아내지 못하므로, 가져오지 않고 쓴 이름이 있으면 여기서 멈춘다
       - name: 화면 JS 검사(없는 이름)
         run: node scripts/check-web-js.mjs
+      - name: 화면 묶는 도구(esbuild)
+        run: npm ci --prefix scripts --no-audit --no-fund
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ inputs.wif_provider }}

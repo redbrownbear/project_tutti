@@ -22,7 +22,7 @@
           ]
         },
         {
-          "source": "**/*.@(js|css|html)",
+          "source": "/*.@(js|html)",
           "headers": [
             {
               "key": "Cache-Control",
@@ -35,7 +35,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache"
+              "value": "public, max-age=0, s-maxage=3600, must-revalidate"
             }
           ]
         },
@@ -44,7 +44,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache"
+              "value": "public, max-age=0, s-maxage=3600, must-revalidate"
             }
           ]
         },
@@ -81,15 +81,42 @@
               "value": "noindex, nofollow"
             }
           ]
+        },
+        {
+          "source": "/assets/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "source": "/admin/assets/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "source": "/@(img|icons)/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=86400"
+            }
+          ]
         }
       ],
       "rewrites": [
         {
-          "source": "/admin/**",
+          "source": "/admin/**/!(*.*)",
           "destination": "/admin/index.html"
         },
         {
-          "source": "**",
+          "source": "!/@(assets|admin)/**",
           "destination": "/index.html"
         }
       ],

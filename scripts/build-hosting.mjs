@@ -1,14 +1,16 @@
-// 호스팅에 올릴 폴더(dist/hosting)를 만든다: 웹(apps/web)을 그대로, 관리자(apps/admin)는 /admin 아래로.
+// 호스팅에 올릴 폴더(dist/hosting)를 만든다: 웹(apps/web)은 그 자리에, 관리자(apps/admin)는 /admin 아래로.
+// 화면 JS · CSS는 묶고 줄여서 assets/에 넣는다(bundle-web.mjs).
 // 관리자를 같은 도메인의 /admin 경로로 열기 위해서다(예: https://lesson-link.co/admin).
 // firebase.json의 predeploy가 배포 직전에 부른다. 로컬 확인 전에도 직접 실행한다.
 //
 // 환경(DEV / LIVE): APP_ENV=dev|live, 없으면 배포 대상 프로젝트(GCLOUD_PROJECT)로 고른다. 기본은 dev.
-//  - live: scripts/hosting-env.mjs의 LIVE 값(Firebase · API 주소)을 config.js 끝에 덧붙인다. 빈 값이 있으면 멈춘다.
+//  - live: scripts/hosting-env.mjs의 LIVE 값(Firebase · API 주소)을 config.js 끝에 덧붙인다(config.js는 index.html 안에 들어간다). 빈 값이 있으면 멈춘다.
 //  - dev: 검색 차단(robots.txt Disallow, <meta name="robots" content="noindex,nofollow">), 로그인부터(requireLogin),
 //         closedHosts(예: lesson-link.co)로 들어오면 /closed.html('준비 중')로 보낸다.
-import { appendFile, cp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bundleApp } from "./bundle-web.mjs";
 import { emptyPaths, hostingEnvs, pickHostingEnv } from "./hosting-env.mjs";
 
 const CLOSED_PAGE = `<!doctype html>
@@ -42,16 +44,15 @@ await cp(path.join(root, "apps/web"), out, { recursive: true, filter: skip });
 await cp(path.join(root, "apps/admin"), path.join(out, "admin"), { recursive: true, filter: skip });
 
 // 환경 표시 + 환경별 값 덧붙이기(config.js가 window.APP_CONFIG를 만든 뒤에 실행된다)
-for (const [dir, isWeb] of [[out, true], [path.join(out, "admin"), false]]) {
+for (const [app, dir, base, isWeb] of [["apps/web", out, "/", true], ["apps/admin", path.join(out, "admin"), "/admin/", false]]) {
   const extra = { env: envName, requireLogin: env.requireLogin === true };
   if (env.overrides) {
     const { webVapidKey, firebase, ...rest } = env.overrides;
     Object.assign(extra, rest, { firebase: isWeb ? { ...firebase, vapidKey: webVapidKey } : firebase });
   }
-  await appendFile(
-    path.join(dir, "js/config.js"),
-    `\n// build-hosting.mjs가 덧붙임(${envName})\nObject.assign(window.APP_CONFIG, ${JSON.stringify(extra)});\n`,
-  );
+  const src = path.join(root, app);
+  const config = `${await readFile(path.join(src, "js/config.js"), "utf8")}\nObject.assign(window.APP_CONFIG, ${JSON.stringify(extra)});`;
+  await bundleApp({ root, src, out: dir, base, config });
 }
 
 // 검색 노출: dev는 막고, live는 index.html 설정 그대로

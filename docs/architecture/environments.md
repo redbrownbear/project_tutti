@@ -20,6 +20,8 @@
 ## 환경 값이 정해지는 곳
 - 웹 · 관리자: `apps/*/js/config.js`(DEV 값) + `scripts/hosting-env.mjs`(LIVE 값). `scripts/build-hosting.mjs`가
   `APP_ENV` 또는 배포 대상 프로젝트(`GCLOUD_PROJECT`)로 환경을 고르고, LIVE 값을 config.js 끝에 덧붙인다. LIVE 값이 비면 빌드가 멈춘다.
+  화면 JS · CSS는 `scripts/bundle-web.mjs`(esbuild)가 묶고 줄여 `assets/`에 넣는다(2026-12-29, 첫 화면 속도). 이름에 내용 해시가 있어 1년 저장하고,
+  index.html은 브라우저가 매번 확인한다(`firebase.json`). config.js 내용은 index.html 안에 들어간다. 원본은 그대로 Vanilla JS라 로컬은 묶지 않고 열어도 된다.
   DEV 빌드는 robots.txt `Disallow: /` + `noindex`, `requireLogin`(로그인 · 약관 말고는 로그인부터), `closedHosts`로 들어오면 `/closed.html`.
 - 서버(Cloud Run 환경 변수): `FIREBASE_PROJECT_ID`, `DATABASE_URL`(Secret), `GCS_BUCKET`, `CORS_ORIGINS`, `WEB_BASE_URL`,
   토스 · 카카오 · 네이버 · LiveKit 키(Secret Manager). `CORS_ORIGINS` · `WEB_BASE_URL`은 배포 워크플로가 넣는다.
