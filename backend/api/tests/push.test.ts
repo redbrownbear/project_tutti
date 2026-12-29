@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { notify } from '../src/modules/me/notify.js';
+import { notify } from '../src/modules/notifications/notify.js';
 import { dispatchPush, isNightKst } from '../src/modules/push/service.js';
 import type { PushMessage, PushSender } from '../src/modules/push/service.js';
 import { makeWorld } from './fixtures.js';

@@ -21,10 +21,10 @@ import { validBusinessNumber } from '../experts/business.js';
 import type { BusinessType } from './toss.js';
 import { rrnOpen } from '../settlements/rrn.js';
 import { getSetting } from '../../lib/settings.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 import { normalizeName, verifyHolder } from './accountHolder.js';
 import type { AccountHolderClient } from './accountHolder.js';
-import { decryptAccount, encryptAccount } from './crypto.js';
+import { decryptAccount, encryptAccount } from '../../lib/crypto.js';
 import { mask } from './accounts.js';
 import type { PayoutAccount } from './accounts.js';
 import { releaseSettlements } from './service.js';
@@ -47,7 +47,7 @@ const MEMO = '레슨링크정산';
 
 // --- 계좌번호 암호화 -------------------------------------------------------------------------------
 
-export { decryptAccount, encryptAccount } from './crypto.js';
+export { decryptAccount, encryptAccount } from '../../lib/crypto.js';
 
 /** 환경 변수 값(32바이트, hex 64자 또는 base64) → 키. 잘못된 값이면 undefined */
 export function parseAccountKey(v: string | undefined): Buffer | undefined {

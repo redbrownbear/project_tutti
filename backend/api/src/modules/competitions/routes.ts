@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
-import { audit } from '../admin/service.js';
+import { audit } from '../experts/review.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 

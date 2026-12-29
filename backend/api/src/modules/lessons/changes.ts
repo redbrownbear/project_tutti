@@ -7,7 +7,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 import { postOrderSystemMessage } from '../chat/service.js';
 import { refundOrder } from '../payments/service.js';
 import type { PaymentDeps } from '../payments/service.js';

@@ -1,7 +1,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
-import { notifyOrderTransition } from '../me/notify.js';
+import { notifyOrderTransition } from '../notifications/notify.js';
 import { cancelSettlementForRefund, createSettlement } from '../settlements/service.js';
 
 export const ORDER_STATUSES = [

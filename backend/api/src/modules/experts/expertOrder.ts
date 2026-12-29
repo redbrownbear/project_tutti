@@ -6,7 +6,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { BadRequest, UUID, readBody } from '../../lib/http.js';
-import { audit } from '../admin/service.js';
+import { audit } from './review.js';
 import { PUBLIC_WHERE } from './service.js';
 
 export type ExpertOrderItem = {

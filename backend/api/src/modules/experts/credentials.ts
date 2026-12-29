@@ -4,7 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { youtubeIdOf } from '../../lib/youtube.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 
 export type DocKind = 'education' | 'employment' | 'award' | 'other';
 export type SchoolRelation = 'alumni' | 'teaching';

@@ -1,6 +1,6 @@
 import type { Db } from '../lib/db/types.js';
 import { getSetting } from '../lib/settings.js';
-import { notify } from '../modules/me/notify.js';
+import { notify } from '../modules/notifications/notify.js';
 import { retentionDays } from '../modules/uploads/service.js';
 import { repriceForLength } from '../modules/submissions/service.js';
 import type { ServiceSnapshot } from '../modules/orders/service.js';

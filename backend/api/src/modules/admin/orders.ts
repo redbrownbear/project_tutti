@@ -19,7 +19,7 @@ import { getOrderRow } from '../orders/service.js';
 import type { Order } from '../orders/service.js';
 import { processRefund, refundOrder } from '../payments/service.js';
 import type { PaymentStatus } from '../payments/service.js';
-import { audit } from './service.js';
+import { audit } from '../experts/review.js';
 
 const KINDS = ['crit', 'lesson', 'note'] as const;
 type Kind = (typeof KINDS)[number];

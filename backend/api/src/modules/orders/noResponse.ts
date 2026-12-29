@@ -1,6 +1,6 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { getSettings } from '../../lib/settings.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 
 /**
  * 선생님 무응답 기록(2026-12-10 회의 결정). 공개 평점이 아니라 내부 기록으로만 쓴다.

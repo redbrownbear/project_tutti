@@ -11,7 +11,7 @@ import type { ExpertStatus } from '../experts/service.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import type { Role } from '../users/service.js';
 import { ageOn } from '../me/service.js';
-import { audit } from './service.js';
+import { audit } from '../experts/review.js';
 import { critDraftSql } from '../orders/orderStates.js';
 
 const ROLES = ['user', 'expert', 'admin'] as const;

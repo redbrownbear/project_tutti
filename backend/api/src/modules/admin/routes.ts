@@ -19,7 +19,7 @@ import { expertMetrics, registerAdminOverviewRoutes } from './overview.js';
 import { registerAdminSalesRoutes } from './sales.js';
 import { registerAdminLessonRoutes } from './lessons.js';
 import { launchChecks } from './launch.js';
-import { listExpertsForReview, reviewExpert, revokeExpert } from './service.js';
+import { listExpertsForReview, reviewExpert, revokeExpert } from '../experts/review.js';
 import { registerAdminSupportRoutes } from './support.js';
 import { registerAdminUserRoutes } from './users.js';
 import { registerAdminTextRoutes } from '../texts/routes.js';

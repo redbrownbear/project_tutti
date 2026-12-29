@@ -3,8 +3,8 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { notify } from '../me/notify.js';
-import { audit } from '../admin/service.js';
+import { notify } from '../notifications/notify.js';
+import { audit } from './review.js';
 import type { CareerLineStatus } from './service.js';
 
 export const CAREER_LINE_STATUSES = ['pending', 'verified', 'fix_requested'] as const;

@@ -6,7 +6,7 @@ import { ApiError } from '../../lib/errors.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
 import { dashboardExtras } from '../admin/overview.js';
-import { audit } from '../admin/service.js';
+import { audit } from '../experts/review.js';
 import { critDraftSql } from '../orders/orderStates.js';
 
 const KST_TODAY = `(now() at time zone 'Asia/Seoul')::date`;

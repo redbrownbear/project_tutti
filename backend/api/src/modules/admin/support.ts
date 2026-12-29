@@ -3,9 +3,9 @@ import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { ApiError } from '../../lib/errors.js';
 import { BadRequest, idParam, readBody } from '../../lib/http.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 import { INQUIRY_COLS, toInquiry } from '../me/support.js';
-import { audit } from './service.js';
+import { audit } from '../experts/review.js';
 
 const INQUIRY_STATUSES = ['open', 'answered', 'closed'] as const;
 const REPORT_STATUSES = ['open', 'reviewing', 'resolved', 'dismissed'] as const;

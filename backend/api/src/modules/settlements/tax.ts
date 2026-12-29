@@ -8,7 +8,7 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
 import { validBusinessNumber } from '../experts/business.js';
-import { encryptAccount } from '../payouts/crypto.js';
+import { encryptAccount } from '../../lib/crypto.js';
 import { parseRrn, rrnOpen } from './rrn.js';
 
 export type IncomeType = 'business' | 'other';

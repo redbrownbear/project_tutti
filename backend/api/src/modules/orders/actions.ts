@@ -5,7 +5,7 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { refundOrder } from '../payments/service.js';
 import type { PaymentDeps } from '../payments/service.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 import { LESSON_CANCEL_REASONS, requireLessonFreeCancel } from './lessons.js';
 import type { LessonCancelReason } from './lessons.js';
 import { transitionOrder } from './orderStates.js';

@@ -3,8 +3,8 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { notify } from '../me/notify.js';
-import { audit } from '../admin/service.js';
+import { notify } from '../notifications/notify.js';
+import { audit } from './review.js';
 import { maskName } from './publicName.js';
 
 export const ANON_REASONS = { dual_job: '겸직 규정', org_rule: '소속 단체 규정', safety: '신변 보호', other: '기타' } as const;

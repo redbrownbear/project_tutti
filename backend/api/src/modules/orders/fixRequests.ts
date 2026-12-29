@@ -4,7 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting, getSettings } from '../../lib/settings.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 
 export const FIX_REASONS = ['position', 'answer', 'marking', 'other'] as const;
 export type FixReason = (typeof FIX_REASONS)[number];

@@ -3,7 +3,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import type { FileStorage } from '../../lib/storage.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 import { DOWNLOAD_URL_TTL_SEC } from '../uploads/service.js';
 import { SELECT, getNote, makeNotePreview, toNote } from './service.js';
 import type { CommentNote, NoteStatus, Row } from './service.js';

@@ -6,7 +6,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { idParam, readBody } from '../../lib/http.js';
-import { audit } from './service.js';
+import { audit } from '../experts/review.js';
 
 export type AdminAccount = { id: string; email: string | null; displayName: string | null; grantedAt: string };
 export type AdminInvite = { email: string; createdAt: string };

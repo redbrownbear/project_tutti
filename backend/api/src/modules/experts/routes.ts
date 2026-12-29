@@ -12,7 +12,7 @@ import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './caree
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { setBusiness } from './business.js';
 import { payoutAccountOpen, selfSettlementEnabled } from '../settlements/tax.js';
-import { reviewExpert } from '../admin/service.js';
+import { reviewExpert } from './review.js';
 import { deleteDraft, getContact, getDraft, getSetupState, publicPhotoPath, saveDraft, setContact, setPhoto } from './onboarding.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listExpertCategoryCounts, listOfflineRegions, listPublicExperts } from './search.js';

@@ -3,7 +3,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 
 export type Review = {
   id: string;

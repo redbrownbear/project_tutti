@@ -1,6 +1,6 @@
 import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 import { recordNoResponse } from '../orders/noResponse.js';
 import { escalateOverdueFixRequests } from '../orders/fixRequests.js';
 import { expireLessonRequests, refundUnacceptedLessons } from '../orders/lessons.js';

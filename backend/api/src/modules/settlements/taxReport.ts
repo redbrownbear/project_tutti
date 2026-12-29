@@ -11,7 +11,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { csvCell } from '../../lib/csv.js';
 import { getSetting } from '../../lib/settings.js';
-import { decryptAccount } from '../payouts/crypto.js';
+import { decryptAccount } from '../../lib/crypto.js';
 import type { IncomeType, TaxpayerKind } from './tax.js';
 
 export type FilingKind = 'withholding' | 'local' | 'statement';
