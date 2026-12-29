@@ -151,8 +151,8 @@ describe('마이 페이지', () => {
       await transitionOrder(tx, id, 'submitted', { actor: 'buyer', userId: buyerId });
     });
     const n = await w.json(await w.call('GET', '/me/notifications', 'buyer1'));
-    expect(n.notifications.map((x: any) => x.title)).toEqual(['결제가 완료됐어요']);
-    expect(n.notifications[0]).toMatchObject({ link: `#/orders/${id}`, body: 'audio 피드백', readAt: null });
+    expect(n.notifications.map((x: any) => x.title)).toEqual([expect.stringMatching(/^[\d,]+원 결제가 완료됐어요$/)]);
+    expect(n.notifications[0]).toMatchObject({ kind: 'pay', link: `#/orders/${id}`, body: 'audio 피드백', readAt: null });
     expect(n.unread).toBe(1);
     const e = await w.json(await w.call('GET', '/me/notifications', 'w-expert'));
     expect(e.notifications.map((x: any) => x.title)).toEqual(['새 코멘트 요청이 접수됐어요']);

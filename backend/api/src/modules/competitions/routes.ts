@@ -108,8 +108,8 @@ export function registerAdminCompetitionRoutes(app: App, deps: AppDeps) {
     const adminId = c.get('user').id;
     const scheduleId = await deps.db.transaction(async (tx) => {
       const k = (
-        await tx.query<{ source_id: string; title: string; starts_on: string; ends_on: string | null; apply_ends_on: string | null; url: string; status: string; category_id: string | null }>(
-          `select k.source_id, k.title, k.starts_on::text, k.ends_on::text, k.apply_ends_on::text, k.url, k.status, s.category_id
+        await tx.query<{ source_id: string; title: string; starts_on: string; ends_on: string | null; apply_ends_on: string | null; url: string; status: string; category_id: string | null; scope: string }>(
+          `select k.source_id, k.title, k.starts_on::text, k.ends_on::text, k.apply_ends_on::text, k.url, k.status, s.category_id, s.scope
              from schedule_candidates k join competition_sources s on s.id = k.source_id where k.id = $1 for update of k`,
           [id],
         )
@@ -121,11 +121,11 @@ export function registerAdminCompetitionRoutes(app: App, deps: AppDeps) {
       if (endsOn && endsOn < startsOn) throw new BadRequest('끝나는 날이 시작보다 빨라요.');
       const s = (
         await tx.query<{ id: string }>(
-          `insert into schedules (category_id, kind, title, starts_on, ends_on, apply_ends_on, place, url, note, is_active, created_by, source_id)
-           values ($1, 'competition', $2, $3, $4, $5, $6, $7, $8, true, $9, $10) returning id`,
+          `insert into schedules (category_id, kind, title, starts_on, ends_on, apply_ends_on, place, url, note, is_active, created_by, source_id, scope)
+           values ($1, 'competition', $2, $3, $4, $5, $6, $7, $8, true, $9, $10, $11) returning id`,
           [
             b.categoryId === undefined ? k.category_id : b.categoryId, b.title ?? k.title, startsOn, endsOn,
-            b.applyEndsOn === undefined ? k.apply_ends_on : b.applyEndsOn, b.place ?? null, k.url, b.note ?? null, adminId, k.source_id,
+            b.applyEndsOn === undefined ? k.apply_ends_on : b.applyEndsOn, b.place ?? null, k.url, b.note ?? null, adminId, k.source_id, k.scope,
           ],
         )
       ).rows[0]!;

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isYmd } from '../src/lib/kst.js';
 import { periodRange } from '../src/modules/admin/sales.js';
-import { getPublicExperts } from '../src/modules/experts/service.js';
+import { getExpertCards } from '../src/modules/experts/search.js';
 import { runOrderJobs } from '../src/modules/jobs/service.js';
 import type { Db } from '../src/lib/db/types.js';
 import { createApp } from '../src/app.js';
@@ -78,9 +78,10 @@ describe('서버 점검에서 바꾼 조회', () => {
     const [a, b, hidden] = extra as [string, string, string];
     let queries = 0;
     const counting = { exec: w.db.exec.bind(w.db), query: <T>(s: string, p?: unknown[]) => (queries++, w.db.query<T>(s, p)) } as unknown as Db;
-    const found = await getPublicExperts(counting, [a, hidden, b, w.expertId]);
+    const found = await getExpertCards(counting, [a, hidden, b, w.expertId]);
     expect([...found.keys()].sort()).toEqual([a, b, w.expertId].sort());
-    expect(queries).toBe(1);
+    // 정책값(새로 합류 기준) 한 번 + 선생님 한 번. 사람 수만큼 늘지 않는다
+    expect(queries).toBe(2);
 
     const buyer = await w.userId('fav-buyer');
     for (const [i, id] of [b, w.expertId, hidden, a].entries()) {

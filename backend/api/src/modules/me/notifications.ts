@@ -6,7 +6,7 @@ import type { Cursor } from '../../lib/pagination.js';
 
 // ── 알림함 ───────────────────────────────────────────────
 
-export type Notification = { id: string; kind: string; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string };
+export type Notification = { id: string; kind: string; event: string | null; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string };
 
 export async function listNotifications(db: SqlExecutor, userId: string, limit: number, cursor?: Cursor) {
   const params: unknown[] = [userId, limit + 1];
@@ -15,14 +15,15 @@ export async function listNotifications(db: SqlExecutor, userId: string, limit: 
     params.push(cursor.createdAt, cursor.id);
     where += ' and (created_at, id) < ($3::timestamptz, $4::uuid)';
   }
-  const { rows } = await db.query<{ id: string; kind: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }>(
-    `select id, kind, title, body, link, read_at::text, created_at::text from notifications where ${where}
+  const { rows } = await db.query<{ id: string; kind: string; event: string | null; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }>(
+    `select id, kind, event, title, body, link, read_at::text, created_at::text from notifications where ${where}
       order by created_at desc, id desc limit $2`,
     params,
   );
   const items: Notification[] = rows.slice(0, limit).map((r) => ({
     id: r.id,
     kind: r.kind,
+    event: r.event,
     title: r.title,
     body: r.body,
     link: r.link,

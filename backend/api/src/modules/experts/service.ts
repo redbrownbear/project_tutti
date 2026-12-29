@@ -398,8 +398,3 @@ export async function getPublicExpert(db: SqlExecutor, id: string): Promise<Publ
 }
 
 /** 여러 선생님을 한 번에(없거나 공개가 아니면 빠진다) */
-export async function getPublicExperts(db: SqlExecutor, ids: string[]): Promise<Map<string, PublicExpert>> {
-  if (!ids.length) return new Map();
-  const { rows } = await db.query<ProfileRow>(`${PROFILE_SELECT} where p.user_id = any($1::uuid[]) and ${PUBLIC_WHERE}`, [ids]);
-  return new Map(rows.map((r) => [r.user_id, toPublic(r)]));
-}

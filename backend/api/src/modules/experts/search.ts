@@ -1,7 +1,7 @@
 // 선생님 찾기(웹 v4 #4 #5 #6 #7): 목록 필터 · 정렬 · 홈 큐레이션 줄(segment) · 맞춤 추천 점수 · 공개 상세(정책값 포함).
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
-import { getSettings } from '../../lib/settings.js';
+import { getSetting, getSettings } from '../../lib/settings.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
 import { KST_TODAY } from '../../lib/sql.js';
@@ -462,6 +462,14 @@ export type ExpertDetail = ExpertCard & {
   hobby: { reviewWords: string[] } | null;
   policies: Record<string, unknown>;
 };
+
+/** 여러 선생님의 목록 카드(후기 · 평점 포함). 승인이 풀린 선생님은 빠진다 */
+export async function getExpertCards(db: SqlExecutor, ids: string[]): Promise<Map<string, ExpertCard>> {
+  if (!ids.length) return new Map();
+  const newPolicy = await getSetting<NewExpertPolicy>(db, 'curation_new_expert');
+  const { rows } = await db.query<CardRow>(`select ${PROFILE_COLS}${STATS_COLS} ${PROFILE_FROM} where p.user_id = any($1::uuid[]) and ${PUBLIC_WHERE}`, [ids]);
+  return new Map(rows.map((r) => [r.user_id, toCard(r, newPolicy)]));
+}
 
 export async function getPublicExpertDetail(db: Db, id: string): Promise<ExpertDetail | null> {
   // 프로필 행과 이 화면의 정책값(새로 합류 기준 · 서비스 안내)을 한꺼번에 읽는다(쿼리를 동시에 보내므로 tx가 아닌 db로만)

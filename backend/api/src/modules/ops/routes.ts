@@ -8,14 +8,17 @@ import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
 import { YMD } from '../../lib/kst.js';
 import { KST_TODAY } from '../../lib/sql.js';
 import { requireUser } from '../auth/middleware.js';
+import { requestGoal } from '../submissions/requestGoal.js';
 
 const SCHEDULE_KINDS = ['competition', 'admission', 'audition', 'other'] as const;
+const SCHEDULE_SCOPES = ['international', 'domestic'] as const;
 
 type ScheduleRow = {
   id: string;
   category_id: string | null;
   category_name: string | null;
   kind: (typeof SCHEDULE_KINDS)[number];
+  scope: (typeof SCHEDULE_SCOPES)[number] | null;
   title: string;
   starts_on: string;
   ends_on: string | null;
@@ -25,7 +28,7 @@ type ScheduleRow = {
   note: string | null;
   is_active: boolean;
 };
-const SCHEDULE_SELECT = `select s.id, s.category_id, c.name as category_name, s.kind, s.title, s.starts_on::text, s.ends_on::text,
+const SCHEDULE_SELECT = `select s.id, s.category_id, c.name as category_name, s.kind, s.scope, s.title, s.starts_on::text, s.ends_on::text,
        s.apply_ends_on::text, s.place, s.url, s.note, s.is_active
   from schedules s left join categories c on c.id = s.category_id`;
 const toSchedule = (r: ScheduleRow) => ({
@@ -33,6 +36,7 @@ const toSchedule = (r: ScheduleRow) => ({
   categoryId: r.category_id,
   categoryName: r.category_name,
   kind: r.kind,
+  scope: r.scope,
   title: r.title,
   startsOn: r.starts_on,
   endsOn: r.ends_on,
@@ -48,6 +52,8 @@ const scheduleBody = z
   .object({
     categoryId: z.string().regex(UUID).nullable().optional(),
     kind: z.enum(SCHEDULE_KINDS),
+    /** 콩쿠르의 국제 · 국내. 다른 종류는 비운다 */
+    scope: z.enum(SCHEDULE_SCOPES).nullable().optional(),
     title: z.string().trim().min(1).max(200),
     startsOn: z.string().regex(YMD),
     endsOn: z.string().regex(YMD).nullable().optional(),
@@ -112,7 +118,7 @@ export function registerOpsRoutes(app: App, deps: AppDeps) {
       `${SCHEDULE_SELECT} join schedule_follows f on f.schedule_id = s.id where f.user_id = $1 and s.is_active order by s.starts_on`,
       [c.get('user').id],
     );
-    return c.json({ schedules: rows.map(toSchedule) });
+    return c.json({ schedules: rows.map(toSchedule), goal: await requestGoal(deps.db, c.get('user').id) });
   });
   app.put('/me/schedules/:id', async (c) => {
     const id = idParam(c, '일정이 없어요.');
@@ -200,9 +206,9 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     if (b.endsOn && b.endsOn < b.startsOn) throw new BadRequest('끝나는 날이 시작일보다 빨라요.');
     const row = (
       await deps.db.query<{ id: string }>(
-        `insert into schedules (category_id, kind, title, starts_on, ends_on, apply_ends_on, place, url, note, is_active, created_by)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
-        [b.categoryId ?? null, b.kind, b.title, b.startsOn, b.endsOn ?? null, b.applyEndsOn ?? null, b.place ?? null, b.url ?? null, b.note ?? null, b.isActive ?? true, c.get('user').id],
+        `insert into schedules (category_id, kind, title, starts_on, ends_on, apply_ends_on, place, url, note, is_active, created_by, scope)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
+        [b.categoryId ?? null, b.kind, b.title, b.startsOn, b.endsOn ?? null, b.applyEndsOn ?? null, b.place ?? null, b.url ?? null, b.note ?? null, b.isActive ?? true, c.get('user').id, b.scope ?? null],
       )
     ).rows[0]!;
     return c.json({ id: row.id }, 201);
@@ -213,6 +219,7 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     const cols: [keyof typeof b, string][] = [
       ['categoryId', 'category_id'],
       ['kind', 'kind'],
+      ['scope', 'scope'],
       ['title', 'title'],
       ['startsOn', 'starts_on'],
       ['endsOn', 'ends_on'],

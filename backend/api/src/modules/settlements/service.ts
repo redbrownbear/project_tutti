@@ -75,6 +75,26 @@ export function computeFee(grossKrw: number, policy: { rate_bp: number; fixed_kr
   return Math.min(grossKrw, policy.fixed_krw + Math.floor((grossKrw * policy.rate_bp) / 10000));
 }
 
+type ActiveFeePolicy = { id: string; rate_bp: number; fixed_krw: string | number };
+
+/** 지금 적용 중인 수수료 정책: 상품 유형 전용 → 전체 순. 없으면 null */
+async function activeFeePolicy(db: SqlExecutor, productType: string): Promise<ActiveFeePolicy | null> {
+  const { rows } = await db.query<ActiveFeePolicy>(
+    `select id, rate_bp, fixed_krw from fee_policies
+      where effective_from <= now() and (effective_to is null or effective_to > now())
+        and (product_type = $1 or product_type is null)
+      order by (product_type is null), effective_from desc limit 1`,
+    [productType],
+  );
+  return rows[0] ?? null;
+}
+
+/** 정산이 아직 없는 주문의 예상 정산액(지금 수수료 기준). 정책이 없으면 null을 주는 함수가 된다. 확정액은 정산이 생길 때 다시 셈한다 */
+export async function expectedNet(db: SqlExecutor, productType: string): Promise<(grossKrw: number) => number | null> {
+  const policy = await activeFeePolicy(db, productType);
+  return (gross) => (policy ? gross - computeFee(gross, { rate_bp: policy.rate_bp, fixed_krw: Number(policy.fixed_krw) }) : null);
+}
+
 /**
  * 주문의 정산을 만든다(이미 있으면 그대로). 지금 적용 중인 수수료 정책(상품 유형 전용 → 전체 순)이 없으면 만들지 않고
  * false — 정책이 생기면 예약 작업(backfillSettlements)이 채운다.
@@ -92,15 +112,7 @@ export async function createSettlement(tx: SqlExecutor, orderId: string): Promis
   const testPaid = (
     await tx.query(`select 1 from payments where order_id = $1 and provider = 'test' and status = 'done' limit 1`, [orderId])
   ).rows.length > 0;
-  const policy = (
-    await tx.query<{ id: string; rate_bp: number; fixed_krw: string | number }>(
-      `select id, rate_bp, fixed_krw from fee_policies
-        where effective_from <= now() and (effective_to is null or effective_to > now())
-          and (product_type = $1 or product_type is null)
-        order by (product_type is null), effective_from desc limit 1`,
-      [order.kind],
-    )
-  ).rows[0];
+  const policy = await activeFeePolicy(tx, order.kind);
   if (!policy) return false;
   const gross = Number(order.amount_krw);
   const fee = computeFee(gross, { rate_bp: policy.rate_bp, fixed_krw: Number(policy.fixed_krw) });
@@ -175,6 +187,7 @@ export async function listMySettlements(db: SqlExecutor, expertId: string) {
   ).rows;
   const sum = (s: SettlementStatus) => Number(totals.find((t) => t.status === s)?.net ?? 0);
   return {
+    cycle: await getSettlementCycle(db),
     settlements: rows.map(toSettlement),
     totals: { pendingKrw: sum('pending'), payableKrw: sum('payable'), processingKrw: sum('processing'), paidKrw: sum('paid') },
   };

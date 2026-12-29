@@ -10,7 +10,7 @@ import { getSetting } from '../../lib/settings.js';
 import { orderKindSql } from '../../lib/sql.js';
 import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
-import { publicNameSql } from '../experts/publicName.js';
+import { maskStudentName, publicNameSql } from '../experts/publicName.js';
 import { assertAccepting } from '../experts/intake.js';
 import { readLessonBooking } from './lessons.js';
 import { assertBookable } from '../lessons/schedule.js';
@@ -19,6 +19,7 @@ import type { OrderFeedback } from './feedback.js';
 import { fixRequestOpenUntil, latestFixRequest } from './fixRequests.js';
 import type { FixRequest } from './fixRequests.js';
 import { critDraftSql, transitionOrder, type OrderStatus } from './orderStates.js';
+import { expectedNet } from '../settlements/service.js';
 
 export type ServiceSnapshot = {
   /** 노트 구매면 null이고 noteId가 있다 */
@@ -115,6 +116,15 @@ export type OrderDetail = Order & {
   fixRequestOpenUntil: string | null;
   /** 선생님이 지금 마감을 미룰 수 있으면 몇 시간(선생님에게만) */
   deadlineExtendHours: number | null;
+} & Partial<TeacherView>;
+
+/** 선생님에게만 주는 값(코멘트 주문) */
+export type TeacherView = {
+  /** 가운데를 가린 학생 이름. 익명 신청이면 null */
+  studentName: string | null;
+  anonymous: boolean;
+  /** 정산 확정 전 예상 정산액(지금 수수료 기준). 취소 · 환불이나 이미 확정된 주문, 수수료 정책이 없으면 null */
+  expectedNetKrw: number | null;
 };
 
 type OrderRow = {
@@ -411,7 +421,7 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
   const order = await getOrderRow(db, id);
   if (!order || (order.buyerId !== userId && order.expertId !== userId)) return null;
   const isBuyer = order.buyerId === userId;
-  const [history, feedback, ratingRule, lesson, review, question, fixRequest, openUntil, extendHours, noResp] = await Promise.all([
+  const [history, feedback, ratingRule, lesson, review, question, fixRequest, openUntil, extendHours, noResp, teacher] = await Promise.all([
     db.query<{
       from_status: OrderStatus | null;
       to_status: OrderStatus;
@@ -432,9 +442,11 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
     isBuyer ? fixRequestOpenUntil(db, id) : null,
     isBuyer ? null : deadlineExtendHours(db, order),
     db.query<{ stage: 'accept' | 'deliver' }>('select stage from expert_no_responses where order_id = $1 order by id desc limit 1', [id]),
+    isBuyer ? null : teacherViews(db, [order]),
   ]);
   return {
     ...order,
+    ...teacher?.get(id),
     myRole: isBuyer ? 'buyer' : 'expert',
     feedback,
     ratingRule: ratingRule ?? null,
@@ -455,9 +467,32 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
   };
 }
 
+/** 코멘트 주문마다 선생님에게 보여 줄 학생 이름과 예상 정산액. 익명으로 신청한 학생의 이름은 여기서 빠져 화면까지 가지 않는다 */
+async function teacherViews(db: SqlExecutor, orders: Order[]): Promise<Map<string, TeacherView>> {
+  const crit = orders.filter((o) => (o.service.kind ?? 'crit') === 'crit');
+  if (!crit.length) return new Map();
+  const { rows } = await db.query<{ id: string; name: string | null; anonymous: boolean | null }>(
+    `select o.id, u.display_name as name,
+            (select s.anonymous from submissions s where s.order_id = o.id order by s.seq desc limit 1) as anonymous
+       from orders o join users u on u.id = o.buyer_id where o.id = any($1::uuid[])`,
+    [crit.map((o) => o.id)],
+  );
+  const by = new Map(rows.map((r) => [r.id, r]));
+  const net = await expectedNet(db, 'crit');
+  const over = ['completed', 'cancelled', 'refund_requested', 'refunded'];
+  return new Map(
+    crit.map((o) => {
+      const r = by.get(o.id);
+      // 아직 자료를 안 낸 주문은 익명 여부를 모르니 이름을 주지 않는다
+      const named = r?.anonymous === false;
+      return [o.id, { studentName: named ? maskStudentName(r.name) : null, anonymous: r?.anonymous === true, expectedNetKrw: over.includes(o.status) ? null : net(o.amountKrw) }];
+    }),
+  );
+}
+
 /** 내 주문(구매자로 또는 전문가로). 최신 먼저, 커서로 넘긴다. */
 /** 목록 한 줄: 레슨이면 레슨 시각 · 방식 · 수강생 이름을 덧붙인다 */
-export type OrderListItem = Order & { lessonSummary?: { startsAt: string; mode: 'offline' | 'online'; buyerName: string | null; confirmedAt: string | null } };
+export type OrderListItem = Order & Partial<TeacherView> & { lessonSummary?: { startsAt: string; mode: 'offline' | 'online'; buyerName: string | null; confirmedAt: string | null } };
 
 export async function listOrdersFor(
   db: SqlExecutor,
@@ -490,6 +525,10 @@ export async function listOrdersFor(
     params,
   );
   const page: OrderListItem[] = rows.slice(0, opts.limit).map(toOrder);
+  if (opts.role === 'expert') {
+    const views = await teacherViews(db, page);
+    for (const o of page) Object.assign(o, views.get(o.id));
+  }
   // 목록에서 레슨은 신청일보다 레슨 시각 · 방식 · 상대 이름이 중요하다
   const lessonIds = page.filter((o) => o.service.kind === 'lesson').map((o) => o.id);
   if (lessonIds.length) {
