@@ -101,6 +101,7 @@ createServer(async (req, res) => {
       for await (const c of req) chunks.push(c as Buffer);
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+      headers.delete('accept-encoding'); // 아래에서 답을 글자로 고치므로 압축하지 않은 답을 받는다
       const r = await w.app.request(url.pathname.slice('/__api'.length) + url.search, {
         method: req.method ?? 'GET',
         headers,
