@@ -3656,7 +3656,7 @@ w16c.set_always,항상 받음,Always on,常に受け取る,웹 v16 학생 마이
 w16c.set_browser,브라우저 알림,Browser notifications,ブラウザ通知,웹 v16 학생 마이 · 알림
 w16c.set_browser_sub,끄면 알림함에만 쌓여요,"When off, alerts only go to your inbox",オフにするとお知らせ一覧にだけ溜まります,웹 v16 학생 마이 · 알림
 w16c.set_alimtalk,카카오톡 알림톡으로도 받기,Also get KakaoTalk alerts,カカオトークのお知らせでも受け取る,웹 v16 학생 마이 · 알림
-w16c.set_alimtalk_sub,간편로그인한 계정으로 함께 보내요,Also sent to your social login account,かんたんログインのアカウントにも送ります,웹 v16 학생 마이 · 알림
+w16c.set_alimtalk_sub,등록한 휴대폰 번호로 보내요. 카카오톡이 안 되면 문자로 가요,"Sent to your registered mobile number, or by text message if KakaoTalk isn't available",登録した携帯番号に送ります。カカオトークが使えない場合はSMSで届きます,웹 v16 학생 마이 · 알림
 w16c.set_marketing,이벤트 · 혜택 알림,Events · offers,イベント・特典のお知らせ,웹 v16 학생 마이 · 알림
 w16c.set_marketing_sub,선택 동의 · 언제든 끌 수 있어요,Optional consent · turn off any time,任意の同意・いつでもオフにできます,웹 v16 학생 마이 · 알림
 w16c.set_night,밤 9시~아침 8시에도 받기,Also receive 9pm–8am,夜9時〜朝8時にも受け取る,웹 v16 학생 마이 · 알림
@@ -4772,3 +4772,6 @@ sg.too_long,{n}자 안으로 적어 주세요.,Please keep it within {n} charact
 sg.sent,건의를 보냈어요. 고마워요!,Suggestion sent. Thank you!,ご意見を送信しました。ありがとうございます!,건의하기 12-29
 sg.from,보낸 화면,Sent from,送信した画面,건의하기 12-29 · 관리자가 보는 문의 내용 끝에 붙는다
 my.inq_cat.suggestion,건의,Suggestion,ご意見,건의하기 12-29
+pro.id_window,새 창에서 PASS · 카카오 · 네이버 · 토스 등으로 인증하면 이 화면이 저절로 넘어가요.,"Verify in the new window with PASS, Kakao, Naver, Toss and more. This screen continues on its own when you finish.",新しいウィンドウでPASS・カカオ・ネイバー・トスなどで認証すると、この画面は自動で進みます。,웹 정산 계좌 본인인증 창(이니시스)
+pro.id_failed,본인인증을 마치지 못했어요. 다시 눌러 새로 인증해 주세요.,Verification was not completed. Press the button again to retry.,本人確認が完了しませんでした。もう一度押してやり直してください。,웹 정산 계좌 본인인증 창(이니시스)
+pro.id_closed,인증 창이 닫혔어요. 다시 눌러 인증해 주세요.,The verification window was closed. Press the button again to verify.,認証ウィンドウが閉じられました。もう一度押して認証してください。,웹 정산 계좌 본인인증 창(이니시스)

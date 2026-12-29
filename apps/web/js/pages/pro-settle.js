@@ -312,23 +312,30 @@ async function savePayple(b, draw) {
 /**
  * 정산받을 분 본인인증(12.27 시안 · PASS). 정책(payout_identity_required)이 꺼져 있으면 null(인증 없이 진행),
  * 인증하면 { name }, 그만두면 false. 30분 안에 한 인증이 남아 있으면 그대로 쓴다.
- * 인증 창은 인증 업체 창을 띄우게 된다. 지금은 DEV 연습용(test: 적은 이름이 인증된 이름)만 있다.
+ * 인증 업체가 연결되지 않은 DEV는 연습용(test: 적은 이름이 인증된 이름).
  */
 async function identityStep(biz) {
   const st = await api.payoutIdentity().catch(() => null);
   if (!st?.required) return null;
   if (st.identity) return st.identity;
-  const go = await confirmDialog({ title: tr("pro.id_title"), body: `${tr("pro.id_body")}${biz ? `<br><br>${tr("pro.id_body_biz")}` : ""}`, ok: tr("pro.id_go") });
-  if (!go) return false;
-  let start;
-  try {
-    start = (await api.startPayoutIdentity()).start;
-  } catch (err) {
-    toast(err?.message ?? tr("pro.id_soon"));
-    return false;
-  }
-  if (start.provider !== "test") return toast(tr("pro.id_soon")), false;
+  if (!st.available) return toast(tr("pro.id_soon")), false;
+  const body = `${tr("pro.id_body")}${biz ? `<br><br>${tr("pro.id_body_biz")}` : ""}`;
   let identity = null;
+  if (st.provider !== "test") {
+    const ok = await confirmDialog({
+      title: tr("pro.id_title"),
+      body: `${body}<br><br>${tr("pro.id_window")}`,
+      ok: tr("pro.id_go"),
+      validate: async () => {
+        const r = await identityWindow();
+        if (typeof r === "string") return r;
+        identity = r;
+        return null;
+      },
+    });
+    return ok ? identity : false;
+  }
+  if (!(await confirmDialog({ title: tr("pro.id_title"), body, ok: tr("pro.id_go") }))) return false;
   const ok = await confirmDialog({
     title: tr("pro.id_test_title"),
     body: tr("pro.id_test_body"),
@@ -340,6 +347,40 @@ async function identityStep(biz) {
     },
   });
   return ok ? identity : false;
+}
+
+const ID_WINDOW = "ll-identity";
+
+/**
+ * 인증 업체 창을 띄우고 끝날 때까지 기다린다. 인증했으면 { name }, 아니면 안내 글자.
+ * 결과는 업체 창이 서버로 바로 보내므로 화면은 서버에 물어보기만 한다. 팝업이 막히면 같은 창에서 열고,
+ * 돌아와서 계좌 등록을 다시 누르면 방금 한 인증을 쓴다.
+ */
+async function identityWindow() {
+  // 팝업은 누른 그 순간에 열어야 막히지 않는다(주소는 서버 답을 받고 채운다)
+  const win = window.open("", ID_WINDOW, "width=400,height=640");
+  let start;
+  try {
+    start = (await api.startPayoutIdentity()).start;
+  } catch (err) {
+    win?.close();
+    return err?.message ?? tr("pro.id_soon");
+  }
+  const form = document.createElement("form");
+  Object.assign(form, { method: "POST", action: start.url, acceptCharset: "UTF-8", target: win ? ID_WINDOW : "_self", hidden: true });
+  for (const [name, value] of Object.entries(start.fields)) form.append(Object.assign(document.createElement("input"), { type: "hidden", name, value }));
+  document.body.append(form);
+  form.submit();
+  form.remove();
+  // 창이 닫힌 뒤에도 결과가 조금 늦게 올 수 있어 몇 번 더 묻는다
+  for (let i = 0, closed = 0; i < 300 && closed < 4; i += 1) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const st = await api.payoutIdentity().catch(() => null);
+    if (st?.identity) return win?.close(), st.identity;
+    if (st?.window === "failed") return win?.close(), tr("pro.id_failed");
+    if (win?.closed) closed += 1;
+  }
+  return tr("pro.id_closed");
 }
 
 async function saveBank(cur, draw) {
