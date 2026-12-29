@@ -50,16 +50,26 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
   app.post('/jobs/payouts', async (c) => {
     if (!deps.payouts && !deps.paypleHub && !deps.bankPayout?.transfer) return fail(c, 503, 'payout.unavailable', '지급대행이 설정되지 않았어요.');
     // 페이플(지금) · 토스(예전 지급이 남아 있으면) 둘 다 확인한다
-    const payple = deps.paypleHub ? await syncOpenPayplePayouts(deps.db, deps.paypleHub) : { checked: 0, errors: 0 };
-    const toss = deps.payouts ? await syncOpenPayouts(deps.db, deps.payouts) : { checked: 0, errors: 0 };
-    const bank = await syncBankTransfers(deps.db, deps.bankPayout);
-    return c.json({ checked: payple.checked + toss.checked + bank.checked, errors: payple.errors + toss.errors + bank.errors });
+    // 한 업체 확인이 통째로 실패해도 나머지는 그대로 확인한다
+    const sync = (name: string, run: () => Promise<{ checked: number; errors: number }>) =>
+      run().catch((err: unknown) => {
+        console.error('payout sync failed', name, err);
+        return { checked: 0, errors: 1 };
+      });
+    const { paypleHub, payouts } = deps;
+    const results = [
+      ...(paypleHub ? [await sync('payple', () => syncOpenPayplePayouts(deps.db, paypleHub))] : []),
+      ...(payouts ? [await sync('toss', () => syncOpenPayouts(deps.db, payouts))] : []),
+      await sync('bank', () => syncBankTransfers(deps.db, deps.bankPayout)),
+    ];
+    return c.json({ checked: results.reduce((a, r) => a + r.checked, 0), errors: results.reduce((a, r) => a + r.errors, 0) });
   });
 
   app.post('/jobs/files', async (c) => {
     if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
-    // 보관 기간이 지난 주민등록번호도 같이 지운다
-    return c.json({ ...(await runFileJobs(deps.db, deps.storage)), rrnPurged: await purgeRrn(deps.db) });
+    // 보관 기간이 지난 주민등록번호도 같이 지운다(파일 정리가 실패해도 지우도록 먼저)
+    const rrnPurged = await purgeRrn(deps.db);
+    return c.json({ ...(await runFileJobs(deps.db, deps.storage)), rrnPurged });
   });
 
   app.post('/jobs/competitions', async (c) => c.json(await collectCompetitions(deps.db, deps.fetchPage, { force: c.req.query('force') === '1' })));
