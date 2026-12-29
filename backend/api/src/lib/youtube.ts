@@ -45,7 +45,7 @@ const defaultLengthFetcher: LengthFetcher = async (id) => {
   }
 };
 
-let lengthFetcher: LengthFetcher | null = process.env.VITEST ? null : defaultLengthFetcher;
+let lengthFetcher: LengthFetcher | null = defaultLengthFetcher;
 
 /** 테스트에서 바꿔 끼운다(null이면 읽지 않음) */
 export function setYoutubeLengthFetcher(f: LengthFetcher | null) {

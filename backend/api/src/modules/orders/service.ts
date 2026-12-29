@@ -7,6 +7,7 @@ import { ApiError } from '../../lib/errors.js';
 import { getOrderQuestion, getOrderReview } from '../reviews/service.js';
 import type { OrderQuestion, Review } from '../reviews/service.js';
 import { getSetting } from '../../lib/settings.js';
+import { orderKindSql } from '../../lib/sql.js';
 import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
 import { publicNameSql } from '../experts/publicName.js';
@@ -247,31 +248,25 @@ export async function createOrder(
   return (await getOrderRow(db, id))!;
 }
 
-/** createOrder의 본체(트랜잭션 안에서 부른다). 만든 주문 id를 돌려준다. */
-export async function insertOrder(
-  tx: SqlExecutor,
-  buyerId: string,
-  serviceId: string,
-  lesson?: LessonRequest | undefined,
-  audience?: 'hobby' | undefined,
-): Promise<string> {
-  await assertTradeOpen(tx);
-  await assertCustomerInfo(tx, buyerId);
+type OrderableService = {
+  expert_id: string;
+  kind: 'crit' | 'lesson' | 'note';
+  title: string;
+  description: string | null;
+  media_type: string;
+  price_krw: string | number;
+  category_id: string;
+  category_slug: string;
+  category_name: string;
+  display_name: string | null;
+  lesson_options: LessonOptions | null;
+  per_minute_krw: number | null;
+};
+
+/** 주문할 수 있는 상품(판매 중 · 승인된 선생님). 아니면 404 */
+async function orderableService(tx: SqlExecutor, serviceId: string): Promise<OrderableService> {
   const svc = (
-    await tx.query<{
-      expert_id: string;
-      kind: 'crit' | 'lesson' | 'note';
-      title: string;
-      description: string | null;
-      media_type: string;
-      price_krw: string | number;
-      category_id: string;
-      category_slug: string;
-      category_name: string;
-      display_name: string | null;
-      lesson_options: LessonOptions | null;
-      per_minute_krw: number | null;
-    }>(
+    await tx.query<OrderableService>(
       `select s.expert_id, s.kind, s.title, s.description, s.media_type, s.price_krw, s.lesson_options, s.per_minute_krw,
               c.id as category_id, c.slug as category_slug, c.name as category_name,
               ${publicNameSql()} as display_name
@@ -284,41 +279,33 @@ export async function insertOrder(
     )
   ).rows[0];
   if (!svc) throw new ApiError(404, 'not_found', '주문할 수 있는 서비스가 아니에요.');
+  return svc;
+}
+
+/** createOrder의 본체(트랜잭션 안에서 부른다). 만든 주문 id를 돌려준다. */
+export async function insertOrder(
+  tx: SqlExecutor,
+  buyerId: string,
+  serviceId: string,
+  lesson?: LessonRequest | undefined,
+  audience?: 'hobby' | undefined,
+): Promise<string> {
+  await assertTradeOpen(tx);
+  await assertCustomerInfo(tx, buyerId);
+  const svc = await orderableService(tx, serviceId);
   if (svc.expert_id === buyerId) throw new ApiError(400, 'order.own_service', '내 서비스는 주문할 수 없어요.');
   if (svc.kind === 'note') throw new ApiError(409, 'order.kind_not_ready', '코멘트 노트 구매는 준비 중이에요.');
   if ((svc.kind === 'lesson') !== (lesson !== undefined)) {
     throw new ApiError(400, 'validation', svc.kind === 'lesson' ? '레슨 예약 정보가 필요해요.' : '레슨 상품이 아니에요.');
   }
   if (svc.kind === 'crit') await assertAccepting(tx, svc.expert_id);
-
-  // 레슨은 고른 방식(대면 · 온라인)의 가격, 그 밖에는 서비스 가격.
   // 취미 코멘트 별도 가격은 없앴다(2026-12-16 사용자: 상품마다 가격이 다른데 취미 가격은 모두 2만 원으로 같게 나왔다)
   if (audience === 'hobby') {
     throw new ApiError(400, 'order.hobby_unavailable', '취미 코멘트는 따로 없어요. 상품 금액으로 신청해 주세요.');
   }
-  let priceKrw = Number(svc.price_krw);
-  let booking: { mode: 'offline' | 'online'; location: string | null; durationMin: number; lateAck: boolean } | null = null;
-  if (lesson) {
-    const opt = svc.lesson_options!;
-    const mode = lesson.mode === 'offline' ? opt.offline : opt.online;
-    if (!mode) throw new ApiError(400, 'validation', '이 선생님은 그 방식의 레슨을 열지 않았어요.');
-    if (!(Date.parse(lesson.startsAt) > Date.now())) throw new ApiError(400, 'validation', '레슨 시간은 지금 이후여야 해요.');
-    priceKrw = mode.priceKrw;
-    // 빈 시간 · 겹침 검사(선생님이 가능 시간을 정해 뒀으면 그 빈 칸만)
-    await assertBookable(tx, svc.expert_id, lesson.startsAt, opt.durationMin, { requireAvailability: true });
-    // 무료 취소 기한 안 예약은 "환불 불가 확인"이 있어야 받는다(동의 시각을 남긴다)
-    const cancelHours = await getSetting<number>(tx, 'lesson_free_cancel_hours');
-    const late = typeof cancelHours === 'number' && Date.parse(lesson.startsAt) - Date.now() < cancelHours * 3600_000;
-    if (late && !lesson.lateAck) {
-      throw new ApiError(400, 'lesson.late_ack_required', '레슨까지 시간이 얼마 안 남았어요. 취소 · 환불이 안 되는 것을 확인해 주세요.');
-    }
-    booking = {
-      mode: lesson.mode,
-      location: lesson.mode === 'offline' ? (opt.offline?.location ?? null) : null,
-      durationMin: opt.durationMin,
-      lateAck: late,
-    };
-  }
+  // 레슨은 고른 방식(대면 · 온라인)의 가격, 그 밖에는 서비스 가격
+  const booking = lesson ? await checkBooking(tx, svc, lesson) : null;
+  const priceKrw = booking ? booking.priceKrw : Number(svc.price_krw);
   const snapshot: ServiceSnapshot = {
     serviceId,
     kind: svc.kind,
@@ -330,27 +317,11 @@ export async function insertOrder(
     expertDisplayName: svc.display_name,
     ...(svc.kind === 'crit' && svc.per_minute_krw ? { perMinuteKrw: svc.per_minute_krw } : {}),
   };
-  // 코멘트를 영상 없이 바로 결제(2026-12-15 사용자: 결제 테스트 동안). 정책을 켜면(true · 없음) 예전처럼 영상 먼저
-  if (svc.kind === 'crit' && (await getSetting<boolean>(tx, 'crit_upload_before_pay')) === false) snapshot.payBeforeUpload = true;
-  // 결제 전 코멘트는 아직 주문이 아니라 목록에 없다 → 같은 상품을 다시 누르면 새로 만들지 않고 이어서 쓴다
-  // (올려 둔 영상 · 금액 그대로). 가격 · 결제 방식이 그 사이 바뀌었으면 예전 것은 정리하고 새로 만든다.
   if (svc.kind === 'crit') {
-    const drafts = (
-      await tx.query<{ id: string; same: boolean }>(
-        `select id, (service_snapshot->>'priceKrw')::int = $3
-                    and coalesce(service_snapshot->>'audience', '') = $4
-                    and coalesce((service_snapshot->>'payBeforeUpload')::boolean, false) = $5 as same
-           from orders
-          where buyer_id = $1 and service_id = $2 and repeat_of_order_id is null and ${critDraftSql()}
-          order by created_at desc for update`,
-        [buyerId, serviceId, priceKrw, audience ?? '', snapshot.payBeforeUpload === true],
-      )
-    ).rows;
-    const keep = drafts.find((d) => d.same);
-    for (const d of drafts) {
-      if (d !== keep) await transitionOrder(tx, d.id, 'cancelled', { actor: 'system', userId: null, reason: '새 신청으로 바뀜' });
-    }
-    if (keep) return keep.id;
+    // 코멘트를 영상 없이 바로 결제(2026-12-15 사용자: 결제 테스트 동안). 정책을 켜면(true · 없음) 예전처럼 영상 먼저
+    if ((await getSetting<boolean>(tx, 'crit_upload_before_pay')) === false) snapshot.payBeforeUpload = true;
+    const draft = await reuseCritDraft(tx, buyerId, snapshot);
+    if (draft) return draft;
   }
   // 같은 곡 다시 신청 할인은 없앴다(어드민 v8, 2026-12-21). discount_krw · repeat_of_order_id는 예전 주문 기록용으로만 남는다
   // 레슨: 먼저 결제 → 선생님 수락(lesson_pay_first, 2026-12-12 회의). 끄면 예전처럼 선생님 확정을 기다린 뒤 결제
@@ -377,6 +348,54 @@ export async function insertOrder(
     );
   }
   return row.id;
+}
+
+type Booking = { mode: 'offline' | 'online'; priceKrw: number; location: string | null; durationMin: number; lateAck: boolean };
+
+/** 레슨 신청이 예약할 수 있는 것인지: 방식 · 시간 · 빈칸 · 늦은 예약 동의 */
+async function checkBooking(tx: SqlExecutor, svc: OrderableService, lesson: LessonRequest): Promise<Booking> {
+  const opt = svc.lesson_options!;
+  const mode = lesson.mode === 'offline' ? opt.offline : opt.online;
+  if (!mode) throw new ApiError(400, 'validation', '이 선생님은 그 방식의 레슨을 열지 않았어요.');
+  if (!(Date.parse(lesson.startsAt) > Date.now())) throw new ApiError(400, 'validation', '레슨 시간은 지금 이후여야 해요.');
+  // 빈 시간 · 겹침 검사(선생님이 가능 시간을 정해 뒀으면 그 빈 칸만)
+  await assertBookable(tx, svc.expert_id, lesson.startsAt, opt.durationMin, { requireAvailability: true });
+  // 무료 취소 기한 안 예약은 "환불 불가 확인"이 있어야 받는다(동의 시각을 남긴다)
+  const cancelHours = await getSetting<number>(tx, 'lesson_free_cancel_hours');
+  const late = typeof cancelHours === 'number' && Date.parse(lesson.startsAt) - Date.now() < cancelHours * 3600_000;
+  if (late && !lesson.lateAck) {
+    throw new ApiError(400, 'lesson.late_ack_required', '레슨까지 시간이 얼마 안 남았어요. 취소 · 환불이 안 되는 것을 확인해 주세요.');
+  }
+  return {
+    mode: lesson.mode,
+    priceKrw: mode.priceKrw,
+    location: lesson.mode === 'offline' ? (opt.offline?.location ?? null) : null,
+    durationMin: opt.durationMin,
+    lateAck: late,
+  };
+}
+
+/**
+ * 결제 전 코멘트는 아직 주문이 아니라 목록에 없다 → 같은 상품을 다시 누르면 새로 만들지 않고 이어서 쓴다
+ * (올려 둔 영상 · 금액 그대로). 가격 · 결제 방식이 그 사이 바뀌었으면 예전 것은 정리하고 null(새로 만든다).
+ */
+async function reuseCritDraft(tx: SqlExecutor, buyerId: string, snapshot: ServiceSnapshot): Promise<string | null> {
+  const drafts = (
+    await tx.query<{ id: string; same: boolean }>(
+      `select id, (service_snapshot->>'priceKrw')::int = $3
+                  and coalesce(service_snapshot->>'audience', '') = ''
+                  and coalesce((service_snapshot->>'payBeforeUpload')::boolean, false) = $4 as same
+         from orders
+        where buyer_id = $1 and service_id = $2 and repeat_of_order_id is null and ${critDraftSql()}
+        order by created_at desc for update`,
+      [buyerId, snapshot.serviceId, snapshot.priceKrw, snapshot.payBeforeUpload === true],
+    )
+  ).rows;
+  const keep = drafts.find((d) => d.same);
+  for (const d of drafts) {
+    if (d !== keep) await transitionOrder(tx, d.id, 'cancelled', { actor: 'system', userId: null, reason: '새 신청으로 바뀜' });
+  }
+  return keep?.id ?? null;
 }
 
 export async function getOrderRow(db: SqlExecutor, id: string): Promise<Order | null> {
@@ -460,7 +479,7 @@ export async function listOrdersFor(
   }
   if (opts.kind) {
     params.push(opts.kind);
-    where.push(`coalesce(service_snapshot->>'kind', 'crit') = $${params.length}`);
+    where.push(`${orderKindSql()} = $${params.length}`);
   }
   if (opts.cursor) {
     params.push(opts.cursor.createdAt, opts.cursor.id);

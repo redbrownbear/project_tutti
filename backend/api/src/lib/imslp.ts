@@ -41,7 +41,7 @@ const defaultFetcher: Fetcher = async (url) => {
   if (!res.ok) throw new Error(`imslp ${res.status}`);
   return res.text();
 };
-let fetcher: Fetcher | null = process.env.VITEST ? null : defaultFetcher;
+let fetcher: Fetcher | null = defaultFetcher;
 /** 테스트에서 바꿔 끼운다 */
 export function setImslpFetcher(f: Fetcher | null) {
   fetcher = f;
