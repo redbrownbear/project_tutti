@@ -59,4 +59,5 @@ export const routes = [
   { path: "/terms", page: doc("서비스 이용약관") },
   { path: "/privacy", page: doc("개인정보 처리방침") },
   { path: "/refund", page: doc("환불 정책") },
+  { path: "/copyright", page: doc("콘텐츠 · 저작권 안내") },
 ];

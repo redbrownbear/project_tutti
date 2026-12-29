@@ -13,7 +13,7 @@ import { closePop, go } from "../router.js";
 import { critState, fileIcon, md, payMethodText, pieceTitle } from "./order-buyer.js";
 import { IC, pic, shortLine } from "./v6-parts.js";
 import { specLines } from "./teacher-view.js";
-import { dday, longDate, schedulesBody } from "./schedules.js";
+import { dday, longDate, nearestGoal, schedulesBody } from "./schedules.js";
 import { bindNotePdf } from "../note-pdf.js";
 
 const MENU = [
@@ -195,7 +195,7 @@ const BODY = {
           ["refunded", "refund_requested", "cancelled"].includes(o.status) ? { ...o, ...(await api.order(o.id).then((r) => r.order, () => null)) } : o));
         // 곡 이름 · 결과 화면 주소는 제출에 있다 — 보이는 것만 받는다
         const subs = new Map(await Promise.all([...todo.slice(0, 3), ...recent].map(async (o) => [o.id, ["paid", "waiting_submission"].includes(o.status) ? null : await api.submissions(o.id).then((r) => r.submissions?.at(-1), () => null)])));
-        const goal = (follows.schedules ?? []).find((x) => dday(x.startsOn) >= 0);
+        const goal = nearestGoal(follows);
         return { p: profile, categories, count: `${crit.length}${orders.nextCursor ? "+" : ""}`, todo, recent, subs, owned: owned.notes.length, favs: (favs.ids ?? []).length, goal };
       },
       ({ p, categories, count, todo, recent, subs, owned, favs, goal }) => {
@@ -402,7 +402,9 @@ const BODY = {
   async notifications(el, { redraw } = {}) {
     el.innerHTML = String(html`<div class="pn"><div class="notih"><span id="nNew"></span><button type="button" class="lnk m" id="all">${tr("w16c.noti_read_all")}</button></div><div id="nl"></div><p class="note" style="margin-top:14px">${tr("w16c.noti_note")}</p></div>`);
     const listEl = el.querySelector("#nl");
-    const KIND = { order: tr("w16c.noti_k_order"), crit: tr("w16c.noti_k_order"), bill: tr("w16c.noti_k_pay"), notice: tr("w16c.noti_k_notice"), note: tr("w16c.noti_k_note"), score: tr("w16c.noti_k_note") };
+    const KIND = { order: tr("w16c.noti_k_order"), pay: tr("w16c.noti_k_pay"), notice: tr("w16c.noti_k_notice") };
+    // 무슨 일인지 이름표만 보고 알 수 있게, 종류가 정해진 알림은 그 이름으로(시안 v17)
+    const EVENT = { comment_arrived: tr("w17n.arrived"), materials_requested: tr("w17n.materials"), order_new: tr("w17n.order_new"), order_resubmitted: tr("w17n.resubmitted"), fix_requested: tr("w17n.fix"), fix_answered: tr("w17n.fix_done"), note_sold: tr("w16c.noti_k_note") };
     const head = (unread) => (el.querySelector("#nNew").textContent = unread ? tr("w16c.noti_new", { n: unread }) : tr("w16c.noti_none_new"));
     await paged(
       listEl,
@@ -412,7 +414,7 @@ const BODY = {
         return r;
       },
       "notifications",
-      (items) => html`<div class="lst">${items.map((n) => html`<a ${n.link ? html`href="${n.link.replace(/^#/, "")}"` : ""} data-noti="${n.readAt ? "" : n.id}"><span class="st ${n.readAt ? "m" : "kf"}">${KIND[n.kind] ?? tr("w16c.noti_k_etc")}</span><div class="gr"><b>${n.title}</b><small>${[n.body, ago(n.createdAt)].filter(Boolean).join(" · ")}</small></div>${n.link ? html`<span class="chev"></span>` : ""}</a>`)}</div>`,
+      (items) => html`<div class="lst">${items.map((n) => html`<a ${n.link ? html`href="${n.link.replace(/^#/, "")}"` : ""} data-noti="${n.readAt ? "" : n.id}"><span class="st ${n.readAt ? "m" : "kf"}">${EVENT[n.event] ?? KIND[n.kind] ?? tr("w16c.noti_k_etc")}</span><div class="gr"><b>${n.title}</b><small>${[n.body, ago(n.createdAt)].filter(Boolean).join(" · ")}</small></div>${n.link ? html`<span class="chev"></span>` : ""}</a>`)}</div>`,
       html`<p class="no">${tr("w16c.noti_empty")}.</p>`,
     );
     el.querySelector("#all").addEventListener("click", (e) => busy(e.currentTarget, async () => (await api.readNotifications(), redraw?.())));
@@ -471,7 +473,7 @@ const BODY = {
     // 간편로그인 이름은 아는 것만 적는다(테스트 계정 같은 이메일 로그인은 이메일만)
     const account = [PROVIDER[prov] ? tr("w16c.set_login_with", { provider: PROVIDER[prov] }) : "", mail].filter(Boolean).join(" · ");
     el.innerHTML = String(html`<div class="pn"><h3>${tr("w16c.set_noti")}</h3><div id="noti"></div></div>
-      <div class="pn"><h3>${tr("my.terms_info")}</h3><div class="lst"><a href="/terms"><div class="gr"><b class="n">${tr("my.terms")}</b></div><span class="chev"></span></a><a href="/privacy"><div class="gr"><b class="n">${tr("my.privacy")}</b></div><span class="chev"></span></a><a href="/refund"><div class="gr"><b class="n">${tr("my.refund_policy")}</b></div><span class="chev"></span></a></div></div>
+      <div class="pn"><h3>${tr("my.terms_info")}</h3><div class="lst"><a href="/terms"><div class="gr"><b class="n">${tr("my.terms")}</b></div><span class="chev"></span></a><a href="/privacy"><div class="gr"><b class="n">${tr("my.privacy")}</b></div><span class="chev"></span></a><a href="/refund"><div class="gr"><b class="n">${tr("my.refund_policy")}</b></div><span class="chev"></span></a><a href="/copyright"><div class="gr"><b class="n">${tr("my.copyright")}</b></div><span class="chev"></span></a></div></div>
       <div class="pn"><h3>${tr("my.account")}</h3><div class="lst">${account ? html`<div><div class="gr"><b>${tr("w16c.set_login_account")}</b><small>${account}</small></div></div>` : ""}<button type="button" id="out"><div class="gr"><b class="n">${tr("my.logout")}</b></div><span class="chev"></span></button><button type="button" id="leave"><div class="gr"><b class="n" style="color:var(--red)">${tr("my.leave")}</b></div><span class="chev"></span></button></div></div>
       <div class="pn"><h3>${tr("my.invite_title")}</h3><div id="invite"></div></div>`);
     inviteSection(el.querySelector("#invite"));

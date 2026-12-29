@@ -11,7 +11,7 @@ import { busy, html, toast, view, won } from "../shared/ui.js";
 import { boldText, goalCard, pairAnswers } from "./order-info.js";
 import { FIX_REASONS } from "./order-panels.js";
 import { stateOf } from "./pro-orders.js";
-import { addDays, bindMaterial, cancelWhy, dday, dleft, flow, materialBox, md, mediaText, pageThumbs, pieceTitle, pop, popClose, popHead, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
+import { addDays, bindMaterial, cancelWhy, dday, dleft, expectedRow, flow, materialBox, md, mediaText, pageThumbs, pieceTitle, pop, popClose, popHead, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
 
 const FIX_LABEL = Object.fromEntries(FIX_REASONS);
 
@@ -48,7 +48,7 @@ export async function proOrderPage(el, ctx, pre) {
   const cf = state === "DONE";
   const nw = state === "NEW";
   const title = pieceTitle(o, s);
-  const who = whoText(s);
+  const who = whoText(o, s);
   const sec = o.service?.length?.durationSec ?? 0;
   const days = typeof pol.order_feedback_deadline_hours === "number" ? Math.round(pol.order_feedback_deadline_hours / 24) : null;
   const auto = o.deliveredAt && typeof pol.order_auto_confirm_days === "number" && !o.fixRequestOpen && !ops && !o.issueReportedAt ? addDays(f?.resolvedAt && Date.parse(f.resolvedAt) > Date.parse(o.deliveredAt) ? f.resolvedAt : o.deliveredAt, pol.order_auto_confirm_days) : null;
@@ -125,7 +125,9 @@ export async function proOrderPage(el, ctx, pre) {
       : sent
         ? html`<span class="st y">${t("po.accept_k_amount")}</span> ${t("od.pay_after_check")}${ops ? ` · ${t("v17c.po_ops")}` : o.fixRequestOpen ? ` · ${t("od.pay_paused")}` : auto ? ` · ${t("od.pay_auto", { d: md(auto) })}` : ""}`
         : state === "X" ? html`<span class="st m">${t("v17c.po_nosettle")}</span> ${t("v17c.po_nosettle_sub")}` : html`<span class="st y">${t("po.accept_k_amount")}</span> ${t("od.pay_after_send")}`;
-    const pay = html`<div class="pn"><h3>${t("hd.settle")}</h3><dl class="oddl"><dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd>${st ? html`<dt>${t("od.fee")}</dt><dd>${won(st.feeKrw)}</dd><dt>${t("po.csv_net")}</dt><dd><b>${won(st.netKrw)}</b></dd>` : ""}<dt>${t("pro.043")}</dt><dd class="w17st">${stTxt}</dd></dl></div>`;
+    // 정산이 확정됐으면 그 금액, 아직이면 지금 수수료로 계산한 예정 금액
+    const netKrw = st ? st.netKrw : (o.expectedNetKrw ?? null);
+    const pay = html`<div class="pn"><h3>${t("hd.settle")}</h3><dl class="oddl"><dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd>${netKrw != null ? html`<dt>${t("od.fee")}</dt><dd>${won(o.amountKrw - netKrw)}</dd><dt>${t("po.csv_net")}</dt><dd><b>${won(netKrw)}</b></dd>` : ""}<dt>${t("pro.043")}</dt><dd class="w17st">${stTxt}</dd></dl></div>`;
     const hist = f ? html`<div class="pn"><h3>${t("od.fix_hist")}</h3><span class="oplb s">${t("po.lb_student_fix")}</span><b class="odk2">${FIX_LABEL[f.reasonCode] ?? f.reasonCode}</b>${f.body ? html`<p class="opmsg">“${f.body}”</p>` : ""}<small class="note">${t("od.req_at", { d: md(f.createdAt) })} · ${fOpen ? `${t("od.not_handled")}${f.respondBy ? ` · ${t("po.reply_by", { d: md(f.respondBy) })} (${dday(f.respondBy)})` : ""}` : ops === "late" ? t("v17c.po_over") : t(`od.fx_${f.status}`)}</small>
       <a class="b w${fOpen ? " dk" : ""}" style="margin-top:14px" href="/orders/${o.id}?v=rv" data-v="rv">${fOpen ? t("od.fix_handle") : t("po.fix_view")}</a></div>` : "";
     const act = state === "WAIT" ? ""
@@ -152,7 +154,7 @@ export async function proOrderPage(el, ctx, pre) {
     }
     const acc = e.target.closest("[data-acc]");
     if (acc) {
-      const box = pop(String(html`${popHead(t("po.accept_title"))}<div class="bd"><dl class="oddl"><dt>${t("po.acc_piece")}</dt><dd>${title}</dd>${o.dueAt ? html`<dt>${t("po.accept_k_by")}</dt><dd>${md(o.dueAt)} · ${dday(o.dueAt)}</dd>` : ""}${days ? html`<dt>${t("po.accept_k_due")}</dt><dd>${t("po.acc_days", { n: days })}<br><small>${t("po.acc_if_today", { d: md(addDays(new Date().toISOString(), days)) })}</small></dd>` : ""}<dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd></dl><p class="nt">${t("po.acc_note2")}</p>
+      const box = pop(String(html`${popHead(t("po.accept_title"))}<div class="bd"><dl class="oddl"><dt>${t("po.acc_piece")}</dt><dd>${title}</dd>${who ? html`<dt>${t("po.acc_student")}</dt><dd>${who}</dd>` : ""}${o.dueAt ? html`<dt>${t("po.accept_k_by")}</dt><dd>${md(o.dueAt)} · ${dday(o.dueAt)}</dd>` : ""}${days ? html`<dt>${t("po.accept_k_due")}</dt><dd>${t("po.acc_days", { n: days })}<br><small>${t("po.acc_if_today", { d: md(addDays(new Date().toISOString(), days)) })}</small></dd>` : ""}<dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd>${expectedRow(o)}</dl><p class="nt">${t("po.acc_note2")}</p>
         <button type="button" class="b dk w" data-acc2="w">${t("po.accept_write")}</button><button type="button" class="b w" data-acc2="">${t("po.accept_only")}</button></div>`));
       box.addEventListener("click", (ev) => {
         const b = ev.target.closest("[data-acc2]");

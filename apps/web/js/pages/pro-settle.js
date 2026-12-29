@@ -4,7 +4,7 @@ import { t as tr, td } from "../shared/i18n.js";
 import { busy, confirmDialog, dateText, html, raw, toast, view, won } from "../shared/ui.js";
 import { session } from "../session.js";
 import { uploadOne } from "../upload.js";
-import { kym, kymd, md } from "./tv16.js";
+import { kym, kymd, md, whoText } from "./tv16.js";
 
 const SETTLE = {
   pending: [tr("pro.023"), "y"],
@@ -15,11 +15,12 @@ const SETTLE = {
   held: [tr("pro.090"), "r"],
   cancelled: [tr("st.excluded"), "m"],
   adjusted: [tr("pro.settle_adjusted"), "r"],
+  wait: [tr("st.sum_wait"), "y"],
 };
 const PRODUCT = { crit: tr("pro.012"), lesson: tr("pro.092"), note: tr("pro.093") };
 
 // 웹 시안 v16 정산 화면: 다음 지급 · 그다음 지급 · 받는 계좌 / 월별 막대(누르면 그달만) / 기간 · 상품 · 상태 · 검색 / 합계 4칸 / 건별(펼침) · 일별 합계 · 월별 합계 / 엑셀 · 지급명세서
-// 이 화면의 줄은 정산이 확정된 것부터다(서버에 그 전 정산 줄이 없다). 「정산 예정」 칸은 진행 중 주문의 결제 금액만 보여 준다(확정 전 수수료는 서버가 주지 않음).
+// 줄은 두 가지다: 확정된 정산(서버 정산 내역)과, 아직 확정 전인 주문의 「정산 예정」(서버가 지금 수수료로 계산해 준 expectedNetKrw). 예정 줄은 지급 카드 · 월별 막대 · 지급명세서에는 넣지 않는다.
 const sumOf = (xs, k) => xs.reduce((a, x) => a + (x[k] ?? 0), 0);
 const OK = ["pending", "payable"]; // 시안의 「정산 확정」 = 확정됐고 아직 안 보낸 것
 const stOf = (s) => (OK.includes(s.status) ? [tr("st.confirmed"), "g"] : s.status === "paid" ? [tr("pro.025"), "m"] : (SETTLE[s.status] ?? [s.status, "m"]));
@@ -29,12 +30,17 @@ export async function proSettlePage(el) {
     <div class="oppay"><div class="nx" id="pnx"></div><div id="pn2"></div><div class="ac" id="pa"></div></div><div id="st"></div><div id="self" style="margin-top:18px"></div>
     <p class="note" style="margin:14px 0 80px">${tr("st.foot")} · ${tr("st.tax_note")}</p></div>`);
   let acct = null;
+  const sub = { base: tr("st.sub0"), cycle: "" };
+  const setSub = (v) => {
+    Object.assign(sub, v);
+    const p = el.querySelector("#psub");
+    if (p) p.textContent = [sub.base, sub.cycle].filter(Boolean).join(" ");
+  };
   // 자동 확정 일수는 서버 값으로 적는다(못 받으면 숫자 없는 문장 그대로)
   if (session.expert?.id)
     api.expert(session.expert.id).then((r) => {
       const n = r.expert?.policies?.order_auto_confirm_days;
-      const p = el.querySelector("#psub");
-      if (p && typeof n === "number") p.textContent = tr("v15.settle_sub", { n });
+      if (typeof n === "number") setSub({ base: tr("v15.settle_sub", { n }) });
     }).catch(() => {});
   renderPayoutAccount(el.querySelector("#pa"), {
     card: true,
@@ -50,15 +56,34 @@ export async function proSettlePage(el) {
   renderSelfSettlement(el.querySelector("#self"));
   const box = el.querySelector("#st");
   const data = await view(box, async () => {
-    const [st, od] = await Promise.all([api.settlements(), api.orders({ role: "expert", kind: "crit", limit: 50 }).catch(() => ({ orders: [] }))]);
+    const allOrders = async () => {
+      let out = [];
+      let cursor;
+      do {
+        const r = await api.orders({ role: "expert", kind: "crit", cursor, limit: 50 });
+        out = out.concat(r.orders ?? []);
+        cursor = r.nextCursor ?? undefined;
+      } while (cursor && out.length < 500);
+      return out;
+    };
+    const [st, orders] = await Promise.all([api.settlements(), allOrders().catch(() => [])]);
     // 환불로 취소된 정산은 「정산 제외 · 환불」로 보이되 금액은 0원으로 센다
-    // 코멘트 줄은 상품 이름 대신 주문한 곡 이름으로 보여 준다(서버 줄에는 상품 이름만 있다)
-    const piece = new Map((od.orders ?? []).map((o) => [o.id, o.piece?.title]));
-    return { all: (st.settlements ?? []).map((x) => ({ ...x, orderTitle: piece.get(x.orderId) || x.orderTitle, ...(x.status === "cancelled" ? { feeKrw: 0, netKrw: 0 } : {}) })), running: (od.orders ?? []).filter((o) => o.paidAt && ["accepted", "revision_requested", "in_review", "feedback_completed"].includes(o.status)) };
+    // 코멘트 줄은 상품 이름 대신 주문한 곡과 학생 이름으로 보여 준다(서버 줄에는 상품 이름만 있다)
+    const of = new Map(orders.map((o) => [o.id, o]));
+    const settled = (st.settlements ?? []).map((x) => ({ ...x, orderTitle: of.get(x.orderId)?.piece?.title || x.orderTitle, who: whoText(of.get(x.orderId)), ...(x.status === "cancelled" ? { feeKrw: 0, netKrw: 0 } : {}) }));
+    const has = new Set(settled.map((x) => x.orderId));
+    // 정산 예정: 결제됐고 아직 정산이 확정되지 않은 주문. 날짜는 결제한 날
+    const wait = orders
+      .filter((o) => o.paidAt && typeof o.expectedNetKrw === "number" && !has.has(o.id))
+      .map((o) => ({ id: `w-${o.id}`, orderId: o.id, productType: "crit", status: "wait", confirmedAt: o.paidAt, grossKrw: o.amountKrw, feeKrw: o.amountKrw - o.expectedNetKrw, netKrw: o.expectedNetKrw, orderTitle: o.piece?.title || o.service?.title, who: whoText(o) }));
+    return { live: settled, wait, cycle: st.cycle ?? null };
   }, () => "");
   if (!data) return;
-  const { all, running } = data;
-  const live = all;
+  const { live, wait, cycle } = data;
+  if (cycle?.kind === "weekly") {
+    const day = tr("date.weekdays").split(",");
+    setSub({ cycle: tr("st.weekly", { from: day[cycle.weekStart - 1], to: day[(cycle.weekStart + 5) % 7], pay: day[cycle.payWeekday - 1] }) });
+  }
   // 지급 카드: 아직 안 보낸 확정분을 지급일별로 묶어 가장 가까운 두 번
   const due = [...live.filter((x) => [...OK, "processing"].includes(x.status) && x.payableAt).reduce((m, x) => m.set(kymd(x.payableAt), [...(m.get(kymd(x.payableAt)) ?? []), x]), new Map())].sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const card = (lab, g) => html`<span>${lab}${g ? ` · ${md(g[1][0].payableAt)}` : ""}</span><b>${won(g ? sumOf(g[1], "netKrw") : 0)}</b><small>${g ? tr("st.due_sub", { n: g[1].length, gross: won(sumOf(g[1], "grossKrw")), fee: won(sumOf(g[1], "feeKrw")) }) : tr("st.due_none")}</small>`;
@@ -80,7 +105,7 @@ export async function proSettlePage(el) {
   const shown = () => {
     const r = rng();
     const w = f.q.replace(/\s+/g, "").toLowerCase();
-    return live.filter((x) => kymd(x.confirmedAt) >= r[0] && kymd(x.confirmedAt) <= r[1] && (!f.typ || x.productType === f.typ) && (!f.st || stKey(x) === f.st) && (!w || (x.orderTitle ?? "").replace(/\s+/g, "").toLowerCase().includes(w)))
+    return [...live, ...wait].filter((x) => kymd(x.confirmedAt) >= r[0] && kymd(x.confirmedAt) <= r[1] && (!f.typ || x.productType === f.typ) && (!f.st || stKey(x) === f.st) && (!w || `${x.orderTitle ?? ""}${x.who ?? ""}`.replace(/\s+/g, "").toLowerCase().includes(w)))
       .sort((a, b) => (a.confirmedAt < b.confirmedAt ? 1 : -1));
   };
   const months = [5, 4, 3, 2, 1, 0].map(ymOf);
@@ -93,9 +118,10 @@ export async function proSettlePage(el) {
   };
   const sums = () => {
     const L = shown();
+    const W = L.filter((x) => x.status === "wait");
     const r = rng();
-    return html`<div class="opsum"><div><span>${tr("st.sum_net", { from: md(`${r[0]}T03:00:00Z`), to: md(`${r[1]}T03:00:00Z`) })}</span><b>${won(sumOf(L, "netKrw"))}</b><small>${tr("st.sum_net_sub")}</small></div>
-      <div><span>${tr("st.sum_wait")}</span><b>${won(sumOf(running, "amountKrw"))}</b><small>${tr("st.sum_wait_sub", { n: running.length })}</small></div>
+    return html`<div class="opsum"><div><span>${tr("st.sum_net", { from: md(`${r[0]}T03:00:00Z`), to: md(`${r[1]}T03:00:00Z`) })}</span><b>${won(sumOf(L, "netKrw") - sumOf(W, "netKrw"))}</b><small>${tr("st.sum_net_sub")}</small></div>
+      <div><span>${tr("st.sum_wait")}</span><b>${won(sumOf(W, "netKrw"))}</b><small>${tr("st.sum_wait_sub")}</small></div>
       <div><span>${tr("po.acc_paid")}</span><b>${won(sumOf(L, "grossKrw"))}</b><small>${tr("st.n_items", { n: L.length })}</small></div>
       <div><span>${tr("pro.100")}</span><b>${won(sumOf(L, "feeKrw"))}</b><small>${tr("st.sum_fee_sub")}</small></div></div>`;
   };
@@ -103,8 +129,10 @@ export async function proSettlePage(el) {
   const det = (s) => {
     const st = stOf(s);
     const acc = acct ? ` · ${BANK_NAME[acct.bankCode] ?? acct.bankCode} ${acct.accountMasked}` : "";
-    const L = [[tr("po.acc_paid"), won(s.grossKrw)], [tr("pro.100"), s.status === "cancelled" ? "—" : `−${won(s.feeKrw)}`], [tr("st.net"), html`<b>${won(s.netKrw)}</b>`], [tr("st.confirmed"), `${md(s.confirmedAt)} · ${tr(s.productType === "note" ? "st.conf_note" : "st.conf_crit")}`]];
+    const w = s.status === "wait";
+    const L = [[tr("po.acc_paid"), w ? `${won(s.grossKrw)} · ${md(s.confirmedAt)}` : won(s.grossKrw)], [tr("pro.100"), s.status === "cancelled" ? "—" : `−${won(s.feeKrw)}`], [tr("st.net"), html`<b>${won(s.netKrw)}</b>`], w ? [tr("st.confirmed"), tr("st.wait_why")] : [tr("st.confirmed"), `${md(s.confirmedAt)} · ${tr(s.productType === "note" ? "st.conf_note" : "st.conf_crit")}`]];
     if (s.status === "cancelled") L.splice(3, 1, [tr("st.excluded_k"), tr("st.excluded_why")]);
+    else if (w) L.push([tr("pro.043"), stOf(s)[0]]);
     else if (s.status === "paid") L.push([tr("pro.025"), `${md(s.paidAt)}${acc}`]);
     else if ([...OK, "processing"].includes(s.status)) L.push([tr("pro.023"), `${payDay(s)}${acc}`]);
     else L.push([tr("pro.043"), `${st[0]}${s.failureReason ? ` · ${s.failureReason}` : ""}`]);
@@ -112,25 +140,26 @@ export async function proSettlePage(el) {
   };
   const table = () => {
     const L = shown();
-    if (!L.length) return html`<div class="w15em"><b>${live.length ? tr("st.empty") : tr("pro.103")}</b><span>${live.length ? tr("st.empty_sub") : tr("pro.104")}</span></div>`;
+    const any = live.length + wait.length;
+    if (!L.length) return html`<div class="w15em"><b>${any ? tr("st.empty") : tr("pro.103")}</b><span>${any ? tr("st.empty_sub") : tr("pro.104")}</span></div>`;
     let head;
     let body;
     if (f.g === "row") {
       head = html`<tr><th>${tr("st.date")}</th><th>${tr("po.note_title")}</th><th>${tr("pro.095")}</th><th class="r">${tr("po.acc_paid")}</th><th class="r">${tr("pro.100")}</th><th class="r">${tr("st.net")}</th><th>${tr("pro.043")}</th><th>${tr("pro.102")}</th></tr>`;
-      body = L.map((s) => html`<tr class="opr${f.open === s.id ? " on" : ""}" data-os-r="${s.id}"><td>${md(s.confirmedAt)}</td><td><span class="st ${s.productType === "note" ? "g" : "y"}">${s.productType === "note" ? tr("nav.market") : (s.productType === "crit" ? tr("po.crit") : (PRODUCT[s.productType] ?? s.productType))}</span></td><td><b>${s.orderTitle ?? tr("pro.095")}</b>${s.isTest ? html`<small>${tr("pro.096")}</small>` : ""}</td><td class="r">${won(s.grossKrw)}</td><td class="r">${s.status === "cancelled" ? "—" : `−${won(s.feeKrw)}`}</td><td class="r"><b>${won(s.netKrw)}</b></td><td><span class="st ${stOf(s)[1]}">${stOf(s)[0]}</span></td><td>${payDay(s)}<span class="opcv"></span></td></tr>${f.open === s.id ? det(s) : ""}`);
+      body = L.map((s) => html`<tr class="opr${f.open === s.id ? " on" : ""}" data-os-r="${s.id}"><td>${md(s.confirmedAt)}</td><td><span class="st ${s.productType === "note" ? "g" : "y"}">${s.productType === "note" ? tr("nav.market") : (s.productType === "crit" ? tr("po.crit") : (PRODUCT[s.productType] ?? s.productType))}</span></td><td><b>${s.orderTitle ?? tr("pro.095")}</b>${s.who ? html`<small>${s.who}</small>` : ""}${s.isTest ? html`<small>${tr("pro.096")}</small>` : ""}</td><td class="r">${won(s.grossKrw)}</td><td class="r">${s.status === "cancelled" ? "—" : `−${won(s.feeKrw)}`}</td><td class="r"><b>${won(s.netKrw)}</b></td><td><span class="st ${stOf(s)[1]}">${stOf(s)[0]}</span></td><td>${payDay(s)}<span class="opcv"></span></td></tr>${f.open === s.id ? det(s) : ""}`);
     } else {
       const G = new Map();
       for (const x of L) {
         const k = f.g === "day" ? kymd(x.confirmedAt) : kym(x.confirmedAt);
         G.set(k, [...(G.get(k) ?? []), x]);
       }
-      head = html`<tr><th>${f.g === "day" ? tr("st.date") : tr("st.month")}</th><th class="r">${tr("st.count")}</th><th class="r">${tr("po.acc_paid")}</th><th class="r">${tr("pro.100")}</th><th class="r">${tr("st.net")}</th><th class="r">${tr("st.paid_of")}</th></tr>`;
-      body = [...G].map(([k, A]) => html`<tr><td><b>${f.g === "day" ? md(`${k}T03:00:00Z`) : `${Number(k.slice(5))}${tr("st.month_suffix")}`}</b></td><td class="r">${tr("st.n_items", { n: A.length })}</td><td class="r">${won(sumOf(A, "grossKrw"))}</td><td class="r">${sumOf(A, "feeKrw") ? "−" : ""}${won(sumOf(A, "feeKrw"))}</td><td class="r"><b>${won(sumOf(A, "netKrw"))}</b></td><td class="r">${won(sumOf(A.filter((x) => x.status === "paid"), "netKrw"))}</td></tr>`);
+      head = html`<tr><th>${f.g === "day" ? tr("st.date") : tr("st.month")}</th><th class="r">${tr("st.count")}</th><th class="r">${tr("po.acc_paid")}</th><th class="r">${tr("pro.100")}</th><th class="r">${tr("st.net")}</th><th class="r">${tr("st.wait_of")}</th></tr>`;
+      body = [...G].map(([k, A]) => html`<tr><td><b>${f.g === "day" ? md(`${k}T03:00:00Z`) : `${Number(k.slice(5))}${tr("st.month_suffix")}`}</b></td><td class="r">${tr("st.n_items", { n: A.length })}</td><td class="r">${won(sumOf(A, "grossKrw"))}</td><td class="r">${sumOf(A, "feeKrw") ? "−" : ""}${won(sumOf(A, "feeKrw"))}</td><td class="r"><b>${won(sumOf(A, "netKrw"))}</b></td><td class="r">${won(sumOf(A.filter((x) => x.status === "wait"), "netKrw"))}</td></tr>`);
     }
     const row = f.g === "row";
     return html`<div class="tblw"><table class="tbl opst"><thead>${head}</thead><tbody>${body}</tbody><tfoot><tr><td>${tr("st.total")}</td><td${row ? raw(' colspan="2"') : raw(' class="r"')}>${tr("st.n_items", { n: L.length })}</td><td class="r">${won(sumOf(L, "grossKrw"))}</td><td class="r">${sumOf(L, "feeKrw") ? "−" : ""}${won(sumOf(L, "feeKrw"))}</td><td class="r"><b>${won(sumOf(L, "netKrw"))}</b></td><td colspan="${row ? 2 : 1}"></td></tr></tfoot></table></div>`;
   };
-  const sts = [["", tr("st.all_status2")], ["ok", tr("st.confirmed")], ["paid", tr("pro.025")], ["cancelled", tr("st.excluded")], ...["processing", "held", "failed", "adjusted"].filter((k) => live.some((x) => x.status === k)).map((k) => [k, SETTLE[k][0]])];
+  const sts = [["", tr("st.all_status2")], ["wait", tr("st.sum_wait")], ["ok", tr("st.confirmed")], ["paid", tr("pro.025")], ["cancelled", tr("st.excluded")], ...["processing", "held", "failed", "adjusted"].filter((k) => live.some((x) => x.status === k)).map((k) => [k, SETTLE[k][0]])];
   const draw = () => {
     box.innerHTML = String(html`${chart()}<div class="pn opfl"><div class="opper">${Object.entries(PER).map(([k, v]) => html`<button type="button" class="${f.per === k ? "on" : ""}" data-os-per="${k}">${v[0]}</button>`)}<button type="button" class="${f.per === "c" ? "on" : ""}" data-os-per="c">${tr("st.p_custom")}</button>${f.per === "c" ? html`<span class="opdt"><input type="date" id="osf" value="${f.from}" max="${today}"> ~ <input type="date" id="ost" value="${f.to}"></span>` : ""}</div>
       <div class="opsel"><select id="ostyp" aria-label="${tr("po.note_title")}">${[["", tr("po.all_products")], ["crit", tr("po.crit")], ["note", tr("nav.market")]].map(([v, n]) => html`<option value="${v}"${f.typ === v ? raw(" selected") : ""}>${n}</option>`)}</select><select id="osst" aria-label="${tr("pro.043")}">${sts.map(([v, n]) => html`<option value="${v}"${f.st === v ? raw(" selected") : ""}>${n}</option>`)}</select><label class="opq"><span>⌕</span><input id="osq" value="${f.q}" placeholder="${tr("st.q_ph")}"></label></div></div>
@@ -181,7 +210,7 @@ export async function proSettlePage(el) {
       f.open = f.open === r.dataset.osR ? "" : r.dataset.osR;
       return part();
     }
-    const rows = () => [[tr("st.date"), tr("po.note_title"), tr("pro.095"), tr("po.acc_paid"), tr("pro.100"), tr("st.net"), tr("pro.043"), tr("pro.102")], ...shown().map((s) => [kymd(s.confirmedAt), s.productType === "note" ? tr("nav.market") : (s.productType === "crit" ? tr("po.crit") : (PRODUCT[s.productType] ?? s.productType)), s.orderTitle ?? "", s.grossKrw, s.feeKrw, s.netKrw, stOf(s)[0], s.paidAt ? kymd(s.paidAt) : s.payableAt ? kymd(s.payableAt) : ""])];
+    const rows = (list = shown()) => [[tr("st.date"), tr("po.note_title"), tr("pro.095"), tr("po.acc_student"), tr("po.acc_paid"), tr("pro.100"), tr("st.net"), tr("pro.043"), tr("pro.102")], ...list.map((s) => [kymd(s.confirmedAt), s.productType === "note" ? tr("nav.market") : (s.productType === "crit" ? tr("po.crit") : (PRODUCT[s.productType] ?? s.productType)), s.orderTitle ?? "", s.who ?? "", s.grossKrw, s.feeKrw, s.netKrw, stOf(s)[0], s.paidAt ? kymd(s.paidAt) : s.payableAt ? kymd(s.payableAt) : ""])];
     if (e.target.closest("[data-csv]")) {
       const csv = rows().map((r2) => r2.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\r\n");
       const a = document.createElement("a");
@@ -195,7 +224,7 @@ export async function proSettlePage(el) {
     if (e.target.closest("[data-stmt]")) {
       const w = window.open("", "_blank");
       if (!w) return toast(tr("st.popup_blocked"));
-      const r2 = rows();
+      const r2 = rows(shown().filter((s) => s.status !== "wait"));
       w.document.write(String(html`<!doctype html><meta charset="utf-8"><title>${tr("st.statement")}</title><style>body{font:13px sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;text-align:left}</style>
         <h2>${tr("st.statement")}</h2><p>${session.expert?.displayName ?? ""} · ${rng().join(" ~ ")}</p><p>${tr("st.tax_note")}</p><table><tr>${r2[0].map((x) => html`<th>${x}</th>`)}</tr>${r2.slice(1).map((x) => html`<tr>${x.map((v) => html`<td>${typeof v === "number" ? won(v) : v}</td>`)}</tr>`)}</table>`));
       w.document.close();

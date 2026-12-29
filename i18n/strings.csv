@@ -3974,7 +3974,7 @@ po.empty_sub,검색어나 필터를 바꿔 보세요,Try another search or filte
 po.unit,건, orders,件,웹 v16 12-22
 po.hero,"{name} 선생님,<br>{m}월에 주문 {n}건이 들어왔어요","{name},<br>you received {n} orders this month",{name}先生、<br>{m}月に注文が{n}件入りました,웹 v16 12-22
 po.hero_sub,{m}월 1일 ~ 오늘({m}월 {d}일) 결제 기준 · 악보 코멘트 {c}건 · 악보마켓 {k}건 · 카드를 누르면 아래 목록이 그 주문만 보여요,Paid from {m}/1 to today ({m}/{d}) · {c} score comments · {k} shop sales · tap a card to filter the list below,{m}月1日〜今日({m}月{d}日)の決済基準・楽譜コメント {c}件・楽譜マーケット {k}件・カードを押すと下のリストがその注文だけになります,웹 v16 12-22
-po.k_run_sub,결제 금액 {amount},Paid total {amount},決済金額 {amount},웹 v16 12-22
+po.k_run_sub,정산 예정 {amount},Expected payout {amount},精算予定 {amount},웹 v17 12-30
 po.k_soon_sub,오늘 · 내일 마감,Due today or tomorrow,今日・明日締切,웹 v16 12-22
 po.k_rv_due,학생 요청 답 기한 {d},Reply to student {d},生徒リクエストの返信期限 {d},웹 v16 12-22
 po.k_rv_open,학생 요청에 답해 주세요,Reply to the student's request,生徒のリクエストに返信してください,웹 v16 12-22
@@ -3988,7 +3988,7 @@ po.rcv_on_sub,너무 많이 받았을 때 끄세요. 끄면 학생에게 「접�
 po.rcv_off_sub,지금 학생에게 「접수 마감」으로 보여요. 받은 주문은 그대로 진행돼요.,Students now see “Closed”. Orders you already have continue as usual.,現在、生徒には「受付終了」と表示されています。受けた注文はそのまま進みます。,웹 v16 12-22
 po.rcv_label,새 코멘트 접수,New comment requests,新規コメント受付,웹 v16 12-22
 po.list,주문 목록,Orders,注文リスト,웹 v16 12-22
-po.search_ph,곡명으로 찾기,Search by piece,曲名で検索,웹 v16 12-22
+po.search_ph,곡명 · 학생 이름으로 찾기,Search by piece or student,曲名・生徒名で検索,웹 v17 12-30
 po.excel_dl,엑셀 내려받기,Download Excel,Excelダウンロード,웹 v16 12-22
 po.sort,정렬,Sort,並び替え,웹 v16 12-22
 po.sort_amt,가격 ↓,Price ↓,価格 ↓,웹 v16 12-22
@@ -4228,13 +4228,12 @@ st.bar_hint,막대를 누르면 그달만 봐요,Tap a bar to see only that mont
 st.sum_net,{from} ~ {to} 정산 금액,Payout {from} – {to},{from} ~ {to} 精算額,웹 v16 12-22
 st.sum_net_sub,정산 확정 + 지급 완료,Settled + paid out,精算確定 + 支払い済み,웹 v16 12-22
 st.sum_wait,정산 예정,Pending settlement,精算予定,웹 v16 12-22
-st.sum_wait_sub,진행 중 {n}건의 결제 금액 · 수수료 빼기 전,Amount paid for {n} orders in progress · before fees,進行中 {n}件の決済金額・手数料控除前,웹 v16 12-22
+st.sum_wait_sub,학생이 확인하면 정산 확정으로 바뀌어요,Becomes settled once the student confirms,生徒が確認すると精算確定に変わります,웹 v17 12-30
 st.sum_fee_sub,상품별 수수료 합계,Total fees across products,商品別手数料の合計,웹 v16 12-22
 st.net,정산 금액,Payout,精算額,웹 v16 12-22
 st.date,일자,Date,日付,웹 v16 12-22
 st.month,월,Month,月,웹 v16 12-22
 st.count,건수,Orders,件数,웹 v16 12-22
-st.paid_of,그중 지급 완료,Of which paid out,うち支払い済み,웹 v16 12-22
 st.total,합계,Total,合計,웹 v16 12-22
 st.conf_note,결제되면 바로 확정,settled on payment,決済と同時に確定,웹 v16 12-22
 st.conf_crit,학생이 확인했거나 자동 확정된 날,the day the student confirmed or it auto-confirmed,生徒が確認、または自動確定した日,웹 v16 12-22
@@ -4242,7 +4241,7 @@ st.go_order,주문 보기,View order,注文を見る,웹 v16 12-22
 st.empty,이 기간 · 조건의 정산 내역이 없어요,No payouts for this period and filters,この期間・条件の精算履歴はありません,웹 v16 12-22
 st.empty_sub,기간이나 필터를 바꿔 보세요,Try a different period or filter,期間やフィルターを変えてみてください,웹 v16 12-22
 st.all_status2,모든 상태,All statuses,すべての状態,웹 v16 12-22
-st.q_ph,곡명,Piece title,曲名,웹 v16 12-22
+st.q_ph,곡명 · 학생,Piece or student,曲名・生徒,웹 v17 12-30
 st.g_day,일별 합계,Daily totals,日別合計,웹 v16 12-22
 st.g_month,월별 합계,Monthly totals,月別合計,웹 v16 12-22
 st.csv_done,정산 내역 {n}건을 내려받았어요,Downloaded {n} payout rows,精算履歴 {n}件をダウンロードしました,웹 v16 12-22
@@ -4907,3 +4906,17 @@ an.file_del,지우기,Remove,削除,웹 v17 12-29
 an.done,운영팀이 사유를 확인하고 알림으로 알려 드려요.,Our team will review your reason and notify you.,運営チームが理由を確認し、通知でお知らせします。,웹 v17 12-29
 an.done2,승인 전까지는 지금처럼 실명으로 보여요.,Your real name stays visible until it's approved.,承認されるまでは今と同じく実名で表示されます。,웹 v17 12-29
 v17a.doc_ok,확인 완료,Verified,確認完了,웹 v17 12-29
+po.net_exp,정산 예정 {amount},Expected {amount},精算予定 {amount},웹 v17 12-30
+st.wait_of,그중 정산 예정,Of which pending,うち精算予定,웹 v17 12-30
+st.wait_why,아직 확정 전이에요 · 학생이 확인하거나 자동 확정되면 바뀌어요,Not settled yet · settles once the student confirms or it auto-confirms,まだ確定前です・生徒の確認または自動確定で変わります,웹 v17 12-30
+st.weekly,{from}~{to}에 확정된 금액을 다음 주 {pay}요일에 보내 드려요.,Amounts settled {from}–{to} are sent on {pay} of the following week.,{from}〜{to}に確定した金額を翌週の{pay}曜日にお送りします。,웹 v17 12-30
+schedule.intl,국제 콩쿠르,International competitions,国際コンクール,웹 v17 12-30
+schedule.dom,국내 콩쿠르,Competitions in Korea,国内コンクール,웹 v17 12-30
+v17b.goal_asked,신청할 때 적은 목표에서 가져왔어요,From the goal you wrote in your request,申し込み時に書いた目標から,웹 v17 12-30
+my.copyright,콘텐츠 · 저작권 안내,Content and copyright,コンテンツ・著作権のご案内,웹 v17 12-30
+w17n.arrived,코멘트 도착,Comments arrived,コメント到着,웹 v17 12-30
+w17n.materials,자료 요청,Files requested,資料リクエスト,웹 v17 12-30
+w17n.order_new,새 신청,New request,新規申し込み,웹 v17 12-30
+w17n.resubmitted,자료 도착,New files,資料到着,웹 v17 12-30
+w17n.fix,보완 요청,Revision request,補足リクエスト,웹 v17 12-30
+w17n.fix_done,보완 완료,Revision answered,補足対応済み,웹 v17 12-30

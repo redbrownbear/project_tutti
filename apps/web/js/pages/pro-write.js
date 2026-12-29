@@ -10,7 +10,7 @@ import { busy, html, raw, toast, won } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
 import { goalCard, pairAnswers } from "./order-info.js";
 import { FIX_REASONS, extendLen } from "./order-panels.js";
-import { addDays, bindMaterial, dday, flow, latestSubmission, materialBox, md, pieceTitle, pop, popClose, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
+import { addDays, bindMaterial, dday, expectedRow, flow, latestSubmission, materialBox, md, pieceTitle, pop, popClose, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
 
 const FIX_LABEL = Object.fromEntries(FIX_REASONS);
 const SCORE_KEYS = ["accuracy", "rhythm", "tone", "pedal", "interpretation"];
@@ -23,7 +23,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
   const rule = o.ratingRule ?? { max: 10, step: 0.5 };
   const autoDays = typeof pol.order_auto_confirm_days === "number" ? pol.order_auto_confirm_days : null;
   const title = pieceTitle(o, s);
-  const who = whoText(s);
+  const who = whoText(o, s);
   const seenKey = `ll.cw.seen.${o.id}`;
   let { pages, answers } = splitComments(comments);
   // 질문마다 답 칸 하나(질문이 없으면 「선생님 한마디」 한 칸). 번호 없이 쓴 예전 답은 첫 칸에서 이어 쓴다
@@ -139,8 +139,8 @@ export async function proWritePage(el, { s, comments, order: o }) {
     const sc = el.querySelector(".cwbody");
     const y = keep && sc ? sc.scrollTop : 0;
     if (done) {
-      el.innerHTML = String(html`<div id="w15cw"><div class="cwdone"><span class="ck">✓</span><h2>${fix ? t("cw.done_fix") : t("cw.done")}</h2><p>${t("cw.done_sub", { who: whoText(s) || t("po.anon") })}</p>
-        <dl>${fix ? html`<dt>${t("cw.done_req")}</dt><dd>${FIX_LABEL[f?.reasonCode] ?? ""}</dd><dt>${t("cw.done_pages")}</dt><dd>${d.fixed.size ? pages.filter((c) => d.fixed.has(c.id)).map((c) => `p.${c.pageNo}`).join(", ") : t("cw.done_ans_only")}</dd>` : html`<dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd><dt>${t("po.st_done")}</dt><dd>${done.auto ? t("cw.done_auto", { d: md(done.auto) }) : t("od.pay_after_check")}</dd><dt>${t("cw.s_note")}</dt><dd>${t("od.n_pages", { n: pages.length })}</dd>`}</dl>
+      el.innerHTML = String(html`<div id="w15cw"><div class="cwdone"><span class="ck">✓</span><h2>${fix ? t("cw.done_fix") : t("cw.done")}</h2><p>${t("cw.done_sub", { who: who || t("po.anon") })}</p>
+        <dl>${fix ? html`<dt>${t("cw.done_req")}</dt><dd>${FIX_LABEL[f?.reasonCode] ?? ""}</dd><dt>${t("cw.done_pages")}</dt><dd>${d.fixed.size ? pages.filter((c) => d.fixed.has(c.id)).map((c) => `p.${c.pageNo}`).join(", ") : t("cw.done_ans_only")}</dd>` : html`<dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd>${expectedRow(o)}<dt>${t("po.st_done")}</dt><dd>${done.auto ? t("cw.done_auto", { d: md(done.auto) }) : t("od.pay_after_check")}</dd><dt>${t("cw.s_note")}</dt><dd>${t("od.n_pages", { n: pages.length })}</dd>`}</dl>
         ${done.next ? html`<a class="b dk" href="/submissions/${done.next.subId}">${t("cw.next", { title: done.next.title, d: dday(done.next.dueAt) })}</a>` : ""}<a class="b" href="/pro">${t("cw.to_orders")}</a></div></div>`);
       return;
     }

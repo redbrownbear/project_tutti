@@ -323,6 +323,14 @@ const BODY = {
 `,
 };
 
+// 콘텐츠 · 저작권 안내: 새 규칙을 적지 않고 약관의 「자료와 권리」 조항을 그대로 보여 준다(약관을 고치면 같이 바뀐다)
+const RIGHTS = /<h2>제\d+조 \(자료와 권리\)<\/h2>[\s\S]*?<\/ul>/.exec(BODY["서비스 이용약관"])?.[0];
+if (RIGHTS)
+  BODY["콘텐츠 · 저작권 안내"] = `<p>영상 · 악보 · 코멘트 노트를 올리고 쓸 때 지키는 내용이에요. <a href="/terms">서비스 이용약관</a>에 있는 조항을 그대로 옮겼어요.</p>
+${RIGHTS}
+<h2>저작권이 침해된 것 같다면</h2>
+<p>내 자료가 허락 없이 올라와 있거나 저작권에 문제가 있는 콘텐츠를 보면 알려 주세요: {{CONTACT}}</p>`;
+
 export function docPage(title) {
   return async (el) => {
     const body = BODY[title] ? await fillPolicy(BODY[title]) : null;

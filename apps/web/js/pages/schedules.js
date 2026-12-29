@@ -5,9 +5,11 @@ import { busy, confirmDialog, html, raw, toast, view } from "../shared/ui.js";
 import { lang, t, td } from "../shared/i18n.js";
 import { go } from "../router.js";
 
-const KINDS = [["competition", t("schedule.competition")], ["admission", t("schedule.admission")], ["audition", t("v17b.k_aud")], ["other", t("media.other")]];
+// 묶음: 콩쿠르는 국제 · 국내로 나눈다(scope). 어느 쪽인지 정하지 않은 콩쿠르만 「콩쿠르」로 남는다
+const secOf = (s) => (s.kind !== "competition" ? s.kind : ({ international: "intl", domestic: "dom" })[s.scope] ?? "competition");
+const KINDS = [["intl", t("schedule.intl")], ["dom", t("schedule.dom")], ["competition", t("schedule.competition")], ["admission", t("schedule.admission")], ["audition", t("v17b.k_aud")], ["other", t("media.other")]];
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
-const BASIS = { competition: t("v17b.s_comp"), admission: t("v17b.s_adm"), audition: t("v17b.s_aud") }; // 묶음 제목 오른쪽 설명
+const BASIS = { intl: t("v17b.s_comp"), dom: t("v17b.s_comp"), competition: t("v17b.s_comp"), admission: t("v17b.s_adm"), audition: t("v17b.s_aud") }; // 묶음 제목 오른쪽 설명
 const FIRST = 2; // 묶음마다 처음에 보이는 개수
 
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
@@ -29,6 +31,12 @@ const left = (s) => {
   return s.endsOn && dday(s.endsOn) >= 0 ? t("v17b.on_now") : "";
 };
 
+/** 가장 가까운 내 목표: 「내 목표로」 고른 일정과, 신청할 때 적은 대회 · 오디션(서버 goal) 가운데 */
+export const nearestGoal = (mine) => {
+  const cand = [...(mine?.schedules ?? []).filter((s) => dday(s.startsOn) >= 0), ...(mine?.goal ? [{ ...mine.goal, asked: true }] : [])];
+  return cand.sort((a, b) => (a.startsOn < b.startsOn ? -1 : a.startsOn > b.startsOn ? 1 : 0))[0] ?? null;
+};
+
 export async function schedulesBody(el) {
   const st = { kind: "all", mine: false, genre: "", open: new Set() };
   let d = null;
@@ -44,7 +52,7 @@ export async function schedulesBody(el) {
     const ids = (me?.categoryIds ?? []).filter((id) => cat.has(id));
     // 장르가 정해진 악기의 일정만 장르로 나눈다. 분야가 없거나 「음악」 전체면 어느 장르에서나 보인다
     const genreOf = (s) => cat.get(s.categoryId)?.genre ?? null;
-    d = { list: all.schedules, follow: mine.schedules, ids, genreOf };
+    d = { list: all.schedules, follow: mine.schedules, goal: nearestGoal(mine), ids, genreOf };
     // 내 악기: 내가 고른 악기이거나, 분야를 정하지 않은 일정(전 분야), 내 악기의 윗 분야(음악 전체)
     const up = new Set(ids.map((id) => cat.get(id).parentId));
     d.isMine = (s) => !s.categoryId || ids.includes(s.categoryId) || up.has(s.categoryId);
@@ -63,18 +71,18 @@ export async function schedulesBody(el) {
       <div class="w2eva">${s.url ? html`<a class="b sm" href="${s.url}" target="_blank" rel="noopener noreferrer">${t("v17b.official")} ↗</a>` : ""}<button type="button" class="b sm${on ? " on" : ""}" data-follow="${s.id}" aria-pressed="${String(on)}">${on ? `${t("v17b.my_goal")} ✓` : t("schedule.add_goal")}</button><a class="lnk m" href="/find">${t("v17b.prep")} ›</a></div></div>`;
   };
   const render = () => {
-    const goal = d.follow.find((s) => dday(s.startsOn) >= 0);
+    const goal = d.goal;
     const src = st.kind === "goal" ? d.follow : d.list.filter((s) => !d.genreOf(s) || d.genreOf(s) === st.genre);
     const list = st.mine ? src.filter(d.isMine) : src;
-    const secs = KINDS.filter(([k]) => (st.kind === "all" || st.kind === "goal" ? list.some((s) => s.kind === k) : st.kind === k));
+    const secs = KINDS.filter(([k]) => (st.kind === "all" || st.kind === "goal" ? list.some((s) => secOf(s) === k) : st.kind === k));
     const chip = (k, n) => html`<button type="button" class="chip${st.kind === k ? " on" : ""}" data-kind="${k}" aria-pressed="${String(st.kind === k)}">${n}</button>`;
     return html`<div class="my17sc"><div class="tp"><p>${t("v17b.sched_sub")}</p><div class="seg" role="group" aria-label="${t("home.genre")}">${d.genres.map(([k, n]) => html`<button type="button" class="${k === st.genre ? "on" : ""}" data-genre="${k}" aria-pressed="${String(k === st.genre)}">${n}</button>`)}</div></div>
-      ${goal ? html`<div class="w2goal"><small>${t("v17b.my_goal")}</small><b>${goal.title}</b><p>${[longDate(goal.startsOn), goal.place].filter(Boolean).join(" · ")}</p><em>${left(goal)}</em></div>` : ""}
-      <div class="w2cf"><div class="chips">${chip("all", t("orders.001"))}${KINDS.filter(([k]) => k !== "other" || d.list.some((s) => s.kind === k)).map(([k, n]) => chip(k, n))}${d.follow.length ? chip("goal", `${t("schedule.mine")} ${d.follow.length}`) : ""}</div>
+      ${goal ? html`<div class="w2goal"><small>${t("v17b.my_goal")}</small><b>${goal.title}</b><p>${[longDate(goal.startsOn), goal.asked ? t("v17b.goal_asked") : goal.place].filter(Boolean).join(" · ")}</p><em>${left(goal)}</em></div>` : ""}
+      <div class="w2cf"><div class="chips">${chip("all", t("orders.001"))}${KINDS.filter(([k]) => !["other", "competition"].includes(k) || d.list.some((s) => secOf(s) === k)).map(([k, n]) => chip(k, n))}${d.follow.length ? chip("goal", `${t("schedule.mine")} ${d.follow.length}`) : ""}</div>
         ${d.ids.length ? html`<label class="chk"><input type="checkbox" data-mine${st.mine ? raw(" checked") : ""}><span>${t("v17b.only_mine")}</span></label>` : ""}</div>
       ${secs.length
         ? secs.map(([k, n]) => {
-            const L = list.filter((s) => s.kind === k);
+            const L = list.filter((s) => secOf(s) === k);
             const open = st.open.has(k);
             return html`<section class="w2cs"><div class="wsh"><h3>${n}</h3><span>${[BASIS[k], t("v17b.count", { n: L.length })].filter(Boolean).join(" · ")}</span></div>${L.length ? (open ? L : L.slice(0, FIRST)).map(row) : html`<p class="note">${t("v17b.sched_none")}</p>`}
               ${L.length > FIRST ? html`<button type="button" class="w2more" data-more="${k}">${open ? t("v17b.fold") : t("v17b.more_plus", { n: L.length - FIRST })}</button>` : ""}</section>`;
@@ -103,7 +111,9 @@ export async function schedulesBody(el) {
       const on = b.getAttribute("aria-pressed") === "true";
       busy(b, async () => {
         await api.followSchedule(b.dataset.follow, !on);
-        d.follow = (await api.mySchedules()).schedules;
+        const mine = await api.mySchedules();
+        d.follow = mine.schedules;
+        d.goal = nearestGoal(mine);
         if (st.kind === "goal" && !d.follow.length) st.kind = "all";
         toast(t(on ? "schedule.removed" : "schedule.added"));
         redraw();

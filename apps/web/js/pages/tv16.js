@@ -3,7 +3,7 @@
 import { imslpBox } from "../imslp.js";
 import { api } from "../api.js";
 import { t } from "../shared/i18n.js";
-import { html, raw } from "../shared/ui.js";
+import { html, raw, won } from "../shared/ui.js";
 
 const KST = 9 * 3600 * 1000;
 const kd = (iso) => new Date((iso instanceof Date ? iso.getTime() : Date.parse(iso)) + KST);
@@ -87,7 +87,10 @@ export const cancelWhy = (o) => {
   const k = { accept_timeout: "acc", deliver_timeout: "late", buyer: "self" }[o.endReason] ?? "etc";
   return [t(`v17c.po_cx_${k}`), t(`v17c.po_cx_${k}_w`)];
 };
-export const whoText = (sub) => (sub?.anonymous ? t("po.anon") : "");
+/** 선생님 화면의 학생 이름: 익명 신청이면 「익명 학생」, 아니면 서버가 가운데를 가려 준 이름(o.studentName). 자료를 안 낸 주문은 빈칸 */
+export const whoText = (o, sub) => (o?.anonymous || sub?.anonymous ? t("po.anon") : (o?.studentName ?? ""));
+/** 아직 확정 전인 주문의 정산 예정 금액 줄(서버가 지금 수수료로 계산해 준다). 줄 수 없으면 빈 값 */
+export const expectedRow = (o) => (typeof o?.expectedNetKrw === "number" ? html`<dt>${t("po.accept_k_amount")}</dt><dd>${won(o.expectedNetKrw)}</dd>` : "");
 export { raw };
 
 const PURPOSE = { univ_exam: "purpose.univ_exam", arts_school_exam: "purpose.arts_school_exam", competition: "schedule.competition", recital: "purpose.recital", hobby: "purpose.hobby", other: "media.other" };
