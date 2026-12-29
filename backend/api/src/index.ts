@@ -156,7 +156,8 @@ const liveKit = lkUrl && lkKey && lkSecret ? { url: lkUrl, apiKey: lkKey, apiSec
 
 // 개발 환경은 시작할 때 아직 적용하지 않은 마이그레이션을 적용한다(파일마다 트랜잭션 하나).
 if (process.env.MIGRATE_ON_START === '1') {
-  const applied = await applyMigrations(db, await loadMigrations());
+  const migrations = await loadMigrations();
+  const applied = await db.session((conn) => applyMigrations(conn, migrations));
   console.log(applied.length ? `migrations applied: ${applied.join(', ')}` : 'migrations up to date');
 }
 // 환경 초기값(DEV 전용): POLICY_PRESET에 적힌 정책값 · 수수료를 한 번 넣는다. LIVE에는 이 값을 두지 않는다
@@ -205,6 +206,13 @@ const app = createApp({
   ],
 });
 
-serve({ fetch: app.fetch, port }, (info) => {
+const server = serve({ fetch: app.fetch, port }, (info) => {
   console.log(`api listening on :${info.port}`);
+});
+
+// 새 버전 배포 · 인스턴스 줄이기: Cloud Run은 SIGTERM을 보내고 10초 뒤 강제로 끈다. 받던 요청을 마저 끝내고 DB 연결을 돌려준다
+process.once('SIGTERM', () => {
+  console.log('shutting down');
+  setTimeout(() => process.exit(0), 9_000).unref();
+  server.close(() => void db.end().finally(() => process.exit(0)));
 });
