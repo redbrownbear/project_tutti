@@ -6,11 +6,13 @@
  * 머니핀 등 신고 서비스는 공개된 연결 API를 찾지 못해, 파일을 내려받아 홈택스나 신고 서비스 · 세무사에게 넣는 방식이다.
  * 달은 지급을 마친 날(한국 시간) 기준. 지급액은 수수료를 뺀 뒤(차감 반영)의 금액이다 — 세무사 확인 필요.
  */
+import { audit } from '../../lib/audit.js';
 import type { Db } from '../../lib/db/types.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { csvCell } from '../../lib/csv.js';
 import { getSetting } from '../../lib/settings.js';
+import { KST } from '../../lib/sql.js';
 import { decryptAccount } from '../../lib/crypto.js';
 import type { IncomeType, TaxpayerKind } from './tax.js';
 
@@ -76,8 +78,8 @@ async function loadRows(db: SqlExecutor, month: string): Promise<Row[]> {
          left join expert_tax_profiles t on t.user_id = p.expert_id
          left join tax_rules r on r.id = p.tax_rule_id
         where p.provider = 'bank' and p.status = 'completed'
-          and p.completed_at >= ($1 || '-01')::date::timestamp at time zone 'Asia/Seoul'
-          and p.completed_at < (($1 || '-01')::date + interval '1 month') at time zone 'Asia/Seoul'
+          and p.completed_at >= ($1 || '-01')::date::timestamp ${KST}
+          and p.completed_at < (($1 || '-01')::date + interval '1 month') ${KST}
         group by p.expert_id, u.display_name, t.legal_name, 4, 5, p.withheld, t.rrn_masked, t.rrn_enc, t.is_foreigner, t.biz_number, r.income_rate_bp
         order by t.legal_name nulls last, p.expert_id, r.income_rate_bp`,
       [month],
@@ -172,10 +174,7 @@ export async function exportTaxReport(
         todo,
       ]);
     });
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'tax_report.export', 'tax_report', null, $2)`,
-      [adminId, JSON.stringify({ month, count: rows.length, reason })],
-    );
+    await audit(tx, { actorId: adminId, action: 'tax_report.export', targetType: 'tax_report', detail: { month, count: rows.length, reason } });
     return { csv: `\uFEFF${lines.map((l) => l.map(csvCell).join(',')).join('\r\n')}\r\n`, count: rows.length, missingRrn: missing };
   });
 }
@@ -190,10 +189,7 @@ export async function setTaxFiling(db: Db, adminId: string, month: string, kind:
         [month, kind, input.note ?? null, adminId],
       );
     else await tx.query(`delete from tax_filings where month = $1 and kind = $2`, [month, kind]);
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, 'tax_filing', null, $3)`,
-      [adminId, input.filed ? 'tax_filing.done' : 'tax_filing.undo', JSON.stringify({ month, kind, note: input.note ?? null })],
-    );
+    await audit(tx, { actorId: adminId, action: input.filed ? 'tax_filing.done' : 'tax_filing.undo', targetType: 'tax_filing', detail: { month, kind, note: input.note ?? null } });
   });
   return getTaxReport(db, month);
 }

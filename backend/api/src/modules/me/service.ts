@@ -2,6 +2,7 @@
 // 결제 내역 payments.ts · 찜 favorites.ts · 알림 notifications.ts · 내 파일 files.ts · 고객센터 support.ts
 // 모두 로그인한 본인 것만 다룬다(사용자 id는 토큰에서 온 값만 쓴다).
 import { clearRrnOnWithdraw } from '../settlements/rrn.js';
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -285,10 +286,7 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
     await clearRrnOnWithdraw(tx, userId);
     await tx.query(`delete from favorites where user_id = $1`, [userId]);
     await tx.query(`delete from push_tokens where user_id = $1`, [userId]);
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'user.withdraw', 'user', $2, $3)`,
-      [userId, userId, JSON.stringify({ reason: reason ?? null })],
-    );
+    await audit(tx, { actorId: userId, action: 'user.withdraw', targetType: 'user', targetId: userId, detail: { reason: reason ?? null } });
     // 탈퇴 전 로그인 연결(카카오 연결 끊기에 쓴다). DB에는 남기지 않는다
     return { firebaseUid: u.firebase_uid };
   });

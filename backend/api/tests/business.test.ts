@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validBusinessNumber } from '../src/modules/experts/business.js';
+import { validBusinessNumber } from '../src/lib/businessNumber.js';
 import { makeWorld } from './fixtures.js';
 
 // 토스페이먼츠 입점 조건(2026-12-16): 사업자등록증이 있는 선생님만 심사 신청 · 승인

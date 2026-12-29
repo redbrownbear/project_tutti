@@ -5,6 +5,7 @@
 //  - 모양: { "settings": { "<정책 키>": 값 }, "fees": { "crit" | "lesson" | "note": { "rateBp": 1500, "fixedKrw": 0 } } }
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { Db } from '../../lib/db/types.js';
 import { POLICY_KEYS } from './admin.js';
 
@@ -46,10 +47,7 @@ export async function applyPolicyPreset(db: Db, raw: string | undefined): Promis
         `insert into app_settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value, updated_by = null, updated_at = now()`,
         [key, JSON.stringify(value)],
       );
-      await tx.query(`insert into audit_logs (actor_id, action, target_type, target_id, detail) values (null, 'setting.update', 'app_setting', $1, $2)`, [
-        key,
-        JSON.stringify({ before: before?.value ?? null, after: value, by: 'POLICY_PRESET' }),
-      ]);
+      await audit(tx, { actorId: null, action: 'setting.update', targetType: 'app_setting', targetId: key, detail: { before: before?.value ?? null, after: value, by: 'POLICY_PRESET' } });
       changed.settings.push(key);
     }
     for (const [productType, fee] of Object.entries(preset.fees)) {
@@ -70,10 +68,7 @@ export async function applyPolicyPreset(db: Db, raw: string | undefined): Promis
           [productType, fee.rateBp, fee.fixedKrw, '환경 초기값(POLICY_PRESET)'],
         )
       ).rows[0]!;
-      await tx.query(`insert into audit_logs (actor_id, action, target_type, target_id, detail) values (null, 'fee_policy.create', 'fee_policy', $1, $2)`, [
-        row.id,
-        JSON.stringify({ productType, ...fee, by: 'POLICY_PRESET' }),
-      ]);
+      await audit(tx, { actorId: null, action: 'fee_policy.create', targetType: 'fee_policy', targetId: row.id, detail: { productType, ...fee, by: 'POLICY_PRESET' } });
       changed.fees.push(productType);
     }
     return changed;

@@ -10,6 +10,7 @@
  */
 import { consumeIdentity, identityRequired } from './identity.js';
 import type { IdentityClient } from './identity.js';
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { csvCell } from '../../lib/csv.js';
@@ -17,7 +18,7 @@ import { ApiError } from '../../lib/errors.js';
 import { adjustPaidSettlement, computeWithholding, currentTaxRule, getTaxProfile, logSettlementEvent } from '../settlements/tax.js';
 import type { BizType, IncomeType, TaxpayerKind } from '../settlements/tax.js';
 import { DOC_LABEL, missingSettlementDocs } from '../settlements/documents.js';
-import { validBusinessNumber } from '../experts/business.js';
+import { validBusinessNumber } from '../../lib/businessNumber.js';
 import type { BusinessType } from './toss.js';
 import { rrnOpen } from '../settlements/rrn.js';
 import { getSetting } from '../../lib/settings.js';
@@ -47,7 +48,6 @@ const MEMO = '레슨링크정산';
 
 // --- 계좌번호 암호화 -------------------------------------------------------------------------------
 
-export { decryptAccount, encryptAccount } from '../../lib/crypto.js';
 
 /** 환경 변수 값(32바이트, hex 64자 또는 base64) → 키. 잘못된 값이면 undefined */
 export function parseAccountKey(v: string | undefined): Buffer | undefined {
@@ -482,10 +482,7 @@ export async function createBankPayouts(db: Db, adminId: string): Promise<{ payo
       created.push(pid);
     }
     if (created.length > 0) {
-      await tx.query(
-        `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'payout.create', 'payout', null, $2)`,
-        [adminId, JSON.stringify({ payoutIds: created, provider: 'bank' })],
-      );
+      await audit(tx, { actorId: adminId, action: 'payout.create', targetType: 'payout', detail: { payoutIds: created, provider: 'bank' } });
     }
   });
   const payouts = await Promise.all(created.map(async (id) => toBankPayout(await loadRow(db, id))));
@@ -511,10 +508,7 @@ async function releaseBank(tx: SqlExecutor, id: string, reason: string, actorId:
 async function setStatus(tx: SqlExecutor, row: Row, to: BankPayoutStatus, actorId: string | null, extra = '', reason: string | null = null) {
   await tx.query(`update payouts set status = $2 ${extra} where id = $1`, [row.id, to]);
   await logSettlementEvent(tx, { entity: 'payout', ids: [row.id], from: row.status, to, actorId, reason });
-  await tx.query(
-    `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, 'payout', $3, $4)`,
-    [actorId, `payout.${to}`, row.id, JSON.stringify({ from: row.status, reason })],
-  );
+  await audit(tx, { actorId, action: `payout.${to}`, targetType: 'payout', targetId: row.id, detail: { from: row.status, reason } });
 }
 
 const conflict = (msg: string) => new ApiError(409, 'payout.bad_status', msg);

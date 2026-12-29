@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
-import { kstDate } from '../../lib/kst.js';
+import { kstDate, YMD } from '../../lib/kst.js';
 import { requireUser } from '../auth/middleware.js';
 import { getMyPayoutAccount, savePayoutAccount } from './accounts.js';
 import { getMyBankAccount, saveBankAccount } from './bank.js';
@@ -71,7 +71,7 @@ const bankAccountBody = z
 const createBody = z
   .object({
     scheduleType: z.enum(['EXPRESS', 'SCHEDULED']),
-    payoutDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    payoutDate: z.string().regex(YMD).optional(),
   })
   .strict();
 

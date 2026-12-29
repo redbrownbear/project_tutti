@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -295,10 +296,7 @@ export async function markReferralRewardPaid(db: Db, adminId: string, id: string
       adminId,
       note ?? null,
     ]);
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'referral_reward.mark_paid', 'referral_reward', $2, $3)`,
-      [adminId, id, JSON.stringify({ note: note ?? null })],
-    );
+    await audit(tx, { actorId: adminId, action: 'referral_reward.mark_paid', targetType: 'referral_reward', targetId: id, detail: { note: note ?? null } });
   });
   return (await db.query<AdminRow>(`${ADMIN_SELECT} where rr.id = $1`, [id])).rows.map(toAdmin)[0]!;
 }

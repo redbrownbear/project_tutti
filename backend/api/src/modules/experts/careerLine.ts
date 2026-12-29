@@ -1,10 +1,10 @@
 // admin v7 "악보마켓 표시": 선생님이 적은 대표 경력 한 줄을 운영팀이 서류로 확인한다.
 // 확인된 한 줄만 공개 화면(카드 · 프로필 · 악보마켓 이름 옆 괄호)에 보이고, 확인 전에는 이름만 보인다.
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { notify } from '../notifications/notify.js';
-import { audit } from './review.js';
 import type { CareerLineStatus } from './service.js';
 
 export const CAREER_LINE_STATUSES = ['pending', 'verified', 'fix_requested'] as const;

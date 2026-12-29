@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { freshDb } from './helpers.js';
-import { decryptAccount } from '../src/modules/payouts/bank.js';
+import { decryptAccount } from '../src/lib/crypto.js';
 import { computeWithholding } from '../src/modules/settlements/tax.js';
 import { fakeToss, makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';

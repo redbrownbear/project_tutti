@@ -1,5 +1,6 @@
 // 관리자 회원 메뉴 — 검색 · 상세 · 이용 정지 / 해제.
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
@@ -11,7 +12,6 @@ import type { ExpertStatus } from '../experts/service.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import type { Role } from '../users/service.js';
 import { ageOn } from '../me/service.js';
-import { audit } from '../experts/review.js';
 import { critDraftSql } from '../orders/orderStates.js';
 
 const ROLES = ['user', 'expert', 'admin'] as const;

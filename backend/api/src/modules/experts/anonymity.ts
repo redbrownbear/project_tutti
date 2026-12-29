@@ -1,10 +1,10 @@
 // 공개 설정 · 이름 가리기(앱 v14): 승인된 선생님이 사유와 함께 신청하고 관리자가 승인 · 반려한다.
 // 승인되면 공개 화면에서 이름을 "윤OO"로 가리고 사진을 숨긴다(학력 · 경력은 그대로 공개).
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { notify } from '../notifications/notify.js';
-import { audit } from './review.js';
 import { maskName } from './publicName.js';
 
 export const ANON_REASONS = { dual_job: '겸직 규정', org_rule: '소속 단체 규정', safety: '신변 보호', other: '기타' } as const;

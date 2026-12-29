@@ -6,10 +6,11 @@ import { ApiError } from '../../lib/errors.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import { getSetting } from '../../lib/settings.js';
+import { orderKindSql } from '../../lib/sql.js';
 import { postOrderToChat } from '../chat/service.js';
 import { TossError } from './toss.js';
 import type { TossClient, TossPayment } from './toss.js';
-import { kstDate, payGoodsName, paypleScriptUrl, paypleTimeToIso } from './payple.js';
+import { kstCompactDate, payGoodsName, paypleScriptUrl, paypleTimeToIso } from './payple.js';
 import type { PaypleClient, PaypleFields, PaypleTx } from './payple.js';
 
 export type PaymentProvider = 'toss' | 'payple';
@@ -340,7 +341,7 @@ export function applyTossPayment(db: Db, toss: TossClient, p: TossPayment): Prom
 
 /** 페이플 결제의 원거래 결제일(YYYYMMDD, 한국 날짜). 취소 · 조회에 쓴다 */
 function paypleDate(pay: PaymentRow): string {
-  return kstDate(pay.approved_at ? new Date(pay.approved_at) : new Date());
+  return kstCompactDate(pay.approved_at ? new Date(pay.approved_at) : new Date());
 }
 
 /** 페이플에 남은 금액(amount)을 취소하고 취소 뒤 상태를 돌려준다 */
@@ -467,7 +468,7 @@ export async function handlePaypleWebhook(db: Db, client: PaypleClient, body: Re
     ).rows[0];
     if (!pay) return void (await finish(null));
     const payTime = str(body.PCD_PAY_TIME).replace(/\D/g, '');
-    const payDate = pay.approved_at ? paypleDate(pay) : payTime.length >= 8 ? payTime.slice(0, 8) : kstDate(new Date());
+    const payDate = pay.approved_at ? paypleDate(pay) : payTime.length >= 8 ? payTime.slice(0, 8) : kstCompactDate(new Date());
     const tx = await client.find({ oid, payDate });
     if (!tx) return void (await finish('결제사 조회에 없음'));
     await applyProviderPayment(db, fromPaypleTx(tx, pay.payment_key ?? tx.tradeNum ?? oid), paypleCancelAll(client));
@@ -510,7 +511,7 @@ async function recordEvent(db: Db, provider: string, eventId: string, eventType:
 async function markOrderPaid(tx: SqlExecutor, orderId: string): Promise<boolean> {
   const order = (
     await tx.query<{ status: OrderStatus; kind: string }>(
-      `select status, coalesce(service_snapshot->>'kind', 'crit') as kind from orders where id = $1 for update`,
+      `select status, ${orderKindSql()} as kind from orders where id = $1 for update`,
       [orderId],
     )
   ).rows[0];

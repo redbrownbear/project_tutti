@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PaypleError, createPaypleClient, kstDate, payGoodsName } from '../src/modules/payments/payple.js';
+import { PaypleError, createPaypleClient, kstCompactDate, payGoodsName } from '../src/modules/payments/payple.js';
 import type { PaypleClient, PaypleFields, PaypleTx } from '../src/modules/payments/payple.js';
 import { fakeToss, makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';
@@ -122,7 +122,7 @@ describe('결제(페이플)', () => {
     expect(await orderStatus(orderId)).toBe('waiting_submission');
     const row = await payRow(oid);
     expect(row).toMatchObject({ status: 'done', payment_key: `trade_${oid}` });
-    expect(kstDate(new Date(row.approved_at))).toBe('20261219');
+    expect(kstCompactDate(new Date(row.approved_at))).toBe('20261219');
     const again = await success(oid);
     expect(again.headers.get('location')).toBe(`${WEB}/?paid=${orderId}&done=1`);
     expect(p.calls.filter((c) => c.op === 'confirm')).toHaveLength(1);

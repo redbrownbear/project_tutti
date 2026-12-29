@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, readBody } from '../../lib/http.js';
 import { tradeForcedOpen } from '../../lib/trade.js';
@@ -166,10 +167,7 @@ export function registerAdminSettingRoutes(app: App, deps: AppDeps) {
            on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
           [key, JSON.stringify(stored), adminId],
         );
-      await tx.query(
-        `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'setting.update', 'app_setting', $2, $3)`,
-        [adminId, key, JSON.stringify({ before: before?.value ?? null, after: stored })],
-      );
+      await audit(tx, { actorId: adminId, action: 'setting.update', targetType: 'app_setting', targetId: key, detail: { before: before?.value ?? null, after: stored } });
     });
     return c.json({ key, value: stored });
   });

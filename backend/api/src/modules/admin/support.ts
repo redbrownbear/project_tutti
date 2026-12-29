@@ -1,11 +1,11 @@
 // 관리자 고객 지원 — 1:1 문의 답변 · 신고 처리 · 자주 묻는 질문 관리.
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import { ApiError } from '../../lib/errors.js';
 import { BadRequest, idParam, readBody } from '../../lib/http.js';
 import { notify } from '../notifications/notify.js';
 import { INQUIRY_COLS, toInquiry } from '../me/support.js';
-import { audit } from '../experts/review.js';
 
 const INQUIRY_STATUSES = ['open', 'answered', 'closed'] as const;
 const REPORT_STATUSES = ['open', 'reviewing', 'resolved', 'dismissed'] as const;

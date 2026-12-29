@@ -4,7 +4,7 @@ import type { Db } from './db/types.js';
 import type { FileStorage } from './storage.js';
 import type { SocialLoginDeps } from '../modules/auth/social.js';
 import type { PaymentDeps } from '../modules/payments/service.js';
-import type { PayoutDeps } from '../modules/payouts/service.js';
+import type { PayoutDeps } from '../modules/payouts/toss.js';
 import type { PaypleHubDeps } from '../modules/payouts/payple-service.js';
 import type { BankPayoutDeps } from '../modules/payouts/bank.js';
 import type { PushSender } from '../modules/push/service.js';
@@ -79,6 +79,8 @@ export type AppEnv = {
   Variables: {
     user: CurrentUser;
     token: VerifiedToken;
+    /** requireUser를 이미 통과했는지(회원용 · 관리자용은 따로) */
+    authScope: 'member' | 'admin';
   };
 };
 

@@ -1,5 +1,6 @@
 // 학생 → 선생님 코멘트 보완 요청(웹 v4 #20 #26). 선생님 → 학생 자료 보완(revision_requested)과는 따로다.
 // 기간 · 답 기한 · 횟수는 정책값(comment_fix_request_days · comment_fix_reply_days · comment_fix_request_max).
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -309,9 +310,6 @@ export async function closeFixRequest(db: Db, adminId: string, id: string, note:
         [f.report_id, adminId, note],
       );
     }
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'fix_request.close', 'comment_fix_request', $2, $3)`,
-      [adminId, id, JSON.stringify({ note, before: f.status })],
-    );
+    await audit(tx, { actorId: adminId, action: 'fix_request.close', targetType: 'comment_fix_request', targetId: id, detail: { note, before: f.status } });
   });
 }

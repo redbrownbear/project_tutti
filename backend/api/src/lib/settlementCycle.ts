@@ -2,12 +2,12 @@
 // 주 정산은 세 값(settlement_weekly · settlement_week_start · settlement_week_payday)이 모두 있어야 켜진다 — 하나라도 없으면 달 정산 그대로.
 // 요일은 1 = 월 … 7 = 일. 날짜는 모두 한국 시간.
 import type { SqlExecutor } from './db/migrate.js';
+import { DAY_MS, KST_MS } from './kst.js';
 import { getSettings } from './settings.js';
+import { KST } from './sql.js';
 
 export type SettlementCycle = { kind: 'weekly'; weekStart: number; payWeekday: number } | { kind: 'monthly'; payDay: number | null };
 
-const KST_MS = 9 * 3600_000;
-const DAY_MS = 86400_000;
 const weekday = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 7 ? v : null);
 
 export async function getSettlementCycle(db: SqlExecutor): Promise<SettlementCycle> {
@@ -39,13 +39,13 @@ export function nextPayableAt(cycle: SettlementCycle, now: Date = new Date()): D
 
 /** 정산 묶음의 이름: 달 정산은 확정된 달(YYYY-MM), 주 정산은 확정된 주의 첫날(YYYY-MM-DD). col = 확정 시각 열 */
 export function batchKeySql(cycle: SettlementCycle, col: string): string {
-  const day = `(${col} at time zone 'Asia/Seoul')::date`;
+  const day = `(${col} ${KST})::date`;
   if (cycle.kind === 'monthly') return `to_char(${day}, 'YYYY-MM')`;
   return `to_char(${day} - ((extract(isodow from ${day})::int - ${cycle.weekStart} + 7) % 7), 'YYYY-MM-DD')`;
 }
 
 /** 묶음 이름으로 그 묶음의 정산을 고르는 조건. n = 묶음 이름이 들어가는 자리 번호 */
 export function batchWhereSql(key: string, col: string, n: number): string {
-  const day = `(${col} at time zone 'Asia/Seoul')::date`;
+  const day = `(${col} ${KST})::date`;
   return key.length === 7 ? `to_char(${day}, 'YYYY-MM') = $${n}` : `${day} between $${n}::date and $${n}::date + 6`;
 }

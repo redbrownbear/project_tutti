@@ -1,5 +1,6 @@
 import type { Db } from '../lib/db/types.js';
 import { getSetting } from '../lib/settings.js';
+import { orderKindSql } from '../lib/sql.js';
 import { notify } from '../modules/notifications/notify.js';
 import { retentionDays } from '../modules/uploads/service.js';
 import { repriceForLength } from '../modules/submissions/service.js';
@@ -218,7 +219,7 @@ export async function syncMeasuredDuration(db: Db, mediaId: string, measuredMs: 
       await tx.query<{ id: string; snapshot: ServiceSnapshot }>(
         `select o.id, o.service_snapshot as snapshot from submissions s join orders o on o.id = s.order_id
           where s.media_file_id = $1 and o.status = 'pending_payment'
-            and coalesce(o.service_snapshot->>'kind', 'crit') = 'crit'
+            and ${orderKindSql('o.')} = 'crit'
           for update of o`,
         [mediaId],
       )

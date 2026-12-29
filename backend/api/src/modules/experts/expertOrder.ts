@@ -1,12 +1,12 @@
 // 선생님 기본 순서(웹 v17 · 어드민 v8): 찾기에서 정렬을 안 골랐을 때 보이는 순서를 악기(분야)마다 관리자가 정한다.
 // 읽기 · 저장은 관리자만(/admin/*). 공개 목록은 search.ts가 sort=default · popular일 때 이 표를 쓴다.
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { BadRequest, UUID, readBody } from '../../lib/http.js';
-import { audit } from './review.js';
 import { PUBLIC_WHERE } from './service.js';
 
 export type ExpertOrderItem = {

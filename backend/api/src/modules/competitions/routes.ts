@@ -1,9 +1,9 @@
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
-import { audit } from '../experts/review.js';
+import { YMD } from '../../lib/kst.js';
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const sourceBody = z
   .object({
@@ -21,9 +21,9 @@ const sourceBody = z
 const approveBody = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
-    startsOn: z.string().regex(DATE).optional(),
-    endsOn: z.string().regex(DATE).nullable().optional(),
-    applyEndsOn: z.string().regex(DATE).nullable().optional(),
+    startsOn: z.string().regex(YMD).optional(),
+    endsOn: z.string().regex(YMD).nullable().optional(),
+    applyEndsOn: z.string().regex(YMD).nullable().optional(),
     categoryId: z.string().regex(UUID).nullable().optional(),
     place: z.string().trim().max(200).nullable().optional(),
     note: z.string().trim().max(1000).nullable().optional(),

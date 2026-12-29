@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import { ApiError } from '../../lib/errors.js';
 import { readBody } from '../../lib/http.js';
@@ -61,13 +62,7 @@ export function registerAdminTextRoutes(app: App, deps: AppDeps) {
          on conflict (event) do update set template_id = excluded.template_id, enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`,
         [event, body.templateId, body.enabled, adminId],
       );
-      await tx.query('insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, $3, $4, $5)', [
-        adminId,
-        'text_alert.update',
-        'text_alert',
-        event,
-        JSON.stringify(body),
-      ]);
+      await audit(tx, { actorId: adminId, action: 'text_alert.update', targetType: 'text_alert', targetId: event, detail: body });
     });
     return c.json({ ok: true });
   });

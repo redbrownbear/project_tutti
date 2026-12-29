@@ -1,17 +1,18 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
+import { KST, orderKindSql } from '../../lib/sql.js';
 
 /** 선생님 접수 설정. weeklyLimit이 null이면 한도 없음. 주는 한국 시간 월요일 0시부터 센다. */
 export type Intake = { weeklyLimit: number | null; paused: boolean; thisWeekCount: number; accepting: boolean };
 
-const WEEK_START = `date_trunc('week', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'`;
+const WEEK_START = `date_trunc('week', now() ${KST}) ${KST}`;
 
 export async function getIntake(db: SqlExecutor, expertId: string): Promise<Intake | null> {
   const r = (
     await db.query<{ weekly_limit: number | null; intake_paused: boolean; n: number }>(
       `select p.weekly_limit, p.intake_paused,
               (select count(*)::int from orders o
-                where o.expert_id = p.user_id and coalesce(o.service_snapshot->>'kind', 'crit') = 'crit'
+                where o.expert_id = p.user_id and ${orderKindSql('o.')} = 'crit'
                   and o.status not in ('cancelled', 'refunded') and o.created_at >= ${WEEK_START}) as n
          from expert_profiles p where p.user_id = $1`,
       [expertId],

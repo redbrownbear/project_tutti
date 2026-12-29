@@ -1,12 +1,12 @@
 // 관리자 계정 관리 — 관리자 목록, 이메일로 관리자 추가(미리 등록), 회원을 관리자로 지정 · 해제.
 // 관리자 API는 회사 도메인 Google 로그인만 통과하므로(requireAdmin) 그 도메인 이메일만 받는다.
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { idParam, readBody } from '../../lib/http.js';
-import { audit } from '../experts/review.js';
 
 export type AdminAccount = { id: string; email: string | null; displayName: string | null; grantedAt: string };
 export type AdminInvite = { email: string; createdAt: string };

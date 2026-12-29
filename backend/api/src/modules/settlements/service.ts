@@ -1,7 +1,9 @@
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSettlementCycle, nextPayableAt } from '../../lib/settlementCycle.js';
+import { orderKindSql } from '../../lib/sql.js';
 import { adjustPaidSettlement, logSettlementEvent, selfSettlementEnabled } from './tax.js';
 import { accrueReferralReward, cancelReferralRewardForRefund, makeReferralRewardsPayable } from '../referrals/service.js';
 
@@ -44,7 +46,7 @@ type Row = {
 
 const SELECT = `
   select st.id, st.order_id, st.expert_id, o.service_snapshot->>'title' as order_title,
-         coalesce(o.service_snapshot->>'kind', 'crit') as product_type,
+         ${orderKindSql('o.')} as product_type,
          st.gross_krw, st.fee_krw, st.net_krw, st.status, st.confirmed_at::text, st.payable_at::text,
          st.paid_at::text, st.failure_reason, st.is_test
     from settlements st join orders o on o.id = st.order_id`;
@@ -81,7 +83,7 @@ export function computeFee(grossKrw: number, policy: { rate_bp: number; fixed_kr
 export async function createSettlement(tx: SqlExecutor, orderId: string): Promise<boolean> {
   const order = (
     await tx.query<{ expert_id: string; amount_krw: string | number; kind: string }>(
-      `select expert_id, amount_krw, coalesce(service_snapshot->>'kind', 'crit') as kind from orders where id = $1`,
+      `select expert_id, amount_krw, ${orderKindSql()} as kind from orders where id = $1`,
       [orderId],
     )
   ).rows[0];
@@ -207,10 +209,7 @@ export async function markSettlementPaid(db: Db, adminId: string, id: string, no
       adminId,
       note ?? null,
     ]);
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'settlement.mark_paid', 'settlement', $2, $3)`,
-      [adminId, id, JSON.stringify({ note: note ?? null })],
-    );
+    await audit(tx, { actorId: adminId, action: 'settlement.mark_paid', targetType: 'settlement', targetId: id, detail: { note: note ?? null } });
   });
   return (await db.query<Row>(`${SELECT} where st.id = $1`, [id])).rows.map(toSettlement)[0]!;
 }
@@ -270,10 +269,7 @@ export async function createFeePolicy(
         [input.productType, input.rateBp, input.fixedKrw, input.note ?? null, adminId],
       )
     ).rows[0]!;
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'fee_policy.create', 'fee_policy', $2, $3)`,
-      [adminId, row.id, JSON.stringify(input)],
-    );
+    await audit(tx, { actorId: adminId, action: 'fee_policy.create', targetType: 'fee_policy', targetId: row.id, detail: input });
   });
   return listFeePolicies(db);
 }

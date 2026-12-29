@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { unlinkSocial } from '../auth/social.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import { idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { YMD } from '../../lib/kst.js';
 import { requireUser } from '../auth/middleware.js';
 import { getMyReferral } from '../referrals/service.js';
 import { favoriteIds, listFavorites, setFavorite } from './favorites.js';
@@ -15,7 +16,7 @@ const tag = z.string().trim().min(1).max(30);
 // 생년월일: 달력에 있는 날짜만(2월 30일 등은 거절)
 const day = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, '생년월일을 확인해 주세요.')
+  .regex(YMD, '생년월일을 확인해 주세요.')
   .refine((v) => {
     const t = Date.parse(`${v}T00:00:00Z`);
     return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;

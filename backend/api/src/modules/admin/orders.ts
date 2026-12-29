@@ -1,12 +1,14 @@
 // 관리자 주문 · 결제 메뉴 — 주문 검색 · 상세(상태 이력 · 결제 · 정산), 관리자 환불, 결제 내역.
 import { z } from 'zod';
 import { paymentMethodSql } from '../payments/method.js';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
 import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
+import { orderKindSql } from '../../lib/sql.js';
 import { readFeedback } from '../orders/feedback.js';
 import type { OrderFeedback } from '../orders/feedback.js';
 import { closeFixRequest, latestFixRequest, listFixRequestsForAdmin } from '../orders/fixRequests.js';
@@ -19,7 +21,6 @@ import { getOrderRow } from '../orders/service.js';
 import type { Order } from '../orders/service.js';
 import { processRefund, refundOrder } from '../payments/service.js';
 import type { PaymentStatus } from '../payments/service.js';
-import { audit } from '../experts/review.js';
 
 const KINDS = ['crit', 'lesson', 'note'] as const;
 type Kind = (typeof KINDS)[number];
@@ -372,7 +373,7 @@ export async function listOrdersForAdmin(
   }
   if (opts.kind) {
     params.push(opts.kind);
-    where.push(`coalesce(o.service_snapshot->>'kind', 'crit') = $${params.length}`);
+    where.push(`${orderKindSql('o.')} = $${params.length}`);
   }
   if (opts.cursor) {
     params.push(opts.cursor.createdAt, opts.cursor.id);
@@ -509,7 +510,7 @@ export async function listPaymentsForAdmin(
   }
   if (opts.kind) {
     params.push(opts.kind);
-    where.push(`coalesce(o.service_snapshot->>'kind', 'crit') = $${params.length}`);
+    where.push(`${orderKindSql('o.')} = $${params.length}`);
   }
   if (opts.q) {
     params.push(likeParam(opts.q));

@@ -3,11 +3,12 @@
  * 세율은 코드에 두지 않고 tax_rules(소득 구분 · 기간별)에서 읽는다. 어느 소득으로 볼지는 선생님 세무 정보(expert_tax_profiles).
  * 2026-12-21 기획서 v1.0: 세율 · 소득 구분 · 절사 · 소액부징수 기준은 세무사 확인 전 임시다.
  */
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
-import { validBusinessNumber } from '../experts/business.js';
+import { validBusinessNumber } from '../../lib/businessNumber.js';
 import { encryptAccount } from '../../lib/crypto.js';
 import { parseRrn, rrnOpen } from './rrn.js';
 
@@ -144,10 +145,7 @@ export async function createTaxRule(
         [input.incomeType, input.incomeRateBp, input.localRateBp, input.note ?? null, adminId],
       )
     ).rows[0]!;
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'tax_rule.create', 'tax_rule', $2, $3)`,
-      [adminId, row.id, JSON.stringify(input)],
-    );
+    await audit(tx, { actorId: adminId, action: 'tax_rule.create', targetType: 'tax_rule', targetId: row.id, detail: input });
   });
   return listTaxRules(db);
 }

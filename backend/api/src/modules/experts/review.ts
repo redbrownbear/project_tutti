@@ -1,3 +1,5 @@
+// 선생님 심사: 심사 목록 · 승인/반려 · 자격 해제. 관리자 API(admin/routes.ts)와 테스트 선생님 자동 승인이 쓴다.
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -97,17 +99,6 @@ type ReviewRow = {
   has_account: boolean;
   has_note: boolean;
 };
-
-/** 관리자 작업 기록. 같은 트랜잭션 안에서 남겨, 작업이 되돌려지면 기록도 남지 않는다. */
-export async function audit(
-  tx: SqlExecutor,
-  entry: { actorId: string; action: string; targetType: string; targetId: string; detail?: unknown },
-) {
-  await tx.query(
-    'insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, $2, $3, $4, $5)',
-    [entry.actorId, entry.action, entry.targetType, entry.targetId, JSON.stringify(entry.detail ?? {})],
-  );
-}
 
 /** 상태별 전문가 프로필. 검토 대기는 먼저 요청한 순서(오래된 것부터). */
 export async function listExpertsForReview(

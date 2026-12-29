@@ -8,7 +8,7 @@ import { transitionOrder } from '../src/modules/orders/orderStates.js';
 import type { PaymentDeps } from '../src/modules/payments/service.js';
 import type { BankPayoutDeps } from '../src/modules/payouts/bank.js';
 import type { PaypleHubDeps } from '../src/modules/payouts/payple-service.js';
-import type { PayoutDeps } from '../src/modules/payouts/service.js';
+import type { PayoutDeps } from '../src/modules/payouts/toss.js';
 import { TossError } from '../src/modules/payments/toss.js';
 import type { TossClient, TossPayment } from '../src/modules/payments/toss.js';
 import { freshDb } from './helpers.js';

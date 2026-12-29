@@ -4,6 +4,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { youtubeIdOf } from '../../lib/youtube.js';
+import { orderKindSql } from '../../lib/sql.js';
 import { ACTIVE_LESSON_STATUSES } from './schedule.js';
 
 export type LessonMaterial = {
@@ -134,7 +135,7 @@ export async function pastFeedback(db: SqlExecutor, userId: string, orderId: str
               (select s.id from submissions s where s.order_id = o.id order by s.seq desc limit 1) as submission_id
          from orders o
         where o.buyer_id = $1 and o.expert_id = $2 and o.delivered_at is not null
-          and coalesce(o.service_snapshot->>'kind', 'crit') = 'crit' and o.status <> 'refunded'
+          and ${orderKindSql('o.')} = 'crit' and o.status <> 'refunded'
         order by o.delivered_at desc limit 30`,
       [o.buyer_id, o.expert_id],
     )
