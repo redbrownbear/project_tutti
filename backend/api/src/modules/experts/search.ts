@@ -240,10 +240,11 @@ function styleHitsSql(styles: string[], add: Add): string | null {
   return words.length ? words.map((w) => `(case when ${STYLE_TEXT} ~* ${add(w)} then 1 else 0 end)`).join(' + ') : null;
 }
 
+/** 교수진(정교수 · 부교수 · 조교수) 선생님 — 찾기 필터와 관리자 주문 목록이 같이 쓴다. p = expert_profiles */
+export const IS_PROFESSOR = `(p.professor_type = 'professor' or exists (select 1 from jsonb_array_elements(coalesce(p.career->'teaching', '[]')) t where t->>'role' in ('full', 'assoc')))`;
+
 const careerSql = (f: (typeof CAREER_FLAGS)[number]): string => {
-  if (f === 'professor') {
-    return `(p.professor_type = 'professor' or exists (select 1 from jsonb_array_elements(coalesce(p.career->'teaching', '[]')) t where t->>'role' in ('full', 'assoc')))`;
-  }
+  if (f === 'professor') return IS_PROFESSOR;
   if (f === 'teaching') {
     return `(jsonb_array_length(coalesce(p.career->'teaching', '[]')) > 0 or exists (select 1 from expert_schools es where es.expert_id = p.user_id and es.relation = 'teaching'))`;
   }

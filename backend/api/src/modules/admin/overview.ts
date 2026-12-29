@@ -21,8 +21,11 @@ export async function settlementBatches(db: SqlExecutor, cycle: SettlementCycle)
             count(*) filter (where st.status = 'held')::int as held,
             count(*) filter (where st.status in ('paid', 'adjusted'))::int as paid,
             count(*) filter (where st.status = 'processing')::int as processing,
+            coalesce(sum(rr.amount_krw), 0)::text as reward,
             min(st.payable_at)::text as pay_at
-       from settlements st where ${REAL_SETTLED}
+       from settlements st
+       left join referral_rewards rr on rr.order_id = st.order_id and rr.status <> 'cancelled' -- 주문마다 하나(유일)
+      where ${REAL_SETTLED}
       group by 1 order by 1 desc limit 60`,
   );
   return rows.map((r) => ({
@@ -36,6 +39,7 @@ export async function settlementBatches(db: SqlExecutor, cycle: SettlementCycle)
     held: Number(r.held),
     paid: Number(r.paid),
     processing: Number(r.processing),
+    rewardKrw: Number(r.reward),
     payAt: r.pay_at as string | null,
   }));
 }

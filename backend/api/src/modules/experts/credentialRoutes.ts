@@ -20,6 +20,7 @@ import {
   toSchool,
   updateDetails,
 } from './credentials.js';
+import { linkSchoolName, listSchoolsForAdmin, listUnlistedSchools } from './schools.js';
 import { getPublicExpert } from './service.js';
 
 /** 유튜브 주소만(보기 · 짧은 주소 · 쇼츠 · 임베드) */
@@ -160,7 +161,13 @@ export function registerAdminCredentialRoutes(app: App, deps: AppDeps) {
     return c.json({ media: await reviewMedia(deps.db, c.get('user').id, id, false, reason) });
   });
 
-  app.get('/admin/schools', async (c) => c.json({ schools: await listSchools(deps.db, c.req.query('q')?.trim() || undefined, true) }));
+  app.get('/admin/schools', async (c) => c.json({ schools: await listSchoolsForAdmin(deps.db, c.req.query('q')?.trim() || undefined) }));
+  app.get('/admin/schools/unlisted', async (c) => c.json({ schools: await listUnlistedSchools(deps.db) }));
+  app.post('/admin/schools/:id/link', async (c) => {
+    const id = idParam(c, '학교가 없어요.');
+    const { name } = await readBody(c, z.object({ name: z.string().trim().min(1).max(100) }).strict());
+    return c.json(await linkSchoolName(deps.db, c.get('user').id, id, name));
+  });
   app.post('/admin/schools', async (c) => {
     const b = await readBody(c, schoolBody);
     const r = await deps.db.query<Parameters<typeof toSchool>[0]>(

@@ -18,12 +18,22 @@ const FILE_KIND_SQL = `case ${Object.entries(FILE_KINDS).map(([k, w]) => `when $
 /** 저장소에 남아 있는 파일(인덱스 media_files_stored_idx와 같은 조건) */
 const STORED = `m.status in ('uploaded', 'expired', 'delete_failed')`;
 const PAGE = 100;
+const ID_PREFIX = /^[0-9a-f-]{4,36}$/i;
 
 /** 저장소 사용량과 최근 파일. 저장 경로는 내보내지 않는다 */
-export async function filesOverview(db: SqlExecutor, opts: { kind?: FileKind | undefined; expired?: boolean; offset: number }) {
+export async function filesOverview(db: SqlExecutor, opts: { kind?: FileKind | undefined; expired?: boolean; q?: string | undefined; offset: number }) {
   const where: string[] = [STORED];
+  const params: unknown[] = [opts.offset];
   if (opts.kind) where.push(`(${FILE_KINDS[opts.kind]})`);
   if (opts.expired) where.push('m.expires_at < now()');
+  if (opts.q) {
+    // 파일 번호 · 주문번호 = id 앞자리(화면에 보이는 여덟 글자). id가 아닌 글자는 아무것도 찾지 않는다
+    if (!ID_PREFIX.test(opts.q)) where.push('false');
+    params.push(`${opts.q.toLowerCase().replace(/[\\%_]/g, '')}%`);
+    where.push(`(m.id::text like $2
+      or m.id in (select unnest(array[s.media_file_id, s.score_file_id]) from submissions s where s.order_id::text like $2)
+      or m.id in (select unnest(array[c.attachment_file_id, c.voice_file_id]) from comments c join submissions s on s.id = c.submission_id where s.order_id::text like $2))`);
+  }
   const [usage, list] = await Promise.all([
     db.query<{ kind: string; n: number; bytes: string; expired: number }>(
       `select ${FILE_KIND_SQL} as kind, count(*)::int as n, sum(m.file_size)::text as bytes, count(*) filter (where m.expires_at < now())::int as expired
@@ -36,7 +46,7 @@ export async function filesOverview(db: SqlExecutor, opts: { kind?: FileKind | u
                        (select s.order_id from comments c join submissions s on s.id = c.submission_id where c.attachment_file_id = m.id or c.voice_file_id = m.id limit 1))::text as order_id
          from media_files m left join users u on u.id = m.owner_id
         where ${where.join(' and ')} order by m.created_at desc, m.id desc limit ${PAGE + 1} offset $1`,
-      [opts.offset],
+      params,
     ),
   ]);
   return {
@@ -66,7 +76,7 @@ export function registerAdminFileRoutes(app: App, deps: AppDeps) {
     if (kind && !Object.hasOwn(FILE_KINDS, kind)) throw new BadRequest('kind가 올바르지 않아요.');
     const offset = Number.parseInt(c.req.query('offset') ?? '0', 10);
     if (!Number.isInteger(offset) || offset < 0 || offset > 100_000) throw new BadRequest('offset이 올바르지 않아요.');
-    return c.json(await filesOverview(deps.db, { kind: kind as FileKind | undefined, expired: c.req.query('expired') === '1', offset }));
+    return c.json(await filesOverview(deps.db, { kind: kind as FileKind | undefined, expired: c.req.query('expired') === '1', q: c.req.query('q')?.trim() || undefined, offset }));
   });
 
   app.get('/admin/media/deletion-failures', async (c) => {

@@ -4,6 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { batchKeySql, getSettlementCycle } from '../../lib/settlementCycle.js';
 import { KST, KST_TODAY, kstDayStart, orderKindSql, REAL_PAID } from '../../lib/sql.js';
 import { critDraftSql } from '../orders/orderStates.js';
+import { UNLISTED_COUNT } from '../experts/schools.js';
 import { ORDER_VIEWS } from './orders.js';
 
 const TODAY = kstDayStart(KST_TODAY);
@@ -36,6 +37,7 @@ const NUMBERS = {
   scoreMissing: orders(`${ORDER_VIEWS.score_missing} and o.status = 'feedback_completed'`),
   pendingAnonymity: `select count(*) from expert_profiles where anon_status = 'pending'`,
   pendingCareerLines: `select count(*) from expert_profiles where career_line is not null and career_line_status = 'pending'`,
+  unlistedSchools: UNLISTED_COUNT,
   pendingCandidates: `select count(*) from schedule_candidates where status = 'pending'`,
 } as const;
 type NumberKey = keyof typeof NUMBERS;

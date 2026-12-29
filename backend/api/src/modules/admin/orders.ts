@@ -9,6 +9,7 @@ import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } fr
 import { encodeCursor } from '../../lib/pagination.js';
 import type { Cursor } from '../../lib/pagination.js';
 import { orderKindSql } from '../../lib/sql.js';
+import { IS_PROFESSOR } from '../experts/search.js';
 import { readFeedback } from '../orders/feedback.js';
 import type { OrderFeedback } from '../orders/feedback.js';
 import { closeFixRequest, latestFixRequest, listFixRequestsForAdmin } from '../orders/fixRequests.js';
@@ -24,6 +25,8 @@ import type { PaymentStatus } from '../payments/service.js';
 
 const KINDS = ['crit', 'lesson', 'note'] as const;
 type Kind = (typeof KINDS)[number];
+const TIERS = ['professor', 'regular'] as const;
+type Tier = (typeof TIERS)[number];
 const PAYMENT_STATUSES = ['ready', 'done', 'canceled', 'partial_canceled', 'failed'] as const;
 
 type Person = { id: string; displayName: string | null; email: string | null };
@@ -326,6 +329,8 @@ export async function listOrdersForAdmin(
     genre?: string | undefined;
     category?: string | undefined;
     scores?: boolean | undefined;
+    /** 선생님 구분: 교수진 · 일반 */
+    tier?: Tier | undefined;
     /** due: 마감 빠른 순(offset으로 넘긴다). 없으면 최신 순(cursor) */
     sort?: 'due' | undefined;
     offset?: number | undefined;
@@ -371,6 +376,7 @@ export async function listOrdersForAdmin(
     params.push(opts.scores);
     where.push(`coalesce((select s.want_scores from submissions s where s.order_id = o.id order by s.seq desc limit 1), false) = $${params.length}`);
   }
+  if (opts.tier) where.push(`${opts.tier === 'professor' ? '' : 'not '}exists (select 1 from expert_profiles p where p.user_id = o.expert_id and ${IS_PROFESSOR})`);
   if (opts.kind) {
     params.push(opts.kind);
     where.push(`${orderKindSql('o.')} = $${params.length}`);
@@ -562,6 +568,7 @@ export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
         kind: kind as Kind | undefined,
         overdue: c.req.query('overdue') === '1',
         view: oneOf(c.req.query('view'), Object.keys(ORDER_VIEWS) as OrderView[], 'view'),
+        tier: oneOf(c.req.query('tier'), TIERS, 'tier'),
         genre: oneOf(c.req.query('genre'), ['classical', 'popular', 'gugak'], 'genre'),
         category: uuidOf(c.req.query('category'), 'category'),
         scores: { '1': true, '0': false }[c.req.query('scores') ?? ''],

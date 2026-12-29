@@ -24,6 +24,7 @@ import { registerAdminLessonRoutes } from './lessons.js';
 import { launchChecks } from './launch.js';
 import { listExpertsForReview, reviewExpert, revokeExpert } from '../experts/review.js';
 import { registerAdminSupportRoutes } from './support.js';
+import { registerAdminNoticeRoutes } from './notices.js';
 import { registerAdminUserRoutes } from './users.js';
 import { registerAdminTextRoutes } from '../texts/routes.js';
 import { registerAdminAccountRoutes } from './admins.js';
@@ -97,6 +98,7 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
   registerAdminOrderRoutes(app, deps);
   registerAdminLessonRoutes(app, deps);
   registerAdminSupportRoutes(app, deps);
+  registerAdminNoticeRoutes(app, deps);
   registerAdminSettlementRoutes(app, deps);
   registerAdminPayoutRoutes(app, deps);
   registerAdminBankPayoutRoutes(app, deps);
