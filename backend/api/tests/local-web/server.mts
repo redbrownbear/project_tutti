@@ -9,17 +9,33 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fakeToss, makeWorld } from '../fixtures.js';
 import { createTestIdentityClient } from '../../src/modules/payouts/identity.js';
+import type { IdentityClient } from '../../src/modules/payouts/identity.js';
+import { createInicisIdentityClient } from '../../src/modules/payouts/inicis.js';
+import { createTestTextClient } from '../../src/modules/texts/solapi.js';
+import { seedCbcEncrypt } from '../../src/lib/seed.js';
 import { seedRich } from './seed.mjs';
 
 const PORT = Number(process.argv[2] ?? 5173);
 const DIST = process.env.WEB_DIST === '1';
 const ROOT = resolve(import.meta.dirname, DIST ? '../../../../dist' : '../../../../apps');
 const t = fakeToss();
+// LOCAL_INICIS=1 이면 본인인증을 이니시스 창 방식으로(창은 브라우저 도구가 sa.inicis.com을 가로채 흉내 낸다. 늘 '김선생'으로 인증됨)
+const seedKey = Buffer.from('0123456789abcdef');
+const seedIv = 'local-seed-iv-16';
+const lock = (v: string) => seedCbcEncrypt(seedKey, Buffer.from(seedIv), Buffer.from(v)).toString('base64');
+let lastTx = '';
+const inicis = createInicisIdentityClient(
+  { mid: 'LOCALMID00', apiKey: 'local', seedIv, returnUrl: `http://127.0.0.1:${PORT}/__api/settlements/identity/return` },
+  (async () => new Response(JSON.stringify({ resultCode: '0000', txId: 'LOCALTX', mTxId: lastTx, userName: lock('김선생'), userBirthday: lock('19850302') }))) as unknown as typeof fetch,
+);
+const identity: IdentityClient =
+  process.env.LOCAL_INICIS === '1' ? { ...inicis, start: (uid, id) => ((lastTx = id), inicis.start(uid, id)) } : createTestIdentityClient();
 const w = await makeWorld({
   payments: { toss: t.toss, clientKey: 'test_ck_local' },
   // 가짜 은행: 접수만 하고, 조회하면 성공
-  bankPayout: { accountKey: Buffer.alloc(32, 7), identity: createTestIdentityClient(), transfer: { name: 'local', send: async () => ({ state: 'pending' as const }), lookup: async () => ({ state: 'success' as const, bankRef: 'LOCAL' }) } },
+  bankPayout: { accountKey: Buffer.alloc(32, 7), identity, webBaseUrl: `http://127.0.0.1:${PORT}`, transfer: { name: 'local', send: async () => ({ state: 'pending' as const }), lookup: async () => ({ state: 'success' as const, bankRef: 'LOCAL' }) } },
   jobsToken: 'local-jobs',
+  texts: { client: createTestTextClient(), webBaseUrl: `http://127.0.0.1:${PORT}`, testNumbersOnly: true },
   liveKit: { url: 'ws://127.0.0.1:7880', apiKey: 'devkey', apiSecret: 'secret-secret-secret-secret-secret' },
 });
 
