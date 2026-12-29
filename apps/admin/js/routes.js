@@ -26,6 +26,7 @@ import { schedulesPage } from "./pages/schedules.js";
 import { settlementsPage } from "./pages/settlements.js";
 import { taxPage } from "./pages/tax.js";
 import { inquiriesPage, reportsPage } from "./pages/support.js";
+import { textsPage } from "./pages/texts.js";
 import { usersPage } from "./pages/users.js";
 
 export const MENU = [
@@ -76,6 +77,7 @@ export const MENU = [
       { path: "/files", label: "파일", badge: "deleteFailed", desc: "저장소 사용량 · 보관 기한 · 지우지 못한 파일", page: filesPage },
       { path: "/reports", label: "리뷰 · 분쟁", badge: "openReports", desc: "리뷰 · 학생 신고 · 분쟁 처리", page: reportsPage },
       { path: "/inquiries", label: "문의 · 공지", badge: "openInquiries", desc: "1:1 문의 · 자주 묻는 질문", page: inquiriesPage },
+      { path: "/texts", label: "알림톡 · 문자", desc: "자동으로 나가는 알림톡 · 문자의 문구와 템플릿, 발송 기록", page: textsPage },
       { path: "/stats", label: "통계", desc: "거래액 · 수수료 수익 · 회신일 · 재신청률", page: statsPage },
     ],
   },

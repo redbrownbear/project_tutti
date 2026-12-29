@@ -16,7 +16,9 @@ const OBJ = {
 // 숫자 목록 칸(쉼표로 입력)
 const LIST = new Set(["optionsKrw"]);
 // 켬 · 끔 값
-const BOOL = new Set(["settlement_weekly", "trade_open", "bank_auto_transfer_enabled", "tax_rrn_open", "business_teacher_withholding", "customer_info_required", "payout_identity_required", "settlement_biz_doc_required", "settlement_bankbook_doc_required", "payout_account_open", "payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "teacher_preregistration_open", "teacher_business_required", "self_settlement_enabled"]);
+const BOOL = new Set(["text_alerts_enabled", "settlement_weekly", "trade_open", "bank_auto_transfer_enabled", "tax_rrn_open", "business_teacher_withholding", "customer_info_required", "payout_identity_required", "settlement_biz_doc_required", "settlement_bankbook_doc_required", "payout_account_open", "payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "teacher_preregistration_open", "teacher_business_required", "self_settlement_enabled"]);
+// 글자 값
+const TEXT = new Set(["text_test_numbers"]);
 // 날짜 · 시각 값(한국 시간으로 넣고 보여 준다, 서버에는 +09:00이 붙은 ISO로)
 const TIME = new Set(["referral_event_starts_at", "referral_event_ends_at"]);
 // 구분 · 화면 이름 · 설명(시안 어드민 v8). 여기 없는 새 정책은 서버가 준 이름 그대로 「그 밖」에 보인다.
@@ -69,6 +71,8 @@ const META = {
   media_download_limit: ["영상 · 파일", "원본 영상 내려받기 횟수", "파일 · 사람마다. 재생은 세지 않아요", "번"],
   video_compress_max_short_px: ["영상 · 파일", "올린 영상 자동 압축", "짧은 변 최대 화소. 비우면 압축하지 않아요", "px"],
   face_blur_auto_enabled: ["영상 · 파일", "얼굴 자동 가리기", "끄면 학생이 직접 가린 영상을 올려요"],
+  text_alerts_enabled: ["운영 스위치", "알림톡 · 문자 자동 발송", "솔라피 키를 넣은 뒤에 켜요. 문구 · 템플릿은 「알림톡 · 문자」 메뉴"],
+  text_test_numbers: ["운영 스위치", "알림톡 · 문자 시험 번호", "개발 환경은 여기 적은 휴대폰 번호로만 보내요. 여러 개는 쉼표로 나눠요"],
   customer_info_required: ["운영 스위치", "고객정보가 있어야 신청 · 구매", "켜면 생년월일 · 연락처를 적은 회원만 코멘트 신청 · 악보 구매를 할 수 있어요. 가입 때는 나중에 하기로 미룰 수 있어요"],
   trade_open: ["운영 스위치", "거래 열기", "주문 · 악보 구매 · 결제. PG 연결 뒤에 켜요"],
   payment_test_mode: ["운영 스위치", "테스트 결제", "결제창 없이 결제 완료. 출시 전에 꺼요"],
@@ -151,10 +155,11 @@ export async function policiesPage(el, { query }) {
       ? [{ key: "v", label: s.label, type: "select", value: s.value == null ? "" : String(s.value), options: [["", "정하지 않음"], ["true", "켬"], ["false", "끔"]] }]
       : parts
         ? parts.map(([k, label]) => (LIST.has(k) ? { key: k, label, value: (s.value?.[k] ?? []).join(", ") } : { key: k, label, type: "number", value: s.value?.[k] ?? "" }))
-        : [{ key: "v", label: s.label, type: "number", value: s.value ?? "" }];
+        : [{ key: "v", label: s.label, ...(TEXT.has(s.key) ? {} : { type: "number" }), value: s.value ?? "" }];
     // 창 안에서 값을 확인하고 저장한다(틀려도 적은 값이 남는다)
     const toValue = (v) => {
       if (bool) return { value: v.v === "" ? null : v.v === "true" };
+      if (TEXT.has(s.key)) return { value: String(v.v ?? "").trim() || null };
       if (time) return v.v ? { value: `${v.v.length === 16 ? `${v.v}:00` : v.v}+09:00` } : { value: null };
       const x = { ...v };
       for (const k of Object.keys(x)) {

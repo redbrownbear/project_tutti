@@ -122,6 +122,8 @@ export const api = {
 
   // 설정
   policies: () => client.get("/admin/settings"),
+  textAlerts: () => client.get("/admin/text-alerts"),
+  saveTextAlert: (event, body) => client.put(`/admin/text-alerts/${event}`, body),
   updatePolicy: (key, value) => client.put(`/admin/settings/${key}`, { value }),
   feePolicies: () => client.get("/admin/fee-policies"),
   createFeePolicy: (input) => client.post("/admin/fee-policies", input),

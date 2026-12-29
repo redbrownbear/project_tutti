@@ -12,7 +12,7 @@ const ACTION = {
   "note.approve": "악보 승인", "note.reject": "악보 반려", "note.suspend": "악보 판매 중지",
   "order.refund": "관리자 환불", "order.retry_refund": "환불 다시 시도",
   "inquiry.answer": "문의 답변", "report.reviewing": "신고 확인 시작", "report.resolved": "신고 조치", "report.dismissed": "신고 기각",
-  "review.hide": "리뷰 숨김", "review.show": "리뷰 다시 보임", "setting.update": "정책 변경",
+  "review.hide": "리뷰 숨김", "review.show": "리뷰 다시 보임", "setting.update": "정책 변경", "text_alert.update": "알림톡 설정",
   "career_line.verify": "대표 경력 한 줄 확인", "career_line.fix_request": "대표 경력 한 줄 수정 요청",
   "anonymity.approve": "이름 가리기 승인", "anonymity.reject": "이름 가리기 반려", "anonymity.revoke": "실명으로 되돌림",
   "fee_policy.create": "수수료 추가", "settlement.mark_paid": "수동 지급 완료", "payout.create": "지급 요청", "media.retry_delete": "파일 다시 지우기",
