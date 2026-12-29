@@ -85,6 +85,15 @@ export function createRouter(routes, outlet, { notFound, before, after } = {}) {
     if (e.key === "Escape" && pop && !e.defaultPrevented && document.body.lastElementChild === pop.layer) closePop();
   });
 
+  const routeOf = (path) => compiled.find((c) => c.regex.test(path))?.route;
+  // 링크에 마우스를 올리거나 손을 대면 그 화면 코드를 미리 받아 둔다(누른 뒤 기다리지 않게)
+  const warm = (e) => {
+    const a = e.target.closest?.("a[href]");
+    if (a && a.origin === location.origin && isAppPath(a.pathname)) routeOf(a.pathname)?.page?.load?.().catch(() => {});
+  };
+  document.addEventListener("pointerover", warm, { passive: true });
+  document.addEventListener("focusin", warm);
+
   let popBase = "/"; // 지금 페이지로 그려진 화면의 주소
   let seq = 0;
   async function resolve(ev) {
@@ -104,6 +113,7 @@ export function createRouter(routes, outlet, { notFound, before, after } = {}) {
       const params = Object.fromEntries(keys.map((k, i) => [k, decodeURIComponent(match[i + 1])]));
       const query = Object.fromEntries(new URLSearchParams(queryPart));
       const ctx = { path, params, query, isCurrent: () => my === seq };
+      route.page?.load?.().catch(() => {}); // 로그인 확인을 기다리는 동안 화면 코드를 같이 받는다(실패는 아래 route.page가 처리)
       const redirect = before ? await before(route, ctx) : null;
       if (my !== seq) return;
       if (redirect) {

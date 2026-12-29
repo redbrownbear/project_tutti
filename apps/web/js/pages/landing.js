@@ -194,6 +194,9 @@ function heroCard(x, i, n) {
 }
 const teacherChip = (x, hidden) => html`<a class="lf-tc" href="/teachers/${x.id}"${hidden ? raw(' tabindex="-1" aria-hidden="true"') : ""}>${pic(forLanding(x), "w5pic ph")}<span class="tx"><b>${x.displayName}</b><small>${labelOf(x)}${instOf(x) ? ` · ${instOf(x)}` : ""}</small></span><span class="rt">${x.stats?.reviewCount ? html`<i>★</i>${Number(x.stats.averageStars ?? 0).toFixed(1)}` : t("landing.lb_new")}</span></a>`;
 
+// 선생님 목록을 받는 동안 카드 자리(같은 크기의 빈 카드) — 받은 뒤 화면이 밀리지 않게
+const WAIT_CARDS = html`<div class="lf-hc" aria-hidden="true"><div class="lf-car"><div class="hcar wt">${[-1, 1, 0].map((d) => html`<div class="hcd" style="transform:translateX(${d * 106}%) translateY(${d * d * 9}px) rotate(${d * 3.2}deg) scale(${1 - d * d * 0.085});opacity:${d ? 0.62 : 1}"><div class="hph"></div><div class="in"><b>&nbsp;</b><small>&nbsp;</small></div></div>`)}</div></div><div class="hdots">&nbsp;</div></div>`;
+
 function landingHtml(data, notes) {
   const S = statsOf(data);
   const top = data.list.slice().sort(rank);
@@ -233,7 +236,7 @@ function landingHtml(data, notes) {
     <h1><span>${t("v15.h1a")}</span> <span>${t("v15.h1b")}</span> <span class="o">${t("v15.h1c")}</span></h1>
     <p class="w15hp">${t("v15.hero_l1")} <br><b>${t("v16.hero_b")}</b> ${t("v16.hero_c")}</p>
     <div class="lf-cta"><a class="lf-bt or" href="/find">${t("landing.start")}${svg(I.ar, 2)}</a><a class="lf-bt gh" href="/join">${t("header.become_teacher")}</a></div>
-  </div>${hero.length ? html`<div class="lf-hc"><div class="lf-car"><div class="hcar" id="fhcar">${hero.map((x, i) => heroCard(x, i, hero.length))}</div></div>
+  </div>${data.loading ? WAIT_CARDS : hero.length ? html`<div class="lf-hc"><div class="lf-car"><div class="hcar" id="fhcar">${hero.map((x, i) => heroCard(x, i, hero.length))}</div></div>
     <div class="hdots"><button type="button" data-fhm="-1" aria-label="${t("find.prev")}">‹</button>${hero.map((_, i) => html`<i data-fhi="${i}"></i>`)}<button type="button" data-fhm="1" aria-label="${t("find.next")}">›</button></div></div>` : ""}</div></section>
 
   <section class="lf-sec"><div class="lf-in">${head("", mark(t("v15.one_title")))}
@@ -342,6 +345,11 @@ function animate(root) {
     return;
   }
   every(3000, () => !hover && !document.hidden && heroGo(1));
+  // 이미 화면에 보이는 칸은 숨겼다가 다시 띄우지 않는다
+  each("[data-lfr]", (e) => {
+    const r = e.getBoundingClientRect();
+    if (r.top < innerHeight && r.bottom > 0) e.classList.add("in");
+  });
   root.classList.add("js");
   const io = new IntersectionObserver((es) => es.forEach((en) => {
     const el = en.target;
@@ -414,15 +422,42 @@ function animate(root) {
   frame();
 }
 
-export async function landingPage(el) {
-  // 선생님 목록 · 악보 · 정책값을 못 받아도 소개는 보여 준다(그 칸만 빠지거나 숫자 없이 쓴다)
+/** 받은 값으로 달라진 칸(section)만 바꿔 끼운다. 그대로인 칸은 건드리지 않아 보던 자리가 흔들리지 않는다 */
+function patch(root, before, after) {
+  const parse = (s) => new DOMParser().parseFromString(s, "text/html").querySelector(".lf");
+  const old = [...parse(before).children];
+  const now = [...parse(after).children];
+  const live = root.querySelector(".lf");
+  const key = (sec) => `${sec.className} ${sec.querySelector("h1, h2")?.textContent ?? ""}`;
+  let at = 0;
+  for (const sec of now) {
+    const cur = live.children[at];
+    const was = old[at];
+    if (was && key(was) === key(sec)) {
+      if (was.outerHTML !== sec.outerHTML) cur.replaceWith(sec);
+    } else {
+      // 선생님이 있을 때만 나오는 칸
+      live.insertBefore(sec, cur ?? null);
+      old.splice(at, 0, sec);
+    }
+    at++;
+  }
+}
+
+export async function landingPage(el, ctx) {
+  // 글과 그림은 서버를 기다리지 않고 바로 보여 주고, 선생님 카드 · 악보 링크 · 정책 숫자는 받는 대로 채운다.
+  // 못 받아도 소개는 그대로 남는다(그 칸만 빠지거나 숫자 없이 쓴다)
+  const first = String(landingHtml({ list: [], more: false, loading: true }, []));
+  el.innerHTML = first;
+  const root = el.querySelector(".ldF");
   const [data, notes, pol] = await Promise.all([
     loadTeachers().catch(() => ({ list: [], more: false })),
     api.market({ sort: "popular" }).then((r) => r.notes ?? []).catch(() => []),
     api.refundPolicy().catch(() => null),
   ]);
+  if (ctx?.isCurrent && !ctx.isCurrent()) return;
   data.deadlineHours = pol?.orderFeedbackDeadlineHours ?? null;
   data.fixDays = pol?.commentFixRequestDays ?? null;
-  el.innerHTML = String(landingHtml(data, notes));
-  animate(el.querySelector(".ldF"));
+  patch(root, first, String(landingHtml(data, notes)));
+  animate(root);
 }

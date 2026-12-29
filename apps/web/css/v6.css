@@ -550,6 +550,10 @@ a.fme { text-decoration: none; }
 .ldF .hcd b{font-size:20px;font-weight:800}
 .ldF .hcd small{color:var(--od)}
 .ldF .hcd.on{box-shadow:0 34px 60px -28px #7a250099,0 0 0 2px var(--o)}
+/* 선생님 목록을 받는 동안의 빈 카드 */
+.ldF .hcar.wt .hcd{cursor:default}
+.ldF .hcar.wt .hph{background:#F1F0EC}
+.ldF .lf-hc[aria-hidden] .hdots{height:34px}
 .ldF .hdots{margin:-22px 0 0;position:relative}
 .ldF .hdots i{background:#19191726}
 .ldF .hdots i.on{background:var(--o)}

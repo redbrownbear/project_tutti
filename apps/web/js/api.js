@@ -8,7 +8,9 @@ export { ApiError } from "./shared/api/client.js";
 const client = createApiClient({
   baseUrl: window.APP_CONFIG?.apiBaseUrl ?? "",
   getIdToken,
-  onUnauthorized: () => {
+  onUnauthorized: ({ hadToken }) => {
+    // 로그인이 풀린 줄 모르고 먼저 그린 화면(session.js)에서 온 물음이면, 로그인 없이 보는 화면은 그대로 둔다
+    if (!hadToken && /^\/($|find|about|market|teachers\/|help|schedules|terms|privacy|refund)/.test(location.pathname)) return;
     if (!location.pathname.startsWith("/login")) go("/login");
   },
 });

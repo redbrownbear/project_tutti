@@ -3,24 +3,17 @@
 // 「내 맞춤」 필터는 가입할 때 고른 목적 · 단계 · 음악이 미리 골라져 있고 실제로 거른다. 바꾼 값은 이 탭에서만 기억하고 가입 때 답은 고치지 않는다.
 // 걸러내기 · 순서는 모두 서버가 한다. 정렬을 안 고르면 관리자가 악기마다 정한 순서(sort=default)다.
 import { api } from "../api.js";
-import { session, whenReady } from "../session.js";
+import { FIND_KEY, session, whenReady } from "../session.js";
 import { busy, html, raw, state, toast } from "../shared/ui.js";
 import { go } from "../router.js";
 import { STUDENT_LEVELS, TYPES, ageOf, asksLevel, asksMusicStyle, fitMusicStyle, instGroups, isEtcLevel, levelName, levelValue, musicStyleHtml, musicStylesFor, styleName, toggleMusicStyle } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
-import { landingPage } from "./landing.js";
 import { IC, bindCards, markFav, teacherCard } from "./v6-parts.js";
 import { RAIL_BAR, bindRails, drawRail } from "../rail.js";
 
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
 const PAGE = 48;
 const RAIL = 8;
-
-/** "/": 로그인 전이면 소개, 로그인 뒤면 선생님 찾기 */
-export async function homePage(el, ctx) {
-  await whenReady();
-  return session.user ? findPage(el, ctx) : landingPage(el, ctx);
-}
 
 // 필터 알약(목적 · 음악 · 단계 뒤에 오는 것들). multi는 하나라도 맞으면 나온다. 값은 GET /experts의 같은 이름 칸으로 간다
 const FILTERS = [
@@ -47,11 +40,44 @@ function remembered() {
   }
 }
 
+// 가입 때 고른 값 · 찜을 이 브라우저에 기억해, 다시 왔을 때 로그인 확인을 기다리지 않고 목록부터 그린다(로그아웃하면 session.js가 지운다)
+function rememberedOwn() {
+  try {
+    const x = JSON.parse(localStorage.getItem(FIND_KEY));
+    return x && session.user && x.uid === session.user.uid ? x.own : null;
+  } catch {
+    return null;
+  }
+}
+function rememberOwn(own) {
+  try {
+    localStorage.setItem(FIND_KEY, JSON.stringify({ uid: session.user.uid, own }));
+  } catch {
+    // 저장소를 못 쓰면 매번 새로 받는다
+  }
+}
+/** 내 정보에서 이 화면이 쓰는 값만: 찜한 선생님 · 내 맞춤의 처음 값 · 배우는 나이 칸 · 가입 때 고른 악기. 못 받았으면 null */
+async function loadOwn() {
+  const [fav, prof] = await Promise.all([api.favoriteIds().catch(() => null), api.myProfile().catch(() => null)]);
+  if (!prof?.profile) return null;
+  const me = prof.profile;
+  const st = me.student;
+  const own = { fav: fav?.ids ?? [], base: { type: "", level: "", style: null }, ages: agesFor(me.customer?.age ?? ageOf(me.customer?.birthDate)), cat: null };
+  if (st?.onboardedAt) {
+    const type = (st.goals ?? []).find((g) => TYPES.some(([k]) => k === g)) ?? "";
+    own.base = { type, level: asksLevel(type) ? levelValue(type, st.levels?.[type] ?? "") : "", style: st.musicStyle ?? null };
+    own.cat = st.categoryIds?.[0] ?? null;
+  }
+  return own;
+}
+
 export async function findPage(el, ctx) {
   el.innerHTML = String(html`<div class="w5 w5F fnd"><div class="w5fh fb1 w17in"><div class="fin" id="fhead"></div></div><div class="fin w17bd" id="fbody"></div><div class="fsp"></div></div>`);
   const headEl = el.querySelector("#fhead");
   const bodyEl = el.querySelector("#fbody");
   bodyEl.innerHTML = String(state.loading());
+  // 내 정보(찜 · 가입 때 고른 값)도 같이 부탁해 둔다 — 분야를 받은 뒤에 물으면 왕복 한 번만큼 늦어진다
+  const ownSoon = whenReady().then(() => (session.user ? loadOwn() : null));
   // 악기별 선생님 수는 못 받아도 화면은 그린다
   const [data, counted] = await Promise.all([api.categories().catch((err) => (bodyEl.innerHTML = String(state.error(err)), null)), api.expertCategoryCounts().catch(() => null)]);
   if (!data) return;
@@ -67,25 +93,17 @@ export async function findPage(el, ctx) {
   const q = ctx.query;
   const sel = { gen: opened.some((g) => g.id === q.gen) ? q.gen : opened[0].id, genre: GENRES.some(([k]) => k === q.genre) ? q.genre : "", inst: q.inst ?? "" };
   await whenReady();
-  let favIds = new Set();
-  // 가입할 때 고른 값(내 맞춤 필터의 처음 값 · 「초기화」가 돌아가는 값)
-  const base = { type: "", level: "", style: null };
-  let learnerAges = [];
-  if (session.user) {
-    const [fav, prof] = await Promise.all([api.favoriteIds().catch(() => null), api.myProfile().catch(() => null)]);
-    favIds = new Set(fav?.ids ?? []);
-    const me = prof?.profile;
-    const st = me?.student;
-    if (st?.onboardedAt) {
-      const type = (st.goals ?? []).find((g) => TYPES.some(([k]) => k === g)) ?? "";
-      Object.assign(base, { type, level: asksLevel(type) ? levelValue(type, st.levels?.[type] ?? "") : "", style: st.musicStyle ?? null });
-      // 주소에 분야가 없으면 가입 질문에서 고른 악기부터
-      const mine = !q.gen && !q.genre && !q.inst ? all.find((c) => c.id === st.categoryIds?.[0] && c.parentId) : null;
-      if (mine && opened.some((g) => g.id === mine.parentId)) Object.assign(sel, { gen: mine.parentId, genre: mine.genre ?? "", inst: mine.id });
-    }
-    learnerAges = agesFor(me?.customer?.age ?? ageOf(me?.customer?.birthDate));
-  }
+  const guess = rememberedOwn();
+  const own = guess ?? (await ownSoon);
+  if (own && !guess) rememberOwn(own);
   if (!ctx.isCurrent()) return;
+  const favIds = new Set(own?.fav);
+  // 가입할 때 고른 값(내 맞춤 필터의 처음 값 · 「초기화」가 돌아가는 값)
+  const base = own?.base ?? { type: "", level: "", style: null };
+  const learnerAges = own?.ages ?? [];
+  // 주소에 분야가 없으면 가입 질문에서 고른 악기부터
+  const first = own?.cat && !q.gen && !q.genre && !q.inst ? all.find((c) => c.id === own.cat && c.parentId) : null;
+  if (first && opened.some((g) => g.id === first.parentId)) Object.assign(sel, { gen: first.parentId, genre: first.genre ?? "", inst: first.id });
 
   const clone = (x) => (x ? JSON.parse(JSON.stringify(x)) : x);
   const fresh = () => ({ ...clone(base), f: {} });
@@ -533,10 +551,32 @@ export async function findPage(el, ctx) {
         await api.setFavorite(id, on);
         if (on) favIds.add(id);
         else favIds.delete(id);
+        if (own) rememberOwn({ ...own, fav: [...favIds] });
         markFav(bodyEl, id, on);
       });
     },
   });
+
+  // 기억해 둔 값으로 먼저 그렸으면 새로 받은 값과 맞춘다. 찜만 다르면 하트만, 고른 값이 바뀌었으면 화면을 다시 그린다
+  if (guess)
+    ownSoon.then((now) => {
+      if (!now || !ctx.isCurrent()) return;
+      rememberOwn(now);
+      const prefs = (x) => JSON.stringify([x.base, x.ages, x.cat]);
+      if (prefs(now) !== prefs(guess)) {
+        leave();
+        return findPage(el, ctx);
+      }
+      for (const id of new Set([...favIds, ...now.fav])) {
+        const on = now.fav.includes(id);
+        if (on) favIds.add(id);
+        else favIds.delete(id);
+        for (const b of bodyEl.querySelectorAll(`[data-fav="${id}"]`)) {
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", String(on));
+        }
+      }
+    });
 
   setTop();
   drawHead();

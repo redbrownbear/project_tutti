@@ -30,6 +30,89 @@ function emit() {
   for (const cb of listeners) cb(session);
 }
 
+// ---- 첫 화면을 빨리 여는 부분 ----
+// Firebase가 로그인 상태를 확인하는 데는 시간이 걸린다(SDK 받기 + 서버 확인). 그동안 빈 화면으로 두지 않고,
+// 이 브라우저가 지난번에 기억한 상태로 먼저 연다. 확인이 끝나 다르면 onVerified로 알려 화면을 다시 그린다.
+// 여기 값은 화면을 고르는 데만 쓴다. 무엇을 할 수 있는지는 늘 서버가 토큰으로 정한다.
+const SIGNED = "ll.signed"; // "1" 로그인한 채로 떠남 · "0" 로그인 안 함
+const SNAP = "ll.me"; // 화면에 쓰는 내 정보 몇 칸(이름 · 선생님 상태). 로그아웃하면 지운다
+export const FIND_KEY = "ll.find"; // 선생님 찾기의 처음 값(pages/home.js). 역시 로그아웃하면 지운다
+let early = false; // 확인 전에 먼저 열었는지
+const verified = new Set();
+
+const store = {
+  get(k) {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set(k, v) {
+    try {
+      if (v == null) localStorage.removeItem(k);
+      else localStorage.setItem(k, v);
+    } catch {
+      // 저장소를 못 쓰는 브라우저는 매번 확인을 기다린다
+    }
+  },
+};
+
+/** 먼저 연 화면이 확인한 뒤의 상태와 다르면 부른다 */
+export function onVerified(cb) {
+  verified.add(cb);
+}
+
+/** 화면을 고르는 데 쓰는 상태만 모은 값(이 값이 바뀌면 다시 그려야 한다) */
+const stateKey = () => JSON.stringify([session.user?.uid ?? null, session.expert?.status ?? null, teacherLocked(), session.meError]);
+
+function saveSnap() {
+  const { user, me, expert, setup } = session;
+  if (!user) store.set(FIND_KEY, null);
+  if (!user || !me) return store.set(SNAP, null);
+  const pick = (o, keys) => o && Object.fromEntries(keys.map((k) => [k, o[k]]));
+  store.set(SNAP, JSON.stringify({
+    user: pick(user, ["uid", "email", "displayName"]),
+    me: pick(me, ["id", "uid", "email", "displayName", "roles", "signInProvider", "ageConfirmedAt"]),
+    expert: pick(expert, ["id", "status", "displayName", "categories"]),
+    setup,
+  }));
+}
+
+/** 이 브라우저에서 로그인한 적이 없는지(Firebase가 로그인을 저장하는 자리가 아예 없는지) */
+async function neverSignedIn() {
+  try {
+    if (Object.keys(localStorage).some((k) => k.startsWith("firebase:authUser"))) return false;
+    return !(await indexedDB.databases()).some((d) => d.name === "firebaseLocalStorageDb");
+  } catch {
+    return false; // 알 수 없으면 확인을 기다린다
+  }
+}
+
+async function openEarly() {
+  // 카카오 · 네이버에서 돌아온 길이면 곧 다른 사람으로 로그인될 수 있어 확인을 기다린다
+  if (!window.APP_CONFIG?.firebase?.apiKey || location.pathname.startsWith("/oauth/")) return;
+  const signed = store.get(SIGNED);
+  if (signed === "1") {
+    let snap = null;
+    try {
+      snap = JSON.parse(store.get(SNAP));
+    } catch {
+      // 깨진 값이면 확인을 기다린다
+    }
+    if (!snap?.user?.uid || !snap.me) return;
+    Object.assign(session, { user: snap.user, me: snap.me, expert: snap.expert ?? null, setup: snap.setup ?? null });
+  } else if (signed !== "0" && !(await neverSignedIn())) return;
+  if (session.ready) return;
+  early = true;
+  session.ready = true;
+  readyResolve();
+  emit();
+}
+
+/** 잠깐의 연결 문제인지(서버가 거절한 것이 아님) — 이때는 알고 있던 내 정보를 지우지 않는다 */
+const transient = (err) => !err?.status || err.status >= 500;
+
 /** 내 정보와 선생님 프로필을 다시 받는다(선생님 승인 · 프로필 수정 뒤). */
 export async function refreshMe() {
   if (!session.user) {
@@ -40,17 +123,24 @@ export async function refreshMe() {
   } else {
     // 둘은 서로 기다릴 필요가 없어 한 번에 보낸다(첫 화면이 왕복 한 번만큼 빨라진다)
     session.meError = null;
-    let ex;
-    [session.me, ex] = await Promise.all([
+    const uid = session.user.uid;
+    const had = session.me;
+    const [me, ex] = await Promise.all([
       api.me().catch((err) => {
         session.meError = err?.code ?? "unknown";
-        return null;
+        return transient(err) ? had : null;
       }),
-      api.myExpertProfile().catch(() => null),
+      api.myExpertProfile().catch((err) => (transient(err) ? undefined : null)),
     ]);
-    session.expert = ex?.profile ?? null;
-    session.setup = ex?.setup ?? null;
+    // 받는 사이 로그아웃했거나 다른 계정으로 바뀌었으면 버린다
+    if (session.user?.uid !== uid) return;
+    session.me = me;
+    if (ex !== undefined) {
+      session.expert = ex?.profile ?? null;
+      session.setup = ex?.setup ?? null;
+    }
   }
+  if (!session.meError || !session.me) saveSnap();
   emit();
   // 관리자 계정은 이 사이트에서 쓰지 못한다(서버가 auth.admin_account로 거절). 로그아웃시키고 로그인 화면에서 알린다
   if (session.user && session.meError === ADMIN_ONLY) await logout("/login?adminonly=1");
@@ -117,6 +207,7 @@ export function whenUserLoaded() {
 }
 
 export async function logout(to = "/") {
+  early = false;
   await disablePush();
   await signOut();
   session.user = null;
@@ -124,15 +215,21 @@ export async function logout(to = "/") {
   go(typeof to === "string" ? to : "/");
 }
 
+openEarly();
 onAuthChange(async (user) => {
+  const was = early ? stateKey() : null;
+  early = false;
+  // 기억해 둔 사람과 다르면 앞사람 정보를 먼저 비운다
+  if (session.user?.uid !== user?.uid) Object.assign(session, { me: null, expert: null, setup: null });
   session.user = user ?? null;
+  store.set(SIGNED, user ? "1" : "0");
   await refreshMe();
   // 이미 알림을 허용한 브라우저면 토큰을 새로 등록해 둔다(토큰은 가끔 바뀐다). 권한은 여기서 묻지 않는다
   // 브라우저 푸시 등록은 알림 기능을 잠시 뺀 동안 하지 않는다(사용자 요청 2026-12-08)
   if (!session.ready) {
     session.ready = true;
     readyResolve();
-  }
+  } else if (was !== null && was !== stateKey()) for (const cb of verified) cb(session);
 });
 
 // 선생님 신청을 한 적이 있으면 다른 탭 · 앱에 다녀올 때 상태를 새로 받는다(승인 · 해제 뒤 머리줄 · 메뉴가 옛 상태에 멈춰 있지 않게)

@@ -2,7 +2,6 @@
 import { api } from "./api.js";
 import { onAuthChange, signInWithCustomToken } from "./shared/api/auth.js";
 import { buildAuthorizeUrl, readCallback } from "./shared/api/oauth.js";
-import { askCustomer } from "./onboarding.js";
 import { refreshMe, safeNext, session } from "./session.js";
 import { confirmDialog, toast } from "./shared/ui.js";
 import { t } from "./shared/i18n.js";
@@ -97,6 +96,7 @@ export async function showJoinNotice(joined) {
 /** 신청 전에 고객정보(생년월일 · 연락처 · 만 14세 미만이면 보호자 동의)가 없으면 그 화면을 띄운다. 신청해도 되면 true */
 export async function ensureAge() {
   if (!session.me) return true;
+  const { askCustomer } = await import("./onboarding.js"); // 가입 질문 화면은 쓸 때 받는다
   if (await askCustomer(session.me)) {
     if (!session.me.ageConfirmedAt) await refreshMe();
     return true;

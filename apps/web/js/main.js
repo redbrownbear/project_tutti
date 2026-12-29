@@ -1,10 +1,9 @@
 import { finishSocialLogin, showJoinNotice } from "./login-flow.js";
-import { maybeOnboard } from "./onboarding.js";
 import { finishPayment } from "./pay-flow.js";
 import { captureRef } from "./referral.js";
 import { createRouter, currentPath, go } from "./router.js";
 import { routes } from "./routes.js";
-import { isTeacher, landingAfterLogin, logout, onSession, refreshMe, session, teacherLocked, whenReady, whenUserLoaded } from "./session.js";
+import { isTeacher, landingAfterLogin, logout, onSession, onVerified, refreshMe, session, teacherLocked, whenReady, whenUserLoaded } from "./session.js";
 import { html, raw, toast } from "./shared/ui.js";
 import { drawSuggest } from "./suggest.js";
 import { applyStatic, lang, LANGS, setLang, t } from "./shared/i18n.js";
@@ -153,7 +152,11 @@ const router = createRouter(routes, document.getElementById("app"), {
 let joinNotice = Promise.resolve();
 function askSignup() {
   (session.user ? whenUserLoaded() : whenReady())
-    .then(() => maybeOnboard({ user: session.user, expert: session.expert, path: () => current, before: joinNotice }))
+    .then(async () => {
+      if (!session.user) return;
+      const { maybeOnboard } = await import("./onboarding.js"); // 가입 질문 화면은 로그인한 사람에게만 필요하다
+      await maybeOnboard({ user: session.user, expert: session.expert, path: () => current, before: joinNotice });
+    })
     .catch(() => {});
 }
 window.addEventListener("lessonlink:onboarded", async (e) => {
@@ -202,14 +205,20 @@ drawHeader();
 const { error: loginError, joined, loggedIn } = await finishSocialLogin();
 // 첫 화면으로 들어오면(방금 로그인했거나 로그인된 채로 사이트를 열었을 때) 승인된 선생님은 선생님 화면부터
 // (2026-12-11 사용자 요청: 선생님이 됐으면 로그인 때 바로 선생님으로. 새로 가입한 사람은 아직 선생님이 아니라 그대로)
-if (location.pathname === "/" && !location.search) {
+async function openTeacherHome() {
+  if (location.pathname !== "/" || location.search) return;
   await (loggedIn ? whenUserLoaded() : whenReady());
   const to = landingAfterLogin("/");
   if (to !== "/") history.replaceState(null, "", to);
 }
+await openTeacherHome();
+// 기억해 둔 로그인 상태로 먼저 그렸는데 실제와 달랐으면(다른 기기에서 승인 · 로그아웃됨 등) 맞는 화면으로 다시 그린다
+let started = false;
+onVerified(() => started && openTeacherHome().then(router.reload));
 // 토스 결제창에서 돌아왔으면 로그인 상태를 확인한 뒤 승인한다
 const payMessage = location.search.includes("paid=") || location.search.includes("payfail=") ? (await whenReady(), await finishPayment()) : null;
 if (joined) joinNotice = showJoinNotice(joined);
+started = true;
 router.start();
 if (loginError) toast(loginError);
 if (payMessage) toast(payMessage);

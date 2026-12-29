@@ -27,6 +27,8 @@ export function getFirebaseAuth(config = globalThis.window?.APP_CONFIG?.firebase
 /** API 클라이언트에 넘길 토큰 함수. 로그인 안 했으면 null. */
 export async function getIdToken(forceRefresh = false) {
   const auth = await getFirebaseAuth();
+  // 저장된 로그인을 되살리기 전에는 currentUser가 비어 있다. 화면이 먼저 열려 바로 API를 불러도 토큰이 붙게 기다린다
+  await auth?.authStateReady?.();
   const user = auth?.currentUser;
   return user ? user.getIdToken(forceRefresh) : null;
 }
