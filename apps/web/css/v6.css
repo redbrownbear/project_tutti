@@ -127,7 +127,9 @@ body { background: #fff; }
 .ftbiz span + span::before { content: ""; display: inline-block; width: 1px; height: 10px; background: #d5d2ca; margin: 0 10px; vertical-align: -1px; }
 .ftbiz .cp { margin-top: 6px; padding: 6px 0; }
 .ftbiz .cp a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 1100px) { .fft .fin { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 1100px) { .fft .fin { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .fft .l { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .fft .fin { padding: 0 18px; gap: 24px 14px; } .fft .c a { font-size: 13px; word-break: keep-all; } }
 @media (max-width: 960px) { .ft0 .wrap { grid-template-columns: 1fr 1fr; } .ft0 .wrap > div:first-child { grid-column: 1 / -1; } }
 @media (max-width: 640px) {
   .ft0 .wrap { grid-template-columns: 1fr; gap: 28px; }
