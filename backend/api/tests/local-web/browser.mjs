@@ -17,10 +17,13 @@ function user() {
   const uid = localStorage.getItem('fakeUid');
   return uid ? { uid, email: uid + '@local.test', displayName: uid, providerData: [{ providerId: 'google.com' }], getIdToken: async () => 'ok:' + uid } : null;
 }
-const auth = { get currentUser() { return user(); } };
+// 실제 SDK처럼 저장된 로그인을 되살리는 데 시간이 걸리게 할 수 있다(localStorage.fakeAuthDelay, ms)
+let up = false;
+const ready = new Promise((r) => setTimeout(() => { up = true; r(); }, Number(localStorage.getItem('fakeAuthDelay') ?? 0)));
+const auth = { get currentUser() { return up ? user() : null; }, authStateReady: () => ready };
 const emit = () => { for (const cb of listeners) cb(user()); };
 export const getAuth = () => auth;
-export function onAuthStateChanged(_a, cb) { listeners.add(cb); setTimeout(() => cb(user()), 0); return () => listeners.delete(cb); }
+export function onAuthStateChanged(_a, cb) { listeners.add(cb); ready.then(() => cb(user())); return () => listeners.delete(cb); }
 export async function signInWithCustomToken(_a, token) { localStorage.setItem('fakeUid', String(token).replace(/^custom:/, '')); emit(); return { user: user() }; }
 export async function signInWithEmailAndPassword(_a, email) { localStorage.setItem('fakeUid', email.split('@')[0]); emit(); return { user: user() }; }
 export async function signInWithPopup() { localStorage.setItem('fakeUid', localStorage.getItem('fakeGoogleUid') ?? 'w-google'); emit(); return { user: user() }; }

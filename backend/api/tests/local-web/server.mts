@@ -1,6 +1,8 @@
 // 로컬에서 로그인한 웹 · 관리자 화면을 띄워 보는 도구(클라우드 세션은 운영 주소에 못 닿는다).
 // PGlite DB + 가짜 토큰(ok:<uid>) + 가짜 토스로 서버를 띄우고, apps/web · apps/admin을 같은 포트에서 준다.
 // 실행: cd backend/api && npx tsx tests/local-web/server.mts [port]
+//   WEB_DIST=1 이면 원본 대신 배포할 묶음(dist/hosting)을 준다 — 먼저 node scripts/build-hosting.mjs
+//   REQUIRE_LOGIN=1 이면 개발 사이트처럼 로그인부터
 // 브라우저는 tests/local-web/browser.mjs 의 routeFakes()로 Firebase · 토스 SDK를 가짜로 바꿔야 한다.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -10,7 +12,8 @@ import { createTestIdentityClient } from '../../src/modules/payouts/identity.js'
 import { seedRich } from './seed.mjs';
 
 const PORT = Number(process.argv[2] ?? 5173);
-const ROOT = resolve(import.meta.dirname, '../../../../apps');
+const DIST = process.env.WEB_DIST === '1';
+const ROOT = resolve(import.meta.dirname, DIST ? '../../../../dist' : '../../../../apps');
 const t = fakeToss();
 const w = await makeWorld({
   payments: { toss: t.toss, clientKey: 'test_ck_local' },
@@ -62,6 +65,7 @@ const MIME: Record<string, string> = {
 const CONFIG = (adminWeb: boolean) => `window.APP_CONFIG = {
   firebase: { apiKey: "local", authDomain: "local", projectId: "local", appId: "local" },
   ${adminWeb ? 'firebaseAppName: "admin",' : ''}
+  requireLogin: ${process.env.REQUIRE_LOGIN === '1'},
   apiBaseUrl: "${`http://127.0.0.1:${PORT}/__api`}",
   business: { name: "로컬 테스트", ceo: "", bizNo: "", mailOrderNo: "", address: "", phone: "", email: "", privacyOfficer: "", hosting: "" },
 };`;
@@ -149,7 +153,7 @@ createServer(async (req, res) => {
       return;
     }
     const admin = url.pathname === '/admin' || url.pathname.startsWith('/admin/');
-    const base = admin ? join(ROOT, 'admin') : join(ROOT, 'web');
+    const base = DIST ? join(ROOT, admin ? 'hosting/admin' : 'hosting') : join(ROOT, admin ? 'admin' : 'web');
     const rel = admin ? url.pathname.slice('/admin'.length) || '/' : url.pathname;
     if (rel === '/js/config.js') {
       res.writeHead(200, { 'content-type': MIME['.js']! });
@@ -158,7 +162,10 @@ createServer(async (req, res) => {
     }
     const p = normalize(join(base, rel));
     if (!p.startsWith(base)) throw new Error('bad path');
-    const body = (await file(p)) ?? (extname(p) ? null : await file(join(base, 'index.html')));
+    let body = (await file(p)) ?? (extname(p) ? null : await file(join(base, 'index.html')));
+    // 묶음은 설정이 index.html 안에 있어, 그 바로 뒤에서 로컬 값으로 덮는다
+    if (DIST && body && (!extname(p) || p.endsWith('.html')))
+      body = Buffer.from(body.toString('utf8').replace(/(<script data-config>[\s\S]*?<\/script>)/, (m) => `${m}<script>${CONFIG(admin)}</script>`));
     if (!body) {
       res.writeHead(404).end('not found');
       return;
