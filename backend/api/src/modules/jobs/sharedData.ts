@@ -42,6 +42,9 @@ export const ENV_SWITCHES = new Set([
   'settlement_week_start',
   'settlement_week_payday',
   'business_teacher_withholding',
+  // 알림톡 · 문자 스위치와 개발용 시험 번호(개인 번호라 옮기지 않는다)
+  'text_alerts_enabled',
+  'text_test_numbers',
   // 환경 초기값을 넣었다는 표시(환경마다 따로)
   'policy_preset_applied',
 ]);

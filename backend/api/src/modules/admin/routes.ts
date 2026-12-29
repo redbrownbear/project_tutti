@@ -22,6 +22,7 @@ import { launchChecks } from './launch.js';
 import { listExpertsForReview, reviewExpert, revokeExpert } from './service.js';
 import { registerAdminSupportRoutes } from './support.js';
 import { registerAdminUserRoutes } from './users.js';
+import { registerAdminTextRoutes } from '../texts/routes.js';
 import { registerAdminAccountRoutes } from './admins.js';
 
 const approveBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
@@ -41,6 +42,7 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
 
   registerAdminOverviewRoutes(app, deps);
   registerAdminSalesRoutes(app, deps);
+  registerAdminTextRoutes(app, deps);
 
   // 오픈 점검: 결제사 키만 넣으면 열 수 있는지(읽기 전용)
   app.get('/admin/launch-check', async (c) => c.json({ checks: await launchChecks(deps) }));

@@ -22,7 +22,7 @@ export const REQUIRED_POLICIES = [
   'file_retention_days',
 ] as const;
 
-const SWITCHES = ['trade_open', 'bank_auto_transfer_enabled', 'tax_rrn_open', 'business_teacher_withholding', 'tax_business_code', 'payment_test_mode', 'lesson_room_test_mode', 'teacher_preregistration_open', 'self_settlement_enabled', 'payout_account_open', 'teacher_business_required'] as const;
+const SWITCHES = ['text_alerts_enabled', 'trade_open', 'bank_auto_transfer_enabled', 'tax_rrn_open', 'business_teacher_withholding', 'tax_business_code', 'payment_test_mode', 'lesson_room_test_mode', 'teacher_preregistration_open', 'self_settlement_enabled', 'payout_account_open', 'teacher_business_required'] as const;
 
 export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   const s = await getSettings(deps.db, [...REQUIRED_POLICIES, ...SWITCHES]);
@@ -100,6 +100,9 @@ export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   const logins = [social?.kakao ? '카카오' : null, social?.naver ? '네이버' : null].filter(Boolean);
   add('운영', 'login', '소셜 로그인', logins.length === 2 ? 'ok' : 'todo', logins.length ? logins.join(' · ') : '없음', logins.length === 2 ? null : 'KAKAO_REST_API_KEY · NAVER_CLIENT_ID/SECRET');
   add('운영', 'push', '앱 알림(FCM)', deps.push ? 'ok' : 'warn', deps.push ? '있음' : '없음', null);
+  const text = deps.texts?.client;
+  const textReal = !!text && text.name !== 'test';
+  add('운영', 'texts', '알림톡 · 문자', textReal && s.text_alerts_enabled === true ? 'ok' : 'warn', !textReal ? '솔라피 키 없음 — 알림함 · 푸시만 가요' : s.text_alerts_enabled === true ? (text.alimtalk ? '켜짐' : '켜짐 — 카카오 채널이 없어 문자만') : '키는 있지만 꺼져 있어요', textReal ? (s.text_alerts_enabled === true ? null : '관리자 정책 › 알림톡 · 문자 자동 발송') : 'scripts/set-solapi-keys.cmd');
   add('운영', 'jobs', '예약 작업 토큰', deps.jobsToken ? 'ok' : 'todo', deps.jobsToken ? '있음 — Cloud Scheduler 등록은 콘솔에서 확인' : '없음 — 자동 확정 · 환불 · 정산이 안 돌아요', deps.jobsToken ? null : 'JOBS_TOKEN + Cloud Scheduler');
   return out;
 }

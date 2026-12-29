@@ -38,6 +38,8 @@ export type BankPayoutDeps = {
   accountHolder?: AccountHolderClient | undefined;
   /** 본인인증(PASS) 업체. 없으면 인증을 시작할 수 없다(정책 payout_identity_required가 켜져 있으면 계좌 등록도 못 한다) */
   identity?: IdentityClient | undefined;
+  /** 본인인증 창에서 돌아갈 웹 주소 */
+  webBaseUrl?: string | undefined;
 };
 
 /** 통장에 찍히는 문구 */
@@ -199,6 +201,7 @@ export async function saveBankAccount(
     if (before.rows.length)
       await notify(tx, expertId, {
         kind: 'notice',
+        event: 'account_changed',
         title: '정산 받을 계좌가 바뀌었어요',
         body: `새 계좌 끝 4자리 ${input.accountNumber.slice(-4)}. 직접 바꾸지 않았다면 바로 고객센터로 알려 주세요.`,
         link: '#/pro/settle',

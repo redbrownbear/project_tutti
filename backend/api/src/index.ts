@@ -15,6 +15,7 @@ import { createPaypleHubClient } from './modules/payouts/payple.js';
 import { parseAccountKey } from './modules/payouts/bank.js';
 import { setTradeForcedOpen } from './lib/trade.js';
 import { setFaceBlurForcedOn } from './lib/faceBlur.js';
+import { createSolapiClient, createTestTextClient } from './modules/texts/solapi.js';
 import { applyPolicyPreset } from './modules/settings/preset.js';
 
 function required(name: string): string {
@@ -126,6 +127,20 @@ const bankPayout = accountKey
     }
   : undefined;
 
+// 알림톡 · 문자(솔라피). 키 · 발신번호가 있으면 실제로 보내고(SOLAPI_PF_ID = 카카오 채널 연동 id, 없으면 문자만),
+// 없으면 DEV에서만 연습용(보내지 않고 기록만). 정책 text_alerts_enabled가 켜져 있어야 나간다
+const solapiKey = env('SOLAPI_API_KEY');
+const solapiSecret = env('SOLAPI_API_SECRET');
+const solapiFrom = env('SOLAPI_SENDER')?.replace(/\D/g, '');
+const devOnly = env('DEV_ACCESS') === '1';
+const textClient =
+  solapiKey && solapiSecret && solapiFrom
+    ? createSolapiClient({ apiKey: solapiKey, apiSecret: solapiSecret, from: solapiFrom, pfId: env('SOLAPI_PF_ID') })
+    : devOnly
+      ? createTestTextClient()
+      : undefined;
+const texts = textClient ? { client: textClient, webBaseUrl: env('WEB_BASE_URL') ?? `https://${projectId}.web.app`, testNumbersOnly: devOnly } : undefined;
+
 // LiveKit Cloud(화상 레슨). 비어 있으면 입장 API만 503 '준비 중'. 비밀은 Secret Manager에서
 const lkUrl = env('LIVEKIT_URL');
 const lkKey = env('LIVEKIT_API_KEY');
@@ -149,6 +164,7 @@ const app = createApp({
   payouts,
   paypleHub,
   bankPayout,
+  texts,
   liveKit,
   // 웹 푸시를 눌렀을 때 열 주소의 앞부분
   push: createFcmSender(projectId, env('WEB_BASE_URL') ?? `https://${projectId}.web.app/`),

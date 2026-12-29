@@ -136,6 +136,7 @@ export async function createFixRequest(
     );
     await notify(tx, o.expert_id, {
       kind: 'order',
+      event: 'fix_requested',
       title: `수강생이 코멘트 보완을 요청했어요 · ${FIX_REASON_LABEL[input.reasonCode]}`,
       body: o.title,
       link: `#/orders/${orderId}`,
@@ -164,7 +165,7 @@ export async function resendFixRequest(db: Db, expertId: string, orderId: string
   await db.transaction(async (tx) => {
     const { order, fixId } = await lockWaiting(tx, orderId, expertId);
     await tx.query(`update comment_fix_requests set status = 'resent', resolved_at = now() where id = $1`, [fixId]);
-    await notify(tx, order.buyer_id, { kind: 'order', title: '선생님이 코멘트를 고쳐 다시 보냈어요', body: order.title, link: `#/orders/${orderId}` });
+    await notify(tx, order.buyer_id, { kind: 'order', event: 'fix_answered', title: '선생님이 코멘트를 고쳐 다시 보냈어요', body: order.title, link: `#/orders/${orderId}` });
   });
   return (await latestFixRequest(db, orderId))!;
 }
@@ -174,7 +175,7 @@ export async function replyFixRequest(db: Db, expertId: string, orderId: string,
   await db.transaction(async (tx) => {
     const { order, fixId } = await lockWaiting(tx, orderId, expertId);
     await tx.query(`update comment_fix_requests set status = 'replied', reply_body = $2, resolved_at = now() where id = $1`, [fixId, reply]);
-    await notify(tx, order.buyer_id, { kind: 'order', title: '선생님이 보완 요청에 답했어요', body: order.title, link: `#/orders/${orderId}` });
+    await notify(tx, order.buyer_id, { kind: 'order', event: 'fix_answered', title: '선생님이 보완 요청에 답했어요', body: order.title, link: `#/orders/${orderId}` });
   });
   return (await latestFixRequest(db, orderId))!;
 }

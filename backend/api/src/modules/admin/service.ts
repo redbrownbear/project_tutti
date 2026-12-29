@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { notify } from '../me/notify.js';
 import { BUSINESS_COLS, requireBusiness, toBusiness } from '../experts/business.js';
 import type { ExpertBusiness } from '../experts/business.js';
 import type { ExpertStatus } from '../experts/service.js';
@@ -226,6 +227,13 @@ export async function reviewExpert(
       targetType: 'expert_profile',
       targetId: expertId,
       detail: { from: cur.status, to: next, note },
+    });
+    await notify(tx, expertId, {
+      kind: 'notice',
+      event: decision.approve ? 'expert_approved' : 'expert_rejected',
+      title: decision.approve ? '선생님 심사가 승인됐어요' : '선생님 심사 결과, 고칠 내용이 있어요',
+      body: decision.approve ? '상품과 정산 계좌를 등록하면 신청을 받을 수 있어요.' : decision.reason,
+      link: '#/join',
     });
     return { status: next };
   });

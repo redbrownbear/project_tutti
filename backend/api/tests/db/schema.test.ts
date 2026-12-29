@@ -171,6 +171,8 @@ describe('0001_init schema', () => {
       { key: 'teacher_business_required', value: false },
       // 2026-12-10 회의 결정: 출시 전 선생님 사전 등록 받는 중(0047)
       { key: 'teacher_preregistration_open', value: true },
+      // 알림톡 · 문자 자동 발송: 업체 키를 넣고 처리방침에 적은 뒤 켠다(0105)
+      { key: 'text_alerts_enabled', value: false },
       // 2026-12-22 사용자 결정: PG 연결 전까지 거래 닫기(0082)
       { key: 'trade_open', value: false },
       {

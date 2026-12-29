@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail } from '../../lib/http.js';
 import { dispatchPush } from '../push/service.js';
+import { dispatchTexts } from '../texts/service.js';
 import { collectCompetitions } from '../competitions/collect.js';
 import { runFileJobs } from './files.js';
 import { purgeRrn } from '../settlements/rrn.js';
@@ -16,7 +17,7 @@ import type { SharedData } from './sharedData.js';
  * 예약 작업 — Cloud Scheduler가 X-Jobs-Token 헤더(비밀 값)를 붙여 부른다. 토큰이 설정되지 않았으면 503.
  * 사용자 로그인과는 따로다(사람이 부르는 API가 아님).
  *  - /jobs/orders: 몇 분마다(마감 환불 · 자동 확정 · 환불 재시도 · 정산 · 레슨 요청 만료)
- *  - /jobs/push:   1분마다(알림 푸시 발송)
+ *  - /jobs/push:   1분마다(알림 푸시 · 알림톡 · 문자 발송)
  *  - /jobs/files:  하루 몇 번(파일 만료 · 원본 삭제)
  *  - /jobs/payouts: 30분~1시간마다(자동 송금 결과 · 지급대행 상태 확인 — 페이플 실행 · 결과 재확인, 토스 승인 반려 · 만료)
  *  - /jobs/competitions: 하루 한 번(콩쿠르 공식 페이지 → 일정 후보)
@@ -36,8 +37,14 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
   app.post('/jobs/orders', async (c) => c.json(await runOrderJobs(deps.db, deps.payments)));
 
   app.post('/jobs/push', async (c) => {
-    if (!deps.push) return fail(c, 503, 'push.unavailable', '푸시 발송이 설정되지 않았어요.');
-    return c.json(await dispatchPush(deps.db, deps.push));
+    if (!deps.push && !deps.texts) return fail(c, 503, 'push.unavailable', '푸시 발송이 설정되지 않았어요.');
+    const push = deps.push ? await dispatchPush(deps.db, deps.push) : undefined;
+    // 알림톡 · 문자도 같은 주기로. 문자 쪽이 실패해도 푸시 결과는 그대로 돌려준다
+    const texts = await dispatchTexts(deps.db, deps.texts).catch((err: unknown) => {
+      console.error('text dispatch failed', err);
+      return { error: true };
+    });
+    return c.json({ ...push, texts });
   });
 
   app.post('/jobs/payouts', async (c) => {

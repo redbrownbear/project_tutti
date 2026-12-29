@@ -95,6 +95,12 @@ export const POLICY_KEYS = {
   business_teacher_withholding: { label: '사업자 선생님도 원천징수(정하지 않으면 사업자 선생님 지급은 만들지 않아요 — 세무사 확인)', schema: z.boolean() },
   // 2026-12-27 사용자 요청: 정산 서류를 올릴 수 있게만 해 두고, 꼭 받아야 지급할지는 정하지 않았다(기본 끔)
   payout_identity_required: { label: '정산 계좌 등록 · 변경 전에 본인인증(PASS) — 인증 업체 연결 뒤 켜기', schema: z.boolean() },
+  // 2026-12-29 사용자: 솔라피로 알림톡 · 문자 자동 발송. LIVE는 처리방침(수탁자)에 업체를 적은 뒤 켠다
+  text_alerts_enabled: { label: '알림톡 · 문자 자동 발송(솔라피 키를 넣은 뒤 켜기)', schema: z.boolean() },
+  text_test_numbers: {
+    label: '알림톡 · 문자 시험 번호(개발 환경은 여기 적은 번호로만 보내요, 쉼표로 구분)',
+    schema: z.string().trim().max(300).regex(/^01[0-9-]{8,11}([,\s]+01[0-9-]{8,11})*$/),
+  },
   customer_info_required: { label: '고객정보(생년월일 · 연락처)가 있어야 코멘트 신청 · 악보 구매', schema: z.boolean() },
   settlement_biz_doc_required: { label: '사업자 선생님은 사업자등록증을 확인한 뒤에만 지급', schema: z.boolean() },
   settlement_bankbook_doc_required: { label: '통장 사본을 확인한 뒤에만 지급(개인 · 사업자 모두)', schema: z.boolean() },

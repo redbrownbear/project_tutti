@@ -1,9 +1,11 @@
 // 알림함에 넣는 알림. 주문 상태가 바뀔 때(transitionOrder) 같은 트랜잭션에서 남긴다 — 상태 변경이 되돌려지면 알림도 없다.
-// 브라우저 푸시 · 알림톡 발송은 아직 없다(설정만 저장). 발송을 붙일 때 이 표를 읽는다.
+// 푸시(push/service.ts)와 알림톡 · 문자(texts/service.ts)는 예약 작업 /jobs/push가 이 표를 읽어 보낸다.
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { OrderStatus } from '../orders/orderStates.js';
+import type { TextEvent } from '../texts/events.js';
 
-type Msg = { to: 'buyer' | 'expert'; title: string };
+/** event가 있으면 알림톡 · 문자로도 보낸다(texts/events.ts) */
+type Msg = { to: 'buyer' | 'expert'; title: string; event?: TextEvent };
 
 /** 상태 → 누구에게 무슨 알림. from이 필요한 경우만 함수로. */
 function messagesFor(from: OrderStatus, to: OrderStatus, kind: string, pendingAccept = false): Msg[] {
@@ -14,7 +16,7 @@ function messagesFor(from: OrderStatus, to: OrderStatus, kind: string, pendingAc
       return kind === 'note'
         ? [
             { to: 'buyer', title: '결제가 완료됐어요' },
-            { to: 'expert', title: '악보가 판매됐어요' },
+            { to: 'expert', title: '악보가 판매됐어요', event: 'note_sold' },
           ]
         : [{ to: 'buyer', title: '결제가 완료됐어요' }];
     case 'pending_payment':
@@ -31,11 +33,13 @@ function messagesFor(from: OrderStatus, to: OrderStatus, kind: string, pendingAc
             { to: 'expert', title: '레슨 결제가 완료돼 예약이 확정됐어요' },
           ];
     case 'submitted':
-      return [{ to: 'expert', title: from === 'revision_requested' ? '학생이 보완한 자료를 다시 보냈어요' : '새 코멘트 요청이 접수됐어요' }];
+      return from === 'revision_requested'
+        ? [{ to: 'expert', title: '학생이 보완한 자료를 다시 보냈어요', event: 'order_resubmitted' }]
+        : [{ to: 'expert', title: '새 코멘트 요청이 접수됐어요', event: 'order_new' }];
     case 'revision_requested':
-      return [{ to: 'buyer', title: '선생님이 자료 보완을 요청했어요' }];
+      return [{ to: 'buyer', title: '선생님이 자료 보완을 요청했어요', event: 'materials_requested' }];
     case 'feedback_completed':
-      return [{ to: 'buyer', title: '코멘트가 도착했어요' }];
+      return [{ to: 'buyer', title: '코멘트가 도착했어요', event: 'comment_arrived' }];
     case 'completed':
       if (lesson) return [{ to: 'buyer', title: '레슨이 완료 처리됐어요' }];
       if (kind === 'note') return [];
@@ -56,7 +60,7 @@ function messagesFor(from: OrderStatus, to: OrderStatus, kind: string, pendingAc
     case 'refund_requested':
       return [{ to: 'expert', title: '주문이 환불 처리됐어요' }];
     case 'refunded':
-      return [{ to: 'buyer', title: '환불이 완료됐어요' }];
+      return [{ to: 'buyer', title: '환불이 완료됐어요', event: 'refunded' }];
     default:
       return [];
   }
@@ -73,22 +77,24 @@ export async function notifyOrderTransition(tx: SqlExecutor, orderId: string, fr
   ).rows[0];
   if (!o) return;
   for (const m of messagesFor(from, to, o.kind ?? 'crit', o.pending_accept)) {
-    await tx.query(`insert into notifications (user_id, kind, title, body, link) values ($1, 'order', $2, $3, $4)`, [
+    await tx.query(`insert into notifications (user_id, kind, title, body, link, event) values ($1, 'order', $2, $3, $4, $5)`, [
       m.to === 'buyer' ? o.buyer_id : o.expert_id,
       m.title,
       o.title,
       `#/orders/${orderId}`,
+      m.event ?? null,
     ]);
   }
 }
 
 /** 관리자 공지 등 한 사람에게 보내는 알림 */
-export async function notify(tx: SqlExecutor, userId: string, n: { kind: 'order' | 'notice'; title: string; body?: string | null; link?: string | null }) {
-  await tx.query(`insert into notifications (user_id, kind, title, body, link) values ($1, $2, $3, $4, $5)`, [
+export async function notify(tx: SqlExecutor, userId: string, n: { kind: 'order' | 'notice'; title: string; body?: string | null; link?: string | null; event?: TextEvent }) {
+  await tx.query(`insert into notifications (user_id, kind, title, body, link, event) values ($1, $2, $3, $4, $5, $6)`, [
     userId,
     n.kind,
     n.title,
     n.body ?? null,
     n.link ?? null,
+    n.event ?? null,
   ]);
 }
