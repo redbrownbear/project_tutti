@@ -41,7 +41,7 @@ const learning = (st) => {
 const goalName = (g) => onb.TYPES.find(([k]) => k === g)?.[1] ?? "";
 /** 01012345678 → 010-1234-5678 */
 const phoneText = (p) => (/^01\d{8,9}$/.test(p ?? "") ? p.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : p ?? "");
-const INQ_CAT = ["order", "payment", "account", "teacher", "etc"].map((k) => [k, tr(`my.inq_cat.${k}`)]);
+const INQ_CAT = ["order", "payment", "account", "teacher", "etc", "suggestion"].map((k) => [k, tr(`my.inq_cat.${k}`)]);
 const INQ_STATUS = { open: [tr("my.inq_open"), "y"], answered: [tr("my.inq_answered"), "g"], closed: [tr("my.inq_closed"), "m"] };
 
 export function myPage(key) {

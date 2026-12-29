@@ -6,6 +6,7 @@ import { createRouter, currentPath, go } from "./router.js";
 import { routes } from "./routes.js";
 import { isTeacher, landingAfterLogin, logout, onSession, refreshMe, session, teacherLocked, whenReady, whenUserLoaded } from "./session.js";
 import { html, raw, toast } from "./shared/ui.js";
+import { drawSuggest } from "./suggest.js";
 import { applyStatic, lang, LANGS, setLang, t } from "./shared/i18n.js";
 
 // 예전 초대 링크로 들어왔으면 초대코드를 저장해 둔다(선생님 가입 때 씀)
@@ -93,6 +94,8 @@ function drawHeader() {
     <a class="flogo" href="${teacherMode ? (lockedMenu ? "/join" : "/pro") : "/"}"><img src="/img/logo.png" alt="LessonLink" width="155" height="26">${teacherMode ? html`<small>${t("common.teacher")}</small>` : ""}</a>
     <div class="mn">${menu.map((m) => (lockedMenu ? html`<a href="${m[0]}" class="lock" data-locked aria-disabled="true">${m[1]}</a>` : html`<a href="${m[0]}" class="${[on(m[2]) ? "on" : "", m[3] ? "mo1" : ""].filter(Boolean).join(" ")}">${m[1]}</a>`))}</div>
     <div class="rt${session.ready || headerTimedOut ? "" : " wait"}">${right}</div></div></nav>`);
+  // 구석의 「건의하기」도 로그인 · 화면에 맞춰 같이 그린다
+  drawSuggest(session.user, current);
 }
 // 잠긴 선생님 메뉴 · 프로필 펼침 메뉴
 document.addEventListener("click", (e) => {

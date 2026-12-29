@@ -1597,3 +1597,9 @@ body.onb #toast.on { transform: translate(-50%, 0); }
 /* 시작 준비 ③ 안에 넣은 악보 올리기 양식(웹 v16): 카드 틀은 시작 준비 화면에 맞춘다 */
 .mkup.emb .pn { border: 0; border-radius: 14px; margin-bottom: 14px; }
 .mkup .mkup-ft[hidden] { display: none; }
+
+/* 건의하기(12-29): 화면 오른쪽 아래 구석의 작은 단추. 창 · 전체 화면 흐름(z-index 58 이상)보다 아래에 두어 그 위로 올라오지 않는다 */
+#sgbtn { position: fixed; right: 18px; bottom: 18px; z-index: 30; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px 0 11px; border: 1px solid #dcd9d1; border-radius: 999px; background: #fff; color: #55534d; font: 600 12.5px/1 inherit; font-family: inherit; box-shadow: 0 2px 8px rgba(25, 25, 23, .08); cursor: pointer; }
+#sgbtn:hover, #sgbtn:focus-visible { border-color: #191917; color: #191917; }
+@media (max-width: 640px) { #sgbtn { right: 12px; bottom: calc(70px + env(safe-area-inset-bottom)); height: 32px; padding: 0 11px 0 9px; font-size: 12px; } }
+@media print { #sgbtn { display: none; } }

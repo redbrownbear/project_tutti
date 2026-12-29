@@ -5,7 +5,10 @@ import { busy, confirmDialog, dateText, esc, html, raw, state, toast, view } fro
 import { link, mask, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
 import { openPanel } from "./panel.js";
 
-const INQ_CAT = { order: "주문 · 코멘트", payment: "결제 · 환불", account: "계정", teacher: "선생님", etc: "기타" };
+// suggestion = 웹 화면 구석의 「건의하기」로 들어온 것(1:1 문의와 같은 목록, 분류로 걸러 본다)
+const INQ_CAT = { order: "주문 · 코멘트", payment: "결제 · 환불", account: "계정", teacher: "선생님", etc: "기타", suggestion: "건의" };
+// 자주 묻는 질문의 분류에는 건의가 없다
+const FAQ_CAT = Object.entries(INQ_CAT).filter(([k]) => k !== "suggestion");
 
 export async function inquiriesPage(el, { query }) {
   const tab = query.tab === "faq" ? "faq" : "inq";
@@ -85,7 +88,7 @@ async function faqList(el) {
     const v = await confirmDialog({
       title: f ? "질문 고치기" : "질문 추가",
       fields: [
-        { key: "category", label: "분류", type: "select", options: [...Object.entries(INQ_CAT), ...(f && !INQ_CAT[f.category] ? [[f.category, f.category]] : [])], value: f?.category ?? "order" },
+        { key: "category", label: "분류", type: "select", options: [...FAQ_CAT, ...(f && !INQ_CAT[f.category] ? [[f.category, f.category]] : [])], value: f?.category ?? "order" },
         { key: "question", label: "질문", required: true, value: f?.question ?? "" },
         { key: "answer", label: "답({{ACCEPT_DAYS}} · {{DELIVER_DAYS}}는 정책의 수락 · 도착 기한 숫자로 바뀌어요)", type: "textarea", required: true, value: f?.answer ?? "" },
         { key: "sortOrder", label: "순서(숫자)", type: "number", value: f?.sortOrder ?? rows.length + 1 },

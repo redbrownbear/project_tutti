@@ -244,6 +244,15 @@ describe('마이 페이지', () => {
     expect(n.notifications[0]).toMatchObject({ kind: 'notice', title: '1:1 문의에 답변이 달렸어요' });
   });
 
+  it('건의하기는 1:1 문의에 분류 건의(suggestion)로 남고, 모르는 분류는 받지 않는다', async () => {
+    const sent = await w.call('POST', '/me/inquiries', 'buyer1', { category: 'suggestion', title: '제 악기가 없어요', body: '제 악기가 없어요\n\n(보낸 화면: /find)' });
+    expect(sent.status).toBe(201);
+    expect((await w.json(sent)).inquiry).toMatchObject({ category: 'suggestion', status: 'open' });
+    const admin = await w.json(await w.call('GET', '/admin/inquiries', 'w-admin'));
+    expect(admin.inquiries.map((q: any) => q.category)).toContain('suggestion');
+    expect((await w.call('POST', '/me/inquiries', 'buyer1', { category: 'idea', title: 'x', body: 'y' })).status).toBe(400);
+  });
+
   it('신고 → 관리자 처리, FAQ는 로그인 없이', async () => {
     const r = await w.call('POST', '/reports', 'buyer1', { targetType: 'expert', targetId: w.expertId, reason: '부적절한 소개' });
     expect(r.status).toBe(201);

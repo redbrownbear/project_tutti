@@ -4762,3 +4762,13 @@ v17d.rs_issue,운영팀에 문제 알리기,Report a problem to our team,運営�
 v17d.rs_orig,원본 내려받기,Download original,原本をダウンロード,
 v17d.pay_lump,일시불,Paid in full,一括払い,
 v17d.pay_months,{n}개월 할부,{n}-month installments,{n}回払い,
+sg.btn,건의하기,Suggest,ご意見,건의하기(화면 구석의 작은 단추) 12-29
+sg.title,건의하기,Send a suggestion,ご意見を送る,건의하기 12-29
+sg.body,불편한 점이나 바라는 점을 편하게 적어 주세요. 예: 제 악기가 목록에 없어요.<br>답변이 꼭 필요하면 고객센터 1:1 문의를 이용해 주세요.,"Tell us what's inconvenient or what you'd like to see. Example: my instrument isn't on the list.<br>If you need a reply, please use 1:1 inquiry in the Help center.",不便な点やご要望を気軽にお書きください。例:自分の楽器がリストにありません。<br>返信が必要な場合は、ヘルプセンターの1:1お問い合わせをご利用ください。,건의하기 12-29
+sg.label,건의 내용,Your suggestion,ご意見の内容,건의하기 12-29
+sg.ph,어떤 점을 바꾸면 좋을까요?,What should we change?,どこを変えるとよいでしょうか?,건의하기 12-29
+sg.too_short,내용을 조금 더 적어 주세요.,Please write a little more.,もう少し詳しくお書きください。,건의하기 12-29
+sg.too_long,{n}자 안으로 적어 주세요.,Please keep it within {n} characters.,{n}文字以内でお書きください。,건의하기 12-29
+sg.sent,건의를 보냈어요. 고마워요!,Suggestion sent. Thank you!,ご意見を送信しました。ありがとうございます!,건의하기 12-29
+sg.from,보낸 화면,Sent from,送信した画面,건의하기 12-29 · 관리자가 보는 문의 내용 끝에 붙는다
+my.inq_cat.suggestion,건의,Suggestion,ご意見,건의하기 12-29

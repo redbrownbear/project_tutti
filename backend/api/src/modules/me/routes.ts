@@ -66,7 +66,8 @@ const settingsBody = z
   .strict();
 const inquiryBody = z
   .object({
-    category: z.enum(['order', 'payment', 'account', 'teacher', 'etc']),
+    // suggestion = 건의하기(화면 구석의 작은 단추). 1:1 문의와 같은 표에 분류로만 나눈다
+    category: z.enum(['order', 'payment', 'account', 'teacher', 'etc', 'suggestion']),
     title: z.string().trim().min(1).max(100),
     body: z.string().trim().min(1).max(3000),
     orderId: z.string().regex(UUID).optional(),
