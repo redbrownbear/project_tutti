@@ -250,10 +250,11 @@ const BODY = {
     const learn = learning(p.student);
     const f = {
       name: p.displayName ?? "", en: p.englishName ?? "", nick: p.nickname ?? "",
-      genre: p.student.genre ?? "", cat: null, goal: learn.goal, level: learn.level, etc: false, style: p.student.musicStyle ?? null,
+      genre: p.student.genre ?? "", cat: null, goal: learn.goal, level: learn.level, etc: "", style: p.student.musicStyle ?? null,
       by: c0.joinedBy || "self", birth: bdText(c0.birthDate), gname: c0.guardianName ?? "", phone: phoneText(c0.phone), email: c0.email ?? p.email ?? "", agree: false,
     };
-    f.etc = !!f.level && studentLevels(f.goal).length > 0 && !studentLevels(f.goal).includes(f.level);
+    // 예전에 직접 적은 단계(지금 목록에 없는 값)는 바꾸기 전까지 고르기 칸에 남겨 둔다
+    f.etc = studentLevels(f.goal).length && !studentLevels(f.goal).includes(f.level) ? f.level : "";
     const email0 = f.email;
     const curCat = () => cats.find((c) => c.id === (f.cat ?? p.student.categoryIds[0]));
     const catText = () => (f.cat ? td(curCat()?.name) : p.student.categoryIds.map((id) => td(categories.find((c) => c.id === id)?.name)).filter(Boolean).join(" · "));
@@ -271,7 +272,7 @@ const BODY = {
       const [hint, bad] = bdHint(f.birth);
       el.innerHTML = String(html`<section class="my17c f"><h2>${tr("my.name")}</h2><p class="d">${tr("v17b.name_sub")}</p><div class="g2">${input("name", tr("my.name"))}${input("en", tr("v17b.en_name"), { ph: tr("v17b.en_ph"), mark: opt })}${input("nick", tr("v17b.nick"), { ph: tr("v17b.nick_ph"), mark: opt, max: 30 })}</div></section>
         <section class="my17c f"><h2>${tr("v17b.learn")}</h2><div class="g2"><div><span class="lab">${tr("v17b.inst")}</span><button type="button" class="inp my17pk" data-pick><span>${catText() || tr("v17b.pick")}</span><i aria-hidden="true">⌄</i></button></div>
-          ${select("goal", tr("v17b.goal"), onb.TYPES.map(([k, n]) => [k, n]), f.goal)}${lv.length ? select("level", tr("v17b.level"), [...lv.map((x) => [x, onb.levelName(f.goal, x)]), ["__etc", tr("media.other")]], f.etc ? "__etc" : f.level) : ""}${lv.length && f.etc ? input("level", tr("v17b.level_etc"), { ph: tr("v17b.level_ph"), max: 30 }) : ""}</div>
+          ${select("goal", tr("v17b.goal"), onb.TYPES.map(([k, n]) => [k, n]), f.goal)}${lv.length ? select("level", tr("v17b.level"), [...lv, ...(f.etc ? [f.etc] : [])].map((x) => [x, onb.levelName(f.goal, x)]), f.level) : ""}</div>
           ${styled() ? html`<h3>${tr("v17b.style_h")}</h3>${onb.musicStyleHtml(f.style, curCat()?.slug)}` : ""}</section>
         <section class="my17c f"><h2>${tr("v17b.cust")}</h2><label class="my17ck top"><input type="checkbox" id="pf-by" data-by${g ? raw(" checked") : ""}><span>${tr("v17b.guard_ck")}</span></label>
           <div class="g2"><div><label class="lab" for="pf-birth">${tr(g ? "v17b.birth_student" : "v17b.birth")}${req}</label><input class="inp" id="pf-birth" data-bd type="text" inputmode="numeric" autocomplete="bday" maxlength="12" placeholder="${tr("v17b.bd_ph")}" value="${f.birth}"><small class="my17bd${bad}" aria-live="polite">${hint}</small></div>${g ? input("gname", tr("v17b.gname"), { mark: req }) : ""}${input("phone", tr(g ? "v17b.phone_g" : "v17b.phone"), { ph: "010-0000-0000", type: "tel", mode: "tel", mark: req, max: 20, auto: "tel" })}${input("email", tr(g ? "v17b.email_g" : "v17b.email"), { ph: "name@example.com", type: "email", mark: req, max: 254, auto: "email" })}</div>
@@ -314,15 +315,14 @@ const BODY = {
     el.addEventListener("change", (e) => {
       const t = e.target;
       const s = t.dataset?.s;
-      if (s === "goal") Object.assign(f, { goal: t.value, level: "", etc: false });
-      else if (s === "level") Object.assign(f, { etc: t.value === "__etc", level: t.value === "__etc" ? "" : t.value });
+      if (s === "goal") Object.assign(f, { goal: t.value, level: "", etc: "" });
+      else if (s === "level") f.level = t.value;
       else if (t.dataset?.agree !== undefined) return void (f.agree = t.checked);
       else if (t.dataset?.by !== undefined) f.by = t.checked ? "guardian" : "self";
       else return;
       const id = t.id;
       draw();
       if (id) el.querySelector(`#${id}`)?.focus();
-      if (f.etc && s === "level") el.querySelector('[data-f="level"]')?.focus();
     });
     el.addEventListener("click", async (e) => {
       if (e.target.closest("[data-pick]")) {

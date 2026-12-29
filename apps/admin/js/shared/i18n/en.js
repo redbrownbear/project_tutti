@@ -4130,8 +4130,6 @@ export default {
  "v17b.leave_ok": "Delete account",
  "v17b.leave_t": "Leaving can't be undone",
  "v17b.level": "Level",
- "v17b.level_etc": "Enter your level",
- "v17b.level_ph": "e.g. grad school entrance, accompanist audition",
  "v17b.minor": "Children under 14 must be signed up by a guardian. Please tick the box above.",
  "v17b.missing": "Is something missing?",
  "v17b.mk_agree_b": "it can't be refunded after purchase",

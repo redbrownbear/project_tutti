@@ -4130,8 +4130,6 @@ export default {
  "v17b.leave_ok": "탈퇴하기",
  "v17b.leave_t": "탈퇴하면 되돌릴 수 없어요",
  "v17b.level": "단계",
- "v17b.level_etc": "단계 직접 입력",
- "v17b.level_ph": "예: 대학원 입시, 반주자 오디션",
  "v17b.minor": "만 14세 미만은 보호자가 가입해야 해요. 위 항목을 체크해 주세요.",
  "v17b.missing": "빠진 일정이 있나요?",
  "v17b.mk_agree_b": "구매 후에는 환불되지 않는 것",
