@@ -43,9 +43,11 @@
 9. 약관 · 처리방침 · 환불 정책을 한 번에 맞춘다(2026-12-29 사용자 결정, `apps/web/js/pages/docs.js`): 시행일(`UPDATED`)과 변경 안내(`CHANGE`)의 알린 날 · 시행일을
    LIVE에 올리는 날 기준으로 다시 적는다(환불 정책은 아직 2026-12-12, 약관의 12월 27일 변경분은 2027-01-27 시행으로 적혀 있음).
    1:1 레슨은 첫 출시 범위가 아니므로 환불 정책 「3. 1:1 레슨」과 약관 · 처리방침의 레슨 · 화상 레슨(LiveKit) 문구를 같은 날 함께 정리한다 — 한 문서만 먼저 고치지 않는다.
-10. 본인인증(PASS): DEV는 연습용(`IDENTITY_PROVIDER=test`)이다. LIVE에서 `payout_identity_required`를 켜려면 인증 업체 계약 뒤 `IdentityClient`(`payouts/identity.ts`)를 붙여야 한다.
-    주민등록번호 받기(`tax_rrn_open`)는 세무사 확인 · 처리방침 반영 뒤에 켠다.
+10. 본인인증(PASS): KG이니시스 통합인증을 붙여 뒀다(`payouts/inicis.ts`). 계약 뒤 `scripts\set-inicis-keys.cmd live`로 키를 넣고 `payout_identity_required`를 켠다.
+    키가 없으면 DEV만 연습용(`IDENTITY_PROVIDER=test`)이고, LIVE에서 정책만 켜면 계좌를 등록할 수 없다. 주민등록번호 받기(`tax_rrn_open`)는 세무사 확인 · 처리방침 반영 뒤에 켠다.
 11. 결제 전 확인 화면(동의 2개)은 만들지 않았다 — 「결제 단계로」에서 바로 PG 결제창으로 간다. PG 심사에서 요구하면 그때 넣는다(2026-12-29 사용자 결정).
+12. 알림톡 · 문자(솔라피): `scripts\set-solapi-keys.cmd live` → 관리자 「알림톡 · 문자」에서 문구를 솔라피에 템플릿으로 등록하고 승인된 id 넣기 → 정책 `text_alerts_enabled` 켬. 발송은 `/jobs/push`(1분)가 한다. 자세한 것은 `docs/architecture/vendors.md`.
+13. 개인정보 처리방침 수탁자에 실제로 쓰는 업체를 넣고 시행한 뒤에 켠다: 솔라피(휴대폰 번호 · 알림 내용), KG이니시스(본인인증), 송금 업체(계좌 · 이름 · 금액).
 
 ## 3. 공개
 

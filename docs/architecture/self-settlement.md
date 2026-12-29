@@ -95,5 +95,7 @@
 - 순서: 개인 / 사업자 고르기 → ① 정산받을 분 본인인증 → ② 은행 · 계좌번호. 예금주는 인증한 이름으로 고정되고(사업자는 대표자가 인증, 예금주는 상호여도 된다), 계좌를 바꿀 때마다 다시 인증한다.
 - 정책 `payout_identity_required`(기본 끔, 마이그레이션 0103). 켜면 방금 한 인증(30분 안, 한 번만 쓸 수 있음)이 없거나 이름이 다르면 `PUT /payout-account`가 400(`payout.identity_required`, `payout.identity_mismatch`)으로 막는다.
 - API: `GET /settlements/identity`(필요 여부 · 연결 여부 · 방금 한 인증), `POST /settlements/identity/start`, `POST /settlements/identity/complete`. 기록은 `identity_verifications`.
-- 인증 업체(PASS)와는 아직 계약하지 않았다. 계약하면 `IdentityClient`(payouts/identity.ts)를 만들어 `index.ts`에서 넣는다. 지금은 연습용(`IDENTITY_PROVIDER=test`, DEV 접속 제한이 켜진 환경에서만)뿐이라, LIVE에서 정책을 켜면 계좌를 등록할 수 없게 된다 → 업체 연결 뒤에 켠다.
+- 업체: KG이니시스 통합인증(`payouts/inicis.ts`, 간편인증 01 — PASS · 카카오 · 네이버 · 토스 · 은행). 키(`INICIS_SA_*`)가 다 있으면 진짜 인증 창, 없으면 DEV만 연습용(`IDENTITY_PROVIDER=test`). 키 넣기 `scripts\set-inicis-keys.cmd`.
+- 인증 창(팝업 400x640)은 결과를 `POST /settlements/identity/return/<거래 번호>`로 서버에 바로 보낸다. 서버는 이니시스 주소인지 확인하고 결과를 다시 물어 이름 · 생년월일만 남긴다(전화번호 · CI는 남기지 않음). 거래 번호는 `identity_requests`에 있고 15분 안에 한 번만 쓸 수 있다. 화면은 `GET /settlements/identity`로 끝났는지 물어본다.
+- 업체 연결 전에 LIVE에서 정책을 켜면 계좌를 등록할 수 없게 된다 → 키를 넣은 뒤에 켠다.
 - 주민등록번호: 개인 계좌를 저장한 바로 뒤에, 주민등록번호를 받는 중(`tax_rrn_open`)이고 아직 없으면 세무 정보 창이 이어서 뜬다(12.27 회의: 계좌 등록 때 주민등록번호도 받는다).
