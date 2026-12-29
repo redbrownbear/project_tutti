@@ -380,3 +380,20 @@ h5.ob8 { margin: 14px 0 4px; font-size: 13px; font-weight: 700; color: var(--sub
   .ch .yr { margin-left: 0; }
   .card.ch { padding: 16px 16px 12px; }
 }
+
+/* 노트북 · 좁은 창(861~1399px): 표는 칸을 줄이지 않고 옆으로 민다. 대시보드는 한 줄로 쌓는다 */
+@media (min-width: 861px) and (max-width: 1399px) {
+  table.t { min-width: 1060px; }
+  .card table.t { min-width: 860px; }
+  #list table.t:has(th:nth-child(10)) { min-width: 1140px; }
+  .ch .big { flex-wrap: wrap; row-gap: 6px; }
+  .ch .big > span:not(.yr) { flex: 1 1 240px; order: 1; }
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  .kpis.k5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .kpis.k5 > * { grid-column: span 2; }
+  .kpis.k5 > :nth-child(n + 4) { grid-column: span 3; }
+}

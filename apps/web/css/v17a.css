@@ -403,3 +403,17 @@
   .w15ms .w15sl small { display: inline-block; width: 120px; }
   .w15mn { display: none; }
 }
+
+/* 태블릿 폭(761~960px)의 선생님 머리줄: 언어 이름을 감추고 간격을 줄여 한 줄에 담는다 */
+@media (min-width: 761px) and (max-width: 960px) {
+  .fnav.tch .fin { gap: 18px; }
+  .fnav.tch .mn { gap: 14px; }
+  .fnav.tch .rt { gap: 8px; }
+  .fnav.tch .lang summary span { display: none; }
+}
+/* 영어 · 일본어는 메뉴 이름이 길어 「선생님」 표시를 감추고 글자를 조금 줄인다 */
+@media (min-width: 761px) and (max-width: 859px) {
+  html:not([lang="ko"]) .fnav.tch .flogo small { display: none; }
+  html:not([lang="ko"]) .fnav.tch .mn { gap: 10px; }
+  html:not([lang="ko"]) .fnav.tch .mn > a { font-size: 13px; }
+}
