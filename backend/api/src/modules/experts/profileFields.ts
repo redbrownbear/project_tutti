@@ -70,6 +70,8 @@ export const careerSchema = z
       )
       .max(6)
       .optional(),
+    /** 추가 학력(웹 v17): 과정 · 학교. 과정은 비워도 된다 */
+    extraEducation: z.array(z.object({ course: z.string().trim().max(40).optional(), school: line(60) }).strict()).max(6).optional(),
     teaching: z.array(z.object({ school: line(60), role: z.enum(TEACHING_ROLES) }).strict()).max(8).optional(),
     awards: z.array(z.object({ title: line(80), intl: z.boolean().optional(), year: z.number().int().min(1950).max(2100).optional() }).strict()).max(20).optional(),
     judging: z.array(line(80)).max(10).optional(),

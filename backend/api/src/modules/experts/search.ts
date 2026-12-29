@@ -212,6 +212,7 @@ const careerValues = (path: string) => `(select string_agg(v #>> '{}', ' ') from
 const SEARCH_TEXT = `concat_ws(' ', case when p.anon_status <> 'approved' then concat_ws(' ', u.display_name, p.english_name) end,
   p.headline, case when p.career_line_status = 'verified' then p.career_line end, array_to_string(p.specialties, ' '),
   ${careerValues('$.education[*].school')}, ${careerValues('$.education[*].major')}, ${careerValues('$.teaching[*].school')},
+  ${careerValues('$.extraEducation[*].course')}, ${careerValues('$.extraEducation[*].school')},
   ${careerValues('$.awards[*].title')}, ${careerValues('$.judging[*]')}, ${careerValues('$.performing[*]')}, p.career->>'management',
   case p.career->>'degree' when 'un' then '학사' when 'ms' then '석사' when 'dr' then '박사 최고연주자' end,
   case when p.professor_type is not null then '교수' end,
