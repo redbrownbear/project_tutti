@@ -45,23 +45,25 @@ export async function ordersPage(el, { query }) {
   const state = query.view ? `v:${query.view}` : query.status ? `s:${query.status}` : query.overdue === "1" ? "v:urgent" : "";
   const scores = ["1", "0"].includes(query.scores) ? query.scores : "";
   const genre = GENRE[query.genre] ? query.genre : "";
+  const tier = ["regular", "professor"].includes(query.tier) ? query.tier : "";
   el.innerHTML = String(html`${tabsHtml([["crit", "코멘트"], ["note", "악보마켓"]], tab === "all" ? "crit" : tab)}
-    <form class="bar" id="f"><input class="in q" name="q" value="${q}" placeholder="주문번호 · 학생 · 선생님 · 곡명 검색" aria-label="주문번호 · 학생 · 선생님 · 곡명 검색">
+    <form class="bar six" id="f"><input class="in q" name="q" value="${q}" placeholder="주문번호 · 학생 · 선생님 · 곡명 검색" aria-label="주문번호 · 학생 · 선생님 · 곡명 검색">
       ${select("state", "상태", STATES, state)}${select("genre", "장르", [["", "장르 전체"], ...Object.entries(GENRE)], genre)}<span id="cats"></span>
-      ${select("scores", "점수 · 한마디", [["", "점수 · 한마디 전체"], ["1", "점수 · 한마디 요청함"], ["0", "요청 안 함"]], scores)}<span class="sp"></span><span class="cnt" id="n">마감 빠른 순</span></form>
+      ${select("scores", "점수 · 한마디", [["", "점수 · 한마디 전체"], ["1", "점수 · 한마디 요청함"], ["0", "요청 안 함"]], scores)}
+      ${select("tier", "선생님 구분", [["", "선생님 구분 전체"], ["regular", "일반 선생님"], ["professor", "교수진 선생님"]], tier)}<span class="sp"></span><span class="cnt" id="n">마감 빠른 순</span></form>
     <div id="list"></div>`);
   onTabs(el, (k) => go(k === "note" ? { tab: "note" } : {}));
   counts(el);
   const form = el.querySelector("#f");
   onFilter(form, (v) => {
     const [t, s] = [v.state?.[0], v.state?.slice(2)];
-    go({ q: v.q, view: t === "v" ? s : "", status: t === "s" ? s : "", genre: v.genre, category: v.genre && v.genre !== genre ? "" : v.category, scores: v.scores });
+    go({ q: v.q, view: t === "v" ? s : "", status: t === "s" ? s : "", genre: v.genre, category: v.genre && v.genre !== genre ? "" : v.category, scores: v.scores, tier: v.tier });
   });
   api.categories().then(({ categories }) => {
     const box = el.querySelector("#cats");
     if (box) box.outerHTML = String(select("category", "악기", [["", "악기 전체"], ...instrumentOptions(categories, { genre, keep: query.category })], query.category ?? ""));
   }, () => {});
-  const filter = { kind: tab === "all" ? undefined : "crit", q: q || undefined, status: state[0] === "s" ? state.slice(2) : undefined, view: state[0] === "v" ? state.slice(2) : undefined, genre: genre || undefined, category: query.category || undefined, scores: scores || undefined, sort: "due" };
+  const filter = { kind: tab === "all" ? undefined : "crit", q: q || undefined, status: state[0] === "s" ? state.slice(2) : undefined, view: state[0] === "v" ? state.slice(2) : undefined, genre: genre || undefined, category: query.category || undefined, scores: scores || undefined, tier: tier || undefined, sort: "due" };
   const listEl = el.querySelector("#list");
   const draw = () => pagedTable(listEl, (cursor) => api.orders({ ...filter, limit: 50, offset: cursor }), "orders", {
     empty: "조건에 맞는 주문이 없어요",

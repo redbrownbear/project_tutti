@@ -30,7 +30,7 @@ export async function fieldsPage(el) {
         return html`<div class="card"><h3><span>${i + 1}. ${r.name} <small>${EN[r.slug] ?? r.slug.toUpperCase()}</small> <span class="chip ${st[1]}">${st[0]}</span></span><button type="button" class="btn tx" data-open="${r.id}">${r.isOpen ? "오픈예정으로 ›" : "오픈하기 ›"}</button></h3>
           <div class="lis fd">${groups.map(([n, l]) => li(`${n} ${l.length}`, l[0].genre ? byFamily(l, l[0].genre) : names(l, r.isOpen)))}
             ${kids.length - on.length ? li("숨긴 분야", kids.filter((c) => !c.isActive).map((c) => c.name).join(" · ")) : ""}
-            ${music ? html`${li("목표 칩", html`전공 레슨: 단계 없음<br>취미 초보: 완전 처음 / 다시 시작 / 기초는 있음<br>취미 심화: 단계 없음`)}
+            ${music ? html`${li("목표 칩", html`전공 레슨: 예중 · 예고 입시 / 음대 입시 / 음대생 · 졸업 연주 / 콩쿠르 · 유학<br>취미 초보: 완전 처음 / 기초는 있음<br>취미 심화: 꾸준히 하는 중 / 수준급 곡 도전 / 발표회 · 연주회`)}
             ${li("자료 이름", html`악보 · 연주 <small>신청 · 결과 화면 문구</small>`)}${li("코멘트 가격", html`선생님이 직접 적음 <small>기본 길이 + 넘으면 1분마다 · 기준은 <a href="#/policies?tab=금액">정책 › 금액</a></small>`)}` : ""}
             ${li("선생님 · 등록", html`고른 선생님 ${[r, ...kids].reduce((a, c) => a + c.expertCount, 0).toLocaleString("ko-KR")}명 <small>여러 분야를 고르면 겹쳐 세요</small> · 오픈 알림 ${[r, ...kids].reduce((a, c) => a + c.waitlistCount, 0)}명 · <a href="#/categories?root=${r.id}">장르 · 악기에서 고치기</a>`)}</div></div>`;
       })}${hidden.length ? html`<div class="card"><h3>숨긴 큰 분류</h3><div>${hidden.map((c) => c.name).join(" · ")} <span class="cnt">앱 · 웹에 보이지 않아요</span></div></div>` : ""}`;

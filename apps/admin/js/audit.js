@@ -12,6 +12,7 @@ const ACTION = {
   "expert_order.update": "선생님 기본 순서 변경",
   "note.approve": "악보 승인", "note.reject": "악보 반려", "note.suspend": "악보 판매 중지",
   "order.refund": "관리자 환불", "order.retry_refund": "환불 다시 시도",
+  "notice.create": "공지 작성", "notice.update": "공지 수정", "notice.delete": "공지 지움", "notice.send": "공지 발송", "school.link": "학교 이름 연결",
   "inquiry.answer": "문의 답변", "report.reviewing": "신고 확인 시작", "report.resolved": "신고 조치", "report.dismissed": "신고 기각",
   "review.hide": "리뷰 숨김", "review.show": "리뷰 다시 보임", "setting.update": "정책 변경", "text_alert.update": "알림톡 설정",
   "career_line.verify": "악보마켓 이름 옆 경력 확인", "career_line.fix_request": "악보마켓 이름 옆 경력 수정 요청",
@@ -21,7 +22,7 @@ const ACTION = {
   "fix_request.close": "보완 요청 처리 마침",
   "category.create": "분야 추가", "category.update": "분야 변경",
 };
-const TARGET = { user: "회원", order: "주문", expert: "선생님", expert_profile: "선생님", expert_document: "서류", expert_media: "영상", comment_note: "악보", inquiry: "문의", comment_fix_request: "보완 요청", report: "신고", review: "리뷰", app_setting: "정책", category: "분야", settlement: "정산", payout: "지급", media_file: "파일", fee_policy: "수수료" };
+const TARGET = { user: "회원", order: "주문", expert: "선생님", expert_profile: "선생님", expert_document: "서류", expert_media: "영상", comment_note: "악보", inquiry: "문의", notice: "공지", school: "학교", comment_fix_request: "보완 요청", report: "신고", review: "리뷰", app_setting: "정책", category: "분야", settlement: "정산", payout: "지급", media_file: "파일", fee_policy: "수수료" };
 
 const KEY = { from: "이전", to: "이후", careerLine: "대표 경력", email: "이메일", status: "상태", hidden: "숨김", title: "제목", amount: "금액", count: "건수", month: "정산 달", categoryId: "분야", expertIds: "선생님", isOpen: "오픈", isActive: "노출", sortOrder: "순서", name: "이름", genre: "장르", hidePhoto: "사진 가리기" };
 const STATUS = { draft: "작성 중", pending: "심사 대기", approved: "승인", rejected: "반려", revoked: "자격 해제", active: "정상", suspended: "이용 정지", true: "예", false: "아니요" };

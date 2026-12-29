@@ -43,6 +43,7 @@ export async function dashboardPage(el) {
           ["악보마켓 이름 옆 경력 확인", d.pendingCareerLines, "#/career-lines"],
           ["악보 검수", d.pendingNotes, "#/notes"],
           ["문의 답변", d.openInquiries, "#/inquiries"],
+          ["목록에 없는 학교", d.unlistedSchools, "#/schools?tab=unlisted"],
           ["점수 · 한마디 없이 도착한 주문", d.scoreMissing, "#/orders?view=score_missing"],
           ["지우지 못한 파일", d.deleteFailed, "#/files?tab=failed"],
         ].filter(([, n]) => n);

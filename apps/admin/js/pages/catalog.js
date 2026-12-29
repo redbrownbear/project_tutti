@@ -2,9 +2,9 @@
 import { api } from "../api.js";
 import { dateText } from "../dates.js";
 import { instGroups } from "../inst-groups.js";
-import { GENRE } from "../labels.js";
-import { busy, confirmDialog, html, state, toast, view } from "../shared/ui.js";
-import { fillCounts, link, mini, onFilter, onTabs, select, tabsHtml } from "./kit.js";
+import { GENRE, TEACHING_ROLE } from "../labels.js";
+import { busy, confirmDialog, esc, html, state, toast, view } from "../shared/ui.js";
+import { countTabs, fillCounts, link, mini, onFilter, onTabs, select, tabsHtml } from "./kit.js";
 import { closePanel, openPanel } from "./panel.js";
 
 const GOALS = ["전공 레슨", "취미 초보", "취미 심화"];
@@ -169,41 +169,96 @@ async function swapOrder(rows, i, j) {
 }
 
 // ── 학교
+const TEACHING_TIER = [["prof", "교수"], ["adj", "겸임 · 초빙"], ["lec", "강사"]];
+
 export async function schoolsPage(el, { query }) {
+  const unlisted = query.tab === "unlisted";
+  el.innerHTML = String(html`${tabsHtml([["list", "학교 목록"], ["unlisted", "목록에 없는 학교"]], unlisted ? "unlisted" : "list")}<div id="body"></div>`);
+  onTabs(el, (k) => (location.hash = link("/schools", { tab: k === "list" ? "" : k })));
+  const count = (k) => (n) => fillCounts(el, { [k]: n });
+  const body = el.querySelector("#body");
+  if (unlisted) {
+    countTabs(el, { list: () => api.schools() }, "schools", 500);
+    return unlistedSchools(body, count("unlisted"));
+  }
+  countTabs(el, { unlisted: () => api.unlistedSchools() }, "schools");
+  return schoolList(body, query, count("list"));
+}
+
+/** 학교 추가 · 수정 창. s에 id가 없으면 추가(적힌 값은 미리 채운다) */
+const schoolForm = (s = {}) =>
+  confirmDialog({
+    title: s.id ? `${s.shortName || s.name} 수정` : "학교 추가",
+    body: s.id ? "" : "추가하면 선생님 가입 · 프로필 수정의 학교 선택에 나타나요.",
+    fields: [
+      { key: "name", label: "정식 이름", required: true, placeholder: "예: 경희대학교", value: s.name ?? "" },
+      { key: "shortName", label: "약칭", placeholder: "예: 경희대", value: s.shortName ?? "" },
+      { key: "nameEn", label: "영문 표기(선택)", placeholder: "예: KHU", value: s.nameEn ?? "" },
+      { key: "region", label: "묶음", type: "select", options: [["domestic", "국내"], ["overseas", "해외"]], value: s.region ?? "domestic" },
+      ...(s.id ? [{ key: "isActive", label: "목록에 보이기", type: "select", options: [["1", "보이기"], ["0", "숨기기"]], value: s.isActive ? "1" : "0" }] : []),
+    ],
+    ok: "저장",
+  });
+const schoolBody = (v) => ({ name: v.name, shortName: v.shortName || null, nameEn: v.nameEn || null, region: v.region, ...(v.isActive !== undefined ? { isActive: v.isActive === "1" } : {}) });
+
+/** 선생님이 가입 · 프로필에 적었는데 목록에 없는 학교. 목록에 더하거나 이미 있는 학교 이름으로 맞춘다 */
+async function unlistedSchools(el, onCount) {
+  let rows = [];
+  const draw = () =>
+    view(el, () => api.unlistedSchools(), ({ schools }) => {
+      rows = schools;
+      onCount(rows.length);
+      return html`<p class="note">선생님이 가입 · 프로필 수정에서 직접 적은 학교 가운데 목록에 없는 것이에요. <b>목록에 추가</b>하거나 <b>있는 학교로 연결</b>하면 그 선생님의 출강 학교로 세어져요. 재직 확인은 선생님 심사 · 경력 서류에서 따로 해요.</p>
+        ${rows.length
+          ? html`<div class="tw"><table class="t"><colgroup><col><col style="width:20%"><col style="width:24%"><col style="width:270px"></colgroup><thead><tr><th>적어 낸 학교 이름</th><th>교수 형태</th><th>적은 선생님</th><th>처리</th></tr></thead><tbody>${rows.map(
+              (s, i) => html`<tr><td class="wr"><b>${s.name}</b></td><td class="wr">${[...new Set(s.teachers.map((x) => TEACHING_ROLE[x.role] ?? x.role))].join(" · ")}</td><td class="wr">${s.teachers.map((x, j) => html`${j ? ", " : ""}<a href="#/users?tab=experts&q=${x.id}">${x.displayName ?? "-"}</a> <small>${x.status === "approved" ? "활동 중" : "가입 심사 중"}</small>`)}</td><td><button type="button" class="btn s p" data-add="${i}">목록에 추가</button> <button type="button" class="btn s" data-link="${i}">있는 학교로 연결</button></td></tr>`,
+            )}</tbody></table></div>`
+          : state.empty("목록에 없는 학교가 없어요")}`;
+    });
+  await draw();
+  el.onclick = async (e) => {
+    const add = e.target.closest("[data-add]");
+    if (add) {
+      const v = await schoolForm({ name: rows[add.dataset.add].name });
+      if (v) await busy(add, async () => (await api.createSchool(schoolBody(v)), toast("추가했어요"), draw()));
+      return;
+    }
+    const to = e.target.closest("[data-link]");
+    if (!to) return;
+    const { name, teachers } = rows[to.dataset.link];
+    const { schools } = await api.schools();
+    const v = await confirmDialog({
+      title: "있는 학교로 연결",
+      body: `「${esc(name)}」을(를) 적은 선생님 ${teachers.length}명의 출강 학교 이름이 고른 학교의 정식 이름으로 바뀌어요.`,
+      fields: [{ key: "id", label: "학교", type: "select", options: schools.map((s) => [s.id, s.name]) }],
+      ok: "연결",
+    });
+    if (v) await busy(to, async () => (await api.linkSchool(v.id, name), toast("연결했어요"), draw()));
+  };
+}
+
+async function schoolList(el, query, onCount) {
   const region = ["domestic", "overseas"].includes(query.region) ? query.region : "";
   const q = query.q ?? "";
   el.innerHTML = String(html`<div class="bar"><form id="f" style="display:contents"><input class="in q" name="q" value="${q}" placeholder="학교 이름 · 약칭 검색" aria-label="학교 이름 · 약칭 검색">${select("region", "묶음", [["", "묶음 전체"], ["domestic", "국내"], ["overseas", "해외"]], region)}</form><span class="sp"></span><span class="cnt" id="n"></span><button type="button" class="btn p" id="add">+ 학교 추가</button></div><div id="list"></div>`);
   onFilter(el.querySelector("#f"), (v) => (location.hash = link("/schools", v)));
   const listEl = el.querySelector("#list");
   let rows = [];
-  const form = (s = {}) =>
-    confirmDialog({
-      title: s.id ? `${s.shortName || s.name} 수정` : "학교 추가",
-      body: s.id ? "" : "추가하면 선생님 가입 · 프로필 수정의 학교 선택에 나타나요.",
-      fields: [
-        { key: "name", label: "정식 이름", required: true, placeholder: "예: 경희대학교", value: s.name ?? "" },
-        { key: "shortName", label: "약칭", placeholder: "예: 경희대", value: s.shortName ?? "" },
-        { key: "nameEn", label: "영문 표기(선택)", placeholder: "예: KHU", value: s.nameEn ?? "" },
-        { key: "region", label: "묶음", type: "select", options: [["domestic", "국내"], ["overseas", "해외"]], value: s.region ?? "domestic" },
-        ...(s.id ? [{ key: "isActive", label: "목록에 보이기", type: "select", options: [["1", "보이기"], ["0", "숨기기"]], value: s.isActive ? "1" : "0" }] : []),
-      ],
-      ok: "저장",
-    });
   const draw = () =>
     view(listEl, () => api.schools(), ({ schools }) => {
       rows = schools.filter((s) => (!region || s.region === region) && (!q || [s.name, s.shortName, s.nameEn].some((t) => (t ?? "").toLowerCase().includes(q.toLowerCase()))));
+      onCount(schools.length);
       el.querySelector("#n").textContent = `${rows.length}곳`;
       return rows.length
-        ? html`<div class="tw"><table class="t"><colgroup><col style="width:96px"><col><col style="width:22%"><col style="width:26%"><col style="width:100px"></colgroup><thead><tr><th>묶음</th><th>정식 이름</th><th>약칭</th><th>영문 표기</th><th class="c">앱 노출</th></tr></thead><tbody>${rows.map(
-            (s) => html`<tr data-id="${s.id}"><td>${s.region === "overseas" ? "해외" : "국내"}</td><td class="wr"><b>${s.name}</b></td><td>${s.shortName || "—"}</td><td class="wr">${s.nameEn || "—"}</td><td class="c">${sw(s.isActive, s.id, s.name)}</td></tr>`,
+        ? html`<div class="tw"><table class="t"><colgroup><col style="width:80px"><col><col style="width:15%"><col style="width:16%"><col style="width:100px"><col style="width:66px"><col style="width:100px"><col style="width:66px"><col style="width:90px"><col style="width:112px"></colgroup><thead><tr><th>묶음</th><th>정식 이름</th><th>약칭</th><th>영문 표기</th><th class="num">출강 선생님</th>${TEACHING_TIER.map(([, n]) => html`<th class="num">${n}</th>`)}<th class="c">노출</th><th>등록일</th></tr></thead><tbody>${rows.map(
+            (s) => html`<tr data-id="${s.id}"><td>${s.region === "overseas" ? "해외" : "국내"}</td><td class="wr"><b>${s.name}</b></td><td>${s.shortName || "—"}</td><td class="wr">${s.nameEn || "—"}</td><td class="num">${s.teachers.total}명</td>${TEACHING_TIER.map(([k]) => html`<td class="num">${s.teachers[k]}명</td>`)}<td class="c">${sw(s.isActive, s.id, s.name)}</td><td>${dateText(s.createdAt)}</td></tr>`,
           )}</tbody></table></div>`
         : state.empty("등록된 학교가 없어요", "선생님이 학교를 고를 수 있게 먼저 추가해 주세요.");
     });
   await draw();
-  const body = (v) => ({ name: v.name, shortName: v.shortName || null, nameEn: v.nameEn || null, region: v.region, ...(v.isActive !== undefined ? { isActive: v.isActive === "1" } : {}) });
   el.querySelector("#add").addEventListener("click", async () => {
-    const v = await form();
-    if (v) await busy(null, async () => (await api.createSchool(body(v)), toast("추가했어요"), draw()));
+    const v = await schoolForm();
+    if (v) await busy(null, async () => (await api.createSchool(schoolBody(v)), toast("추가했어요"), draw()));
   });
   listEl.onclick = async (e) => {
     const tr = e.target.closest("tr[data-id]");
@@ -211,8 +266,8 @@ export async function schoolsPage(el, { query }) {
     if (!s) return;
     const b = e.target.closest("[data-sw]");
     if (b) return busy(b, async () => (await api.updateSchool(s.id, { isActive: !s.isActive }), toast(`${s.name} — ${s.isActive ? "학교 선택에서 숨겼어요" : "학교 선택에 다시 보여요"}`), draw()));
-    const v = await form(s);
-    if (v) await busy(null, async () => (await api.updateSchool(s.id, body(v)), toast("저장했어요"), draw()));
+    const v = await schoolForm(s);
+    if (v) await busy(null, async () => (await api.updateSchool(s.id, schoolBody(v)), toast("저장했어요"), draw()));
   };
 }
 

@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { busy, confirmDialog, html, state, toast, view } from "../shared/ui.js";
 import { catOptions } from "./catalog.js";
 
+const SCOPE = { international: "국제", domestic: "국내" };
 const SCHEDULE_KIND = { competition: "콩쿠르", admission: "입시", audition: "오디션", other: "기타" };
 export async function schedulesPage(el) {
   el.innerHTML = String(html`<div class="bar"><b>콩쿠르 자동 수집 후보</b><span class="cnt">공식 페이지를 하루 한 번 읽어 찾은 날짜예요. 확인하고 올려 주세요.</span><button type="button" class="btn" id="srcs" style="margin-left:auto">공식 페이지 목록</button></div>
@@ -25,6 +26,7 @@ export async function schedulesPage(el) {
       title: s.id ? "일정 바꾸기" : "일정 추가",
       fields: [
         { key: "kind", label: "종류", type: "select", options: Object.entries(SCHEDULE_KIND), value: s.kind ?? "competition" },
+        { key: "scope", label: "국제 · 국내(콩쿠르만 · 학생 「일정」의 묶음)", type: "select", options: [["", "정하지 않음"], ...Object.entries(SCOPE)], value: s.scope ?? "" },
         { key: "title", label: "이름", required: true, value: s.title ?? "" },
         { key: "categoryId", label: "분야", type: "select", options: [["", "전체"], ...catOptions(cats, s.categoryId)], value: s.categoryId ?? "" },
         { key: "startsOn", label: "시작일", type: "date", required: true, value: s.startsOn ?? "" },
@@ -40,6 +42,7 @@ export async function schedulesPage(el) {
   };
   const body = (v) => ({
     kind: v.kind,
+    scope: v.kind === "competition" ? v.scope || null : null,
     title: v.title,
     categoryId: v.categoryId || null,
     startsOn: v.startsOn,
@@ -54,8 +57,8 @@ export async function schedulesPage(el) {
     view(listEl, () => api.schedules(), ({ schedules }) => {
       rows = schedules;
       return schedules.length
-        ? html`<div class="tw"><table class="t"><colgroup><col style="width:220px"><col style="width:84px"><col><col style="width:12%"><col style="width:16%"><col style="width:84px"><col style="width:104px"></colgroup><thead><tr><th>날짜</th><th>종류</th><th>이름</th><th>분야</th><th>장소</th><th>상태</th><th></th></tr></thead><tbody>${schedules.map(
-            (s) => html`<tr data-id="${s.id}"><td>${s.startsOn}${s.endsOn && s.endsOn !== s.startsOn ? ` ~ ${s.endsOn}` : ""}${s.applyEndsOn ? html`<br><small class="sub">접수 마감 ${s.applyEndsOn}</small>` : ""}</td><td>${SCHEDULE_KIND[s.kind]}</td><td><b>${s.title}</b></td><td>${s.categoryName ?? "전체"}</td><td>${s.place ?? ""}</td><td><span class="chip ${s.isActive ? "g" : ""}">${s.isActive ? "공개" : "숨김"}</span></td><td><button type="button" class="btn s d" data-sdel="${s.id}">지우기</button></td></tr>`,
+        ? html`<div class="tw"><table class="t"><colgroup><col style="width:220px"><col style="width:112px"><col><col style="width:12%"><col style="width:16%"><col style="width:84px"><col style="width:104px"></colgroup><thead><tr><th>날짜</th><th>종류</th><th>이름</th><th>분야</th><th>장소</th><th>상태</th><th></th></tr></thead><tbody>${schedules.map(
+            (s) => html`<tr data-id="${s.id}"><td>${s.startsOn}${s.endsOn && s.endsOn !== s.startsOn ? ` ~ ${s.endsOn}` : ""}${s.applyEndsOn ? html`<br><small class="sub">접수 마감 ${s.applyEndsOn}</small>` : ""}</td><td>${s.kind === "competition" && SCOPE[s.scope] ? `${SCOPE[s.scope]} ` : ""}${SCHEDULE_KIND[s.kind]}</td><td><b>${s.title}</b></td><td>${s.categoryName ?? "전체"}</td><td>${s.place ?? ""}</td><td><span class="chip ${s.isActive ? "g" : ""}">${s.isActive ? "공개" : "숨김"}</span></td><td><button type="button" class="btn s d" data-sdel="${s.id}">지우기</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("등록한 일정이 없어요");
     });

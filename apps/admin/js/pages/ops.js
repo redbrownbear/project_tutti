@@ -167,8 +167,9 @@ const FILE = { video: "영상", audio: "음성", score: "악보", comment: "코�
 export async function filesPage(el, { query }) {
   const tab = ["expired", "failed"].includes(query.tab) ? query.tab : "all";
   const kind = FILE[query.kind] && query.kind !== "other" ? query.kind : "";
+  const q = (query.q ?? "").trim();
   el.innerHTML = String(html`<div class="g4" id="use"></div>${tabsHtml([["all", "전체 파일"], ["expired", "보관 기한 지남"], ["failed", "지우지 못한 파일"]], tab)}
-    ${tab === "failed" ? "" : html`<form class="bar" id="f">${select("kind", "종류", [["", "종류 전체"], ...Object.entries(FILE).filter(([k]) => k !== "other")], kind)}<span class="sp"></span><span class="cnt" id="n"></span></form>`}<div id="list"></div>`);
+    ${tab === "failed" ? "" : html`<form class="bar" id="f"><input class="in q" name="q" value="${q}" placeholder="파일 번호 · 주문번호 검색" aria-label="파일 번호 · 주문번호 검색">${select("kind", "종류", [["", "종류 전체"], ...Object.entries(FILE).filter(([k]) => k !== "other")], kind)}<span class="sp"></span><span class="cnt" id="n"></span></form>`}<div id="list"></div>`);
   const go = (n) => (location.hash = link("/files", { tab: tab === "all" ? "" : tab, kind, ...n }));
   onTabs(el, (k) => (location.hash = link("/files", { tab: k === "all" ? "" : k })));
   const listEl = el.querySelector("#list");
@@ -204,7 +205,7 @@ export async function filesPage(el, { query }) {
   let files = [];
   let next = 0;
   const more = async () => {
-    const r = await api.media({ ...(kind ? { kind } : {}), ...(tab === "expired" ? { expired: "1" } : {}), ...(next ? { offset: next } : {}) });
+    const r = await api.media({ ...(kind ? { kind } : {}), ...(tab === "expired" ? { expired: "1" } : {}), ...(q ? { q } : {}), ...(next ? { offset: next } : {}) });
     files = files.concat(r.files);
     next = r.nextOffset;
     drawUse(r.usage, r.expired);
@@ -215,7 +216,7 @@ export async function filesPage(el, { query }) {
       ? html`<div class="tw"><table class="t"><colgroup><col style="width:110px"><col style="width:130px"><col style="width:120px"><col><col style="width:90px"><col style="width:100px"><col style="width:120px"><col style="width:120px"><col style="width:140px"></colgroup><thead><tr><th>파일 번호</th><th>종류</th><th>주문번호</th><th>올린 사람</th><th class="num">길이</th><th class="num">크기</th><th>올린 날</th><th>보관 기한</th><th>상태</th></tr></thead><tbody>${files.map(
           (f) => html`<tr${f.orderId ? html` data-id="${f.orderId}"` : ""}><td class="mono">${orderNo(f.id)}</td><td><span class="chip${f.kind === "video" ? " k" : ""}">${FILE[f.kind] ?? f.kind}</span></td><td class="mono">${f.orderId ? orderNo(f.orderId) : "—"}</td><td>${f.byExpert ? html`선생님 <small>${f.ownerName ?? ""}</small>` : html`학생 <small>${f.ownerName ? mask({ displayName: f.ownerName }) : ""}</small>`}</td><td class="num">${f.durationMs ? msText(f.durationMs) : "—"}</td><td class="num">${bytesText(f.bytes)}</td><td>${dateText(f.createdAt)}</td><td>${f.expiresAt ? dateText(f.expiresAt) : "정하지 않음"}</td><td><span class="chip ${f.past ? "r" : f.status === "uploaded" ? "g" : ""}">${f.past ? "보관 기한 지남" : { uploaded: "보관 중", pending: "올리는 중", delete_failed: "지우지 못함" }[f.status] ?? f.status}</span></td></tr>`,
         )}</tbody></table></div>${next ? html`<div class="bar" style="justify-content:center;margin-top:12px"><button type="button" class="btn" data-more>더 보기</button></div>` : ""}`
-      : state.empty(tab === "expired" ? "보관 기한이 지난 파일이 없어요" : "파일이 없어요");
+      : state.empty(q ? "찾는 번호의 파일이 없어요" : tab === "expired" ? "보관 기한이 지난 파일이 없어요" : "파일이 없어요");
   await view(listEl, more, body);
   listEl.onclick = (e) => {
     const m = e.target.closest("[data-more]");

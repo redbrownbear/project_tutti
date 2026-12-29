@@ -1,10 +1,12 @@
-// 문의 · 공지(1:1 문의 · 자주 묻는 질문) · 리뷰 · 분쟁(리뷰 · 신고된 리뷰 · 학생 신고 · 분쟁) — 어드민 v8.
+// 문의 · 공지(1:1 문의 · 공지 · 자주 묻는 질문 · 알림 문구) · 리뷰 · 분쟁(리뷰 · 신고된 리뷰 · 학생 신고 · 분쟁) — 어드민 v8.
 import { api } from "../api.js";
 import { dateText, stampText } from "../dates.js";
 import { label, ORDER_STATUS } from "../labels.js";
 import { busy, confirmDialog, esc, html, state, toast, view } from "../shared/ui.js";
 import { countTabs, fillCounts, link, mask, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { noticeList } from "./notices.js";
 import { openPanel } from "./panel.js";
+import { textsPage } from "./texts.js";
 
 // suggestion = 웹 화면 구석의 「건의하기」로 들어온 것(1:1 문의와 같은 목록, 분류로 걸러 본다)
 const INQ_CAT = { order: "주문 · 코멘트", payment: "결제 · 환불", account: "계정", teacher: "선생님", etc: "기타", suggestion: "건의" };
@@ -12,18 +14,22 @@ const INQ_CAT = { order: "주문 · 코멘트", payment: "결제 · 환불", acc
 const FAQ_CAT = Object.entries(INQ_CAT).filter(([k]) => k !== "suggestion");
 
 export async function inquiriesPage(el, { query }) {
-  const tab = query.tab === "faq" ? "faq" : "inq";
+  const tab = ["notice", "faq", "texts"].includes(query.tab) ? query.tab : "inq";
   const status = ["open", "answered"].includes(query.status) ? query.status : query.tab === "answered" ? "answered" : "";
   const cat = INQ_CAT[query.cat] ? query.cat : "";
   const find = (query.q ?? "").trim();
-  el.innerHTML = String(html`${tabsHtml([["inq", "1:1 문의"], ["faq", "자주 묻는 질문"]], tab)}${tab === "inq" ? html`<form class="bar" id="f"><input class="in q" name="q" value="${find}" placeholder="제목 · 보낸 사람 검색" aria-label="제목 · 보낸 사람 검색">${select("status", "상태", [["", "상태 전체"], ["open", "답변 대기"], ["answered", "답변 완료"]], status)}${select("cat", "분류", [["", "분류 전체"], ...Object.entries(INQ_CAT)], cat)}<span class="sp"></span><span class="cnt" id="n"></span></form>` : ""}<div id="list"></div>`);
+  el.innerHTML = String(html`${tabsHtml([["inq", "1:1 문의"], ["notice", "공지"], ["faq", "자주 묻는 질문"], ["texts", "알림 문구"]], tab)}${tab === "inq" ? html`<form class="bar" id="f"><input class="in q" name="q" value="${find}" placeholder="제목 · 보낸 사람 검색" aria-label="제목 · 보낸 사람 검색">${select("status", "상태", [["", "상태 전체"], ["open", "답변 대기"], ["answered", "답변 완료"]], status)}${select("cat", "분류", [["", "분류 전체"], ...Object.entries(INQ_CAT)], cat)}<span class="sp"></span><span class="cnt" id="n"></span></form>` : ""}<div id="list"></div>`);
   // 1:1 문의 개수는 답변을 기다리는 것만
   const recount = () => countTabs(el, { inq: () => api.inquiries("open") }, "inquiries");
   recount();
-  countTabs(el, { faq: () => api.faqs() }, "faqs");
-  onTabs(el, (k) => (location.hash = k === "faq" ? "#/inquiries?tab=faq" : "#/inquiries"));
+  if (tab !== "faq") countTabs(el, { faq: () => api.faqs() }, "faqs");
+  if (tab !== "notice") countTabs(el, { notice: () => api.notices() }, "notices");
+  countTabs(el, { texts: () => api.textAlerts() }, "events");
+  onTabs(el, (k) => (location.hash = link("/inquiries", { tab: k === "inq" ? "" : k })));
   const listEl = el.querySelector("#list");
   if (tab === "faq") return faqList(listEl, (n) => fillCounts(el, { faq: n }));
+  if (tab === "notice") return noticeList(listEl, (n) => fillCounts(el, { notice: n }));
+  if (tab === "texts") return textsPage(listEl);
   onFilter(el.querySelector("#f"), (v) => (location.hash = link("/inquiries", v)));
   let rows = [];
   const draw = () =>

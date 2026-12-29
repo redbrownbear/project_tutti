@@ -66,6 +66,8 @@ a.btn { display: inline-flex; align-items: center; color: inherit; text-decorati
 .in::placeholder, .inp::placeholder { color: var(--mute); }
 .in:focus, .sel:focus, .inp:focus { border-color: var(--au); }
 .in.q { width: 280px; }
+/* 거르는 칸이 여섯 개인 줄: 1440px에서 한 줄에 들어오게 */
+@media (min-width: 1200px) { .bar.six .in.q { width: 240px; } .bar.six .sel { max-width: 150px; } }
 textarea.inp { width: 100%; height: auto; min-height: 70px; padding: 11px 13px; }
 .lab { display: block; margin-top: 16px; font-size: 13px; font-weight: 700; color: var(--sub); }
 .lab .inp { display: block; width: 100%; margin-top: 6px; font-weight: 400; color: var(--ink); }
