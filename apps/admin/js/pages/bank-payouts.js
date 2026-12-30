@@ -40,7 +40,7 @@ export function bankPayoutsList(listEl) {
           : "";
       const unknown = payouts.filter((p) => p.status === "unknown").length;
       const approved = payouts.filter((p) => p.status === "approved");
-      const bar = html`<div class="bar">        ${enabled ? html`<span class="chip ${auto ? "g" : ""}">${transferProvider === "test" ? "연습용 송금(돈이 나가지 않음) " : "자동 송금 "}${auto ? "켜짐" : transferProvider ? "꺼짐" : "업체 연결 전"}</span>` : ""}
+      const bar = html`<div class="bar">        ${enabled ? html`<span class="chip ${auto ? "g" : ""}">${["test", "hyphen-test"].includes(transferProvider) ? "연습용 송금(돈이 나가지 않음) " : "자동 송금 "}${auto ? "켜짐" : transferProvider ? "꺼짐" : "업체 연결 전"}</span>` : ""}
         ${payouts.some((p) => p.transferProvider && ["processing", "unknown"].includes(p.status)) ? html`<button type="button" class="btn" data-sync>송금 결과 확인</button>` : ""}
         ${approved.length && !auto ? html`<button type="button" class="btn" data-export>승인된 ${approved.length}건 대량이체 파일</button>` : ""}<span class="sp"></span><span class="cnt">${payouts.length}건${unknown ? ` · 결과 모름 ${unknown}건` : ""}</span>${enabled ? html`<button type="button" class="btn p" data-create>지급 묶음 만들기</button>` : ""}</div>`;
       if (!payouts.length) return html`${warn}${bar}${state.empty("자체 정산 지급이 없어요")}`;

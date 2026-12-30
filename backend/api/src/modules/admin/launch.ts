@@ -60,9 +60,9 @@ export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   const hub = deps.paypleHub;
   if (s.self_settlement_enabled === true) {
     add('정산', 'payout.provider', '선생님 지급', deps.bankPayout ? 'warn' : 'todo', deps.bankPayout ? '자체 정산(회사 계좌 이체) — 실제 이체는 세무 · 법률 확인 뒤' : '자체 정산이 켜졌는데 계좌 암호화 키가 없어요', deps.bankPayout ? null : 'Secret SETTLEMENT_ACCOUNT_KEY');
-    const linked = !!deps.bankPayout?.transfer && deps.bankPayout.transfer.name !== 'test';
+    const linked = !!deps.bankPayout?.transfer && !['test', 'hyphen-test'].includes(deps.bankPayout.transfer.name);
     const on = linked && s.bank_auto_transfer_enabled === true;
-    add('정산', 'payout.auto_transfer', '자동 송금', on ? 'ok' : 'warn', on ? '켜짐 — 승인하면 바로 이체' : linked ? '업체는 연결됐지만 꺼져 있어요' : '송금 업체 연결 전 — 대량이체 파일로 보내요', on ? null : linked ? '관리자 정책에서 자동 송금 켜기' : '송금 업체 계약 뒤 API 연결');
+    add('정산', 'payout.auto_transfer', '자동 송금', on ? 'ok' : 'warn', on ? '켜짐 — 승인하면 바로 이체' : linked ? '업체는 연결됐지만 꺼져 있어요' : '송금 업체 연결 전 — 대량이체 파일로 보내요', on ? null : linked ? '관리자 정책에서 자동 송금 켜기' : '하이픈 계약 뒤 scripts/set-hyphen-keys.cmd');
     const holder = !!deps.bankPayout?.accountHolder;
     add('정산', 'payout.account_holder', '계좌 예금주 확인', holder ? 'ok' : 'todo', holder ? '있음 — 등록할 때 은행 이름과 비교해요' : '없음 — 실명과 예금주가 같은지만 봐요', holder ? null : '볼타 개발자센터에서 키 발급 → Secret BOLTA_API_KEY(scripts/set-bolta-key.cmd)');
     const idc = deps.bankPayout?.identity;

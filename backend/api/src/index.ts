@@ -1,4 +1,5 @@
 import { createBoltaClient } from './modules/payouts/accountHolder.js';
+import { hyphenFromEnv } from './modules/payouts/hyphen.js';
 import { createTestTransferClient } from './modules/payouts/testTransfer.js';
 import { createTestIdentityClient } from './modules/payouts/identity.js';
 import { createInicisIdentityClient } from './modules/payouts/inicis.js';
@@ -111,7 +112,7 @@ const paypleHub =
 // 비어 있으면 자체 정산 계좌 등록 · 대량이체 파일은 503
 const accountKey = parseAccountKey(env('SETTLEMENT_ACCOUNT_KEY'));
 if (env('SETTLEMENT_ACCOUNT_KEY') && !accountKey) console.error('SETTLEMENT_ACCOUNT_KEY must be 32 bytes (hex 64 or base64)');
-// 자동 송금: 송금 업체와 계약하면 BankTransferClient(payouts/bankTransfer.ts)를 만들어 transfer로 넣는다.
+// 자동 송금: 하이픈 값(HYPHEN_*, scripts/set-hyphen-keys.cmd)이 모두 있으면 하이픈으로 보낸다. HYPHEN_ENV=test는 DEV에서만, live는 LIVE에서만 통한다.
 // BANK_TRANSFER_PROVIDER=test는 돈이 나가지 않는 연습용이라 DEV 접속 제한이 켜진 환경에서만 통한다.
 // BOLTA_API_KEY(볼타 개발자센터 키): 있으면 계좌를 등록할 때 은행에 등록된 예금주와 비교한다
 const testTransfer = env('BANK_TRANSFER_PROVIDER') === 'test' && env('DEV_ACCESS') === '1';
@@ -127,7 +128,7 @@ const boltaKey = env('BOLTA_API_KEY');
 const bankPayout = accountKey
   ? {
       accountKey,
-      transfer: testTransfer ? createTestTransferClient() : undefined,
+      transfer: hyphenFromEnv(env, db) ?? (testTransfer ? createTestTransferClient() : undefined),
       accountHolder: boltaKey ? createBoltaClient(boltaKey) : undefined,
       identity: inicisIdentity ?? (testIdentity ? createTestIdentityClient() : undefined),
       webBaseUrl: env('WEB_BASE_URL') ?? `https://${projectId}.web.app`,
