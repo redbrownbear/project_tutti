@@ -4,6 +4,7 @@ import { assertCustomerInfo } from '../me/customer.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { notHiddenSql } from '../experts/publicName.js';
 import { getOrderRow } from '../orders/service.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { Order, ServiceSnapshot } from '../orders/service.js';
@@ -16,7 +17,7 @@ export async function listNotesOnSale(
   f: { categoryId?: string | undefined; expertId?: string | undefined; kind?: NoteKind | undefined },
 ): Promise<CommentNote[]> {
   const params: unknown[] = [];
-  const where = [`n.status = 'on_sale'`, `u.status = 'active'`];
+  const where = [`n.status = 'on_sale'`, `u.status = 'active'`, notHiddenSql('n.expert_id')];
   if (f.kind) {
     params.push(f.kind);
     where.push(`n.kind = $${params.length}`);
@@ -34,9 +35,13 @@ export async function listNotesOnSale(
   );
 }
 
+/** 판매 중이고 선생님이 노출 중지되지 않은 노트인지 */
+async function onSale(db: SqlExecutor, id: string): Promise<boolean> {
+  return (await db.query(`select 1 from comment_notes n where n.id = $1 and n.status = 'on_sale' and ${notHiddenSql('n.expert_id')}`, [id])).rows.length > 0;
+}
+
 export async function getNoteOnSale(db: SqlExecutor, id: string): Promise<CommentNote | null> {
-  const n = await getNote(db, id);
-  return n && n.status === 'on_sale' ? n : null;
+  return (await onSale(db, id)) ? getNote(db, id) : null;
 }
 
 /** 이 사용자가 노트를 샀는지(결제가 끝난 주문이 있는지). */
@@ -56,8 +61,8 @@ export async function notePagesFor(db: SqlExecutor, userId: string, id: string):
   const note = await getNote(db, id);
   if (!note) return null;
   const isOwner = note.expertId === userId;
-  if (!isOwner && note.status !== 'on_sale' && !(await purchased(db, userId, id))) return null;
   const bought = !isOwner && (await purchased(db, userId, id));
+  if (!isOwner && !bought && !(await onSale(db, id))) return null;
   const rows = (
     await db.query<{ page_no: number; file_id: string }>(
       'select page_no, file_id from comment_note_pages where note_id = $1 order by page_no',
@@ -90,7 +95,7 @@ export async function purchaseNote(db: Db, buyerId: string, id: string, input: {
     await assertCustomerInfo(tx, buyerId);
     if (input.agreed !== true) throw new ApiError(400, 'note.agree_required', '구매 안내에 동의해 주세요.');
     const n = (await tx.query<Row>(`${SELECT} where n.id = $1 for update of n`, [id])).rows[0];
-    if (!n || n.status !== 'on_sale') throw new ApiError(404, 'not_found', '판매 중인 노트가 아니에요.');
+    if (!n || !(await onSale(tx, id))) throw new ApiError(404, 'not_found', '판매 중인 노트가 아니에요.');
     if (n.expert_id === buyerId) throw new ApiError(400, 'order.own_service', '내 노트는 살 수 없어요.');
     if (await purchased(tx, buyerId, id)) throw new ApiError(409, 'note.already_purchased', '이미 산 노트예요.');
     const note = toNote(n);

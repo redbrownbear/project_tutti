@@ -46,6 +46,8 @@ export type AdminUserDetail = AdminUser & {
   customer: { joinedBy: 'self' | 'guardian' | null; birthDate: string | null; age: number | null; guardianName: string | null; phone: string | null; email: string | null; guardianConsentAt: string | null };
   englishName: string | null;
   nickname: string | null;
+  /** 운영자끼리만 보는 메모 */
+  adminMemo: string | null;
   refunds: { orderId: string; amountKrw: number; at: string | null; status: string }[];
   inquiries: { id: string; title: string; status: string; createdAt: string }[];
   reports: { id: string; targetType: string; reason: string; status: string; createdAt: string }[];
@@ -193,12 +195,12 @@ export async function getUserForAdmin(db: SqlExecutor, id: string): Promise<Admi
   const extra = (
     await db.query<{
       marketing: boolean | null; marketing_agreed_at: string | null; onboarded_at: string | null;
-      joined_by: 'self' | 'guardian' | null; birth_date: string | null; guardian_name: string | null; phone: string | null; contact_email: string | null; english_name: string | null; nickname: string | null;
+      joined_by: 'self' | 'guardian' | null; birth_date: string | null; guardian_name: string | null; phone: string | null; contact_email: string | null; english_name: string | null; nickname: string | null; admin_memo: string | null;
     }>(
       `select (select n.marketing from notification_settings n where n.user_id = $1) as marketing,
               (select n.marketing_agreed_at::text from notification_settings n where n.user_id = $1) as marketing_agreed_at,
               (select s.onboarded_at::text from student_profiles s where s.user_id = $1) as onboarded_at,
-              u.joined_by, u.birth_date::text, u.guardian_name, u.phone, u.contact_email, u.english_name, u.nickname
+              u.joined_by, u.birth_date::text, u.guardian_name, u.phone, u.contact_email, u.english_name, u.nickname, u.admin_memo
          from users u where u.id = $1`,
       [id],
     )
@@ -233,6 +235,7 @@ export async function getUserForAdmin(db: SqlExecutor, id: string): Promise<Admi
     },
     englishName: extra?.english_name ?? null,
     nickname: extra?.nickname ?? null,
+    adminMemo: extra?.admin_memo ?? null,
     refunds: refunds.rows.map((r) => ({ orderId: r.id, amountKrw: Number(r.amount), at: r.at, status: r.status })),
     inquiries: inquiries.rows.map((r) => ({ id: r.id, title: r.title, status: r.status, createdAt: r.at })),
     reports: reports.rows.map((r) => ({ id: r.id, targetType: r.target_type, reason: r.reason, status: r.status, createdAt: r.at })),
@@ -285,6 +288,7 @@ export async function setUserStatus(
   return (await getUserForAdmin(db, userId))!;
 }
 
+const memoBody = z.object({ memo: z.string().trim().max(1000) }).strict();
 const suspendBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 const activateBody = z.object({ reason: z.string().trim().max(500).optional() }).strict();
 
@@ -316,6 +320,18 @@ export function registerAdminUserRoutes(app: App, deps: AppDeps) {
     const user = await getUserForAdmin(deps.db, id);
     if (!user) return fail(c, 404, 'not_found', '회원이 없어요.');
     return c.json({ user });
+  });
+
+  // 운영자끼리만 보는 메모(비우면 지움). 작업 기록은 지울 수 없어 메모 글은 남기지 않는다
+  app.put('/admin/users/:id/memo', async (c) => {
+    const id = idParam(c, '회원이 없어요.');
+    const { memo } = await readBody(c, memoBody);
+    await deps.db.transaction(async (tx) => {
+      const r = await tx.query(`update users set admin_memo = $2 where id = $1 and status <> 'deleted' returning id`, [id, memo || null]);
+      if (!r.rows.length) throw new ApiError(404, 'not_found', '회원이 없어요.');
+      await audit(tx, { actorId: c.get('user').id, action: 'user.memo', targetType: 'user', targetId: id });
+    });
+    return c.json({ memo: memo || null });
   });
 
   app.post('/admin/users/:id/suspend', async (c) => {

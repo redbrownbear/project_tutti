@@ -14,7 +14,8 @@ export function checkPhoto(file) {
  */
 export function playAccept(kind, types = {}) {
   const of = (...names) => names.flatMap((n) => [...(types[n]?.mimeTypes ?? []), ...(types[n]?.extensions ?? []).map((e) => `.${e}`)]).join(",");
-  if (kind === "video") return of("video") || "video/*";
+  // 영상 코멘트는 녹음 파일로도 낼 수 있다(웹 v17 — 손과 자세가 안 보인다고 알려 준다)
+  if (kind === "video") return of("video", "audio") || "video/*,audio/*";
   if (kind === "audio") return of("audio") || "audio/*";
   if (kind === "image") return of("image") || "image/*";
   return of("document", "image") || "application/pdf,image/*";
@@ -32,6 +33,7 @@ export async function uploadOne(f, onLoaded = () => {}, msg = { textContent: "" 
 export async function uploadMedia(f, { onLoaded = () => {}, msg = { textContent: "" }, purpose = "submission", faceBlur = false } = {}) {
   msg.textContent = t("upload.preparing", { name: f.name });
   const durationMs = await mediaDuration(f);
+  const pageCount = purpose === "submission" ? await pagesOf(f) : null;
   const pre = await api.presignUpload({
     purpose,
     fileName: f.name,
@@ -39,11 +41,22 @@ export async function uploadMedia(f, { onLoaded = () => {}, msg = { textContent:
     sizeBytes: f.size,
     ...(durationMs ? { durationMs } : {}),
     ...(faceBlur ? { faceBlur: true } : {}),
+    ...(pageCount ? { pageCount } : {}),
   });
   msg.textContent = t("upload.uploading", { name: f.name });
   await putFile(pre.upload, f, (p) => onLoaded(p * f.size));
   const { media } = await api.completeUpload({ mediaId: pre.mediaId, ...(durationMs ? { durationMs } : {}) });
   return media;
+}
+
+/** 고른 연주 파일이 녹음인가(형식 이름이 비어 있으면 확장자로) */
+export const isAudioFile = (f) => (f?.type ? f.type.startsWith("audio/") : /\.(mp3|m4a|wav|aac|flac|ogg)$/i.test(f?.name ?? ""));
+
+/** 악보 쪽수: PDF는 세고 사진은 1. 못 세도 올리기는 그대로 한다 */
+async function pagesOf(f) {
+  if (f.type.startsWith("image/")) return 1;
+  if (f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) return null;
+  return import("./pdf-pages.js").then((m) => m.pdfPageCount(f)).catch(() => null);
 }
 
 function putFile(upload, file, onProgress) {

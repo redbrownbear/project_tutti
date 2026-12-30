@@ -22,7 +22,7 @@ import { registerAdminStatsRoutes } from './stats.js';
 import { registerAdminSalesRoutes } from './sales.js';
 import { registerAdminLessonRoutes } from './lessons.js';
 import { launchChecks } from './launch.js';
-import { listExpertsForReview, reviewExpert, revokeExpert } from '../experts/review.js';
+import { listExpertsForReview, reviewExpert, revokeExpert, setExpertHidden } from '../experts/review.js';
 import { registerAdminSupportRoutes } from './support.js';
 import { registerAdminNoticeRoutes } from './notices.js';
 import { registerAdminUserRoutes } from './users.js';
@@ -87,6 +87,14 @@ export function registerAdminRoutes(app: App, deps: AppDeps) {
     const { reason } = await readBody(c, rejectBody);
     return c.json(await revokeExpert(deps.db, c.get('user').id, id, reason));
   });
+
+  // 노출 중지(사유 필수) · 노출 다시 켜기. 자격은 그대로라 진행 중인 주문은 이어진다
+  app.post('/admin/experts/:id/hide', async (c) => {
+    const id = idParam(c, '전문가 프로필이 없어요.');
+    const { reason } = await readBody(c, rejectBody);
+    return c.json(await setExpertHidden(deps.db, c.get('user').id, id, reason));
+  });
+  app.post('/admin/experts/:id/show', async (c) => c.json(await setExpertHidden(deps.db, c.get('user').id, idParam(c, '전문가 프로필이 없어요.'), null)));
 
   registerAdminUserRoutes(app, deps);
   registerAdminAccountRoutes(app, deps);

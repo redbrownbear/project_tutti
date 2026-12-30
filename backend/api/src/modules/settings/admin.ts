@@ -124,7 +124,7 @@ export const POLICY_KEYS = {
 } as const;
 type PolicyKey = keyof typeof POLICY_KEYS;
 
-const putBody = z.object({ value: z.unknown() }).strict();
+const putBody = z.object({ value: z.unknown(), reason: z.string('변경 사유를 적어 주세요.').trim().min(1, '변경 사유를 적어 주세요.').max(500) }).strict();
 
 export function registerAdminSettingRoutes(app: App, deps: AppDeps) {
   app.get('/admin/settings', async (c) => {
@@ -148,7 +148,7 @@ export function registerAdminSettingRoutes(app: App, deps: AppDeps) {
   app.put('/admin/settings/:key', async (c) => {
     const key = c.req.param('key');
     if (!(key in POLICY_KEYS)) return fail(c, 404, 'not_found', '바꿀 수 없는 설정이에요.');
-    const { value } = await readBody(c, putBody);
+    const { value, reason } = await readBody(c, putBody);
     const adminId = c.get('user').id;
     let stored: unknown = null;
     if (value !== null && value !== undefined) {
@@ -167,7 +167,7 @@ export function registerAdminSettingRoutes(app: App, deps: AppDeps) {
            on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
           [key, JSON.stringify(stored), adminId],
         );
-      await audit(tx, { actorId: adminId, action: 'setting.update', targetType: 'app_setting', targetId: key, detail: { before: before?.value ?? null, after: stored } });
+      await audit(tx, { actorId: adminId, action: 'setting.update', targetType: 'app_setting', targetId: key, detail: { before: before?.value ?? null, after: stored, reason } });
     });
     return c.json({ key, value: stored });
   });

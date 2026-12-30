@@ -42,8 +42,10 @@ export function critState(o, x = {}) {
   const until = (iso) => (iso ? k("u_until", { d: md(iso) }) : "");
   const paidAt = o.paidAt ? k("u_paid", { d: md(o.paidAt) }) : "";
   const acc = o.reviewStartedAt ? md(o.reviewStartedAt) : "";
-  // 자동 확인 날짜: 도착(보완 요청이 끝났으면 그때)부터 정책 일수 — 서버 예약 작업과 같은 기준
-  const from = Math.max(Date.parse(o.deliveredAt ?? "") || 0, Date.parse(f?.resolvedAt ?? "") || 0);
+  // 문제 신고가 처리 전이면 자동 확인이 멈춘다. 운영팀이 처리를 마치면 그때부터 다시 센다
+  const held = !!o.issueReportedAt && !o.issueClosedAt;
+  // 자동 확인 날짜: 도착(보완 요청 · 신고 처리가 끝났으면 그때)부터 정책 일수 — 서버 예약 작업과 같은 기준
+  const from = Math.max(Date.parse(o.deliveredAt ?? "") || 0, Date.parse(f?.resolvedAt ?? "") || 0, Date.parse(o.issueClosedAt ?? "") || 0);
   const auto = x.autoDays && from ? md(new Date(from + x.autoDays * DAY).toISOString()) : "";
   const mine = [["s", k("lb_mine")]];
   const theirs = [["t", k("lb_teacher")]];
@@ -92,7 +94,7 @@ export function critState(o, x = {}) {
         const n = f?.respondBy ? Math.round((Date.parse(f.respondBy) - Date.parse(f.createdAt)) / DAY) : 0;
         return {
           ...base, key: "ops", tab: "fix", chip: ["y", k("s_dp")],
-          steps: [step(k("st_arr"), "dn", arr), ...(noFix ? [step(k("st_issue"), "dn", md(o.issueReportedAt))] : [step(k("st_mine"), "dn", md(f?.createdAt)), step(k("st_reply"), "dn", late ? (n ? k("u_noans", { n }) : k("u_noans0")) : md(f?.resolvedAt))]), step(k("st_ops"), "cur", k("u_paused")), step(k("st_ck"), "", k("u_paused"))],
+          steps: [step(k("st_arr"), "dn", arr), ...(noFix ? [step(k("st_issue"), "dn", o.issueReason ? `${md(o.issueReportedAt)} · ${o.issueReason}` : md(o.issueReportedAt))] : [step(k("st_mine"), "dn", md(f?.createdAt)), step(k("st_reply"), "dn", late ? (n ? k("u_noans", { n }) : k("u_noans0")) : md(f?.resolvedAt))]), step(k("st_ops"), "cur", k("u_paused")), step(k("st_ck"), "", k("u_paused"))],
           note: `${late ? k("l_dp_late") : k("l_dp")} · ${k("l_rv")}`, now: `${late && f?.respondBy ? k("n_dp_late_d", { d: md(f.respondBy) }) : k(`n_dp_${o.opsReview}`)} ${k("n_dp")}`,
         };
       }
@@ -108,11 +110,11 @@ export function critState(o, x = {}) {
         const said = f.status === "resent" ? "fixed" : f.status === "replied" ? "reply" : "";
         return {
           ...base, key: "arrived", tab: "ck", replied: !!said, chip: ["r", k("s_ck")], btn: ["dk", k("b_view")],
-          steps: [step(k("st_arr"), "dn", arr), step(k("st_mine"), "dn", md(f.createdAt)), step(said ? k("st_reply") : k("st_ops"), "dn", md(f.resolvedAt)), step(k("st_ck"), "cur", auto && !o.issueReportedAt ? k("u_auto", { d: auto }) : "")],
-          note: said ? k(`l_ra_${said}`) : k("rv_closed"), now: `${said ? k(`n_ra_${said}`) : `${k("rv_closed")}.`} ${auto && !o.issueReportedAt ? k("n_ra", { d: auto }) : k("n_ra0")}`,
+          steps: [step(k("st_arr"), "dn", arr), step(k("st_mine"), "dn", md(f.createdAt)), step(said ? k("st_reply") : k("st_ops"), "dn", md(f.resolvedAt)), step(k("st_ck"), "cur", auto && !held ? k("u_auto", { d: auto }) : "")],
+          note: said ? k(`l_ra_${said}`) : k("rv_closed"), now: `${said ? k(`n_ra_${said}`) : `${k("rv_closed")}.`} ${auto && !held ? k("n_ra", { d: auto }) : k("n_ra0")}`,
         };
       }
-      const when = o.issueReportedAt ? "" : auto; // 문제 신고를 했던 주문은 자동 확인이 멈춘 채다
+      const when = held ? "" : auto;
       return {
         ...base, key: "arrived", tab: "ck", chip: ["r", k("s_ck")], btn: ["dk", k("b_view")],
         steps: five(4, [paidAt, acc, "", arr, when ? k("u_auto", { d: when }) : ""]), now: when ? k("n_ck", { d: when }) : k("n_ck0"),
@@ -263,7 +265,7 @@ export function payDone(o, subs, { policy } = {}) {
   return html`<div class="wrap"><div class="w17done"><span class="ck" aria-hidden="true"></span><h1>${tr("v17c.pd_title")}</h1><p>${a && w ? tr("v17c.pd_sub", { teacher: teacherName(o.service?.expertDisplayName), a, w }) : tr("v17c.pd_sub0")}</p>
     <dl class="kv"><dt>${tr("v17c.pd_no")}</dt><dd>${o.id.slice(0, 8).toUpperCase()}</dd><dt>${tr("v17c.pd_amount")}</dt><dd>${won(o.amountKrw)}</dd>${o.payMethod ? html`<dt>${tr("mk.pay_method")}</dt><dd>${o.payMethod}</dd>` : ""}<dt>${tr("v17c.pd_get")}</dt><dd>${getsLine(s)}</dd>${w ? html`<dt>${tr("v17c.pd_arr")}</dt><dd>${tr("v17c.pd_arr1", { w })}${last ? html`<br>${tr("v17c.pd_arr2", { d: last })}` : ""}</dd>` : ""}</dl>
     <p class="note">${tr("v17c.pd_note")}</p>
-    <div class="acts"><a class="b" href="/my/payments">${tr("v17c.pd_pay")}</a><a class="b dk" href="/orders">${tr("v17c.pd_orders")}</a></div></div></div>`;
+    <div class="acts">${o.receiptUrl ? html`<a class="b" href="${o.receiptUrl}" target="_blank" rel="noopener noreferrer">${tr("v17c.pd_receipt")}</a>` : ""}<a class="b" href="/my/payments">${tr("v17c.pd_pay")}</a><a class="b dk" href="/orders">${tr("v17c.pd_orders")}</a></div></div></div>`;
 }
 
 /** 주문 상세(학생 · 악보 코멘트, 결제 뒤) */

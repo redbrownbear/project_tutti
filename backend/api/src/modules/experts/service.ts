@@ -407,7 +407,8 @@ export async function submitProfile(db: Db, userId: string): Promise<MyExpertPro
   return (await getOwnProfile(db, userId))!;
 }
 
-export const PUBLIC_WHERE = `p.status = 'approved' and u.status = 'active'`;
+/** 학생에게 보이고 새 주문을 받을 수 있는 선생님: 승인됨 · 노출 중지 아님 · 계정 정상 */
+export const PUBLIC_WHERE = `p.status = 'approved' and p.hidden_at is null and u.status = 'active'`;
 
 export async function getPublicExpert(db: SqlExecutor, id: string): Promise<PublicExpert | null> {
   const row = (await db.query<ProfileRow>(`${PROFILE_SELECT} where p.user_id = $1 and ${PUBLIC_WHERE}`, [id]))

@@ -2,14 +2,37 @@
 // 같은 상세를 회원 > 선생님 탭도 쓴다(openExpert).
 import { api } from "../api.js";
 import { dateText, stampText } from "../dates.js";
-import { AGE, bankName, BIZ, DEGREE, EXPERT_STATUS, GENDER, GENRE, GOAL, KIND, SCHOOL_STATUS, TEACHING_ROLE } from "../labels.js";
+import { AGE, bankName, BIZ, DEGREE, EXPERT_STATUS, GENDER, GENRE, GOAL, KIND, label, ORDER_STATUS, SCHOOL_STATUS, TEACHING_ROLE } from "../labels.js";
 import { busy, confirmDialog, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { fillCounts, link, mini, onFilter, onTabs, phoneText, select, tabsHtml } from "./kit.js";
+import { dday, fillCounts, link, maxText, mini, onFilter, onTabs, orderNo, phoneText, reasonFields, reasonText, select, tabsHtml } from "./kit.js";
 import { closePanel, openPanel } from "./panel.js";
 
 const TABS = [["pending", "심사 대기"], ["approved", "승인"], ["rejected", "반려"], ["suspended", "자격 해제"], ["draft", "작성 중"], ["all", "전체"]];
 export const EXPERT_CHIP = { pending: "a", approved: "g", rejected: "r", suspended: "k", draft: "" };
 const DOC = { education: "학력", employment: "재직 · 경력", award: "입상 · 출연", other: "그 밖" };
+
+/** 자격 해제 사유(어드민 시안 v8 「자격 정지」) — 회원 상세도 같이 쓴다 */
+export const REVOKE_WHY = ["허위 경력 · 서류", "서비스 밖 거래 유도 반복", "분쟁 · 기한 초과 반복", "본인 요청", "기타"];
+const REJECT_WHY = ["서류와 신청 내용이 다름", "서류를 알아볼 수 없음", "학력 · 재직 · 입상을 확인할 수 없음", "경력을 확인할 수 없음", "운영하지 않는 분야", "기타"];
+const HIDE_WHY = ["기한 초과 반복", "분쟁 다수", "서비스 밖 거래 유도", "인증 서류 재확인 필요", "기타"];
+
+/** 인증 서류 열기: 열람 사유를 고르면 작업 기록에 남기고 새 창으로 연다 */
+export async function openDocument(b, id, title) {
+  const v = await confirmDialog({ title: "서류 열어 보기", body: `${title ? `${esc(title)}<br>` : ""}인증 서류에는 개인 정보가 있어 열람 사유를 남겨요.`, fields: reasonFields(["가입 · 인증 심사", "프로필 수정 검수", "재확인 요청"], { label: "열람 사유", note: "" }), ok: "열기" });
+  if (v) await busy(b, async () => window.open((await api.expertDocumentFile(id, v.why)).url, "_blank", "noopener"));
+}
+
+/** 운영 메모 창 — 학생 · 선생님 상세가 같이 쓴다. 저장하면 글(비웠으면 ""), 닫으면 null */
+export async function editMemo(id, name, memo) {
+  const v = await confirmDialog({ title: `${name} 메모`, body: "운영자끼리만 보는 메모예요. 비우고 저장하면 지워져요.", fields: [{ key: "memo", label: "메모", type: "textarea", value: memo ?? "" }], ok: "저장", validate: maxText(1000, (x) => x.memo) });
+  if (!v) return null;
+  await api.saveUserMemo(id, v.memo);
+  toast("메모를 저장했어요");
+  return v.memo;
+}
+
+/** 상태 이름표. 활동 중이어도 노출을 중지했으면 「노출 중지」 */
+export const statusChip = (x) => (x.hiddenAt ? html`<span class="chip k" title="${x.hiddenReason ?? ""}">노출 중지</span>` : html`<span class="chip ${EXPERT_CHIP[x.status] ?? ""}">${EXPERT_STATUS[x.status] ?? x.status}</span>`);
 
 export const instruments = (x) => {
   const g = [...new Set((x.categories ?? []).map((c) => GENRE[c.genre]).filter(Boolean))].join(" · ");
@@ -44,7 +67,7 @@ export async function expertsPage(el, { query }) {
         <thead><tr><th>구분</th><th>신청자</th><th>장르 · 악기</th><th>제출 서류</th><th>인증 확인</th><th>${tab === "draft" ? "바뀐 날" : "신청일"}</th><th>상태</th></tr></thead>
         <tbody>${rows.map((x) => html`<tr data-id="${x.id}"><td><span class="chip ${x.preregistered ? "" : "k"}">${x.preregistered ? "사전 등록" : "가입 심사"}</span></td><td><b>${x.displayName || "(이름 없음)"}</b></td><td class="wr">${instruments(x)}</td>
           <td>${x.documents?.total ? `${x.documents.total}개` : html`<span class="cnt">없음</span>`}</td><td>${x.documents?.total ? html`${x.documents.verified} <small>/ ${x.documents.total}개</small>` : "—"}</td><td>${stampText(x.updatedAt)}</td>
-          <td><span class="chip ${EXPERT_CHIP[x.status] ?? ""}">${EXPERT_STATUS[x.status] ?? x.status}</span>${x.noResponseCount ? html` <span class="chip r" title="수락 · 도착 기한을 넘겨 자동 환불된 주문 수">무응답 ${x.noResponseCount}</span>` : ""}</td></tr>`)}</tbody></table></div>`;
+          <td>${statusChip(x)}${x.noResponseCount ? html` <span class="chip r" title="수락 · 도착 기한을 넘겨 자동 환불된 주문 수">무응답 ${x.noResponseCount}</span>` : ""}</td></tr>`)}</tbody></table></div>`;
     });
   await draw();
   listEl.onclick = (e) => {
@@ -68,7 +91,7 @@ export function openExpert(x, redraw) {
   const levels = Object.keys(GOAL).flatMap((g) => o.lessonLevels?.[g] ?? []).join(" · ");
   const degree = c.degree ?? ["dr", "ms", "un", "hs"].find((d) => (c.education ?? []).some((e) => e.level === d));
   const otherSchools = (f.schools ?? []).filter((s) => ![...(c.education ?? []), ...(c.teaching ?? [])].some((e) => e.school === s.name));
-  p.innerHTML = String(html`<div class="ph"><div><small>${x.status === "pending" ? "선생님 심사 · 가입 심사" : "선생님"}${x.categories?.length ? ` · ${[...new Set(x.categories.map((k) => k.name))].join(" · ")}` : ""}${x.preregistered ? " · 사전 등록" : ""}</small><h2>${x.displayName || "(이름 없음)"}<span class="chip ${EXPERT_CHIP[x.status] ?? ""}">${EXPERT_STATUS[x.status] ?? x.status}</span></h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
+  p.innerHTML = String(html`<div class="ph"><div><small>${x.status === "pending" ? "선생님 심사 · 가입 심사" : "선생님"}${x.categories?.length ? ` · ${[...new Set(x.categories.map((k) => k.name))].join(" · ")}` : ""}${x.preregistered ? " · 사전 등록" : ""}</small><h2>${x.displayName || "(이름 없음)"}${statusChip(x)}</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
     <div class="pb">
       <div class="sec"><h4>추천인</h4><dl class="kv"><dt>적은 추천인</dt><dd>${x.referrer ? html`<a href="#/users?q=${x.referrer.id}">${x.referrer.displayName || x.referrer.email || "(이름 없음)"}</a>` : "없음"}</dd></dl></div>
       ${x.status === "approved" ? html`<div class="sec"><h4>시작 준비 3단계 <small>승인 뒤</small></h4><div id="setup"><p class="cnt">불러오는 중…</p></div></div>` : ""}
@@ -95,12 +118,14 @@ export function openExpert(x, redraw) {
         <h5 class="ob8">7 증명 서류</h5><div id="docs"></div>
         ${x.business ? html`<dl class="kv" style="margin-top:8px">${line("사업자등록", `${x.business.name} · ${x.business.number}`)}</dl>` : ""}
         <p class="ob8n">학력 증명은 필수, 경력 · 입상 증명은 적은 경우에만 필수예요. 가격은 가입에서 받지 않고 승인 뒤 「시작 준비」에서 정해요. 서류를 확인하면 프로필에 「경력 확인됨」이 붙어요.</p></div>
+      ${x.hiddenAt ? html`<div class="sec"><h4>노출 중지</h4><dl class="kv"><dt>중지한 때</dt><dd>${dateText(x.hiddenAt, true)}</dd><dt>사유</dt><dd>${x.hiddenReason || "-"}</dd></dl></div>` : ""}
+      <div class="sec" id="memo" hidden></div>
       <div class="sec"><h4>신청 정보</h4><dl class="kv">${line("가입 · 수정", `${dateText(x.createdAt, true)} · ${dateText(x.updatedAt, true)}`)}
         ${x.preregistered ? line("사전 등록", dateText(x.preregisteredAt, true)) : ""}
         ${line("무응답 자동 환불", x.noResponseCount ? `${x.noResponseCount}건` : "없음")}${line("회원 정보", html`<a href="#/users?q=${x.id}">회원 상세 열기</a>`)}</dl></div>
       <div id="act"></div>
     </div>
-    <div class="pf">${x.status === "pending" ? html`<button type="button" class="btn p" data-act="approve">승인</button><button type="button" class="btn d" data-act="reject">반려</button>` : x.status === "approved" || x.status === "suspended" ? html`<button type="button" class="btn d" data-act="revoke">선생님 자격 해제</button>` : raw("")}</div>`);
+    <div class="pf">${x.status === "pending" ? html`<button type="button" class="btn p" data-act="approve">승인</button><button type="button" class="btn d" data-act="reject">반려</button>` : x.status === "approved" ? html`<button type="button" class="btn${x.hiddenAt ? " p" : ""}" data-act="${x.hiddenAt ? "show" : "hide"}">${x.hiddenAt ? "노출 다시 켜기" : "노출 중지"}</button>` : ""}${x.status === "approved" || x.status === "suspended" ? html`<button type="button" class="btn d" data-act="revoke">선생님 자격 해제</button>` : ""}<button type="button" class="btn" data-act="memo">메모</button></div>`);
 
   const $ = (s) => p.querySelector(s);
   // 그 사이 다른 상세로 바꿨으면 그리지 않는다
@@ -109,10 +134,22 @@ export function openExpert(x, redraw) {
   const drawDocs = () =>
     view($("#docs"), () => Promise.all(["pending", "verified", "rejected"].map((s) => api.expertDocuments(s, x.id))).then((r) => r.flatMap((y) => y.documents)), (docs) =>
       mini(["종류", "서류", "상태", ""], docs.map((d) => html`<tr><td>${DOC[d.kind] ?? d.kind}</td><td>${d.title}${d.reviewNote ? html` <small>사유: ${d.reviewNote}</small>` : ""}</td><td>${docChip(d.status)}</td>
-        <td class="num"><button type="button" class="btn s" data-file="${d.id}">열어 보기</button>${d.status === "pending" ? html` <button type="button" class="btn s p" data-ok="${d.id}">확인</button> <button type="button" class="btn s d" data-no="${d.id}">반려</button>` : ""}</td></tr>`), "올린 서류가 없어요"));
+        <td class="num"><button type="button" class="btn s" data-file="${d.id}" data-title="${d.title}">열어 보기</button>${d.status === "pending" ? html` <button type="button" class="btn s p" data-ok="${d.id}">확인</button> <button type="button" class="btn s d" data-no="${d.id}">반려</button>` : ""}</td></tr>`), "올린 서류가 없어요"));
   drawDocs();
+  let memo = null;
+  const drawMemo = (t) => {
+    memo = t || null;
+    $("#memo").hidden = !memo;
+    $("#memo").innerHTML = String(html`<h4>운영 메모 <small>운영자만 봄</small></h4><div class="quote pre">${memo ?? ""}</div>`);
+  };
+  const drawOrders = () =>
+    view($("#orders"), () => api.orders({ expertId: x.id, limit: 20 }), ({ orders, nextCursor }) =>
+      html`${mini(["주문번호", "상품", "상태", "마감", ["금액", "num"]], orders.map((o) => {
+        const [n, c] = label(ORDER_STATUS, o.status);
+        return html`<tr><td class="mono"><a href="#/orders?q=${o.id}">${orderNo(o.id)}</a></td><td>${KIND[o.kind] ?? o.kind}</td><td><span class="chip ${c}">${n}</span></td><td>${["submitted", "in_review"].includes(o.status) ? dday(o.dueAt) : "—"}</td><td class="num">${won(o.amountKrw)}</td></tr>`;
+      }), "받은 주문이 없어요")}${nextCursor ? html`<p class="cnt" style="margin-top:6px">최근 20건만 보여요</p>` : ""}`);
   api.expertVideos(x.id).then(({ media = [] }) => {
-    if (alive()) $("#vids").innerHTML = String(media.length ? html`${media.map((v) => html`<div>${docChip(v.status)} <a href="${v.url}" target="_blank" rel="noopener">${v.title || "제목 없음"}</a></div>`)}${media.some((v) => v.status === "pending") ? html`<a href="#/videos">소개 영상 검수로 가기</a>` : ""}` : none);
+    if (alive()) $("#vids").innerHTML = String(media.length ? html`${media.map((v) => html`<div>${docChip(v.hiddenAt ? "hidden" : v.status)} <a href="${v.url}" target="_blank" rel="noopener">${v.title || "제목 없음"}</a></div>`)}${media.some((v) => v.status === "pending") ? html`<a href="#/videos">소개 영상 검수로 가기</a>` : ""}` : none);
   }, () => {});
   api.expertSummary(x.id).then((s) => {
     if (!alive()) return;
@@ -120,6 +157,8 @@ export function openExpert(x, redraw) {
     $("#cl").innerHTML = String(s.careerLine ? html`${s.careerLine} <small>${{ verified: "서류로 확인됨", fix_requested: "수정 요청함" }[s.careerLineStatus] ?? "확인 필요"}</small>` : none);
     if ($("#setup")) $("#setup").innerHTML = String(setupHtml(s));
     $("#act").innerHTML = String(activityHtml(s));
+    drawMemo(s.adminMemo);
+    if (x.status === "approved" || x.status === "suspended") drawOrders();
   }, () => {
     if (alive() && $("#setup")) $("#setup").textContent = "불러오지 못했어요. 다시 열어 주세요.";
   });
@@ -128,7 +167,7 @@ export function openExpert(x, redraw) {
     const b = e.target.closest("#photo,[data-file],[data-ok],[data-no]");
     if (!b) return;
     if (b.id === "photo") return busy(b, async () => window.open((await api.expertPhoto(x.id)).url, "_blank", "noopener"));
-    if (b.dataset.file) return busy(b, async () => window.open((await api.expertDocumentFile(b.dataset.file)).url, "_blank", "noopener"));
+    if (b.dataset.file) return openDocument(b, b.dataset.file, b.dataset.title);
     if (b.dataset.ok) return busy(b, async () => (await api.verifyDocument(b.dataset.ok), toast("서류를 확인했어요"), drawDocs(), redraw?.()));
     const v = await confirmDialog({ title: "서류 반려", body: "사유는 선생님에게 알림으로 가요.", fields: [{ key: "reason", label: "사유", type: "textarea", required: true }], ok: "반려", danger: true });
     if (v) await busy(b, async () => (await api.rejectDocument(b.dataset.no, v.reason), toast("반려했어요"), drawDocs(), redraw?.()));
@@ -138,16 +177,37 @@ export function openExpert(x, redraw) {
     if (!b) return;
     const name = esc(x.displayName || "이 선생님");
     const act = b.dataset.act;
+    if (act === "memo") {
+      const t = await editMemo(x.id, x.displayName || "이 선생님", memo);
+      if (t !== null && alive()) drawMemo(t);
+      return;
+    }
+    if (act === "show" || act === "hide") {
+      const h = act === "hide" && (await confirmDialog({
+        title: "노출 중지",
+        body: `${name} 선생님이 학생 앱 · 웹의 목록 · 검색 · 악보마켓에서 보이지 않고 새 주문을 받지 않아요. 진행 중인 주문은 그대로 진행되고, 선생님은 받은 요청을 마칠 수 있어요. 사유는 선생님에게 알림으로 가요.`,
+        fields: reasonFields(HIDE_WHY, { note: "" }),
+        ok: "노출 중지",
+        danger: true,
+      }));
+      if (act === "hide" && !h) return;
+      return busy(b, async () => {
+        const r = await (h ? api.hideExpert(x.id, h.why) : api.showExpert(x.id));
+        toast(h ? "노출을 중지했어요" : "다시 노출해요");
+        openExpert({ ...x, ...r }, redraw);
+        redraw?.();
+      });
+    }
     const v = await confirmDialog(
       act === "approve"
         ? { title: `${x.displayName || "이 선생님"} 승인`, body: "승인하면 바로 선생님 모드를 쓸 수 있어요.", fields: [{ key: "reason", label: "메모(선택)", type: "textarea" }], ok: "승인" }
         : act === "reject"
-          ? { title: `${x.displayName || "이 선생님"} 반려`, body: "고칠 곳을 적어 주세요. 사유는 선생님에게 그대로 보이고, 고쳐서 다시 신청할 수 있어요.", fields: [{ key: "reason", label: "반려 사유", type: "textarea", required: true }], ok: "반려", danger: true }
-          : { title: "선생님 자격 해제", body: `${name} 선생님을 학생(일반 회원)으로 돌려요. 판매 중인 상품 · 악보는 일시 중지되고, 본인이 다시 심사를 신청할 수 있어요. 진행 중인 주문이 있으면 해제할 수 없어요. 사유는 본인에게 보여요.`, fields: [{ key: "reason", label: "해제 사유", type: "textarea", required: true }], ok: "해제", danger: true },
+          ? { title: `${x.displayName || "이 선생님"} 반려`, body: "고칠 곳을 적어 주세요. 사유는 선생님에게 그대로 보이고, 고쳐서 다시 신청할 수 있어요.", fields: reasonFields(REJECT_WHY, { label: "사유 선택", required: true, placeholder: "신청자에게 보이는 글입니다" }), ok: "반려", danger: true, validate: maxText(500) }
+          : { title: "선생님 자격 해제", body: `${name} 선생님을 학생(일반 회원)으로 돌려요. 판매 중인 상품 · 악보는 일시 중지되고, 본인이 다시 심사를 신청할 수 있어요. 진행 중인 주문이 있으면 해제할 수 없어요. 사유는 본인에게 보여요.`, fields: reasonFields(REVOKE_WHY, { label: "해제 사유" }), ok: "해제", danger: true, validate: maxText(500) },
     );
     if (!v) return;
     await busy(b, async () => {
-      const why = v.reason?.trim();
+      const why = act === "approve" ? v.reason?.trim() : reasonText(v);
       if (act === "approve") await api.approveExpert(x.id, why || undefined);
       else if (act === "reject") await api.rejectExpert(x.id, why);
       else await api.revokeExpert(x.id, why);
@@ -158,7 +218,7 @@ export function openExpert(x, redraw) {
   });
 }
 
-const docChip = (s) => html`<span class="chip ${["verified", "approved"].includes(s) ? "g" : s === "rejected" ? "r" : "a"}">${{ pending: "확인 대기", verified: "확인함", approved: "공개", rejected: "반려" }[s] ?? s}</span>`;
+const docChip = (s) => html`<span class="chip ${["verified", "approved"].includes(s) ? "g" : s === "rejected" ? "r" : s === "hidden" ? "k" : "a"}">${{ pending: "확인 대기", verified: "확인함", approved: "공개", hidden: "숨김", rejected: "반려" }[s] ?? s}</span>`;
 const SVC = { active: "판매 중", paused: "쉬는 중", draft: "작성 중" };
 
 function setupHtml(s) {
@@ -177,6 +237,7 @@ function activityHtml(s) {
       <dt>리뷰 별점</dt><dd>${m?.reviews ? `★ ${m.stars} · 리뷰 ${m.reviews}건` : "아직 없음"}</dd><dt>평균 회신</dt><dd>${m?.replyDays == null ? "아직 없음" : `${m.replyDays}일`}</dd><dt>누적 정산</dt><dd>${won(m?.netKrw)}</dd>
       <dt>새 코멘트 접수</dt><dd>${s.intakePaused ? "잠시 막음 · 학생에게 「접수 마감」으로 보임" : "받는 중"}${s.weeklyLimit ? ` · 한 주 ${s.weeklyLimit}건까지` : ""}</dd>
       ${others.length ? html`<dt>${KIND.lesson} 상품</dt><dd>${others.map((v) => html`<div>${v.title || v.category} · ${won(v.priceKrw)} <small>${SVC[v.status] ?? v.status}</small></div>`)}</dd>` : ""}</dl></div>
+    <div class="sec"><h4>주문</h4><div id="orders"></div></div>
     <div class="sec"><h4>정산</h4>${mini(["정산 묶음", ["건수", "num"], ["정산액", "num"], "상태"], s.settlements.map((v) => html`<tr data-href="#/settlements?month=${v.month}"><td>${v.month}</td><td class="num">${v.count}건</td><td class="num">${won(v.netKrw)}</td><td>${v.open ? "지급 전 있음" : "지급 완료"}</td></tr>`))}</div>
     <div class="sec"><h4>리뷰 <small>최근 10건</small></h4>${mini(["별점", "내용", "쓴 날"], s.reviews.map((r) => html`<tr><td>★ ${r.stars}</td><td>${r.body || "—"}${r.isHidden ? html` <span class="chip">숨김</span>` : ""}</td><td>${dateText(r.createdAt)}</td></tr>`))}</div>`;
 }

@@ -4,8 +4,8 @@ import { dateText, stampText } from "../dates.js";
 import { DEGREE, EXPERT_STATUS, GENRE, label, ORDER_STATUS, PROVIDER, ROLE, TEACHING_ROLE, USER_STATUS } from "../labels.js";
 import { session } from "../session.js";
 import { busy, confirmDialog, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { EXPERT_CHIP, instruments, openExpert } from "./experts.js";
-import { countTabs, fillCounts, instrumentOptions, kstToday, link, mask, mini, onFilter, onTabs, orderNo, phoneText, select, tabsHtml } from "./kit.js";
+import { editMemo, EXPERT_CHIP, instruments, openExpert, REVOKE_WHY, statusChip } from "./experts.js";
+import { countTabs, fillCounts, instrumentOptions, kstToday, link, mask, maxText, mini, onFilter, onTabs, orderNo, phoneText, reasonFields, reasonText, select, tabsHtml } from "./kit.js";
 import { openPanel } from "./panel.js";
 import { pagedTable } from "./table.js";
 
@@ -21,6 +21,7 @@ const LOG_ACTION = {
 };
 const TARGET = { expert: "선생님", review: "리뷰", intro_video: "소개 영상", note: "악보", order: "주문", comment: "코멘트", user: "회원", submission: "제출물" };
 const EXPERT_LIST = ["approved", "pending", "suspended"];
+const EXPERT_FILTER = [...EXPERT_LIST, "hidden"];
 const loadExperts = (states = EXPERT_LIST) => Promise.all(states.map((s) => api.experts(s))).then((r) => r.flatMap((x) => x.experts));
 const isId = (q) => /^[0-9a-f-]{36}$/i.test(q);
 
@@ -74,7 +75,7 @@ const decadeOf = (x) => {
 
 async function expertsTab(el, query) {
   const pick = (k, ok) => (ok(query[k]) ? query[k] : "");
-  const status = pick("status", (v) => EXPERT_LIST.includes(v));
+  const status = pick("status", (v) => EXPERT_FILTER.includes(v));
   const genre = pick("genre", (v) => GENRE[v]);
   const [category, vw, degree, school, role, decade, award] = ["category", "view", "degree", "school", "role", "decade", "award"].map((k) => query[k] ?? "");
   const q = query.q ?? "";
@@ -89,7 +90,7 @@ async function expertsTab(el, query) {
   const drawForm = (categories) => {
     const schools = [...new Set(all.flatMap((x) => (x.onboarding?.career?.teaching ?? []).map((t) => t.school)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
     form.innerHTML = String(html`<input type="hidden" name="tab" value="experts"><div class="bar"><input class="in q" name="q" value="${q}" placeholder="이름 · 장르 · 악기 · 학교 검색" aria-label="이름 · 장르 · 악기 · 학교 검색">
-      ${select("status", "상태", [["", "상태 전체"], ["pending", "심사 중"], ["approved", "활동"], ["suspended", "자격 해제"]], status)}${select("genre", "장르", [["", "장르 전체"], ...Object.entries(GENRE)], genre)}${select("category", "악기", [["", "악기 전체"], ...instrumentOptions(categories, { genre, keep: category })], category)}<span class="sp"></span><span class="cnt">${rows.length}명</span></div>
+      ${select("status", "상태", [["", "상태 전체"], ["pending", "심사 중"], ["approved", "활동"], ["hidden", "노출 중지"], ["suspended", "자격 해제"]], status)}${select("genre", "장르", [["", "장르 전체"], ...Object.entries(GENRE)], genre)}${select("category", "악기", [["", "악기 전체"], ...instrumentOptions(categories, { genre, keep: category })], category)}<span class="sp"></span><span class="cnt">${rows.length}명</span></div>
       <div class="bar">${select("view", "보기", VIEWS, vw)}${select("degree", "최종 학력", [["", "최종 학력 전체"], ...["un", "ms", "dr"].map((k) => [k, DEGREE[k]])], degree)}${select("school", "출강 학교", [["", "출강 학교 전체"], ...schools.map((s) => [s, s])], school)}${select("role", "교수 형태", [["", "교수 형태 전체"], ...Object.entries(TEACHING_ROLE), ["none", "출강 없음"]], role)}${select("decade", "나이대", [["", "나이대 전체"], ...DECADES], decade)}${select("award", "입상", [["", "입상 전체"], ["1", "입상 경력 있음"], ["0", "입상 경력 없음"]], award)}</div>`);
   };
   const match = (x) => {
@@ -97,7 +98,7 @@ async function expertsTab(el, query) {
     const teaching = c.teaching ?? [];
     const words = [x.displayName, ...x.categories.flatMap((k) => [k.name, GENRE[k.genre]]), ...(c.education ?? []).map((e) => e.school), ...(c.extraEducation ?? []).flatMap((e) => [e.course, e.school]), ...teaching.map((t) => t.school)];
     return (
-      (!status || x.status === status) &&
+      (!status || (x.hiddenAt ? "hidden" : x.status) === status) &&
       (!genre || x.categories.some((k) => k.genre === genre)) &&
       (!category || x.categories.some((k) => k.id === category)) &&
       (!degree || degreeOf(x) === degree) &&
@@ -108,7 +109,7 @@ async function expertsTab(el, query) {
       (!q || x.id === q || words.some((w) => (w ?? "").toLowerCase().includes(q.toLowerCase())))
     );
   };
-  const chip = (x) => html`<span class="chip ${EXPERT_CHIP[x.status] ?? ""}">${{ approved: "활동", pending: "심사 중" }[x.status] ?? EXPERT_STATUS[x.status]}</span>`;
+  const chip = (x) => x.hiddenAt ? statusChip(x) : html`<span class="chip ${EXPERT_CHIP[x.status] ?? ""}">${{ approved: "활동", pending: "심사 중" }[x.status] ?? EXPERT_STATUS[x.status]}</span>`;
   const name = (x) => html`<b>${x.displayName || "(이름 없음)"}</b>${x.documents?.verified ? html` <span class="chip g">경력 확인됨</span>` : ""}`;
   const lines = (a) => (a.length ? a.map((t, i) => html`${i ? raw("<br>") : ""}${t}`) : "—");
   const draw = () =>
@@ -150,7 +151,7 @@ const orNone = (v) => (v == null || v === "" ? html`<span class="cnt">안 적음
 
 export async function openUser(id, redraw) {
   const p = openPanel();
-  await view(p, () => api.user(id), ({ user: u }) => {
+  const data = await view(p, () => api.user(id), ({ user: u }) => {
     const [sn, sc] = label(USER_STATUS, u.status);
     const canToggle = u.status !== "deleted" && !u.roles.includes("admin");
     // 선생님으로 활동 중이면 '선생님 자격 해제' — 선생님 심사 화면의 자격 해제와 같은 API
@@ -170,6 +171,7 @@ export async function openUser(id, redraw) {
           <dt>가입한 사람</dt><dd>${orNone({ self: "본인", guardian: "보호자(법정대리인)" }[c?.joinedBy])}</dd>
           <dt>생년월일</dt><dd>${c?.birthDate ? html`${c.birthDate}${c.age != null ? html` <small>만 ${c.age}세</small>` : ""}` : u.birthYear ? html`${u.birthYear}년생 <small>생년월일은 안 적음</small>` : orNone("")}</dd>
           ${c?.guardianName ? html`<dt>보호자 성명</dt><dd>${c.guardianName}</dd>` : ""}<dt>휴대폰 번호</dt><dd>${orNone(phoneText(c?.phone))}</dd><dt>이메일</dt><dd>${orNone(c?.email)}</dd></dl></div>
+        ${u.adminMemo ? html`<div class="sec"><h4>운영 메모 <small>운영자만 봄</small></h4><div class="quote pre">${u.adminMemo}</div></div>` : ""}
         <div class="sec"><h4>이름 표기</h4><dl class="kv"><dt>영어 이름</dt><dd>${orNone(u.englishName)}</dd><dt>닉네임</dt><dd>${orNone(u.nickname)}</dd></dl></div>
         <div class="sec"><h4>약관 동의 기록</h4>${mini(["항목", "동의 시각"], [html`<tr><td>만 14세 이상 확인 <span class="chip">필수</span></td><td>${u.ageConfirmedAt ? dateText(u.ageConfirmedAt, true) : "기록 없음"}</td></tr>`])}</div>
         <div class="sec"><h4>광고성 알림 동의 (선택)</h4><dl class="kv"><dt>혜택 알림</dt><dd>${u.marketing?.agreed ? "동의" : "동의 안 함"}</dd><dt>동의 날짜</dt><dd>${u.marketing?.agreedAt ? dateText(u.marketing.agreedAt) : "—"}</dd></dl></div>
@@ -182,7 +184,7 @@ export async function openUser(id, redraw) {
         <div class="sec"><h4>보낸 신고 (${u.reports?.length ?? 0}건)</h4>${mini(["대상", "사유", "처리"], (u.reports ?? []).map((r) => html`<tr><td>${TARGET[r.targetType] ?? r.targetType}</td><td>${r.reason}</td><td>${{ open: "접수", reviewing: "확인 중", resolved: "조치함", dismissed: "기각" }[r.status] ?? r.status}</td></tr>`))}</div>
         ${u.statusLog.length ? html`<div class="sec"><h4>정지 · 권한 기록</h4><dl class="kv">${u.statusLog.map((l) => html`<dt>${dateText(l.at, true)}</dt><dd>${LOG_ACTION[l.action] ?? l.action}${l.reason ? ` · ${l.reason}` : ""}</dd>`)}</dl></div>` : ""}
       </div>
-      <div class="pf">${canGrantAdmin ? html`<button type="button" class="btn" data-act="grant-admin">관리자로 지정</button>` : raw("")}${canRevokeAdmin ? html`<button type="button" class="btn d" data-act="revoke-admin">관리자 해제</button>` : raw("")}${canRevoke ? html`<button type="button" class="btn d" data-act="revoke-expert">선생님 자격 해제</button>` : raw("")}${canToggle
+      <div class="pf">${u.status !== "deleted" ? html`<button type="button" class="btn" data-act="memo">메모</button>` : ""}${canGrantAdmin ? html`<button type="button" class="btn" data-act="grant-admin">관리자로 지정</button>` : raw("")}${canRevokeAdmin ? html`<button type="button" class="btn d" data-act="revoke-admin">관리자 해제</button>` : raw("")}${canRevoke ? html`<button type="button" class="btn d" data-act="revoke-expert">선생님 자격 해제</button>` : raw("")}${canToggle
         ? u.status === "suspended"
           ? html`<button type="button" class="btn p" data-act="activate">정지 해제</button>`
           : html`<button type="button" class="btn d" data-act="suspend">이용 정지</button>`
@@ -191,6 +193,10 @@ export async function openUser(id, redraw) {
   p.querySelector(".pf")?.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
+    if (b.dataset.act === "memo") {
+      if ((await editMemo(id, data.user.displayName ?? "이 회원", data.user.adminMemo)) !== null) openUser(id, redraw);
+      return;
+    }
     if (b.dataset.act === "grant-admin" || b.dataset.act === "revoke-admin") {
       const grant = b.dataset.act === "grant-admin";
       const r = await confirmDialog(
@@ -212,13 +218,14 @@ export async function openUser(id, redraw) {
       const r = await confirmDialog({
         title: "선생님 자격 해제",
         body: "선생님 자격을 내려 학생(일반 회원)으로 돌려요. 판매 중인 상품 · 코멘트 노트는 일시 중지되고, 학생으로는 계속 이용할 수 있어요. 본인이 다시 심사를 신청할 수 있어요. 진행 중인 주문이 있으면 해제할 수 없어요. 사유는 본인에게 보여요.",
-        fields: [{ key: "reason", label: "사유", type: "textarea", required: true }],
+        fields: reasonFields(REVOKE_WHY),
         ok: "선생님 자격 해제",
         danger: true,
+        validate: maxText(500),
       });
       if (!r) return;
       await busy(b, async () => {
-        await api.revokeExpert(id, r.reason.trim());
+        await api.revokeExpert(id, reasonText(r));
         toast("선생님 자격을 해제했어요");
         openUser(id, redraw);
         redraw?.();
@@ -228,12 +235,12 @@ export async function openUser(id, redraw) {
     const suspend = b.dataset.act === "suspend";
     const v = await confirmDialog(
       suspend
-        ? { title: "이용 정지", body: "정지하면 바로 로그인 · 주문 · 코멘트 작성이 모두 막혀요.", fields: [{ key: "reason", label: "사유(기록에 남아요)", type: "textarea", required: true }], ok: "정지", danger: true }
+        ? { title: "이용 정지", body: "정지하면 바로 로그인 · 주문 · 코멘트 작성이 모두 막혀요.", fields: reasonFields(["부정 결제 의심", "욕설 · 비방 반복", "서비스 밖 거래 유도", "보호자 요청", "기타"], { label: "사유(기록에 남아요)" }), ok: "이용 정지", danger: true, validate: maxText(500) }
         : { title: "정지 해제", body: "다시 서비스를 쓸 수 있게 돼요.", fields: [{ key: "reason", label: "메모(선택)", type: "textarea" }], ok: "해제" },
     );
     if (!v) return;
     await busy(b, async () => {
-      if (suspend) await api.suspendUser(id, v.reason.trim());
+      if (suspend) await api.suspendUser(id, reasonText(v));
       else await api.activateUser(id, v.reason?.trim() || undefined);
       toast(suspend ? "이용을 정지했어요" : "정지를 풀었어요");
       openUser(id, redraw);

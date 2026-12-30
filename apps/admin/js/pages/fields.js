@@ -15,9 +15,11 @@ export async function fieldsPage(el) {
   el.innerHTML = `<div id="list"></div>`;
   const listEl = el.querySelector("#list");
   let roots = [];
+  let waits = new Map(); // 큰 분류마다 오픈 알림을 신청한 사람 수
   const draw = () =>
     view(listEl, () => api.categories(), ({ categories }) => {
       const all = categories.filter((c) => !c.parentId);
+      waits = new Map(all.map((r) => [r.id, categories.filter((c) => c.id === r.id || c.parentId === r.id).reduce((a, c) => a + c.waitlistCount, 0)]));
       roots = all.filter((c) => c.isActive);
       const hidden = all.filter((c) => !c.isActive);
       if (!roots.length) return state.empty("큰 분류가 없어요");
@@ -41,9 +43,10 @@ export async function fieldsPage(el) {
     const r = b && roots.find((x) => x.id === b.dataset.open);
     if (!r) return;
     const open = !r.isOpen;
+    const waiting = waits.get(r.id) ?? 0;
     const ok = await confirmDialog({
       title: open ? `${r.name} 오픈하기` : `${r.name} 오픈예정으로 바꾸기`,
-      body: open ? "바로 앱 · 웹의 악기 고르기에서 고를 수 있게 돼요. 가르칠 선생님과 상품이 준비됐는지 먼저 확인해 주세요." : "새 신청은 받지 않고 미리 등록 · 오픈 알림만 받아요. 이미 받은 주문은 그대로 진행돼요.",
+      body: open ? "바로 앱 · 웹의 악기 고르기에서 고를 수 있게 돼요. 가르칠 선생님과 상품이 준비됐는지 먼저 확인해 주세요." + (waiting ? `<br>오픈 알림을 신청한 사람이 <b>${waiting}명</b> 있어요. 오픈 문자는 자동으로 가지 않아요.` : "") : "새 신청은 받지 않고 미리 등록 · 오픈 알림만 받아요. 이미 받은 주문은 그대로 진행돼요.",
       ok: open ? "오픈하기" : "오픈예정으로",
       danger: !open,
     });

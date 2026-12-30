@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { dateText, stampText } from "../dates.js";
 import { busy, confirmDialog, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { link, mini, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { link, maxText, mini, onFilter, onTabs, orderNo, reasonFields, reasonText, select, tabsHtml } from "./kit.js";
 import { closePanel, openPanel } from "./panel.js";
 
 const TABS = [["pending", "검수 대기"], ["on_sale", "판매 중"], ["paused", "쉬는 중"], ["suspended", "판매 중지"], ["rejected", "반려"], ["draft", "작성 중"]];
@@ -10,6 +10,9 @@ const CHIP = { pending: "a", on_sale: "g", rejected: "r", suspended: "k", paused
 const NAME = Object.fromEntries(TABS);
 const KIND = { annotated: "코멘트 노트", arrangement: "편곡", composition: "작곡" };
 const BASIS = { own_work: "직접 만든 곡", licensed_or_expired: "허락받았거나 저작권이 끝난 곡" };
+
+const REJECT_WHY = ["저작권 확인 필요(보호기간 안의 곡 · 출판사 판 스캔)", "본인 필기가 아님", "맛보기 범위 초과(최대 8마디)", "가격이 정책 범위를 벗어남", "화질 불량 · 쪽 누락", "서비스 밖 연락처 · 홍보"];
+const STOP_WHY = ["저작권 신고 확인", "학생 신고", "선생님 요청", "기타"];
 
 /** 악보마켓: 모든 악보. 위에 숫자 네 칸 */
 export async function notesPage(el, { query }) {
@@ -95,6 +98,7 @@ function openNote(n, redraw) {
     <div class="pf">
       ${n.status === "pending" ? html`<button type="button" class="btn p" data-act="approve">승인 · 판매 시작</button><button type="button" class="btn d" data-act="reject">반려</button>` : raw("")}
       ${n.status === "on_sale" || n.status === "paused" ? html`<button type="button" class="btn d" data-act="suspend">판매 중지</button>` : raw("")}
+      ${n.status === "suspended" ? html`<button type="button" class="btn p" data-act="resume">판매 다시 시작</button>` : raw("")}
     </div>`);
   const buys = p.querySelector("#buys");
   if (buys)
@@ -111,20 +115,24 @@ function openNote(n, redraw) {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const act = b.dataset.act;
+    if (act === "resume") return busy(b, async () => (await api.resumeNote(n.id), toast("판매를 다시 시작했어요"), closePanel(), redraw()));
+    // 직접 편곡 · 작곡한 악보의 반려는 허락서 안내를 먼저 채워 둔다
+    const own = ["arrangement", "composition"].includes(n.kind);
     const v =
       act === "approve"
         ? await confirmDialog({ title: `'${n.title}' 승인`, body: "승인하면 바로 판매가 시작돼요.", fields: [{ key: "note", label: "메모(선택)", type: "textarea" }], ok: "승인" })
         : await confirmDialog({
             title: `'${n.title}' ${act === "reject" ? "반려" : "판매 중지"}`,
             body: act === "reject" ? "반려 사유는 선생님에게 그대로 보여요." : "판매를 멈춰요. 이미 산 사람은 계속 볼 수 있어요.",
-            fields: [{ key: "reason", label: "사유", type: "textarea", required: true }],
+            fields: act === "reject" ? reasonFields(REJECT_WHY, { label: "사유 선택", note: "글", required: true, placeholder: "선생님에게 보이는 글입니다", value: own ? "원곡 저작권자 허락서를 함께 올려 주세요." : "" }) : reasonFields(STOP_WHY),
             ok: act === "reject" ? "반려" : "판매 중지",
             danger: true,
+            validate: maxText(500),
           });
     if (!v) return;
     await busy(b, async () => {
       if (act === "approve") await api.approveNote(n.id, v.note?.trim() || undefined);
-      else await api.reviewNote(n.id, act, v.reason.trim());
+      else await api.reviewNote(n.id, act, reasonText(v));
       toast(act === "approve" ? "승인했어요" : act === "reject" ? "반려했어요" : "판매를 중지했어요");
       closePanel();
       redraw();

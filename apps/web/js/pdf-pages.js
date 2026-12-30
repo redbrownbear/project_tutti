@@ -24,13 +24,27 @@ function load() {
   return lib;
 }
 
+/** PDF 쪽수만 센다. 못 읽으면(암호 · 깨진 파일 · 오래 걸림) null */
+export async function pdfPageCount(file) {
+  const count = async () => {
+    const task = (await load()).getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+    try {
+      return (await task.promise).numPages;
+    } finally {
+      await task.destroy().catch(() => {});
+    }
+  };
+  return Promise.race([count().catch(() => null), new Promise((r) => setTimeout(() => r(null), 8000))]);
+}
+
 /**
  * PDF 파일을 쪽마다 JPEG 파일로 바꾼다.
  * @param {File} file
  * @param {(done: number, total: number) => void} [onProgress]
+ * @param {number} [first] 앞에서부터 이만큼만(미리보기용). 0이면 전부
  * @returns {Promise<File[]>}
  */
-export async function pdfToImages(file, onProgress) {
+export async function pdfToImages(file, onProgress, first = 0) {
   let pdfjs;
   try {
     pdfjs = await load();
@@ -53,9 +67,10 @@ export async function pdfToImages(file, onProgress) {
     throw new Error(err?.name === "PasswordException" ? t("mk.pdf_locked") : t("mk.pdf_unreadable"));
   }
   try {
-    if (doc.numPages > PDF_MAX_PAGES) throw new Error(t("mk.pdf_too_long", { n: PDF_MAX_PAGES }));
+    if (!first && doc.numPages > PDF_MAX_PAGES) throw new Error(t("mk.pdf_too_long", { n: PDF_MAX_PAGES }));
     const out = [];
-    for (let i = 1; i <= doc.numPages; i++) {
+    const last = first ? Math.min(first, doc.numPages) : doc.numPages;
+    for (let i = 1; i <= last; i++) {
       const page = await doc.getPage(i);
       const vp = page.getViewport({ scale: PAGE_WIDTH / page.getViewport({ scale: 1 }).width });
       const canvas = document.createElement("canvas");
@@ -69,7 +84,7 @@ export async function pdfToImages(file, onProgress) {
       if (!blob) throw new Error(t("mk.pdf_unreadable"));
       out.push(new File([blob], `page-${String(i).padStart(3, "0")}.jpg`, { type: "image/jpeg" }));
       page.cleanup();
-      onProgress?.(i, doc.numPages);
+      onProgress?.(i, last);
     }
     return out;
   } finally {

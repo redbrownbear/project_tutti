@@ -20,7 +20,7 @@ describe('추천 보상', () => {
       ['referral_event_starts_at', startOffsetH],
       ['referral_event_ends_at', endOffsetH],
     ] as const) {
-      const res = await w.call('PUT', `/admin/settings/${key}`, ADMIN, { value: new Date(Date.now() + h * 3600_000).toISOString() });
+      const res = await w.call('PUT', `/admin/settings/${key}`, ADMIN, { value: new Date(Date.now() + h * 3600_000).toISOString(), reason: '테스트' });
       expect(res.status).toBe(200);
     }
   };
@@ -153,7 +153,7 @@ describe('추천 보상', () => {
     await myReferral(FRIEND);
     await referExpert();
     await setEvent(-24, 24);
-    await w.call('POST', '/admin/fee-policies', ADMIN, { productType: 'crit', rateBp: 0, fixedKrw: 500 });
+    await w.call('POST', '/admin/fee-policies', ADMIN, { productType: 'crit', rateBp: 0, fixedKrw: 500, note: '테스트' });
     await delivered();
     expect((await rewards())[0]).toMatchObject({ fee: 500, amount: 500 });
   });
@@ -211,10 +211,10 @@ describe('추천 보상', () => {
   });
 
   it('정책 화면: 비율은 15% 이하, 이벤트 시각은 시간대가 있는 ISO 형식', async () => {
-    expect((await w.call('PUT', '/admin/settings/referral_reward_pct', ADMIN, { value: 20 })).status).toBe(400);
-    expect((await w.call('PUT', '/admin/settings/referral_event_starts_at', ADMIN, { value: '내일' })).status).toBe(400);
-    expect((await w.call('PUT', '/admin/settings/referral_event_starts_at', ADMIN, { value: '2027-01-01T00:00:00+09:00' })).status).toBe(200);
-    await w.call('PUT', '/admin/settings/referral_event_ends_at', ADMIN, { value: '2028-01-01T00:00:00+09:00' });
+    expect((await w.call('PUT', '/admin/settings/referral_reward_pct', ADMIN, { value: 20, reason: '테스트' })).status).toBe(400);
+    expect((await w.call('PUT', '/admin/settings/referral_event_starts_at', ADMIN, { value: '내일', reason: '테스트' })).status).toBe(400);
+    expect((await w.call('PUT', '/admin/settings/referral_event_starts_at', ADMIN, { value: '2027-01-01T00:00:00+09:00', reason: '테스트' })).status).toBe(200);
+    await w.call('PUT', '/admin/settings/referral_event_ends_at', ADMIN, { value: '2028-01-01T00:00:00+09:00', reason: '테스트' });
     const ev = (await myReferral(FRIEND)).event;
     expect(ev).toMatchObject({ startsAt: '2026-12-31T15:00:00.000Z', endsAt: '2027-12-31T15:00:00.000Z', rewardPct: 3 });
   });

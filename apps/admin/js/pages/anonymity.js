@@ -66,8 +66,8 @@ export async function anonymityPage(el, { query }) {
       title: `${approve ? "이름 가리기 승인" : "이름 가리기 반려"} · ${r.displayName ?? ""} 선생님`,
       body: approve ? `승인하면 학생 앱 · 웹의 카드 · 프로필 · 악보마켓에서 「${esc(r.maskedName ?? "")}」으로 보이고 사진이 가려져요. 학교 · 경력 · 수상은 그대로 보여요.` : "",
       fields: approve
-        ? [{ key: "note", label: "선생님께 보낼 말 (선택)", type: "textarea" }]
-        : [{ key: "why", label: "반려 이유", type: "select", options: NO.map((t) => [t, t]), value: NO[0] }, { key: "note", label: "선생님께 보낼 말", type: "textarea", required: true }],
+        ? [{ key: "note", label: "선생님께 보낼 말 (선택)", type: "textarea", value: "이름 가리기를 적용했어요. 사정이 바뀌면 내 정보 → 공개 설정에서 실명으로 되돌릴 수 있어요." }]
+        : [{ key: "why", label: "반려 이유", type: "select", options: NO.map((t) => [t, t]), value: NO[0] }, { key: "note", label: "선생님께 보낼 말", type: "textarea", required: true, value: "제출한 사유로는 익명 보장이 꼭 필요하다고 보기 어려워요. 겸직 · 소속 규정 문서를 올려 다시 신청해 주세요." }],
       ok: approve ? "승인" : "반려",
       danger: !approve,
     });

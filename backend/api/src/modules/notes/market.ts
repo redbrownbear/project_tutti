@@ -4,7 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSettings } from '../../lib/settings.js';
 import type { NoteKind } from './service.js';
-import { publicNameSql } from '../experts/publicName.js';
+import { notHiddenSql, publicNameSql } from '../experts/publicName.js';
 import type { Career } from '../experts/profileFields.js';
 import { resolveStudentView, shownText } from '../experts/studentView.js';
 import type { StudentView } from '../experts/studentView.js';
@@ -86,7 +86,7 @@ const BASE = `
   ), sale as (
     select n.*, coalesce(k.purchases, 0) as purchases, coalesce(k.wk, 0) as wk, coalesce(k.prev_wk, 0) as prev_wk
       from comment_notes n join users u on u.id = n.expert_id left join sold k on k.note_id = n.id
-     where n.status = 'on_sale' and u.status = 'active'
+     where n.status = 'on_sale' and u.status = 'active' and ${notHiddenSql('n.expert_id')}
   ), ranked as (
     select s.*,
            case when s.wk > 0 then rank() over (order by s.wk desc) end as wk_rank,
@@ -186,13 +186,13 @@ export async function listMarket(
 export async function marketThumbPath(db: SqlExecutor, id: string): Promise<string | null> {
   const r = await db.query<{ storage_path: string }>(
     `select m.storage_path from comment_notes n join users u on u.id = n.expert_id join media_files m on m.id = n.preview_file_id
-      where n.id = $1 and n.status = 'on_sale' and u.status = 'active' and m.status = 'uploaded'`,
+      where n.id = $1 and n.status = 'on_sale' and u.status = 'active' and ${notHiddenSql('n.expert_id')} and m.status = 'uploaded'`,
     [id],
   );
   return r.rows[0]?.storage_path ?? null;
 }
 
-export type MarketReview = { id: string; stars: number; body: string | null; tags: string[]; createdAt: string };
+export type MarketReview = { id: string; stars: number; body: string | null; tags: string[]; createdAt: string; author: string | null };
 
 /** 상세 탭에 더 붙는 것: 같은 곡 다른 해석 · 이 선생님 다른 악보 · 선생님 숫자 · 리뷰 */
 export async function marketDetail(db: SqlExecutor, id: string) {
@@ -210,12 +210,13 @@ export async function marketDetail(db: SqlExecutor, id: string) {
   const samePiece = near.filter((n) => n.samePiece && n.note.id !== id).map((n) => n.note);
   const byTeacher = near.filter((n) => n.note.expert.id === note.expert.id).map((n) => n.note);
   const reviews = (
-    await db.query<{ id: string; stars: number; body: string | null; tags: string[]; created_at: string }>(
-      `select v.id, v.stars, v.body, v.tags, v.created_at::text from reviews v join orders o on o.id = v.order_id
+    await db.query<{ id: string; stars: number; body: string | null; tags: string[]; created_at: string; initial: string | null }>(
+      `select v.id, v.stars, v.body, v.tags, v.created_at::text, nullif(left(btrim(u.display_name), 1), '') as initial
+         from reviews v join orders o on o.id = v.order_id left join users u on u.id = o.buyer_id
         where o.note_id = $1 and not v.is_hidden order by v.created_at desc limit 50`,
       [id],
     )
-  ).rows.map((r): MarketReview => ({ id: r.id, stars: r.stars, body: r.body, tags: r.tags, createdAt: r.created_at }));
+  ).rows.map((r): MarketReview => ({ id: r.id, stars: r.stars, body: r.body, tags: r.tags, createdAt: r.created_at, author: r.initial && `${r.initial}**` }));
   return {
     note,
     samePiece,

@@ -51,7 +51,7 @@ export async function proOrderPage(el, ctx, pre) {
   const who = whoText(o, s);
   const sec = o.service?.length?.durationSec ?? 0;
   const days = typeof pol.order_feedback_deadline_hours === "number" ? Math.round(pol.order_feedback_deadline_hours / 24) : null;
-  const auto = o.deliveredAt && typeof pol.order_auto_confirm_days === "number" && !o.fixRequestOpen && !ops && !o.issueReportedAt ? addDays(f?.resolvedAt && Date.parse(f.resolvedAt) > Date.parse(o.deliveredAt) ? f.resolvedAt : o.deliveredAt, pol.order_auto_confirm_days) : null;
+  const auto = o.deliveredAt && typeof pol.order_auto_confirm_days === "number" && !o.fixRequestOpen && !ops && (!o.issueReportedAt || o.issueClosedAt) ? addDays([o.deliveredAt, f?.resolvedAt, o.issueClosedAt].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0], pol.order_auto_confirm_days) : null;
   const rvAt = (o.history ?? []).filter((h) => h.to === "revision_requested").pop();
   const v = ctx.query?.v === "rv" && f ? "rv" : state === "FIX" || state === "BACK" ? "fx" : "od";
   const back = html`<a class="back" href="/pro">${t("nav.pro_orders")}</a>`;
@@ -104,7 +104,7 @@ export async function proOrderPage(el, ctx, pre) {
       : html`<div class="pn opch"><h3>${t("od.fx_wait")}</h3><p class="note" style="margin:0">${t("od.fx_wait_sub")}${o.materialDueAt ? html` ${boldText(t("v17c.od_fx_due", { d: md(o.materialDueAt) }))}` : ""}</p></div>`;
     body = html`<div class="pgh oprvh">${back}<div class="rvtg">${crit}<span class="oplb t">${t("po.lb_teacher_fix")}</span><span class="dl${bk ? " hot" : ""}">${bk ? t("od.fx_arrived") : t("od.fx_paused")}</span></div><h1>${title}</h1><p>${[who, t("po.paid_at", { at: md(o.paidAt) }), rvAt ? t("od.fx_at", { d: md(rvAt.at) }) : ""].filter(Boolean).join(" · ")}</p></div>
       ${flow(steps, "w17f")}<div class="opcols"><div>${gmBox}<div class="pn"><h3>${t("od.my_req")}</h3>${rvAt?.reason ? html`<span class="opwhy">${rvAt.reason}</span>` : ""}<small class="note" style="display:block;margin-top:10px">${rvAt ? `${t("od.req_at", { d: md(rvAt.at) })} · ` : ""}${t("od.req_paused")}${o.materialDueAt ? ` · ${t("v17c.od_req_due", { d: md(o.materialDueAt) })}` : ""}</small></div>
-        ${s ? html`<div class="pn"><h3>${bk ? t("od.reup_files") : t("od.first_files")}${bk ? html` <small>${md(s.createdAt)}</small>` : ""}</h3>${materialBox(s)}${askBox}${said}</div>` : ""}</div><aside>${side}</aside></div>`;
+        ${s ? html`<div class="pn"><h3>${bk ? t("od.reup_files") : t("od.first_files")}${bk ? html` <small>${md(s.createdAt)}</small>` : ""}</h3>${materialBox(s)}${bk && s.score && !s.score.expired && !s.carried?.score ? html`<div class="w17up" data-reup-score="${s.score.id}" data-pdf="${s.score.mimeType === "application/pdf" ? 1 : ""}"></div>` : ""}${askBox}${said}</div>` : ""}</div><aside>${side}</aside></div>`;
   } else {
     const steps = [
       [t("po.st_paid"), "dn", md(o.paidAt)],
@@ -144,6 +144,7 @@ export async function proOrderPage(el, ctx, pre) {
   }
   el.innerHTML = String(html`<div class="wrap opw">${body}</div>`);
   bindMaterial(el);
+  showReup(el.querySelector("[data-reup-score]"));
 
   el.addEventListener("click", async (e) => {
     const lv = e.target.closest("a[data-v]");
@@ -203,4 +204,19 @@ export async function proOrderPage(el, ctx, pre) {
       });
     }
   });
+}
+
+/** 다시 올린 악보를 앞 6쪽까지 작은 그림으로 보여 준다. 못 읽으면 아무것도 두지 않는다(위의 내려받기는 그대로) */
+async function showReup(box) {
+  if (!box) return;
+  const cell = (src, i) => `<figure><img src="${src}" alt=""><figcaption>p.${i + 1} · ${t("cw.reup_new")}</figcaption></figure>`;
+  try {
+    const { url } = await api.mediaAccess(box.dataset.reupScore);
+    if (!box.dataset.pdf) return void (box.innerHTML = cell(String(html`${url}`), 0));
+    const [{ pdfToImages }, blob] = await Promise.all([import("../pdf-pages.js"), fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))]);
+    const pages = await pdfToImages(new File([blob], "score.pdf", { type: "application/pdf" }), undefined, 6);
+    box.innerHTML = pages.map((f, i) => cell(URL.createObjectURL(f), i)).join("");
+  } catch {
+    box.innerHTML = "";
+  }
 }

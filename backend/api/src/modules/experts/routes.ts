@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { MiddlewareHandler } from 'hono';
 import type { App, AppDeps, AppEnv } from '../../lib/context.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
@@ -66,6 +67,7 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
       )
     ).rows[0];
     if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '증빙 파일이 없어요.');
+    await audit(deps.db, { actorId: c.get('user').id, action: 'anonymity.open_file', targetType: 'expert_profile', targetId: id });
     return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
   });
   // 가입 때 올린 프로필 사진: 운영팀은 심사 중에도 5분짜리 주소로 본다
@@ -92,6 +94,7 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
       )
     ).rows[0];
     if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '사업자등록증 파일이 없어요.');
+    await audit(deps.db, { actorId: c.get('user').id, action: 'business.open_file', targetType: 'expert_profile', targetId: id });
     return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
   });
   app.post('/admin/experts/:id/anonymity', async (c) => {

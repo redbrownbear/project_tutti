@@ -18,6 +18,7 @@ import { readLessonBooking } from '../orders/lessons.js';
 import type { LessonBooking } from '../orders/lessons.js';
 import { critDraftSql, ORDER_STATUSES } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
+import { extendDeadlineByAdmin } from '../orders/actions.js';
 import { getOrderRow } from '../orders/service.js';
 import type { Order } from '../orders/service.js';
 import { processRefund, refundOrder } from '../payments/service.js';
@@ -44,6 +45,9 @@ export type AdminOrder = {
   issueReportedAt: string | null;
   /** 선생님이 마감을 미룬 때(없으면 null) */
   deadlineExtendedAt: string | null;
+  /** 운영자가 마감을 미룬 마지막 시각 · 미룬 날 수의 합(선생님이 미룬 것과 따로) */
+  opsExtendedAt: string | null;
+  opsExtendedDays: number;
   createdAt: string;
   /** 어드민 v8 주문 표 · 상세에 보이는 값 */
   category: { name: string; genre: string | null } | null;
@@ -139,6 +143,8 @@ type OrderRow = {
   due_at: string | null;
   issue_reported_at: string | null;
   deadline_extended_at: string | null;
+  ops_extended_at: string | null;
+  ops_extended_days: number;
   created_at: string;
   category: AdminOrder['category'];
   request: AdminOrder['request'];
@@ -169,7 +175,7 @@ const OPS_REVIEW = `
 
 const ORDER_SELECT = `
   select o.id, o.service_snapshot->>'kind' as kind, o.service_snapshot->>'title' as title, o.amount_krw, o.status,
-         o.paid_at::text, o.due_at::text, o.issue_reported_at::text, o.deadline_extended_at::text, o.created_at::text,
+         o.paid_at::text, o.due_at::text, o.issue_reported_at::text, o.deadline_extended_at::text, o.ops_extended_at::text, o.ops_extended_days, o.created_at::text,
          o.review_started_at::text, o.delivered_at::text, o.completed_at::text, o.deadline_remaining_s, o.note_downloaded_at::text,
          (select json_build_object('name', c.name, 'genre', c.genre) from categories c
            where c.id = coalesce((select n.category_id from comment_notes n where n.id = o.note_id), (select s.category_id from expert_services s where s.id = o.service_id))) as category,
@@ -208,6 +214,8 @@ function toOrder(r: OrderRow): AdminOrder {
     dueAt: r.due_at,
     issueReportedAt: r.issue_reported_at,
     deadlineExtendedAt: r.deadline_extended_at,
+    opsExtendedAt: r.ops_extended_at,
+    opsExtendedDays: r.ops_extended_days,
     createdAt: r.created_at,
     category: r.category,
     request: r.request,
@@ -306,7 +314,7 @@ export const ORDER_VIEWS = {
   score_missing: `o.delivered_at is not null and o.status not in ('refunded', 'cancelled')
     and coalesce((select s.want_scores from submissions s where s.order_id = o.id order by s.seq desc limit 1), false)
     and not exists (select 1 from order_feedbacks f where f.order_id = o.id and (f.rating is not null or f.scores is not null))`,
-  extended: `o.deadline_extended_at is not null`,
+  extended: `(o.deadline_extended_at is not null or o.ops_extended_at is not null)`,
   /** 자료를 다시 요청한 적 있음(한 곡 수정 요청 포함) */
   material: `exists (select 1 from order_status_history h where h.order_id = o.id and h.to_status = 'revision_requested')`,
   issue: `o.issue_reported_at is not null`,
@@ -332,6 +340,8 @@ export async function listOrdersForAdmin(
     /** 선생님 구분: 교수진 · 일반 */
     tier?: Tier | undefined;
     /** due: 마감 빠른 순(offset으로 넘긴다). 없으면 최신 순(cursor) */
+    /** 선생님 상세의 「주문」 표 */
+    expertId?: string | undefined;
     sort?: 'due' | undefined;
     offset?: number | undefined;
     limit: number;
@@ -360,6 +370,10 @@ export async function listOrdersForAdmin(
   if (opts.status) {
     params.push(opts.status);
     where.push(`o.status = $${params.length}`);
+  }
+  if (opts.expertId) {
+    params.push(opts.expertId);
+    where.push(`o.expert_id = $${params.length}::uuid`);
   }
   if (opts.overdue) where.push(`o.status in ('submitted', 'in_review') and o.due_at < now()`);
   if (opts.view) where.push(`(${ORDER_VIEWS[opts.view]})`);
@@ -537,6 +551,7 @@ export async function listPaymentsForAdmin(
 }
 
 const refundBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+const extendBody = z.object({ days: z.number().int().min(1).max(3), reason: z.string().trim().min(1).max(500) }).strict();
 const closeFixBody = z.object({ note: z.string().trim().min(1).max(1000) }).strict();
 const FIX_STATUSES = ['waiting', 'resent', 'replied', 'escalated', 'closed'] as const;
 
@@ -571,6 +586,7 @@ export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
         tier: oneOf(c.req.query('tier'), TIERS, 'tier'),
         genre: oneOf(c.req.query('genre'), ['classical', 'popular', 'gugak'], 'genre'),
         category: uuidOf(c.req.query('category'), 'category'),
+        expertId: uuidOf(c.req.query('expertId'), 'expertId'),
         scores: { '1': true, '0': false }[c.req.query('scores') ?? ''],
         sort: oneOf(c.req.query('sort'), ['due'] as const, 'sort'),
         offset: Math.min(Math.max(Number.parseInt(c.req.query('offset') ?? '0', 10) || 0, 0), 100_000),
@@ -596,6 +612,14 @@ export function registerAdminOrderRoutes(app: App, deps: AppDeps) {
       audit(tx, { actorId: adminId, action: 'order.refund', targetType: 'order', targetId: id, detail: { reason } }),
     );
     return c.json({ status, order: await getOrderForAdmin(deps.db, id) });
+  });
+
+  // 운영자 마감 연장 1~3일(어드민 v8). 선생님이 미룰 수 있는 횟수는 그대로
+  app.post('/admin/orders/:id/extend', async (c) => {
+    const id = idParam(c, '주문이 없어요.');
+    const { days, reason } = await readBody(c, extendBody);
+    await extendDeadlineByAdmin(deps.db, c.get('user').id, id, days, reason);
+    return c.json({ order: await getOrderForAdmin(deps.db, id) });
   });
 
   // 환불 대기(결제사 취소 실패 등)를 지금 다시 시도한다

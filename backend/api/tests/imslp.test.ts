@@ -29,13 +29,18 @@ describe('IMSLP 판본', () => {
       id: 592488, name: 'Complete Score (color)', arrangement: null, sizeText: '12.29MB', pages: 17,
       edition: 'Leipzig: Breitkopf und Härtel, n.d. [1836]. Plate 5706.', copyright: 'Public Domain', downloads: 1140,
       group: null, editor: 'First edition (German)', notes: null,
-      thumb: expect.stringMatching(/^https:\/\/(cdn\.)?imslp\.org\/images\/thumb\/\S+\.(png|jpg)$/),
+      thumb: expect.stringMatching(/^https:\/\/(cdn\.)?imslp\.org\/images\/thumb\/\S+\.(png|jpg)$/), rating: null, ratings: 0, locked: false,
     });
     expect(f.some((x) => x.id === 514682)).toBe(false); // mp3
     const first = f.findIndex((x) => x.arrangement);
     expect(first).toBeGreaterThan(0);
     expect(f.slice(first).every((x) => x.arrangement)).toBe(true);
     expect(f.find((x) => x.id === 731152)?.arrangement).toBe('For Orchestra (Choe)');
+  });
+  it('별점과 막힌 파일', () => {
+    const block = (id: number, title: string, arrow: string) => `<div class="we"><div id="IMSLP${id}"><a href="/wiki/Special:ImagefromIndex/${id}"><span title="${title}"><span class="${arrow}"></span>Score ${id}</a><a title="File:a.pdf">#${id}</a> - 1.00MB, 5 pp.</div></div>`;
+    const f = parseImslpFiles(`<script>IMSLPRatings={"11":[6.5424,"153"]};</script><div class="jq-ui-tabs" id="tabScore1">${block(11, 'Download this file', 'we_file_dlarrow')}${block(12, 'This file is currently blocked pending copyright review', 'we_file_dlarrow_blocked')}`);
+    expect(f.map((x) => [x.name, x.rating, x.ratings, x.locked])).toEqual([['Score 11', 3.3, 153, false], ['Score 12', null, 0, true]]);
   });
   it('모르는 페이지는 빈 목록', () => expect(parseImslpFiles('<html>captcha</html>')).toEqual([]));
 });

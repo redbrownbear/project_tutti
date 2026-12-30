@@ -189,6 +189,7 @@ export async function presignUpload(
     durationMs?: number | undefined;
     /** 얼굴 자동 모자이크(제출용 영상만, 정책값 face_blur_auto_enabled가 켜져 있을 때만). 올리기가 끝나면 서버가 처리한 뒤에 쓸 수 있다 */
     faceBlur?: boolean | undefined;
+    pageCount?: number | undefined;
   },
 ) {
   const store = requireStorage(storage);
@@ -228,9 +229,9 @@ export async function presignUpload(
   const storagePath = `uploads/${ownerId}/${id}.${ext}`;
   const mimeType = resolvedMime;
   await db.query(
-    `insert into media_files (id, owner_id, purpose, storage_path, file_type, mime_type, file_size, face_blur)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [id, ownerId, input.purpose, storagePath, fileType, mimeType, input.sizeBytes, faceBlur],
+    `insert into media_files (id, owner_id, purpose, storage_path, file_type, mime_type, file_size, face_blur, file_name, page_count)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [id, ownerId, input.purpose, storagePath, fileType, mimeType, input.sizeBytes, faceBlur, input.fileName.trim(), input.pageCount ?? null],
   );
   const { url, headers } = await store.createUploadUrl(storagePath, {
     contentType: mimeType,

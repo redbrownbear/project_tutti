@@ -1,11 +1,14 @@
 // IMSLP(저작권이 끝난 악보를 모아 둔 외부 사이트) 악보 찾기 — 코멘트 신청의 「악보 검색하기」 팝업(시안 v17).
-// 곡을 고르면 IMSLP 곡 페이지에 있는 판본을 그 순서대로 보여 준다. 악보를 누르면 신청에 붙고 IMSLP가 새 창으로 열린다.
-// PDF는 IMSLP가 자동 내려받기를 막아 둬서 주소만 붙인다.
+// 곡을 고르면 IMSLP 곡 페이지에 있는 판본을 그 순서대로 보여 준다. 내려받기를 누르면 「IMSLP로 이동해요」를 확인하고 새 창으로 연다.
+// IMSLP가 자동 내려받기를 막아 둬서 PDF는 학생이 받아 「내 기기에서 고르기」로 올린다. 저작권 때문에 막힌 파일은 자물쇠로 보인다.
 import { api } from "./api.js";
 import { t } from "./shared/i18n.js";
 import { html, raw } from "./shared/ui.js";
 
-const IC_DOWN = raw('<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>');
+const IC_DOWN = raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>');
+const IC_LOCK = raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>');
+/** IMSLP 이용자 별점(5점). 평가가 없으면 안 보인다 */
+const starsOf = (f) => (f.rating ? html`<span class="imst" role="img" aria-label="${t("im.stars", { n: f.rating })}">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= Math.round(f.rating) ? "on" : ""}">★</i>`)}</span>` : "");
 const SEARCH_URL = "https://imslp.org/index.php?title=Special:Search&search=";
 /** 곡 이름만("제목 (성, 이름)" → 제목) */
 const titleOf = (page) => page.replace(/ \([^()]+,[^()]+\)$/, "");
@@ -19,7 +22,7 @@ export function imslpBox(s, style = "margin-top:12px") {
   return html`<div class="up imbox" style="${style}"><div class="gr"><b>${titleOf(f.page)} · ${f.name}</b><small>IMSLP · ${imslpText(f)}</small></div><a class="b sm" href="${f.url}" target="_blank" rel="noopener noreferrer">${t("im.open")}</a></div>`;
 }
 
-/** 「악보 검색」 팝업: 곡을 찾고 → 판본을 고른다. 고르면 { page, fileId, title, file }, 그냥 닫으면 null. q = 처음부터 찾아 둘 곡 이름 */
+/** 「악보 검색」 팝업: 곡을 찾고 → 판본을 고른다. IMSLP를 새 창으로 열었으면 그 곡 이름, 그냥 닫으면 null. q = 처음부터 찾아 둘 곡 이름 */
 export function pickImslp(q = "") {
   return new Promise((resolve) => {
     const ov = document.createElement("div");
@@ -28,14 +31,15 @@ export function pickImslp(q = "") {
       <div data-im-find><h3>${t("im.title")}</h3><p class="sub">${t("im.sub")}</p>
         <div class="row"><input class="inp" type="search" maxlength="100" placeholder="${t("im.ph")}" aria-label="${t("im.title")}" autocomplete="off"><button type="button" class="b" data-im-go>${t("im.find")}</button></div>
         <div data-im-list aria-live="polite"></div></div>
-      <div data-im-open hidden></div></div>`);
+      <div data-im-open hidden></div><div data-im-ask></div></div>`);
     const back = document.activeElement;
     const find = ov.querySelector("[data-im-find]");
     const box = ov.querySelector("[data-im-open]");
     const input = ov.querySelector("input");
     const list = ov.querySelector("[data-im-list]");
     let works = [];
-    let open = null; // { page, title, composer, files, arr }
+    const ask = ov.querySelector("[data-im-ask]");
+    let open = null; // { page, pageUrl, title, composer, files, arr }
     let run = 0; // 늦게 온 앞 검색 결과를 버린다
     const close = (v) => {
       run++;
@@ -45,8 +49,22 @@ export function pickImslp(q = "") {
       resolve(v);
     };
     const onKey = (e) => {
-      if (e.key === "Escape") close(null);
+      if (e.key !== "Escape") return;
+      if (ask.innerHTML) unask();
+      else close(null);
     };
+    // 판본을 누르면 뜨는 작은 창: 막힌 파일이면 「사용 제한」, 아니면 「IMSLP로 이동해요」
+    let asked = null;
+    function askGo(f) {
+      asked = document.activeElement;
+      ask.innerHTML = String(html`<div class="lk" role="alertdialog" aria-modal="true" aria-labelledby="imAsk"><div class="bx"><b id="imAsk">${t(f.locked ? "im.lock" : "im.go")}</b><p>${t(f.locked ? "im.lock_sub" : "im.go_sub")}</p>
+        <div class="bt"><button type="button" data-im-no>${t(f.locked ? "common.ok" : "common.cancel")}</button><a class="o" href="${f.locked ? open.pageUrl : f.url}" target="_blank" rel="noopener noreferrer" data-im-yes>${t(f.locked ? "im.web" : "im.move")}</a></div></div></div>`);
+      ask.querySelector("[data-im-yes]").focus();
+    }
+    function unask() {
+      ask.innerHTML = "";
+      asked?.focus?.();
+    }
     const outside = () => html`<a class="lnk" href="${SEARCH_URL}${encodeURIComponent(input.value.trim())}" target="_blank" rel="noopener noreferrer">${t("im.outside")} ↗</a>`;
     const empty = (msg) => (list.innerHTML = String(html`<div class="ims"><div class="no"><b>${msg}</b><span>${t("im.none_sub")}</span>${outside()}</div></div>`));
     const wait = (el) => (el.innerHTML = String(html`<p class="note">${t("im.finding")}</p>`));
@@ -64,15 +82,15 @@ export function pickImslp(q = "") {
         if (me !== run) return;
         works = r.works;
         if (!works.length) return empty(t("im.none"));
-        list.innerHTML = String(html`<p class="cnt">${t("im.count", { n: works.length })}</p><div class="ims">${works.map((w, i) => html`<button type="button" data-im-w="${i}"><span><b>${w.title}</b><small>${w.composer}</small></span><i aria-hidden="true">›</i></button>`)}</div>`);
+        list.innerHTML = String(html`<p class="cnt">${t("im.count", { n: works.length })}</p><div class="ims">${works.map((w, i) => html`<button type="button" data-im-w="${i}"><span><b>${w.title}</b><small>${[w.composer, w.scores ? t("im.scores", { n: w.scores }) : ""].filter(Boolean).join(" · ")}</small></span><i aria-hidden="true">›</i></button>`)}</div>`);
       } catch (err) {
         if (me === run) empty(err?.message ?? t("common.failed"));
       }
     }
     const head = (w) => html`<div class="imh"><button type="button" class="bk" data-im-back aria-label="${t("im.back")}">‹</button><h3>${w.title}</h3></div>`;
-    const row = (f, i) => html`<a class="r" href="${f.url}" target="_blank" rel="noopener noreferrer" data-im-f="${f.id}"><span class="tx"><b>${i + 1}. ${f.edition || f.name}</b>
+    const row = (f, i) => html`<div class="r"><span class="tx"><b>${i + 1}. ${f.edition || f.name}</b>
       <small>${[f.editor ? `${t("im.editor")} ${f.editor}` : "", f.arrangement, f.notes].filter(Boolean).join(" · ")}</small>
-      <span class="mt"><em>PDF</em>${f.name}<small>${[f.pages ? t("im.pages", { n: f.pages }) : "", f.sizeText, f.downloads ? t("im.downloads", { n: f.downloads.toLocaleString() }) : "", f.copyright].filter(Boolean).join(" · ")}</small></span></span>${IC_DOWN}</a>`;
+      <span class="mt"><em>PDF</em>${f.name}${starsOf(f)}<small>${[f.pages ? t("im.pages", { n: f.pages }) : "", f.sizeText, f.downloads ? t("im.downloads", { n: f.downloads.toLocaleString() }) : "", f.locked ? t("im.locked") : f.copyright].filter(Boolean).join(" · ")}</small></span></span><button type="button" class="ic ${f.locked ? "no" : ""}" data-im-f="${f.id}" aria-label="${t(f.locked ? "im.cant" : "im.down")}">${f.locked ? IC_LOCK : IC_DOWN}</button></div>`;
     function drawFiles() {
       const own = open.files.filter((f) => !f.arrangement);
       const arr = open.files.filter((f) => f.arrangement);
@@ -89,7 +107,7 @@ export function pickImslp(q = "") {
         const r = await api.imslpScores(w.page);
         if (me !== run) return;
         if (!r.files.length) return void (box.innerHTML = String(html`${head(w)}<p class="note">${t("im.no_files")}</p>`));
-        open = { ...w, files: r.files, arr: r.files.every((f) => f.arrangement) };
+        open = { ...w, pageUrl: r.pageUrl, files: r.files, arr: r.files.every((f) => f.arrangement) };
         drawFiles();
       } catch (err) {
         if (me === run) box.innerHTML = String(html`${head(w)}<p class="note">${err?.message ?? t("common.failed")}</p>`);
@@ -109,11 +127,11 @@ export function pickImslp(q = "") {
         open.arr = tab.dataset.imTab === "1";
         return drawFiles();
       }
+      if (e.target.closest("[data-im-no]")) return unask();
+      // 링크(IMSLP)는 새 창으로 열리고 이 팝업은 닫힌다
+      if (e.target.closest("[data-im-yes]")) return void setTimeout(() => close(open.title));
       const f = e.target.closest("[data-im-f]");
-      if (!f) return;
-      // 누른 링크(IMSLP)는 새 창으로 열리고, 고른 악보는 신청에 붙는다
-      const file = open.files.find((x) => x.id === Number(f.dataset.imF));
-      setTimeout(() => close({ page: open.page, fileId: file.id, title: open.title, file }));
+      if (f) askGo(open.files.find((x) => x.id === Number(f.dataset.imF)));
     });
     input.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || e.isComposing) return;

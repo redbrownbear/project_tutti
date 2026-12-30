@@ -260,8 +260,9 @@ describe('마이 페이지', () => {
     expect(again.report.id).toBe((await w.json(r)).report.id);
     const list = await w.json(await w.call('GET', '/admin/reports', 'w-admin'));
     expect(list.reports).toHaveLength(1);
-    expect((await w.call('POST', `/admin/reports/${list.reports[0].id}/resolve`, 'w-admin', { status: 'dismissed' })).status).toBe(200);
-    expect((await w.call('POST', `/admin/reports/${list.reports[0].id}/resolve`, 'w-admin', { status: 'resolved' })).status).toBe(409);
+    expect((await w.call('POST', `/admin/reports/${list.reports[0].id}/resolve`, 'w-admin', { status: 'dismissed' })).status).toBe(400);
+    expect((await w.call('POST', `/admin/reports/${list.reports[0].id}/resolve`, 'w-admin', { status: 'dismissed', note: '확인했어요' })).status).toBe(200);
+    expect((await w.call('POST', `/admin/reports/${list.reports[0].id}/resolve`, 'w-admin', { status: 'resolved', note: '또' })).status).toBe(409);
 
     // 기본 FAQ 3개: 정책값(수락 · 완료 기한)이 답에 들어간다
     await w.db.query(`update app_settings set value = '48' where key = 'order_accept_hours'`);

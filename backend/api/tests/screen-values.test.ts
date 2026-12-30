@@ -37,7 +37,7 @@ describe('화면에 필요한 값', () => {
 
   it('선생님은 익명이 아닌 학생의 가린 이름과 정산 예정 금액을 본다. 학생 쪽 응답에는 없다', async () => {
     await w.db.query(`delete from fee_policies`);
-    await w.call('POST', '/admin/fee-policies', 'w-admin', { productType: 'crit', rateBp: 1500, fixedKrw: 0 });
+    await w.call('POST', '/admin/fee-policies', 'w-admin', { productType: 'crit', rateBp: 1500, fixedKrw: 0, note: '테스트' });
     const open = await submitted({ anonymous: false });
     const anon = await submitted({ anonymous: true });
     const rows = await list('expert', E);

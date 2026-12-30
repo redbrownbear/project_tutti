@@ -200,7 +200,10 @@ async function escalate(tx: SqlExecutor, fixId: string, by: 'buyer' | 'system', 
     .join('\n');
   const report = (
     await tx.query<{ id: string }>(
-      `insert into reports (reporter_id, target_type, target_id, reason, detail) values ($1, 'order', $2, $3, $4) returning id`,
+      // 학생이 먼저 문제를 신고해 처리 전이면 그 신고에 내용을 덧붙인다(처리 전인 신고는 주문마다 하나)
+      `insert into reports (reporter_id, target_type, target_id, reason, detail) values ($1, 'order', $2, $3, $4)
+       on conflict (reporter_id, target_type, target_id) where status in ('open', 'reviewing')
+       do update set detail = concat_ws(E'\\n', reports.detail, excluded.reason, excluded.detail) returning id`,
       [f.buyer_id, f.order_id, reason, detail],
     )
   ).rows[0]!;
@@ -304,11 +307,15 @@ export async function closeFixRequest(db: Db, adminId: string, id: string, note:
       [id, adminId, note],
     );
     if (f.report_id) {
-      await tx.query(
-        `update reports set status = 'resolved', resolved_by = $2, resolved_at = now(), resolution_note = coalesce(resolution_note, $3)
-          where id = $1 and status in ('open', 'reviewing')`,
-        [f.report_id, adminId, note],
-      );
+      // 운영팀으로 넘어온 분쟁이 같이 닫힌다: 신고 화면에서 닫을 때처럼 학생에게 결과를 알린다
+      const r = (
+        await tx.query<{ reporter_id: string; target_id: string }>(
+          `update reports set status = 'resolved', resolved_by = $2, resolved_at = now(), resolution_note = $3, resolution_action = '조치 완료'
+            where id = $1 and status in ('open', 'reviewing') returning reporter_id, target_id`,
+          [f.report_id, adminId, note],
+        )
+      ).rows[0];
+      if (r) await notify(tx, r.reporter_id, { kind: 'notice', title: '알려 주신 주문 문제를 확인했어요', body: note, link: `#/orders/${r.target_id}` });
     }
     await audit(tx, { actorId: adminId, action: 'fix_request.close', targetType: 'comment_fix_request', targetId: id, detail: { note, before: f.status } });
   });

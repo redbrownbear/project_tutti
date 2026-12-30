@@ -10,7 +10,8 @@ const CACHE_MS = 24 * 3600_000;
 const CACHE_MAX = 200;
 const MAX_FILES = 150;
 
-export type ImslpWork = { page: string; title: string; composer: string };
+/** scores = 곡 페이지에 있는 PDF 수(편곡 · 파트보 포함) */
+export type ImslpWork = { page: string; title: string; composer: string; scores: number };
 export type ImslpFile = {
   id: number;
   /** 악보 이름(IMSLP 글자 그대로): Complete Score 등 */
@@ -28,9 +29,14 @@ export type ImslpFile = {
   notes: string | null;
   /** 곡 페이지에 있는 첫 장 그림 주소. 우리 서버는 받지 않고 보는 사람 브라우저가 연다 */
   thumb: string | null;
+  /** IMSLP 이용자 별점(10점 만점을 5점으로) · 평가 수. 평가가 없으면 null */
+  rating: number | null;
+  ratings: number;
+  /** IMSLP가 저작권 확인 중이라 내려받기를 막아 둔 파일 */
+  locked: boolean;
 };
 /** 제출물에 남기는 값(submissions.score_imslp) */
-export type ImslpScore = Omit<ImslpFile, 'downloads' | 'group' | 'editor' | 'notes' | 'thumb'> & { page: string };
+export type ImslpScore = Omit<ImslpFile, 'downloads' | 'group' | 'editor' | 'notes' | 'thumb' | 'rating' | 'ratings' | 'locked'> & { page: string };
 
 type Fetcher = (url: string) => Promise<string>;
 const defaultFetcher: Fetcher = async (url) => {
@@ -131,9 +137,9 @@ export function imslpQueries(raw: string): string[] {
 }
 
 /** "제목 (성, 이름)" → 제목 · 작곡가. 곡 페이지가 아니면 null */
-function toWork(page: string): ImslpWork | null {
+function toWork(page: string, scores = 0): ImslpWork | null {
   const m = /^(.+) \(([^()]+,[^()]+)\)$/.exec(page);
-  return m ? { page, title: m[1]!, composer: m[2]!.split(',').map((x) => x.trim()).reverse().join(' ') } : null;
+  return m ? { page, title: m[1]!, composer: m[2]!.split(',').map((x) => x.trim()).reverse().join(' '), scores } : null;
 }
 
 export async function searchImslp(raw: string): Promise<{ query: string | null; works: ImslpWork[] }> {
@@ -144,9 +150,12 @@ export async function searchImslp(raw: string): Promise<{ query: string | null; 
     // 곡이 넉넉히 나오면 더 넓혀 찾지 않는다. 곡 종류만 적었으면 묶음 곡과 낱곡을 다 찾는다
     if (!kind && found.size >= 3) break;
     const works = await cached(`q:${query.toLowerCase()}`, async () => {
-      const p = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: query, gsrlimit: '20', gsrnamespace: '0', redirects: '1', format: 'json' });
-      const d = JSON.parse(await read(`${ORIGIN}/api.php?${p}`)) as { query?: { pages?: Record<string, { title: string }> } };
-      return Object.values(d.query?.pages ?? {}).map((x) => toWork(x.title)).filter((x): x is ImslpWork => !!x);
+      const p = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: query, gsrlimit: '20', gsrnamespace: '0', redirects: '1', prop: 'images', imlimit: '500', format: 'json' });
+      const d = JSON.parse(await read(`${ORIGIN}/api.php?${p}`)) as { query?: { pages?: Record<string, { title: string; images?: { title: string }[] }> } };
+      const pages = Object.values(d.query?.pages ?? {});
+      // 파일 이름은 한 번에 500개까지만 온다. 넘치면 수가 틀리므로 보여 주지 않는다
+      const full = pages.reduce((n, x) => n + (x.images?.length ?? 0), 0) >= 500;
+      return pages.map((x) => toWork(x.title, full ? 0 : x.images?.filter((f) => /\.pdf$/i.test(f.title)).length)).filter((x): x is ImslpWork => !!x);
     });
     if (kind) works.sort((a, b) => a.title.localeCompare(b.title, 'en', { numeric: true }));
     for (const x of works) found.set(x.page, found.get(x.page) ?? x);
@@ -175,6 +184,13 @@ const cell = (block: string, head: RegExp) => {
 /** 곡 페이지에서 PDF 악보만 페이지에 있는 순서대로 뽑는다(원곡 악보, 그다음 편곡) */
 export function parseImslpFiles(html: string): ImslpFile[] {
   const out: ImslpFile[] = [];
+  // 별점은 페이지 안 스크립트에 { 파일 번호: [평균(10점), "평가 수"] }로 들어 있다
+  let stars: Record<string, [number, string]> = {};
+  try {
+    stars = JSON.parse(/IMSLPRatings=(\{[^{}]*\})/.exec(html)?.[1] ?? '{}');
+  } catch {
+    // 모양이 바뀌면 별점 없이 보여 준다
+  }
   const tabs = html.split(/<div class="jq-ui-tabs[^"]*" id="/).slice(1);
   for (const tab of tabs) {
     const kind = tab.slice(0, tab.indexOf('"'));
@@ -193,7 +209,7 @@ export function parseImslpFiles(html: string): ImslpFile[] {
           const info = /^#\d+ - ([\d.]+) ?([KMG]B)(?:, (\d+) pp?\.)?/.exec(text(/>(#\d+<\/a>[\s\S]{0,200})/.exec(f)?.[1] ?? ''));
           out.push({
             id,
-            name: text(/title="Download this file">([\s\S]*?)<\/a>/.exec(f)?.[1] ?? '').slice(0, 120) || 'Score',
+            name: text(/title="(?:Download this file|This file is currently blocked[^"]*)">([\s\S]*?)<\/a>/.exec(f)?.[1] ?? '').slice(0, 120) || 'Score',
             arrangement: kind === 'tabArrTrans' ? (heading ?? 'Arrangement') : null,
             sizeText: info ? `${info[1]}${info[2]}` : null,
             pages: info?.[3] ? Number(info[3]) : null,
@@ -204,6 +220,9 @@ export function parseImslpFiles(html: string): ImslpFile[] {
             editor,
             notes,
             thumb: thumb ? new URL(thumb, ORIGIN).href : null,
+            rating: Number(stars[id]?.[0]) > 0 ? Math.min(5, Math.round(Number(stars[id]![0]) * 5) / 10) : null,
+            ratings: Number(stars[id]?.[1]) || 0,
+            locked: /we_file_dlarrow_blocked/.test(f),
           });
         }
       }

@@ -11,6 +11,7 @@ import { orderKindSql } from '../../lib/sql.js';
 import type { LessonOptions } from '../services/service.js';
 import { readFeedback } from './feedback.js';
 import { maskStudentName, publicNameSql } from '../experts/publicName.js';
+import { PUBLIC_WHERE } from '../experts/service.js';
 import { assertAccepting } from '../experts/intake.js';
 import { readLessonBooking } from './lessons.js';
 import { assertBookable } from '../lessons/schedule.js';
@@ -70,6 +71,8 @@ export type Order = {
   reviewStartedAt: string | null;
   deliveredAt: string | null;
   issueReportedAt: string | null;
+  /** 학생이 알린 문제(고른 사유). 학생 본인에게만 준다 */
+  issueReason: string | null;
   refundedAt: string | null;
   createdAt: string;
   /** 선생님이 마감을 미룬 횟수 · 마지막으로 미룬 때 */
@@ -94,6 +97,8 @@ export type Order = {
   /** 선생님이 마지막으로 자료를 다시 요청한 때 · 학생이 마지막으로 다시 올린 때 */
   materialRequestedAt: string | null;
   resubmittedAt: string | null;
+  /** 문제 신고 처리가 끝난 시각. 있으면(처리 전 신고도 없으면) 자동 확정이 이때부터 다시 센다 */
+  issueClosedAt: string | null;
 };
 
 export type OrderDetail = Order & {
@@ -146,6 +151,7 @@ type OrderRow = {
   review_started_at: string | null;
   delivered_at: string | null;
   issue_reported_at: string | null;
+  issue_reason: string | null;
   refunded_at: string | null;
   created_at: string;
   deadline_extension_count: number;
@@ -160,6 +166,7 @@ type OrderRow = {
   material_due_at: string | null;
   material_requested_at: string | null;
   resubmitted_at: string | null;
+  issue_closed_at: string | null;
 };
 
 const SELECT = `
@@ -168,6 +175,8 @@ const SELECT = `
          review_started_at::text, delivered_at::text, issue_reported_at::text, refunded_at::text, created_at::text,
          deadline_extension_count, deadline_extended_at::text,
          exists (select 1 from comment_fix_requests f where f.order_id = orders.id and f.status = 'waiting' and (f.respond_by is null or f.respond_by > now())) as fix_request_open,
+         case when issue_reported_at is not null then (select r.reason from reports r where r.target_type = 'order' and r.target_id = orders.id
+            and r.reporter_id = orders.buyer_id order by r.created_at desc limit 1) end as issue_reason,
          (status in ('submitted', 'in_review') and (select h.from_status from order_status_history h
             where h.order_id = orders.id order by h.id desc limit 1) = 'revision_requested') as resubmitted,
          (select json_build_object('composer', s.composer, 'title', s.piece_title, 'movement', s.movement) from submissions s
@@ -195,7 +204,9 @@ const SELECT = `
                      where a.key = 'material_fix_reply_days' and jsonb_typeof(a.value) = 'number')::double precision))::text end as material_due_at,
          (select max(h.created_at)::text from order_status_history h where h.order_id = orders.id and h.to_status = 'revision_requested') as material_requested_at,
          (select max(h.created_at)::text from order_status_history h where h.order_id = orders.id and h.from_status = 'revision_requested'
-            and h.to_status in ('submitted', 'in_review')) as resubmitted_at
+            and h.to_status in ('submitted', 'in_review')) as resubmitted_at,
+         case when issue_reported_at is not null then
+                (select max(r.resolved_at)::text from reports r where r.target_type = 'order' and r.target_id = orders.id and r.reporter_id = orders.buyer_id) end as issue_closed_at
     from orders`;
 
 function toOrder(r: OrderRow): Order {
@@ -218,6 +229,7 @@ function toOrder(r: OrderRow): Order {
     reviewStartedAt: r.review_started_at,
     deliveredAt: r.delivered_at,
     issueReportedAt: r.issue_reported_at,
+    issueReason: r.issue_reason,
     refundedAt: r.refunded_at,
     createdAt: r.created_at,
     deadlineExtensionCount: r.deadline_extension_count,
@@ -232,6 +244,7 @@ function toOrder(r: OrderRow): Order {
     materialDueAt: r.material_due_at,
     materialRequestedAt: r.material_requested_at,
     resubmittedAt: r.resubmitted_at,
+    issueClosedAt: r.issue_closed_at,
   };
 }
 
@@ -284,7 +297,7 @@ async function orderableService(tx: SqlExecutor, serviceId: string): Promise<Ord
          join expert_profiles p on p.user_id = s.expert_id
          join users u on u.id = s.expert_id
          join categories c on c.id = s.category_id
-        where s.id = $1 and s.status = 'active' and p.status = 'approved' and u.status = 'active'`,
+        where s.id = $1 and s.status = 'active' and ${PUBLIC_WHERE}`,
       [serviceId],
     )
   ).rows[0];
@@ -446,6 +459,7 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
   ]);
   return {
     ...order,
+    issueReason: isBuyer ? order.issueReason : null,
     ...teacher?.get(id),
     myRole: isBuyer ? 'buyer' : 'expert',
     feedback,
@@ -469,7 +483,8 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
 
 /** 코멘트 주문마다 선생님에게 보여 줄 학생 이름과 예상 정산액. 익명으로 신청한 학생의 이름은 여기서 빠져 화면까지 가지 않는다 */
 async function teacherViews(db: SqlExecutor, orders: Order[]): Promise<Map<string, TeacherView>> {
-  const crit = orders.filter((o) => (o.service.kind ?? 'crit') === 'crit');
+  const isNote = (o: Order) => o.service.kind === 'note';
+  const crit = orders.filter((o) => (o.service.kind ?? 'crit') === 'crit' || isNote(o));
   if (!crit.length) return new Map();
   const { rows } = await db.query<{ id: string; name: string | null; anonymous: boolean | null }>(
     `select o.id, u.display_name as name,
@@ -483,6 +498,8 @@ async function teacherViews(db: SqlExecutor, orders: Order[]): Promise<Map<strin
   return new Map(
     crit.map((o) => {
       const r = by.get(o.id);
+      // 악보마켓 판매: 산 사람의 가린 이름만(이미 정산이 확정돼 예정 금액은 없다)
+      if (isNote(o)) return [o.id, { studentName: maskStudentName(r?.name ?? null), anonymous: false, expectedNetKrw: null }];
       // 아직 자료를 안 낸 주문은 익명 여부를 모르니 이름을 주지 않는다
       const named = r?.anonymous === false;
       return [o.id, { studentName: named ? maskStudentName(r.name) : null, anonymous: r?.anonymous === true, expectedNetKrw: over.includes(o.status) ? null : net(o.amountKrw) }];
@@ -527,7 +544,7 @@ export async function listOrdersFor(
   const page: OrderListItem[] = rows.slice(0, opts.limit).map(toOrder);
   if (opts.role === 'expert') {
     const views = await teacherViews(db, page);
-    for (const o of page) Object.assign(o, views.get(o.id));
+    for (const o of page) Object.assign(o, { issueReason: null }, views.get(o.id));
   }
   // 목록에서 레슨은 신청일보다 레슨 시각 · 방식 · 상대 이름이 중요하다
   const lessonIds = page.filter((o) => o.service.kind === 'lesson').map((o) => o.id);

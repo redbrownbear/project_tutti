@@ -49,7 +49,7 @@ describe('주 정산 정책 · 환경 초기값', () => {
   beforeEach(async () => {
     w = await makeWorld({ payments: { toss: fakeToss().toss, clientKey: 'ck' } });
   });
-  const set = async (key: string, value: unknown) => expect((await w.call('PUT', `/admin/settings/${key}`, ADMIN, { value })).status).toBe(200);
+  const set = async (key: string, value: unknown) => expect((await w.call('PUT', `/admin/settings/${key}`, ADMIN, { value, reason: '테스트' })).status).toBe(200);
   async function confirmed(): Promise<string> {
     const orderId = (await w.json(await w.call('POST', '/orders', B, { serviceId: w.services.audio }))).order.id;
     const p = (await w.json(await w.call('POST', '/payments/prepare', B, { orderId }))).payment;
@@ -72,8 +72,8 @@ describe('주 정산 정책 · 환경 초기값', () => {
     await set('settlement_weekly', false);
     expect((await getSettlementCycle(w.db)).kind).toBe('monthly');
     // 요일은 1~7만
-    expect((await w.call('PUT', '/admin/settings/settlement_week_start', ADMIN, { value: 0 })).status).toBe(400);
-    expect((await w.call('PUT', '/admin/settings/settlement_week_payday', ADMIN, { value: 8 })).status).toBe(400);
+    expect((await w.call('PUT', '/admin/settings/settlement_week_start', ADMIN, { value: 0, reason: '테스트' })).status).toBe(400);
+    expect((await w.call('PUT', '/admin/settings/settlement_week_payday', ADMIN, { value: 8, reason: '테스트' })).status).toBe(400);
   });
 
   it('주 정산을 켜면 새 정산의 지급 예정일이 다음 주 지급 요일이 되고, 정산 묶음이 주 단위로 묶인다', async () => {

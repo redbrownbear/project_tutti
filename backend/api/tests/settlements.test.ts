@@ -80,12 +80,12 @@ describe('정산', () => {
     await w.db.query(`delete from fee_policies`);
     await delivered();
     expect((await mine()).settlements).toEqual([]);
-    const created = await w.call('POST', '/admin/fee-policies', 'w-admin', { productType: 'crit', rateBp: 1000, fixedKrw: 0 });
+    const created = await w.call('POST', '/admin/fee-policies', 'w-admin', { productType: 'crit', rateBp: 1000, fixedKrw: 0, note: '테스트' });
     expect(created.status).toBe(201);
     expect(await w.json(await jobs())).toMatchObject({ settlementsCreated: 1 });
     expect((await mine()).settlements[0]).toMatchObject({ feeKrw: 3000, netKrw: 27000 });
 
-    await w.call('POST', '/admin/fee-policies', 'w-admin', { productType: 'crit', rateBp: 2000, fixedKrw: 0 });
+    await w.call('POST', '/admin/fee-policies', 'w-admin', { productType: 'crit', rateBp: 2000, fixedKrw: 0, note: '테스트' });
     const { policies } = await w.json(await w.call('GET', '/admin/fee-policies', 'w-admin'));
     const crit = policies.filter((p: any) => p.productType === 'crit');
     expect(crit).toHaveLength(2);

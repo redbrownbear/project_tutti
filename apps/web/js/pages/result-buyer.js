@@ -6,7 +6,7 @@ import { teacherName } from "../labels.js";
 import { t as tr } from "../shared/i18n.js";
 import { busy, confirmDialog, html, msText, toast } from "../shared/ui.js";
 import { askEscalate, critState, findPayment, fixRequestDialog, flowBar, issueDialog, labels, md, mountReview, payMethodText, pieceTitle, rvBox } from "./order-buyer.js";
-import { bindFold, boldText, pairAnswers, sentFold } from "./order-info.js";
+import { bindFold, boldText, classicaCard, pairAnswers, sentFold } from "./order-info.js";
 
 const SCORE_KEYS = ["accuracy", "rhythm", "tone", "pedal", "interpretation"];
 
@@ -16,7 +16,7 @@ export const isBuyerResult = (order) => order.myRole !== "expert" && !!order.del
 export function buyerResultHtml({ s, order: o }) {
   const sub = tr("v17d.rs_sub", { name: teacherName(o.service?.expertDisplayName), service: o.service?.title ?? "", d: md(o.createdAt) });
   return html`<div class="wrap rs17"><div class="pgh"><a class="back" href="/orders">${tr("v15.nav_my_comments")}</a><div class="rvtg" id="rsTags"></div><h1>${pieceTitle(o, s)}</h1><p>${sub}</p></div>
-    <div id="rsFlow"></div><div id="rsBody"></div><div id="rsSent"></div></div>`;
+    <div id="rsFlow"></div><div id="rsBody"></div><div id="rsSent"></div>${classicaCard()}</div>`;
 }
 
 /** 파일 내용을 내려받게 한다 */

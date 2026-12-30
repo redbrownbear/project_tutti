@@ -61,7 +61,7 @@ export async function applyPolicyPreset(db: Db, raw: string | undefined): Promis
       ).rows[0];
       if (now && now.rate_bp === fee.rateBp && Number(now.fixed_krw) === fee.fixedKrw) continue;
       // 관리자 웹에서 수수료를 바꿀 때와 같다: 이전 정책은 지금 끝내고 새 정책을 지금부터. 이미 만든 정산은 그대로
-      await tx.query(`update fee_policies set effective_to = now() where product_type = $1 and (effective_to is null or effective_to > now())`, [productType]);
+      await tx.query(`update fee_policies set effective_to = now() where product_type = $1 and effective_from <= now() and (effective_to is null or effective_to > now())`, [productType]);
       const row = (
         await tx.query<{ id: string }>(
           `insert into fee_policies (product_type, rate_bp, fixed_krw, effective_from, note) values ($1, $2, $3, now(), $4) returning id`,

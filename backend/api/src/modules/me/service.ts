@@ -262,7 +262,7 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
     }
     await tx.query(
       `update users set status = 'deleted', deleted_at = now(), email = null, display_name = null,
-              joined_by = null, birth_date = null, birth_year = null, guardian_name = null, phone = null, contact_email = null, english_name = null, nickname = null,
+              joined_by = null, birth_date = null, birth_year = null, guardian_name = null, phone = null, contact_email = null, english_name = null, nickname = null, admin_memo = null,
               firebase_uid = 'deleted:' || id::text where id = $1`,
       [userId],
     );

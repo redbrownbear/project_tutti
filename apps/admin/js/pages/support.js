@@ -1,9 +1,9 @@
 // 문의 · 공지(1:1 문의 · 공지 · 자주 묻는 질문 · 알림 문구) · 리뷰 · 분쟁(리뷰 · 신고된 리뷰 · 학생 신고 · 분쟁) — 어드민 v8.
 import { api } from "../api.js";
 import { dateText, stampText } from "../dates.js";
-import { label, ORDER_STATUS } from "../labels.js";
-import { busy, confirmDialog, esc, html, state, toast, view } from "../shared/ui.js";
-import { countTabs, fillCounts, link, mask, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { label, ORDER_STATUS, PAYMENT_STATUS, SETTLEMENT_STATUS } from "../labels.js";
+import { busy, confirmDialog, esc, html, state, toast, view, won } from "../shared/ui.js";
+import { countTabs, fillCounts, link, mask, maxText, nameOf, onFilter, onTabs, orderNo, reasonFields, select, tabsHtml } from "./kit.js";
 import { noticeList } from "./notices.js";
 import { openPanel } from "./panel.js";
 import { textsPage } from "./texts.js";
@@ -187,7 +187,39 @@ async function reportList(el, tab, query, recount) {
   };
 }
 const repChip = (r) => html`<span class="chip ${REP_STATUS[r.status]?.[1] ?? ""}">${REP_STATUS[r.status]?.[0] ?? r.status}</span>`;
-const targetLink = (r) => (r.targetType === "expert" ? `#/users?tab=experts&q=${r.targetId}` : r.targetType === "user" ? `#/users?q=${r.targetId}` : r.targetType === "order" ? `#/orders?q=${r.targetId}` : r.targetType === "review" ? "#/reports?tab=reported" : null);
+const targetLink = (r) => (r.targetType === "expert" ? `#/users?tab=experts&q=${r.targetId}` : r.targetType === "user" ? `#/users?q=${r.targetId}` : r.targetType === "order" ? `#/orders?q=${r.targetId}` : r.targetType === "review" ? "#/reports?tab=reported" : r.targetType === "intro_video" ? "#/videos?status=approved" : null);
+
+// 조치 · 기각 사유(어드민 시안 v8). 고른 것은 운영 기록, 글은 신고한 학생에게 알림으로 간다
+const ACTIONS = {
+  review: ["리뷰 숨김", "리뷰 작성자에게 경고", "기타"],
+  intro_video: ["영상 노출 중지", "선생님에게 수정 요청", "기타"],
+};
+const EXPERT_ACTIONS = ["선생님에게 경고", "선생님 노출 중지", "조치 없음(사실 확인됨)", "기타"];
+const DISMISS_WHY = ["신고 사유에 해당하지 않음", "사실을 확인할 수 없음", "같은 신고가 이미 처리됨", "기타"];
+const TO_STUDENT = { label: "학생에게 보낼 글", type: "textarea", key: "note", required: true };
+const noteMax = maxText(1000, (v) => v.note);
+
+/** 처리를 마치는 창. 마치면 { action, note } */
+async function askResult(r, dispute, status) {
+  const no = status === "dismissed";
+  const again = "닫으면 <b>멈춘 자동 확정이 지금부터 다시 시작</b>되고, 기한이 지나면 주문이 확정돼 정산으로 넘어가요. 환불이 필요하면 먼저 주문을 열어 「강제 취소 · 환불」을 해 주세요.";
+  const v = await confirmDialog(
+    dispute
+      ? { title: no ? "분쟁 기각" : "분쟁 조치 완료", body: `${no ? "학생 주장을 받아들이지 않아요. " : ""}${again}`, fields: [TO_STUDENT], ok: no ? "기각" : "결과 알림 보내기", danger: no, validate: noteMax }
+      : no
+        ? { title: "신고 기각", body: "신고 대상에는 아무 조치도 하지 않고, 신고한 학생에게 결과를 알려요.", fields: reasonFields(DISMISS_WHY, { label: "사유 선택", note: TO_STUDENT.label, required: true }), ok: "기각", danger: true, validate: noteMax }
+        : { title: "조치 결과 알림", body: "어떤 조치를 했는지 기록하고 신고한 학생에게 결과를 알려요. 실제 조치는 신고 대상 화면에서 먼저 실행해 주세요.", fields: reasonFields(ACTIONS[r.targetType] ?? EXPERT_ACTIONS, { label: "조치", note: TO_STUDENT.label, required: true, placeholder: "예: 확인한 결과 해당 내용을 숨겼습니다. 알려 주셔서 감사합니다." }), ok: "결과 알림 보내기", validate: noteMax },
+  );
+  return v && { action: v.why ?? (no ? "기각" : "조치 완료"), note: v.note.trim() };
+}
+
+/** 분쟁 상세 옆 주문의 결제 · 정산 */
+function moneyHtml({ order: o }) {
+  const s = o.settlement;
+  return html`<h4>결제 · 정산</h4><dl class="kv"><dt>주문 상태</dt><dd><span class="chip ${label(ORDER_STATUS, o.status)[1]}">${label(ORDER_STATUS, o.status)[0]}</span></dd>
+    <dt>결제</dt><dd>${o.payments.length ? o.payments.map((x) => html`<div>${won(x.amountKrw)} <span class="chip ${label(PAYMENT_STATUS, x.status)[1]}">${label(PAYMENT_STATUS, x.status)[0]}</span>${x.canceledKrw ? html` <small>환불 ${won(x.canceledKrw)}</small>` : ""}</div>`) : "결제 전"}</dd>
+    <dt>정산</dt><dd>${s ? html`${won(s.netKrw)} <span class="chip">${SETTLEMENT_STATUS[s.status] ?? s.status}</span>` : "아직 없음"}</dd></dl>`;
+}
 
 /** 신고 · 분쟁 상세: 단계 · 내용 · 처리 */
 function openReport(r, dispute, redraw) {
@@ -200,23 +232,26 @@ function openReport(r, dispute, redraw) {
         ? html`<dt>주문</dt><dd><a class="mono" href="${to}">${orderNo(r.targetId)}</a>${r.order ? html` <span class="chip ${label(ORDER_STATUS, r.order.status)[1]}">${label(ORDER_STATUS, r.order.status)[0]}</span>` : ""}</dd><dt>선생님</dt><dd>${r.order?.expertName ?? "-"}</dd><dt>학생</dt><dd>${mask(r.reporter)}</dd>`
         : html`<dt>대상 종류</dt><dd>${TARGET[r.targetType] ?? r.targetType}</dd><dt>신고 대상</dt><dd>${to ? html`<a href="${to}">${r.targetName ?? "열기"}</a>` : r.targetName ?? "—"}</dd><dt>신고한 학생</dt><dd>${mask(r.reporter)} <small>누가 신고했는지는 상대에게 알리지 않음</small></dd>`}
         <dt>${dispute ? "신고일" : "접수"}</dt><dd>${dateText(r.createdAt, true)}</dd><dt>사유</dt><dd>${r.reason}</dd><dt>${dispute ? "결정" : "처리"}</dt><dd>${repChip(r)}</dd></dl></div>
+      ${dispute ? html`<div class="sec" id="money"><h4>결제 · 정산</h4><p class="cnt">불러오는 중</p></div>` : ""}
       <div class="sec"><h4>${dispute ? "학생 주장" : "신고 내용"}</h4>${r.detail ? html`<div class="quote pre">${r.detail}</div>` : html`<p class="note keep">적은 내용이 없어요.</p>`}</div>
-      ${r.resolutionNote ? html`<div class="sec"><h4>운영자 확인 메모</h4><div class="quote">${r.resolutionNote}</div></div>` : ""}
-      <p class="note keep">${dispute ? html`처리하기 전까지 <b>자동 확정과 정산이 멈춰요</b>. 환불이 필요하면 주문을 열어 「강제 취소 · 환불」을 해 주세요.` : html`실제 조치(선생님 자격 해제 · 리뷰 숨김 · 영상 반려)는 <b>신고 대상 화면</b>에서 해요. 이 화면은 처리 단계를 기록해요.`}</p></div>
+      ${r.resolutionNote ? html`<div class="sec"><h4>${r.resolutionAction ? "학생에게 보낸 결과 알림" : "운영자 확인 메모"}</h4>${r.resolutionAction && !dispute ? html`<p class="cnt" style="margin-bottom:6px">${r.status === "dismissed" ? "사유" : "조치"}: ${r.resolutionAction}</p>` : ""}<div class="quote pre">${r.resolutionNote}</div></div>` : ""}
+      <p class="note keep">${dispute ? html`${at < 2 ? html`처리하기 전까지 <b>자동 확정과 정산이 멈춰요</b>. 처리를 마치면 그때부터 자동 확정 기한을 다시 세요.` : "처리를 마친 때부터 자동 확정 기한을 다시 세요. 기한이 지나면 주문이 확정돼 정산으로 넘어가요."} 환불이 필요하면 주문을 열어 「강제 취소 · 환불」을 해 주세요.` : html`실제 조치(선생님 노출 중지 · 리뷰 숨김 · 영상 노출 중지)는 <b>신고 대상 화면</b>에서 먼저 해 주세요. 이 화면은 처리 단계를 기록하고, 마치면 신고한 학생에게 결과를 알려요.`}</p></div>
     <div class="pf">${r.status === "open" ? html`<button type="button" class="btn" data-act="reviewing">확인 시작</button>` : ""}${at < 2 ? html`<button type="button" class="btn p" data-act="resolved">조치 완료</button><button type="button" class="btn d" data-act="dismissed">기각</button>` : ""}${to ? html`<a class="btn" href="${to}">${dispute ? "주문 열기" : "신고 대상 열기"}</a>` : ""}</div>`);
   p.querySelector(".pf").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
-    const name = { reviewing: "확인 시작", resolved: "조치 완료", dismissed: "기각" }[b.dataset.act];
-    const v = await confirmDialog({ title: `${dispute ? "분쟁" : "신고"} ${name}`, fields: [{ key: "note", label: "처리 메모(선택, 운영 기록)", type: "textarea" }], ok: name, danger: b.dataset.act === "dismissed" });
+    const status = b.dataset.act;
+    const v = status === "reviewing" ? {} : await askResult(r, dispute, status);
     if (!v) return;
     await busy(b, async () => {
-      await api.resolveReport(r.id, b.dataset.act, v.note?.trim() || undefined);
-      toast("처리했어요");
-      openReport({ ...r, status: b.dataset.act, resolutionNote: v.note?.trim() || r.resolutionNote }, dispute, redraw);
+      await api.resolveReport(r.id, status, v);
+      toast(v.note ? "처리하고 학생에게 알렸어요" : "확인을 시작했어요");
+      openReport({ ...r, status, resolutionNote: v.note ?? r.resolutionNote, resolutionAction: v.action ?? r.resolutionAction }, dispute, redraw);
       redraw();
     });
   });
+  const money = p.querySelector("#money");
+  if (money) api.order(r.targetId).then((d) => (money.innerHTML = String(moneyHtml(d))), () => (money.innerHTML = "<h4>결제 · 정산</h4><p class=\"cnt\">불러오지 못했어요. 주문을 열어 확인해 주세요.</p>"));
 }
 
 /** 리뷰 관리(QA L-2): 숨기면 선생님 프로필 · 평균 별점에서 빠진다. 지우지 않고 숨김으로 둔다 */
@@ -250,16 +285,29 @@ function openReview(r, redraw) {
   const p = openPanel();
   p.innerHTML = String(html`<div class="ph"><div><small>리뷰</small><h2>★ ${r.stars} · ${r.expertName ?? "-"} 선생님</h2></div><button type="button" class="x" aria-label="닫기">✕</button></div>
     <div class="pb"><div class="sec"><h4>리뷰</h4><dl class="kv"><dt>별점</dt><dd>★ ${r.stars} <small>학생이 선생님에게 남긴 리뷰 별점</small></dd><dt>학생</dt><dd>${mask({ displayName: r.buyerName, id: "" })}</dd><dt>선생님</dt><dd><a href="#/users?tab=experts&q=${r.expertId}">${r.expertName ?? "-"}</a></dd>
-        ${r.orderId ? html`<dt>주문</dt><dd><a class="mono" href="#/orders?q=${r.orderId}">${orderNo(r.orderId)}</a></dd>` : ""}<dt>작성일</dt><dd>${dateText(r.createdAt)}</dd><dt>노출</dt><dd>${hideChip(r)}</dd>${r.reported ? html`<dt>신고</dt><dd><span class="chip r">신고됨</span> <a href="#/reports?tab=student&target=review">신고 내용 보기</a></dd>` : ""}</dl></div>
+        ${r.orderId ? html`<dt>주문</dt><dd><a class="mono" href="#/orders?q=${r.orderId}">${orderNo(r.orderId)}</a></dd>` : ""}<dt>작성일</dt><dd>${dateText(r.createdAt)}</dd><dt>노출</dt><dd>${hideChip(r)}</dd>${r.isHidden && r.hiddenReason ? html`<dt>숨긴 사유</dt><dd>${r.hiddenReason}</dd>` : ""}</dl></div>
+      ${r.reports.length ? html`<div class="sec"><h4>신고 <small>${r.reports.length}건</small></h4>${r.reports.map((x) => html`<div class="quote pre" style="margin-bottom:6px"><b>${x.reason}</b>${x.detail ? `\n${x.detail}` : ""}\n<small>${dateText(x.createdAt, true)} · ${mask({ displayName: x.reporterName, id: "" })}</small></div>`)}<p class="note keep">숨겨도 신고는 그대로 남아요. <a href="#/reports?tab=student&target=review">학생 신고</a>에서 「조치 완료」를 눌러 결과를 알려 주세요.</p></div>` : ""}
       <div class="sec"><h4>내용</h4>${r.tags?.length ? html`<p class="cnt" style="margin-bottom:6px">${r.tags.join(" · ")}</p>` : ""}<div class="quote">${r.body || "적은 글이 없어요"}</div></div></div>
-    <div class="pf"><button type="button" class="btn ${r.isHidden ? "p" : "d"}" data-hide>${r.isHidden ? "다시 노출" : "숨김"}</button></div>`);
+    <div class="pf"><button type="button" class="btn ${r.isHidden ? "p" : "d"}" data-hide>${r.isHidden ? "다시 노출" : "숨김"}</button>${r.reports.length ? html`<button type="button" class="btn" data-no>신고 기각</button>` : ""}</div>`);
+  p.querySelector("[data-no]")?.addEventListener("click", async (e) => {
+    const b = e.currentTarget;
+    const v = await askResult({ targetType: "review" }, false, "dismissed");
+    if (!v) return;
+    await busy(b, async () => {
+      for (const x of r.reports) await api.resolveReport(x.id, "dismissed", v);
+      toast("신고를 기각하고 학생에게 알렸어요");
+      openReview({ ...r, reported: false, reports: [] }, redraw);
+      redraw();
+    });
+  });
   p.querySelector("[data-hide]").addEventListener("click", async (e) => {
     const b = e.currentTarget;
-    if (!r.isHidden && !(await confirmDialog({ title: "리뷰를 숨길까요?", body: "선생님 프로필과 평균 별점에서 빠져요. 언제든 다시 보이게 할 수 있어요.", ok: "숨기기", danger: true }))) return;
+    const v = r.isHidden ? {} : await confirmDialog({ title: "리뷰 숨김", body: "학생 앱 · 웹에서 이 리뷰가 보이지 않고, 리뷰 별점 집계에서도 빠져요. 언제든 다시 보이게 할 수 있어요.", fields: reasonFields(["욕설 · 인신공격", "서비스 밖 거래 유도", "사실과 다른 내용", "개인 정보 노출", "기타"], { note: "" }), ok: "숨김", danger: true });
+    if (!v) return;
     await busy(b, async () => {
-      await api.setReviewHidden(r.id, !r.isHidden);
+      await api.setReviewHidden(r.id, !r.isHidden, v.why);
       toast(r.isHidden ? "다시 보이게 했어요" : "숨겼어요");
-      openReview({ ...r, isHidden: !r.isHidden }, redraw);
+      openReview({ ...r, isHidden: !r.isHidden, hiddenReason: v.why ?? null }, redraw);
       redraw();
     });
   });

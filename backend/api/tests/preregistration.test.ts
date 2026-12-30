@@ -16,7 +16,7 @@ describe('선생님 사전 등록', () => {
     expect((await w.call('POST', '/experts/profile/submit', uid)).status).toBe(200);
     return profile.id as string;
   };
-  const setOpen = (value: boolean | null) => w.call('PUT', '/admin/settings/teacher_preregistration_open', ADMIN, { value });
+  const setOpen = (value: boolean | null) => w.call('PUT', '/admin/settings/teacher_preregistration_open', ADMIN, { value, reason: '테스트' });
 
   it('사전 등록 받는 중(기본 켬)에 낸 심사 신청은 사전 등록으로 표시된다', async () => {
     const before = await w.json(await w.call('GET', '/experts/profile', 'pre-1'));
@@ -59,7 +59,7 @@ describe('선생님 사전 등록', () => {
   });
 
   it('정책값은 켬 · 끔만 받는다', async () => {
-    expect((await w.call('PUT', '/admin/settings/teacher_preregistration_open', ADMIN, { value: 1 })).status).toBe(400);
+    expect((await w.call('PUT', '/admin/settings/teacher_preregistration_open', ADMIN, { value: 1, reason: '테스트' })).status).toBe(400);
     const { settings } = await w.json(await w.call('GET', '/admin/settings', ADMIN));
     expect(settings.find((s: any) => s.key === 'teacher_preregistration_open').value).toBe(true);
   });

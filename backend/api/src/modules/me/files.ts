@@ -10,6 +10,8 @@ import type { OrderStatus } from '../orders/orderStates.js';
 
 export type MyFile = {
   id: string;
+  /** 올릴 때의 파일 이름. 예전에 올린 것은 null */
+  fileName: string | null;
   fileType: string;
   mimeType: string;
   fileSize: number;
@@ -25,6 +27,7 @@ export type MyFile = {
 export async function listMyFiles(db: SqlExecutor, userId: string): Promise<MyFile[]> {
   const { rows } = await db.query<{
     id: string;
+    file_name: string | null;
     file_type: string;
     mime_type: string;
     file_size: string;
@@ -35,7 +38,7 @@ export async function listMyFiles(db: SqlExecutor, userId: string): Promise<MyFi
     title: string | null;
     order_status: OrderStatus | null;
   }>(
-    `select m.id, m.file_type, m.mime_type, m.file_size::text, m.status, m.uploaded_at::text, m.expires_at::text,
+    `select m.id, m.file_name, m.file_type, m.mime_type, m.file_size::text, m.status, m.uploaded_at::text, m.expires_at::text,
             o.id as order_id, o.service_snapshot->>'title' as title, o.status as order_status
        from media_files m
        left join lateral (
@@ -49,6 +52,7 @@ export async function listMyFiles(db: SqlExecutor, userId: string): Promise<MyFi
   const done = (s: OrderStatus | null) => s === null || ['completed', 'cancelled', 'refunded'].includes(s);
   return rows.map((r) => ({
     id: r.id,
+    fileName: r.file_name,
     fileType: r.file_type,
     mimeType: r.mime_type,
     fileSize: Number(r.file_size),

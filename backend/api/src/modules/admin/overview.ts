@@ -104,8 +104,9 @@ export async function expertMetrics(db: SqlExecutor, ids: string[]): Promise<Map
 /** 선생님 상세의 가격 · 정산 계좌(가린 번호) · 월별 정산 · 리뷰 */
 export async function expertSummary(db: SqlExecutor, id: string) {
   const profile = (
-    await db.query<{ career_line: string | null; career_line_status: string | null; anon_status: string | null; intake_paused: boolean; weekly_limit: number | null }>(
-      'select career_line, career_line_status, anon_status, intake_paused, weekly_limit from expert_profiles where user_id = $1',
+    await db.query<{ career_line: string | null; career_line_status: string | null; anon_status: string | null; intake_paused: boolean; weekly_limit: number | null; admin_memo: string | null }>(
+      `select p.career_line, p.career_line_status, p.anon_status, p.intake_paused, p.weekly_limit, u.admin_memo
+         from expert_profiles p join users u on u.id = p.user_id where p.user_id = $1`,
       [id],
     )
   ).rows[0];
@@ -143,6 +144,7 @@ export async function expertSummary(db: SqlExecutor, id: string) {
     anonStatus: profile.anon_status,
     intakePaused: profile.intake_paused,
     weeklyLimit: profile.weekly_limit,
+    adminMemo: profile.admin_memo,
     services: services.map((s) => ({ kind: s.kind, category: s.name, title: s.title, priceKrw: Number(s.price), perMinuteKrw: s.per_minute, status: s.status })),
     account: account ? { bankCode: account.bank_code, masked: account.account_masked, businessType: account.business_type, verified: account.verified } : null,
     settlements: months.map((m) => ({ month: m.month, count: m.n, netKrw: Number(m.net), open: m.open })),

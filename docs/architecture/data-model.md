@@ -16,7 +16,7 @@
 ### 사용자 · 역할
 | 테이블 | 키 | 내용 |
 | --- | --- | --- |
-| `users` | `id` · `firebase_uid` 유일 | 이메일, 표시 이름, 상태(`active`·`suspended`·`deleted`) |
+| `users` | `id` · `firebase_uid` 유일 | 이메일, 표시 이름, 상태(`active`·`suspended`·`deleted`). 운영자끼리만 보는 메모는 `admin_memo`(0113) — 탈퇴하면 지운다 |
 | `user_roles` | (`user_id`, `role`) | `user`·`expert`·`admin`. 한 사람이 여러 역할을 가진다 |
 | `push_tokens` | `token` | 푸시 토큰과 플랫폼. 처음 설계의 `devices`를 대신한다(0108에서 지움) |
 
@@ -24,7 +24,7 @@
 | 테이블 | 키 | 내용 |
 | --- | --- | --- |
 | `categories` | `id` · `slug` 유일 | `parent_id`(자기 참조)로 계층. 허용 미디어 유형 `media_types` |
-| `expert_profiles` | `user_id` (= `users.id`) | 소개, 상태(`draft`·`pending`·`approved`·`rejected`·`suspended`), 승인자 · 시각 |
+| `expert_profiles` | `user_id` (= `users.id`) | 소개, 상태(`draft`·`pending`·`approved`·`rejected`·`suspended`), 승인자 · 시각. `hidden_at` · `hidden_reason`(0113)이 있으면 노출 중지 — 목록 · 검색 · 상세 · 새 주문 · 악보마켓에서 빠지고 진행 중 주문은 그대로 |
 | `expert_categories` | (`expert_id`, `category_id`) | 전문 분야 |
 | `expert_verifications` | `id` | 경력 · 자격 등 항목별 증빙과 검토 상태(`pending`·`verified`·`rejected`). 직접 입력한 경력과 관리자가 확인한 것을 구분한다 |
 | `expert_services` | `id` | 전문가가 파는 서비스. 분야, 미디어 유형, 가격(`price_krw`), 상태 |
@@ -33,7 +33,7 @@
 ### 주문 · 제출물 · 피드백
 | 테이블 | 키 | 내용 |
 | --- | --- | --- |
-| `orders` | `id` | 구매자, 전문가, 서비스, 주문 당시 서비스 사본(`service_snapshot`), 금액(`amount_krw` — 서버가 서비스 가격으로 정함), 상태(기획서 7장 10가지). 구매자 ≠ 전문가. `submitted_at`은 처음 접수된 때(상태 기록에서 옮겨 적은 값 — 선생님 평균 회신 시간에 쓴다. 자료를 다시 올려도 바뀌지 않는다) |
+| `orders` | `id` | 구매자, 전문가, 서비스, 주문 당시 서비스 사본(`service_snapshot`), 금액(`amount_krw` — 서버가 서비스 가격으로 정함), 상태(기획서 7장 10가지). 구매자 ≠ 전문가. `submitted_at`은 처음 접수된 때(상태 기록에서 옮겨 적은 값 — 선생님 평균 회신 시간에 쓴다. 자료를 다시 올려도 바뀌지 않는다). 운영팀이 마감을 미룬 기록은 `ops_extended_at` · `ops_extended_days`(0113) — 선생님이 미룬 횟수에 넣지 않는다 |
 | `order_status_history` | `id` | 상태가 바뀔 때마다 이전 → 다음, 바꾼 사람, 이유. 추가만 |
 | `media_files` | `id` · `storage_path` 유일 | GCS 객체의 메타데이터. 용도, 유형, MIME, 크기, 길이 · 가로세로, 상태(`pending_upload`·`uploaded`·`expired`·`deleted`·`delete_failed`), `expires_at`, `deleted_at`, 삭제 시도 횟수 · 마지막 오류 |
 | `submissions` | `id` · (`order_id`, `seq`) 유일 | 주문에 낸 결과물 하나 = 파일 하나. 재제출은 `seq`가 늘어난다(횟수 제한은 정책 미정) |
@@ -44,14 +44,15 @@
 | --- | --- | --- |
 | `payments` | `id` · `provider_order_id` 유일 · (`provider`, `payment_key`) 유일 | 주문별 결제. 금액, 상태(`ready`·`done`·`canceled`·`partial_canceled`·`failed`), 취소 금액, PG 응답 원문 |
 | `payment_events` | `id` · (`provider`, `event_id`) 유일 | 웹훅 원문. 같은 이벤트가 두 번 와도 한 줄만 — 멱등 처리의 기준 |
-| `fee_policies` | `id` | 수수료율(`rate_bp`, 1bp = 0.01%)과 적용 기간. 수수료율은 미정이라 값은 넣지 않는다 |
+| `fee_policies` | `id` | 수수료율(`rate_bp`, 1bp = 0.01%)과 적용 기간. 수수료율은 미정이라 값은 넣지 않는다. `effective_from`이 앞날이면 예정된 수수료(0113부터 화면에서 시작일을 고른다). 정산은 주문이 확정되는 때의 줄을 쓴다 |
 | `settlements` | `id` · `order_id` 유일 | 주문별 정산. 총액 − 수수료 = 지급액(CHECK), 적용한 수수료 정책, 상태(`pending`·`payable`·`paid`·`failed`·`held`), 지급 가능 시점, 실패 사유 |
 | `payout_accounts` | `id` | 전문가 지급 계좌. 은행 코드 · 가린 계좌번호 · 예금주만. 전체 계좌번호 보관 방식은 정산 방식이 정해진 뒤 |
 
 ### 운영
 | 테이블 | 키 | 내용 |
 | --- | --- | --- |
-| `reports` | `id` | 신고. 대상 유형 · id, 사유, 처리 상태 · 처리자 |
+| `reports` | `id` | 신고. 대상 유형 · id, 사유, 처리 상태 · 처리자. `resolution_note`는 신고한 사람에게 보낸 글, `resolution_action`(0113)은 운영자가 고른 조치 · 기각 사유. 주문 신고(분쟁)는 닫힌 때(`resolved_at`)부터 자동 확정 기간을 다시 센다 |
+| `school_name_rejections` | `expert_id` + `name_key` | 학교 목록에 넣지 않기로 한 이름(0113). 반려 사유 · 처리자. 같은 선생님의 같은 이름은 「목록에 없는 학교」에 다시 나오지 않는다 |
 | `audit_logs` | `id` | 관리자 · 시스템 작업 기록. 트리거로 수정 · 삭제를 막는다 |
 | `app_settings` | `key` | 운영 설정(JSON). 정해진 값만 넣는다 — 지금은 `file_retention_days = 7`(기획서 5장) |
 

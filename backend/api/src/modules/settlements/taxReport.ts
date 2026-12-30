@@ -43,6 +43,8 @@ export type TaxReport = {
   totals: { incomeType: IncomeType; people: number; paidKrw: number; incomeTaxKrw: number; localTaxKrw: number }[];
   /** 신고 대상인데 주민등록번호가 없는 선생님 수 */
   missingRrn: number;
+  /** 그 선생님들(등록한 이름, 없으면 회원 이름) */
+  missingRrnExperts: { id: string; name: string | null }[];
   businessCode: number | null;
   filings: TaxFiling[];
 };
@@ -105,6 +107,7 @@ export async function getTaxReport(db: SqlExecutor, month: string): Promise<TaxR
     const sum = (k: 'paid' | 'income_tax' | 'local_tax') => xs.reduce((a, r) => a + Number(r[k]), 0);
     return [{ incomeType, people: new Set(xs.map((r) => r.expert_id)).size, paidKrw: sum('paid'), incomeTaxKrw: sum('income_tax'), localTaxKrw: sum('local_tax') }];
   });
+  const missing = new Map(taxed.filter((r) => r.taxpayer_kind === 'individual' && !r.rrn_enc).map((r) => [r.expert_id, r.legal_name ?? r.expert_name]));
   return {
     month,
     rows: rows.map((r) => ({
@@ -124,7 +127,8 @@ export async function getTaxReport(db: SqlExecutor, month: string): Promise<TaxR
       netKrw: Number(r.net),
     })),
     totals,
-    missingRrn: new Set(taxed.filter((r) => r.taxpayer_kind === 'individual' && !r.rrn_enc).map((r) => r.expert_id)).size,
+    missingRrn: missing.size,
+    missingRrnExperts: [...missing].map(([id, name]) => ({ id, name })),
     businessCode: await getSetting<number>(db, 'tax_business_code'),
     filings: FILING_KINDS.map((kind) => {
       const f = filed.find((x) => x.kind === kind);

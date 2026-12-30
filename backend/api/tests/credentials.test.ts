@@ -37,7 +37,7 @@ describe('선생님 경력 · 인증 서류 · 소개 영상 · 학교 · 검색
     const n = await w.json(await w.call('GET', '/me/notifications', 'w-expert'));
     expect(n.notifications[0].title).toContain('경력 서류를 확인했어요');
     const logs = await w.db.query<{ action: string }>(`select action from audit_logs where target_type = 'expert_document'`);
-    expect(logs.rows.map((r) => r.action)).toEqual(['expert_document.verify']);
+    expect(logs.rows.map((r) => r.action)).toEqual(['expert_document.open', 'expert_document.verify']);
   });
 
   it('소개 영상은 유튜브 주소만, 승인된 것만 공개', async () => {

@@ -58,6 +58,15 @@ export function onFilter(form, go) {
   form.addEventListener("change", (e) => e.target.matches("select, input.q") && send());
 }
 
+/** 사유 고르기 + 글 칸. 저장할 때는 reasonText로 「고른 사유. 적은 글」 한 줄로 잇는다 */
+export const reasonFields = (options, { label = "사유", note = "자세한 내용", required = false, placeholder = "", value = "" } = {}) => [
+  { key: "why", label, type: "select", options: options.map((t) => [t, t]), value: options[0] },
+  ...(note ? [{ key: "note", label: note, type: "textarea", required, placeholder, value }] : []),
+];
+export const reasonText = (v) => [v.why, v.note?.trim()].filter(Boolean).join(". ");
+/** 창에 적은 사유가 서버가 받는 길이를 넘으면 창 안에서 알린다 */
+export const maxText = (max, text = reasonText) => (v) => (text(v).length > max ? `사유와 글을 합쳐 ${max}자까지 적을 수 있어요.` : null);
+
 /** 상세 패널 안 작은 표 */
 export function mini(head, rows, empty = "없음") {
   return html`<div class="miniw"><table class="mini"><thead><tr>${head.map((h) => (Array.isArray(h) ? html`<th class="${h[1]}">${h[0]}</th>` : html`<th>${h}</th>`))}</tr></thead>

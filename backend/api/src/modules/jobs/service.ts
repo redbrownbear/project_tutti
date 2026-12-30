@@ -31,13 +31,20 @@ export type OrderJobResult = {
   errors: number;
 };
 
+/** 이 주문에 학생이 낸 문제 신고(분쟁) */
+const ORDER_REPORT = `select 1 from reports r where r.target_type = 'order' and r.target_id = orders.id and r.reporter_id = orders.buyer_id`;
+
 /**
- * 자동 확정 조건. 문제 신고가 없고, 학생 보완 요청이 답을 기다리거나 운영팀 확인 중이 아니며,
- * 도착(보완 요청이 끝났으면 마지막으로 끝난 때)부터 정책 기간이 지났을 때. $1 = 기간(초).
+ * 자동 확정 조건. 처리 전인 문제 신고(분쟁)가 없고, 학생 보완 요청이 답을 기다리거나 운영팀 확인 중이 아니며,
+ * 도착(보완 요청 · 신고가 끝났으면 마지막으로 끝난 때)부터 정책 기간이 지났을 때. $1 = 기간(초).
  */
-const AUTO_CONFIRMABLE = `status = 'feedback_completed' and issue_reported_at is null
+const AUTO_CONFIRMABLE = `status = 'feedback_completed'
+  and (issue_reported_at is null
+       or (not exists (${ORDER_REPORT} and r.status in ('open', 'reviewing')) and exists (${ORDER_REPORT} and r.status in ('resolved', 'dismissed'))))
   and not exists (select 1 from comment_fix_requests f where f.order_id = orders.id and f.status in ('waiting', 'escalated'))
-  and greatest(delivered_at, coalesce((select max(f.resolved_at) from comment_fix_requests f where f.order_id = orders.id), delivered_at))
+  and greatest(delivered_at,
+        (select max(f.resolved_at) from comment_fix_requests f where f.order_id = orders.id),
+        (select max(r.resolved_at) from reports r where r.target_type = 'order' and r.target_id = orders.id and r.reporter_id = orders.buyer_id))
       <= now() - make_interval(secs => $1)`;
 
 /** 자료 보완 요청(마지막 요청)부터 정책 기간이 지났는데 학생이 다시 올리지 않음. $1 = 기간(초) */

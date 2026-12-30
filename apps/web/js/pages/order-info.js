@@ -74,14 +74,19 @@ function perfRow(s, len, orig = false, again = false) {
   const act = s.youtube
     ? html`<a class="b sm" href="${s.youtube.url}" target="_blank" rel="noopener">${t("v17c.sent_play")}</a>`
     : orig && !m.expired && (audio || m.fileType === "video") ? html`<button type="button" class="b sm" data-w17orig="${m.id}">${t("v17d.rs_orig")}</button>` : "";
-  return fileRow(audio ? t("v17c.sent_audio") : t("v17c.sent_video"), s.youtube ? t("w16c.up_youtube") : audio ? t("w16c.up_audio") : t("w16c.up_video"), small, act);
+  return fileRow(audio ? t("v17c.sent_audio") : t("v17c.sent_video"), s.youtube ? t("w16c.up_youtube") : m.fileName ? m.fileName : audio ? t("w16c.up_audio") : t("w16c.up_video"), small, act);
 }
 const scoreRow = (s, again = false) => {
   const f = s.scoreImslp;
   if (f) return fileRow(t("v17c.sent_score"), f.name, `IMSLP · ${imslpText(f)}`, html`<a class="b sm" href="${f.url}" target="_blank" rel="noopener noreferrer">${t("im.open")}</a>`);
-  return s.score ? fileRow(t("v17c.sent_score"), t("w16c.up_score"), [...(again ? [t("v17c.sent_re")] : [s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize)]), s.score.expired ? t("viewer.score_expired") : ""].filter(Boolean).join(" · "),
+  return s.score ? fileRow(t("v17c.sent_score"), s.score.fileName || t("w16c.up_score"), [s.score.pageCount ? t("v17d.pages_n", { n: s.score.pageCount }) : "", ...(again ? [t("v17c.sent_re")] : [s.score.fileType === "document" ? "PDF" : "", bytesText(s.score.fileSize)]), s.score.expired ? t("viewer.score_expired") : ""].filter(Boolean).join(" · "),
     s.score.expired ? "" : html`<button type="button" class="b sm" data-w17file="${s.score.id}">${t("v17c.sent_view")}</button>`) : "";
 };
+
+/** 클래시카서울(녹음 · 홀 연습) 안내. card = 결과 화면 배너 · lnk = 신청 화면 한 줄. 시안 v17의 예약 주소를 새 창으로 연다 */
+export const classicaCard = (kind = "card") => (kind === "lnk"
+  ? html`<p class="w17cs">${t("v17d.cs_ask")} <a href="https://classicaseoul.com" target="_blank" rel="noopener noreferrer">${t("v17d.cs_go")} ›</a></p>`
+  : html`<a class="w2ad" href="https://classicaseoul.com" target="_blank" rel="noopener noreferrer"><div><small>CLASSICA SEOUL · ${t("v17d.cs_at")}</small><b>${t("v17d.cs_title")}</b><span class="w2adc">${[1, 2, 3, 4].map((i) => html`<i>${t(`v17d.cs_${i}`)}</i>`)}</span></div></a>`);
 
 /** 학생 「신청할 때 보낸 내용」 접힘 칸. subs = 제출물 전부(처음 + 다시 올린 것). orig = 올린 연주 원본 내려받기 단추를 둔다 */
 export function sentFold(o, subs, piece, md, orig = false) {

@@ -8,6 +8,7 @@ import { session } from "../session.js";
 import { lang, t } from "../shared/i18n.js";
 import { busy, html, raw, toast, won } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
+import { pdfToImages } from "../pdf-pages.js";
 import { goalCard, pairAnswers } from "./order-info.js";
 import { FIX_REASONS, extendLen } from "./order-panels.js";
 import { addDays, bindMaterial, dday, expectedRow, flow, latestSubmission, materialBox, md, pieceTitle, pop, popClose, purposeText, revisionPop, splitComments, whoText } from "./tv16.js";
@@ -116,8 +117,8 @@ export async function proWritePage(el, { s, comments, order: o }) {
     if (n === "note") {
       return html`<h2>${fix ? t("cw.note_h_fix") : t("cw.note_h")}</h2><p class="sub">${fix ? t("cw.note_sub_fix") : t("cw.note_sub")}</p>
         <div class="cwimgs">${pages.map((c, i) => html`<div class="cwim${d.fixed.has(c.id) ? " fx" : ""}">${thumb(c)}<small>p.${c.pageNo}${d.fixed.has(c.id) ? ` · ${t("cw.reup_new")}` : ""}</small>${fix ? html`<label class="re">${t("cw.reup")}<input type="file" data-cw-re="${c.id}" accept="image/jpeg,image/png" hidden></label>` : html`<div class="tl"><button type="button" data-cw-mv="${i}" aria-label="${t("cw.mv")}"${i ? "" : raw(" disabled")}>‹</button><button type="button" data-cw-del="${c.id}" aria-label="${t("viewer.delete")}">✕</button></div>`}</div>`)}
-          ${fix ? "" : html`<label class="cwim add"><b>＋</b><span>${t("cw.add_img")}</span><small>${t("cw.add_img_sub")}</small><input type="file" data-cw-add accept="image/jpeg,image/png" multiple hidden></label>`}</div>
-        <p class="note">${t("cw.note_count", { n: pages.length })}</p>`;
+          ${fix ? "" : html`<label class="cwim add"><b>＋</b><span>${t("cw.add_img")}</span><small>${t("cw.add_img_sub")}</small><input type="file" data-cw-add accept="image/jpeg,image/png" multiple hidden></label><label class="cwim add"><b>＋</b><span>${t("cw.add_pdf")}</span><small>${t("cw.add_pdf_sub")}</small><input type="file" data-cw-pdf accept="application/pdf,.pdf" hidden></label>`}</div>
+        <p class="note">${s.score?.pageCount ? t("cw.note_count_of", { m: s.score.pageCount, n: pages.length }) : t("cw.note_count", { n: pages.length })}</p>`;
     }
     if (n === "qa") {
       return html`<h2>${asked ? t("cw.qa_h") : t("cw.qa_h_none")}</h2><p class="sub">${asked ? t("cw.qa_sub") : t("cw.qa_sub_none")}</p>
@@ -209,9 +210,21 @@ export async function proWritePage(el, { s, comments, order: o }) {
     if (e.target.closest("[data-cw-a], [data-cw-line], [data-cw-sc], [data-cw-score]") && (slots.some((x) => x.dirty) || d.fbDirty)) saving(save);
   });
   el.addEventListener("change", async (e) => {
-    const add = e.target.closest("[data-cw-add]");
+    const add = e.target.closest("[data-cw-add], [data-cw-pdf]");
     if (add) {
-      const files = [...add.files];
+      let files = [...add.files];
+      if (!files.length) return;
+      if (add.matches("[data-cw-pdf]")) {
+        // PDF는 쪽마다 그림으로 바꿔 지금 있는 쪽 뒤에 붙인다(학생이 보는 노트 · 받는 PDF는 쪽 그림으로 만든다)
+        add.disabled = true;
+        try {
+          files = await pdfToImages(files[0], (done, total) => toast(t("mk.up_reading_pdf_n", { done, total })));
+        } catch (err) {
+          add.disabled = false;
+          add.value = "";
+          return toast(err.message);
+        }
+      }
       let next = Math.max(0, ...pages.map((c) => c.pageNo)) + 1;
       await saving(async () => {
         for (const file of files) {

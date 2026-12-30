@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { dateText, stampText } from "../dates.js";
 import { logDetail } from "../audit.js";
 import { busy, confirmDialog, html, raw, state, toast, view, won } from "../shared/ui.js";
-import { fillCounts, link, onTabs, tabsHtml } from "./kit.js";
+import { fillCounts, kstToday, link, onTabs, tabsHtml } from "./kit.js";
 
 const KIND = { crit: "코멘트", lesson: "1:1 레슨", note: "악보마켓" };
 // 숫자 하나가 아닌 값의 입력 칸
@@ -146,10 +146,10 @@ export async function policiesPage(el, { query }) {
     }, () => {});
   const drawFees = () =>
     view(fEl, () => api.feePolicies(), ({ policies }) => (fillCounts(el, { [FEES]: policies.length }),
-      html`<div class="bar"><span class="cnt">새 수수료는 넣는 순간부터 확정되는 정산에 적용돼요. 이미 확정된 정산은 바뀌지 않아요.</span><span class="sp"></span><button type="button" class="btn p" id="addFee">수수료 추가</button></div>
+      html`<div class="bar"><span class="cnt">수수료는 주문이 <b>확정되는 때</b>의 값을 써요. 적용 시작일 뒤에 확정되면 그 전에 만든 주문도 새 수수료예요. 이미 만든 정산은 바뀌지 않아요.</span><span class="sp"></span><button type="button" class="btn p" id="addFee">수수료 추가</button></div>
         ${policies.length
-          ? html`<div class="tw"><table class="t"><thead><tr><th>상품</th><th class="num">1건 고정</th><th class="num">비율</th><th>적용 시작</th><th>적용 끝</th><th>메모</th></tr></thead>
-            <tbody>${policies.map((f) => html`<tr><td>${f.productType ? KIND[f.productType] ?? f.productType : "전체(기본)"}</td><td class="num">${won(f.fixedKrw)}</td><td class="num">${f.rateBp / 100}%</td><td>${stampText(f.effectiveFrom)}</td><td>${f.effectiveTo ? dateText(f.effectiveTo, true) : html`<span class="chip g">적용 중</span>`}</td><td class="wr">${f.note ?? ""}</td></tr>`)}</tbody></table></div>`
+          ? html`<div class="tw"><table class="t"><thead><tr><th>상품</th><th class="num">1건 고정</th><th class="num">비율</th><th>적용 시작</th><th>적용 끝</th><th>변경 사유</th></tr></thead>
+            <tbody>${policies.map((f) => html`<tr><td>${f.productType ? KIND[f.productType] ?? f.productType : "전체(기본)"}</td><td class="num">${won(f.fixedKrw)}</td><td class="num">${f.rateBp / 100}%</td><td>${stampText(f.effectiveFrom)}</td><td>${Date.parse(f.effectiveFrom) > Date.now() ? html`<span class="chip a">예정</span>` : f.effectiveTo ? html`${Date.parse(f.effectiveTo) > Date.now() ? html`<span class="chip g">적용 중</span> ` : ""}${dateText(f.effectiveTo, true)}` : html`<span class="chip g">적용 중</span>`}</td><td class="wr">${f.note ?? ""}</td></tr>`)}</tbody></table></div>`
           : state.empty("수수료 정책이 없어요")}`),
     );
   await Promise.all([drawSettings(), drawFees()]);
@@ -172,7 +172,7 @@ export async function policiesPage(el, { query }) {
         ? parts.map(([k, label]) => (LIST.has(k) ? { key: k, label, value: (s.value?.[k] ?? []).join(", ") } : { key: k, label, type: "number", value: s.value?.[k] ?? "" }))
         : [{ key: "v", label: s.label, ...(TEXT.has(s.key) ? {} : { type: "number" }), value: s.value ?? "" }];
     // 창 안에서 값을 확인하고 저장한다(틀려도 적은 값이 남는다)
-    const toValue = (v) => {
+    const toValue = ({ reason, ...v }) => {
       if (bool) return { value: v.v === "" ? null : v.v === "true" };
       if (TEXT.has(s.key)) return { value: String(v.v ?? "").trim() || null };
       if (time) return v.v ? { value: `${v.v.length === 16 ? `${v.v}:00` : v.v}+09:00` } : { value: null };
@@ -193,13 +193,14 @@ export async function policiesPage(el, { query }) {
     const v = await confirmDialog({
       title: metaOf(s)[1],
       body: bool ? "켬 · 끔 · 정하지 않음 중에서 골라요." : time ? "추천 이벤트는 시작 · 끝이 모두 있어야 켜져요. 비우고 저장하면 '정하지 않음'(이벤트 꺼짐)으로 돌아가요." : "이미 만들어진 주문의 가격 · 수수료 · 마감은 바뀌지 않아요. 칸을 모두 비우고 저장하면 '정하지 않음'으로 돌아가요.",
-      fields,
+      fields: [...fields, { key: "reason", label: "변경 사유(변경 이력에 남아요)", type: "textarea", required: true }],
       ok: "저장",
       validate: async (raw) => {
         const r = toValue(raw);
         if (r.error) return r.error;
         if (sameValue(r.value, s.value)) return null; // 그대로면 저장하지 않음
-        await api.updatePolicy(s.key, r.value);
+        if (raw.reason.trim().length > 500) return "변경 사유는 500자까지 적을 수 있어요.";
+        await api.updatePolicy(s.key, r.value, raw.reason.trim());
         saved = true;
         return null;
       },
@@ -212,16 +213,19 @@ export async function policiesPage(el, { query }) {
   fEl.onclick = async (e) => {
     const b = e.target.closest("#addFee");
     if (!b) return;
+    const today = kstToday().date;
     const v = await confirmDialog({
       title: "수수료 추가",
-      body: "같은 상품의 지금 수수료는 끝나고 이 값으로 바뀌어요.",
+      body: "같은 상품의 지금 수수료는 적용 시작일에 끝나고 이 값으로 바뀌어요. 이미 예정해 둔 수수료가 있으면 이 값으로 바꿔요. 시작일 뒤에 확정되는 주문부터 적용돼요.",
       fields: [
         { key: "productType", label: "상품", type: "select", value: "crit", options: [["crit", "코멘트"], ["lesson", "1:1 레슨"], ["note", "악보마켓"], ["", "전체(기본)"]] },
         { key: "fixedKrw", label: "고정 금액(원)", type: "number", value: 0 },
         { key: "rate", label: "비율(%)", type: "number", value: 0 },
-        { key: "note", label: "메모(선택)", type: "textarea" },
+        { key: "startsOn", label: "적용 시작일(오늘 이후 날짜)", type: "date", required: true, value: today },
+        { key: "note", label: "변경 사유", type: "textarea", required: true },
       ],
       ok: "추가",
+      validate: (x) => (x.startsOn < today ? "적용 시작일은 오늘이나 그 뒤 날짜로 골라 주세요." : null),
     });
     if (!v) return;
     await busy(b, async () => {
@@ -229,7 +233,8 @@ export async function policiesPage(el, { query }) {
         productType: v.productType || null,
         fixedKrw: Math.round(v.fixedKrw ?? 0),
         rateBp: Math.round((v.rate ?? 0) * 100),
-        ...(v.note ? { note: v.note } : {}),
+        startsOn: v.startsOn,
+        note: v.note.trim(),
       });
       toast("수수료를 추가했어요");
       drawFees();

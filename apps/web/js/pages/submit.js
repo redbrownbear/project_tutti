@@ -6,16 +6,16 @@
 // 얼굴 모자이크(서버가 자동으로 가림)는 켜져 있는 환경에서만 체크가 나온다(GET /policies/upload). 켜고 영상을 고르면 바로 올려 얼굴을 가리고,
 // 가린 영상을 끝까지 보고 확인해야 다음으로 간다. 유튜브 링크는 가릴 수 없다. 꺼진 환경에서는 직접 가린 영상을 올린다.
 import { api } from "../api.js";
-import { mediaDuration, playAccept, uploadMedia, uploadOne } from "../upload.js";
+import { isAudioFile, mediaDuration, playAccept, uploadMedia, uploadOne } from "../upload.js";
 import { MEDIA_TYPE, teacherName } from "../labels.js";
 import { bytesText, confirmDialog, html, raw, state, toast, view, won, wonHtml } from "../shared/ui.js";
 import { t as tr } from "../shared/i18n.js";
-import { imslpText, pickImslp } from "../imslp.js";
+import { pickImslp } from "../imslp.js";
 import { go } from "../router.js";
 import { youtubeDuration, youtubeIdOf } from "../youtube.js";
 import { LEVELS, TYPES, levelName } from "../onboarding.js";
 import { facePhoto } from "./v6-parts.js";
-import { CUR_SCHOOLS, TRACKS, boldText as bold, goalFields, periodText } from "./order-info.js";
+import { CUR_SCHOOLS, TRACKS, boldText as bold, classicaCard, goalFields, periodText } from "./order-info.js";
 
 // 처음 올릴 때만 이 화면을 쓴다. 선생님이 자료를 다시 요청한 주문은 주문 상세의 「자료 다시 올리기」(order-reup.js)에서 바꿀 것만 올린다
 const OPEN = ["waiting_submission"];
@@ -66,7 +66,7 @@ export async function submitPage(el, { params }) {
       const expert = await api.expert(order.expertId).then((r) => r.expert).catch(() => null);
       return { order, before, expert, pending, policy, types: up.types, mzOn: order.service?.mediaType === "video" && up.faceBlurAuto === true };
     },
-    ({ order: o, toOrder, mzOn, types }) => {
+    ({ order: o, toOrder, mzOn, types, expert }) => {
       if (toOrder) return "";
       if (o.myRole !== "buyer" || !canUpload(o)) {
         return html`<div class="wrap pgh">${state.empty(tr("submit.cannot_upload"), tr("submit.cannot_upload_sub"), html`<a class="b" href="/orders/${o.id}">${tr("submit.to_order")}</a>`)}</div>`;
@@ -74,6 +74,8 @@ export async function submitPage(el, { params }) {
       const video = o.service?.mediaType === "video";
       const pre = o.status === "pending_payment";
       const name = teacherName(o.service?.expertDisplayName);
+      // IMSLP는 클래식 악보만 있어 클래식 선생님에게 신청할 때만 보인다
+      const classic = !expert?.categories?.length || expert.categories.some((c) => c.genre === "classical");
       const chips = (id, list) => html`<div class="chips" id="${id}">${list.map((x) => html`<button type="button" class="chip" data-v="${x[0]}">${x[1]}</button>`)}</div>`;
       const ck = (id, label, on) => html`<label class="rqx"><input type="checkbox" id="${id}"${on ? raw(" checked") : ""}><span><b>${label}</b></span></label>`;
       const accept = playAccept(o.service?.mediaType, types);
@@ -95,11 +97,13 @@ export async function submitPage(el, { params }) {
             ${video ? html`<div id="ytLenRow" hidden><input class="inp" id="ytLen" placeholder="${tr("submit.yt_len")}" autocomplete="off"><p class="note" style="margin-top:6px">${tr("submit.yt_len_note")}</p></div>` : ""}
             <div id="mzBox"></div>
             <p class="vsl" id="oneNote">${bold(video ? tr("v17d.rq_one") : tr("v17d.rq_one_audio"))}</p>
+            ${classicaCard("lnk")}
             <details class="vsd"><summary class="vsg">${tr("v17d.rq_tips")}${DOWN}</summary><ul class="vst">${tips.map(([b, sub]) => html`<li><b>${tr(b)}</b><span>${tr(sub)}</span></li>`)}</ul></details>
           </div>
           <div class="pn"><h3><i>2</i>${tr("v16.rq_score")}</h3>
-            <div class="w17sd" id="scorePick"><button type="button" id="imslpOpen" aria-haspopup="dialog">${IC_FIND}<div><b>${tr("v17d.rq_sc_find")}</b><small>${tr("v17d.rq_sc_find_sub")}</small></div></button>
-              <label><input type="file" id="score" accept="${playAccept("score", types)}" hidden>${IC_DOC}<div><b>${tr("v17d.rq_sc_pick")}</b><small>${tr("v17d.rq_sc_pick_sub")}</small></div></label></div>
+            <div id="scorePick"><div class="w17sd ${classic ? "" : "one"}">${classic ? html`<button type="button" id="imslpOpen" aria-haspopup="dialog">${IC_FIND}<div><b>${tr("v17d.rq_sc_find")}</b><small>${tr("v17d.rq_sc_find_sub")}</small></div></button>` : ""}
+              <label><input type="file" id="score" accept="${playAccept("score", types)}" hidden>${IC_DOC}<div><b>${tr(classic ? "v17d.rq_sc_pick" : "v17d.rq_sc_up")}</b><small>${tr(classic ? "v17d.rq_sc_pick_sub" : "v17d.rq_sc_up_sub")}</small></div></label></div>
+              <p class="w17sd-note" id="imslpNote" aria-live="polite" hidden></p></div>
             <div id="pickedScore"></div></div>
           <div class="pn"><h3><i>3</i>${tr("v16.rq_piece_sec")}</h3>
             <label class="lab" for="piece">${tr("v16.rq_piece")}</label><input class="inp" id="piece" maxlength="100" autocomplete="off">
@@ -153,7 +157,6 @@ export async function submitPage(el, { params }) {
   let source = "file";
   let file = null;
   let score = null;
-  let imslp = null; // IMSLP에서 고른 악보(파일과 둘 중 하나만)
   let ytId = null;
   let fileSec = null; // 고른 파일의 길이(초). 브라우저가 못 읽으면 null — 금액은 올린 뒤 서버가 정한다
   let ytSec = null; // 재생기로 잰 유튜브 길이(초). 못 재면 직접 적는다
@@ -173,7 +176,9 @@ export async function submitPage(el, { params }) {
   const extraMin = () => (perMin && playSec() ? Math.max(0, Math.ceil(playSec() / 60) - incMin) : 0);
   const extraText = () => (!perMin || !playSec() ? "" : extraMin() ? html` · <em>${tr("v17c.rq_over", { inc: incMin, n: extraMin(), amount: won(extraMin() * perMin) })}</em>` : ` · ${tr("v17c.rq_noextra")}`);
   const setProgress = (ratio) => (prog.firstElementChild.style.width = `${Math.round(Math.min(1, ratio) * 100)}%`);
-  const mzOn = () => !!mzEl?.checked;
+  const mzOn = () => !!mzEl?.checked && !audioOnly();
+  // 녹음만 올렸나: 손과 자세가 안 보인다고 알려 준다. 얼굴 모자이크는 영상에만 한다
+  const audioOnly = () => isVideo && source === "file" && isAudioFile(file);
   const mzBusy = () => mz.state === "up" || mz.state === "blur";
   const ytLen = () => (beforePay ? ytSec || parseLength(ytLenEl?.value) : 1);
   /** 신청 정보: 고른 목표에 맞는 칸만 담는다. 아무것도 안 적었으면 null */
@@ -205,6 +210,7 @@ export async function submitPage(el, { params }) {
   function drawTop() {
     const who = tr(anonEl.checked ? "v17d.rq_who_anon" : "v17d.rq_who_name");
     if (!isVideo) return void ($("#anonMsg").textContent = tr(anonEl.checked ? "v17d.rq_only_anon" : "v17d.rq_only_name"));
+    if (audioOnly()) return void ($("#anonMsg").textContent = tr(anonEl.checked ? "v17d.rq_only_anon" : "v17d.rq_only_name"));
     const face = !mzEl ? "v17d.rq_face_self" : mzOn() ? (mz.state === "ready" ? "v17d.rq_face_done" : "v17d.rq_face_will") : source === "youtube" && ytId ? "v17d.rq_face_yt" : "v17d.rq_face_asis";
     $("#anonMsg").textContent = `${who} ${tr(face)}`;
     if ($("#ytWarn")) $("#ytWarn").textContent = tr(mzOn() ? "v17d.rq_yt_warn_mz" : "v17d.rq_yt_warn");
@@ -219,7 +225,7 @@ export async function submitPage(el, { params }) {
     $("#summary").innerHTML = String(html`<dt>${tr("v17c.rq_one")}${perMin ? html` <small>${tr("v17c.rq_first", { n: incMin })}</small>` : ""}</dt><dd>${won(base)}</dd>
       ${more ? html`<dt>${tr("v17c.rq_over_k", { inc: incMin, n: more })}</dt><dd>+${won(more * perMin)}</dd>` : ""}
       <dt>${tr("submit.sender")}</dt><dd>${anonEl.checked ? tr("v16.rq_anon_student") : tr("submit.my_name")}</dd>
-      ${isVideo ? html`<dt>${tr("v17d.rq_sum_face")}</dt><dd>${tr(mzOn() ? "v17d.rq_sum_mz" : "v17d.rq_sum_asis")}</dd>` : ""}
+      ${isVideo && !audioOnly() ? html`<dt>${tr("v17d.rq_sum_face")}</dt><dd>${tr(mzOn() ? "v17d.rq_sum_mz" : "v17d.rq_sum_asis")}</dd>` : ""}
       <dt>${tr("v16.rq_gets")}</dt><dd>${raw(gets.map((x) => String(html`${x}`)).join("<br>"))}</dd>
       ${typeof arriveH === "number" ? html`<dt>${tr("step.arrived")}</dt><dd>${tr("v17c.rq_arrive", { period: periodText(arriveH) })}<br>${tr("v16.rq_late")}</dd>` : ""}
       <dt class="tot">${tr("request.pay_amount")}</dt><dd class="tot">${wonHtml(beforePay ? base + more * perMin : o.amountKrw)}</dd>`);
@@ -229,7 +235,7 @@ export async function submitPage(el, { params }) {
     const have = file || ytId || mz.mediaId;
     $("#srcPick").hidden = !!have;
     $("#oneNote").hidden = !!have;
-    const row = (title, sub, key) => html`<div class="vsf"><span class="ii">${isVideo ? IC_VID : IC_DOC}</span><div><b>${title}</b><small>${sub}</small></div>${mzBusy() || sending ? "" : html`<button type="button" class="vsx" data-rm="${key}">${tr("v16.rq_remove")}</button>`}</div>`;
+    const row = (title, sub, key) => html`<div class="vsf"><span class="ii">${isVideo ? IC_VID : IC_DOC}</span><div><b>${title}</b><small>${sub}</small></div>${mzBusy() || sending ? "" : html`<button type="button" class="vsx" data-rm="${key}">${tr("v16.rq_remove")}</button>`}</div>${audioOnly() ? html`<p class="rqn w17au"><span>${tr("v17d.rq_audio_warn")}</span></p>` : ""}`;
     $("#picked").innerHTML = String(
       ytId ? row(`youtu.be/${ytId}`, ytSec ? html`${tr("v17d.rq_tab_yt")} · ${lenText(ytSec)}${extraText()}` : ytSec === 0 ? tr("v16.rq_yt_done") : tr("v16.rq_measuring"), "yt")
         : file ? row(file.name, fileSec ? html`${lenText(fileSec)}${extraText()}` : bytesText(file.size), "file")
@@ -271,7 +277,7 @@ export async function submitPage(el, { params }) {
     const useMz = mzOn() && source === "file";
     sendBtn.textContent = beforePay ? tr("v16.rq_to_pay") : source === "youtube" ? tr("submit.link_submit") : tr("submit.upload_submit");
     const srcMissing = source === "youtube" ? !ytId || !ytLen() : useMz ? mz.state !== "ready" : !file;
-    const scoreMissing = needScore && !score && !imslp;
+    const scoreMissing = needScore && !score;
     const mzUnchecked = useMz && mz.state === "ready" && !mz.ok;
     sendBtn.disabled = sending || srcMissing || scoreMissing || pieceMissing || mzUnchecked;
     if (sending) return;
@@ -325,7 +331,7 @@ export async function submitPage(el, { params }) {
     refreshButton();
   }
   async function startMz() {
-    if (!file || mzBusy()) return;
+    if (!file || mzBusy() || isAudioFile(file)) return;
     const mine = file;
     mz.state = "up";
     mz.name = mine.name;
@@ -435,7 +441,6 @@ export async function submitPage(el, { params }) {
       if (mz.state !== "idle") resetMz();
     } else if (rm.dataset.rm === "score") {
       score = null;
-      imslp = null;
       scoreEl.value = "";
       $("#pickedScore").innerHTML = "";
       $("#scorePick").hidden = false;
@@ -444,17 +449,14 @@ export async function submitPage(el, { params }) {
   });
   pieceEl.addEventListener("input", refreshButton);
   // 악보 검색: 적어 둔 곡명이 있으면 그 이름으로 찾아 둔다
-  $("#imslpOpen").addEventListener("click", async () => {
-    const p = await pickImslp(pieceEl.value.trim());
-    if (!p) return;
-    imslp = p;
-    score = null;
-    scoreEl.value = "";
-    $("#pickedScore").innerHTML = String(upRow(`${p.title} · ${p.file.name}`, `IMSLP · ${imslpText(p.file)}`, "score"));
-    $("#scorePick").hidden = true;
-    toast(tr("im.attached"));
-    // 곡 칸이 비어 있으면 고른 곡 이름을 넣어 준다
-    if (!pieceEl.value.trim()) pieceEl.value = p.title.slice(0, 100);
+  $("#imslpOpen")?.addEventListener("click", async () => {
+    const title = await pickImslp(pieceEl.value.trim());
+    if (!title) return;
+    $("#imslpNote").textContent = tr("im.note", { t: title });
+    $("#imslpNote").hidden = false;
+    toast(tr("im.opened"));
+    // 곡 칸이 비어 있으면 찾은 곡 이름을 넣어 준다
+    if (!pieceEl.value.trim()) pieceEl.value = title.slice(0, 100);
     refreshButton();
   });
   // 목표: 하나만 고른다. 고른 목표에 맞는 칸만 연다(입시 · 콩쿠르 · 연주)
@@ -505,7 +507,6 @@ export async function submitPage(el, { params }) {
   });
   scoreEl.addEventListener("change", () => {
     score = scoreEl.files?.[0] ?? null;
-    imslp = null;
     $("#pickedScore").innerHTML = score ? String(upRow(score.name, [/pdf$/i.test(score.type || score.name) ? "PDF" : "", bytesText(score.size)].filter(Boolean).join(" · "), "score")) : "";
     $("#scorePick").hidden = !!score;
     refreshButton();
@@ -516,6 +517,7 @@ export async function submitPage(el, { params }) {
     file = f;
     source = "file";
     ytId = ytSec = fileSec = null;
+    if (audioOnly()) toast(tr("v17d.rq_audio_toast"));
     mediaDuration(f).then((ms) => {
       if (file !== f && mz.name !== f.name) return;
       fileSec = ms ? Math.round(ms / 1000) : null;
@@ -600,7 +602,7 @@ export async function submitPage(el, { params }) {
             throw new Error(tr("submit.score_failed", { name: score.name, reason: e?.message ?? tr("lesson.upload_failed") }));
           })
         : null;
-      await api.submit(params.id, { ...body, ...extra, ...(scoreMediaId ? { scoreMediaId } : imslp ? { scoreImslp: { page: imslp.page, fileId: imslp.fileId } } : {}), ...(request ? { request } : {}) });
+      await api.submit(params.id, { ...body, ...extra, ...(scoreMediaId ? { scoreMediaId } : {}), ...(request ? { request } : {}) });
       toast(beforePay ? tr("submit.uploaded_pay") : tr("submit.submitted"));
       go(`/orders/${params.id}${beforePay ? "" : "?done=1"}`);
     } catch (err) {

@@ -11,7 +11,15 @@ const INQUIRY_STATUSES = ['open', 'answered', 'closed'] as const;
 const REPORT_STATUSES = ['open', 'reviewing', 'resolved', 'dismissed'] as const;
 
 const answerBody = z.object({ answer: z.string().trim().min(1).max(3000) }).strict();
-const resolveBody = z.object({ status: z.enum(['reviewing', 'resolved', 'dismissed']), note: z.string().trim().max(1000).optional() }).strict();
+/** action = 운영자가 고른 조치 · 기각 사유(기록용), note = 신고한 사람에게 보내는 글(처리를 마칠 때 필수) */
+const resolveBody = z
+  .object({ status: z.enum(['reviewing', 'resolved', 'dismissed']), action: z.string().trim().max(100).optional(), note: z.string().trim().max(1000).optional() })
+  .strict()
+  .refine((b) => b.status === 'reviewing' || !!b.note, { message: '신고한 사람에게 보낼 글을 적어 주세요.' });
+const hideReviewBody = z
+  .object({ isHidden: z.boolean(), reason: z.string().trim().max(300).optional() })
+  .strict()
+  .refine((b) => !b.isHidden || !!b.reason, { message: '숨기는 사유를 골라 주세요.' });
 const faqBody = z
   .object({
     category: z.string().trim().min(1).max(30),
@@ -76,7 +84,7 @@ export function registerAdminSupportRoutes(app: App, deps: AppDeps) {
     const statuses = group === 'active' ? ['open', 'reviewing'] : group === 'done' ? ['resolved', 'dismissed'] : group === 'all' ? [...REPORT_STATUSES] : [status];
     const { rows } = await deps.db.query(
       `select r.id, r.target_type as "targetType", r.target_id as "targetId", r.reason, r.detail, r.status,
-              r.resolution_note as "resolutionNote", r.created_at::text as "createdAt",
+              r.resolution_note as "resolutionNote", r.resolution_action as "resolutionAction", r.created_at::text as "createdAt",
               json_build_object('id', u.id, 'displayName', u.display_name, 'email', u.email) as reporter,
               case r.target_type
                 when 'expert' then (select x.display_name from users x where x.id = r.target_id)
@@ -97,18 +105,34 @@ export function registerAdminSupportRoutes(app: App, deps: AppDeps) {
 
   app.post('/admin/reports/:id/resolve', async (c) => {
     const id = idParam(c, '신고가 없어요.');
-    const { status, note } = await readBody(c, resolveBody);
+    const { status, action, note } = await readBody(c, resolveBody);
     const adminId = c.get('user').id;
     await deps.db.transaction(async (tx) => {
       const done = status !== 'reviewing';
-      const r = await tx.query(
-        `update reports set status = $2, resolution_note = coalesce($3, resolution_note),
-                resolved_by = case when $4 then $5::uuid else resolved_by end, resolved_at = case when $4 then now() else resolved_at end
-          where id = $1 and status in ('open', 'reviewing') returning id`,
-        [id, status, note ?? null, done, adminId],
-      );
-      if (!r.rows.length) throw new ApiError(409, 'report.closed', '이미 처리한 신고예요.');
-      await audit(tx, { actorId: adminId, action: `report.${status}`, targetType: 'report', targetId: id, detail: { note: note ?? null } });
+      const r = (
+        await tx.query<{ reporter_id: string; target_type: string; target_id: string }>(
+          `update reports set status = $2, resolution_note = coalesce($3, resolution_note), resolution_action = coalesce($6, resolution_action),
+                  resolved_by = case when $4 then $5::uuid else resolved_by end, resolved_at = case when $4 then now() else resolved_at end
+            where id = $1 and status in ('open', 'reviewing') returning reporter_id, target_type, target_id`,
+          [id, status, note ?? null, done, adminId, action ?? null],
+        )
+      ).rows[0];
+      if (!r) throw new ApiError(409, 'report.closed', '이미 처리한 신고예요.');
+      if (done) {
+        const order = r.target_type === 'order';
+        // 보완 요청에서 넘어온 분쟁이면 그 요청도 같이 끝낸다 — 남아 있으면 자동 확정이 계속 멈춘다
+        await tx.query(
+          `update comment_fix_requests set status = 'closed', closed_by = $2, closed_note = $3, resolved_at = now() where report_id = $1 and status = 'escalated'`,
+          [id, adminId, note],
+        );
+        await notify(tx, r.reporter_id, {
+          kind: 'notice',
+          title: order ? '알려 주신 주문 문제를 확인했어요' : '신고하신 내용을 확인했어요',
+          body: note!,
+          link: order ? `#/orders/${r.target_id}` : '#/help',
+        });
+      }
+      await audit(tx, { actorId: adminId, action: `report.${status}`, targetType: 'report', targetId: id, detail: { ...(action ? { reason: action } : {}), note: note ?? null } });
     });
     return c.json({ id, status });
   });
@@ -154,8 +178,11 @@ export function registerAdminSupportRoutes(app: App, deps: AppDeps) {
     if (stars !== undefined && !/^[1-5]$/.test(stars)) throw new BadRequest('stars가 올바르지 않아요.');
     const REPORTED = `exists (select 1 from reports p where p.target_type = 'review' and p.target_id = r.id and p.status in ('open', 'reviewing'))`;
     const { rows } = await deps.db.query(
-      `select r.id, r.order_id as "orderId", r.stars, r.tags, r.body, r.is_hidden as "isHidden", r.created_at::text as "createdAt",
-              b.display_name as "buyerName", e.display_name as "expertName", r.expert_id as "expertId", ${REPORTED} as reported
+      `select r.id, r.order_id as "orderId", r.stars, r.tags, r.body, r.is_hidden as "isHidden", r.hidden_reason as "hiddenReason", r.created_at::text as "createdAt",
+              b.display_name as "buyerName", e.display_name as "expertName", r.expert_id as "expertId", ${REPORTED} as reported,
+              coalesce((select json_agg(json_build_object('id', p.id, 'reason', p.reason, 'detail', p.detail, 'createdAt', p.created_at::text, 'reporterName', x.display_name) order by p.created_at)
+                          from reports p join users x on x.id = p.reporter_id
+                         where p.target_type = 'review' and p.target_id = r.id and p.status in ('open', 'reviewing')), '[]') as reports
          from reviews r join users b on b.id = r.buyer_id join users e on e.id = r.expert_id
         where ($1::boolean is null or r.is_hidden = $1) and ($2::int is null or r.stars = $2) ${c.req.query('reported') === '1' ? `and ${REPORTED}` : ''}
         order by r.created_at desc limit 200`,
@@ -165,10 +192,10 @@ export function registerAdminSupportRoutes(app: App, deps: AppDeps) {
   });
   app.patch('/admin/reviews/:id', async (c) => {
     const id = idParam(c, '리뷰가 없어요.');
-    const b = await readBody(c, z.object({ isHidden: z.boolean() }).strict());
+    const b = await readBody(c, hideReviewBody);
     const r = await deps.db.transaction(async (tx) => {
-      const r = await tx.query('update reviews set is_hidden = $2 where id = $1 returning id', [id, b.isHidden]);
-      if (r.rows.length) await audit(tx, { actorId: c.get('user').id, action: b.isHidden ? 'review.hide' : 'review.show', targetType: 'review', targetId: id });
+      const r = await tx.query('update reviews set is_hidden = $2, hidden_reason = $3 where id = $1 returning id', [id, b.isHidden, b.isHidden ? b.reason : null]);
+      if (r.rows.length) await audit(tx, { actorId: c.get('user').id, action: b.isHidden ? 'review.hide' : 'review.show', targetType: 'review', targetId: id, detail: b.isHidden ? { reason: b.reason } : {} });
       return r;
     });
     if (!r.rows.length) throw new ApiError(404, 'not_found', '리뷰가 없어요.');

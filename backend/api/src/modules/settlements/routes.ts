@@ -20,7 +20,10 @@ const feeBody = z
     productType: z.enum(['crit', 'lesson', 'note']).nullable(),
     rateBp: z.number().int().min(0).max(10000),
     fixedKrw: z.number().int().min(0).max(10_000_000),
-    note: z.string().trim().max(500).optional(),
+    /** 변경 사유 */
+    note: z.string('변경 사유를 적어 주세요.').trim().min(1, '변경 사유를 적어 주세요.').max(500),
+    /** 적용 시작일(한국 날짜). 오늘이거나 없으면 지금부터 */
+    startsOn: z.string().date().optional(),
   })
   .strict();
 

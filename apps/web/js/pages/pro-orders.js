@@ -55,6 +55,8 @@ export async function proOrdersPage(el, { query = {} } = {}) {
       api.refundPolicy().then((r) => r.orderAcceptHours).catch(() => null),
     ]);
     // 수락한 주문은 곡 · 익명 · 점수 요청을 제출에서, 쓰는 중이면 임시 저장 수를, 학생 보완 요청이 있으면 그 내용을 받는다
+    // 주문이 하나도 없으면 올린 악보가 있는지만 본다(없으면 악보마켓 안내)
+    const scores = crit.length || notes.length ? null : await api.myNotes().then((r) => (r.notes ?? []).length, () => null);
     const need = crit.filter((o) => o.reviewStartedAt && !["cancelled", "refunded"].includes(o.status)).slice(0, 80);
     const extra = new Map();
     await pool(need, 6, async (o) => {
@@ -64,7 +66,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
       if (o.fixRequestOpen) x.fix = (await api.order(o.id)).order?.fixRequest ?? null;
       extra.set(o.id, x);
     });
-    return { crit, notes, settlements: st.settlements ?? [], intake, pol, svc, extra, accDays: typeof accH === "number" ? Math.round(accH / 24) : 0 };
+    return { crit, notes, scores, settlements: st.settlements ?? [], intake, pol, svc, extra, accDays: typeof accH === "number" ? Math.round(accH / 24) : 0 };
   }, () => "");
   if (!data) return;
   const net = new Map(data.settlements.filter((s) => s.status !== "cancelled").map((s) => [s.orderId, s]));
@@ -77,7 +79,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
       const sec = o.service?.length?.durationSec ?? (x.sub?.media?.durationMs ? x.sub.media.durationMs / 1000 : 0);
       return { o, id: o.id, type: "crit", st, sub: x.sub, draft, fix: o.fixRequestOpen ? x.fix ?? {} : null, ops: o.opsReview, ti: pieceTitle(o, x.sub), who: whoText(o, x.sub), sec, amt: o.amountKrw, share: net.get(o.id)?.netKrw ?? null, exp: o.expectedNetKrw ?? null };
     }),
-    ...data.notes.map((o) => ({ o, id: o.id, type: "mk", st: ["cancelled", "refunded"].includes(o.status) ? "X" : "DONE", ti: o.service?.title ?? "", who: "", sec: 0, amt: o.amountKrw, share: net.get(o.id)?.netKrw ?? null })),
+    ...data.notes.map((o) => ({ o, id: o.id, type: "mk", st: ["cancelled", "refunded"].includes(o.status) ? "X" : "DONE", ti: o.service?.title ?? "", who: o.studentName ?? "", sec: 0, amt: o.amountKrw, share: net.get(o.id)?.netKrw ?? null })),
   ];
   const done = (x) => x.st === "DONE";
   const run = (x) => !done(x) && x.st !== "X";
@@ -87,7 +89,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
   const IN = { all: () => true, acc: (x) => x.st === "NEW", run, soon, rv: rvT, ck, done, cx: (x) => x.st === "X" };
   // D-day순: 선생님이 할 일의 기한이 가까운 것부터. 기한이 없는 것(학생 · 운영팀을 기다림)은 그 뒤에 최근 결제 순
   const ddD = (x) => { const d = x.fix ? x.fix.respondBy : ["NEW", "ACC", "ING", "BACK"].includes(x.st) ? x.o.dueAt : null; return d ? Date.parse(d) : Infinity; };
-  const metaOf = (x) => [x.who, mediaText(x.o.service?.mediaType, x.sec), x.sub?.wantScores ? t("po.want_scores") : ""].filter(Boolean).join(" · ");
+  const metaOf = (x) => [x.who, mediaText(x.sub?.media?.fileType === "audio" ? "audio" : x.o.service?.mediaType, x.sec), x.sub?.score?.pageCount ? t("po.score_pages", { n: x.sub.score.pageCount }) : "", x.sub?.wantScores ? t("po.want_scores") : ""].filter(Boolean).join(" · ");
 
   const act = (x) => {
     if (x.st === "X") return html`<span class="st m">${t("po.cancelled")}</span>`;
@@ -108,8 +110,8 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     const cf = x.st === "DONE";
     const nw = x.st === "NEW" || x.st === "WAIT";
     const s = cf ? 5 : sent ? 3 : nw ? 1 : 2;
-    const from = [o.deliveredAt, o.lastFix?.resolvedAt].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
-    const auto = sent && !x.fix && !x.ops && !o.issueReportedAt && from && typeof autoDays === "number" ? addDays(from, autoDays) : null;
+    const from = [o.deliveredAt, o.lastFix?.resolvedAt, o.issueClosedAt].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    const auto = sent && !x.fix && !x.ops && (!o.issueReportedAt || o.issueClosedAt) && from && typeof autoDays === "number" ? addDays(from, autoDays) : null;
     const noFile = o.completedBy === "no_material";
     const subs = [
       sd(o.paidAt),
@@ -127,7 +129,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
   };
   const amount = (x) => html`<span class="am">${won(x.amt)}${x.share != null ? html`<small>${t("po.net", { amount: won(x.share) })}</small>` : x.exp != null ? html`<small>${t("po.net_exp", { amount: won(x.exp) })}</small>` : ""}</span>`;
   const row = (x) => {
-    if (x.type === "mk") return html`<div class="oprow mk"><span class="st g">${t("nav.market")}</span><div class="t"><b>${x.ti}</b><small>${t("po.mk_sub", { d: md(x.o.paidAt) })}</small></div>${amount(x)}${act(x)}</div>`;
+    if (x.type === "mk") return html`<div class="oprow mk"><span class="st g">${t("nav.market")}</span><div class="t"><b>${x.ti}</b><small>${[x.who, t("po.mk_sub", { d: md(x.o.paidAt) })].filter(Boolean).join(" · ")}</small></div>${amount(x)}${act(x)}</div>`;
     const o = x.o;
     if (x.st === "X") {
       const [chip, why] = cancelWhy(o);
@@ -206,9 +208,10 @@ export async function proOrdersPage(el, { query = {} } = {}) {
     const cnt = (n) => `${n}<small>${t("po.unit")}</small>`;
     const tab = (k, n, c) => html`<button type="button" class="${f.tab === k ? "on" : ""}" data-op-tab="${k}">${n}<em>${c}</em></button>`;
     const name = session.expert?.displayName ?? "";
-    root.innerHTML = String(html`<section class="ophero"><div class="wrap"><div class="h"><h1>${raw(t("po.hero", { name: html`${name}`, m, n: monthL.length }))}</h1><p>${t("po.hero_sub", { m, d: now.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", day: "numeric" }).replace(/\D/g, ""), c: nc, k: monthL.length - nc })}</p></div>
+    root.innerHTML = String(html`<section class="ophero"><div class="wrap"><div class="h"><h1>${raw(L.length ? t("po.hero", { name: html`${name}`, m, n: monthL.length }) : t("po.hero0", { name: html`${name}` }))}</h1><p>${!L.length ? t("po.hero0_sub") : t("po.hero_sub", { m, d: now.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", day: "numeric" }).replace(/\D/g, ""), c: nc, k: monthL.length - nc })}</p></div>
       <div class="opks">${card("run", t("po.tab_ing"), cnt(runL.length), t("po.k_run_sub", { amount: won(runL.reduce((a, x) => a + (x.exp ?? 0), 0)) }))}${card("soon", t("po.tab_soon"), cnt(soonL.length), t("po.k_soon_sub"), soonL.length ? "hot" : "")}${card("rv", t("po.tab_fix"), cnt(L.filter(rvT).length), O.length ? (minRv ? t("po.k_rv_due", { d: dday(minRv) }) : t("po.k_rv_open")) : nFX ? t("po.k_rv_wait") : t("po.k_rv_none"), O.length || nBK ? "hot" : "")}${card("done", t("po.k_done", { m }), won(sa).replace(/원$/, "<small>원</small>"), payAt ? t("po.k_done_sub", { n: dnM.length, d: md(payAt) }) : t("st.n_items", { n: dnM.length }), "dk")}</div></div></section>
       <div class="wrap opw">
+      ${!L.length && data.scores === 0 ? html`<div class="pn oprcv w17tip"><div><b>${t("po.tip_mk")} <em>${t("po.tip_opt")}</em></b><small>${t("po.tip_mk_sub")}</small></div><a class="b sm" href="/pro/notes/new">＋ ${t("po.tip_go")}</a></div>` : ""}
       ${data.intake ? html`<div class="pn oprcv"><div><b>${on ? t("po.rcv_on") : t("po.rcv_off")}</b><small>${on ? t("po.rcv_on_sub") : t("po.rcv_off_sub")}</small></div><button type="button" class="opsw${on ? " on" : ""}" data-op-on role="switch" aria-checked="${String(on)}" aria-label="${t("po.rcv_label")}"><i></i></button></div>` : ""}
       <div class="ophd" id="opls"><h2>${t("po.list")}</h2><div class="optools"><label class="opq"><span>⌕</span><input id="opq" value="${f.q}" placeholder="${t("po.search_ph")}"></label><button type="button" class="b sm" data-op-xl>${t("po.excel_dl")}</button></div></div>
       <div class="tabs optabs">${tab("all", t("po.tab_all"), L.length)}${tab("acc", t("po.tab_accept"), L.filter(IN.acc).length)}${tab("run", t("po.tab_ing"), runL.length)}${tab("soon", t("po.tab_soon"), soonL.length)}${tab("rv", t("po.tab_fix"), L.filter(rvT).length)}${tab("ck", t("po.tab_check"), L.filter(ck).length)}${tab("done", t("po.tab_done"), dn.length)}${tab("cx", t("v17c.po_tab_cx"), L.filter(IN.cx).length)}</div>
@@ -254,6 +257,7 @@ export async function proOrdersPage(el, { query = {} } = {}) {
         const paused = !data.intake.paused;
         await api.setAcceptQuota({ paused });
         data.intake = (await api.acceptQuota()).intake;
+        toast(t(data.intake?.paused ? "ps.rcv_off" : "ps.rcv_on"));
         draw();
       });
     }

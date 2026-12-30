@@ -1,7 +1,7 @@
 // 학생 「자료 다시 올리기」 칸(웹 v17): 선생님이 자료를 다시 요청했을 때 주문 상세 안에서 바꿀 것만 고른다.
 // 안 바꾼 파일 · 질문 · 목표 · 보이는 이름은 서버가 앞 제출물에서 이어받는다.
 import { api } from "../api.js";
-import { playAccept, uploadMedia, uploadOne } from "../upload.js";
+import { isAudioFile, playAccept, uploadMedia, uploadOne } from "../upload.js";
 import { t } from "../shared/i18n.js";
 import { bytesText, html, toast } from "../shared/ui.js";
 import { youtubeIdOf } from "../youtube.js";
@@ -44,7 +44,10 @@ export function mountReup(el, o, s, done) {
       r.querySelector("[data-re-drop]").hidden = !(f || link);
     }
     const play = pick.play || pick.yt;
-    if (face) face.hidden = !play;
+    if (face) {
+      face.hidden = !play;
+      face.textContent = t(isAudioFile(pick.play) ? "v17d.rq_audio_warn" : "v17d.re_face_note");
+    }
     note.textContent = yt?.value.trim() && !pick.yt ? t("submit.not_youtube") : "";
     send.disabled = sending || !(pick.score || play) || !!note.textContent;
   };

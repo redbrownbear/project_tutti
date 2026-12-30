@@ -23,7 +23,7 @@ export function taxReportPage(listEl) {
   const draw = () =>
     view(listEl, () => api.taxReport(month), ({ report: r }) => {
       const warn = [
-        r.missingRrn ? `주민등록번호가 없는 선생님이 ${r.missingRrn}명 있어요` : "",
+        r.missingRrn ? `신고 정보가 없는 선생님 ${r.missingRrn}명 · ${r.missingRrnExperts.map((x) => x.name ?? "이름 없음").join(", ")}` : "",
         r.totals.length && !r.businessCode ? "업종코드가 정해지지 않았어요(정책)" : "",
       ].filter(Boolean);
       const taxed = r.rows.some((x) => x.withheld);

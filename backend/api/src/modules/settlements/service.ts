@@ -262,24 +262,30 @@ export async function listFeePolicies(db: SqlExecutor): Promise<FeePolicy[]> {
 }
 
 /**
- * 새 수수료 정책을 지금부터 적용한다. 같은 상품 유형의 이전 정책은 지금 끝낸다. 이미 만든 정산은 그대로(만든 때의 정책).
+ * 새 수수료 정책을 적용 시작일 0시(한국 시간, 오늘이거나 없으면 지금)부터 적용한다. 같은 상품 유형의 이전 정책은 그때 끝나고,
+ * 아직 시작하지 않은 예정 수수료는 새 것으로 바꾼다. 이미 만든 정산은 그대로(만든 때의 정책).
+ * 수수료는 주문을 만들 때가 아니라 정산이 확정될 때 정해진다(createSettlement).
  */
 export async function createFeePolicy(
   db: Db,
   adminId: string,
-  input: { productType: 'crit' | 'lesson' | 'note' | null; rateBp: number; fixedKrw: number; note?: string | undefined },
+  input: { productType: 'crit' | 'lesson' | 'note' | null; rateBp: number; fixedKrw: number; note?: string | undefined; startsOn?: string | undefined },
 ): Promise<FeePolicy[]> {
+  const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  if (input.startsOn && input.startsOn < today) throw new ApiError(400, 'validation', '적용 시작일은 오늘이나 그 뒤로 골라 주세요.');
+  const start = input.startsOn && input.startsOn > today ? `${input.startsOn}T00:00:00+09:00` : null;
   await db.transaction(async (tx) => {
+    await tx.query('delete from fee_policies where product_type is not distinct from $1 and effective_from > now()', [input.productType]);
     await tx.query(
-      `update fee_policies set effective_to = now()
+      `update fee_policies set effective_to = coalesce($2::timestamptz, now())
         where product_type is not distinct from $1 and (effective_to is null or effective_to > now())`,
-      [input.productType],
+      [input.productType, start],
     );
     const row = (
       await tx.query<{ id: string }>(
         `insert into fee_policies (product_type, rate_bp, fixed_krw, effective_from, note, created_by)
-         values ($1, $2, $3, now(), $4, $5) returning id`,
-        [input.productType, input.rateBp, input.fixedKrw, input.note ?? null, adminId],
+         values ($1, $2, $3, coalesce($6::timestamptz, now()), $4, $5) returning id`,
+        [input.productType, input.rateBp, input.fixedKrw, input.note ?? null, adminId, start],
       )
     ).rows[0]!;
     await audit(tx, { actorId: adminId, action: 'fee_policy.create', targetType: 'fee_policy', targetId: row.id, detail: input });

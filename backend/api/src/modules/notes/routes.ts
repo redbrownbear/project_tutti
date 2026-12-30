@@ -193,6 +193,7 @@ export function registerAdminNoteRoutes(app: App, deps: AppDeps) {
     const { note } = await readBody(c, noteBody);
     return c.json({ note: await reviewNote(deps.db, deps.storage, c.get('user').id, nid, 'approve', note) });
   });
+  app.post('/admin/notes/:id/resume', async (c) => c.json({ note: await reviewNote(deps.db, deps.storage, c.get('user').id, idParam(c, '노트가 없어요.'), 'resume') }));
   for (const action of ['reject', 'suspend'] as const) {
     app.post(`/admin/notes/:id/${action}`, async (c) => {
       const nid = idParam(c, '노트가 없어요.');

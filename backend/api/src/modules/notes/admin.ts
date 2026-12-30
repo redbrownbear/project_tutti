@@ -34,13 +34,13 @@ export async function noteTotals(db: SqlExecutor) {
   return { byStatus: Object.fromEntries(by.map((r) => [r.status, r.n])), salesCount: s.n, salesKrw: Number(s.krw) };
 }
 
-/** 관리자 검수: 승인(판매 시작) · 반려(사유) · 판매 중지(사유). 감사 로그를 남긴다. */
+/** 관리자 검수: 승인(판매 시작) · 반려(사유) · 판매 중지(사유) · 판매 다시 시작. 감사 로그를 남긴다. */
 export async function reviewNote(
   db: Db,
   storage: FileStorage | undefined,
   adminId: string,
   id: string,
-  action: 'approve' | 'reject' | 'suspend',
+  action: 'approve' | 'reject' | 'suspend' | 'resume',
   note?: string,
 ): Promise<CommentNote> {
   await db.transaction(async (tx) => {
@@ -50,9 +50,14 @@ export async function reviewNote(
       approve: ['pending'],
       reject: ['pending'],
       suspend: ['on_sale', 'paused'],
+      resume: ['suspended'],
     };
     if (!allowed[action].includes(cur.status)) throw new ApiError(409, 'note.invalid_state', '지금 상태에서는 할 수 없어요.');
-    const to: NoteStatus = action === 'approve' ? 'on_sale' : action === 'reject' ? 'rejected' : 'suspended';
+    const to: NoteStatus = action === 'approve' || action === 'resume' ? 'on_sale' : action === 'reject' ? 'rejected' : 'suspended';
+    // 자격이 해제된 선생님의 악보는 다시 팔지 않는다
+    if (action === 'resume' && !(await tx.query(`select 1 from expert_profiles where user_id = $1 and status = 'approved'`, [cur.expert_id])).rows.length) {
+      throw new ApiError(409, 'expert.not_approved', '승인된 선생님의 악보만 다시 판매할 수 있어요.');
+    }
     // 맛보기 이미지를 만들기 전에 판매 신청한 노트는 승인할 때 만든다(맛보기 없이 판매되지 않게)
     if (action === 'approve') {
       const has = (await tx.query<{ preview_file_id: string | null }>('select preview_file_id from comment_notes where id = $1', [id])).rows[0]!;
@@ -69,7 +74,7 @@ export async function reviewNote(
     // 올린 선생님에게 검수 결과를 알린다(반려 · 중단은 사유를 함께)
     await notify(tx, cur.expert_id, {
       kind: 'notice',
-      title: { approve: '악보가 검수를 통과해 판매를 시작했어요', reject: '악보가 반려됐어요. 사유를 확인하고 다시 신청해 주세요', suspend: '운영팀이 악보 판매를 중단했어요' }[action],
+      title: { approve: '악보가 검수를 통과해 판매를 시작했어요', reject: '악보가 반려됐어요. 사유를 확인하고 다시 신청해 주세요', suspend: '운영팀이 악보 판매를 중단했어요', resume: '악보 판매를 다시 시작했어요' }[action],
       body: action === 'approve' || !note ? cur.title : `${cur.title} · ${note}`,
       link: `#/pro/notes/${id}`,
     });

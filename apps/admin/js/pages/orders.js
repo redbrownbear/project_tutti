@@ -3,8 +3,8 @@ import { api } from "../api.js";
 import { dateText, stampText } from "../dates.js";
 import { END_REASON, GENRE, GOAL, KIND, label, OPS_REVIEW, ORDER_STATUS, orderState, PAYMENT_STATUS, PG, PURPOSE, SETTLEMENT_STATUS } from "../labels.js";
 import { busy, bytesText, confirmDialog, esc, html, msText, raw, toast, view, won } from "../shared/ui.js";
-import { countTabs, daysBetween, dday, instrumentOptions, link, mask, mini, nameOf, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
-import { closeFix } from "./fixRequests.js";
+import { countTabs, daysBetween, dday, instrumentOptions, link, mask, maxText, mini, nameOf, onFilter, onTabs, orderNo, reasonFields, reasonText, select, tabsHtml } from "./kit.js";
+import { closeFix, REASON } from "./fixRequests.js";
 import { CANCELLED_BY, LESSON_CANCEL_REASON } from "./lessons.js";
 import { openPanel } from "./panel.js";
 import { pagedTable } from "./table.js";
@@ -147,18 +147,35 @@ export async function openOrder(id, redraw) {
     if (!b) return;
     if (b.dataset.act === "close-fix") {
       await closeFix(b, { ...data.order.fixRequest, orderTitle: data.order.title }, () => (openOrder(id, redraw), redraw?.()));
+    } else if (b.dataset.act === "extend") {
+      const due = data?.order.dueAt;
+      const v = await confirmDialog({
+        title: "마감 연장",
+        body: `${due ? `지금 마감 ${dateText(due, true)}. ` : "자료를 기다리는 동안 마감이 멈춰 있어, 남은 시간에 더해져요. "}연장하면 학생과 선생님에게 알리고, 기한 초과 자동 환불도 새 마감 기준으로 바뀌어요. 선생님이 스스로 미룰 수 있는 횟수는 줄지 않아요.`,
+        fields: [{ key: "days", label: "연장 일수", type: "select", options: [["1", "1일"], ["2", "2일"], ["3", "3일"]], value: "1" }, ...reasonFields(["선생님 건강 · 사고", "학생과 합의", "시스템 장애", "보완 자료 늦게 도착", "기타"], { required: true })],
+        ok: "연장",
+        validate: maxText(500),
+      });
+      if (!v) return;
+      await busy(b, async () => {
+        const r = await api.extendOrder(id, Number(v.days), reasonText(v));
+        toast(r.order.dueAt ? `마감을 ${dateText(r.order.dueAt, true)}(으)로 연장했어요` : `마감을 ${v.days}일 연장했어요`);
+        openOrder(id, redraw);
+        redraw?.();
+      });
     } else if (b.dataset.act === "refund") {
       const pg = [...new Set((data?.order.payments ?? []).filter((x) => x.approvedAt).map((x) => PG[x.provider] ?? x.provider))].join(" · ");
       const v = await confirmDialog({
         title: "강제 취소 · 전액 환불",
         body: `${esc(data?.order.title ?? "")} · ${won(data?.order.amountKrw)}<br>${pg ? `결제사(${esc(pg)}) 결제를` : "결제를"} 전액 취소해요. 지급 전 정산은 함께 취소돼요.${data?.order.kind === "note" ? "<br>악보마켓은 구매 후 환불이 없는 상품이에요. 결제 오류 같은 예외일 때만 써 주세요." : ""}`,
-        fields: [{ key: "reason", label: "환불 사유(기록에 남아요)", type: "textarea", required: true }],
+        fields: reasonFields(["선생님 연락 두절", "학생 요청(운영자 판단)", "부적절한 자료", "중복 결제", "기타"], { label: "사유(기록에 남아요)", required: true }),
         ok: "환불",
         danger: true,
+        validate: maxText(500),
       });
       if (!v) return;
       await busy(b, async () => {
-        const r = await api.refundOrder(id, v.reason.trim());
+        const r = await api.refundOrder(id, reasonText(v));
         toast(r.status === "refunded" ? "환불했어요" : "결제 취소가 아직 안 됐어요. 환불 대기 상태로 두었어요");
         openOrder(id, redraw);
         redraw?.();
@@ -196,7 +213,8 @@ function orderPanel(o) {
         ${row("다시 올림", o.order?.resubmittedAt && dateText(o.order.resubmittedAt, true))}${row("도착", o.deliveredAt && dateText(o.deliveredAt, true))}
         ${o.completedAt ? html`<dt>확정</dt><dd>${dateText(o.completedAt, true)} <small>${o.noComment ? "자료를 다시 올리지 않아 코멘트 없이 종료" : { buyer: "학생이 확인", system: "자동 확정", admin: "운영팀 확정" }[o.completedBy] ?? ""}</small></dd>` : ""}
         ${o.expired ? html`<dt>기한 초과</dt><dd>${o.expired === "accept" ? "수락 기한이 지나" : "도착 마감이 지나"} 자동 전액 환불</dd>` : END_REASON[o.order?.endReason] ? html`<dt>끝난 이유</dt><dd>${END_REASON[o.order.endReason]}</dd>` : ""}
-        ${o.deadlineExtendedAt ? html`<dt>마감 미룸</dt><dd>${dateText(o.deadlineExtendedAt, true)} · ${o.order?.deadlineExtensionCount ?? 1}번</dd>` : ""}
+        ${o.deadlineExtendedAt ? html`<dt>마감 미룸</dt><dd>${dateText(o.deadlineExtendedAt, true)} · ${o.order?.deadlineExtensionCount ?? 1}번 <small>선생님</small></dd>` : ""}
+        ${o.opsExtendedAt ? html`<dt>운영팀 연장</dt><dd>${dateText(o.opsExtendedAt, true)} · 모두 ${o.opsExtendedDays}일</dd>` : ""}
         ${o.order?.discountKrw ? html`<dt>같은 곡 할인</dt><dd>− ${won(o.order.discountKrw)}${o.order.repeatOfOrderId ? html` · <a href="#/orders?q=${o.order.repeatOfOrderId}">예전 신청</a>` : ""}</dd>` : ""}
         ${o.issueReportedAt ? html`<dt>문제 신고</dt><dd><a href="#/reports?tab=disputes">${dateText(o.issueReportedAt, true)}</a></dd>` : ""}
         ${o.fixRequest ? html`<dt>보완 요청</dt><dd><a href="#/fix-requests?status=${o.fixRequest.status}">${FIX_STATUS[o.fixRequest.status] ?? o.fixRequest.status}</a> · ${dateText(o.fixRequest.createdAt, true)}</dd>` : ""}
@@ -206,6 +224,7 @@ function orderPanel(o) {
         ${o.lesson?.cancelledBy ? html`<dt>레슨 취소</dt><dd>${CANCELLED_BY[o.lesson.cancelledBy] ?? o.lesson.cancelledBy}${o.lesson.cancelReasonCode ? ` · ${LESSON_CANCEL_REASON[o.lesson.cancelReasonCode] ?? o.lesson.cancelReasonCode}` : ""}${o.lesson.cancelReasonText ? ` · ${o.lesson.cancelReasonText}` : ""}</dd>` : ""}</dl></div>
       ${crit ? requestSection(o) : ""}
       ${o.feedback ? html`<div class="sec"><h4>선생님이 보낸 점수 · 한마디</h4><dl class="kv"><dt>점수</dt><dd>${o.feedback.rating ?? "없음"}</dd><dt>한마디</dt><dd>${o.feedback.headline || "없음"}</dd></dl></div>` : ""}
+      ${o.fixRequest ? fixSection(o.fixRequest, ops) : ""}
       ${o.lesson?.changeRequests?.length ? html`<div class="sec"><h4>레슨 시간 변경</h4><dl class="kv">${o.lesson.changeRequests.map((c) => html`<dt>${dateText(c.createdAt, true)}</dt><dd>${c.requestedBy === "buyer" ? "학생 부탁" : "선생님 제안"} · ${CHANGE_STATUS[c.status] ?? c.status}
         <small>${dateText(c.previousStartsAt, true)} → ${c.proposedStartsAt ? dateText(c.proposedStartsAt, true) : "시간 미정"}${c.message ? ` · ${c.message}` : ""}</small></dd>`)}</dl></div>` : ""}
       <div class="sec"><h4>상태 변경 이력</h4><div class="tl">${[...o.history].reverse().map((h) => html`<div><b>${h.from ? `${label(ORDER_STATUS, h.from)[0]} → ` : ""}${label(ORDER_STATUS, h.to)[0]}</b> · ${{ buyer: "학생", expert: "선생님", admin: "운영팀" }[h.role] ?? "자동"}<small>${dateText(h.at, true)}${h.reason ? ` · ${h.reason}` : ""}</small></div>`)}</div></div>
@@ -215,7 +234,19 @@ function orderPanel(o) {
           <dt>환불</dt><dd>${pm.canceledKrw ? won(pm.canceledKrw) : "없음"}</dd>`)}</dl>` : html`<p class="note">결제 기록이 없어요.</p>`}</div>
       <div class="sec"><h4>정산</h4>${st ? html`<dl class="kv"><dt>상태</dt><dd>${SETTLEMENT_STATUS[st.status] ?? st.status}</dd><dt>선생님 정산</dt><dd>${won(st.netKrw)} <small>결제 ${won(st.grossKrw)} − 수수료 ${won(st.feeKrw)}</small></dd><dt>지급일</dt><dd>${st.payableAt ? dateText(st.payableAt) : "정하지 않음"}</dd></dl>` : html`<p class="note">${["refunded", "refund_requested", "cancelled"].includes(o.status) ? "취소 · 환불된 주문이라 정산이 없어요." : "확정된 뒤 정산 대상이 돼요."}</p>`}</div>
     </div>
-    <div class="pf">${["late", "dispute"].includes(ops) && o.fixRequest ? html`<button type="button" class="btn p" data-act="close-fix">보완 요청 처리 마침</button>` : ""}${o.status === "refund_requested" ? html`<button type="button" class="btn p" data-act="retry">결제 취소 다시 시도</button>` : ""}${REFUNDABLE.has(o.status) ? html`<button type="button" class="btn d" data-act="refund">강제 취소 · 환불</button>` : ""}</div>`;
+    <div class="pf">${["late", "dispute"].includes(ops) && o.fixRequest ? html`<button type="button" class="btn p" data-act="close-fix">보완 요청 처리 마침</button>` : ""}${o.status === "refund_requested" ? html`<button type="button" class="btn p" data-act="retry">결제 취소 다시 시도</button>` : ""}${(["submitted", "in_review"].includes(o.status) && o.dueAt) || (o.status === "revision_requested" && o.deadlineRemainingSec != null) ? html`<button type="button" class="btn" data-act="extend">마감 연장</button>` : ""}${REFUNDABLE.has(o.status) ? html`<button type="button" class="btn d" data-act="refund">강제 취소 · 환불</button>` : ""}</div>`;
+}
+
+/** 학생의 코멘트 보완 요청: 요청 · 답변 글과 답 기한(어드민 시안 v8) */
+function fixSection(f, ops) {
+  return html`<div class="sec"><h4>보완 요청 <small>${FIX_STATUS[f.status] ?? f.status}</small></h4><dl class="kv">
+      <dt>요청한 때</dt><dd>${dateText(f.createdAt, true)}</dd><dt>이유</dt><dd>${REASON[f.reasonCode] ?? f.reasonCode}</dd>
+      ${f.respondBy ? html`<dt>답 기한</dt><dd>${dateText(f.respondBy, true)}${f.status === "waiting" ? html` ${dday(f.respondBy)}` : ""}</dd>` : ""}
+      ${f.escalatedAt ? html`<dt>운영팀으로</dt><dd>${dateText(f.escalatedAt, true)} <small>${f.escalatedBy === "buyer" ? "학생이 답에 동의하지 않음" : "선생님 답 기한이 지남"}</small></dd>` : ""}</dl>
+    ${f.body ? html`<h5 class="ob8">학생이 적은 글</h5><div class="quote pre">${f.body}</div>` : ""}
+    ${f.replyBody ? html`<h5 class="ob8">선생님 답변</h5><div class="quote pre">${f.replyBody}</div>` : ""}
+    ${f.closedNote ? html`<h5 class="ob8">처리 내용</h5><div class="quote pre">${f.closedNote}</div>` : ""}
+    ${["late", "dispute"].includes(ops) ? html`<p class="note keep" style="margin-top:8px">처리를 마칠 때까지 <b>자동 확정과 정산이 멈춰요</b>.</p>` : ""}</div>`;
 }
 
 /** 신청할 때 보낸 내용. 칸으로 받기 전의 주문은 메모 글을 그대로 보인다 */

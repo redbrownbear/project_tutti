@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
 import { createTaxRule, getTaxProfile, listSettlementEvents, listTaxRules, payoutAccountOpen, saveTaxProfile, selfSettlementEnabled } from '../settlements/tax.js';
@@ -163,8 +164,10 @@ export function registerAdminBankPayoutRoutes(app: App, deps: AppDeps) {
   });
   app.get('/admin/settlement-documents/:id/file', async (c) => {
     if (!deps.storage) throw new ApiError(503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
-    const path = await settlementDocFilePath(deps.db, idParam(c, '서류가 없어요.'));
+    const id = idParam(c, '서류가 없어요.');
+    const path = await settlementDocFilePath(deps.db, id);
     if (!path) return fail(c, 404, 'not_found', '서류 파일이 없어요.');
+    await audit(deps.db, { actorId: c.get('user').id, action: 'settlement_document.open', targetType: 'settlement_document', targetId: id });
     return c.json({ url: await deps.storage.createDownloadUrl(path, { expiresInSec: 300 }), expiresInSec: 300 });
   });
   app.post('/admin/settlement-documents/:id/verify', async (c) =>

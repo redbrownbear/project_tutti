@@ -26,6 +26,10 @@ export type SubmissionMedia = {
   expiresAt: string | null;
   /** 보관 기간이 지나 원본을 더는 볼 수 없으면 true. 피드백 기록은 남는다. */
   expired: boolean;
+  /** 악보 쪽수. 모르면 null */
+  pageCount?: number | null;
+  /** 올릴 때의 파일 이름. 올린 학생에게만 준다(실명이 들어 있을 수 있다) */
+  fileName?: string | null;
 };
 
 /** 신청 목적: 음대 입시 · 예중/예고 입시 · 콩쿠르 · 연주회/오디션 · 취미 · 기타 */
@@ -93,6 +97,8 @@ type SubmissionRow = {
   expires_at: string | null;
   expired: boolean;
   face_blur: boolean | null;
+  file_name: string | null;
+  score_file_name: string | null;
   score: SubmissionMedia | null;
   order_status: OrderStatus;
   buyer_id: string;
@@ -104,12 +110,12 @@ const SELECT = `
          s.anonymous, s.face_confirmed_at::text, s.composer, s.piece_title, s.movement, s.purpose, s.want_scores,
          s.request_info, s.resubmit_note, s.media_carried, s.score_carried, s.score_imslp,
          m.id as media_id, m.file_type, m.mime_type, m.file_size::text, m.duration_ms, m.width, m.height,
-         m.status as media_status, m.expires_at::text, m.face_blur,
+         m.status as media_status, m.expires_at::text, m.face_blur, m.file_name, sc.file_name as score_file_name,
          (m.id is not null and (m.status <> 'uploaded' or (m.expires_at is not null and m.expires_at <= now()))) as expired,
          case when sc.id is null then null else json_build_object(
            'id', sc.id, 'fileType', sc.file_type, 'mimeType', sc.mime_type, 'fileSize', sc.file_size,
            'durationMs', sc.duration_ms, 'width', sc.width, 'height', sc.height, 'status', sc.status,
-           'expiresAt', sc.expires_at::text,
+           'expiresAt', sc.expires_at::text, 'pageCount', sc.page_count,
            'expired', (sc.status <> 'uploaded' or (sc.expires_at is not null and sc.expires_at <= now()))
          ) end as score,
          o.status as order_status, o.buyer_id, o.expert_id
@@ -119,6 +125,7 @@ const SELECT = `
     join orders o on o.id = s.order_id`;
 
 function toSubmission(r: SubmissionRow, userId: string): Submission {
+  const mine = r.buyer_id === userId;
   return {
     id: r.id,
     orderId: r.order_id,
@@ -145,9 +152,10 @@ function toSubmission(r: SubmissionRow, userId: string): Submission {
       expiresAt: r.expires_at,
       expired: r.expired,
       faceBlur: r.face_blur === true,
+      ...(mine ? { fileName: r.file_name } : {}),
     },
     youtube: r.youtube_id ? { id: r.youtube_id, url: `https://www.youtube.com/watch?v=${r.youtube_id}` } : null,
-    score: r.score ? { ...r.score, fileSize: Number(r.score.fileSize) } : null,
+    score: r.score ? { ...r.score, fileSize: Number(r.score.fileSize), ...(mine ? { fileName: r.score_file_name } : {}) } : null,
     order: { status: r.order_status, myRole: r.buyer_id === userId ? 'buyer' : 'expert' },
   };
 }
@@ -290,7 +298,8 @@ async function checkPerformance(
     if (media.face_blur && input.faceConfirmed !== true) {
       throw new ApiError(400, 'submission.face_confirm_required', '모자이크한 영상을 끝까지 보고 얼굴이 가려졌는지 확인해 주세요.');
     }
-    if (media.file_type !== mediaType) {
+    // 영상 코멘트는 녹음 파일로도 낼 수 있다(웹 v17). 손과 자세가 안 보인다는 안내는 화면이 한다
+    if (media.file_type !== mediaType && !(mediaType === 'video' && media.file_type === 'audio')) {
       throw new ApiError(400, 'submission.media_type_mismatch', '이 서비스에 맞는 형식의 파일이 아니에요.');
     }
     return media.duration_ms === null ? null : media.duration_ms / 1000;

@@ -16,3 +16,6 @@ export function installmentMonths(v: string | null | undefined): number | null {
   if (v == null || !/^\d{1,2}$/.test(v.trim())) return null;
   return Number(v);
 }
+
+/** 영수증 주소: 토스 raw(receipt.url) · 페이플 raw(PCD_PAY_CARDRECEIPT, 카드 매출전표). p = payments 별칭 */
+export const paymentReceiptSql = (p: string) => `coalesce(${p}.raw->'receipt'->>'url', ${p}.raw->>'PCD_PAY_CARDRECEIPT')`;

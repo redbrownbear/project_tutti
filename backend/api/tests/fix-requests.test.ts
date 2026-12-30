@@ -113,6 +113,8 @@ describe('코멘트 보완 요청', () => {
     const fid = list.fixRequests[0].id;
     expect((await w.call('POST', `/admin/fix-requests/${fid}/close`, 'w-admin', { note: '선생님과 확인해 보완 완료' })).status).toBe(200);
     expect((await w.call('POST', `/admin/fix-requests/${fid}/close`, 'w-admin', { note: '또' })).status).toBe(409);
+    // 분쟁이 같이 닫히므로 학생에게 결과가 간다
+    expect((await w.json(await w.call('GET', '/me/notifications', B))).notifications[0]).toMatchObject({ title: '알려 주신 주문 문제를 확인했어요', body: '선생님과 확인해 보완 완료' });
     expect((await w.db.query<any>(`select status from reports`)).rows[0].status).toBe('resolved');
     const detail = await w.json(await w.call('GET', `/admin/orders/${id}`, 'w-admin'));
     expect(detail.order.fixRequest.status).toBe('closed');
@@ -135,5 +137,26 @@ describe('코멘트 보완 요청', () => {
   it('기존 "코멘트에 문제가 있어요" 신고는 그대로 있다', async () => {
     const id = await delivered();
     expect((await w.call('POST', `/orders/${id}/report-issue`, B, { reason: '문제' })).status).toBe(200);
+  });
+
+  it('신고와 이견이 겹쳐도 처리 전인 신고는 하나다(어느 쪽이 먼저든 오류가 나지 않는다)', async () => {
+    const reply = async () => {
+      const id = await delivered();
+      await w.call('POST', `/orders/${id}/fix-request`, B, { reasonCode: 'answer' });
+      await w.call('POST', `/orders/${id}/fix-request/reply`, E, { body: '3쪽에 있어요' });
+      return id;
+    };
+    const rows = async (id: string) => (await w.db.query<any>(`select reason, detail from reports where target_id = $1`, [id])).rows;
+    const a = await reply();
+    expect((await w.call('POST', `/orders/${a}/fix-request/escalate`, B, { note: '없어요' })).status).toBe(200);
+    expect((await w.call('POST', `/orders/${a}/report-issue`, B, { reason: '문제' })).status).toBe(409);
+    expect(await rows(a)).toHaveLength(1);
+    const b = await reply();
+    expect((await w.call('POST', `/orders/${b}/report-issue`, B, { reason: '다른 곡이에요' })).status).toBe(200);
+    expect((await w.call('POST', `/orders/${b}/fix-request/escalate`, B, { note: '3쪽에 없어요' })).status).toBe(200);
+    const [r, ...more] = await rows(b);
+    expect(more).toEqual([]);
+    expect(r.reason).toBe('다른 곡이에요');
+    expect(r.detail).toContain('3쪽에 없어요');
   });
 });

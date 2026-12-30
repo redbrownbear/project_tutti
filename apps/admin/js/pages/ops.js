@@ -2,8 +2,9 @@
 import { api } from "../api.js";
 import { dateText } from "../dates.js";
 import { PROVIDER } from "../labels.js";
-import { busy, bytesText, confirmDialog, html, msText, raw, state, toast, view } from "../shared/ui.js";
-import { fillCounts, krw, link, mask, mini, onFilter, onTabs, orderNo, select, tabsHtml } from "./kit.js";
+import { busy, bytesText, confirmDialog, esc, html, msText, raw, state, toast, view } from "../shared/ui.js";
+import { openDocument } from "./experts.js";
+import { fillCounts, krw, link, mask, maxText, mini, onFilter, onTabs, orderNo, reasonFields, reasonText, select, tabsHtml } from "./kit.js";
 import { openOrder } from "./orders.js";
 import { closePanel, openPanel } from "./panel.js";
 
@@ -17,8 +18,10 @@ const youtubeId = (url) => /(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{6,})/.exec
 
 export const credentialsPage = (el, ctx) => reviewList(el, ctx, "docs");
 export const videosPage = (el, ctx) => (ctx.query.tab === "docs" ? location.replace("#/documents") : reviewList(el, ctx, "media"));
-const REVIEW_TABS = { docs: [["pending", "확인 대기"], ["verified", "확인함"], ["rejected", "반려"]], media: [["pending", "검수 대기"], ["approved", "공개 중"], ["rejected", "반려"]] };
-const REVIEW_CHIP = { pending: "a", verified: "g", approved: "g", rejected: "r" };
+const REVIEW_TABS = { docs: [["pending", "확인 대기"], ["verified", "확인함"], ["rejected", "반려"]], media: [["pending", "검수 대기"], ["approved", "공개 중"], ["hidden", "숨김"], ["rejected", "반려"]] };
+const REVIEW_CHIP = { pending: "a", verified: "g", approved: "g", hidden: "k", rejected: "r" };
+const VIDEO_REJECT = ["본인 영상이 아님", "분야와 맞지 않음", "서비스 밖 연락처 · 다른 사이트 홍보", "제3자(제자 · 미성년자) 동의 확인 필요", "저작권 문제(방송 · 음반 영상)", "화질 · 음질 불량"];
+const VIDEO_HIDE = ["신고 확인", "서비스 밖 연락처 · 다른 사이트 홍보", "제3자 동의 확인 필요", "저작권 문제", "기타"];
 
 async function reviewList(el, { query }, tab) {
   const docs = tab === "docs";
@@ -39,7 +42,8 @@ async function reviewList(el, { query }, tab) {
   const chip = (s) => html`<span class="chip ${REVIEW_CHIP[s] ?? ""}">${tabs.find(([k]) => k === s)?.[1] ?? s}</span>`;
   const draw = () =>
     view(listEl, () => Promise.all(tabs.map(([k]) => (docs ? api.expertDocuments(k) : api.introVideos(k)))), (res) => {
-      const lists = res.map((r) => (docs ? r.documents : r.media));
+      // 노출을 중지한 영상은 상태를 「숨김」으로 본다
+      const lists = res.map((r) => (docs ? r.documents : r.media.map((m) => (m.hiddenAt ? { ...m, status: "hidden", reviewNote: m.hiddenReason } : m))));
       all = lists.flat();
       fillCounts(el, Object.fromEntries(tabs.map(([k], i) => [k, lists[i].length])));
       rows = lists[tabs.findIndex(([k]) => k === status)].filter((x) => !q || [x.title, x.expertName].some((t) => (t ?? "").includes(q)));
@@ -48,7 +52,7 @@ async function reviewList(el, { query }, tab) {
       return docs
         ? html`<div class="tw"><table class="t"><colgroup><col style="width:15%"><col style="width:110px"><col><col style="width:110px"><col style="width:100px"><col style="width:240px"></colgroup><thead><tr><th>선생님</th><th>종류</th><th>서류</th><th>올린 날</th><th>상태</th><th></th></tr></thead><tbody>${rows.map(
             (d) => html`<tr><td><b>${d.expertName ?? "(이름 없음)"}</b></td><td>${DOC_KIND[d.kind] ?? d.kind}</td><td class="wr">${d.title}${d.reviewNote ? html` <small>사유: ${d.reviewNote}</small>` : ""}</td><td>${dateText(d.createdAt)}</td><td>${chip(d.status)}</td>
-              <td class="num"><button type="button" class="btn s" data-file="${d.id}">열어 보기</button>${status === "pending" ? html` <button type="button" class="btn s p" data-ok="${d.id}">확인</button> <button type="button" class="btn s d" data-no="${d.id}">반려</button>` : ""}</td></tr>`,
+              <td class="num"><button type="button" class="btn s" data-file="${d.id}" data-title="${d.title}">열어 보기</button>${status === "pending" ? html` <button type="button" class="btn s p" data-ok="${d.id}">확인</button> <button type="button" class="btn s d" data-no="${d.id}">반려</button>` : ""}</td></tr>`,
           )}</tbody></table></div>`
         : html`<div class="tw"><table class="t"><colgroup><col style="width:90px"><col style="width:20%"><col style="width:110px"><col><col style="width:120px"><col style="width:110px"></colgroup><thead><tr><th>미리 보기</th><th>선생님</th><th>방식</th><th>제목</th><th>등록일</th><th>상태</th></tr></thead><tbody>${rows.map(
             (m) => html`<tr data-id="${m.id}"><td><span class="th yt">▶</span></td><td><b>${m.expertName ?? "(이름 없음)"}</b></td><td><span class="chip r">유튜브</span></td><td class="wr">${m.title ?? "제목 없음"}${m.reviewNote ? html`<br><small>사유: ${m.reviewNote}</small>` : ""}</td><td>${dateText(m.createdAt)}</td><td>${chip(m.status)}</td></tr>`,
@@ -60,7 +64,7 @@ async function reviewList(el, { query }, tab) {
     const f = e.target.closest("[data-file]");
     const ok = e.target.closest("[data-ok]");
     const no = e.target.closest("[data-no]");
-    if (f) return busy(f, async () => window.open((await api.expertDocumentFile(f.dataset.file)).url, "_blank", "noopener"));
+    if (f) return openDocument(f, f.dataset.file, f.dataset.title);
     if (ok)
       return busy(ok, async () => {
         await api.verifyDocument(ok.dataset.ok);
@@ -74,10 +78,17 @@ async function reviewList(el, { query }, tab) {
 }
 
 async function rejectReview(b, id, docs, redraw) {
-  const v = await confirmDialog({ title: docs ? "서류 반려" : "소개 영상 반려", body: "사유는 선생님에게 알림으로 가요.", fields: [{ key: "reason", label: "사유", type: "textarea", required: true }], ok: "반려", danger: true });
+  const v = await confirmDialog({
+    title: docs ? "서류 반려" : "소개 영상 반려",
+    body: docs ? "사유는 선생님에게 알림으로 가요." : "사유는 선생님에게 알림으로 가요. 고쳐서 다시 요청할 수 있어요.",
+    fields: docs ? [{ key: "reason", label: "사유", type: "textarea", required: true }] : reasonFields(VIDEO_REJECT, { label: "사유 선택", note: "글", required: true, placeholder: "선생님에게 보이는 글입니다" }),
+    ok: "반려",
+    danger: true,
+    validate: docs ? null : maxText(500),
+  });
   if (!v) return;
   await busy(b, async () => {
-    await (docs ? api.rejectDocument(id, v.reason) : api.rejectVideo(id, v.reason));
+    await (docs ? api.rejectDocument(id, v.reason) : api.rejectVideo(id, reasonText(v)));
     toast("반려했어요");
     closePanel();
     redraw();
@@ -94,10 +105,18 @@ function openVideo(m, mine, chip, redraw) {
       <div class="sec"><h4>영상 정보</h4><dl class="kv"><dt>제목</dt><dd>${m.title ?? "제목 없음"}</dd><dt>선생님</dt><dd><a href="#/users?tab=experts&q=${m.expertId}">${m.expertName ?? "(이름 없음)"}</a></dd><dt>방식</dt><dd>유튜브 링크</dd><dt>유튜브 원본 주소</dt><dd><a href="${m.url}" target="_blank" rel="noopener">${m.url}</a></dd>
         <dt>상태</dt><dd>${chip(m.status)}${m.reviewNote ? html` <small>${m.reviewNote}</small>` : ""}</dd><dt>등록일</dt><dd>${dateText(m.createdAt)}</dd></dl></div>
       <div class="sec"><h4>이 선생님의 영상</h4>${mini(["제목", "등록일", "상태"], mine.map((x) => html`<tr><td>${x.title ?? "제목 없음"}</td><td>${dateText(x.createdAt)}</td><td>${chip(x.status)}</td></tr>`))}</div>
-      <div class="sec"><h4>선생님 프로필에서 보이는 모습</h4><p class="note keep">${m.status === "approved" ? "프로필의 소개 영상에 보이고 있어요." : `지금은 학생에게 보이지 않아요(${m.status === "pending" ? "검수 대기" : "반려"}).`}</p></div>
+      <div class="sec"><h4>선생님 프로필에서 보이는 모습</h4><p class="note keep">${m.status === "approved" ? "프로필의 소개 영상에 보이고 있어요." : `지금은 학생에게 보이지 않아요(${{ pending: "검수 대기", hidden: "노출 중지" }[m.status] ?? "반려"}).`}</p></div>
     </div>
-    <div class="pf">${m.status === "pending" ? html`<button type="button" class="btn p" data-ok>승인</button><button type="button" class="btn d" data-no>반려</button>` : ""}</div>`);
-  p.querySelector(".pf").addEventListener("click", (e) => {
+    <div class="pf">${m.status === "pending" ? html`<button type="button" class="btn p" data-ok>승인</button><button type="button" class="btn d" data-no>반려</button>` : m.status === "approved" ? html`<button type="button" class="btn d" data-hide>노출 중지</button>` : m.status === "hidden" ? html`<button type="button" class="btn p" data-show>다시 공개</button>` : ""}</div>`);
+  p.querySelector(".pf").addEventListener("click", async (e) => {
+    const hide = e.target.closest("[data-hide]");
+    const show = e.target.closest("[data-show]");
+    if (show) return busy(show, async () => (await api.showVideo(m.id), toast("다시 공개했어요"), closePanel(), redraw()));
+    if (hide) {
+      const v = await confirmDialog({ title: "노출 중지", body: `"${esc(m.title ?? "제목 없음")}" 영상이 학생에게 보이지 않게 돼요. 사유는 선생님에게 알림으로 가요.`, fields: reasonFields(VIDEO_HIDE, { note: "" }), ok: "노출 중지", danger: true });
+      if (v) await busy(hide, async () => (await api.hideVideo(m.id, v.why), toast("노출을 중지했어요"), closePanel(), redraw()));
+      return;
+    }
     const ok = e.target.closest("[data-ok]");
     const no = e.target.closest("[data-no]");
     if (ok) busy(ok, async () => (await api.approveVideo(m.id), toast("공개했어요"), closePanel(), redraw()));

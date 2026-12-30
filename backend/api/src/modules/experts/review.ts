@@ -22,6 +22,9 @@ export type ReviewItem = {
   documents: { total: number; verified: number };
   createdAt: string;
   updatedAt: string;
+  /** 운영자가 노출을 중지한 시각 · 사유. null이면 공개 */
+  hiddenAt: string | null;
+  hiddenReason: string | null;
   /** 출시 전 사전 등록 선생님(혜택은 미정) */
   preregistered: boolean;
   preregisteredAt: string | null;
@@ -65,6 +68,8 @@ type ReviewRow = {
   categories: ReviewItem['categories'];
   created_at: string;
   updated_at: string;
+  hidden_at: string | null;
+  hidden_reason: string | null;
   preregistered: boolean;
   preregistered_at: string | null;
   referrer_id: string | null;
@@ -109,7 +114,7 @@ export async function listExpertsForReview(
 ) {
   const { rows } = await db.query<ReviewRow>(
     `select p.user_id, u.email, u.display_name, p.headline, p.bio, p.status, p.review_note,
-            p.created_at::text as created_at, p.updated_at::text as updated_at,
+            p.created_at::text as created_at, p.updated_at::text as updated_at, p.hidden_at::text as hidden_at, p.hidden_reason,
             p.preregistered, p.preregistered_at::text as preregistered_at, ${BUSINESS_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name, ru.email as referrer_email,
             coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name, 'genre', c.genre) order by c.slug)
                         from expert_categories ec join categories c on c.id = ec.category_id
@@ -144,6 +149,8 @@ export async function listExpertsForReview(
       documents: r.documents,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
+      hiddenAt: r.hidden_at,
+      hiddenReason: r.hidden_reason,
       preregistered: r.preregistered,
       preregisteredAt: r.preregistered_at,
       referrer: r.referrer_id ? { id: r.referrer_id, displayName: r.referrer_name, email: r.referrer_email } : null,
@@ -262,7 +269,7 @@ export async function revokeExpert(db: Db, adminId: string, expertId: string, re
     // 결제 전 코멘트(주문 아님)는 자격 해제와 함께 정리한다
     await cancelCritDrafts(tx, 'expert_id', expertId, '선생님 자격 해제');
     await tx.query(
-      `update expert_profiles set status = 'draft', reviewed_by = $2, reviewed_at = now(), review_note = $3 where user_id = $1`,
+      `update expert_profiles set status = 'draft', reviewed_by = $2, reviewed_at = now(), review_note = $3, hidden_at = null, hidden_reason = null where user_id = $1`,
       [expertId, adminId, reason],
     );
     await tx.query(`delete from user_roles where user_id = $1 and role = 'expert'`, [expertId]);
@@ -282,5 +289,31 @@ export async function revokeExpert(db: Db, adminId: string, expertId: string, re
       detail: { from: cur.status, to: 'draft', reason, pausedServices: services.rows.length, pausedNotes: notes.rows.length },
     });
     return { status: 'draft' as ExpertStatus };
+  });
+}
+
+/**
+ * 승인된 선생님 노출 중지(reason) · 다시 켜기(null). 목록 · 검색 · 상세 · 새 주문 · 악보마켓에서 빠지고(service.ts PUBLIC_WHERE · publicName.ts notHiddenSql),
+ * 자격은 그대로라 받은 주문은 선생님 화면에서 마칠 수 있다.
+ */
+export async function setExpertHidden(db: Db, adminId: string, expertId: string, reason: string | null): Promise<{ hiddenAt: string | null; hiddenReason: string | null }> {
+  return db.transaction(async (tx) => {
+    const hide = reason !== null;
+    const r = (
+      await tx.query<{ hidden_at: string | null }>(
+        `update expert_profiles set hidden_at = case when $2::boolean then now() end, hidden_reason = $3
+          where user_id = $1 and status = 'approved' and (hidden_at is null) = $2::boolean returning hidden_at::text`,
+        [expertId, hide, reason],
+      )
+    ).rows[0];
+    if (!r) throw new ApiError(409, 'expert.not_public', hide ? '활동 중인 선생님만 노출을 중지할 수 있어요.' : '노출을 중지한 선생님이 아니에요.');
+    await audit(tx, { actorId: adminId, action: hide ? 'expert.hide' : 'expert.show', targetType: 'expert_profile', targetId: expertId, detail: hide ? { reason } : {} });
+    await notify(tx, expertId, {
+      kind: 'notice',
+      title: hide ? '학생에게 프로필이 보이지 않게 됐어요' : '학생에게 프로필이 다시 보여요',
+      body: hide ? `${reason} · 이미 받은 주문은 그대로 마칠 수 있어요.` : '',
+      link: '#/pro/profile',
+    });
+    return { hiddenAt: r.hidden_at, hiddenReason: reason };
   });
 }

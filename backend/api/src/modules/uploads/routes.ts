@@ -15,6 +15,8 @@ const presignBody = z
     sizeBytes: z.number().int().min(1).max(10 * 1024 ** 3),
     durationMs: z.number().int().min(0).max(24 * 3600 * 1000).optional(),
     faceBlur: z.boolean().optional(),
+    /** 악보 쪽수(화면이 센 값, 보여 주는 데만 쓴다) */
+    pageCount: z.number().int().min(1).max(2000).optional(),
   })
   .strict();
 

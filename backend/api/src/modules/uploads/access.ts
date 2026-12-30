@@ -3,6 +3,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
 import type { FileStorage } from '../../lib/storage.js';
+import { notHiddenSql } from '../experts/publicName.js';
 import { DOWNLOAD_URL_TTL_SEC, MEDIA_COLUMNS, M_COLUMNS, requireStorage, toMedia } from './service.js';
 import type { MediaRow } from './service.js';
 
@@ -42,7 +43,7 @@ export async function mediaAccess(
                            where p.file_id = m.id and o.buyer_id = $2 and o.status in ('paid', 'completed'))
                -- 맛보기 이미지(서버가 만든 모자이크본): 판매 중이면 로그인한 누구나
                or exists (select 1 from comment_notes n
-                           where n.preview_file_id = m.id and n.status = 'on_sale')) as allowed,
+                           where n.preview_file_id = m.id and n.status = 'on_sale' and ${notHiddenSql('n.expert_id')})) as allowed,
               (m.expires_at is not null and m.expires_at <= now()) as expired
          from media_files m where m.id = $1`,
       [mediaId, userId],

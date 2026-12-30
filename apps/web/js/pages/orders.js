@@ -53,6 +53,7 @@ export async function orderPage(el, ctx) {
       // 결제 수단은 결제사가 돌려준 값(내 결제 내역)에서 읽는다
       const [expert, policy, pay] = buyerCrit ? await Promise.all([api.expert(order.expertId).then((r) => r.expert).catch(() => null), api.refundPolicy().catch(() => null), findPayment(order.id)]) : [null, null, null];
       order.payMethod = payMethodText(pay);
+      order.receiptUrl = pay?.receiptUrl ?? null;
       return { order, subs, buyerCrit, expert, policy };
     },
     ({ order: o, subs, toMarket, buyerCrit, expert, policy, toSubmit }) => {

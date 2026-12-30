@@ -376,10 +376,11 @@ const BODY = {
       (cursor) => api.payments({ cursor }),
       "payments",
       (items) => html`<section class="my17c p">${items.map((p) => {
+        const receipt = p.receiptUrl ? html`<a class="lnk my17rc" href="${p.receiptUrl}" target="_blank" rel="noopener noreferrer">${tr("v17c.pd_receipt")}</a>` : "";
         const [st, cls] = state3(p);
         const note = p.kind === "note";
         const d = md(p.approvedAt ?? p.createdAt);
-        return html`<a class="my17r" href="${note ? "/my/notes" : `/orders/${p.orderId}`}"><span class="dt">${d}</span><span class="t"><b>${p.pieceTitle || p.orderTitle || tr("w16c.kind")}</b><small><u>${d} · </u>${[teacherName(p.expertDisplayName), tr(note ? "my.market" : "w16c.kind"), payMethodText(p)].filter(Boolean).join(" · ")}</small></span><span class="am${cls}"><b>${wonHtml(p.amountKrw)}</b><small>${st}</small></span><i></i></a>`;
+        return html`<a class="my17r" href="${note ? "/my/notes" : `/orders/${p.orderId}`}"><span class="dt">${d}</span><span class="t"><b>${p.pieceTitle || p.orderTitle || tr("w16c.kind")}</b><small><u>${d} · </u>${[teacherName(p.expertDisplayName), tr(note ? "my.market" : "w16c.kind"), payMethodText(p)].filter(Boolean).join(" · ")}</small></span><span class="am${cls}"><b>${wonHtml(p.amountKrw)}</b><small>${st}</small></span><i></i></a>${receipt}`;
       })}</section><p class="my17p">${tr("v17b.pay_note")}</p>`,
       html`<section class="my17c"><p class="no">${tr("my.no_payments")}.</p></section>`,
     );
@@ -443,7 +444,7 @@ const BODY = {
     const draw = () =>
       view(listEl, () => api.myFiles(), ({ files }) =>
         files.length
-          ? html`<div class="lst myfiles">${files.map((f) => html`<div>${fileIcon(f.fileType !== "video" && f.fileType !== "audio")}<div class="gr"><b>${f.order ? f.order.title || tr("w16c.kind") : tr("my.file_no_order")}</b><small>${[MEDIA_TYPE[f.fileType] ?? f.fileType, bytesText(f.fileSize), tr("my.uploaded_on", { date: dateText(f.uploadedAt) }), f.expiresAt ? tr("my.expires_on", { date: dateText(f.expiresAt) }) : "", f.deletable ? "" : tr("w16c.files_in_use_sub")].filter(Boolean).join(" · ")}</small></div>
+          ? html`<div class="lst myfiles">${files.map((f) => html`<div>${fileIcon(f.fileType !== "video" && f.fileType !== "audio")}<div class="gr"><b>${f.fileName || (f.order ? f.order.title || tr("w16c.kind") : tr("my.file_no_order"))}</b><small>${[MEDIA_TYPE[f.fileType] ?? f.fileType, bytesText(f.fileSize), tr("my.uploaded_on", { date: dateText(f.uploadedAt) }), f.expiresAt ? tr("my.expires_on", { date: dateText(f.expiresAt) }) : "", f.deletable ? "" : tr("w16c.files_in_use_sub")].filter(Boolean).join(" · ")}</small></div>
               ${f.deletable ? html`<button type="button" class="b sm rd" data-del="${f.id}">${tr("my.delete")}</button>` : html`<span class="st y">${tr("w16c.files_in_use")}</span>`}</div>`)}</div>`
           : html`<p class="no">${tr("my.no_files")}.</p>`,
       );

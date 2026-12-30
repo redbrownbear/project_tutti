@@ -29,17 +29,24 @@ export const api = {
   expertDocuments: (status = "pending", expertId) => client.get("/admin/expert-documents", { query: expertId ? { status, expertId } : { status } }),
   launchCheck: () => client.get("/admin/launch-check"),
   expertPhoto: (id) => client.get(`/admin/experts/${id}/photo`),
-  expertDocumentFile: (id) => client.get(`/admin/expert-documents/${id}/file`),
+  // 노출 중지 · 다시 켜기: 목록 · 검색 · 새 주문 · 악보마켓에서만 빠지고 진행 중인 주문은 그대로
+  hideExpert: (id, reason) => client.post(`/admin/experts/${id}/hide`, { reason }),
+  showExpert: (id) => client.post(`/admin/experts/${id}/show`, {}),
+  // 누가 왜 열었는지 작업 기록에 남는다
+  expertDocumentFile: (id, reason) => client.get(`/admin/expert-documents/${id}/file`, { query: { reason } }),
   verifyDocument: (id) => client.post(`/admin/expert-documents/${id}/verify`, {}),
   rejectDocument: (id, reason) => client.post(`/admin/expert-documents/${id}/reject`, { reason }),
   introVideos: (status = "pending") => client.get("/admin/expert-media", { query: { status } }),
   expertVideos: (expertId) => client.get("/admin/expert-media", { query: { expertId } }),
   approveVideo: (id) => client.post(`/admin/expert-media/${id}/approve`, {}),
   rejectVideo: (id, reason) => client.post(`/admin/expert-media/${id}/reject`, { reason }),
+  hideVideo: (id, reason) => client.post(`/admin/expert-media/${id}/hide`, { reason }),
+  showVideo: (id) => client.post(`/admin/expert-media/${id}/show`, {}),
 
   // 회원
   users: (query = {}) => client.get("/admin/users", { query }),
   user: (id) => client.get(`/admin/users/${id}`),
+  saveUserMemo: (id, memo) => client.put(`/admin/users/${id}/memo`, { memo }),
   suspendUser: (id, reason) => client.post(`/admin/users/${id}/suspend`, { reason }),
   activateUser: (id, reason) => client.post(`/admin/users/${id}/activate`, reason ? { reason } : {}),
   // 관리자 계정 — 회사 Google 계정만. 이메일로 추가하면 이미 가입한 회원은 바로, 아니면 처음 들어올 때 지정된다
@@ -54,6 +61,7 @@ export const api = {
   orders: (query = {}) => client.get("/admin/orders", { query }),
   order: (id) => client.get(`/admin/orders/${id}`),
   refundOrder: (id, reason) => client.post(`/admin/orders/${id}/refund`, { reason }),
+  extendOrder: (id, days, reason) => client.post(`/admin/orders/${id}/extend`, { days, reason }),
   // 학생 → 선생님 코멘트 보완 요청(웹 v4 #20)
   anonymityRequests: (status = "pending") => client.get("/admin/anonymity-requests", { query: { status } }),
   anonymityFile: (expertId) => client.get(`/admin/experts/${expertId}/anonymity/file`),
@@ -70,6 +78,7 @@ export const api = {
   notePages: (id) => client.get(`/admin/notes/${id}/pages`),
   notePurchases: (id) => client.get(`/admin/notes/${id}/purchases`),
   approveNote: (id, note) => client.post(`/admin/notes/${id}/approve`, note ? { note } : {}),
+  resumeNote: (id) => client.post(`/admin/notes/${id}/resume`, {}),
   reviewNote: (id, action, reason) => client.post(`/admin/notes/${id}/${action}`, { reason }),
   settlementBatches: () => client.get("/admin/settlement-batches"),
   settlementBatch: (month) => client.get(`/admin/settlement-batches/${month}`),
@@ -100,7 +109,8 @@ export const api = {
 
   // 운영
   reports: (query = {}) => client.get("/admin/reports", { query }),
-  resolveReport: (id, status, note) => client.post(`/admin/reports/${id}/resolve`, note ? { status, note } : { status }),
+  // note는 처리를 마칠 때(resolved · dismissed) 신고한 사람에게 알림으로 간다. action은 운영 기록
+  resolveReport: (id, status, { action, note } = {}) => client.post(`/admin/reports/${id}/resolve`, { status, ...(action ? { action } : {}), ...(note ? { note } : {}) }),
   inquiries: (status = "open") => client.get("/admin/inquiries", { query: { status } }),
   answerInquiry: (id, answer) => client.post(`/admin/inquiries/${id}/answer`, { answer }),
   faqs: () => client.get("/admin/faqs"),
@@ -113,7 +123,7 @@ export const api = {
   deleteNotice: (id) => client.delete(`/admin/notices/${id}`),
   sendNotice: (id) => client.post(`/admin/notices/${id}/send`, {}),
   reviews: (query = {}) => client.get("/admin/reviews", { query: { hidden: "all", ...query } }),
-  setReviewHidden: (id, isHidden) => client.patch(`/admin/reviews/${id}`, { isHidden }),
+  setReviewHidden: (id, isHidden, reason) => client.patch(`/admin/reviews/${id}`, isHidden ? { isHidden, reason } : { isHidden }),
   media: (query = {}) => client.get("/admin/media", { query }),
   mediaFailures: () => client.get("/admin/media/deletion-failures"),
   retryMediaDelete: (id) => client.post(`/admin/media/${id}/retry-delete`, {}),
@@ -129,7 +139,7 @@ export const api = {
   policies: () => client.get("/admin/settings"),
   textAlerts: () => client.get("/admin/text-alerts"),
   saveTextAlert: (event, body) => client.put(`/admin/text-alerts/${event}`, body),
-  updatePolicy: (key, value) => client.put(`/admin/settings/${key}`, { value }),
+  updatePolicy: (key, value, reason) => client.put(`/admin/settings/${key}`, { value, reason }),
   feePolicies: () => client.get("/admin/fee-policies"),
   createFeePolicy: (input) => client.post("/admin/fee-policies", input),
   categories: () => client.get("/admin/categories"),
@@ -139,6 +149,7 @@ export const api = {
   schools: () => client.get("/admin/schools"),
   unlistedSchools: () => client.get("/admin/schools/unlisted"),
   linkSchool: (id, name) => client.post(`/admin/schools/${id}/link`, { name }),
+  rejectSchool: (body) => client.post("/admin/schools/unlisted/reject", body),
   createSchool: (body) => client.post("/admin/schools", body),
   updateSchool: (id, body) => client.patch(`/admin/schools/${id}`, body),
   schedules: () => client.get("/admin/schedules"),

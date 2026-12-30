@@ -318,6 +318,6 @@ describe('관리자: 분야 장르 · 선생님 프로필 항목', () => {
     for (const k of ['curation_loved_min_reviews', 'curation_new_expert', 'note_price_unit_krw', 'lesson_price_unit_krw']) expect(keys).toContain(k);
     expect(keys).not.toContain('hobby_comment_price');
     expect(settings.find((s: any) => s.key === 'curation_new_expert').value).toEqual({ maxDays: 90, maxComments: 40 });
-    expect((await call('PUT', '/admin/settings/hobby_comment_price', 'd-admin', { value: { ratio: 0.5, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000] } })).status).toBe(404);
+    expect((await call('PUT', '/admin/settings/hobby_comment_price', 'd-admin', { value: { ratio: 0.5, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000] }, reason: '테스트' })).status).toBe(404);
   });
 });

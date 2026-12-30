@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { PUBLIC_WHERE } from '../experts/service.js';
 import { getSetting } from '../../lib/settings.js';
 
 export type MediaType = 'audio' | 'video' | 'image' | 'document' | 'other';
@@ -75,7 +76,7 @@ function toService(r: ServiceRow): ExpertService {
 export async function listPublicServices(db: SqlExecutor, expertId: string): Promise<ExpertService[] | null> {
   const visible = await db.query(
     `select 1 from expert_profiles p join users u on u.id = p.user_id
-      where p.user_id = $1 and p.status = 'approved' and u.status = 'active'`,
+      where p.user_id = $1 and ${PUBLIC_WHERE}`,
     [expertId],
   );
   if (visible.rows.length === 0) return null;

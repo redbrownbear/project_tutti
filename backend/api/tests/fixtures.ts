@@ -111,13 +111,14 @@ export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]
   async function upload(
     uid: string,
     /** data: 저장소에 넣을 실제 내용. 악보 쪽(note_page)은 서버가 내용을 읽으므로 주지 않으면 악보 모양 그림을 넣는다 */
-    file: { purpose?: string; fileName?: string; mimeType?: string; sizeBytes?: number; data?: Buffer } = {},
+    file: { purpose?: string; fileName?: string; mimeType?: string; sizeBytes?: number; pageCount?: number; data?: Buffer } = {},
   ): Promise<string> {
     const body = {
       purpose: file.purpose ?? 'submission',
       fileName: file.fileName ?? 'take1.mp3',
       mimeType: file.mimeType ?? 'audio/mpeg',
       sizeBytes: file.sizeBytes ?? 1000,
+      ...(file.pageCount ? { pageCount: file.pageCount } : {}),
     };
     const pres = await call('POST', '/uploads/presign', uid, body);
     if (pres.status !== 201) throw new Error(`presign ${pres.status} ${await pres.text()}`);

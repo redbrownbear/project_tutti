@@ -4110,7 +4110,7 @@ cw.ext_used,이미 미뤘어요 · 더 미룰 수 없어요,Already extended · 
 cw.ext_go,{len} 미루기,Extend {len},{len} 延ばす,웹 v16 12-22
 cw.ext_done,마감을 미뤘어요 · 학생에게도 알렸어요,Deadline extended · the student has been notified,締切を延ばしました・生徒にも通知しました,웹 v16 12-22
 cw.note_h,코멘트를 단 악보를 올려요,Upload the score with your comments,コメントを書き込んだ楽譜をアップロードします,웹 v16 12-22
-cw.note_sub,원본 악보 위에 펜으로 코멘트를 달아 쪽마다 사진 · 스캔 이미지로 올려요. 이게 학생이 받는 코멘트 노트예요.,Write your comments on the original score and upload a photo or scan of each page. This is the comment note the student receives.,原本楽譜にペンでコメントを書き込み、ページごとに写真・スキャン画像でアップロードします。これが生徒に届くコメントノートです。,웹 v16 12-22
+cw.note_sub,원본 악보 위에 펜으로 코멘트를 달아 쪽마다 사진 · 스캔 이미지로 올리거나 PDF 한 파일로 올려요. 이게 학생이 받는 코멘트 노트예요.,"Write your comments on the original score, then upload a photo or scan of each page, or a single PDF. This is the comment note your student receives.",元の楽譜にペンでコメントを書き込み、ページごとに写真・スキャン画像、またはPDF1ファイルでアップロードします。これが生徒に届くコメントノートです。,웹 v16 12-22
 cw.note_h_fix,고칠 쪽을 다시 올려요,Re-upload the pages to fix,直すページを再アップロードします,웹 v16 12-22
 cw.note_sub_fix,바꿀 쪽에서 「다시 올리기」를 눌러요. 그대로 둔 쪽은 처음 보낸 그대로 가요.,Tap “Re-upload” on the pages to replace. Pages you leave stay as first sent.,差し替えるページで「再アップロード」を押します。そのままのページは最初に送ったまま届きます。,웹 v16 12-22
 cw.reup,다시 올리기,Re-upload,再アップロード,웹 v16 12-22
@@ -4524,7 +4524,7 @@ im.find,검색,Search,検索,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.finding,IMSLP에서 찾는 중이에요…,Searching IMSLP…,IMSLPで探しています…,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.none,찾는 악보가 없어요,No scores found,お探しの楽譜がありません,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.no_files,이 곡에는 PDF 악보가 없어요.,This piece has no PDF scores.,この曲にはPDF楽譜がありません。,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
-im.attached,악보를 붙였어요 · IMSLP를 새 창으로 열었어요,Score attached · IMSLP opened in a new window,楽譜を添付しました · IMSLPを新しいウィンドウで開きました,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
+im.opened,IMSLP를 새 창으로 열었어요 · 받은 PDF를 올려 주세요,IMSLP opened in a new window · upload the PDF you download,IMSLPを新しいウィンドウで開きました · 受け取ったPDFをアップしてください,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
 im.tab_score,악보,Scores,楽譜,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.tab_arr,편곡,Arrangements,編曲,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
 im.downloads,{n}번 받음,{n} downloads,ダウンロード{n}回,코멘트 신청 · IMSLP 악보 찾기(2026-12-27)
@@ -4579,9 +4579,9 @@ pro.id_soon,본인인증 연결을 준비하고 있어요. 조금만 기다려 �
 v17d.fav_n,찜 {n},{n} saves,お気に入り {n},선생님 카드 찜 수(읽어 주는 말)
 v17d.rq_anon,익명으로 신청,Request anonymously,匿名で申し込む,코멘트 신청 맨 위 체크
 v17d.rq_who_anon,"선생님에게 「익명 학생」으로 보이고,","The teacher sees you as “Anonymous student”, and",先生には「匿名の生徒」と表示され、,설명 한 줄 앞부분
-v17d.rq_who_name,"선생님에게 이름과 사진이 그대로 보이고,","The teacher sees your name and photo, and",先生には名前と写真がそのまま表示され、,설명 한 줄 앞부분
+v17d.rq_who_name,"선생님에게 가운데를 가린 이름이 보이고,","The teacher sees your partly hidden name, and",先生には一部を隠した名前が表示され、,설명 한 줄 앞부분
 v17d.rq_only_anon,선생님에게 이름 · 사진 대신 「익명 학생」으로 보여요.,The teacher sees “Anonymous student” instead of your name and photo.,先生には名前・写真の代わりに「匿名の生徒」と表示されます。,
-v17d.rq_only_name,선생님에게 이름과 사진이 그대로 보여요.,The teacher sees your name and photo.,先生には名前と写真がそのまま表示されます。,
+v17d.rq_only_name,선생님에게 가운데를 가린 이름이 보여요.,The teacher sees your partly hidden name.,先生には一部を隠した名前が表示されます。,
 v17d.rq_face_self,영상 속 얼굴은 그대로 보여요. 가리려면 직접 가린 영상을 올려 주세요.,"faces in the video are shown as they are. To hide them, upload a video you masked yourself.",動画の顔はそのまま見えます。隠したい場合はご自身で加工した動画をアップしてください。,자동 모자이크가 꺼진 환경
 v17d.rq_face_done,영상 속 얼굴은 가렸어요.,faces in the video are blurred.,動画の顔は隠しました。,
 v17d.rq_face_will,영상을 올리면 얼굴을 가려요.,faces will be blurred when you upload the video.,動画をアップすると顔を隠します。,
@@ -4609,7 +4609,7 @@ v17d.rq_yt_note,「일부 공개」 영상도 돼요 · 채널이나 재생 목�
 v17d.rq_one,[한 영상에 한 곡만] 담아 주세요. 곡마다 따로 신청해요.,"[One piece per video], please. Request each piece separately.",[1つの動画に1曲だけ]収めてください。曲ごとに別々に申し込みます。,[ ] 안은 굵게
 v17d.rq_one_audio,[한 파일에 한 곡만] 담아 주세요. 곡마다 따로 신청해요.,"[One piece per file], please. Request each piece separately.",[1つのファイルに1曲だけ]収めてください。曲ごとに別々に申し込みます。,[ ] 안은 굵게
 v17d.rq_sc_find,악보 검색하기,Search for a score,楽譜を検索,
-v17d.rq_sc_find_sub,IMSLP 무료 공개 악보를 찾아 붙여요 · 클래식,Find and attach free public-domain scores from IMSLP · classical,IMSLPの無料公開楽譜を探して添付します · クラシック,
+v17d.rq_sc_find_sub,IMSLP 무료 공개 악보를 찾아 내려받아요 · 클래식,Find and download free public-domain scores from IMSLP · classical,IMSLPの無料公開楽譜を探してダウンロードします · クラシック,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
 v17d.rq_sc_pick,내 기기에서 고르기,Choose from my device,端末から選ぶ,
 v17d.rq_sc_pick_sub,PDF · 사진,PDF · photo,PDF · 写真,
 v17d.rq_q_good,좋은 예,Good example,良い例,
@@ -4763,7 +4763,7 @@ v17b.leave_ok,탈퇴하기,Delete account,退会する,웹 v17 12-29
 v17b.inst_field,악기 · 분야,Instrument · Field,楽器・分野,웹 v17 12-29
 im.count,IMSLP에서 찾은 결과 {n}개,{n} results from IMSLP,IMSLPの検索結果 {n}件,코멘트 신청 · 악보 검색 팝업
 im.none_sub,저작권이 끝나지 않은 곡은 IMSLP에 없을 수 있어요 · 「내 기기에서 고르기」로 올려 주세요,Works still under copyright may not be on IMSLP · upload your own file instead,著作権が切れていない曲はIMSLPにない場合があります · 「端末から選ぶ」でアップしてください,코멘트 신청 · 악보 검색 팝업
-im.pick,판본을 골라 주세요. 고르면 신청에 붙고 IMSLP가 새 창으로 열려요.,Choose an edition. It is attached to your request and IMSLP opens in a new window.,版を選んでください。申請に添付され、IMSLPが新しいウィンドウで開きます。,코멘트 신청 · 악보 검색 팝업
+im.pick,판본을 골라 주세요. 자물쇠 표시는 저작권 때문에 받을 수 없어요.,Choose an edition. Items with a lock can’t be downloaded for copyright reasons.,版を選んでください。鍵の付いた版は著作権のためダウンロードできません。,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
 im.back,검색으로,Back to search,検索に戻る,코멘트 신청 · 악보 검색 팝업
 v17b.just_now,방금,Just now,たった今,웹 v17 12-29
 v17a.learner_info,배우는 분 정보,Learner's information,学ぶ方の情報,웹 v17 12-29
@@ -4958,3 +4958,40 @@ sh.grad,졸업,(graduate),卒業,웹 v17 12-30 학생 화면 고르기
 sh.sample_piece,소나타 14번 「월광」 1악장,"Sonata No. 14 “Moonlight”, 1st mov.",ソナタ第14番「月光」第1楽章,웹 v17 12-30 학생 화면 고르기
 sh.sample_composer,L. v. 베토벤,L. v. Beethoven,L. v. ベートーヴェン,웹 v17 12-30 학생 화면 고르기
 sh.sample_line,"셋잇단음표를 고르게, 멜로디만 살짝 띄워요","Even triplets, with the melody floating just above",三連符は均等に、旋律だけそっと浮かせます,웹 v17 12-30 학생 화면 고르기
+im.note,IMSLP에서 「{t}」 PDF를 받았다면 「내 기기에서 고르기」로 올려 주세요.,"If you downloaded “{t}” from IMSLP, upload the PDF with “Choose from my device”.",IMSLPで「{t}」のPDFを受け取ったら「端末から選ぶ」でアップしてください。,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.go,IMSLP로 이동해요,Going to IMSLP,IMSLPに移動します,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.go_sub,내려받기는 IMSLP 사이트에서 해요. 받은 PDF는 「내 기기에서 고르기」로 올려 주세요.,You download the score on the IMSLP site. Then upload the PDF with “Choose from my device”.,ダウンロードはIMSLPのサイトで行います。受け取ったPDFは「端末から選ぶ」でアップしてください。,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.move,이동하기,Go,移動する,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.lock,사용 제한,Not available,利用制限,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.lock_sub,저작권 제한으로 이 악보는 내려받을 수 없어요.,This score can’t be downloaded because of copyright restrictions.,著作権の制限により、この楽譜はダウンロードできません。,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.web,웹에서 열기,Open on the web,ウェブで開く,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.locked,저작권 보호,Copyright protected,著作権保護,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.cant,받을 수 없어요,Can’t download,ダウンロードできません,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.down,IMSLP에서 내려받기,Download from IMSLP,IMSLPからダウンロード,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.stars,별점 {n}점,{n} stars,評価 {n},코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+im.scores,악보 {n}개,{n} scores,楽譜 {n}件,코멘트 신청 · IMSLP 악보 찾기(2026-12-30)
+v17d.rq_sc_up,악보 올리기,Upload a score,楽譜をアップ,코멘트 신청 · 클래식이 아닌 선생님(2026-12-30)
+v17d.rq_sc_up_sub,PDF · 사진 · 선생님이 이 악보 위에 필기해요,PDF · photo · your teacher writes on this score,PDF · 写真 · 先生がこの楽譜の上に書き込みます,코멘트 신청 · 클래식이 아닌 선생님(2026-12-30)
+v17d.rq_audio_toast,녹음만 올렸어요 · 코멘트가 어려울 수 있어요,Audio only · comments may be limited,録音だけです · コメントが難しい場合があります,웹 v17 대조(2026-12-30)
+v17d.rq_audio_warn,녹음만 올렸어요. 손과 자세가 보이지 않아 자세한 코멘트를 받기 어려워요.,"You uploaded audio only. Your teacher can't see your hands or posture, so detailed comments are difficult.",録音だけをアップロードしました。手と姿勢が見えないため、詳しいコメントは難しいです。,웹 v17 대조(2026-12-30)
+v17d.pages_n,{n}쪽,{n} pages,{n}ページ,웹 v17 대조(2026-12-30)
+v17d.cs_ask,녹음 · 촬영할 곳이 필요하세요?,Need a place to record?,録音・撮影の場所が必要ですか？,웹 v17 대조(2026-12-30)
+v17d.cs_go,클래시카서울 예약,Book Classica Seoul,クラシカソウルを予約,웹 v17 대조(2026-12-30)
+v17d.cs_at,서초역,Seocho Station,瑞草駅,웹 v17 대조(2026-12-30)
+v17d.cs_title,입시 · 콩쿠르 전문 음향 엔지니어,Sound engineers for auditions and competitions,入試・コンクール専門の音響エンジニア,웹 v17 대조(2026-12-30)
+v17d.cs_1,음반 녹음,Album recording,音源録音,웹 v17 대조(2026-12-30)
+v17d.cs_2,홀 연습,Hall rehearsal,ホール練習,웹 v17 대조(2026-12-30)
+v17d.cs_3,연습실,Practice rooms,練習室,웹 v17 대조(2026-12-30)
+v17d.cs_4,영상 녹화,Video recording,動画収録,웹 v17 대조(2026-12-30)
+v17c.pd_receipt,영수증 보기,View receipt,領収書を見る,웹 v17 대조(2026-12-30)
+cw.add_pdf,PDF 파일로 올리기,Upload a PDF,PDFでアップロード,웹 v17 대조(2026-12-30)
+cw.add_pdf_sub,쪽마다 나눠 담아요 · 최대 60쪽,Split into pages · up to 60,ページごとに分けます・最大60ページ,웹 v17 대조(2026-12-30)
+cw.note_count_of,학생 원본 {m}쪽 · 지금 {n}장 · 모든 쪽을 올리지 않아도 돼요,Student's score: {m} pages · {n} so far · you don't have to upload every page,生徒の楽譜 {m}ページ・現在 {n}枚・すべてのページをアップロードしなくても大丈夫です,웹 v17 대조(2026-12-30)
+po.score_pages,악보 {n}쪽,score {n} pages,楽譜 {n}ページ,웹 v17 대조(2026-12-30)
+po.hero0,"{name} 선생님,<br>이제 학생을 받을 준비가 됐어요","{name},<br>you're ready to take students",{name}先生、<br>生徒を受け入れる準備ができました,웹 v17 대조(2026-12-30)
+po.hero0_sub,선생님 찾기에 프로필이 보이고 있어요. 학생이 코멘트를 신청하면 알림으로 알려드려요.,Your profile is live in Find teachers. We'll notify you when a student requests comments.,先生検索にプロフィールが表示されています。生徒がコメントを申し込むと通知でお知らせします。,웹 v17 대조(2026-12-30)
+po.tip_mk,악보마켓에 해설 악보를 올려 보세요,Upload an annotated score to the shop,楽譜マーケットに解説楽譜をアップしてみましょう,웹 v17 대조(2026-12-30)
+po.tip_opt,선택,optional,任意,웹 v17 대조(2026-12-30)
+po.tip_mk_sub,코멘트를 받기 전에도 악보 판매로 학생을 만날 수 있어요.,Meet students through score sales even before your first request.,コメントの申し込みがなくても、楽譜の販売で生徒と出会えます。,웹 v17 대조(2026-12-30)
+po.tip_go,악보 올리기,Upload a score,楽譜をアップ,웹 v17 대조(2026-12-30)
+pro.media_hidden,운영팀이 노출을 중지했어요,Hidden by our team,運営チームが非表示にしました,선생님 마이페이지 소개 영상(2026-12-30)

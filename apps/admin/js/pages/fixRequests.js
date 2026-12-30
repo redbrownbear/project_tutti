@@ -8,7 +8,7 @@ import { countTabs, dday, fillCounts, link, mask, nameOf, onFilter, onTabs, orde
 import { FIX_STATUS, openOrder } from "./orders.js";
 import { pagedTable } from "./table.js";
 
-const REASON = { position: "코멘트 위치가 안 맞아요", answer: "질문 답이 빠졌어요", marking: "악보 표시가 잘 안 보여요", other: "기타" };
+export const REASON = { position: "코멘트 위치가 안 맞아요", answer: "질문 답이 빠졌어요", marking: "악보 표시가 잘 안 보여요", other: "기타" };
 const CHIP = { waiting: "a", escalated: "r", replied: "k", resent: "g", closed: "" };
 
 export async function fixRequestsPage(el, { query }) {
@@ -58,8 +58,8 @@ export async function fixRequestsPage(el, { query }) {
 export async function closeFix(button, f, done) {
   const v = await confirmDialog({
     title: "보완 요청 처리 마침",
-    body: `${[f.orderTitle, REASON[f.reasonCode]].filter(Boolean).map(esc).join(" · ")}<br>마치면 자동 확정이 다시 시작되고, 연결된 신고도 해결로 바뀌어요. 환불이 필요하면 먼저 주문 상세에서 환불해 주세요.`,
-    fields: [{ key: "note", label: "처리 내용(기록에 남아요)", type: "textarea", required: true }],
+    body: `${[f.orderTitle, REASON[f.reasonCode]].filter(Boolean).map(esc).join(" · ")}<br>마치면 자동 확정이 다시 시작되고, 연결된 신고도 해결로 바뀌어요.${f.status === "escalated" ? " 적은 글은 학생에게 알림으로 가요." : ""} 환불이 필요하면 먼저 주문 상세에서 환불해 주세요.`,
+    fields: [{ key: "note", label: f.status === "escalated" ? "학생에게 보낼 글(처리 내용으로도 남아요)" : "처리 내용(기록에 남아요)", type: "textarea", required: true }],
     ok: "처리 마침",
   });
   if (!v) return;
@@ -82,7 +82,7 @@ function orderList(el, tab) {
     row: (o) => {
       const [n, c] = orderState(o);
       return html`<tr data-id="${o.id}"><td class="mono">${orderNo(o.id)}</td><td class="wr"><b>${o.request?.title ?? o.title ?? "-"}</b></td><td>${nameOf(o.expert)}</td><td>${mask(o.buyer)}</td>
-        <td class="wr">${ext ? dateText(o.dueAt, true) || "—" : o.materialRequestNote || "—"}</td><td>${dateText(ext ? o.deadlineExtendedAt : o.materialRequestedAt, true) || "—"}</td><td><span class="chip ${!ext && again(o) ? "g" : c}">${!ext && again(o) ? "다시 올림" : n}</span></td></tr>`;
+        <td class="wr">${ext ? dateText(o.dueAt, true) || "—" : o.materialRequestNote || "—"}</td><td>${dateText(ext ? [o.deadlineExtendedAt, o.opsExtendedAt].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] : o.materialRequestedAt, true) || "—"}${ext && o.opsExtendedDays ? html`<br><small>운영팀 연장 ${o.opsExtendedDays}일</small>` : ""}</td><td><span class="chip ${!ext && again(o) ? "g" : c}">${!ext && again(o) ? "다시 올림" : n}</span></td></tr>`;
     },
     onRow: (o) => openOrder(o.id, draw),
   });

@@ -106,7 +106,7 @@ describe('악보마켓', () => {
     expect(await hot('annotated')).toEqual([['가', 1], ['나', 2], ['다', 3], ['마', null], ['라', null]]);
     expect(await hot('arrangement')).toEqual([['편곡 하나', 1], ['편곡 둘', null]]);
     // 정한 수를 2로 줄이면 2위까지만
-    await w.call('PUT', '/admin/settings/market_hot_count', 'w-admin', { value: 2 });
+    await w.call('PUT', '/admin/settings/market_hot_count', 'w-admin', { value: 2, reason: '테스트' });
     expect(await hot('annotated')).toEqual([['가', 1], ['나', 2], ['다', null], ['마', null], ['라', null]]);
     // 악보가 적은 탭은 절반(올림)까지: 편곡 2개가 모두 팔려도 HOT은 하나
     await buy(ar[1]!, 'hbz');
