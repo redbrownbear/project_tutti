@@ -2,8 +2,8 @@
 // pg-teacher는 서버가 신청하자마자 승인한다(TEST_AUTO_APPROVE_EMAILS · deploy-live.yml). 아니면 관리자 승인 뒤 다시 돌린다.
 // 실행: Actions > live-test-accounts(수동, main). 비밀번호는 실행할 때 입력값으로 받고 저장소에 두지 않는다.
 // 다시 돌려도 된다: 있는 계정은 로그인만, 이미 신청했으면 건너뛰고, 승인된 선생님에게 상품이 없을 때만 올린다.
-// ADD_PAY_CHECK=1이면 실제 결제 확인용 100원 코멘트 상품을 하나 더 올린다(2026-12-30 사용자). 서버 가격 규칙(1천 원부터 · 1천 원 단위)은
-// 그대로 지키므로, 돌리기 전에 관리자 정책 두 개를 잠깐 100으로 낮추고 끝나면 되돌린다. 확인이 끝나면 선생님 화면에서 상품을 내린다.
+// ADD_PAY_CHECK=1이면 실제 결제 확인용 1,000원 코멘트 상품을 하나 더 올린다(2026-12-30 사용자). 서버 가격 규칙(1천 원부터 · 1천 원 단위) 안이라
+// 정책을 바꾸지 않아도 된다. 확인이 끝나면 선생님 화면에서 상품을 내린다.
 // 로그인 주소: https://lesson-link.co/login/test (서버는 TEST_LOGIN_EMAILS에 있는 이메일만 받는다 · deploy-live.yml)
 const API = process.env.API_BASE?.replace(/\/$/, "");
 const KEY = process.env.FIREBASE_API_KEY;
@@ -128,7 +128,7 @@ if (profile.status === "pending") {
     }
   }
   if (process.env.ADD_PAY_CHECK === "1") {
-    const title = "결제 확인용 코멘트(100원)";
+    const title = "결제 확인용 코멘트(1,000원)";
     if (live.some((s) => s.title === title)) {
       console.log(`상품 '${title}': 이미 있어요 — 건너뜀`);
     } else {
@@ -138,14 +138,10 @@ if (profile.status === "pending") {
         title,
         description: "운영 결제를 확인하는 상품이에요. 실제 코멘트는 제공하지 않아요.",
         mediaType: "audio",
-        priceKrw: 100,
+        priceKrw: 1000,
       });
-      const code = r.body?.error?.code;
-      if (code === "service.price_range" || code === "service.price_unit") {
-        throw new Error("가격 정책에 막혔어요. LIVE 관리자 정책에서 상품 가격 범위의 최저를 100, 코멘트 가격 단위를 100으로 낮춘 뒤 다시 돌려 주세요.");
-      }
       must(r, `상품 '${title}' 올리기`);
-      console.log(`상품 '${title}': 올림. 이제 가격 정책을 1000 · 1000으로 되돌려 주세요.`);
+      console.log(`상품 '${title}': 올림`);
     }
   }
 } else {

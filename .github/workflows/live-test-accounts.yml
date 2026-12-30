@@ -10,7 +10,7 @@ on:
         description: "테스트 계정 비밀번호(8자 이상)"
         required: true
       pay_check:
-        description: "결제 확인용 100원 상품도 올리기(먼저 LIVE 정책의 최저 가격 · 가격 단위를 100으로)"
+        description: "결제 확인용 1,000원 상품도 올리기"
         type: boolean
         default: false
 
