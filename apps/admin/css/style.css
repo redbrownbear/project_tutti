@@ -84,7 +84,7 @@ table.t { width: 100%; min-width: 860px; border-collapse: collapse; table-layout
 .t th.num, .mini th.num { text-align: right; }
 .t td.wr { white-space: normal; text-wrap: pretty; }
 .t td small, .mini td small, .kv dd small { color: var(--dim); }
-.t td a, .mini td a, .kv dd a { color: var(--g); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.t td a, .mini td a, .kv dd a, .quote a { color: var(--g); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .t td a.btn, .kv dd a.btn { color: inherit; font-weight: 600; text-decoration: none; }
 .mono { font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em; }
 .t tbody tr.on td { background: var(--gS); }

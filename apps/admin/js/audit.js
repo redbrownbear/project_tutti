@@ -17,6 +17,7 @@ const ACTION = {
   "inquiry.answer": "문의 답변", "report.reviewing": "신고 확인 시작", "report.resolved": "신고 조치", "report.dismissed": "신고 기각",
   "review.hide": "리뷰 숨김", "review.show": "리뷰 다시 보임", "setting.update": "정책 변경", "text_alert.update": "알림톡 설정",
   "career_line.verify": "악보마켓 이름 옆 경력 확인", "career_line.fix_request": "악보마켓 이름 옆 경력 수정 요청",
+  "career_edit.approve": "고친 학력 · 경력 확인", "career_edit.return": "고친 학력 · 경력 되돌려 보냄",
   "anonymity.approve": "이름 가리기 승인", "anonymity.reject": "이름 가리기 반려", "anonymity.revoke": "실명으로 되돌림",
   "fee_policy.create": "수수료 추가", "settlement.mark_paid": "수동 지급 완료", "payout.create": "지급 요청", "media.retry_delete": "파일 다시 지우기",
   "schedule_candidate.approve": "일정 후보 올림", "competition_source.create": "공식 페이지 추가",

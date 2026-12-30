@@ -108,6 +108,7 @@ describe('선생님 프로필 항목', () => {
   });
 
   it('school status only on alumni schools', async () => {
+    await db.query(`update app_settings set value = 'false' where key = 'career_edit_review'`);
     await approvedExpert('pf-3', ['music-piano']);
     const school = (await db.query<{ id: string }>(`insert into schools (name) values ('테스트음대') returning id`)).rows[0]!.id;
     const r = await call('PUT', '/experts/profile/schools', 'pf-3', {

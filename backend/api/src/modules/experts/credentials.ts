@@ -7,6 +7,7 @@ import { ApiError } from '../../lib/errors.js';
 import { youtubeIdOf } from '../../lib/youtube.js';
 import { notify } from '../notifications/notify.js';
 import type { Career } from './profileFields.js';
+import { requireCareerReviewed } from './careerReview.js';
 import { hiddenSchools } from './studentView.js';
 import type { StudentView } from './studentView.js';
 
@@ -144,6 +145,7 @@ export async function updateDetails(
   input: { birthYear?: number | null | undefined; gender?: 'female' | 'male' | null | undefined; professorType?: ProfessorType | null | undefined },
 ) {
   await requireOwnProfile(db, expertId);
+  if (input.professorType !== undefined) await requireCareerReviewed(db, expertId);
   // 올해(한국 시간) 이후 연도는 받지 않는다(QA H-3: 2030년이 '10대'로 공개되던 것)
   const thisYear = new Date(Date.now() + 9 * 3600_000).getUTCFullYear();
   if (typeof input.birthYear === 'number' && input.birthYear > thisYear) {
@@ -175,6 +177,7 @@ export async function replaceSchools(
 ) {
   await db.transaction(async (tx) => {
     await requireOwnProfile(tx, expertId, true);
+    await requireCareerReviewed(tx, expertId);
     const ids = [...new Set(list.map((s) => s.schoolId))];
     if (ids.length) {
       const n = (await tx.query<{ n: number }>('select count(*)::int as n from schools where id = any($1::uuid[]) and is_active', [ids])).rows[0]!.n;

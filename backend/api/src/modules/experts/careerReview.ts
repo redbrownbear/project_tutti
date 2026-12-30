@@ -83,18 +83,29 @@ export async function applyCareerNext(tx: SqlExecutor, userId: string) {
   );
 }
 
-export type CareerEditForAdmin = { expertId: string; displayName: string | null; requestedAt: string; note: string | null; before: Career | null; after: Career | null };
+/** 화면을 거치지 않고 출신 · 출강 학교 · 교수 형태를 바로 고치면 확인을 건너뛰게 되므로, 승인된 선생님은 프로필의 경력(career)으로만 고친다 */
+export async function requireCareerReviewed(db: SqlExecutor, userId: string) {
+  const p = (await db.query<{ status: string }>('select status from expert_profiles where user_id = $1', [userId])).rows[0];
+  if (p?.status !== 'approved' || (await getSetting<boolean>(db, 'career_edit_review')) !== true) return;
+  throw new ApiError(409, 'career_edit.review_required', '학력 · 경력은 「내 정보」에서 고치면 운영팀이 확인한 뒤 바뀌어요.');
+}
+
+type EditDocument = { id: string; kind: string; title: string; status: 'pending' | 'verified' | 'rejected' };
+/** documents: 이번에 낸 증빙(확인을 기다리거나, 고친 뒤에 확인 · 반려한 것) */
+export type CareerEditForAdmin = { expertId: string; displayName: string | null; requestedAt: string; note: string | null; before: Career | null; after: Career | null; documents: EditDocument[] };
 
 /** 관리자: 고친 학력 · 경력. 기다리는 것은 오래된 순 */
 export async function listCareerEdits(db: SqlExecutor, expertId?: string): Promise<CareerEditForAdmin[]> {
-  const { rows } = await db.query<CareerNextRow & { user_id: string; display_name: string | null; career: Career | null }>(
-    `select p.user_id, u.display_name, p.career, ${CAREER_NEXT_COLS}
+  const { rows } = await db.query<CareerNextRow & { user_id: string; display_name: string | null; career: Career | null; documents: EditDocument[] }>(
+    `select p.user_id, u.display_name, p.career, ${CAREER_NEXT_COLS},
+            coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'kind', d.kind, 'title', d.title, 'status', d.status) order by d.created_at)
+                        from expert_documents d where d.expert_id = p.user_id and (d.status = 'pending' or d.reviewed_at >= p.career_next_at)), '[]') as documents
        from expert_profiles p join users u on u.id = p.user_id
       where p.career_next_at is not null and p.status = 'approved' and ${expertId ? 'p.user_id = $1' : 'p.career_next_note is null'}
       order by p.career_next_at limit 200`,
     expertId ? [expertId] : [],
   );
-  return rows.map((r) => ({ expertId: r.user_id, displayName: r.display_name, requestedAt: r.career_next_at!, note: r.career_next_note, before: r.career, after: r.career_next }));
+  return rows.map((r) => ({ expertId: r.user_id, displayName: r.display_name, requestedAt: r.career_next_at!, note: r.career_next_note, before: r.career, after: r.career_next, documents: r.documents }));
 }
 export const CAREER_EDIT_COUNT = `select count(*) from expert_profiles where career_next_at is not null and career_next_note is null and status = 'approved'`;
 

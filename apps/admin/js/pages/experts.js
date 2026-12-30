@@ -95,6 +95,7 @@ export function openExpert(x, redraw) {
     <div class="pb">
       <div class="sec"><h4>추천인</h4><dl class="kv"><dt>적은 추천인</dt><dd>${x.referrer ? html`<a href="#/users?q=${x.referrer.id}">${x.referrer.displayName || x.referrer.email || "(이름 없음)"}</a>` : "없음"}</dd></dl></div>
       ${x.status === "approved" ? html`<div class="sec"><h4>시작 준비 3단계 <small>승인 뒤</small></h4><div id="setup"><p class="cnt">불러오는 중…</p></div></div>` : ""}
+      ${x.status === "approved" ? raw('<div id="cedit"></div>') : ""}
       ${x.reviewNote ? html`<div class="sec"><h4>심사 메모</h4><div class="quote">${x.reviewNote}</div></div>` : ""}
       <div class="sec"><h4>${x.status === "pending" ? "신청서" : "가입 항목"} <small>웹 선생님 가입 7단계와 같은 칸</small></h4>
         <h5 class="ob8">1 기본 정보</h5><dl class="kv">
@@ -151,6 +152,12 @@ export function openExpert(x, redraw) {
   api.expertVideos(x.id).then(({ media = [] }) => {
     if (alive()) $("#vids").innerHTML = String(media.length ? html`${media.map((v) => html`<div>${docChip(v.hiddenAt ? "hidden" : v.status)} <a href="${v.url}" target="_blank" rel="noopener">${v.title || "제목 없음"}</a></div>`)}${media.some((v) => v.status === "pending") ? html`<a href="#/videos">소개 영상 검수로 가기</a>` : ""}` : none);
   }, () => {});
+  // 아래 가입 항목은 지금 학생에게 보이는 내용이라, 고친 내용이 따로 기다리고 있으면 알려 준다
+  if (x.status === "approved")
+    api.careerEdits(x.id).then(({ edits: [r] }) => {
+      if (!r || !alive()) return;
+      $("#cedit").innerHTML = String(html`<div class="sec"><h4>고친 학력 · 경력 <span class="chip ${r.note ? "r" : "a"}">${r.note ? "되돌려 보냄" : "확인 대기"}</span></h4><div class="quote">${r.note ? `사유: ${r.note}` : html`확인하기 전까지 학생 화면에는 아래 내용이 보여요. <a href="#/documents">경력 서류 확인에서 보기</a>`}</div></div>`);
+    }, () => {});
   api.expertSummary(x.id).then((s) => {
     if (!alive()) return;
     $("#anon").textContent = { pending: "신청함 · 심사 대기", approved: "가리는 중", rejected: "신청 반려", revoked: "실명으로 되돌림" }[s.anonStatus] ?? "공개(신청 없음)";

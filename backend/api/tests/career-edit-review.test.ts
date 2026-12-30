@@ -88,6 +88,22 @@ describe('고친 학력 · 경력 확인', () => {
     expect((await patch({ career: OLD })).careerReview).toBeNull();
   });
 
+  it('이번에 낸 증빙을 함께 보여 주고, 학교 · 교수 형태를 바로 고치는 길은 막는다', async () => {
+    const doc = async (title: string, status: string, reviewed: string | null) => {
+      const f = (await w.db.query<{ id: string }>(`insert into media_files (owner_id, purpose, status, storage_path, file_type, mime_type, file_size) values ($1, 'verification', 'uploaded', $2, 'document', 'application/pdf', 10) returning id`, [w.expertId, title])).rows[0]!.id;
+      await w.db.query('insert into expert_documents (expert_id, kind, title, file_id, status, reviewed_at) values ($1, $2, $3, $4, $5, $6)', [w.expertId, 'education', title, f, status, reviewed]);
+    };
+    await doc('예전에 확인한 졸업 증명서', 'verified', '2020-01-01T00:00:00Z');
+    await patch({ career: NEW });
+    expect((await edits())[0].documents).toEqual([]);
+    await doc('박사 학위 증명서', 'pending', null);
+    expect((await edits())[0].documents).toMatchObject([{ kind: 'education', title: '박사 학위 증명서', status: 'pending' }]);
+
+    expect((await w.call('PUT', '/experts/profile/schools', E, { schools: [] })).status).toBe(409);
+    expect((await w.call('PATCH', '/experts/profile/details', E, { professorType: 'professor' })).status).toBe(409);
+    expect((await w.call('PATCH', '/experts/profile/details', E, { birthYear: 1980 })).status).toBe(200);
+  });
+
   it('같은 내용인지 견주기', () => {
     expect(sameCareer(null, {})).toBe(true);
     expect(sameCareer({ awards: [{ title: 'a', intl: false }] }, { awards: [{ title: 'a' }], performing: [] })).toBe(true);

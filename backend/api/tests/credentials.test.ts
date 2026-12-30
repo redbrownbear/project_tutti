@@ -56,6 +56,7 @@ describe('선생님 경력 · 인증 서류 · 소개 영상 · 학교 · 검색
   });
 
   it('학교 · 나이대 · 교수 형태로 거르고 정렬한다', async () => {
+    await w.db.query(`update app_settings set value = 'false' where key = 'career_edit_review'`);
     const snu = await school('서울대학교');
     const kn = await school('한국예술종합학교');
     expect((await w.call('POST', '/admin/schools', 'w-admin', { name: '서울대학교' })).status).toBe(409);
