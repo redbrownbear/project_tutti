@@ -32,7 +32,7 @@ export async function proOrderPage(el, ctx, pre) {
     ]);
     const s = subs.length ? subs.reduce((a, b) => (b.seq > a.seq ? b : a)) : null;
     const c = s && o.reviewStartedAt ? splitComments((await api.comments(s.id).catch(() => ({ comments: [] }))).comments) : { pages: [], answers: [] };
-    const thumbs = c.pages.length ? await pageThumbs(c.pages) : "";
+    const thumbs = c.pages.length ? await pageThumbs(c.pages, o.fixRequest?.pageNo) : "";
     return { o, subs, s, c, st, pol, thumbs, accDays: typeof accH === "number" ? Math.round(accH / 24) : 0 };
   }, () => "");
   if (!data) return;
@@ -87,7 +87,7 @@ export async function proOrderPage(el, ctx, pre) {
         <div class="opry" hidden><textarea id="opryt" rows="4" maxlength="1000" placeholder="${t("od.reply_ph")}"></textarea><button type="button" class="b dk" data-ry-go>${t("od.reply_go")}</button></div>
         ${f.respondBy ? html`<p class="note">${t("od.reply_due", { d: md(f.respondBy), dd: dday(f.respondBy) })} · ${t("v17c.od_reply_n", { n: Math.round((Date.parse(f.respondBy) - Date.parse(f.createdAt)) / 86_400_000) })}</p>` : ""}</div>` : "";
     body = html`<div class="pgh oprvh">${back}<div class="rvtg">${crit}<span class="oplb s">${t("po.lb_student_fix")}</span>${fOpen ? (f.respondBy ? html`<span class="dl${l <= 1 ? " hot" : ""}">${t("po.reply_by", { d: md(f.respondBy) })} · ${dday(f.respondBy)}</span>` : "") : ops ? html`<span class="st y">${t("v17c.po_ops")}</span>` : html`<span class="st g">${t("od.handled")}</span>`}</div><h1>${title}</h1><p>${[who, t("od.rv_sub", { sent: md(o.deliveredAt), at: md(f.createdAt) })].filter(Boolean).join(" · ")}</p></div>
-      ${flow(steps, "w17f")}<div class="opcols"><div><div class="pn"><h3>${t("od.student_req")}</h3><span class="opwhy">${FIX_LABEL[f.reasonCode] ?? f.reasonCode}</span>${f.body ? html`<p class="opmsg">“${f.body}”</p>` : ""}</div>${noteBox}${qaBox}</div><aside>${ch}${res}</aside></div>`;
+      ${flow(steps, "w17f")}<div class="opcols"><div><div class="pn"><h3>${t("od.student_req")}</h3><span class="opwhy">${FIX_LABEL[f.reasonCode] ?? f.reasonCode}</span>${f.body ? html`<p class="opmsg">“${f.body}”</p>` : ""}${f.pageNo ? html`<small class="note" style="display:block;margin-top:10px">${t("v17e.fix_page_at", { n: f.pageNo })}</small>` : ""}</div>${noteBox}${qaBox}</div><aside>${ch}${res}</aside></div>`;
   } else if (v === "fx") {
     const bk = state === "BACK";
     const steps = [

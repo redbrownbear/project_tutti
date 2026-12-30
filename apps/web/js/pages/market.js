@@ -223,7 +223,10 @@ export async function marketDetailPage(el, { params, query }) {
     const b = e.target.closest("[data-buy]");
     if (!b) return;
     await whenReady();
-    if (!session.user) return void go(`/login?next=${encodeURIComponent(`/market/${params.id}`)}`);
+    if (!session.user) {
+      go(`/login?next=${encodeURIComponent(`/market/${params.id}`)}`);
+      return void toast(tr("v17e.login_buy"));
+    }
     if (data.own) return void toast(tr("mk.already"));
     // 고객정보가 없으면 그 창부터(적으면 이어서 구매 창이 뜬다)
     if (!(await ensureAge())) return;

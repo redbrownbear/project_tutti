@@ -347,3 +347,15 @@ html:not([lang="ko"]) .opbar li > :is(b, small), html:not([lang="ko"]) .am small
 .w17up img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border: 1px solid #ecebe6; border-radius: 8px; }
 .w17up figcaption { margin-top: 4px; font-size: 12px; color: #77776f; }
 .ophero h1 { text-wrap: balance; word-break: keep-all; }
+
+/* 웹 v17 대조 2(12.30): 일정 위 두 칸(내 목표 · 클래시카서울), 선생님으로 시작하기, 이름 가린 선생님 이름표, 보완 요청 쪽 고르기 */
+.my17sc .w2top { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.my17sc .w2rec { padding: 20px 22px; border: 1px solid #d8d8d1; border-radius: 16px; background: #f3f2ed; color: #191917; }
+.my17sc .w2rec small { display: block; font-size: 11px; letter-spacing: .14em; color: var(--au2); }
+.my17sc .w2rec b { display: block; margin-top: 4px; font-size: 16px; word-break: keep-all; }
+.my17sc .w2rec p { margin: 4px 0 10px; font-size: 13px; color: var(--sub); }
+.my17sc .w2rec .b { text-decoration: none; }
+.login.v16 h1.tj { margin-bottom: 18px; line-height: 1.35; }
+.login.v16 .tjp { margin: 0 0 22px; font-size: 14.5px; line-height: 1.6; color: var(--sub); word-break: keep-all; }
+.login.v16 .tjb { margin: 26px 0 0; padding-top: 22px; border-top: 1px solid var(--line2); }
+.w5cf .w17ok { display: block; margin-top: 6px; font-size: 12.5px; font-weight: 700; color: #2e7d4f; }

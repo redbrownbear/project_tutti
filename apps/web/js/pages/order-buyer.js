@@ -319,27 +319,38 @@ function sheet(inner, wire) {
   });
 }
 
-/** 코멘트 보완 요청 창 → { reasonCode, body? } */
-export function fixRequestDialog() {
+/** 코멘트 보완 요청 창 → { reasonCode, body?, pageNo? }. pages: 받은 코멘트 노트 쪽 수(두 쪽부터 어느 쪽인지 고를 수 있다) */
+export function fixRequestDialog(pages = 0) {
   return sheet(
     html`<h3>${tr("orders.103")}</h3><p class="sub">${tr("w16c.fixdlg_body")}</p>
       <div class="chips ch">${FIX_REASONS.map(([k, n]) => html`<button type="button" class="chip" data-k="${k}">${n}</button>`)}</div>
+      ${pages > 1 ? html`<span class="lab">${tr("v17e.fix_page")} <small>${tr("w16c.rv_optional")}</small></span><div class="chips ch">${Array.from({ length: pages }, (_, i) => html`<button type="button" class="chip" data-pg="${i + 1}" aria-pressed="false">${tr("v17d.pages_n", { n: i + 1 })}</button>`)}</div>` : ""}
       <textarea class="inp" rows="3" placeholder="${tr("w16c.fixdlg_ph")}"></textarea><p class="err" data-err></p>
       <div class="acts"><button type="button" class="b" data-x>${tr("common.close")}</button><button type="button" class="b dk" data-ok>${tr("w16c.fixdlg_ok")}</button></div>`,
     (ov, close) => {
       let code = "";
+      let pageNo = 0;
       ov.addEventListener("click", (e) => {
         const c = e.target.closest("[data-k]");
         if (c) {
           code = c.dataset.k;
           for (const b of ov.querySelectorAll("[data-k]")) b.classList.toggle("on", b === c);
         }
+        const p = e.target.closest("[data-pg]");
+        if (p) {
+          pageNo = pageNo === Number(p.dataset.pg) ? 0 : Number(p.dataset.pg); // 다시 누르면 안 고른 것으로
+          for (const b of ov.querySelectorAll("[data-pg]")) {
+            const on = Number(b.dataset.pg) === pageNo;
+            b.classList.toggle("on", on);
+            b.setAttribute("aria-pressed", String(on));
+          }
+        }
         if (!e.target.closest("[data-ok]")) return;
         const body = ov.querySelector("textarea").value.trim();
         const err = ov.querySelector("[data-err]");
         if (!code) return void (err.textContent = tr("w16c.fixdlg_pick"));
         if (code === "other" && !body) return void (err.textContent = tr("orders.107"));
-        close({ reasonCode: code, ...(body ? { body } : {}) });
+        close({ reasonCode: code, ...(body ? { body } : {}), ...(pageNo ? { pageNo } : {}) });
       });
     },
   );

@@ -90,7 +90,8 @@ export async function mountBuyerResult(el, data, reload) {
       ${pairs.length || loose.length
         ? html`<ol class="qa">${pairs.map(({ q, a }, i) => html`<li><p class="q"><b>${pairs.length > 1 ? `Q${i + 1}` : "Q"}</b>${q}</p>${a ? answer(a) : numbered || !loose.length ? html`<p class="a no"><b>A</b>${tr("v17c.noans")}</p>` : ""}</li>`)}${loose.map((c) => html`<li>${answer(c)}</li>`)}</ol>`
         : html`<p class="note" style="margin:0">${tr("v17c.noq")}</p>`}</section>
-    ${fix()}`);
+    ${fix()}
+    ${o.expertEmail ? html`<section class="pn now"><div><h3>${tr("v17e.mail_title")}</h3><p class="w17now">${tr("v17e.mail_body", { name })}</p></div><div class="ac"><a class="b" href="mailto:${o.expertEmail}">${o.expertEmail}</a></div></section>` : ""}`);
 
   const [all, pay] = await Promise.all([api.submissions(o.id).then((r) => r.submissions ?? []).catch(() => [s]), findPayment(o.id)]);
   o.payMethod = payMethodText(pay);
@@ -118,7 +119,7 @@ export async function mountBuyerResult(el, data, reload) {
         reload();
       },
       fixreq: async () => {
-        const v = await fixRequestDialog();
+        const v = await fixRequestDialog(pages.length);
         if (!v) return;
         await api.fixRequest(o.id, v);
         toast(tr("orders.098"));

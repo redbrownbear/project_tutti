@@ -74,7 +74,8 @@ function drawHeader() {
   // 심사 중 · 시작 준비 화면(/join)은 선생님 머리줄(메뉴 잠김)을 보여 준다
   const teacherMode = current.startsWith("/pro") || (locked && current === "/join") || (teacherCtx && isTeacher() && (SHARED.test(current) || current === "/lessons"));
   const menu = teacherMode ? TEACHER_MENU : session.user ? STUDENT_MENU : GUEST_MENU;
-  const cur = lessonPath && lessonPath === current ? "/lessons" : current;
+  // 신청 화면은 주문을 먼저 만들고 그 아래 주소에서 열리지만, 메뉴에서는 「선생님 찾기」 안이다(시안 v17)
+  const cur = lessonPath && lessonPath === current ? "/lessons" : /^\/orders\/[^/]+\/submit$/.test(current) ? "/request" : current;
   const on = (prefixes) => prefixes.some((p) => (p === "/" ? cur === "/" : p.startsWith("=") ? cur === p.slice(1) : cur === p || cur.startsWith(`${p}/`)));
   const name = session.me?.displayName || session.me?.email || "";
   const right = [langPicker()];
@@ -182,7 +183,7 @@ window.addEventListener("lessonlink:role", (e) => {
 
 // 바닥글(웹 v17 시안): 소개 · 선생님 찾기 · 선생님 상세는 다섯 칸, 나머지 화면은 두 칸. 아래 사업자 정보는 둘 다 같다.
 // 사업자 정보 값은 js/config.js의 business에서. 빈 칸은 빼고 보여 준다
-const WIDE_FOOTER = /^\/(find|about|teachers)?(\/|$)/;
+const WIDE_FOOTER = /^\/(find|about|teachers|market)?(\/|$)/;
 const footCol = (title, links) => html`<div class="c"><h5>${title}</h5>${links.map(([href, name]) => html`<a href="${href}">${name}</a>`)}</div>`;
 function bizInfo() {
   const b = window.APP_CONFIG?.business ?? {};

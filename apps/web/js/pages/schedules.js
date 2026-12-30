@@ -1,4 +1,4 @@
-// 일정(웹 v17: 마이페이지 안) — 콩쿠르 · 입시 · 오디션 일정(운영팀 등록)과 내 목표 일정. 틀(왼쪽 메뉴 · 팝업)은 my.js가 그린다.
+// 일정(웹 v17: 마이페이지 안) — 콩쿠르 · 입시 · 오디션 일정(운영팀 등록)과 내 목표 · 마감 알림. 틀(왼쪽 메뉴 · 팝업)은 my.js가 그린다.
 import { api } from "../api.js";
 import { session } from "../session.js";
 import { busy, confirmDialog, html, raw, toast, view } from "../shared/ui.js";
@@ -6,10 +6,14 @@ import { lang, t, td } from "../shared/i18n.js";
 import { go } from "../router.js";
 
 // 묶음: 콩쿠르는 국제 · 국내로 나눈다(scope). 어느 쪽인지 정하지 않은 콩쿠르만 「콩쿠르」로 남는다
-const secOf = (s) => (s.kind !== "competition" ? s.kind : ({ international: "intl", domestic: "dom" })[s.scope] ?? "competition");
+const secOf = (s, genre) => (s.kind !== "competition" || genre === "popular" ? s.kind : ({ international: "intl", domestic: "dom" })[s.scope] ?? "competition");
 const KINDS = [["intl", t("schedule.intl")], ["dom", t("schedule.dom")], ["competition", t("schedule.competition")], ["admission", t("schedule.admission")], ["audition", t("v17b.k_aud")], ["other", t("media.other")]];
+// 실용음악은 묶음 순서와 이름이 다르고, 경연은 국제 · 국내로 나누지 않는다(시안 v17)
+const POP_KINDS = [["audition", t("v17e.pop_aud")], ["admission", t("v17e.pop_adm")], ["competition", t("v17e.pop_comp")], ["other", t("v17e.pop_stage")]];
+const kindsOf = (genre) => (genre === "popular" ? POP_KINDS : KINDS);
 const GENRES = [["classical", t("genre.classical")], ["popular", t("genre.popular")], ["gugak", t("genre.gugak")]];
-const BASIS = { intl: t("v17b.s_comp"), dom: t("v17b.s_comp"), competition: t("v17b.s_comp"), admission: t("v17b.s_adm"), audition: t("v17b.s_aud") }; // 묶음 제목 오른쪽 설명
+const BASIS = { intl: t("v17b.s_comp"), dom: t("v17e.s_dom"), competition: t("v17b.s_comp"), admission: t("v17b.s_adm"), audition: t("v17b.s_aud") }; // 묶음 제목 오른쪽 설명
+const POP_BASIS = { audition: t("v17e.s_pop_aud"), admission: t("v17b.s_adm"), competition: t("v17e.s_dom"), other: t("v17e.s_pop_stage") };
 const FIRST = 2; // 묶음마다 처음에 보이는 개수
 
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
@@ -24,18 +28,27 @@ function span(a, b) {
   const [, m2, d2] = b.split("-").map(Number);
   return `${m1}.${d1} ~ ${m2 === m1 ? "" : `${m2}.`}${d2}`;
 }
+/** 2월 */
+const monthOf = (day) => new Intl.DateTimeFormat(lang, { month: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+/** 마감 알림을 켤 수 있는가: 마감(없으면 시작일)이 아직 안 지났거나, 올해 날짜를 기다리는 일정 */
+const canAlarm = (s) => s.isEstimate || dday(s.applyEndsOn ?? s.startsOn) >= 1;
 const left = (s) => {
+  if (s.isEstimate) return "";
   const n = dday(s.startsOn);
   if (n > 0) return `D-${n}`;
   if (n === 0) return "D-DAY";
   return s.endsOn && dday(s.endsOn) >= 0 ? t("v17b.on_now") : "";
 };
 
-/** 가장 가까운 내 목표: 「내 목표로」 고른 일정과, 신청할 때 적은 대회 · 오디션(서버 goal) 가운데 */
-export const nearestGoal = (mine) => {
-  const cand = [...(mine?.schedules ?? []).filter((s) => dday(s.startsOn) >= 0), ...(mine?.goal ? [{ ...mine.goal, asked: true }] : [])];
-  return cand.sort((a, b) => (a.startsOn < b.startsOn ? -1 : a.startsOn > b.startsOn ? 1 : 0))[0] ?? null;
-};
+/** 내 목표: 신청할 때 적은 대회 · 오디션(서버 goal). 없으면 마감 알림을 켠 일정 가운데 가장 가까운 것 */
+export const nearestGoal = (mine) =>
+  mine?.goal
+    ? { ...mine.goal, asked: true }
+    : ((mine?.schedules ?? []).filter((s) => !s.isEstimate && dday(s.startsOn) >= 0).sort((a, b) => (a.startsOn < b.startsOn ? -1 : a.startsOn > b.startsOn ? 1 : 0))[0] ?? null);
+
+/** 클래시카서울 예약 카드(내 목표 옆). 예약은 클래시카서울 홈페이지에서 한다 */
+const CLASSICA = "https://classicaseoul.com";
+const recCard = (genre) => html`<div class="w2rec"><small>CLASSICA SEOUL · ${t("v17d.cs_go")}</small><b>${t(genre === "popular" ? "v17e.rec_pop" : "v17e.rec")}</b><p>${t(genre === "popular" ? "v17e.rec_pop_sub" : "v17e.rec_sub")}</p><a class="b dk sm" href="${CLASSICA}" target="_blank" rel="noopener noreferrer">${t("v17e.rec_go")}</a></div>`;
 
 export async function schedulesBody(el) {
   const st = { kind: "all", mine: false, genre: "", open: new Set() };
@@ -65,26 +78,29 @@ export async function schedulesBody(el) {
   const row = (s) => {
     const on = d.follow.some((x) => x.id === s.id);
     const dd = left(s);
-    return html`<div class="w2ev"><div class="w2evd"><b>${span(s.startsOn, s.endsOn)}</b><small>${s.startsOn.slice(0, 4)}</small></div>
+    return html`<div class="w2ev"><div class="w2evd"><b>${s.isEstimate ? monthOf(s.startsOn) : span(s.startsOn, s.endsOn)}</b><small>${s.isEstimate ? t("v17e.last_year") : s.startsOn.slice(0, 4)}</small></div>
       <div class="w2evb"><b>${s.title}</b><small>${[s.place, s.categoryName ? td(s.categoryName) : t("v17b.all_fields")].filter(Boolean).join(" · ")}</small>${s.note ? html`<small class="nt">${s.note}</small>` : ""}
-        <div class="w2evt">${dd ? html`<span class="dd">${dd}</span>` : ""}${s.applyEndsOn ? html`<span>${t("schedule.apply_ends", { date: span(s.applyEndsOn) })}</span>` : ""}</div></div>
-      <div class="w2eva">${s.url ? html`<a class="b sm" href="${s.url}" target="_blank" rel="noopener noreferrer">${t("v17b.official")} ↗</a>` : ""}<button type="button" class="b sm${on ? " on" : ""}" data-follow="${s.id}" aria-pressed="${String(on)}">${on ? `${t("v17b.my_goal")} ✓` : t("schedule.add_goal")}</button><a class="lnk m" href="/find">${t("v17b.prep")} ›</a></div></div>`;
+        <div class="w2evt">${s.videoScreening ? html`<span>${t("v17e.video")}</span>` : ""}${dd ? html`<span class="dd">${dd}</span>` : ""}${s.applyEndsOn && !s.isEstimate ? html`<span>${t("schedule.apply_ends", { date: span(s.applyEndsOn) })}</span>` : ""}</div></div>
+      <div class="w2eva">${s.url ? html`<a class="b sm" href="${s.url}" target="_blank" rel="noopener noreferrer">${t("v17b.official")} ↗</a>` : ""}${on || canAlarm(s) ? html`<button type="button" class="b sm${on ? " on" : ""}" data-follow="${s.id}" aria-pressed="${String(on)}">${t(on ? "v17e.bell_on" : "v17e.bell")}</button>` : ""}${s.videoScreening ? html`<a class="b sm" href="${CLASSICA}" target="_blank" rel="noopener noreferrer">${t("v17e.rec_row")}</a>` : ""}<a class="lnk m" href="/find" data-prep>${t("v17b.prep")} ›</a></div></div>`;
   };
   const render = () => {
     const goal = d.goal;
     const src = st.kind === "goal" ? d.follow : d.list.filter((s) => !d.genreOf(s) || d.genreOf(s) === st.genre);
     const list = st.mine ? src.filter(d.isMine) : src;
-    const secs = KINDS.filter(([k]) => (st.kind === "all" || st.kind === "goal" ? list.some((s) => secOf(s) === k) : st.kind === k));
+    const kinds = kindsOf(st.genre);
+    const sec = (s) => secOf(s, st.genre);
+    const basis = st.genre === "popular" ? POP_BASIS : BASIS;
+    const secs = kinds.filter(([k]) => (st.kind === "all" || st.kind === "goal" ? list.some((s) => sec(s) === k) : st.kind === k));
     const chip = (k, n) => html`<button type="button" class="chip${st.kind === k ? " on" : ""}" data-kind="${k}" aria-pressed="${String(st.kind === k)}">${n}</button>`;
     return html`<div class="my17sc"><div class="tp"><p>${t("v17b.sched_sub")}</p><div class="seg" role="group" aria-label="${t("home.genre")}">${d.genres.map(([k, n]) => html`<button type="button" class="${k === st.genre ? "on" : ""}" data-genre="${k}" aria-pressed="${String(k === st.genre)}">${n}</button>`)}</div></div>
-      ${goal ? html`<div class="w2goal"><small>${t("v17b.my_goal")}</small><b>${goal.title}</b><p>${[longDate(goal.startsOn), goal.asked ? t("v17b.goal_asked") : goal.place].filter(Boolean).join(" · ")}</p><em>${left(goal)}</em></div>` : ""}
-      <div class="w2cf"><div class="chips">${chip("all", t("orders.001"))}${KINDS.filter(([k]) => !["other", "competition"].includes(k) || d.list.some((s) => secOf(s) === k)).map(([k, n]) => chip(k, n))}${d.follow.length ? chip("goal", `${t("schedule.mine")} ${d.follow.length}`) : ""}</div>
+      <div class="w2top">${goal ? html`<div class="w2goal"><small>${t("v17b.my_goal")}</small><b>${goal.title}</b><p>${[longDate(goal.startsOn), goal.asked ? t("v17b.goal_asked") : goal.place].filter(Boolean).join(" · ")}</p><em>${left(goal)}</em></div>` : ""}${st.genre === "gugak" ? "" : recCard(st.genre)}</div>
+      <div class="w2cf"><div class="chips">${chip("all", t("orders.001"))}${kinds.filter(([k]) => st.genre === "popular" || !["other", "competition"].includes(k) || d.list.some((s) => sec(s) === k)).map(([k, n]) => chip(k, n))}${d.follow.length ? chip("goal", t("v17e.bell_n", { n: d.follow.length })) : ""}</div>
         ${d.ids.length ? html`<label class="chk"><input type="checkbox" data-mine${st.mine ? raw(" checked") : ""}><span>${t("v17b.only_mine")}</span></label>` : ""}</div>
       ${secs.length
         ? secs.map(([k, n]) => {
-            const L = list.filter((s) => secOf(s) === k);
+            const L = list.filter((s) => sec(s) === k);
             const open = st.open.has(k);
-            return html`<section class="w2cs"><div class="wsh"><h3>${n}</h3><span>${[BASIS[k], t("v17b.count", { n: L.length })].filter(Boolean).join(" · ")}</span></div>${L.length ? (open ? L : L.slice(0, FIRST)).map(row) : html`<p class="note">${t("v17b.sched_none")}</p>`}
+            return html`<section class="w2cs"><div class="wsh"><h3>${n}</h3><span>${[basis[k], t("v17b.count", { n: L.length })].filter(Boolean).join(" · ")}</span></div>${L.length ? (open ? L : L.slice(0, FIRST)).map(row) : html`<p class="note">${t("v17b.sched_none")}</p>`}
               ${L.length > FIRST ? html`<button type="button" class="w2more" data-more="${k}">${open ? t("v17b.fold") : t("v17b.more_plus", { n: L.length - FIRST })}</button>` : ""}</section>`;
           })
         : html`<p class="no one">${t(d.list.length ? "v17b.sched_none" : "schedule.empty_all")}</p>`}
@@ -101,10 +117,11 @@ export async function schedulesBody(el) {
     el.querySelector("[data-mine]")?.focus();
   });
   el.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-prep]")) toast(t("v17e.prep_toast"));
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.kind) (st.kind = b.dataset.kind), redraw();
-    else if (b.dataset.genre) (st.genre = b.dataset.genre), redraw();
+    else if (b.dataset.genre) Object.assign(st, { genre: b.dataset.genre, kind: st.kind === "goal" ? "goal" : "all" }), redraw();
     else if (b.dataset.more) (st.open.has(b.dataset.more) ? st.open.delete(b.dataset.more) : st.open.add(b.dataset.more)), redraw();
     else if (b.dataset.follow) {
       if (needLogin()) return;
@@ -115,7 +132,8 @@ export async function schedulesBody(el) {
         d.follow = mine.schedules;
         d.goal = nearestGoal(mine);
         if (st.kind === "goal" && !d.follow.length) st.kind = "all";
-        toast(t(on ? "schedule.removed" : "schedule.added"));
+        const s = d.list.find((x) => x.id === b.dataset.follow);
+        toast(t(on ? "v17e.bell_off_toast" : s?.isEstimate ? "v17e.bell_on_later" : "v17e.bell_on_toast"));
         redraw();
       });
     } else if (b.dataset.report !== undefined) {

@@ -67,7 +67,7 @@ export function teacherCard(tc, { fav = false, loggedIn = true } = {}) {
   if (!lines.length) lines.push(td((tc.categories ?? [])[0]?.name) || ""); // 경력을 안 적은 선생님은 분야만
   return html`<article class="w5cf w17cb" data-href="/teachers/${tc.id}">${favButton(tc.id, { fav, loggedIn })}${pic(tc)}
     <b><a href="/teachers/${tc.id}" aria-label="${t("home.card_label", { name: teacherName(name) })}">${name}</a></b>
-    <span class="qw">${tc.headline ? html`<q>${tc.headline}</q>` : ""}</span>
+    ${tc.anonymous ? html`<span class="w17ok">✓ ${t("v17e.id_ok")}</span>` : ""}<span class="qw">${tc.headline ? html`<q>${tc.headline}</q>` : ""}</span>
     <p class="ds">${lines.map((x) => html`<span>${x}</span>`)}</p>${metaLine(tc)}</article>`;
 }
 

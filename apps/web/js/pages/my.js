@@ -415,7 +415,7 @@ const BODY = {
         return r;
       },
       "notifications",
-      (items) => html`<div class="lst">${items.map((n) => html`<a ${n.link ? html`href="${n.link.replace(/^#/, "")}"` : ""} data-noti="${n.readAt ? "" : n.id}"><span class="st ${n.readAt ? "m" : "kf"}">${EVENT[n.event] ?? KIND[n.kind] ?? tr("w16c.noti_k_etc")}</span><div class="gr"><b>${n.title}</b><small>${[n.body, ago(n.createdAt)].filter(Boolean).join(" · ")}</small></div>${n.link ? html`<span class="chev"></span>` : ""}</a>`)}</div>`,
+      (items) => html`<div class="lst">${items.map((n) => html`<a ${n.link ? html`href="${n.link.replace(/^#/, "")}"` : ""} data-noti="${n.readAt ? "" : n.id}"><span class="st ${n.readAt ? "m" : "kf"}">${EVENT[n.event] ?? (n.link === "#/schedules" ? tr("schedule.title") : KIND[n.kind]) ?? tr("w16c.noti_k_etc")}</span><div class="gr"><b>${n.title}</b><small>${[n.body, ago(n.createdAt)].filter(Boolean).join(" · ")}</small></div>${n.link ? html`<span class="chev"></span>` : ""}</a>`)}</div>`,
       html`<p class="no">${tr("w16c.noti_empty")}.</p>`,
     );
     el.querySelector("#all").addEventListener("click", (e) => busy(e.currentTarget, async () => (await api.readNotifications(), redraw?.())));

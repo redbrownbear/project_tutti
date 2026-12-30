@@ -53,7 +53,7 @@ export async function teacherPage(el, { params }) {
           <div><i class="p">♪</i><span><small>${tr("teacher.total_comments")}</small><b>${st.commentCount ?? 0}</b></span></div>
           <div><i class="g">♥</i><span><small>${tr("v15.kp_fav")}</small><b id="favn">${st.favoriteCount ?? 0}</b></span></div>
         </div>
-        ${t.anonymous ? html`<p class="vn">${tr("teacher.anonymous_note")}</p>` : ""}
+        ${t.anonymous ? html`<p class="vn">${tr("teacher.anonymous_note")} ✓ ${tr("v17e.id_ok")}</p>` : ""}
       </div></div>
       <div class="fin fpb"><aside class="sn">${sections.map(([k, n], i) => html`<button type="button" class="${i === 0 ? "on" : ""}" data-fsc="${k}">${n}</button>`)}</aside><div class="mc">
         <div id="own"></div>

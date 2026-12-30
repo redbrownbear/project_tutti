@@ -20,6 +20,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
   el.className = "tv";
   const fix = o.status === "feedback_completed";
   const f = o.fixRequest;
+  const hit = (c) => fix && f?.pageNo === c.pageNo; // 학생이 가리킨 쪽
   const pol = session.expert?.id ? await api.expert(session.expert.id).then((r) => r.expert?.policies ?? {}).catch(() => ({})) : {};
   const rule = o.ratingRule ?? { max: 10, step: 0.5 };
   const autoDays = typeof pol.order_auto_confirm_days === "number" ? pol.order_auto_confirm_days : null;
@@ -116,7 +117,7 @@ export async function proWritePage(el, { s, comments, order: o }) {
     }
     if (n === "note") {
       return html`<h2>${fix ? t("cw.note_h_fix") : t("cw.note_h")}</h2><p class="sub">${fix ? t("cw.note_sub_fix") : t("cw.note_sub")}</p>
-        <div class="cwimgs">${pages.map((c, i) => html`<div class="cwim${d.fixed.has(c.id) ? " fx" : ""}">${thumb(c)}<small>p.${c.pageNo}${d.fixed.has(c.id) ? ` · ${t("cw.reup_new")}` : ""}</small>${fix ? html`<label class="re">${t("cw.reup")}<input type="file" data-cw-re="${c.id}" accept="image/jpeg,image/png" hidden></label>` : html`<div class="tl"><button type="button" data-cw-mv="${i}" aria-label="${t("cw.mv")}"${i ? "" : raw(" disabled")}>‹</button><button type="button" data-cw-del="${c.id}" aria-label="${t("viewer.delete")}">✕</button></div>`}</div>`)}
+        <div class="cwimgs">${pages.map((c, i) => html`<div class="cwim${d.fixed.has(c.id) ? " fx" : hit(c) ? " hit" : ""}">${thumb(c)}<small>p.${c.pageNo}${d.fixed.has(c.id) ? ` · ${t("cw.reup_new")}` : hit(c) ? ` · ${t("v17e.fix_page_hit")}` : ""}</small>${fix ? html`<label class="re">${t("cw.reup")}<input type="file" data-cw-re="${c.id}" accept="image/jpeg,image/png" hidden></label>` : html`<div class="tl"><button type="button" data-cw-mv="${i}" aria-label="${t("cw.mv")}"${i ? "" : raw(" disabled")}>‹</button><button type="button" data-cw-del="${c.id}" aria-label="${t("viewer.delete")}">✕</button></div>`}</div>`)}
           ${fix ? "" : html`<label class="cwim add"><b>＋</b><span>${t("cw.add_img")}</span><small>${t("cw.add_img_sub")}</small><input type="file" data-cw-add accept="image/jpeg,image/png" multiple hidden></label><label class="cwim add"><b>＋</b><span>${t("cw.add_pdf")}</span><small>${t("cw.add_pdf_sub")}</small><input type="file" data-cw-pdf accept="application/pdf,.pdf" hidden></label>`}</div>
         <p class="note">${s.score?.pageCount ? t("cw.note_count_of", { m: s.score.pageCount, n: pages.length }) : t("cw.note_count", { n: pages.length })}</p>`;
     }

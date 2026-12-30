@@ -179,7 +179,7 @@ export function bindMaterial(root) {
 }
 
 /** 코멘트 노트 쪽 그림(작은 그림). hit = 강조할 쪽 번호 */
-export async function pageThumbs(pages) {
+export async function pageThumbs(pages, hit = null) {
   const urls = await Promise.all(pages.map((c) => api.mediaAccess(c.attachment.mediaId).then((a) => a.url).catch(() => null)));
-  return html`<div class="oppgs">${pages.map((c, i) => html`<div class="oppg">${urls[i] ? html`<a href="${urls[i]}" target="_blank" rel="noopener"><img src="${urls[i]}" alt="p.${c.pageNo}" loading="lazy"></a>` : ""}<small>p.${c.pageNo}</small></div>`)}</div>`;
+  return html`<div class="oppgs">${pages.map((c, i) => html`<div class="oppg${hit === c.pageNo ? " hit" : ""}">${urls[i] ? html`<a href="${urls[i]}" target="_blank" rel="noopener"><img src="${urls[i]}" alt="p.${c.pageNo}" loading="lazy"></a>` : ""}<small>p.${c.pageNo}${hit === c.pageNo ? ` · ${t("v17e.fix_page_hit")}` : ""}</small></div>`)}</div>`;
 }
