@@ -359,3 +359,9 @@ html:not([lang="ko"]) .opbar li > :is(b, small), html:not([lang="ko"]) .am small
 .login.v16 .tjp { margin: 0 0 22px; font-size: 14.5px; line-height: 1.6; color: var(--sub); word-break: keep-all; }
 .login.v16 .tjb { margin: 26px 0 0; padding-top: 22px; border-top: 1px solid var(--line2); }
 .w5cf .w17ok { display: block; margin-top: 6px; font-size: 12.5px; font-weight: 700; color: #2e7d4f; }
+/* 고친 학력 · 경력 확인 중(내 프로필) */
+.v17cen { margin: 16px 0; padding: 14px 18px; border-radius: 12px; background: #fff7e8; color: #191917; font-size: 14px; line-height: 1.55; }
+.v17cen b { display: block; }
+.v17cen p { margin: 4px 0 0; white-space: pre-line; }
+.v17cen small { color: #6b6b65; font-size: 13px; }
+.v17cen.bad { background: #fff0ed; }

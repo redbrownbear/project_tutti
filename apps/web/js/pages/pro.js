@@ -25,6 +25,12 @@ const GENRE = { classical: t("genre.classical"), popular: t("genre.popular"), gu
 const DEG_ORDER = { hs: 0, un: 1, ms: 2, dr: 3 };
 const NAV = [["sh", "mp.student_view"], ["base", "ob.s_basic"], ["ct", "ob.contact"], ["field", "join.s_field"], ["who", "v15.target"], ["edu", "teacher.education"], ["car", "join.s_career"], ["me", "ob.s_intro"], ["doc", "ob.s_docs"], ["set", "my.public"]];
 
+/** 고친 학력 · 경력을 운영팀이 확인하는 중이거나 되돌아왔을 때(이때 아래 칸은 고친 내용이다) */
+const careerNote = (r) => {
+  const back = r.status === "returned";
+  return html`<div class="v17cen${back ? " bad" : ""}" role="status"><b>${t(back ? "v17e.ce_back" : "v17e.ce_wait")}</b>${back && r.note ? html`<p>${r.note}</p>` : ""}<small>${t(back ? "v17e.ce_back_d" : "v17e.ce_wait_d")}</small></div>`;
+};
+
 export async function proProfilePage(el) {
   el.className = "tv";
   el.innerHTML = String(html`<div class="wrap w15nt"><div class="pgh"><div class="eyebrow">My Page</div><h1>${t("hd.mypage")}</h1><p>${t("mp.sub")}</p></div>
@@ -78,6 +84,7 @@ export async function proProfilePage(el) {
           ...(levels1.length ? [[t("tv.target_level"), chs(levels1)]] : []),
           [t("tv.target_age"), chs((p.teachAges ?? []).map((a) => AGE_NAMES[a] ?? a))],
         ])}
+        ${p.careerReview ? careerNote(p.careerReview) : ""}
         ${sec("edu", "edu", t("teacher.education"), t("mp.recheck"), [
           [t("mp.degree"), c.degree ? (DEGREE[c.degree] ?? c.degree) : ""],
           [t("mp.schools"), edu.length ? html`<div class="w15sls">${edu.map((e) => html`<span class="w15sl"><small>${SCHOOL[e.level] ?? ""}</small>${e.school}${e.major ? ` · ${e.major}` : ""}${e.status === "enrolled" ? ` ${t("teacher.enrolled")}` : e.status === "completed" ? ` ${t("teacher.completed_course")}` : ""}</span>`)}</div>` : ""],

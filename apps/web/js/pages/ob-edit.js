@@ -1,5 +1,5 @@
 // 선생님 마이페이지 「수정」 팝업 — 시안 web v16 「내 정보 수정」: 가입의 그 단계 칸(ob-form.js)을 가운데 팝업으로 열어 고친다.
-// 학력 · 경력 · 수상을 바꾸면 그 증명 서류를 함께 올려야 저장된다(운영팀이 서류로 다시 확인). 나머지는 저장하면 바로 보인다.
+// 학력 · 경력 · 수상을 바꾸면 그 증명 서류를 함께 올려야 저장된다(운영팀이 서류로 다시 확인할 때까지 학생 화면에는 예전 내용). 나머지는 저장하면 바로 보인다.
 import { api } from "../api.js";
 import { t } from "../shared/i18n.js";
 import { busy, html, raw, toast } from "../shared/ui.js";
@@ -108,8 +108,8 @@ export function editStep(key, cur, onSaved = () => {}) {
         const fileId = await uploadOne(f, undefined, undefined, "verification");
         await api.addExpertDocument({ kind: k, title: `${docName(k)} · ${f.name}`.slice(0, 100), fileId });
       }
-      await api.updateExpertProfile({ studentView: b.studentView, career: step.k === "edu" ? { ...before.career, degree: c.degree, education: c.education, extraEducation: c.extraEducation } : { ...before.career, teaching: c.teaching, awards: c.awards, performing: c.performing, management: c.management } });
-      return need.length > 0;
+      const { profile } = await api.updateExpertProfile({ studentView: b.studentView, career: step.k === "edu" ? { ...before.career, degree: c.degree, education: c.education, extraEducation: c.extraEducation } : { ...before.career, teaching: c.teaching, awards: c.awards, performing: c.performing, management: c.management } });
+      return need.length > 0 || Boolean(profile.careerReview);
     } else {
       await api.updateExpertProfile({ headline: b.headline, bio: b.bio, specialties: b.specialties, teachingStyle: null, landingPhoto: b.landingPhoto });
       if (F.yt.trim() && !(cur.creds?.media ?? []).some((m) => m.url === F.yt.trim())) await api.addExpertMedia({ url: F.yt.trim(), title: t("tv.intro_video") });

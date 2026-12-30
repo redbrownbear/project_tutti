@@ -3314,7 +3314,7 @@ o16.su3_ph_price,예) 15000,e.g. 15000,例）15000,웹 v16 12-22 온보딩
 o16.su3_copyright,"저작권이 끝난 곡이거나, 제가 직접 필기한 해설 악보예요","The piece is out of copyright, or this is a score I annotated myself",著作権が切れた曲、または自分で書き込んだ解説楽譜です,웹 v16 12-22 온보딩
 o16.su3_start,시작하기,Start,始める,웹 v16 12-22 온보딩
 o16.ed_title,내 정보 수정,Edit my info,マイ情報の編集,웹 v16 12-22 온보딩
-o16.ed_review,저장하면 운영팀이 다시 확인해요,Our team rechecks after you save,保存すると運営チームが再確認します,웹 v16 12-22 온보딩
+o16.ed_review,저장하면 운영팀이 다시 확인해요 · 확인 전까지는 지금 내용이 보여요,Our team rechecks after you save · students see the current version until then,保存すると運営チームが再確認します・確認までは今の内容が表示されます,웹 v16 12-22 온보딩
 o16.ed_now,저장하면 학생 화면에 바로 보여요,Shown to students as soon as you save,保存するとすぐ生徒画面に表示されます,웹 v16 12-22 온보딩
 o16.ed_h,{name} 수정,Edit {name},{name}の編集,웹 v16 12-22 온보딩
 o16.ed_review_d,바꾼 내용은 아래 증명 서류와 함께 운영팀이 확인해요.,Our team checks your changes together with the documents below.,変更内容は下の証明書類とあわせて運営チームが確認します。,웹 v16 12-22 온보딩
@@ -5028,3 +5028,7 @@ v17e.fix_page_hit,학생이 가리킨 쪽,Student's pick,生徒が指したペ�
 v17e.mail_title,입학 · 서머스쿨 문의,Admission · summer school inquiries,入学・サマースクールのお問い合わせ,웹 v17 대조 2(2026-12-30)
 v17e.mail_body,{name}이 코멘트를 받은 학생에게 이메일을 공개했어요. 입학이나 서머스쿨이 궁금하면 메일로 물어보세요.,{name} shares this email with students who received comments. Write to ask about admission or summer school.,{name}がコメントを受けた生徒にメールを公開しています。入学やサマースクールについてメールで聞いてみましょう。,웹 v17 대조 2(2026-12-30)
 v17e.id_ok,레슨링크 신원 확인 완료,Identity verified by LessonLink,LessonLink本人確認済み,웹 v17 대조 2(2026-12-30)
+v17e.ce_wait,고친 학력 · 경력을 운영팀이 확인하고 있어요,Our team is checking your updated education and career,変更した学歴・経歴を運営チームが確認しています,웹 v17 대조 2(2026-12-30)
+v17e.ce_wait_d,확인이 끝나면 학생 화면에 보여요. 그때까지는 예전 내용이 보여요.,Students will see it once we finish. Until then they see the previous version.,確認が終わると生徒画面に表示されます。それまでは以前の内容が表示されます。,웹 v17 대조 2(2026-12-30)
+v17e.ce_back,고친 학력 · 경력을 확인할 수 없었어요,We couldn't confirm your updated education and career,変更した学歴・経歴を確認できませんでした,웹 v17 대조 2(2026-12-30)
+v17e.ce_back_d,학생 화면에는 예전 내용이 보여요. 아래에서 고치거나 서류를 다시 올려 주세요.,Students still see the previous version. Edit it below or upload the document again.,生徒画面には以前の内容が表示されています。下で修正するか書類をもう一度アップしてください。,웹 v17 대조 2(2026-12-30)
