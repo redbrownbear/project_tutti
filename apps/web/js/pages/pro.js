@@ -93,7 +93,7 @@ export async function proProfilePage(el) {
           [t("join.headline"), p.headline],
           [t("join.bio"), p.bio ? html`<p class="w15pre">${p.bio}</p>` : ""],
           [t("tv.style"), p.teachingStyle ? html`<p class="w15pre">${p.teachingStyle}</p>` : ""],
-          [t("tv.intro_video"), (creds.media ?? []).length ? html`<span class="w15no">${(creds.media ?? []).map((m) => (m.hiddenAt ? `${m.url} (${tr("pro.media_hidden")}${m.hiddenReason ? ` · ${m.hiddenReason}` : ""})` : m.url)).join(" · ")}</span>` : ""],
+          [t("tv.intro_video"), (creds.media ?? []).length ? html`<span class="w15no">${(creds.media ?? []).map((m) => (m.hiddenAt ? `${m.url} (${t("pro.media_hidden")}${m.hiddenReason ? ` · ${m.hiddenReason}` : ""})` : m.url)).join(" · ")}</span>` : ""],
         ])}
         ${sec("doc", "", t("ob.s_docs"), t("mp.docs_sub"), [
           [t("mp.doc_edu"), docRow(docsOf("education"))],
