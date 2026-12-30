@@ -1,6 +1,7 @@
 import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
 import { notify } from '../notifications/notify.js';
+import { sendScheduleAlarms } from '../ops/scheduleAlarms.js';
 import { recordNoResponse } from '../orders/noResponse.js';
 import { escalateOverdueFixRequests } from '../orders/fixRequests.js';
 import { expireLessonRequests, refundUnacceptedLessons } from '../orders/lessons.js';
@@ -28,6 +29,8 @@ export type OrderJobResult = {
   /** 답 기한이 지난 레슨 시간 변경 요청 · 그중 취소 · 전액 환불된 것(하루 옮기기) */
   lessonChangesExpired: number;
   lessonChangesRefunded: number;
+  /** 일정 마감 알림(3일 전 · 하루 전)을 받은 사람 수 */
+  scheduleAlarms: number;
   errors: number;
 };
 
@@ -102,6 +105,8 @@ export async function runOrderJobs(db: Db, pg: PaymentDeps | undefined): Promise
   const fixRequestsEscalated = await step('fix requests', 0, () => escalateOverdueFixRequests(db));
   const changes = await step('lesson changes', { expired: 0, refunded: 0 }, () => expireLessonChanges(db, pg));
 
+  const scheduleAlarms = await step('schedule alarms', 0, () => sendScheduleAlarms(db));
+
   return {
     overdueRefunded,
     autoConfirmed,
@@ -115,6 +120,7 @@ export async function runOrderJobs(db: Db, pg: PaymentDeps | undefined): Promise
     materialFixExpired,
     lessonChangesExpired: changes.expired,
     lessonChangesRefunded: changes.refunded,
+    scheduleAlarms,
     errors,
   };
 }

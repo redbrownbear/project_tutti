@@ -26,10 +26,12 @@ type ScheduleRow = {
   place: string | null;
   url: string | null;
   note: string | null;
+  is_estimate: boolean;
+  video_screening: boolean;
   is_active: boolean;
 };
 const SCHEDULE_SELECT = `select s.id, s.category_id, c.name as category_name, s.kind, s.scope, s.title, s.starts_on::text, s.ends_on::text,
-       s.apply_ends_on::text, s.place, s.url, s.note, s.is_active
+       s.apply_ends_on::text, s.place, s.url, s.note, s.is_estimate, s.video_screening, s.is_active
   from schedules s left join categories c on c.id = s.category_id`;
 const toSchedule = (r: ScheduleRow) => ({
   id: r.id,
@@ -44,6 +46,8 @@ const toSchedule = (r: ScheduleRow) => ({
   place: r.place,
   url: r.url,
   note: r.note,
+  isEstimate: r.is_estimate,
+  videoScreening: r.video_screening,
   isActive: r.is_active,
 });
 
@@ -61,6 +65,10 @@ const scheduleBody = z
     place: z.string().trim().max(200).nullable().optional(),
     url: z.string().trim().max(500).regex(/^https?:\/\//).nullable().optional(),
     note: z.string().trim().max(1000).nullable().optional(),
+    /** 올해 공지 전이라 작년 날짜로 적은 일정 */
+    isEstimate: z.boolean().optional(),
+    /** 영상으로 심사하는 일정 */
+    videoScreening: z.boolean().optional(),
     isActive: z.boolean().optional(),
   })
   .strict();
@@ -206,9 +214,9 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     if (b.endsOn && b.endsOn < b.startsOn) throw new BadRequest('끝나는 날이 시작일보다 빨라요.');
     const row = (
       await deps.db.query<{ id: string }>(
-        `insert into schedules (category_id, kind, title, starts_on, ends_on, apply_ends_on, place, url, note, is_active, created_by, scope)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
-        [b.categoryId ?? null, b.kind, b.title, b.startsOn, b.endsOn ?? null, b.applyEndsOn ?? null, b.place ?? null, b.url ?? null, b.note ?? null, b.isActive ?? true, c.get('user').id, b.scope ?? null],
+        `insert into schedules (category_id, kind, title, starts_on, ends_on, apply_ends_on, place, url, note, is_active, created_by, scope, is_estimate, video_screening)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
+        [b.categoryId ?? null, b.kind, b.title, b.startsOn, b.endsOn ?? null, b.applyEndsOn ?? null, b.place ?? null, b.url ?? null, b.note ?? null, b.isActive ?? true, c.get('user').id, b.scope ?? null, b.isEstimate ?? false, b.videoScreening ?? false],
       )
     ).rows[0]!;
     return c.json({ id: row.id }, 201);
@@ -227,6 +235,8 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
       ['place', 'place'],
       ['url', 'url'],
       ['note', 'note'],
+      ['isEstimate', 'is_estimate'],
+      ['videoScreening', 'video_screening'],
       ['isActive', 'is_active'],
     ];
     const params: unknown[] = [id];
