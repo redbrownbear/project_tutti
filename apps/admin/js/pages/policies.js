@@ -18,7 +18,7 @@ const OBJ = {
 // 숫자 목록 칸(쉼표로 입력)
 const LIST = new Set(["optionsKrw"]);
 // 켬 · 끔 값
-const BOOL = new Set(["text_alerts_enabled", "settlement_weekly", "trade_open", "bank_auto_transfer_enabled", "tax_rrn_open", "business_teacher_withholding", "customer_info_required", "payout_identity_required", "settlement_biz_doc_required", "settlement_bankbook_doc_required", "payout_account_open", "payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "teacher_preregistration_open", "teacher_business_required", "self_settlement_enabled"]);
+const BOOL = new Set(["text_alerts_enabled", "settlement_weekly", "trade_open", "bank_auto_transfer_enabled", "tax_rrn_open", "business_teacher_withholding", "customer_info_required", "payout_identity_required", "settlement_biz_doc_required", "settlement_bankbook_doc_required", "payout_account_open", "payment_test_mode", "lesson_room_test_mode", "lesson_recording_enabled", "face_blur_auto_enabled", "teacher_preregistration_open", "teacher_business_required", "career_edit_review", "self_settlement_enabled"]);
 // 글자 값
 const TEXT = new Set(["text_test_numbers"]);
 // 날짜 · 시각 값(한국 시간으로 넣고 보여 준다, 서버에는 +09:00이 붙은 ISO로)
@@ -67,6 +67,7 @@ const META = {
   expert_no_response_pause_count: ["선생님", "무응답 휴면", "이 횟수가 되면 새 신청을 멈춰요", "번"],
   teacher_preregistration_open: ["선생님", "사전 등록 받는 중", "출시 전. 심사 신청 때 사전 등록으로 표시"],
   teacher_business_required: ["선생님", "사업자등록증 필수", "심사 신청 · 승인 때 확인"],
+  career_edit_review: ["선생님", "고친 학력 · 경력 확인", "켜면 승인된 선생님이 고친 내용은 경력 서류 확인에서 확인한 뒤 학생 화면에 보여요"],
   file_retention_days: ["영상 · 파일", "제출 파일 보관", "", "일"],
   voice_feedback_retention_days: ["영상 · 파일", "음성 코멘트 보관", "", "일"],
   feedback_page_retention_days: ["영상 · 파일", "코멘트 노트 보관", "", "일"],

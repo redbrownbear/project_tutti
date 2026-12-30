@@ -38,6 +38,7 @@ export async function dashboardPage(el) {
         const later = [
           ["선생님 심사", d.pendingExperts, "#/experts"],
           ["경력 서류 확인", d.pendingDocuments, "#/documents"],
+          ["고친 학력 · 경력 확인", d.pendingCareerEdits, "#/documents"],
           ["소개 영상 검수", d.pendingMedia, "#/videos"],
           ["이름 가리기 심사", d.pendingAnonymity, "#/anonymity"],
           ["악보마켓 이름 옆 경력 확인", d.pendingCareerLines, "#/career-lines"],

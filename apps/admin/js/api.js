@@ -67,6 +67,8 @@ export const api = {
   anonymityFile: (expertId) => client.get(`/admin/experts/${expertId}/anonymity/file`),
   reviewAnonymity: (expertId, approve, note) => client.post(`/admin/experts/${expertId}/anonymity`, { approve, ...(note ? { note } : {}) }),
   revokeAnonymity: (expertId, note) => client.post(`/admin/experts/${expertId}/anonymity/revoke`, { note }),
+  careerEdits: (expertId) => client.get("/admin/career-edits", expertId ? { query: { expertId } } : {}),
+  reviewCareerEdit: (expertId, approve, requestedAt, note) => client.post(`/admin/experts/${expertId}/career-edit`, { approve, requestedAt, ...(note ? { note } : {}) }),
   careerLines: (status = "pending") => client.get("/admin/career-lines", { query: { status } }),
   reviewCareerLine: (expertId, action, careerLine, note) =>
     client.post(`/admin/experts/${expertId}/career-line`, { action, careerLine, ...(note ? { note } : {}) }),

@@ -28,16 +28,19 @@ function savedOpen() {
 }
 const open = new Set(savedOpen() ?? MENU.filter((g) => g.open).map((g) => g.group));
 
+/** 메뉴 옆 처리 대기 수. 한 화면에서 여러 가지를 보면 더한다 */
+const waiting = (m) => [m.badge ?? []].flat().reduce((a, k) => a + Number(badges[k] ?? 0), 0);
+
 function drawNav() {
   const item = (m) => {
-    const n = m.badge ? badges[m.badge] : 0;
+    const n = waiting(m);
     return html`<a href="#${m.path}" data-path="${m.path}" class="${m.path === current ? "on" : ""}">${m.label}${n ? html`<em aria-label="처리 대기 ${n}건">${n}</em>` : ""}</a>`;
   };
   nav.innerHTML = String(html`${MENU.map((g) => {
     if (!g.group) return g.items.map(item);
     const on = open.has(g.group);
     // 접힌 묶음은 안에 있는 처리 대기 수를 제목 옆에 모아 보인다
-    const sum = on ? 0 : g.items.reduce((a, m) => a + (m.badge ? Number(badges[m.badge] ?? 0) : 0), 0);
+    const sum = on ? 0 : g.items.reduce((a, m) => a + waiting(m), 0);
     const head = g.later
       ? html`<button type="button" class="ngh later" data-group="${g.group}" aria-expanded="${on ? "true" : "false"}"><span>출시 뒤 메뉴 ${on ? "접기" : "보기"}</span><em>${g.items.length}</em></button>`
       : html`<button type="button" class="ngh" data-group="${g.group}" aria-expanded="${on ? "true" : "false"}"><span>${g.group}<i></i></span>${sum ? html`<em aria-label="처리 대기 ${sum}건">${sum}</em>` : ""}</button>`;

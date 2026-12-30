@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { dateText } from "../dates.js";
 import { PROVIDER } from "../labels.js";
 import { busy, bytesText, confirmDialog, esc, html, msText, raw, state, toast, view } from "../shared/ui.js";
+import { careerEdits } from "./careerEdits.js";
 import { openDocument } from "./experts.js";
 import { fillCounts, krw, link, mask, maxText, mini, onFilter, onTabs, orderNo, reasonFields, reasonText, select, tabsHtml } from "./kit.js";
 import { openOrder } from "./orders.js";
@@ -33,7 +34,8 @@ async function reviewList(el, { query }, tab) {
   el.innerHTML = String(html`${tabsHtml(tabs, status)}<form class="bar" id="f"><input type="hidden" name="status" value="${status}"><input class="in q" name="q" value="${q}" placeholder="${hint}" aria-label="${hint}"><span class="sp"></span><span class="cnt" id="n"></span></form>
     <p class="note">${docs
       ? html`<b>확인할 것</b> 이름 · 학교 · 학위 · 발급 번호가 신청서와 같은지. 확인하면 선생님 프로필에 「경력 확인됨」이 붙어요.`
-      : html`<b>확인할 것</b> 본인 영상인지 · 분야와 맞는지 · 서비스 밖 연락처나 다른 사이트 홍보가 없는지 · 제3자(제자 · 미성년자)가 나오는지 · 방송 · 음반 영상이 아닌지.`}</p><div id="list"></div>`);
+      : html`<b>확인할 것</b> 본인 영상인지 · 분야와 맞는지 · 서비스 밖 연락처나 다른 사이트 홍보가 없는지 · 제3자(제자 · 미성년자)가 나오는지 · 방송 · 음반 영상이 아닌지.`}</p>${docs && status === "pending" ? raw('<div id="edits"></div>') : ""}<div id="list"></div>`);
+  if (el.querySelector("#edits")) careerEdits(el.querySelector("#edits"));
   onTabs(el, (k) => (location.hash = link(path, { status: k, q })));
   onFilter(el.querySelector("#f"), (v) => (location.hash = link(path, v)));
   const listEl = el.querySelector("#list");

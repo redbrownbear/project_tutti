@@ -39,7 +39,7 @@ export const MENU = [
       { path: "/referrals", label: "추천인 순위", desc: "추천인 코드를 적고 가입한 선생님 · 추천 보상", page: referralsPage },
       { path: "/experts", label: "선생님 심사", badge: "pendingExperts", desc: "가입 · 인증 심사(학력 · 재직 · 생년 · 입상)", page: expertsPage },
       { path: "/anonymity", label: "이름 가리기 심사", badge: "pendingAnonymity", desc: "선생님 「내 정보 → 공개 설정」에서 들어온 신청 · 사유 확인 · 승인 / 반려", page: anonymityPage },
-      { path: "/documents", label: "경력 서류 확인", badge: "pendingDocuments", desc: "학력 · 재직 · 입상 서류를 확인하면 프로필에 '경력 확인됨'이 붙어요", page: credentialsPage },
+      { path: "/documents", label: "경력 서류 확인", badge: ["pendingDocuments", "pendingCareerEdits"], desc: "학력 · 재직 · 입상 서류를 확인하면 프로필에 '경력 확인됨'이 붙어요", page: credentialsPage },
       { path: "/videos", label: "소개 영상 검수", badge: "pendingMedia", desc: "선생님 프로필에 공개되는 영상의 검수 · 노출 관리", page: videosPage },
       { path: "/notes", label: "악보마켓", badge: "pendingNotes", desc: "선생님이 올리거나 보관함에서 판매 신청한 악보 검수 · 가격 · 맛보기 · 판매", page: notesPage },
     ],
