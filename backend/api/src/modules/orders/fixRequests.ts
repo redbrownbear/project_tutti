@@ -24,6 +24,8 @@ export type FixRequest = {
   orderId: string;
   reasonCode: FixReason;
   body: string | null;
+  /** 학생이 가리킨 코멘트 노트 쪽(선택) */
+  pageNo: number | null;
   status: FixStatus;
   respondBy: string | null;
   replyBody: string | null;
@@ -39,6 +41,7 @@ type Row = {
   order_id: string;
   reason_code: FixReason;
   body: string | null;
+  page_no: number | null;
   status: FixStatus;
   respond_by: string | null;
   reply_body: string | null;
@@ -50,7 +53,7 @@ type Row = {
 };
 
 const cols = (p = '') =>
-  `${p}id, ${p}order_id, ${p}reason_code, ${p}body, ${p}status, ${p}respond_by::text, ${p}reply_body, ${p}resolved_at::text,
+  `${p}id, ${p}order_id, ${p}reason_code, ${p}body, ${p}page_no, ${p}status, ${p}respond_by::text, ${p}reply_body, ${p}resolved_at::text,
    ${p}escalated_at::text, ${p}escalated_by, ${p}closed_note, ${p}created_at::text`;
 const COLS = cols();
 
@@ -60,6 +63,7 @@ function toFix(r: Row): FixRequest {
     orderId: r.order_id,
     reasonCode: r.reason_code,
     body: r.body,
+    pageNo: r.page_no,
     status: r.status,
     respondBy: r.respond_by,
     replyBody: r.reply_body,
@@ -118,7 +122,7 @@ export async function createFixRequest(
   db: Db,
   buyerId: string,
   orderId: string,
-  input: { reasonCode: FixReason; body?: string | undefined },
+  input: { reasonCode: FixReason; body?: string | undefined; pageNo?: number | undefined },
 ): Promise<FixRequest> {
   const body = input.body?.trim() || null;
   if (input.reasonCode === 'other' && !body) throw new ApiError(400, 'validation', '기타를 고르면 내용을 적어 주세요.');
@@ -131,9 +135,9 @@ export async function createFixRequest(
     const hours = await getSetting<number>(tx, 'comment_fix_reply_days');
     const respondBy = typeof hours === 'number' && hours > 0 ? `now() + make_interval(secs => ${Math.round(hours * 86400)})` : 'null';
     await tx.query(
-      `insert into comment_fix_requests (order_id, buyer_id, expert_id, reason_code, body, respond_by)
-       values ($1, $2, $3, $4, $5, ${respondBy})`,
-      [orderId, buyerId, o.expert_id, input.reasonCode, body],
+      `insert into comment_fix_requests (order_id, buyer_id, expert_id, reason_code, body, page_no, respond_by)
+       values ($1, $2, $3, $4, $5, $6, ${respondBy})`,
+      [orderId, buyerId, o.expert_id, input.reasonCode, body, input.pageNo ?? null],
     );
     await notify(tx, o.expert_id, {
       kind: 'order',
