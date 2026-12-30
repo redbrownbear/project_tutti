@@ -89,6 +89,8 @@ describe('하이픈 송금', () => {
     ['시간 초과', new Error('timeout')],
     ['HTTP 502', 502],
     ['N 전문 실패', { successYn: 'N', replyCode: '9999', replyMessage: '확인 필요' }],
+    ['KS05 중복', { successYn: 'N', replyCode: 'KS05' }],
+    ['KS99 처리 중', { successYn: 'N', replyCode: 'KS99' }],
     ['W 시간 초과', { successYn: 'W' }],
     ['R 재시도 필요', { successYn: 'R' }],
     ['모르는 모양', { hello: 1 }],
@@ -124,6 +126,17 @@ describe('하이픈 송금', () => {
     const again = await approvedAgain();
     expect(again).not.toBe(id);
     expect(h.sends().map((c) => c.body.seqNo)).toEqual(['000000', '000001']);
+  });
+
+  it('송금 전에 거절된 코드(잔액 부족 KS11)는 실패. 조회가 거절된 코드(KS19)는 송금 실패로 보지 않는다', async () => {
+    h.send = { successYn: 'N', replyCode: 'KS11', replyMessage: '잔액부족' };
+    const id = await approved();
+    expect(await row(id)).toMatchObject({ status: 'failed', failure_reason: expect.stringContaining('KS11') });
+    h.send = new Error('timeout');
+    h.look = { successYn: 'N', replyCode: 'KS19' };
+    const next = await approvedAgain();
+    await sync();
+    expect((await row(next)).status).toBe('unknown');
   });
   async function approvedAgain(): Promise<string> {
     const id = (await w.json(await w.call('POST', '/admin/bank-payouts', A))).payouts[0].id;
