@@ -55,9 +55,8 @@ export type OwnExpertProfile = {
   studentView: StudentView | null;
 };
 
-/** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다. 이메일은 선생님이 공개를 켠 때만(웹 v15 마이페이지) */
+/** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다. */
 export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'birthYear' | 'careerLineStatus' | 'careerLineNote' | 'studentView'> & {
-  publicEmail: string | null;
   /** 선생님 카드에 보일 경력(3개까지) · 상세 맨 위 이름 아래에 보일 경력(4개까지). 선생님이 고른 것, 안 골랐으면 기본값 */
   cardItems: ShownItem[];
   heroItems: ShownItem[];
@@ -135,7 +134,6 @@ export type ProfileRow = {
   anon_status: string;
   photo_file_id: string | null;
   landing_photo: boolean;
-  public_email: string | null;
   student_view: StudentView | null;
 };
 
@@ -144,7 +142,6 @@ export const PROFILE_COLS = `
          p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card,
          p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.career_line_status, p.career_line_note, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status, p.photo_file_id, p.student_view,
          p.landing_photo_agreed_at is not null as landing_photo,
-         case when p.contact_email_public then p.contact_email end as public_email,
          coalesce((
            select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name, 'genre', c.genre)
                            order by pc.sort_order, c.sort_order, c.name)
@@ -198,7 +195,7 @@ export function toPublic(r: ProfileRow): PublicExpert {
   // 대표 경력 한 줄은 운영팀이 확인한 것만 공개(admin v7)
   if (cls !== 'verified') rest.careerLine = null;
   const { card, chips } = resolveStudentView(rest.career, view);
-  const pub: PublicExpert = { ...rest, publicEmail: r.public_email ?? null, cardItems: card, heroItems: chips };
+  const pub: PublicExpert = { ...rest, cardItems: card, heroItems: chips };
   // 선생님이 학생 화면에서 뺀 것은 아예 내려주지 않는다(화면에서만 가리지 않게)
   pub.career = visibleCareer(rest.career, view);
   if (view?.en === false) pub.englishName = null;
@@ -207,7 +204,6 @@ export function toPublic(r: ProfileRow): PublicExpert {
     pub.displayName = maskName(pub.displayName);
     pub.englishName = null;
     pub.photoId = null;
-    pub.publicEmail = null;
   }
   if (!pub.photoId) pub.landingPhoto = false;
   return pub;

@@ -119,6 +119,8 @@ export type OrderDetail = Order & {
   fixRequest: FixRequest | null;
   /** 지금 새 보완 요청을 낼 수 있으면 그 마감(수강생에게만) */
   fixRequestOpenUntil: string | null;
+  /** 코멘트를 받은 학생에게만: 선생님이 공개를 켠 이메일(입학 · 서머스쿨 문의용). 이름을 가린 선생님은 null */
+  expertEmail: string | null;
   /** 선생님이 지금 마감을 미룰 수 있으면 몇 시간(선생님에게만) */
   deadlineExtendHours: number | null;
 } & Partial<TeacherView>;
@@ -426,6 +428,15 @@ export async function getOrderRow(db: SqlExecutor, id: string): Promise<Order | 
   return row ? toOrder(row) : null;
 }
 
+/** 선생님이 「이메일 공개」를 켰으면 그 주소. 이름을 가린 선생님은 켜 두었어도 주지 않는다 */
+async function sharedEmail(db: SqlExecutor, expertId: string): Promise<string | null> {
+  const { rows } = await db.query<{ email: string | null }>(
+    `select contact_email as email from expert_profiles where user_id = $1 and contact_email_public and anon_status is distinct from 'approved'`,
+    [expertId],
+  );
+  return rows[0]?.email ?? null;
+}
+
 /**
  * 구매자나 전문가 본인에게만 보인다. 남의 주문은 있는지도 알려 주지 않게 null.
  * 주문 행을 확인한 뒤 나머지 읽기는 서로 기대지 않아 한꺼번에 보낸다 — 그래서 트랜잭션(tx)이 아닌 db로만 부른다.
@@ -434,7 +445,7 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
   const order = await getOrderRow(db, id);
   if (!order || (order.buyerId !== userId && order.expertId !== userId)) return null;
   const isBuyer = order.buyerId === userId;
-  const [history, feedback, ratingRule, lesson, review, question, fixRequest, openUntil, extendHours, noResp, teacher] = await Promise.all([
+  const [history, feedback, ratingRule, lesson, review, question, fixRequest, openUntil, extendHours, noResp, teacher, contact] = await Promise.all([
     db.query<{
       from_status: OrderStatus | null;
       to_status: OrderStatus;
@@ -456,6 +467,7 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
     isBuyer ? null : deadlineExtendHours(db, order),
     db.query<{ stage: 'accept' | 'deliver' }>('select stage from expert_no_responses where order_id = $1 order by id desc limit 1', [id]),
     isBuyer ? null : teacherViews(db, [order]),
+    isBuyer && order.deliveredAt ? sharedEmail(db, order.expertId) : null,
   ]);
   return {
     ...order,
@@ -469,6 +481,7 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
     question,
     fixRequest,
     fixRequestOpenUntil: openUntil,
+    expertEmail: contact,
     deadlineExtendHours: extendHours,
     noResponse: noResp.rows[0]?.stage ?? null,
     history: history.rows.map((h) => ({
