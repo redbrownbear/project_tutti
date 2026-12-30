@@ -47,7 +47,7 @@ jobs:
       # 2026-12-29 사용자: DEV에서 정산 계좌 등록 · 본인인증(PASS) · 주민등록번호 받기를 모두 켠다 — 12.27에 만든 계좌 · 서류 · 세무 정보 화면을 팀이 눌러 볼 수 있게.
       # DEV의 본인인증은 연습용(IDENTITY_PROVIDER=test, 적은 이름을 인증된 것으로 침)이고, 실제 PASS는 인증 업체 계약 뒤에 붙인다. 가짜 번호만 넣는다
       # 2026-12-29 사용자: 알림톡 · 문자도 키만 넣으면 되게 켠다 — 솔라피 키가 없으면 기록만 남고, 있어도 DEV는 정책 text_test_numbers에 적은 번호로만 나간다
-      policy_preset: '{"settings":{"settlement_weekly":true,"settlement_week_start":1,"settlement_week_payday":3,"business_teacher_withholding":false,"payout_account_open":true,"payout_identity_required":true,"tax_rrn_open":true,"text_alerts_enabled":true},"fees":{"crit":{"rateBp":1500,"fixedKrw":0}}}'
+      policy_preset: '{"settings":{"settlement_weekly":true,"settlement_week_start":1,"settlement_week_payday":1,"business_teacher_withholding":false,"payout_account_open":true,"payout_identity_required":true,"tax_rrn_open":true,"text_alerts_enabled":true},"fees":{"crit":{"rateBp":1500,"fixedKrw":0}}}'
       # 2026-12-15 사용자: DEV는 카카오 · 네이버 · Google 로그인 없이 테스트 계정(아이디 · 비밀번호)만
       dev_access_domains: none
       dev_access_accounts: pg-review@lesson-link.co,pg-teacher@lesson-link.co,student001@lesson-link.co,student002@lesson-link.co,student003@lesson-link.co,student004@lesson-link.co,student005@lesson-link.co,student006@lesson-link.co,student007@lesson-link.co,student008@lesson-link.co,student009@lesson-link.co,student010@lesson-link.co,teacher001@lesson-link.co,teacher002@lesson-link.co,teacher003@lesson-link.co,teacher004@lesson-link.co,teacher005@lesson-link.co,teacher006@lesson-link.co,teacher007@lesson-link.co,teacher008@lesson-link.co,teacher009@lesson-link.co,teacher010@lesson-link.co,teacher011@lesson-link.co
