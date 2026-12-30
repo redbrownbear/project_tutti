@@ -9,6 +9,10 @@ on:
       password:
         description: "테스트 계정 비밀번호(8자 이상)"
         required: true
+      pay_check:
+        description: "결제 확인용 100원 상품도 올리기(먼저 LIVE 정책의 최저 가격 · 가격 단위를 100으로)"
+        type: boolean
+        default: false
 
 jobs:
   seed:
@@ -31,6 +35,7 @@ jobs:
       - name: 테스트 계정 · 선생님 상품 만들기
         env:
           SEED_PASSWORD: ${{ inputs.password }}
+          ADD_PAY_CHECK: ${{ inputs.pay_check && '1' || '' }}
         run: |
           echo "::add-mask::$SEED_PASSWORD"
           export API_BASE=$(node -e 'import("./scripts/hosting-env.mjs").then(m=>console.log(m.hostingEnvs.live.overrides.apiBaseUrl))')
