@@ -5,7 +5,9 @@ import { ApiError } from '../../lib/errors.js';
 import { getSettings } from '../../lib/settings.js';
 import type { NoteKind } from './service.js';
 import { publicNameSql } from '../experts/publicName.js';
-import { PROFESSOR_ROLES } from '../experts/profileFields.js';
+import type { Career } from '../experts/profileFields.js';
+import { resolveStudentView, shownText } from '../experts/studentView.js';
+import type { StudentView } from '../experts/studentView.js';
 
 export const MARKET_SORTS = ['popular', 'rating', 'reviews', 'recent', 'price', 'price_desc'] as const;
 export type MarketSort = (typeof MARKET_SORTS)[number];
@@ -53,7 +55,8 @@ type Row = {
   category_name: string;
   expert_id: string;
   expert_name: string | null;
-  career_line: string | null;
+  career: Career | null;
+  student_view: StudentView | null;
   anonymous: boolean;
   purchases: number;
   rating: string | null;
@@ -67,14 +70,9 @@ type Row = {
 };
 
 const PAID = `o.status in ('paid', 'completed')`;
-// 선생님 이름 옆 경력(12.27 시안): 선생님이 따로 적던 「대표 경력 한 줄」을 없애고 가입 때 적은 경력에서 자동으로 고른다 —
-// 재직 · 출강(첫 학교 + 교수/출강) → 입상(첫 줄) → 연주 활동 · 소속(첫 줄) 순으로 처음 있는 것 하나. 익명으로 파는 선생님은 보여 주지 않는다(누구인지 드러나므로)
-const AUTO_CAREER_LINE = `case when coalesce(ep.anon_status = 'approved', false) then null else coalesce(
-           nullif(concat_ws(' ', ep.career->'teaching'->0->>'school',
-             case when ep.career->'teaching'->0->>'role' in (${PROFESSOR_ROLES.map((r) => `'${r}'`).join(', ')}) then '교수'
-                  when ep.career->'teaching'->0->>'school' is not null then '출강' end), ''),
-           ep.career->'awards'->0->>'title',
-           ep.career->'performing'->>0) end`;
+// 선생님 이름 옆 경력(웹 v17): 선생님이 「학생 화면 넘겨 보며 고르기」에서 고른 하나(「넣지 않기」면 없음).
+// 안 골랐으면 재직 · 출강(교수 먼저) → 입상(국제 먼저) → 연주 활동 · 소속 → 학력 순으로 하나(experts/studentView.ts).
+// 익명으로 파는 선생님은 보여 주지 않는다(누구인지 드러나므로)
 // 판매 수 · 별점은 악보마다 따로 세지 않고 한 번에 묶어 센 뒤 붙인다(순위를 매기려면 판매 중인 악보가 모두 필요하다)
 const BASE = `
   with sold as (
@@ -101,7 +99,7 @@ const BASE = `
          (select count(*) from comment_note_pages p where p.note_id = r.id)::int as page_count,
          c.id as category_id, c.name as category_name, r.expert_id,
          ${publicNameSql('ep')} as expert_name,
-         ${AUTO_CAREER_LINE} as career_line, coalesce(ep.anon_status = 'approved', false) as anonymous,
+         ep.career, ep.student_view, coalesce(ep.anon_status = 'approved', false) as anonymous,
          r.purchases, st.rating, coalesce(st.review_count, 0) as review_count,
          r.wk_rank::int as rank, r.prev_rank_raw::int as prev_rank, r.hot_rank::int as hot_rank, r.kind_count::int as kind_count,
          r.created_at > now() - make_interval(days => $1::int) as is_new
@@ -136,7 +134,7 @@ function toMarket(r: Row, hotCount: number): MarketNote {
     tagline: r.tagline,
     includes: r.includes ?? [],
     category: { id: r.category_id, name: r.category_name },
-    expert: { id: r.expert_id, displayName: r.expert_name, careerLine: r.career_line, anonymous: r.anonymous },
+    expert: { id: r.expert_id, displayName: r.expert_name, careerLine: r.anonymous ? null : shownText(resolveStudentView(r.career, r.student_view).mk), anonymous: r.anonymous },
     purchaseCount: r.purchases,
     rating: r.rating === null ? null : Number(r.rating),
     reviewCount: r.review_count,

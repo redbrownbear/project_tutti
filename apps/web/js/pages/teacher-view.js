@@ -28,8 +28,20 @@ export function topEducation(tc) {
   return edu[0] ?? null;
 }
 
-/** 선생님 찾기 카드의 주요 스펙(최대 3개): 재직 · 출강 / 가장 센 입상 · 경력(국제 먼저) / 최종 학력 */
+const SAID = /학사|석사|박사|졸업|수료|최고연주자/;
+/** 경력 하나를 화면 한 줄로(서버 cardItems · heroItems, 미리보기의 student-view.js). 서버 studentView.ts shownText와 같은 말 */
+export function itemText(x) {
+  if (x.k === "af") return `${x.school} ${teachRole(x.role)}`;
+  if (x.k !== "ed") return x.text;
+  if ("course" in x) return [x.school, x.course].filter(Boolean).join(" ");
+  if (SAID.test(x.school)) return x.school;
+  const end = x.status === "enrolled" ? t("teacher.enrolled") : x.status === "completed" ? t("teacher.completed_course") : { hs: t("sh.grad"), un: t("sh.grad"), ms: DEGREE.ms, dr: "" }[x.level];
+  return `${x.school} ${end ?? ""}`.trim();
+}
+
+/** 선생님 찾기 카드의 주요 스펙(최대 3개): 선생님이 고른 것(서버 cardItems). 없으면 재직 · 출강 / 가장 센 입상 · 경력(국제 먼저) / 최종 학력 */
 export function specLines(tc) {
+  if (tc.cardItems) return tc.cardItems.map(itemText);
   const c = tc.career ?? {};
   const out = [];
   const teach = (c.teaching ?? [])[0];
@@ -42,8 +54,9 @@ export function specLines(tc) {
   return out.slice(0, 3);
 }
 
-/** 히어로 라벨(웹 v16, 최대 4개): 재직 · 출강 한 곳 → 높은 학위 학교 둘 → 심사(없으면 가장 센 입상) */
+/** 히어로 라벨(최대 4개): 선생님이 고른 것(서버 heroItems). 없으면 재직 · 출강 한 곳 → 높은 학위 학교 둘 → 심사(없으면 가장 센 입상) */
 export function heroChips(tc) {
+  if (tc.heroItems) return tc.heroItems.length ? html`<div class="crd">${tc.heroItems.map((x) => html`<span>${itemText(x)}</span>`)}</div>` : "";
   const c = tc.career ?? {};
   const chips = [];
   const teach = (c.teaching ?? [])[0];
@@ -101,9 +114,10 @@ export function bindIntroVideo(root) {
 
 /** 선생님 소개 칸 본문: 자기소개 → 이런 학생을 가르쳐요 → 가르치는 방식 → 소개 영상 */
 export function aboutHtml(tc, media) {
+  const targets = targetTable(tc);
   const bio = (tc.bio ?? "").split(/\n+/).map((p) => p.trim()).filter(Boolean);
-  return html`${bio.length ? html`<div class="abt x">${bio.map((p) => html`<p>${p}</p>`)}</div>` : html`<p class="sub">${t("teacher.no_bio")}</p>`}
-    ${targetTable(tc)}
+  return html`${bio.length ? html`<div class="abt x">${bio.map((p) => html`<p>${p}</p>`)}</div>` : targets || introVideo(media) ? "" : html`<p class="sub">${t("teacher.no_bio")}</p>`}
+    ${targets}
     ${tc.teachingStyle ? html`<h6>${t("tv.style")}</h6><p class="w15how" style="white-space:pre-line">${tc.teachingStyle}</p>` : ""}
     ${introVideo(media, tc.anonymous ? "" : tc.displayName ?? "")}`;
 }

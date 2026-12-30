@@ -4,8 +4,9 @@ import { api } from "../api.js";
 import { t } from "../shared/i18n.js";
 import { busy, html, raw, toast } from "../shared/ui.js";
 import { checkPhoto, uploadOne } from "../upload.js";
-import { previewTc, wherePopup } from "./join.js";
+import { wherePopup } from "./join.js";
 import { DOCS, STEPS, careerPopup, check, docName, docNeed, errBox, formState, grp, hasCareer, loadSchools, markErrors, missing, onChange, onClick, onInput, profileBody, stepBody } from "./ob-form.js";
+import { previewTc } from "./view-picker.js";
 
 const EDIT_STEP = { basic: 0, contact: 0, field: 1, target: 2, edu: 3, career: 4, intro: 5 };
 /**
@@ -107,7 +108,7 @@ export function editStep(key, cur, onSaved = () => {}) {
         const fileId = await uploadOne(f, undefined, undefined, "verification");
         await api.addExpertDocument({ kind: k, title: `${docName(k)} · ${f.name}`.slice(0, 100), fileId });
       }
-      await api.updateExpertProfile({ career: step.k === "edu" ? { ...before.career, degree: c.degree, education: c.education, extraEducation: c.extraEducation } : { ...before.career, teaching: c.teaching, awards: c.awards, performing: c.performing, management: c.management } });
+      await api.updateExpertProfile({ studentView: b.studentView, career: step.k === "edu" ? { ...before.career, degree: c.degree, education: c.education, extraEducation: c.extraEducation } : { ...before.career, teaching: c.teaching, awards: c.awards, performing: c.performing, management: c.management } });
       return need.length > 0;
     } else {
       await api.updateExpertProfile({ headline: b.headline, bio: b.bio, specialties: b.specialties, teachingStyle: null, landingPhoto: b.landingPhoto });

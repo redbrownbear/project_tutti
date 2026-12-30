@@ -14,8 +14,8 @@ import { checkPhoto, uploadOne } from "../upload.js";
 import { youtubeId } from "./credentials.js";
 import { STEPS, br, careerPopup, check, docName, docsHtml, errBox, formState, grp, hasCareer, loadSchools, markErrors, missing, onChange, onClick, onInput, profileBody, ready, stepBody } from "./ob-form.js";
 import { approvedView, setupView } from "./ob-setup.js";
-import { aboutHtml, ageBandOf, careerHtml, heroChips, heroSub } from "./teacher-view.js";
-import { pic, teacherCard } from "./v6-parts.js";
+import { teacherCard } from "./v6-parts.js";
+import { detailHtml, openViewPicker, pickerButton, previewTc } from "./view-picker.js";
 
 const DOC_REJECTED = t("credentials.015");
 // 화면마다 새 상자에 그린다(같은 el에 붙인 이벤트가 다음 화면에 남지 않게)
@@ -62,55 +62,6 @@ export async function joinPage(el, opts = {}) {
   return onboardingView(el, data, opts);
 }
 
-// ───────────────────────── 학생에게 보이는 모습(카드 · 상세) ─────────────────────────
-/** 화면 값으로 만든 선생님 정보(공개 API 모양) */
-export function previewTc(F, profile, categories) {
-  return {
-    ...(profile ?? {}),
-    ...profileBody(F),
-    displayName: F.nm.trim() || profile?.displayName || "",
-    id: profile?.id ?? "me",
-    photoUrl: F.photoUrl,
-    photoId: null,
-    categories: categories.filter((c) => F.cats.includes(c.id)),
-    stats: { reviewCount: 0, commentCount: 0, favoriteCount: 0 },
-    isNew: true,
-  };
-}
-const detailHtml = (tc, video) => html`<div class="w5F tpv6"><div class="fpr"><div class="fin">
-    <div class="id"><span class="av">${pic(tc)}</span><div><h1>${tc.displayName ?? ""}${tc.englishName ? html`<em class="w15rom">${tc.englishName}</em>` : ""}</h1>
-      ${tc.headline ? html`<p class="tl">${tc.headline}</p>` : ""}<p class="sm">${heroSub(tc, ageBandOf(tc.birthYear))}</p>${heroChips(tc)}</div></div>
-    <div class="kp kp3"><div><i>★</i><span><small>${t("teacher.v6_kp_reviews")}</small><b>0</b></span></div><div><i class="p">♪</i><span><small>${t("teacher.total_comments")}</small><b>0</b></span></div><div><i class="g">♥</i><span><small>${t("v15.kp_fav")}</small><b>0</b></span></div></div>
-  </div></div>
-  <div class="fin fpb"><aside class="sn">${[t("teacher.v6_about"), t("tv.sec_career"), t("v15.sec_comment"), t("v15.sec_notes"), t("teacher.v6_reviews")].map((n, i) => html`<button type="button" class="${i === 0 ? "on" : ""}" tabindex="-1">${n}</button>`)}</aside><div class="mc"><section><h2>${t("teacher.v6_about")}</h2>${aboutHtml(tc, video && youtubeId(video) ? [{ url: video }] : [])}</section>
-    <section><h2>${t("tv.sec_career")}</h2><p class="w15ok wt">${t("v17a.doc_wait")}</p>${careerHtml(tc, { verified: false, schools: [] })}</section></div></div></div>`;
-const cardHtml = (tc) => html`<div class="w5g4f obpvc">${teacherCard(tc, { loggedIn: true })}</div>`;
-/** 7단계 「학생에게 이렇게 보여요」: 크게 보기 버튼(카드 · 상세를 전체 화면으로) */
-const previewHtml = () => html`<div class="w15pv"><button type="button" class="w15big" data-pvbig><span><b>${t("ob.preview_big")}</b><small>${t("o16.pv_big_sub")}</small></span><u>›</u></button></div>`;
-/** 실제 크기 미리보기(전체 화면). 탭: 선생님 상세 화면 · 선생님 찾기 카드 */
-export function bigPreview(tc, video = "") {
-  let tab = "pd";
-  const ov = document.createElement("div");
-  ov.id = "ob16pv";
-  ov.setAttribute("role", "dialog");
-  ov.setAttribute("aria-label", t("o16.pv_title"));
-  const draw = () => {
-    ov.innerHTML = String(html`<div class="hd"><span><b>${t("o16.pv_title")}</b> <small>${t("o16.pv_real")}</small></span><div class="tb"><button type="button" data-pvt="pd" class="${tab === "pd" ? "on" : ""}">${t("o16.pv_detail")}</button><button type="button" data-pvt="cd" class="${tab === "cd" ? "on" : ""}">${t("o16.pv_card_tab")}</button></div><button type="button" class="x" data-pvx>${t("common.close")}</button></div>
-      <div class="sc">${tab === "cd" ? html`<div class="cd"><div class="w5Fx">${cardHtml(tc)}</div></div>` : html`<div class="pg"><div class="w5Fx">${detailHtml(tc, video)}</div></div>`}</div>`);
-  };
-  const onKey = (e) => e.key === "Escape" && close();
-  const close = () => (document.removeEventListener("keydown", onKey, true), ov.remove());
-  ov.addEventListener("click", (e) => {
-    const m = e.target.closest("[data-pvt]");
-    if (m) return ((tab = m.dataset.pvt), draw());
-    if (e.target.closest("[data-pvx]")) return close();
-    if (e.target.closest("a, [data-href]")) e.preventDefault();
-  });
-  document.addEventListener("keydown", onKey, true);
-  draw();
-  document.body.append(ov);
-}
-
 // ───────────────────────── 「어디에 보여요?」(내 소개 단계) ─────────────────────────
 // 칸 → [제목 문구, 이름, 비었을 때 예시, [[탭, 설명, 화면(pd 상세 · cd 카드), 표시할 자리]]]
 const WHERE = {
@@ -122,7 +73,8 @@ const WHERE = {
 export function wherePopup(key, F, tcOf, opener) {
   const [title, nameKey, sample, spots] = WHERE[key];
   const empty = !F[key].trim() || (key === "yt" && !youtubeId(F.yt));
-  const f = { ...F, nm: F.nm.trim() || t("join.name"), ...(empty && sample ? { [key]: t(sample) } : {}) };
+  // 학생 화면에서 빼 둔 칸이어도 어디에 보이는 칸인지는 보여 준다
+  const f = { ...F, sh: { ...F.sh, off: (F.sh?.off ?? []).filter((x) => x !== key) }, nm: F.nm.trim() || t("join.name"), ...(empty && sample ? { [key]: t(sample) } : {}) };
   const tc = tcOf(f);
   const video = key === "yt" && empty ? "https://youtu.be/dQw4w9WgXcQ" : f.yt;
   const name = t(nameKey);
@@ -219,7 +171,7 @@ function onboardingView(host, data, opts) {
         ? grp(t("ob.invite_code"), "", 0, html`<input class="obin" data-obf="ref" maxlength="16" placeholder="${t("ob.invite_placeholder")}" value="${F.ref}" autocapitalize="characters" autocomplete="off"><p class="obcap" data-refinfo></p>`)
         : "",
     docsHtml: docsHtml(F, docs, { rejected: DOC_REJECTED }),
-    preview: S === last ? previewHtml() : "",
+    preview: S === last ? pickerButton() : "",
   });
   const left = () => STEPS.slice(S).reduce((a, s) => a + s.m, 0);
   const frame = () => {
@@ -358,8 +310,8 @@ function onboardingView(host, data, opts) {
     nextState();
   });
   el.addEventListener("click", async (e) => {
-    if (e.target.closest("[data-pvbig]")) return bigPreview(previewTc(F, profile, data.categories), F.yt);
-    if (e.target.closest("[data-obpv] a, [data-obpv] [data-href]")) return e.preventDefault();
+    // 고른 것은 바로 임시저장해 둔다(심사 신청할 때 함께 저장된다)
+    if (e.target.closest("[data-shopen]")) return openViewPicker({ F, profile, categories: data.categories, onClose: (changed) => (changed ? saveDraft().catch(() => {}) : null) });
     const del = e.target.closest("[data-deldoc]");
     if (del) {
       e.preventDefault();

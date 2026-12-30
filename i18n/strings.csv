@@ -3140,7 +3140,6 @@ ob.photo,프로필 사진,Profile photo,プロフィール写真,웹 v15 12-20
 ob.photo_hint,얼굴이 잘 보이는 정면 사진이 좋아요,A clear front-facing photo works best,顔がよく見える正面写真がおすすめ,웹 v15 12-20
 ob.photo_pick,사진 고르기,Choose photo,写真を選ぶ,웹 v15 12-20
 ob.preview,미리보기,Preview,プレビュー,웹 v15 12-20
-ob.preview_big,실제 크기로 크게 보기,View at full size,実際のサイズで見る,웹 v15 12-20
 ob.preview_sub,승인되면 학생에게 이렇게 보여요,This is how students will see you once approved,承認されると生徒にこう表示されます,웹 v15 12-20
 ob.pv_card,카드,Card,カード,웹 v15 12-20
 ob.pv_detail,상세,Detail,詳細,웹 v15 12-20
@@ -3242,10 +3241,6 @@ o16.doc_aw_hint,상장 · 입상 확인서,Certificate · prize confirmation,賞
 o16.doc_done,올렸어요 · {name},Uploaded · {name},アップしました・{name},웹 v16 12-22 온보딩
 o16.doc_more,{name} 외 {n}개,{name} and {n} more,{name} ほか{n}件,웹 v16 12-22 온보딩
 o16.pv_title,학생에게 이렇게 보여요,How students see you,生徒にはこう見えます,웹 v16 12-22 온보딩
-o16.pv_big_sub,학생 화면과 똑같은 크기로 카드 · 상세 화면을 전체 화면에서 봐요,See your card and page full screen at the same size students see,生徒画面と同じ大きさでカード・詳細画面を全画面で見ます,웹 v16 12-22 온보딩
-o16.pv_card_tab,선생님 찾기 카드,Find a teacher card,先生を探すカード,웹 v16 12-22 온보딩
-o16.pv_detail,선생님 상세 화면,Teacher page,先生の詳細画面,웹 v16 12-22 온보딩
-o16.pv_real,실제 크기 · 미리보기,Actual size · preview,実際のサイズ・プレビュー,웹 v16 12-22 온보딩
 o16.note_title,코멘트 가격과 악보 판매는 승인 뒤에 정해요,You'll set comment prices and score sales after approval,コメント料金と楽譜販売は承認後に決めます,웹 v16 12-22 온보딩
 o16.agree,선생님 이용약관과 정산 규정에 동의해요,I agree to the teacher terms and the payout rules,先生利用規約と精算規定に同意します,웹 v16 12-22 온보딩
 o16.terms,약관 보기,View terms,規約を見る,웹 v16 12-22 온보딩
@@ -3379,8 +3374,7 @@ my.public_sub,이름을 가리고 활동하려면 신청해 주세요. 운영팀
 my.saved_recheck,저장했어요 · 운영팀이 서류를 보고 다시 확인해요,Saved · our team will recheck with your documents,保存しました・運営チームが書類で再確認します,웹 v15 12-20
 my.sub,가입할 때 적은 항목이에요. 섹션마다 수정할 수 있어요.,What you entered at sign-up. Edit each section.,登録時に入力した項目です。セクションごとに修正できます。,웹 v15 12-20
 my.view_file,파일 보기,View file,ファイルを見る,웹 v15 12-20
-mp.sub,"가입할 때 적은 내용이에요. 연락처는 학생에게 보이지 않고, 나머지는 아래에서 고칠 수 있어요.",This is what you entered when you joined. Your contact details stay hidden from students; you can edit the rest below.,登録時に入力した内容です。連絡先は生徒に表示されず、その他は下で修正できます。,웹 v16 12-22
-mp.view_public,학생에게 보이는 내 프로필 보기,See my profile as students do,生徒に見える自分のプロフィールを見る,웹 v16 12-22
+mp.sub,"가입할 때 적은 내용이에요. 연락처는 학생에게 보이지 않고, 나머지 중 무엇을 보일지는 아래에서 고를 수 있어요.",This is what you entered when you joined. Your contact details stay hidden from students; choose below what to show from the rest.,登録時に入力した内容です。連絡先は生徒に表示されず、その他は何を表示するか下で選べます。,웹 v16 12-22
 mp.none,없음,None,なし,웹 v16 12-22
 mp.age_shown,학생에게는 {n}대로 보여요,Students see “{n}s”,生徒には{n}代と表示されます,웹 v16 12-22
 mp.contact_hidden,학생에게는 보이지 않아요,Not shown to students,生徒には表示されません,웹 v16 12-22
@@ -4895,7 +4889,6 @@ st.excluded_k,정산 제외,Excluded,精算対象外,웹 v17 정산
 st.excluded_why,학생에게 환불돼서 정산하지 않아요,"Refunded to the student, so nothing is paid out",生徒に返金されたため精算しません,웹 v17 정산
 v17a.sch_un,대학교,University,大学,웹 v17 12-29
 mp.sh_title,학생에게 이렇게 보여요,How students see you,生徒にはこう見えます,웹 v17 12-29
-mp.sh_sub,지금 저장된 내용 그대로 상세 화면을 열어요,Opens your page exactly as saved now,保存済みの内容のまま詳細画面を開きます,웹 v17 12-29
 an.now,지금,Now,現在,웹 v17 12-29
 an.after,승인되면,If approved,承認後,웹 v17 12-29
 an.teacher,{name} 선생님,{name},{name} 先生,웹 v17 12-29
@@ -4925,3 +4918,43 @@ o16.ph_ex_course,과정 · 예) Artist Diploma,Program · e.g. Artist Diploma,�
 o16.ph_ex_school,학교 · 예) Royal Academy of Music,School · e.g. Royal Academy of Music,学校 · 例）Royal Academy of Music,웹 v17 12-30
 o16.ex_add,추가 학력 입력,Add education,学歴を追加,웹 v17 12-30
 o16.need_ex_school,추가 학력의 학교 이름을 적어 주세요,Enter the school for your additional education,追加の学歴の学校名を入力してください,웹 v17 12-30
+sh.title,학생 화면 넘겨 보며 고르기,Choose what each student screen shows,生徒の画面を見ながら選ぶ,웹 v17 12-30 학생 화면 고르기
+sh.btn_sub,"카드부터 악보마켓까지 {n}개 화면에서, 적은 내용 중 무엇을 넣고 뺄지 정해요","Across {n} screens, from your card to the score market, decide what to show or leave out",カードから楽譜マーケットまで{n}つの画面で、入力した内容のうち何を表示するか決めます,웹 v17 12-30 학생 화면 고르기
+sh.sub,적은 내용은 그대로 두고 보일지만 정해요,What you wrote stays as is. You only choose what to show,入力した内容はそのままで、表示するかどうかだけ決めます,웹 v17 12-30 학생 화면 고르기
+sh.prev,이전 화면,Previous screen,前の画面,웹 v17 12-30 학생 화면 고르기
+sh.next,다음 화면,Next screen,次の画面,웹 v17 12-30 학생 화면 고르기
+sh.done,다 골랐어요,All done,選び終わりました,웹 v17 12-30 학생 화면 고르기
+sh.reset,이 화면 처음대로,Reset this screen,この画面を元に戻す,웹 v17 12-30 학생 화면 고르기
+sh.preview_of,{name} 미리보기,{name} preview,{name}プレビュー,웹 v17 12-30 학생 화면 고르기
+sh.card_n,선생님 카드,Teacher card,先生カード,웹 v17 12-30 학생 화면 고르기
+sh.card_d,선생님 찾기에서 맨 처음 보는 카드예요. 적은 내용 중 아무거나 3개까지 고를 수 있어요.,The first card students see when finding a teacher. Pick up to 3 of anything you wrote.,先生を探す画面で最初に見えるカードです。入力した内容から3つまで選べます。,웹 v17 12-30 학생 화면 고르기
+sh.card_f,사진 · 이름 · 한 줄 소개는 항상 보여요.,"Your photo, name and one-line intro always show.",写真・名前・一言紹介は常に表示されます。,웹 v17 12-30 학생 화면 고르기
+sh.top_n,상세 · 맨 위,Page · top,詳細・一番上,웹 v17 12-30 학생 화면 고르기
+sh.top_d,카드를 누르면 나오는 선생님 상세의 맨 위예요. 이름 아래에 적은 내용 중 아무거나 4개까지 고를 수 있어요.,"The top of your page, opened from the card. Pick up to 4 of anything you wrote to show under your name.",カードを押すと開く詳細画面の一番上です。名前の下に、入力した内容から4つまで選べます。,웹 v17 12-30 학생 화면 고르기
+sh.top_f,사진 · 이름 · 한 줄 소개 · 악기 · 나이대는 항상 보여요.,"Your photo, name, one-line intro, instrument and age group always show.",写真・名前・一言紹介・楽器・年代は常に表示されます。,웹 v17 12-30 학생 화면 고르기
+sh.intro_n,상세 · 선생님 소개,Page · about,詳細・先生紹介,웹 v17 12-30 학생 화면 고르기
+sh.intro_d,선생님 상세를 조금 내리면 나오는 소개예요.,The introduction a little further down your page.,詳細画面を少し下げると出てくる紹介です。,웹 v17 12-30 학생 화면 고르기
+sh.intro_f,가르치는 학생은 항상 보여요.,The students you teach always show.,教える生徒は常に表示されます。,웹 v17 12-30 학생 화면 고르기
+sh.ed_n,상세 · 학력 · 경력,Page · education & career,詳細・学歴・経歴,웹 v17 12-30 학생 화면 고르기
+sh.ed_d,적은 학력과 경력이 모두 나오는 곳이에요. 빼고 싶은 것만 체크를 풀어요.,All the education and career you wrote shows here. Uncheck only what you want to leave out.,入力した学歴と経歴がすべて出る場所です。外したいものだけチェックを外します。,웹 v17 12-30 학생 화면 고르기
+sh.ed_f,최종 학위는 항상 보여요.,Your highest degree always shows.,最終学位は常に表示されます。,웹 v17 12-30 학생 화면 고르기
+sh.mk_n,악보마켓,Score market,楽譜マーケット,웹 v17 12-30 학생 화면 고르기
+sh.mk_d,악보를 팔면 선생님 이름 옆에 하나만 보여요.,"When you sell scores, only one item shows next to your name.",楽譜を販売すると、先生の名前の横に1つだけ表示されます。,웹 v17 12-30 학생 화면 고르기
+sh.mk_f,선생님 이름은 항상 보여요. 곡과 가격은 예시예요.,Your name always shows. The piece and price are examples.,先生の名前は常に表示されます。曲と価格は例です。,웹 v17 12-30 학생 화면 고르기
+sh.card_pick,카드에 보일 것,Shown on the card,カードに表示するもの,웹 v17 12-30 학생 화면 고르기
+sh.top_pick,이름 아래 경력,Under your name,名前の下の経歴,웹 v17 12-30 학생 화면 고르기
+sh.mk_pick,이름 옆에 보일 경력,Shown next to your name,名前の横に表示する経歴,웹 v17 12-30 학생 화면 고르기
+sh.mk_none,넣지 않기,Show nothing,表示しない,웹 v17 12-30 학생 화면 고르기
+sh.g_intro,소개,About,紹介,웹 v17 12-30 학생 화면 고르기
+sh.en_name,영어 이름 · {name},English name · {name},英語名・{name},웹 v17 12-30 학생 화면 고르기
+sh.count,{n}개,{n},{n}個,웹 v17 12-30 학생 화면 고르기
+sh.count_of,{n} / {max}개,{n} / {max},{n} / {max}個,웹 v17 12-30 학생 화면 고르기
+sh.max,{max}개까지 고를 수 있어요.,You can pick up to {max}.,{max}個まで選べます。,웹 v17 12-30 학생 화면 고르기
+sh.full,{max}개를 다 골랐어요. 바꾸려면 하나를 먼저 빼 주세요.,"You have picked all {max}. To change one, remove one first.",{max}個すべて選びました。変えるには先に1つ外してください。,웹 v17 12-30 학생 화면 고르기
+sh.few,적은 내용이 {n}개라 모두 보여요. {min}개부터 고를 수 있어요.,"You wrote {n}, so all of them show. You can choose once you have {min}.",入力した内容が{n}個なのですべて表示されます。{min}個から選べます。,웹 v17 12-30 학생 화면 고르기
+sh.empty,이 화면에서 고를 내용이 아직 없어요. 앞 단계에서 적으면 여기에 나와요.,Nothing to choose on this screen yet. What you write in earlier steps appears here.,この画面で選べる内容がまだありません。前のステップで入力するとここに出ます。,웹 v17 12-30 학생 화면 고르기
+sh.saved,학생 화면에 바로 반영했어요,Updated on the student screens,生徒の画面にすぐ反映しました,웹 v17 12-30 학생 화면 고르기
+sh.grad,졸업,(graduate),卒業,웹 v17 12-30 학생 화면 고르기
+sh.sample_piece,소나타 14번 「월광」 1악장,"Sonata No. 14 “Moonlight”, 1st mov.",ソナタ第14番「月光」第1楽章,웹 v17 12-30 학생 화면 고르기
+sh.sample_composer,L. v. 베토벤,L. v. Beethoven,L. v. ベートーヴェン,웹 v17 12-30 학생 화면 고르기
+sh.sample_line,"셋잇단음표를 고르게, 멜로디만 살짝 띄워요","Even triplets, with the melody floating just above",三連符は均等に、旋律だけそっと浮かせます,웹 v17 12-30 학생 화면 고르기

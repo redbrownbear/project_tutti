@@ -108,7 +108,8 @@ const REPLY_AVG_HOURS = `(
   select round((avg(extract(epoch from o.delivered_at - o.submitted_at)) / 3600)::numeric, 1)
     from orders o where o.expert_id = p.user_id and o.delivered_at is not null and o.submitted_at is not null)`;
 const TEACHING_SCHOOL = `(select sc.name from expert_schools es join schools sc on sc.id = es.school_id
-                           where es.expert_id = p.user_id and es.relation = 'teaching' order by sc.name limit 1)`;
+                           where es.expert_id = p.user_id and es.relation = 'teaching'
+                             and not coalesce(p.student_view->'off', '[]') ?| array['af:' || sc.name, 'af:' || sc.short_name] order by sc.name limit 1)`;
 const OVERSEAS_ALUMNI = `exists (select 1 from expert_schools es join schools sc on sc.id = es.school_id
                                   where es.expert_id = p.user_id and es.relation = 'alumni' and sc.region = 'overseas')`;
 /** 오늘(한국 날짜) 기준으로 매일 바뀌는 순서 */

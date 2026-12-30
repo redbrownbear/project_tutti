@@ -1021,7 +1021,7 @@ body { background: #fff; }
 #w5qw .qwd small{font-size:13px;color:#8A8A83;margin-bottom:28px}
 #w5qw .qwd .fbt{width:100%}
 
-/* ── 웹 v16 선생님 가입(12.21 시안): 전체 화면 7단계 #ob16 · 시작 준비 #ob16su · 크게 보기 #ob16pv · 경력 안내 #ob16pop · 수정 팝업 .ob16ov ──
+/* ── 웹 v16 선생님 가입(12.21 시안): 전체 화면 7단계 #ob16 · 시작 준비 #ob16su · 경력 안내 #ob16pop · 수정 팝업 .ob16ov ──
    시안의 #llOB(.w15scr) · #w15su · #w15pvov · #w15carpop 규칙을 그대로 옮겼다. body.onb = 머리줄 · 바닥글 숨김 */
 body.onb #hd, body.onb #ft { display: none; }
 html:has(body.onb) { overflow: hidden; }
@@ -1047,7 +1047,7 @@ html:has(body.onb) { overflow: hidden; }
 #ob16su label.w15none small { display: block; margin-top: 2px; font-size: 12.5px; color: #8a8a83; }
 :where(#ob16, #ob16su) .obnext:not([data-obno]):not(:disabled),#ob16su .pri:not(:disabled),#ob16pop .bx button{ background: #fb4913 !important; border-color: #fb4913 !important; color: #fff !important; }
 :where(#ob16, #ob16su) .obnext:not([data-obno]):not(:disabled):hover, #ob16su .pri:not(:disabled):hover { background: #e23f0d !important; border-color: #e23f0d !important; }
-:where(#ob16, #ob16su) .obch.on, #ob16su .ch button.on, #ob16pv .hd .tb button.on { background: #fff1ea !important; border-color: #fb4913 !important; color: #c93a0e !important; box-shadow: #fb4913 0px 0px 0px 1px inset !important; }
+:where(#ob16, #ob16su) .obch.on, #ob16su .ch button.on { background: #fff1ea !important; border-color: #fb4913 !important; color: #c93a0e !important; box-shadow: #fb4913 0px 0px 0px 1px inset !important; }
 #ob16 { position: absolute; inset: 0px; z-index: 95; background: #fff; display: flex; flex-direction: column; font-family: Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #191917; border-radius: inherit; overflow: hidden; }
 #ob16 * { box-sizing: border-box; }
 #ob16 button { font-family: inherit; cursor: pointer; }
@@ -1220,20 +1220,6 @@ html:has(body.onb) { overflow: hidden; }
 :where(#ob16, #ob16su) .w15pv .w15big b { display: block; font-size: 15px; }
 :where(#ob16, #ob16su) .w15pv .w15big small { display: block; margin-top: 3px; font-size: 12.5px; color: #43210f; }
 :where(#ob16, #ob16su) .w15pv .w15big u { text-decoration: none; font-size: 22px; line-height: 1; }
-#ob16pv { position: fixed; inset: 0px; z-index: 2147483000; background: #f6f6f3; display: flex; flex-direction: column; }
-#ob16pv .hd { flex: 0 0 auto; display: flex; align-items: center; gap: 16px; padding: 14px max(24px, 50% - 640px); background: #fff; border-bottom: 1px solid #e6e5e0; box-shadow: rgba(0, 0, 0, 0.04) 0px 2px 10px; }
-#ob16pv .hd b { font-size: 16px; }
-#ob16pv .hd small { color: #8a8a83; font-size: 13px; }
-#ob16pv .hd .tb { display: flex; gap: 6px; margin-left: auto; }
-#ob16pv .hd .tb button { padding: 8px 14px; border: 1px solid #dcdbd5; border-radius: 999px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
-#ob16pv .hd .tb button.on { background: #191917; border-color: #191917; color: #fff; }
-#ob16pv .hd .x { margin-left: 8px; padding: 9px 16px; border: 0px; border-radius: 6px; background: #191917; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-#ob16pv .sc { flex: 1 1 0%; overflow: auto; }
-#ob16pv .cd { padding: 40px 24px 80px; display: flex; justify-content: center; }
-#ob16pv .cd .w5Fx { width: 300px; pointer-events: none; }
-#ob16pv .pg { width: 1360px; max-width: calc(100% - 48px); margin: 24px auto 80px; background: #fff; border: 1px solid #e6e5e0; border-radius: 12px; overflow: hidden; pointer-events: none; }
-#ob16pv .pg .fpb .sn { position: static; }
-#ob16pv .pg > .w5Fx > * { padding-left: 40px; padding-right: 40px; box-sizing: border-box; }
 #ob16pop { position: fixed; inset: 0px; z-index: 2147483001; background: rgba(25, 25, 23, 0.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
 #ob16pop .bx { width: 100%; max-width: 400px; background: #fff; border-radius: 14px; padding: 28px 26px 22px; box-shadow: rgba(0, 0, 0, 0.18) 0px 20px 50px; word-break: keep-all; }
 #ob16pop .bx > b { display: block; font-size: 18px; font-weight: 800; color: #191917; }
@@ -1331,9 +1317,8 @@ html:has(body.onb) { overflow: hidden; }
 .ob16ov #ob16.ed { position: relative; inset: auto; width: min(760px, calc(100vw - 48px)); height: min(860px, calc(100vh - 48px)); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); }
 html.ob16lock { overflow: hidden; }
 #ob16su { z-index: 40; word-break: keep-all; overflow-wrap: break-word; font-family: Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #191917; }
-#ob16su *, #ob16pv *, #ob16pop * { box-sizing: border-box; }
-#ob16su button, #ob16pv button, #ob16pop button { font-family: inherit; cursor: pointer; }
-#ob16pv { z-index: 65; }
+#ob16su *, #ob16pop * { box-sizing: border-box; }
+#ob16su button, #ob16pop button { font-family: inherit; cursor: pointer; }
 #ob16pop { z-index: 68; }
 :where(#ob16, #ob16su) .lnk { display: inline-block; border: 0; background: none; padding: 0; font-size: 13px; font-weight: 700; color: #fb4913; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 :where(#ob16, #ob16su) .obtop .obhp.dim { color: #cfcec8; }
@@ -1380,7 +1365,6 @@ html.ob16lock { overflow: hidden; }
 #ob16su .obpa h3 { margin: 0 0 12px; }
 #ob16su .obpa .kv { font-size: 14px; }
 @media (max-width: 640px) {
-  #ob16pv .hd { flex-wrap: wrap; }
 }
 :where(#ob16, #ob16su) .obaw input[type="checkbox"] { margin: 3px 3px 3px 4px; }
 :where(#ob16, #ob16su) .obck input { margin: 3px 3px 0 4px; }
@@ -1390,8 +1374,6 @@ html.ob16lock { overflow: hidden; }
 #ob16su .w15how { font-size: 15px; line-height: 1.75; color: #33332f; }
 :where(#ob16, #ob16su) .obdone .ok svg, :where(#ob16, #ob16su) .obdoc em svg { display: block; }
 :where(#ob16, #ob16su) .obtop > .sp { flex: 1; }
-#ob16pv .pg > .w5Fx > .w5F { padding-left: 0; padding-right: 0; }
-#ob16pv .pg > .w5Fx > .w5F > * { padding-left: 40px; padding-right: 40px; box-sizing: border-box; }
 /* 빠진 항목: 칩 묶음은 칩에 붙지 않게 바깥에 테두리를 둔다 */
 #ob16 .obdoc .row { flex-wrap: nowrap; }
 #ob16 .obdoc .row > span { min-width: 0; overflow-wrap: anywhere; }
@@ -1401,11 +1383,6 @@ html.ob16lock { overflow: hidden; }
 #ob16su .r2 b, #ob16su .r2 span { white-space: nowrap; }
 #ob16 .obq p, #ob16 .obdone p, #ob16su .sub { text-wrap: balance; word-break: keep-all; }
 @media (max-width: 640px) {
-  #ob16pv .hd { gap: 10px 16px; }
-  #ob16pv .hd .tb { margin-left: 0; }
-  #ob16pv .hd .x { margin-left: auto; }
-  #ob16pv .pg { max-width: calc(100% - 32px); }
-  #ob16pv .pg > .w5Fx > .w5F > * { padding-left: 0; padding-right: 0; }
 }
 
 /* 선생님 상세 · 카드(웹 v15 ④) */

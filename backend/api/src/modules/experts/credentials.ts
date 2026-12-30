@@ -6,6 +6,9 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { youtubeIdOf } from '../../lib/youtube.js';
 import { notify } from '../notifications/notify.js';
+import type { Career } from './profileFields.js';
+import { hiddenSchools } from './studentView.js';
+import type { StudentView } from './studentView.js';
 
 export type DocKind = 'education' | 'employment' | 'award' | 'other';
 export type SchoolRelation = 'alumni' | 'teaching';
@@ -28,7 +31,7 @@ export type ExpertDocument = {
 export type ExpertMedia = { id: string; url: string; title: string | null; status: 'pending' | 'approved' | 'rejected'; reviewNote: string | null; createdAt: string };
 /** 학교 상태(출신 학교만): 졸업 · 수료 · 재학 중 */
 export type SchoolStatus = 'graduated' | 'completed' | 'enrolled';
-export type ExpertSchool = { schoolId: string; name: string; relation: SchoolRelation; detail: string | null; status: SchoolStatus | null; region: 'domestic' | 'overseas' };
+export type ExpertSchool = { schoolId: string; name: string; relation: SchoolRelation; detail: string | null; status: SchoolStatus | null; region: 'domestic' | 'overseas'; shortName: string | null };
 
 const SCHOOL_COLS = 'id, name, short_name, name_en, region, is_active';
 type SchoolRow = { id: string; name: string; short_name: string | null; name_en: string | null; region: 'domestic' | 'overseas'; is_active: boolean };
@@ -69,12 +72,12 @@ export async function listSchools(db: SqlExecutor, q?: string | undefined, inclu
 }
 
 async function schoolsOf(db: SqlExecutor, expertId: string): Promise<ExpertSchool[]> {
-  const { rows } = await db.query<{ school_id: string; name: string; relation: SchoolRelation; detail: string | null; status: SchoolStatus | null; region: 'domestic' | 'overseas' }>(
-    `select es.school_id, s.name, es.relation, es.detail, es.status, s.region from expert_schools es join schools s on s.id = es.school_id
+  const { rows } = await db.query<{ school_id: string; name: string; relation: SchoolRelation; detail: string | null; status: SchoolStatus | null; region: 'domestic' | 'overseas'; short_name: string | null }>(
+    `select es.school_id, s.name, s.short_name, es.relation, es.detail, es.status, s.region from expert_schools es join schools s on s.id = es.school_id
       where es.expert_id = $1 order by es.relation, s.name`,
     [expertId],
   );
-  return rows.map((r) => ({ schoolId: r.school_id, name: r.name, relation: r.relation, detail: r.detail, status: r.status, region: r.region }));
+  return rows.map((r) => ({ schoolId: r.school_id, name: r.name, relation: r.relation, detail: r.detail, status: r.status, region: r.region, shortName: r.short_name }));
 }
 
 async function requireOwnProfile(db: SqlExecutor, expertId: string, lock = false) {
@@ -114,12 +117,21 @@ const ageBand = (birthYear: number | null) => {
 /** 공개 경력 정보. 이름 가리기 승인 선생님은 얼굴이 나올 수 있는 소개 영상을 빼고 이력만(앱 v14: 사진 숨김 · 이력 표시) */
 export async function getPublicCredentials(db: SqlExecutor, expertId: string, opts: { anonymous?: boolean } = {}) {
   const own = await getOwnCredentials(db, expertId);
+  // 선생님이 상세에서 뺀 학교 · 소개 영상은 여기서도 뺀다(웹 v17)
+  const p = (await db.query<{ career: Career | null; student_view: StudentView | null }>('select career, student_view from expert_profiles where user_id = $1', [expertId])).rows[0];
+  const hidden = hiddenSchools(p?.career ?? null, p?.student_view ?? null);
+  const KIND: Record<string, string> = { ed: 'education', ex: 'education', af: 'employment', pf: 'employment', jd: 'employment', aw: 'award' };
+  const offKinds = new Set<string | undefined>((p?.student_view?.off ?? []).map((x) => KIND[x.split(':')[0]!]));
+  const names = (s: ExpertSchool) => [s.name, s.shortName].filter(Boolean);
+  const shown = own.schools.filter((s) => !names(s).some((n) => hidden[s.relation].includes(n!)));
+  const noVideo = opts.anonymous || p?.student_view?.off?.includes('yt');
   const verified = own.documents.filter((d) => d.status === 'verified');
   return {
     verified: verified.length > 0,
-    credentials: verified.map((d) => ({ kind: d.kind, title: d.title })),
-    media: opts.anonymous ? [] : own.media.filter((m) => m.status === 'approved').map((m) => ({ id: m.id, url: m.url, title: m.title })),
-    schools: own.schools,
+    // 서류 제목에는 파일 이름이 들어 있어, 뺀 항목이 있는 종류는 제목을 주지 않는다
+    credentials: verified.filter((d) => !offKinds.has(d.kind)).map((d) => ({ kind: d.kind, title: d.title })),
+    media: noVideo ? [] : own.media.filter((m) => m.status === 'approved').map((m) => ({ id: m.id, url: m.url, title: m.title })),
+    schools: shown.map(({ shortName: _s, ...s }) => s),
     ageBand: ageBand(own.details.birthYear),
     gender: own.details.gender,
     professorType: own.details.professorType,

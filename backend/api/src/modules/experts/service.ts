@@ -8,6 +8,8 @@ import { BUSINESS_COLS, requireBusiness, toBusiness } from './business.js';
 import type { ExpertBusiness } from './business.js';
 import { HEADLINE_MAX } from './profileFields.js';
 import type { Career, Curriculum, HobbyCard, LessonGoal, OfflineRegion, TeachAge } from './profileFields.js';
+import { resolveStudentView, visibleCareer } from './studentView.js';
+import type { ShownItem, StudentView } from './studentView.js';
 
 export type ExpertStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
 
@@ -49,10 +51,17 @@ export type OwnExpertProfile = {
   photoId: string | null;
   /** 소개(랜딩) 화면에 프로필 사진을 쓰는 데 동의했는지(선택). 공개 화면에서는 사진이 있고 이름을 안 가렸을 때만 true */
   landingPhoto: boolean;
+  /** 학생 화면마다 무엇을 보일지 고른 값(웹 v17). 본인에게만 준다. null이면 기본값 */
+  studentView: StudentView | null;
 };
 
 /** 공개 프로필: 심사 정보 · 고른 취미 가격(계산된 가격만 따로 보여 준다)은 뺀다. 이메일은 선생님이 공개를 켠 때만(웹 v15 마이페이지) */
-export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'birthYear' | 'careerLineStatus' | 'careerLineNote'> & { publicEmail: string | null };
+export type PublicExpert = Omit<OwnExpertProfile, 'status' | 'reviewNote' | 'birthYear' | 'careerLineStatus' | 'careerLineNote' | 'studentView'> & {
+  publicEmail: string | null;
+  /** 선생님 카드에 보일 경력(3개까지) · 상세 맨 위 이름 아래에 보일 경력(4개까지). 선생님이 고른 것, 안 골랐으면 기본값 */
+  cardItems: ShownItem[];
+  heroItems: ShownItem[];
+};
 
 export type CareerLineStatus = 'none' | 'pending' | 'verified' | 'fix_requested';
 
@@ -77,6 +86,7 @@ export type ProfileInput = {
   gender?: 'female' | 'male' | null | undefined;
   birthYear?: number | null | undefined;
   landingPhoto?: boolean | undefined;
+  studentView?: StudentView | null | undefined;
   /** 초대코드(선생님을 추천한 분). 심사 신청 전에만, 한 번 정하면 바꾸지 않는다 */
   referralCode?: string | undefined;
 };
@@ -126,12 +136,13 @@ export type ProfileRow = {
   photo_file_id: string | null;
   landing_photo: boolean;
   public_email: string | null;
+  student_view: StudentView | null;
 };
 
 export const PROFILE_COLS = `
          p.user_id, u.display_name, p.headline, p.bio, p.status, p.review_note, p.created_at::text as created_key,
          p.lesson_goals, p.teach_ages, p.offline_sido, p.offline_sigungu, p.curriculum, p.hobby_card,
-         p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.career_line_status, p.career_line_note, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status, p.photo_file_id,
+         p.english_name, p.lesson_levels, p.lesson_modes, p.career, p.career_line, p.career_line_status, p.career_line_note, p.specialties, p.teaching_style, p.gender, p.birth_year, p.anon_status, p.photo_file_id, p.student_view,
          p.landing_photo_agreed_at is not null as landing_photo,
          case when p.contact_email_public then p.contact_email end as public_email,
          coalesce((
@@ -177,15 +188,21 @@ function toOwn(r: ProfileRow): OwnExpertProfile {
     anonymous: r.anon_status === 'approved',
     photoId: r.photo_file_id ?? null,
     landingPhoto: r.landing_photo,
+    studentView: r.student_view,
   };
 }
 
 export function toPublic(r: ProfileRow): PublicExpert {
   // 태어난 해는 공개하지 않는다(나이대만 경력 정보에서)
-  const { status: _s, reviewNote: _n, birthYear: _b, careerLineStatus: cls, careerLineNote: _cn, ...rest } = toOwn(r);
+  const { status: _s, reviewNote: _n, birthYear: _b, careerLineStatus: cls, careerLineNote: _cn, studentView: view, ...rest } = toOwn(r);
   // 대표 경력 한 줄은 운영팀이 확인한 것만 공개(admin v7)
   if (cls !== 'verified') rest.careerLine = null;
-  const pub: PublicExpert = { ...rest, publicEmail: r.public_email ?? null };
+  const { card, chips } = resolveStudentView(rest.career, view);
+  const pub: PublicExpert = { ...rest, publicEmail: r.public_email ?? null, cardItems: card, heroItems: chips };
+  // 선생님이 학생 화면에서 뺀 것은 아예 내려주지 않는다(화면에서만 가리지 않게)
+  pub.career = visibleCareer(rest.career, view);
+  if (view?.en === false) pub.englishName = null;
+  if (view?.off?.includes('intro')) pub.bio = pub.teachingStyle = null;
   if (pub.anonymous) {
     pub.displayName = maskName(pub.displayName);
     pub.englishName = null;
@@ -288,6 +305,7 @@ async function applyInput(tx: SqlExecutor, userId: string, input: ProfileInput) 
   }
   if (input.specialties !== undefined) cols.push(['specialties', [...new Set(input.specialties)]]);
   if (input.teachingStyle !== undefined) cols.push(['teaching_style', input.teachingStyle || null]);
+  if (input.studentView !== undefined) cols.push(['student_view', json(input.studentView)]);
   if (input.gender !== undefined) cols.push(['gender', input.gender]);
   if (input.birthYear !== undefined) cols.push(['birth_year', input.birthYear]);
   if (input.offlineRegion !== undefined) {

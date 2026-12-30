@@ -10,6 +10,8 @@ import { editStep } from "./ob-edit.js";
 import { renderAnonymity } from "./profile-v14.js";
 import { LEVELS, TYPES, levelName, levelValues } from "../onboarding.js";
 import { AGE_NAMES } from "./teacher-view.js";
+import { formState, profileBody } from "./ob-form.js";
+import { openViewPicker, pickerButton } from "./view-picker.js";
 
 const DOC_ST = { pending: [t("credentials.013"), "y"], verified: [t("v17a.doc_ok"), "g"], rejected: [t("credentials.015"), "r"] };
 const mask = (s, keep = 4) => (s ? `${"•".repeat(Math.max(0, s.length - keep))}${s.slice(-keep)}` : "");
@@ -29,6 +31,7 @@ export async function proProfilePage(el) {
     <div class="w15mp"><nav class="w15mn">${NAV.map(([k, n]) => html`<a href="#w15m-${k}" data-mn="${k}">${t(n)}</a>`)}</nav><div class="w15mc" id="mp"></div></div></div>`);
   const box = el.querySelector("#mp");
   let cur = null;
+  let photoUrl = null;
   const draw = () =>
     view(box, async () => {
       const [{ profile }, ob, creds, { categories }] = await Promise.all([api.myExpertProfile(), api.expertOnboarding(), api.expertDocuments(), api.categories()]);
@@ -53,7 +56,7 @@ export async function proProfilePage(el) {
       const big = [...new Set(cats.map((x) => { const c1 = d.categories.find((y) => y.id === x.id); return c1?.parentId ?? x.id; }))].map((id) => d.categories.find((x) => x.id === id)).filter(Boolean);
       const genres = [...new Set(cats.map((x) => x.genre ?? d.categories.find((y) => y.id === x.id)?.genre).filter(Boolean))];
       return html`
-        <section class="pn w15ms" id="w15m-sh"><div class="phd"><h3>${t("mp.sh_title")}</h3></div><div class="w15pv"><a class="w15big" href="/teachers/${p.id}"><span><b>${t("mp.view_public")}</b><small>${t("mp.sh_sub")}</small></span><u aria-hidden="true">›</u></a></div></section>
+        <section class="pn w15ms" id="w15m-sh"><div class="phd"><h3>${t("mp.sh_title")}</h3></div>${pickerButton()}</section>
         ${sec("base", "basic", t("ob.s_basic"), "", [
           [t("ob.photo"), html`<span id="mpph"><span class="w15mph ini">${(p.displayName ?? "").slice(0, 1)}</span></span>`],
           [t("join.name"), html`${p.displayName}${p.englishName ? html` <span class="w15no">· ${p.englishName}</span>` : ""}`],
@@ -106,7 +109,7 @@ export async function proProfilePage(el) {
   if (!cur) return;
   const after = () => {
     renderAnonymity(el.querySelector("#anon"), { name: cur.p.displayName ?? "", photoId: cur.p.photoId });
-    if (cur.p.photoId) api.mediaAccess(cur.p.photoId).then((r) => (el.querySelector("#mpph").innerHTML = String(html`<img class="w15mph" src="${r.url}" alt="">`))).catch(() => {});
+    if (cur.p.photoId) api.mediaAccess(cur.p.photoId).then((r) => ((photoUrl = r.url), el.querySelector("#mpph").innerHTML = String(html`<img class="w15mph" src="${r.url}" alt="">`))).catch(() => {});
   };
   after();
 
@@ -131,6 +134,15 @@ export async function proProfilePage(el) {
         ml.setAttribute("aria-checked", String(on));
         toast(on ? t("my.email_on") : t("my.email_off"));
       });
+    }
+    if (e.target.closest("[data-shopen]")) {
+      // 학생 화면마다 무엇을 보일지: 고르고 닫으면 바로 저장된다(운영팀 확인은 필요 없다 — 적은 내용은 그대로)
+      const F = formState({ profile: cur.p, contact: cur.contact, categories: cur.categories, video: (cur.creds.media ?? []).find((m) => m.status !== "rejected")?.url });
+      F.photoUrl = photoUrl;
+      return openViewPicker({ F, profile: cur.p, categories: cur.categories, schools: cur.creds.schools ?? [], onClose: (changed) => (changed ? busy(null, async () => {
+        cur.p = (await api.updateExpertProfile({ studentView: profileBody(F).studentView })).profile;
+        toast(t("sh.saved"));
+      }) : null) });
     }
     const f = e.target.closest("[data-file]");
     if (f) return busy(f, async () => window.open((await api.mediaAccess(f.dataset.file)).url, "_blank", "noopener"));

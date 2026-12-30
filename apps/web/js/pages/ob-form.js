@@ -11,6 +11,7 @@ import { LEVELS, instGroups, levelName, levelValues } from "../onboarding.js";
 import { t, td } from "../shared/i18n.js";
 import { html, raw } from "../shared/ui.js";
 import { isProfRole } from "../labels.js";
+import { cleanView, renameId } from "../student-view.js";
 import { PHOTO_ACCEPT } from "../upload.js";
 import { youtubeId } from "./credentials.js";
 
@@ -119,6 +120,8 @@ export function formState({ profile = null, form = null, contact = null, photoId
     intro: [p.bio, p.teachingStyle].map((x) => String(x ?? "").trim()).filter(Boolean).join("\n"),
     yt: video ?? "",
     landing: p.landingPhoto === true,
+    // 학생 화면마다 무엇을 보일지 고른 값(「학생 화면 넘겨 보며 고르기」 · view-picker.js)
+    sh: JSON.parse(JSON.stringify(p.studentView ?? {})),
     agree: false,
   };
 }
@@ -174,6 +177,7 @@ export function profileBody(F) {
     teachingStyle: null,
     landingPhoto: F.landing,
   };
+  b.studentView = cleanView(b.career, F.sh);
   if (F.nm.trim()) b.displayName = F.nm.trim();
   if (F.sex) b.gender = F.sex;
   if (byOk(F)) b.birthYear = Number(F.by);
@@ -349,10 +353,18 @@ function write(F, target, root) {
     return true;
   }
   if (target.dataset.obsch) return ((F.sch[target.dataset.obsch] = target.value), true);
-  if (target.dataset.obex != null) return ((F.ex[Number(target.dataset.obex)][target.dataset.k] = target.value), true);
-  if (target.dataset.obaw != null) return ((F.aw[Number(target.dataset.obaw)].title = target.value), true);
-  if (target.dataset.obpf != null) return ((F.perf[Number(target.dataset.obpf)] = target.value), true);
-  if (target.dataset.obaff != null) return ((F.aff[Number(target.dataset.obaff)].school = target.value), true);
+  // 고쳐 적으면 학생 화면에서 고른 값도 새 글자로 따라간다(뺀 항목이 오타를 고쳤다고 다시 보이지 않게)
+  const set = (o, key, id) => {
+    const old = id(o);
+    o[key] = target.value;
+    renameId(F.sh, old, id(o));
+    return true;
+  };
+  const d = target.dataset;
+  if (d.obex != null) return set(F.ex[Number(d.obex)], d.k, (x) => `ex:${x.course.trim()}|${x.school.trim()}`);
+  if (d.obaw != null) return set(F.aw[Number(d.obaw)], "title", (x) => `aw:${(x.title ?? "").trim()}`);
+  if (d.obpf != null) return set(F.perf, Number(d.obpf), (x) => `pf:${x[Number(d.obpf)].trim()}`);
+  if (d.obaff != null) return set(F.aff[Number(d.obaff)], "school", (x) => `af:${x.school.trim()}`);
   return false;
 }
 /** 체크 · 고르기 → F. 다시 그려야 하면 "draw" */

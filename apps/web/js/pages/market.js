@@ -27,13 +27,13 @@ const avatar = (e) => html`<span class="av0" aria-hidden="true">${e.anonymous ? 
 const sel = (name, opts, cur, label) => html`<label class="w5so"><select name="${name}" aria-label="${label}">${opts.map(([k, n]) => html`<option value="${k}"${cur === k ? raw(" selected") : ""}>${n}</option>`)}</select>${downIc}</label>`;
 
 /** 왼쪽 악보 미리보기: 서버가 만든 맛보기 이미지(위쪽만 선명 · 워터마크). 없으면(404) 지워서 악보 그림만 남긴다 */
-const thumb = (n, i) => html`<span class="mp" aria-hidden="true">${noteCover(i)}<img src="${window.APP_CONFIG?.apiBaseUrl ?? ""}/market/notes/${n.id}/thumb?w=320" alt="" loading="lazy" onerror="this.remove()"></span>`;
+const thumb = (n, i) => html`<span class="mp" aria-hidden="true">${noteCover(i)}${n.id ? html`<img src="${window.APP_CONFIG?.apiBaseUrl ?? ""}/market/notes/${n.id}/thumb?w=320" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`;
 
 /**
  * 한 줄 목록(12.27 ⑯): 왼쪽 악보 미리보기 | 배지 · 곡명(가장 크게) · 작곡가 · 해석 한 줄 · 선생님(작게: 이름 + 경력) | 가격 · 별점 · 악기와 쪽수.
  * HOT 숫자는 서버가 탭마다 따로 매긴 순위(hotRank)다
  */
-function row(n, i = 0) {
+export function row(n, i = 0) {
   return html`<a class="mki" href="/market/${n.id}">${thumb(n, i)}
     <span class="tx">${badges(n)}<b>${n.title}</b><small class="cm">${n.composer ?? ""}</small>${n.tagline ? html`<q>${n.tagline}</q>` : ""}
       <span class="mw">${avatar(n.expert)}<span>${teacherName(n.expert.displayName)}${n.expert.careerLine ? html`<small>${n.expert.careerLine}</small>` : ""}</span></span></span>

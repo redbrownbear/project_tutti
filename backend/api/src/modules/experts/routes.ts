@@ -7,6 +7,7 @@ import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
 import { SPECIALTIES, TEACH_AGES, profileFieldsBody } from './profileFields.js';
+import { studentViewSchema } from './studentView.js';
 import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
@@ -29,6 +30,7 @@ const profileBody = z
     birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
     landingPhoto: z.boolean().optional(),
     ...profileFieldsBody,
+    studentView: studentViewSchema.nullable().optional(),
   })
   .strict();
 
