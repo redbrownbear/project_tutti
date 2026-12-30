@@ -10,6 +10,7 @@ import { getIntake, setIntake } from './intake.js';
 import { SPECIALTIES, TEACH_AGES, profileFieldsBody } from './profileFields.js';
 import { studentViewSchema } from './studentView.js';
 import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
+import { listCareerEdits, reviewCareerEdit } from './careerReview.js';
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { setBusiness } from './business.js';
@@ -48,6 +49,8 @@ const anonRevokeBody = z.object({ note: z.string().trim().min(1, '되돌리는 �
 const careerLineReviewBody = z
   .object({ action: z.enum(['verify', 'fix']), careerLine: z.string().min(1).max(100), note: z.string().trim().max(300).optional() })
   .strict();
+
+const careerEditReviewBody = z.object({ approve: z.boolean(), requestedAt: z.string().min(1).max(40), note: z.string().trim().max(300).optional() }).strict();
 
 /** 관리자: 이름 가리기 신청 목록 · 승인 · 반려. /admin/* 미들웨어 뒤에서 등록 */
 export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
@@ -112,6 +115,17 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
     const status = c.req.query('status') ?? 'pending';
     if (!(CAREER_LINE_STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
     return c.json({ careerLines: await listCareerLines(deps.db, status as (typeof CAREER_LINE_STATUSES)[number]) });
+  });
+  // 승인된 뒤 고친 학력 · 경력 확인(웹 시안 v17)
+  app.get('/admin/career-edits', async (c) => {
+    const expertId = c.req.query('expertId');
+    if (expertId && !UUID.test(expertId)) throw new BadRequest('expertId가 올바르지 않아요.');
+    return c.json({ edits: await listCareerEdits(deps.db, expertId) });
+  });
+  app.post('/admin/experts/:id/career-edit', async (c) => {
+    const id = idParam(c, '전문가가 없어요.');
+    await reviewCareerEdit(deps.db, c.get('user').id, id, await readBody(c, careerEditReviewBody));
+    return c.json({ ok: true });
   });
   app.post('/admin/experts/:id/career-line', async (c) => {
     const id = idParam(c, '전문가가 없어요.');

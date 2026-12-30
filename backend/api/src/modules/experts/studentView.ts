@@ -68,6 +68,16 @@ export function resolveStudentView(career: Career | null, view: StudentView | nu
   return { card: pick(card), chips: pick(chips), mk: (mk && by.get(mk)?.item) || null };
 }
 
+/** 고른 것 중 이 경력에 있는 항목만 남긴다. 다 빠지면 안 고른 것으로(기본값) */
+export function knownView(career: Career | null, view: StudentView | null): StudentView | null {
+  if (!view) return null;
+  const has = new Set(entries(career ?? {}).map((x) => x.id));
+  const { card, chips, ...rest } = view;
+  const keep = (ids?: string[]) => ids?.filter((x) => has.has(x));
+  const [c, h] = [keep(card), keep(chips)];
+  return { ...rest, ...(c && (c.length || !card!.length) ? { card: c } : {}), ...(h && (h.length || !chips!.length) ? { chips: h } : {}) };
+}
+
 /** 상세 「학력 · 경력」에서 뺀 것을 지운 경력. 최종 학위는 늘 보인다 */
 export function visibleCareer(career: Career | null, view: StudentView | null): Career | null {
   const off = new Set(view?.off ?? []);

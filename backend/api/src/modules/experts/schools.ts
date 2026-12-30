@@ -58,15 +58,21 @@ export async function linkSchoolNameIn(tx: SqlExecutor, adminId: string, schoolI
   const school = (await tx.query<{ name: string }>('select name from schools where id = $1', [schoolId])).rows[0];
   if (!school) throw new ApiError(404, 'not_found', '학교가 없어요.');
   const same = `${key(`t->>'school'`)} = ${key('$1::text')}`;
-  const { rows } = await tx.query<{ user_id: string }>(
-    `update expert_profiles p
-        set career = jsonb_set(p.career, '{teaching}', (
-              select jsonb_agg(case when ${same} then t || jsonb_build_object('school', $2::text) else t end order by ord)
-                from jsonb_array_elements(p.career->'teaching') with ordinality x(t, ord)))
-      where p.status in ('pending', 'approved') and exists (select 1 from jsonb_array_elements(coalesce(p.career->'teaching', '[]')) t where ${same})
-      returning p.user_id`,
-    [typed, school.name],
-  );
+  const rename = async (col: 'career' | 'career_next') =>
+    (
+      await tx.query<{ user_id: string }>(
+        `update expert_profiles p
+            set ${col} = jsonb_set(p.${col}, '{teaching}', (
+                  select jsonb_agg(case when ${same} then t || jsonb_build_object('school', $2::text) else t end order by ord)
+                    from jsonb_array_elements(p.${col}->'teaching') with ordinality x(t, ord)))
+          where p.status in ('pending', 'approved') and exists (select 1 from jsonb_array_elements(coalesce(p.${col}->'teaching', '[]')) t where ${same})
+          returning p.user_id`,
+        [typed, school.name],
+      )
+    ).rows;
+  const rows = await rename('career');
+  // 고쳐서 확인을 기다리는 경력에도 같은 이름을 맞춘다
+  await rename('career_next');
   if (!rows.length) throw new ApiError(409, 'school.name_not_found', '이 이름을 적은 선생님이 없어요. 새로 고친 뒤 다시 봐 주세요.');
   await audit(tx, { actorId: adminId, action: 'school.link', targetType: 'school', targetId: schoolId, detail: { from: typed, to: school.name, experts: rows.map((r) => r.user_id) } });
   return { changed: rows.length };

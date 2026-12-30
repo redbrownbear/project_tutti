@@ -8,6 +8,8 @@ describe('선생님 프로필 v14 · 필터', () => {
   const E = 'w-expert';
   beforeEach(async () => {
     w = await makeWorld();
+    // 고친 경력 확인(career-edit-review.test.ts)은 여기서 보지 않는다
+    await w.db.query(`update app_settings set value = 'false' where key = 'career_edit_review'`);
   });
   const list = async (qs: string) => (await w.json(await w.call('GET', `/experts?${qs}`))).experts as { id: string }[];
 

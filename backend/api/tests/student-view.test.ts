@@ -23,6 +23,8 @@ describe('학생 화면에 보일 항목 고르기', () => {
   const E = 'w-expert';
   beforeEach(async () => {
     w = await makeWorld();
+    // 고친 경력 확인(career-edit-review.test.ts)은 여기서 보지 않는다
+    await w.db.query(`update app_settings set value = 'false' where key = 'career_edit_review'`);
     expect((await w.call('PATCH', '/experts/profile', E, { englishName: 'Seojin Yoon', bio: '자기소개예요', career: CAREER })).status).toBe(200);
   });
   const patch = (studentView: unknown) => w.call('PATCH', '/experts/profile', E, { studentView });

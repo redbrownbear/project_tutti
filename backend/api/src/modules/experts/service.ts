@@ -4,6 +4,8 @@ import type { Db } from '../../lib/db/types.js';
 import { getSetting } from '../../lib/settings.js';
 import { attachReferrer } from '../referrals/service.js';
 import { maskName } from './publicName.js';
+import { CAREER_NEXT_COLS, applyCareerNext, careerCols, ownCareer } from './careerReview.js';
+import type { CareerNextRow, CareerReview } from './careerReview.js';
 import { BUSINESS_COLS, requireBusiness, toBusiness } from './business.js';
 import type { ExpertBusiness } from './business.js';
 import { HEADLINE_MAX } from './profileFields.js';
@@ -96,6 +98,8 @@ export type MyExpertProfile = OwnExpertProfile & {
   preregistered: boolean;
   /** 사업자 정보(토스 입점 조건, 본인만 봄). 아직 안 넣었으면 null */
   business: ExpertBusiness | null;
+  /** 승인된 뒤 고친 학력 · 경력을 운영팀이 확인하는 중(returned = 사유와 함께 되돌아옴). 이때 career는 고친 내용이다 */
+  careerReview: CareerReview | null;
 };
 
 /** 선생님 사전 등록을 받는 중인지(출시 전). 정책값이 없거나 꺼져 있으면 false */
@@ -212,7 +216,7 @@ export function toPublic(r: ProfileRow): PublicExpert {
 export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<MyExpertProfile | null> {
   const row = (
     await db.query<
-      ProfileRow & {
+      ProfileRow & CareerNextRow & {
         referrer_id: string | null;
         referrer_name: string | null;
         preregistered: boolean;
@@ -223,7 +227,7 @@ export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<My
         biz_verified_at: string | null;
       }
     >(
-      `select ${PROFILE_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name, p.preregistered, ${BUSINESS_COLS}
+      `select ${PROFILE_COLS}, ${CAREER_NEXT_COLS}, p.referred_by as referrer_id, ru.display_name as referrer_name, p.preregistered, ${BUSINESS_COLS}
          ${PROFILE_FROM}
          left join users ru on ru.id = p.referred_by
         where p.user_id = $1`,
@@ -233,6 +237,7 @@ export async function getOwnProfile(db: SqlExecutor, userId: string): Promise<My
   if (!row) return null;
   return {
     ...toOwn(row),
+    ...ownCareer(row),
     referrer: row.referrer_id ? { displayName: row.referrer_name } : null,
     preregistered: row.preregistered,
     business: toBusiness(row),
@@ -288,7 +293,7 @@ async function applyInput(tx: SqlExecutor, userId: string, input: ProfileInput) 
   if (input.englishName !== undefined) cols.push(['english_name', input.englishName || null]);
   if (input.lessonLevels !== undefined) cols.push(['lesson_levels', json(input.lessonLevels)]);
   if (input.lessonModes !== undefined) cols.push(['lesson_modes', [...new Set(input.lessonModes)]]);
-  if (input.career !== undefined) cols.push(['career', json(input.career)]);
+  cols.push(...(await careerCols(tx, userId, input)));
   if (input.careerLine !== undefined) {
     // 바뀐 때만 다시 확인 대기로(같은 값 저장은 상태 유지)
     const line = input.careerLine || null;
@@ -301,7 +306,6 @@ async function applyInput(tx: SqlExecutor, userId: string, input: ProfileInput) 
   }
   if (input.specialties !== undefined) cols.push(['specialties', [...new Set(input.specialties)]]);
   if (input.teachingStyle !== undefined) cols.push(['teaching_style', input.teachingStyle || null]);
-  if (input.studentView !== undefined) cols.push(['student_view', json(input.studentView)]);
   if (input.gender !== undefined) cols.push(['gender', input.gender]);
   if (input.birthYear !== undefined) cols.push(['birth_year', input.birthYear]);
   if (input.offlineRegion !== undefined) {
@@ -339,7 +343,7 @@ export async function createProfile(db: Db, userId: string, input: ProfileInput)
 
 /**
  * 프로필을 고친다. 검토 중에는 관리자가 보는 내용이 바뀌지 않게 막고, 정지된 프로필도 막는다.
- * 승인된 뒤 고쳐도 승인 상태는 그대로 둔다(재검토 여부는 정책 미정).
+ * 승인된 뒤 고쳐도 승인 상태는 그대로 두고, 학력 · 경력만 운영팀이 확인할 때까지 예전 내용을 보인다(careerReview.ts).
  */
 export async function updateProfile(db: Db, userId: string, input: ProfileInput): Promise<MyExpertProfile> {
   await db.transaction(async (tx) => {
@@ -397,6 +401,7 @@ export async function submitProfile(db: Db, userId: string): Promise<MyExpertPro
         where user_id = $1`,
       [userId, open],
     );
+    await applyCareerNext(tx, userId);
     // 가입 임시저장은 제출하면 지운다(웹 v15)
     await tx.query('delete from expert_onboarding_drafts where user_id = $1', [userId]);
   });

@@ -89,6 +89,8 @@ describe('0001_init schema', () => {
     expect(rows).toEqual([
       // 2026-12-22 선생님 지급 · 세금(0089): 송금 업체 · 세무사 확인 전이라 끔
       { key: 'bank_auto_transfer_enabled', value: false },
+      // 0116 웹 시안 v17: 승인된 선생님이 고친 학력 · 경력은 확인한 뒤 공개
+      { key: 'career_edit_review', value: true },
       // 2026-12-10 작업 지시(웹 v4 #20): 코멘트 보완 요청 도착 후 7일 · 선생님 답 3일 · 주문당 1번(0030)
       { key: 'comment_fix_reply_days', value: 3 },
       { key: 'comment_fix_request_days', value: 7 },

@@ -85,6 +85,8 @@ export const POLICY_KEYS = {
   teacher_preregistration_open: { label: '선생님 사전 등록 받는 중(출시 전, 심사 신청 때 사전 등록 표시)', schema: z.boolean() },
   // 2026-12-16 토스페이먼츠 입점 심사: 사업자등록증 있는 선생님만 입점. 켜면 사업자 정보 없이는 심사 신청 · 승인이 막힌다(웹 · 앱 가입 화면을 만든 뒤 켠다)
   teacher_business_required: { label: '선생님 사업자등록증 필수(심사 신청 · 승인 때 확인)', schema: z.boolean() },
+  // 웹 시안 v17 「내 정보 수정」: 켜면 승인된 선생님이 고친 학력 · 경력은 운영팀이 확인한 뒤 학생 화면에 보인다
+  career_edit_review: { label: '고친 학력 · 경력은 확인한 뒤 공개', schema: z.boolean() },
   // 2026-12-21 자체 정산 기획서: 켜면 정산 계좌 · 지급이 회사 직접 이체(검토 · 승인 · 원천징수)로 바뀐다. 2026-12-22 사용자 결정으로 DEV · LIVE 모두 켬(0081)
   // 2026-12-22 사용자 결정: 처리방침 · 약관을 고치는 동안 닫음(0083). 새 처리방침 시행일 뒤에 켠다
   payout_account_open: { label: '정산 계좌 등록 받기(계좌 · 세무 정보 — 새 처리방침 시행 뒤 켜기)', schema: z.boolean() },
