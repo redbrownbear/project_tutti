@@ -110,7 +110,12 @@ export const yearOptions = (years, all = true) => [...(all ? [["", "전체 연�
 export const MONTH_OPTIONS = [["", "1년 전체"], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), `${i + 1}월`])];
 /** 지금 보이는 표를 엑셀에서 바로 열리는 CSV로 내려받는다(한글이 깨지지 않게 BOM을 붙인다) */
 export function downloadCsv(name, head, rows) {
-  const cell = (v) => (/[",\n]/.test(String(v ?? "")) ? `"${String(v).replaceAll('"', '""')}"` : String(v ?? ""));
+  // 회원이 적은 글이 = + - @ 로 시작하면 엑셀이 수식으로 읽는다 — 앞에 ' 를 붙여 글자로 둔다(숫자는 그대로). 서버 lib/csv.ts와 같은 규칙
+  const cell = (v) => {
+    let s = String(v ?? "");
+    if (typeof v === "string" && /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+    return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
   a.download = `${name}.csv`;
