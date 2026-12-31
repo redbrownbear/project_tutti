@@ -24,6 +24,8 @@ const feeBody = z
     note: z.string('변경 사유를 적어 주세요.').trim().min(1, '변경 사유를 적어 주세요.').max(500),
     /** 적용 시작일(한국 날짜). 오늘이거나 없으면 지금부터 */
     startsOn: z.string().date().optional(),
+    /** 수수료를 받지 않는 값(0% · 0원)이 맞다고 확인함 */
+    confirmZero: z.literal(true).optional(),
   })
   .strict();
 
@@ -61,7 +63,9 @@ export function registerAdminSettlementRoutes(app: App, deps: AppDeps) {
   app.get('/admin/fee-policies', async (c) => c.json({ policies: await listFeePolicies(deps.db) }));
 
   app.post('/admin/fee-policies', async (c) => {
-    const input = await readBody(c, feeBody);
+    const { confirmZero, ...input } = await readBody(c, feeBody);
+    // 칸을 비워 0으로 저장되는 실수를 막는다
+    if (input.rateBp === 0 && input.fixedKrw === 0 && !confirmZero) return fail(c, 400, 'fee_policy.zero_unconfirmed', '수수료가 0%예요. 맞는지 확인해 주세요.');
     return c.json({ policies: await createFeePolicy(deps.db, c.get('user').id, input) }, 201);
   });
 }

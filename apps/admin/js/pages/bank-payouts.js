@@ -172,22 +172,35 @@ export function taxRulesList(listEl) {
     const b = e.target.closest("[data-new]");
     if (!b) return;
     // 적어 둔 세율(지금 적용 중인 사업소득)을 기본값으로 보여 준다
-    const now = (await api.taxRules()).rules.find((r) => r.incomeType === "business" && new Date(r.effectiveFrom) <= new Date() && (!r.effectiveTo || new Date(r.effectiveTo) > new Date()));
+    const { rules } = await api.taxRules();
+    const current = (type) => rules.find((r) => r.incomeType === type && new Date(r.effectiveFrom) <= new Date() && (!r.effectiveTo || new Date(r.effectiveTo) > new Date()));
+    const now = current("business");
     const v = await confirmDialog({
       title: "원천징수 세율 바꾸기",
       fields: [
         { key: "incomeType", label: "소득 구분", type: "select", options: [["business", "사업소득"], ["other", "기타소득"]], value: "business" },
-        { key: "incomeRate", label: "소득세(%)", value: String((now?.incomeRateBp ?? 200) / 100) },
-        { key: "localRate", label: "지방소득세(%)", value: String((now?.localRateBp ?? 20) / 100) },
+        { key: "incomeRate", label: "소득세(%)", required: true, value: String((now?.incomeRateBp ?? 200) / 100) },
+        { key: "localRate", label: "지방소득세(%)", required: true, value: String((now?.localRateBp ?? 20) / 100) },
         { key: "note", label: "메모(근거)", type: "textarea" },
       ],
-      ok: "지금부터 적용",
+      ok: "다음",
+      validate: (x) => ([x.incomeRate, x.localRate].every((s) => /^\d+(\.\d+)?$/.test(String(s).trim())) ? null : "세율을 숫자로 넣어 주세요."),
     });
     if (!v) return;
     const bp = (s) => Math.round(Number(s) * 100);
-    if (!Number.isFinite(bp(v.incomeRate)) || !Number.isFinite(bp(v.localRate))) return toast("세율을 숫자로 넣어 주세요");
+    // 저장 전에 지금 값과 새 값을 나란히 보여 준다. 0%는 따로 한 번 더 알린다
+    const rateText = (r) => (r ? `소득세 ${r.incomeRateBp / 100}% · 지방소득세 ${r.localRateBp / 100}%` : "없음");
+    const next = { incomeRateBp: bp(v.incomeRate), localRateBp: bp(v.localRate) };
+    const zero = next.incomeRateBp === 0 || next.localRateBp === 0;
+    const sure = await confirmDialog({
+      title: "이대로 바꿀까요?",
+      body: `${INCOME[v.incomeType]} · 지금 ${rateText(current(v.incomeType))} → 새 값 ${rateText(next)} · 지금부터 만드는 지급에 적용돼요.${zero ? " 0%인 세율이 있어요. 맞는지 꼭 확인해 주세요." : ""}`,
+      ok: zero ? "0%로 적용" : "지금부터 적용",
+      danger: zero,
+    });
+    if (!sure) return;
     await busy(b, async () => {
-      await api.createTaxRule({ incomeType: v.incomeType, incomeRateBp: bp(v.incomeRate), localRateBp: bp(v.localRate), ...(v.note?.trim() ? { note: v.note.trim() } : {}) });
+      await api.createTaxRule({ incomeType: v.incomeType, ...next, ...(zero ? { confirmZero: true } : {}), ...(v.note?.trim() ? { note: v.note.trim() } : {}) });
       toast("적용했어요");
       draw();
     });

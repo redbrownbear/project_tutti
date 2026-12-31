@@ -220,8 +220,8 @@ export async function policiesPage(el, { query }) {
       body: "같은 상품의 지금 수수료는 적용 시작일에 끝나고 이 값으로 바뀌어요. 이미 예정해 둔 수수료가 있으면 이 값으로 바꿔요. 시작일 뒤에 확정되는 주문부터 적용돼요.",
       fields: [
         { key: "productType", label: "상품", type: "select", value: "crit", options: [["crit", "코멘트"], ["lesson", "1:1 레슨"], ["note", "악보마켓"], ["", "전체(기본)"]] },
-        { key: "fixedKrw", label: "고정 금액(원)", type: "number", value: 0 },
-        { key: "rate", label: "비율(%)", type: "number", value: 0 },
+        { key: "fixedKrw", label: "고정 금액(원) · 없으면 0", type: "number", required: true, value: "" },
+        { key: "rate", label: "비율(%) · 없으면 0", type: "number", required: true, value: "" },
         { key: "startsOn", label: "적용 시작일(오늘 이후 날짜)", type: "date", required: true, value: today },
         { key: "note", label: "변경 사유", type: "textarea", required: true },
       ],
@@ -229,11 +229,23 @@ export async function policiesPage(el, { query }) {
       validate: (x) => (x.startsOn < today ? "적용 시작일은 오늘이나 그 뒤 날짜로 골라 주세요." : null),
     });
     if (!v) return;
+    // 저장 전에 지금 값과 새 값을 나란히 보여 준다. 0은 따로 한 번 더 알린다
+    const feeText = (f) => (f ? `${won(f.fixedKrw)} + ${f.rateBp / 100}%` : "없음");
+    const next = { fixedKrw: Math.round(v.fixedKrw), rateBp: Math.round(v.rate * 100) };
+    const zero = next.fixedKrw === 0 && next.rateBp === 0;
+    const now = (await api.feePolicies()).policies.find((f) => (f.productType ?? "") === v.productType && Date.parse(f.effectiveFrom) <= Date.now() && (!f.effectiveTo || Date.parse(f.effectiveTo) > Date.now()));
+    const sure = await confirmDialog({
+      title: "이대로 바꿀까요?",
+      body: `${v.productType ? KIND[v.productType] : "전체(기본)"} 수수료 · 지금 ${feeText(now)} → 새 값 ${feeText(next)} · ${v.startsOn}부터${zero ? ". 수수료를 전혀 받지 않는 값이에요. 맞는지 꼭 확인해 주세요." : ""}`,
+      ok: zero ? "수수료 0으로 저장" : "저장",
+      danger: zero,
+    });
+    if (!sure) return;
     await busy(b, async () => {
       await api.createFeePolicy({
         productType: v.productType || null,
-        fixedKrw: Math.round(v.fixedKrw ?? 0),
-        rateBp: Math.round((v.rate ?? 0) * 100),
+        ...next,
+        ...(zero ? { confirmZero: true } : {}),
         startsOn: v.startsOn,
         note: v.note.trim(),
       });

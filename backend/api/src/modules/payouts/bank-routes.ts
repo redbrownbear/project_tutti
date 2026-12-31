@@ -50,6 +50,8 @@ const taxRuleBody = z
     incomeType: z.enum(['business', 'other']),
     incomeRateBp: z.number().int().min(0).max(5000),
     localRateBp: z.number().int().min(0).max(5000),
+    /** 세율 0%가 맞다고 확인함 */
+    confirmZero: z.literal(true).optional(),
     note: z.string().trim().max(500).optional(),
   })
   .strict();
@@ -262,7 +264,8 @@ export function registerAdminBankPayoutRoutes(app: App, deps: AppDeps) {
 
   app.get('/admin/tax-rules', async (c) => c.json({ rules: await listTaxRules(deps.db) }));
   app.post('/admin/tax-rules', async (c) => {
-    const input = await readBody(c, taxRuleBody);
+    const { confirmZero, ...input } = await readBody(c, taxRuleBody);
+    if ((input.incomeRateBp === 0 || input.localRateBp === 0) && !confirmZero) return fail(c, 400, 'tax_rule.zero_unconfirmed', '세율이 0%예요. 맞는지 확인해 주세요.');
     return c.json({ rules: await createTaxRule(deps.db, c.get('user').id, input) }, 201);
   });
 }

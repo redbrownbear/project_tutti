@@ -260,6 +260,11 @@ export async function withdraw(db: Db, userId: string, reason: string | undefine
     if (unpaid.rows.length) {
       throw new ApiError(409, 'user.has_unpaid_settlements', '남은 정산금을 받은 뒤에 탈퇴할 수 있어요.');
     }
+    // 회사가 돌려받을 차감(지급 뒤 환불)이나 아직 반영하지 않은 조정이 남아 있으면 정리한 뒤에
+    const adjustments = await tx.query(`select 1 from settlement_adjustments where expert_id = $1 and status in ('open', 'in_payout') limit 1`, [userId]);
+    if (adjustments.rows.length) {
+      throw new ApiError(409, 'user.has_open_adjustments', '정산에서 정리할 금액이 남아 있어요. 고객센터로 알려 주시면 정리한 뒤에 탈퇴할 수 있어요.');
+    }
     await tx.query(
       `update users set status = 'deleted', deleted_at = now(), email = null, display_name = null,
               joined_by = null, birth_date = null, birth_year = null, guardian_name = null, phone = null, contact_email = null, english_name = null, nickname = null, admin_memo = null,
