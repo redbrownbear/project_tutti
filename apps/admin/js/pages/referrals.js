@@ -115,7 +115,7 @@ async function payoutList(listEl, month, monthName) {
       if (!payouts.length) return state.empty(`${monthName} 쌓인 지급할 보상이 없어요`);
       const sum = payouts.reduce((a, r) => a + r.amountKrw, 0);
       return html`<div class="bar"><span class="cnt">${payouts.length}명 · 보상 ${won(sum)}</span></div>
-        <div class="tw"><table class="t"><colgroup><col><col style="width:18%"><col style="width:14%"><col style="width:18%"><col style="width:14%"></colgroup>
+        <div class="tw"><table class="t" style="min-width:640px"><colgroup><col><col style="width:16%"><col style="width:12%"><col style="width:18%"><col style="width:150px"></colgroup>
         <thead><tr><th>추천한 분</th><th class="num">추천받은 선생님</th><th class="num">주문</th><th class="num">보낼 보상</th><th></th></tr></thead>
         <tbody>${payouts.map((r) => html`<tr><td><b>${r.referrer.displayName || "(이름 없음)"}</b><br><span class="cnt">${r.referrer.email ?? ""}</span></td><td class="num">${r.teachers}명</td><td class="num">${r.count}건</td>
           <td class="num"><b>${won(r.amountKrw)}</b></td><td><button type="button" class="btn" data-paid="${r.referrer.id}">지급 완료</button></td></tr>`)}</tbody></table></div>`;
