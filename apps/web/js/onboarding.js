@@ -189,6 +189,7 @@ export async function askCustomer(me, gate = location.pathname.startsWith("/requ
   if (me.ageConfirmedAt && me.birthYear && year - me.birthYear > 14) return true;
   const profile = (await api.myProfile())?.profile;
   if (profile?.customer?.complete) return true;
+  if (profile?.customer?.open === false) return false; // 아직 고객정보를 받지 않는 때(처리방침 시행 전)
   opening = onboardingDialog(profile, { only: "cust", gate });
   try {
     return await opening;
@@ -283,12 +284,13 @@ export async function onboardingDialog(me, { teacher = false, only = "", gate = 
   if (!ofGenre().some((c) => c.id === st.inst)) st.inst = firstInst();
   const slugNow = () => cats.find((c) => c.id === st.inst)?.slug;
   // 지금까지의 답에 따라 물을 질문. 목적을 건너뛰면 단계도 묻지 않는다
-  const askCust = !c0.complete;
+  const open = c0.open !== false; // 처리방침 시행 전에는 고객정보 · 배우고 싶은 음악을 묻지 않는다
+  const askCust = open && !c0.complete;
   const steps = () => (only ? [only] : [
     ...(askCust ? ["cust"] : []),
     "inst",
     "goal",
-    ...(!st.noInst && asksMusicStyle(st.genre, st.type) ? ["style"] : []),
+    ...(open && !st.noInst && asksMusicStyle(st.genre, st.type) ? ["style"] : []),
     ...(asksLevel(st.type) ? ["level"] : []),
   ]);
   let step = steps()[0];

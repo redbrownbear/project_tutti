@@ -3,6 +3,15 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
 
+/**
+ * 고객정보를 받기 시작했는지(정책 customer_info_from). 처리방침을 시행 7일 전에 알려야 해서, 그 전에는 고객정보 ·
+ * 영어 이름 · 닉네임 · 배우고 싶은 음악을 받지도 저장하지도 않는다. 값이 없으면 받는다.
+ */
+export async function customerInfoOpen(db: SqlExecutor): Promise<boolean> {
+  const from = await getSetting<string>(db, 'customer_info_from');
+  return typeof from !== 'string' || !(Date.now() < Date.parse(from));
+}
+
 /** 만 14세 미만일 수 있는 태어난 해인지(한국 시간 올해 기준, 태어난 해만 알므로 넉넉히) */
 export function mayBeUnder14(birthYear: number, now = new Date()): boolean {
   const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(now));

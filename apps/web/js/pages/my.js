@@ -201,15 +201,16 @@ const BODY = {
       ({ p, categories, count, todo, recent, subs, owned, favs, goal }) => {
         const c = p.customer ?? {};
         const guard = c.joinedBy === "guardian";
+        const open = c.open !== false; // 처리방침 시행 전에는 고객정보 줄을 보이지 않는다
         const { goal: g, level } = learning(p.student);
         const inst = p.student.categoryIds.map((id) => td(categories.find((x) => x.id === id)?.name)).filter(Boolean).join(" · ");
         const info = [
           [tr("my.name"), p.displayName ? `${p.displayName}${p.englishName ? ` (${p.englishName})` : ""}` : ""],
           [tr("v17b.inst"), inst],
           [tr(onb.asksLevel(g) ? "v17b.goal_level" : "v17b.goal"), [goalName(g), level && onb.asksLevel(g) ? onb.levelName(g, level) : ""].filter(Boolean).join(" · ")],
-          [tr("v17b.joined_by"), guard ? tr("v17b.by_guardian", { name: c.guardianName ?? "" }).trim() : c.joinedBy ? tr("v17b.by_self") : ""],
+          ...(!open ? [] : [[tr("v17b.joined_by"), guard ? tr("v17b.by_guardian", { name: c.guardianName ?? "" }).trim() : c.joinedBy ? tr("v17b.by_self") : ""],
           [tr(guard ? "v17b.birth_home_g" : "v17b.birth"), bdText(c.birthDate)],
-          [tr(guard ? "v17b.phone_g" : "v17b.phone"), phoneText(c.phone)],
+          [tr(guard ? "v17b.phone_g" : "v17b.phone"), phoneText(c.phone)]]),
           [tr(guard ? "v17b.email_g" : "v17b.email"), c.email ?? p.email ?? ""],
         ];
         const row = (o, act) => {
@@ -228,7 +229,7 @@ const BODY = {
           : ex
             ? [tr("my.apply_status", { s: EXPERT_STATUS[ex.status]?.[0] ?? ex.status }), ex.reviewNote ?? tr("my.reviewing"), tr("my.view_apply"), "/join"]
             : [tr("my.teach_q"), tr("v17b.t_sub"), tr("header.become_teacher"), "/join"];
-        return html`<section class="my17c"><h2>${tr("my.title.profile")}<a href="/my/profile">${tr("my.edit")}</a></h2><dl class="my17i">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd class="${v ? "" : "nil"}">${v || tr("v17b.nil")}</dd></div>`)}</dl>${c.complete ? "" : html`<div class="my17l"><span>${tr("v17b.need_cust")}</span><button type="button" data-cust>${tr("v17c.cust_fill")}</button></div>`}</section>
+        return html`<section class="my17c"><h2>${tr("my.title.profile")}<a href="/my/profile">${tr("my.edit")}</a></h2><dl class="my17i">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd class="${v ? "" : "nil"}">${v || tr("v17b.nil")}</dd></div>`)}</dl>${c.complete || !open ? "" : html`<div class="my17l"><span>${tr("v17b.need_cust")}</span><button type="button" data-cust>${tr("v17c.cust_fill")}</button></div>`}</section>
           <div class="my17n"><a href="/orders"><small>${tr("w16c.my_stat_orders")}</small><b>${count}</b></a><a href="/my/notes"><small>${tr("my.menu.notes")}</small><b>${owned}</b></a><a href="/my/favorites"><small>${tr("w16c.my_stat_favs")}</small><b>${favs}</b></a></div>
           ${todo.length ? html`<section class="my17c"><h2>${tr("v17b.todo")} <em>${todo.length}</em></h2>${todo.slice(0, 3).map((o) => row(o, true))}${todo.length > 3 ? html`<a class="more" href="/orders">${tr("v17b.more_n", { n: todo.length - 3 })}</a>` : ""}</section>` : ""}
           <section class="my17c"><h2>${tr("my.recent")}<a href="/orders">${tr("my.view_all")}</a></h2>${recent.length ? recent.map((o) => row(o)) : html`<p class="no">${tr(todo.length ? "v17b.no_other" : "v17b.no_orders")}</p>`}</section>
@@ -247,6 +248,7 @@ const BODY = {
     const music = categories.find((c) => !c.parentId && c.slug === "music");
     const cats = categories.filter((c) => c.parentId && (!music || c.parentId === music.id));
     const c0 = p.customer ?? {};
+    const open = c0.open !== false; // 처리방침 시행 전에는 고객정보 · 영어 이름 · 닉네임 · 배우고 싶은 음악 칸을 보이지 않는다
     const learn = learning(p.student);
     const f = {
       name: p.displayName ?? "", en: p.englishName ?? "", nick: p.nickname ?? "",
@@ -259,7 +261,7 @@ const BODY = {
     const curCat = () => cats.find((c) => c.id === (f.cat ?? p.student.categoryIds[0]));
     const catText = () => (f.cat ? td(curCat()?.name) : p.student.categoryIds.map((id) => td(categories.find((c) => c.id === id)?.name)).filter(Boolean).join(" · "));
     const genre = () => curCat()?.genre ?? f.genre;
-    const styled = () => genre() === "popular" && ["hobby", "hadv"].includes(f.goal) && !!onb.musicStyleHtml;
+    const styled = () => open && genre() === "popular" && ["hobby", "hadv"].includes(f.goal) && !!onb.musicStyleHtml;
     const age = () => onb.ageOf(bdIso(f.birth));
     const req = html` <i class="my17q">${tr("v17b.req")}</i>`;
     const input = (k, label, { ph = "", type = "text", mode = "", max = 50, mark = "", auto = "" } = {}) =>
@@ -270,18 +272,18 @@ const BODY = {
       const lv = f.goal ? studentLevels(f.goal) : [];
       const g = f.by === "guardian";
       const [hint, bad] = bdHint(f.birth);
-      el.innerHTML = String(html`<section class="my17c f"><h2>${tr("my.name")}</h2><p class="d">${tr("v17b.name_sub")}</p><div class="g2">${input("name", tr("my.name"))}${input("en", tr("v17b.en_name"), { ph: tr("v17b.en_ph"), mark: opt })}${input("nick", tr("v17b.nick"), { ph: tr("v17b.nick_ph"), mark: opt, max: 30 })}</div></section>
+      el.innerHTML = String(html`<section class="my17c f"><h2>${tr("my.name")}</h2><p class="d">${tr("v17b.name_sub")}</p><div class="g2">${input("name", tr("my.name"))}${open ? html`${input("en", tr("v17b.en_name"), { ph: tr("v17b.en_ph"), mark: opt })}${input("nick", tr("v17b.nick"), { ph: tr("v17b.nick_ph"), mark: opt, max: 30 })}` : ""}</div></section>
         <section class="my17c f"><h2>${tr("v17b.learn")}</h2><div class="g2"><div><span class="lab">${tr("v17b.inst")}</span><button type="button" class="inp my17pk" data-pick><span>${catText() || tr("v17b.pick")}</span><i aria-hidden="true">⌄</i></button></div>
           ${select("goal", tr("v17b.goal"), onb.TYPES.map(([k, n]) => [k, n]), f.goal)}${lv.length ? select("level", tr("v17b.level"), [...lv, ...(f.etc ? [f.etc] : [])].map((x) => [x, onb.levelName(f.goal, x)]), f.level) : ""}</div>
           ${styled() ? html`<h3>${tr("v17b.style_h")}</h3>${onb.musicStyleHtml(f.style, curCat()?.slug)}` : ""}</section>
-        <section class="my17c f"><h2>${tr("v17b.cust")}</h2><label class="my17ck top"><input type="checkbox" id="pf-by" data-by${g ? raw(" checked") : ""}><span>${tr("v17b.guard_ck")}</span></label>
+        ${!open ? "" : html`<section class="my17c f"><h2>${tr("v17b.cust")}</h2><label class="my17ck top"><input type="checkbox" id="pf-by" data-by${g ? raw(" checked") : ""}><span>${tr("v17b.guard_ck")}</span></label>
           <div class="g2"><div><label class="lab" for="pf-birth">${tr(g ? "v17b.birth_student" : "v17b.birth")}${req}</label><input class="inp" id="pf-birth" data-bd type="text" inputmode="numeric" autocomplete="bday" maxlength="12" placeholder="${tr("v17b.bd_ph")}" value="${f.birth}"><small class="my17bd${bad}" aria-live="polite">${hint}</small></div>${g ? input("gname", tr("v17b.gname"), { mark: req }) : ""}${input("phone", tr(g ? "v17b.phone_g" : "v17b.phone"), { ph: "010-0000-0000", type: "tel", mode: "tel", mark: req, max: 20, auto: "tel" })}${input("email", tr(g ? "v17b.email_g" : "v17b.email"), { ph: "name@example.com", type: "email", mark: req, max: 254, auto: "email" })}</div>
-          ${g && !c0.guardianConsentAt ? html`<label class="my17ck"><input type="checkbox" data-agree${f.agree ? raw(" checked") : ""}><span>${tr("v17b.guard_agree")}</span></label>` : ""}</section>
+          ${g && !c0.guardianConsentAt ? html`<label class="my17ck"><input type="checkbox" data-agree${f.agree ? raw(" checked") : ""}><span>${tr("v17b.guard_agree")}</span></label>` : ""}</section>`}
         <p class="err my17e" role="alert" hidden></p><div class="my17s"><button type="button" class="b dk" data-save>${tr("my.save")}</button></div>`);
     };
     draw();
     // 고객정보를 아직 한 번도 안 적은 옛 회원은 그 칸을 비워 둔 채로도 이름 · 배우는 것을 저장할 수 있다
-    const untouched = () => !c0.complete && f.by === (c0.joinedBy || "self") && !f.birth.trim() && !f.phone.trim() && f.email.trim() === email0;
+    const untouched = () => !open || (!c0.complete && f.by === (c0.joinedBy || "self") && !f.birth.trim() && !f.phone.trim() && f.email.trim() === email0);
     const check = () => {
       if (!f.name.trim()) return ["name", tr("v17b.e_name")];
       if (untouched()) return null;
@@ -355,7 +357,7 @@ const BODY = {
           ...(skip ? {} : { customer: { joinedBy: f.by, birthDate: bdIso(f.birth), guardianName: f.by === "guardian" ? f.gname.trim() : null, phone: f.phone.trim(), email: f.email.trim(), ...(f.agree ? { guardianConsent: true } : {}) } }),
         });
         await refreshMe();
-        toast(tr(skip ? "v17b.saved_nocust" : "my.saved"));
+        toast(tr(skip && open ? "v17b.saved_nocust" : "my.saved"));
         if (isPop) closePop();
         else go("/my/profile", { replace: true });
       });

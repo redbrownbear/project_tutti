@@ -45,6 +45,8 @@ export const ENV_SWITCHES = new Set([
   // 알림톡 · 문자 스위치와 개발용 시험 번호(개인 번호라 옮기지 않는다)
   'text_alerts_enabled',
   'text_test_numbers',
+  // 고객정보를 받기 시작하는 때(LIVE는 처리방침 시행일)
+  'customer_info_from',
   // 환경 초기값을 넣었다는 표시(환경마다 따로)
   'policy_preset_applied',
 ]);

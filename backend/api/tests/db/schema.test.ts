@@ -104,6 +104,7 @@ describe('0001_init schema', () => {
       { key: 'crit_upload_before_pay', value: true },
       { key: 'curation_loved_min_reviews', value: 100 },
       { key: 'curation_new_expert', value: { maxDays: 90, maxComments: 40 } },
+      { key: 'customer_info_from', value: '2027-01-07T00:00:00+09:00' }, // 0118 처리방침 시행일
       // 2026-12-27 시안: 고객정보가 있어야 코멘트 신청 · 악보 구매(0102)
       { key: 'customer_info_required', value: true },
       // 2026-12-11 사용자 결정: 무응답 3번 경고 · 5번 휴면(0048)

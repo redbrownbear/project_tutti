@@ -22,7 +22,7 @@ const BOOL = new Set(["text_alerts_enabled", "settlement_weekly", "trade_open", 
 // 글자 값
 const TEXT = new Set(["text_test_numbers"]);
 // 날짜 · 시각 값(한국 시간으로 넣고 보여 준다, 서버에는 +09:00이 붙은 ISO로)
-const TIME = new Set(["referral_event_starts_at", "referral_event_ends_at"]);
+const TIME = new Set(["referral_event_starts_at", "referral_event_ends_at", "customer_info_from"]);
 // 구분 · 화면 이름 · 설명(시안 어드민 v8). 여기 없는 새 정책은 서버가 준 이름 그대로 「그 밖」에 보인다.
 const FEES = "수수료";
 const GROUPS = ["금액", "코멘트", "정산", "악보마켓", "선생님 찾기", "선생님", "영상 · 파일", "레슨", "추천 보상", "운영 스위치", "그 밖"];
@@ -81,6 +81,7 @@ const META = {
   text_alerts_enabled: ["운영 스위치", "알림톡 · 문자 자동 발송", "솔라피 키를 넣은 뒤에 켜요. 문구 · 템플릿은 「알림톡 · 문자」 메뉴"],
   text_test_numbers: ["운영 스위치", "알림톡 · 문자 시험 번호", "개발 환경은 여기 적은 휴대폰 번호로만 보내요. 여러 개는 쉼표로 나눠요"],
   customer_info_required: ["운영 스위치", "고객정보가 있어야 신청 · 구매", "켜면 생년월일 · 연락처를 적은 회원만 코멘트 신청 · 악보 구매를 할 수 있어요. 가입 때는 나중에 하기로 미룰 수 있어요"],
+  customer_info_from: ["운영 스위치", "고객정보를 받기 시작하는 때", "처리방침 시행일이에요. 그 전에는 생년월일 · 연락처 · 영어 이름 · 닉네임 · 배우고 싶은 음악을 묻지 않아요"],
   trade_open: ["운영 스위치", "거래 열기", "주문 · 악보 구매 · 결제. PG 연결 뒤에 켜요"],
   payment_test_mode: ["운영 스위치", "테스트 결제", "결제창 없이 결제 완료. 출시 전에 꺼요"],
   lesson_room_test_mode: ["운영 스위치", "화상 레슨 테스트", "신청하면 결제 없이 바로 입장. 출시 전에 꺼요"],

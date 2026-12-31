@@ -105,6 +105,7 @@ export const POLICY_KEYS = {
     schema: z.string().trim().max(300).regex(/^01[0-9-]{8,11}([,\s]+01[0-9-]{8,11})*$/),
   },
   customer_info_required: { label: '고객정보(생년월일 · 연락처)가 있어야 코멘트 신청 · 악보 구매', schema: z.boolean() },
+  customer_info_from: { label: '고객정보를 받기 시작하는 때(처리방침 시행일)', schema: isoTime },
   settlement_biz_doc_required: { label: '사업자 선생님은 사업자등록증을 확인한 뒤에만 지급', schema: z.boolean() },
   settlement_bankbook_doc_required: { label: '통장 사본을 확인한 뒤에만 지급(개인 · 사업자 모두)', schema: z.boolean() },
   tax_business_code: { label: '간이지급명세서 업종코드(6자리 숫자, 세무사 확인)', schema: z.number().int().min(100000).max(999999) },

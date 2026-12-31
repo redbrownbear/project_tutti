@@ -50,6 +50,23 @@ describe('고객정보가 있어야 주문(정책 customer_info_required)', () =
     expect((await w.call('POST', '/orders', 'cr-young', { serviceId: w.services.audio })).status).toBe(409);
   });
 
+  it('받기 시작하는 때 전에는 고객정보 · 영어 이름 · 닉네임 · 배우고 싶은 음악을 저장하지 않는다', async () => {
+    const from = (ms: number) => w.db.query(`update app_settings set value = $1 where key = 'customer_info_from'`, [JSON.stringify(new Date(Date.now() + ms).toISOString())]);
+    const extra = { englishName: 'Kim', nickname: '콩', musicStyle: { music: ['재즈'], wants: [], other: '' } };
+    await from(3600_000);
+    const res = await w.call('PATCH', '/me', B, { customer });
+    expect(res.status).toBe(409);
+    expect((await w.json(res)).error.code).toBe('user.customer_not_open');
+    expect((await w.call('PATCH', '/me', B, { displayName: '김학생', ...extra, onboarded: true })).status).toBe(200);
+    let me = (await w.json(await w.call('GET', '/me', B))).profile;
+    expect(me).toMatchObject({ displayName: '김학생', englishName: null, nickname: null, customer: { open: false, complete: false, birthDate: null, phone: null } });
+    expect(me.student.musicStyle).toBeNull();
+    await from(-1000);
+    expect((await w.call('PATCH', '/me', B, { customer, ...extra })).status).toBe(200);
+    me = (await w.json(await w.call('GET', '/me', B))).profile;
+    expect(me).toMatchObject({ englishName: 'Kim', nickname: '콩', customer: { open: true, complete: true } });
+  });
+
   it('정책을 끄면 확인하지 않는다', async () => {
     await w.db.query(`update app_settings set value = 'false' where key = 'customer_info_required'`);
     expect((await w.call('POST', '/orders', B, { serviceId: w.services.audio })).status).toBe(201);

@@ -6,7 +6,7 @@ import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { mayBeUnder14 } from './customer.js';
+import { customerInfoOpen, mayBeUnder14 } from './customer.js';
 import { cancelCritDrafts, critDraftSql } from '../orders/orderStates.js';
 
 /** 진행 중인 주문(탈퇴 · 파일 삭제를 막는다) — 끝난 상태가 아닌 것 */
@@ -30,6 +30,8 @@ export type StudentProfile = {
 export type MusicStyle = { music: string[]; wants: string[]; other: string };
 /** 고객정보(웹 v17). 본인과 관리자만 본다 — 선생님에게 나가는 응답에는 넣지 않는다 */
 export type CustomerInfo = {
+  /** 지금 고객정보를 받는지(false면 화면이 묻지 않는다) */
+  open: boolean;
   joinedBy: 'self' | 'guardian' | null;
   birthDate: string | null;
   /** 만 나이(한국 시간 오늘 기준) */
@@ -94,6 +96,7 @@ export async function getMyProfile(db: SqlExecutor, userId: string): Promise<MyP
     englishName: r.english_name,
     nickname: r.nickname,
     customer: {
+      open: await customerInfoOpen(db),
       joinedBy: r.joined_by,
       birthDate: r.birth_date,
       age: r.birth_date ? ageOn(r.birth_date) : null,
@@ -146,6 +149,10 @@ export type ProfilePatch = {
 
 export async function updateMyProfile(db: Db, userId: string, p: ProfilePatch): Promise<MyProfile> {
   await db.transaction(async (tx) => {
+    if (!(await customerInfoOpen(tx))) {
+      if (p.customer) throw new ApiError(409, 'user.customer_not_open', '고객정보는 아직 받지 않아요.');
+      p = { ...p, englishName: undefined, nickname: undefined, musicStyle: undefined };
+    }
     if (p.displayName !== undefined) await tx.query('update users set display_name = $2 where id = $1', [userId, p.displayName]);
     if (p.email !== undefined) await tx.query('update users set email = $2 where id = $1', [userId, p.email]);
     if (p.englishName !== undefined) await tx.query('update users set english_name = $2 where id = $1', [userId, p.englishName]);
