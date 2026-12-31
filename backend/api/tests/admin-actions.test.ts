@@ -205,14 +205,19 @@ describe('운영자 동작(어드민 v8)', () => {
     await w.call('POST', `/orders/${second}/complete`, B);
     expect(await net(second)).toBe(20000);
 
-    // 시작한 뒤: 이미 만든 정산과 주문 금액은 그대로. 확정 전이던 주문은 확정되는 때의 수수료를 쓴다(지금 계산 방식 그대로)
+    // 시작한 뒤: 이미 만든 정산과 주문 금액은 그대로. 확정 전이던 주문은 결제한 때의 수수료를 쓴다
+    const paidAfter = await delivered();
     await w.db.query(`update fee_policies set effective_from = effective_from - interval '30 days', effective_to = effective_to - interval '6 days' where fixed_krw = 10000 and product_type = 'crit'`);
     await w.db.query(`update fee_policies set effective_from = effective_from - interval '6 days' where fixed_krw = 5000`);
+    await w.db.query(`update orders set paid_at = now() - interval '3 days' where id = $1`, [waiting]);
+    const expected = async (id: string) => (await w.json(await w.call('GET', '/orders?role=expert', E))).orders.find((o: any) => o.id === id).expectedNetKrw;
+    expect([await expected(waiting), await expected(paidAfter)]).toEqual([20000, 25000]);
     await jobs();
     expect([await net(first), await net(second)]).toEqual([20000, 20000]);
     expect((await order(waiting)).amountKrw).toBe(30000);
     await w.call('POST', `/orders/${waiting}/complete`, B);
-    expect(await net(waiting)).toBe(25000);
+    await w.call('POST', `/orders/${paidAfter}/complete`, B);
+    expect([await net(waiting), await net(paidAfter)]).toEqual([20000, 25000]);
 
     // 오늘을 고르면 지금부터
     await fee({ fixedKrw: 7000, startsOn: day(0) });

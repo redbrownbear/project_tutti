@@ -515,7 +515,7 @@ async function teacherViews(db: SqlExecutor, orders: Order[]): Promise<Map<strin
       if (isNote(o)) return [o.id, { studentName: maskStudentName(r?.name ?? null), anonymous: false, expectedNetKrw: null }];
       // 아직 자료를 안 낸 주문은 익명 여부를 모르니 이름을 주지 않는다
       const named = r?.anonymous === false;
-      return [o.id, { studentName: named ? maskStudentName(r.name) : null, anonymous: r?.anonymous === true, expectedNetKrw: over.includes(o.status) ? null : net(o.amountKrw) }];
+      return [o.id, { studentName: named ? maskStudentName(r.name) : null, anonymous: r?.anonymous === true, expectedNetKrw: over.includes(o.status) ? null : net(o.amountKrw, o.paidAt) }];
     }),
   );
 }

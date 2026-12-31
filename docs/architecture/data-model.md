@@ -44,7 +44,7 @@
 | --- | --- | --- |
 | `payments` | `id` · `provider_order_id` 유일 · (`provider`, `payment_key`) 유일 | 주문별 결제. 금액, 상태(`ready`·`done`·`canceled`·`partial_canceled`·`failed`), 취소 금액, PG 응답 원문 |
 | `payment_events` | `id` · (`provider`, `event_id`) 유일 | 웹훅 원문. 같은 이벤트가 두 번 와도 한 줄만 — 멱등 처리의 기준 |
-| `fee_policies` | `id` | 수수료율(`rate_bp`, 1bp = 0.01%)과 적용 기간. 수수료율은 미정이라 값은 넣지 않는다. `effective_from`이 앞날이면 예정된 수수료(0113부터 화면에서 시작일을 고른다). 정산은 주문이 확정되는 때의 줄을 쓴다 |
+| `fee_policies` | `id` | 수수료율(`rate_bp`, 1bp = 0.01%)과 적용 기간. 수수료율은 미정이라 값은 넣지 않는다. `effective_from`이 앞날이면 예정된 수수료(0113부터 화면에서 시작일을 고른다). 정산은 주문을 결제한 때의 줄을 쓴다(그때 정책이 없었으면 지금 줄) |
 | `settlements` | `id` · `order_id` 유일 | 주문별 정산. 총액 − 수수료 = 지급액(CHECK), 적용한 수수료 정책, 상태(`pending`·`payable`·`paid`·`failed`·`held`), 지급 가능 시점, 실패 사유 |
 | `payout_accounts` | `id` | 전문가 지급 계좌. 은행 코드 · 가린 계좌번호 · 예금주만. 전체 계좌번호 보관 방식은 정산 방식이 정해진 뒤 |
 

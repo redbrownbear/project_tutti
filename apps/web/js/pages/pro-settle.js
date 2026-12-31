@@ -20,7 +20,7 @@ const SETTLE = {
 const PRODUCT = { crit: tr("pro.012"), lesson: tr("pro.092"), note: tr("pro.093") };
 
 // 웹 시안 v16 정산 화면: 다음 지급 · 그다음 지급 · 받는 계좌 / 월별 막대(누르면 그달만) / 기간 · 상품 · 상태 · 검색 / 합계 4칸 / 건별(펼침) · 일별 합계 · 월별 합계 / 엑셀 · 지급명세서
-// 줄은 두 가지다: 확정된 정산(서버 정산 내역)과, 아직 확정 전인 주문의 「정산 예정」(서버가 지금 수수료로 계산해 준 expectedNetKrw). 예정 줄은 지급 카드 · 월별 막대 · 지급명세서에는 넣지 않는다.
+// 줄은 두 가지다: 확정된 정산(서버 정산 내역)과, 아직 확정 전인 주문의 「정산 예정」(서버가 결제한 때 수수료로 계산해 준 expectedNetKrw). 예정 줄은 지급 카드 · 월별 막대 · 지급명세서에는 넣지 않는다.
 const sumOf = (xs, k) => xs.reduce((a, x) => a + (x[k] ?? 0), 0);
 const OK = ["pending", "payable"]; // 시안의 「정산 확정」 = 확정됐고 아직 안 보낸 것
 const stOf = (s) => (OK.includes(s.status) ? [tr("st.confirmed"), "g"] : s.status === "paid" ? [tr("pro.025"), "m"] : (SETTLE[s.status] ?? [s.status, "m"]));

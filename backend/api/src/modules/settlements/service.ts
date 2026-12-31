@@ -75,35 +75,44 @@ export function computeFee(grossKrw: number, policy: { rate_bp: number; fixed_kr
   return Math.min(grossKrw, policy.fixed_krw + Math.floor((grossKrw * policy.rate_bp) / 10000));
 }
 
-type ActiveFeePolicy = { id: string; rate_bp: number; fixed_krw: string | number };
+type FeePolicyRow = { id: string; rate_bp: number; fixed_krw: string | number; from_ms: number; to_ms: number | null };
 
-/** 지금 적용 중인 수수료 정책: 상품 유형 전용 → 전체 순. 없으면 null */
-async function activeFeePolicy(db: SqlExecutor, productType: string): Promise<ActiveFeePolicy | null> {
-  const { rows } = await db.query<ActiveFeePolicy>(
-    `select id, rate_bp, fixed_krw from fee_policies
-      where effective_from <= now() and (effective_to is null or effective_to > now())
-        and (product_type = $1 or product_type is null)
-      order by (product_type is null), effective_from desc limit 1`,
+/**
+ * 결제한 때의 수수료 정책을 고르는 함수(상품 유형 전용 → 전체 순). 결제한 뒤 수수료가 바뀌어도 그 주문은 그대로다(2026-12-31 사용자).
+ * 결제한 때 정책이 없었거나 결제 시각을 모르면 지금 정책, 그것도 없으면 null.
+ */
+async function feePolicyPicker(db: SqlExecutor, productType: string): Promise<(paidAtMs: number | null) => FeePolicyRow | null> {
+  const { rows } = await db.query<FeePolicyRow & { now_ms: number }>(
+    `select id, rate_bp, fixed_krw, (extract(epoch from effective_from) * 1000)::float8 as from_ms,
+            (extract(epoch from effective_to) * 1000)::float8 as to_ms, (extract(epoch from now()) * 1000)::float8 as now_ms
+       from fee_policies where product_type = $1 or product_type is null
+      order by (product_type is null), effective_from desc`,
     [productType],
   );
-  return rows[0] ?? null;
+  const at = (ms: number) => rows.find((r) => r.from_ms <= ms && (r.to_ms === null || r.to_ms > ms)) ?? null;
+  return (paidAtMs) => (paidAtMs === null ? null : at(paidAtMs)) ?? (rows[0] ? at(rows[0].now_ms) : null);
 }
 
-/** 정산이 아직 없는 주문의 예상 정산액(지금 수수료 기준). 정책이 없으면 null을 주는 함수가 된다. 확정액은 정산이 생길 때 다시 셈한다 */
-export async function expectedNet(db: SqlExecutor, productType: string): Promise<(grossKrw: number) => number | null> {
-  const policy = await activeFeePolicy(db, productType);
-  return (gross) => (policy ? gross - computeFee(gross, { rate_bp: policy.rate_bp, fixed_krw: Number(policy.fixed_krw) }) : null);
+const feeOf = (gross: number, p: FeePolicyRow) => computeFee(gross, { rate_bp: p.rate_bp, fixed_krw: Number(p.fixed_krw) });
+
+/** 정산이 아직 없는 주문의 예상 정산액(결제한 때의 수수료 기준, 결제 전이면 지금 수수료). 정책이 없으면 null */
+export async function expectedNet(db: SqlExecutor, productType: string): Promise<(grossKrw: number, paidAt: string | null) => number | null> {
+  const pick = await feePolicyPicker(db, productType);
+  return (gross, paidAt) => {
+    const policy = pick(paidAt === null ? null : Date.parse(paidAt));
+    return policy ? gross - feeOf(gross, policy) : null;
+  };
 }
 
 /**
- * 주문의 정산을 만든다(이미 있으면 그대로). 지금 적용 중인 수수료 정책(상품 유형 전용 → 전체 순)이 없으면 만들지 않고
+ * 주문의 정산을 만든다(이미 있으면 그대로). 결제한 때의 수수료 정책(feePolicyPicker)을 쓰고, 정책이 없으면 만들지 않고
  * false — 정책이 생기면 예약 작업(backfillSettlements)이 채운다.
  * 지급 예정일은 정산 주기 정책(lib/settlementCycle: 달 정산은 다음 달 N일, 주 정산은 다음 주 정한 요일)을 따른다. 정책이 없으면 잡지 않는다.
  */
 export async function createSettlement(tx: SqlExecutor, orderId: string): Promise<boolean> {
   const order = (
-    await tx.query<{ expert_id: string; amount_krw: string | number; kind: string }>(
-      `select expert_id, amount_krw, ${orderKindSql()} as kind from orders where id = $1`,
+    await tx.query<{ expert_id: string; amount_krw: string | number; kind: string; paid_ms: number | null }>(
+      `select expert_id, amount_krw, ${orderKindSql()} as kind, (extract(epoch from paid_at) * 1000)::float8 as paid_ms from orders where id = $1`,
       [orderId],
     )
   ).rows[0];
@@ -112,10 +121,10 @@ export async function createSettlement(tx: SqlExecutor, orderId: string): Promis
   const testPaid = (
     await tx.query(`select 1 from payments where order_id = $1 and provider = 'test' and status = 'done' limit 1`, [orderId])
   ).rows.length > 0;
-  const policy = await activeFeePolicy(tx, order.kind);
+  const policy = (await feePolicyPicker(tx, order.kind))(order.paid_ms);
   if (!policy) return false;
   const gross = Number(order.amount_krw);
-  const fee = computeFee(gross, { rate_bp: policy.rate_bp, fixed_krw: Number(policy.fixed_krw) });
+  const fee = feeOf(gross, policy);
   const payableAt = nextPayableAt(await getSettlementCycle(tx));
   const inserted = await tx.query<{ id: string }>(
     `insert into settlements (order_id, expert_id, fee_policy_id, gross_krw, fee_krw, net_krw, payable_at, is_test)
@@ -264,7 +273,7 @@ export async function listFeePolicies(db: SqlExecutor): Promise<FeePolicy[]> {
 /**
  * 새 수수료 정책을 적용 시작일 0시(한국 시간, 오늘이거나 없으면 지금)부터 적용한다. 같은 상품 유형의 이전 정책은 그때 끝나고,
  * 아직 시작하지 않은 예정 수수료는 새 것으로 바꾼다. 이미 만든 정산은 그대로(만든 때의 정책).
- * 수수료는 주문을 만들 때가 아니라 정산이 확정될 때 정해진다(createSettlement).
+ * 수수료는 결제한 때의 정책으로 정해진다(createSettlement). 이미 결제된 주문은 바뀌지 않는다.
  */
 export async function createFeePolicy(
   db: Db,

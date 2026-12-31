@@ -147,7 +147,7 @@ export async function policiesPage(el, { query }) {
     }, () => {});
   const drawFees = () =>
     view(fEl, () => api.feePolicies(), ({ policies }) => (fillCounts(el, { [FEES]: policies.length }),
-      html`<div class="bar"><span class="cnt">수수료는 주문이 <b>확정되는 때</b>의 값을 써요. 적용 시작일 뒤에 확정되면 그 전에 만든 주문도 새 수수료예요. 이미 만든 정산은 바뀌지 않아요.</span><span class="sp"></span><button type="button" class="btn p" id="addFee">수수료 추가</button></div>
+      html`<div class="bar"><span class="cnt">수수료는 학생이 <b>결제한 때</b>의 값을 써요. 적용 시작일 전에 결제한 주문은 나중에 확정돼도 이전 수수료예요. 이미 만든 정산은 바뀌지 않아요.</span><span class="sp"></span><button type="button" class="btn p" id="addFee">수수료 추가</button></div>
         ${policies.length
           ? html`<div class="tw"><table class="t"><thead><tr><th>상품</th><th class="num">1건 고정</th><th class="num">비율</th><th>적용 시작</th><th>적용 끝</th><th>변경 사유</th></tr></thead>
             <tbody>${policies.map((f) => html`<tr><td>${f.productType ? KIND[f.productType] ?? f.productType : "전체(기본)"}</td><td class="num">${won(f.fixedKrw)}</td><td class="num">${f.rateBp / 100}%</td><td>${stampText(f.effectiveFrom)}</td><td>${Date.parse(f.effectiveFrom) > Date.now() ? html`<span class="chip a">예정</span>` : f.effectiveTo ? html`${Date.parse(f.effectiveTo) > Date.now() ? html`<span class="chip g">적용 중</span> ` : ""}${dateText(f.effectiveTo, true)}` : html`<span class="chip g">적용 중</span>`}</td><td class="wr">${f.note ?? ""}</td></tr>`)}</tbody></table></div>`
@@ -217,7 +217,7 @@ export async function policiesPage(el, { query }) {
     const today = kstToday().date;
     const v = await confirmDialog({
       title: "수수료 추가",
-      body: "같은 상품의 지금 수수료는 적용 시작일에 끝나고 이 값으로 바뀌어요. 이미 예정해 둔 수수료가 있으면 이 값으로 바꿔요. 시작일 뒤에 확정되는 주문부터 적용돼요.",
+      body: "같은 상품의 지금 수수료는 적용 시작일에 끝나고 이 값으로 바뀌어요. 이미 예정해 둔 수수료가 있으면 이 값으로 바꿔요. 시작일 뒤에 결제하는 주문부터 적용돼요.",
       fields: [
         { key: "productType", label: "상품", type: "select", value: "crit", options: [["crit", "코멘트"], ["lesson", "1:1 레슨"], ["note", "악보마켓"], ["", "전체(기본)"]] },
         { key: "fixedKrw", label: "고정 금액(원) · 없으면 0", type: "number", required: true, value: "" },

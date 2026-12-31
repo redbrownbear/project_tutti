@@ -125,7 +125,7 @@ export async function proOrderPage(el, ctx, pre) {
       : sent
         ? html`<span class="st y">${t("po.accept_k_amount")}</span> ${t("od.pay_after_check")}${ops ? ` · ${t("v17c.po_ops")}` : o.fixRequestOpen ? ` · ${t("od.pay_paused")}` : auto ? ` · ${t("od.pay_auto", { d: md(auto) })}` : ""}`
         : state === "X" ? html`<span class="st m">${t("v17c.po_nosettle")}</span> ${t("v17c.po_nosettle_sub")}` : html`<span class="st y">${t("po.accept_k_amount")}</span> ${t("od.pay_after_send")}`;
-    // 정산이 확정됐으면 그 금액, 아직이면 지금 수수료로 계산한 예정 금액
+    // 정산이 확정됐으면 그 금액, 아직이면 결제한 때 수수료로 계산한 예정 금액
     const netKrw = st ? st.netKrw : (o.expectedNetKrw ?? null);
     const pay = html`<div class="pn"><h3>${t("hd.settle")}</h3><dl class="oddl"><dt>${t("po.acc_paid")}</dt><dd>${won(o.amountKrw)}</dd>${netKrw != null ? html`<dt>${t("od.fee")}</dt><dd>${won(o.amountKrw - netKrw)}</dd><dt>${t("po.csv_net")}</dt><dd><b>${won(netKrw)}</b></dd>` : ""}<dt>${t("pro.043")}</dt><dd class="w17st">${stTxt}</dd></dl></div>`;
     const hist = f ? html`<div class="pn"><h3>${t("od.fix_hist")}</h3><span class="oplb s">${t("po.lb_student_fix")}</span><b class="odk2">${FIX_LABEL[f.reasonCode] ?? f.reasonCode}</b>${f.body ? html`<p class="opmsg">“${f.body}”</p>` : ""}<small class="note">${t("od.req_at", { d: md(f.createdAt) })} · ${fOpen ? `${t("od.not_handled")}${f.respondBy ? ` · ${t("po.reply_by", { d: md(f.respondBy) })} (${dday(f.respondBy)})` : ""}` : ops === "late" ? t("v17c.po_over") : t(`od.fx_${f.status}`)}</small>
