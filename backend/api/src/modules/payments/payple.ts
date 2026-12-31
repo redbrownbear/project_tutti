@@ -3,6 +3,7 @@
  * custKey · PCD_REFUND_KEY는 서버만 갖는다. clientKey는 결제창 스크립트에 그대로 내려준다(등록한 도메인에서만 동작).
  * 테스트(demo)와 라이브는 키 · 주소가 모두 다르다 — 환경 변수로만 나눈다. 테스트에서는 같은 모양의 가짜를 끼운다.
  */
+import { kstDate } from '../../lib/kst.js';
 
 export type PaypleEnv = 'test' | 'live';
 
@@ -194,9 +195,8 @@ export function paypleTimeToIso(v: unknown): string | null {
 }
 
 /** 한국 날짜 YYYYMMDD */
-export function kstDate(at: Date | string): string {
-  const t = new Date(typeof at === 'string' ? at : at.getTime());
-  return new Date(t.getTime() + 9 * 3600_000).toISOString().slice(0, 10).replace(/-/g, '');
+export function kstCompactDate(at: Date | string): string {
+  return kstDate(new Date(at)).replace(/-/g, '');
 }
 
 /** 상품명: 페이플이 막는 문자(& ' " \ < > | 줄바꿈 , +)와 이모지를 빼고 255자로 */

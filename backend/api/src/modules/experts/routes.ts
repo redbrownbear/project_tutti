@@ -1,17 +1,21 @@
 import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import type { MiddlewareHandler } from 'hono';
 import type { App, AppDeps, AppEnv } from '../../lib/context.js';
 import { BadRequest, fail, idParam, parseCursor, parseLimit, readBody, UUID } from '../../lib/http.js';
+import { sendThumb } from '../../lib/thumbs.js';
 import { requireUser } from '../auth/middleware.js';
 import { listExpertReviews } from '../reviews/service.js';
 import { getIntake, setIntake } from './intake.js';
-import { TEACH_AGES, profileFieldsBody } from './profileFields.js';
+import { SPECIALTIES, TEACH_AGES, profileFieldsBody } from './profileFields.js';
+import { studentViewSchema } from './studentView.js';
 import { ANON_REASONS, cancelAnonymity, getAnonymity, listAnonymityRequests, requestAnonymity, reviewAnonymity, revokeAnonymity } from './anonymity.js';
+import { listCareerEdits, reviewCareerEdit } from './careerReview.js';
 import { CAREER_LINE_STATUSES, listCareerLines, reviewCareerLine } from './careerLine.js';
 import type { AnonReason, AnonStatus } from './anonymity.js';
 import { setBusiness } from './business.js';
 import { payoutAccountOpen, selfSettlementEnabled } from '../settlements/tax.js';
-import { reviewExpert } from '../admin/service.js';
+import { reviewExpert } from './review.js';
 import { deleteDraft, getContact, getDraft, getSetupState, publicPhotoPath, saveDraft, setContact, setPhoto } from './onboarding.js';
 import { createProfile, getOwnProfile, getPublicExpert, preregistrationOpen, submitProfile, updateProfile } from './service.js';
 import { CAREER_FLAGS, EXPERT_SORTS, FIT_LEVELS, FIT_MODES, SEGMENTS, getPublicExpertDetail, listExpertCategoryCounts, listOfflineRegions, listPublicExperts } from './search.js';
@@ -28,6 +32,7 @@ const profileBody = z
     birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
     landingPhoto: z.boolean().optional(),
     ...profileFieldsBody,
+    studentView: studentViewSchema.nullable().optional(),
   })
   .strict();
 
@@ -44,6 +49,8 @@ const anonRevokeBody = z.object({ note: z.string().trim().min(1, '되돌리는 �
 const careerLineReviewBody = z
   .object({ action: z.enum(['verify', 'fix']), careerLine: z.string().min(1).max(100), note: z.string().trim().max(300).optional() })
   .strict();
+
+const careerEditReviewBody = z.object({ approve: z.boolean(), requestedAt: z.string().min(1).max(40), note: z.string().trim().max(300).optional() }).strict();
 
 /** 관리자: 이름 가리기 신청 목록 · 승인 · 반려. /admin/* 미들웨어 뒤에서 등록 */
 export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
@@ -63,6 +70,7 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
       )
     ).rows[0];
     if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '증빙 파일이 없어요.');
+    await audit(deps.db, { actorId: c.get('user').id, action: 'anonymity.open_file', targetType: 'expert_profile', targetId: id });
     return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
   });
   // 가입 때 올린 프로필 사진: 운영팀은 심사 중에도 5분짜리 주소로 본다
@@ -89,6 +97,7 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
       )
     ).rows[0];
     if (!m || m.status !== 'uploaded') return fail(c, 404, 'not_found', '사업자등록증 파일이 없어요.');
+    await audit(deps.db, { actorId: c.get('user').id, action: 'business.open_file', targetType: 'expert_profile', targetId: id });
     return c.json({ url: await deps.storage.createDownloadUrl(m.storage_path, { expiresInSec: 300 }), expiresInSec: 300 });
   });
   app.post('/admin/experts/:id/anonymity', async (c) => {
@@ -106,6 +115,17 @@ export function registerAdminAnonymityRoutes(app: App, deps: AppDeps) {
     const status = c.req.query('status') ?? 'pending';
     if (!(CAREER_LINE_STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
     return c.json({ careerLines: await listCareerLines(deps.db, status as (typeof CAREER_LINE_STATUSES)[number]) });
+  });
+  // 승인된 뒤 고친 학력 · 경력 확인(웹 시안 v17)
+  app.get('/admin/career-edits', async (c) => {
+    const expertId = c.req.query('expertId');
+    if (expertId && !UUID.test(expertId)) throw new BadRequest('expertId가 올바르지 않아요.');
+    return c.json({ edits: await listCareerEdits(deps.db, expertId) });
+  });
+  app.post('/admin/experts/:id/career-edit', async (c) => {
+    const id = idParam(c, '전문가가 없어요.');
+    await reviewCareerEdit(deps.db, c.get('user').id, id, await readBody(c, careerEditReviewBody));
+    return c.json({ ok: true });
   });
   app.post('/admin/experts/:id/career-line', async (c) => {
     const id = idParam(c, '전문가가 없어요.');
@@ -239,6 +259,14 @@ export function registerExpertProfileRoutes(app: App, deps: AppDeps) {
   });
 }
 
+/** 쉼표로 여러 값 */
+const csvOf = <T extends z.ZodType>(item: T) =>
+  z
+    .string()
+    .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))] as unknown[])
+    .pipe(z.array(item).min(1).max(20))
+    .optional();
+
 const filtersQuery = z
   .object({
     q: z.string().trim().min(1).max(60).optional(),
@@ -254,36 +282,33 @@ const filtersQuery = z
     teachAge: z.enum(TEACH_AGES).optional(),
     // 앱 v14 필터 시트(모두 기본 무관): 최종 학위(이상) · 경력(쉼표, 모두 만족) · 레슨 방식(쉼표, 모두 가능) · 코멘트 가격대
     degree: z.enum(['un', 'ms', 'dr']).optional(),
-    career: z
-      .string()
-      .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))])
-      .pipe(z.array(z.enum(CAREER_FLAGS)).min(1))
-      .optional(),
-    method: z
-      .string()
-      .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))])
-      .pipe(z.array(z.enum(FIT_MODES)).min(1))
-      .optional(),
+    career: csvOf(z.enum(CAREER_FLAGS)),
+    method: csvOf(z.enum(FIT_MODES)),
     priceMin: z.coerce.number().int().min(0).max(10_000_000).optional(),
     priceMax: z.coerce.number().int().min(0).max(10_000_000).optional(),
     segment: z.enum(SEGMENTS).optional(),
+    // 웹 v17 필터(모두 쉼표로 여러 개, 하나라도 맞으면)
+    specialties: csvOf(z.enum(SPECIALTIES)),
+    degrees: csvOf(z.enum(['un', 'ms', 'dr'])),
+    careerAny: csvOf(z.enum(CAREER_FLAGS)),
+    ageBands: csvOf(z.coerce.number().int().min(10).max(90).multipleOf(10)),
+    stages: csvOf(z.string().max(20)),
+    learnerAges: csvOf(z.enum(TEACH_AGES)),
+    styles: csvOf(z.string().max(30)),
     sido: z.string().trim().min(1).max(20).optional(),
     sigungu: z.string().trim().min(1).max(20).optional(),
     favorites: z.enum(['1']).optional(),
     // 맞춤 추천 3문항(모두 선택): 단계 · 곡(30자) · 방식(쉼표로 여러 개)
     level: z.enum(FIT_LEVELS).optional(),
     piece: z.string().trim().min(1).max(30).optional(),
-    modes: z
-      .string()
-      .transform((v) => [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))])
-      .pipe(z.array(z.enum(FIT_MODES)).min(1))
-      .optional(),
+    modes: csvOf(z.enum(FIT_MODES)),
   })
   .strict();
 const FILTER_KEYS = [
   'q', 'schoolId', 'relation', 'gender', 'ageBand', 'professor', 'verified', 'sort', 'genre',
   'goal', 'segment', 'sido', 'sigungu', 'favorites', 'level', 'piece', 'modes',
   'degree', 'career', 'method', 'priceMin', 'priceMax', 'teachAge',
+  'specialties', 'degrees', 'careerAny', 'ageBands', 'stages', 'learnerAges', 'styles',
 ] as const;
 function filtersFrom(get: (k: string) => string | undefined, userId: string | undefined): ExpertFilters {
   const raw = Object.fromEntries(FILTER_KEYS.map((k) => [k, get(k) || undefined]).filter(([, v]) => v !== undefined));
@@ -309,6 +334,13 @@ function filtersFrom(get: (k: string) => string | undefined, userId: string | un
     degree: f.degree,
     career: f.career,
     methods: f.method,
+    specialties: f.specialties,
+    degrees: f.degrees,
+    careerAny: f.careerAny,
+    ageBands: f.ageBands,
+    stages: f.stages,
+    learnerAges: f.learnerAges,
+    styles: f.styles,
     priceMin: f.priceMin,
     priceMax: f.priceMax,
     fit: f.level || f.piece || f.modes ? { level: f.level, piece: f.piece, modes: f.modes } : undefined,
@@ -326,19 +358,25 @@ export function registerPublicExpertRoutes(app: App, deps: AppDeps) {
     const limit = parseLimit(c.req.query('limit'));
     const cursor = parseCursor(c.req.query('cursor'));
     const userId = c.get('user')?.id as string | undefined;
-    return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor, ...filtersFrom((k) => c.req.query(k), userId) }));
+    const rawOffset = c.req.query('offset');
+    const offset = rawOffset === undefined ? undefined : Number(rawOffset);
+    if (offset !== undefined && (!Number.isInteger(offset) || offset < 0 || offset > 10_000)) throw new BadRequest('offset이 올바르지 않아요.');
+    const count = c.req.query('count') === '1';
+    return c.json(await listPublicExperts(deps.db, { categoryId, limit, cursor, offset, count, ...filtersFrom((k) => c.req.query(k), userId) }));
   });
 
   // 대면 지역 필터 목록(선생님이 고른 시/도 · 구). /experts/:id 보다 먼저
   app.get('/experts/regions', async (c) => c.json({ regions: await listOfflineRegions(deps.db) }));
   app.get('/experts/category-counts', async (c) => c.json({ counts: await listExpertCategoryCounts(deps.db) }));
 
-  // 공개 프로필 사진: <img src>로 바로 쓰도록 잠깐 쓰는 주소로 넘긴다(승인 · 이름 안 가린 선생님만)
+  // 공개 프로필 사진: <img src>로 바로 쓰도록 잠깐 쓰는 주소로 넘긴다(승인 · 이름 안 가린 선생님만). ?w=320 · 640이면 줄인 사진을 바로 준다
   app.get('/experts/:id/photo', async (c) => {
     const id = idParam(c, '사진이 없어요.');
     const path = await publicPhotoPath(deps.db, id);
     if (!path) return fail(c, 404, 'not_found', '사진이 없어요.');
     if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    const small = await sendThumb(c, deps.storage, path);
+    if (small) return small;
     c.header('Cache-Control', 'public, max-age=240');
     return c.redirect(await deps.storage.createDownloadUrl(path, { expiresInSec: 300 }), 302);
   });

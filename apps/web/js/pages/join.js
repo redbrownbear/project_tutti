@@ -12,11 +12,10 @@ import { busy, confirmDialog, html, raw, toast, view } from "../shared/ui.js";
 import { t } from "../shared/i18n.js";
 import { checkPhoto, uploadOne } from "../upload.js";
 import { youtubeId } from "./credentials.js";
-import { STEPS, br, careerPopup, check, commitPending, docName, docsHtml, errBox, formState, grp, hasCareer, loadSchools, markErrors, missing, onChange, onClick, onInput, profileBody, ready, stepBody } from "./ob-form.js";
+import { STEPS, br, careerPopup, check, docName, docsHtml, errBox, formState, grp, hasCareer, loadSchools, markErrors, missing, onChange, onClick, onInput, profileBody, ready, stepBody } from "./ob-form.js";
 import { approvedView, setupView } from "./ob-setup.js";
-import { renderPayoutAccount } from "./pro-settle.js";
-import { aboutHtml, ageBandOf, careerHtml, heroChips, heroSub } from "./teacher-view.js";
-import { pic, teacherCard } from "./v6-parts.js";
+import { teacherCard } from "./v6-parts.js";
+import { detailHtml, openViewPicker, pickerButton, previewTc } from "./view-picker.js";
 
 const DOC_REJECTED = t("credentials.015");
 // 화면마다 새 상자에 그린다(같은 el에 붙인 이벤트가 다음 화면에 남지 않게)
@@ -26,10 +25,6 @@ const fresh = (host) => {
   return d;
 };
 const hhmm = (iso) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Seoul" });
-
-// 가입 중 · 심사 중 계좌 등록은 자체 정산(provider 'bank')에서만 된다. 지급대행은 승인된 선생님만 받는다
-const canAccount = (data) => data.acct?.available === true && data.acct.provider === "bank";
-const accountCard = (data) => html`<section class="obg"><div id="pa" class="obpa"></div>${data.acct.account ? "" : html`<p class="obcap">${t("ob.a_later")}</p>`}</section>`;
 
 export async function joinPage(el, opts = {}) {
   const data = await view(
@@ -67,55 +62,78 @@ export async function joinPage(el, opts = {}) {
   return onboardingView(el, data, opts);
 }
 
-// ───────────────────────── 학생에게 보이는 모습(카드 · 상세) ─────────────────────────
-/** 화면 값으로 만든 선생님 정보(공개 API 모양) */
-function previewTc(F, profile, categories) {
-  return {
-    ...(profile ?? {}),
-    ...profileBody(F),
-    displayName: F.nm.trim() || profile?.displayName || "",
-    id: profile?.id ?? "me",
-    photoUrl: F.photoUrl,
-    photoId: null,
-    categories: categories.filter((c) => F.cats.includes(c.id)),
-    stats: { reviewCount: 0, commentCount: 0, favoriteCount: 0 },
-    isNew: true,
-  };
-}
-const detailHtml = (tc, video) => html`<div class="w5F tpv6"><div class="fpr"><div class="cv"></div><div class="shade"></div><div class="fin">
-    <div class="id"><span class="av">${pic(tc)}</span><div><h1>${tc.displayName ?? ""}${tc.englishName ? html` <small class="en">${tc.englishName}</small>` : ""}</h1>
-      ${tc.headline ? html`<p class="tl">${tc.headline}</p>` : ""}<p class="sm">${heroSub(tc, ageBandOf(tc.birthYear))}</p>${heroChips(tc)}</div></div>
-    <div class="kp kp3"><div><i>★</i><span><small>${t("teacher.v6_kp_reviews")}</small><b>${t("ob.new_rating")}</b></span></div><div><i class="p">♪</i><span><small>${t("teacher.total_comments")}</small><b>0</b></span></div><div><i class="o">♥</i><span><small>${t("v15.kp_fav")}</small><b>0</b></span></div></div>
-  </div></div>
-  <div class="fin fpb"><aside class="sn">${[t("teacher.v6_about"), t("tv.sec_career"), t("v15.sec_comment"), t("v15.sec_notes"), t("teacher.v6_reviews")].map((n, i) => html`<button type="button" class="${i === 0 ? "on" : ""}" tabindex="-1">${n}</button>`)}</aside><div class="mc"><section><h2>${t("teacher.v6_about")}</h2>${aboutHtml(tc, video && youtubeId(video) ? [{ url: video }] : [])}</section>
-    <section><h2>${t("tv.sec_career")}</h2>${careerHtml(tc, { verified: false, schools: [] })}</section></div></div></div>`;
-const cardHtml = (tc) => html`<div class="w5g4f obpvc">${teacherCard(tc, { loggedIn: true })}</div>`;
-/** 7단계 「학생에게 이렇게 보여요」: 크게 보기 버튼 + 카드 + 상세(절반 크기) */
-const previewHtml = (tc, video) => html`<div class="w15pv"><button type="button" class="w15big" data-pvbig><span><b>${t("ob.preview_big")}</b><small>${t("o16.pv_big_sub")}</small></span><u>⤢</u></button>
-  <div class="pc"><small>${t("o16.pv_card")}</small><div class="w5Fx">${cardHtml(tc)}</div></div>
-  <div class="pd"><small>${t("o16.pv_detail")} <em>${t("o16.pv_half")}</em></small><div class="box" data-pvbig title="${t("ob.preview_big")}"><div class="w5Fx zm">${detailHtml(tc, video)}</div></div></div></div>`;
-/** 실제 크기 미리보기(전체 화면). 탭: 선생님 상세 화면 · 선생님 찾기 카드 */
-export function bigPreview(tc, video = "") {
-  let tab = "pd";
+// ───────────────────────── 「어디에 보여요?」(내 소개 단계) ─────────────────────────
+// 칸 → [제목 문구, 이름, 비었을 때 예시, [[탭, 설명, 화면(pd 상세 · cd 카드), 표시할 자리]]]
+const WHERE = {
+  short: ["v17a.wh_title1", "join.headline", "v17a.wh_ex_short", [["v17a.wh_tab_pd", "v17a.wh_short_pd", "pd", ".fpr .tl"], ["v17a.wh_tab_cd", "v17a.wh_short_cd", "cd", ".w17cb q"]]],
+  intro: ["v17a.wh_title2", "o16.intro", "v17a.wh_ex_intro", [["v17a.wh_tab_pd", "v17a.wh_intro", "pd", ".abt"]]],
+  yt: ["v17a.wh_title2", "tv.intro_video", "", [["v17a.wh_tab_pd", "v17a.wh_yt", "pd", ".w15yt"]]],
+};
+/** 적은 내용이 학생 화면 어디에 보이는지: 선생님 상세 · 카드를 그대로 그리고 그 자리만 밝게 보여 준다. tcOf(F)는 화면 값 → 선생님 정보 */
+export function wherePopup(key, F, tcOf, opener) {
+  const [title, nameKey, sample, spots] = WHERE[key];
+  const empty = !F[key].trim() || (key === "yt" && !youtubeId(F.yt));
+  // 학생 화면에서 빼 둔 칸이어도 어디에 보이는 칸인지는 보여 준다
+  const f = { ...F, sh: { ...F.sh, off: (F.sh?.off ?? []).filter((x) => x !== key) }, nm: F.nm.trim() || t("join.name"), ...(empty && sample ? { [key]: t(sample) } : {}) };
+  const tc = tcOf(f);
+  const video = key === "yt" && empty ? "https://youtu.be/dQw4w9WgXcQ" : f.yt;
+  const name = t(nameKey);
+  let at = 0;
   const ov = document.createElement("div");
-  ov.id = "ob16pv";
-  ov.setAttribute("role", "dialog");
-  ov.setAttribute("aria-label", t("o16.pv_title"));
-  const draw = () => {
-    ov.innerHTML = String(html`<div class="hd"><span><b>${t("o16.pv_title")}</b> <small>${t("o16.pv_real")}</small></span><div class="tb"><button type="button" data-pvt="pd" class="${tab === "pd" ? "on" : ""}">${t("o16.pv_detail")}</button><button type="button" data-pvt="cd" class="${tab === "cd" ? "on" : ""}">${t("o16.pv_card_tab")}</button></div><button type="button" class="x" data-pvx>${t("common.close")}</button></div>
-      <div class="sc">${tab === "cd" ? html`<div class="cd"><div class="w5Fx">${cardHtml(tc)}</div></div>` : html`<div class="pg"><div class="w5Fx">${detailHtml(tc, video)}</div></div>`}</div>`);
+  ov.id = "w17wh";
+  const place = () => {
+    const vw = ov.querySelector(".vw");
+    const box = vw.firstElementChild;
+    const page = box.firstElementChild;
+    const spot = box.lastElementChild;
+    const el = page.querySelector(spots[at][3]);
+    spot.hidden = !el;
+    if (!el) return;
+    if (spots[at][2] === "pd" && window.innerWidth > 760) page.style.zoom = vw.clientWidth / 1100;
+    const a = el.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    const left = Math.max(3, a.left - b.left - 6);
+    Object.assign(spot.style, { left: `${left}px`, top: `${a.top - b.top - 6}px`, width: `${Math.min(a.width + 12, b.width - left - 3)}px`, height: `${a.height + 12}px` });
+    spot.classList.toggle("rt", a.right - b.left + 18 + spot.firstElementChild.offsetWidth < b.width && a.height < 100);
+    vw.scrollTop = Math.max(0, a.top - b.top - (vw.clientHeight - Math.min(a.height, vw.clientHeight - 80)) / 2);
   };
-  const onKey = (e) => e.key === "Escape" && close();
-  const close = () => (document.removeEventListener("keydown", onKey, true), ov.remove());
+  const draw = () => {
+    const [, desc, kind] = spots[at];
+    ov.innerHTML = String(html`<div class="bx" role="dialog" aria-modal="true" aria-labelledby="w17whT"><div class="hd"><h3 id="w17whT">${t(title, { name })}</h3><button type="button" class="x" data-whx aria-label="${t("common.close")}">✕</button></div>
+      ${spots.length > 1 ? html`<div class="tb">${spots.map(([n], i) => html`<button type="button" data-whp="${i}" aria-pressed="${String(i === at)}"${i === at ? raw(' class="on"') : ""}>${t(n)}</button>`)}</div>` : ""}
+      <p>${t(desc)}${empty ? html` <em>${t("v17a.wh_empty")}</em>` : ""}</p><div class="vw ${kind}" tabindex="0" role="img" aria-label="${t(desc)}"><div class="in"><div class="w5Fx" inert>${kind === "cd" ? teacherCard(tc, { loggedIn: true }) : detailHtml(tc, video)}</div><i class="sp"><b>${name}</b></i></div></div>
+      <div class="ft"><button type="button" class="ok" data-whx>${t("common.ok")}</button></div></div>`);
+    place();
+    (ov.querySelector(".tb .on") ?? ov.querySelector(".ok")).focus({ preventScroll: true });
+  };
+  const close = () => {
+    document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("resize", place);
+    ov.remove();
+    opener?.focus({ preventScroll: true });
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      close();
+    } else if (e.key === "Tab") {
+      const L = [...ov.querySelectorAll(".bx button, .vw")];
+      const i = L.indexOf(document.activeElement);
+      if (i < 0 || i === (e.shiftKey ? 0 : L.length - 1)) {
+        e.preventDefault();
+        L[e.shiftKey ? L.length - 1 : 0].focus();
+      }
+    }
+  };
   ov.addEventListener("click", (e) => {
-    const m = e.target.closest("[data-pvt]");
-    if (m) return ((tab = m.dataset.pvt), draw());
-    if (e.target.closest("[data-pvx]")) return close();
-    if (e.target.closest("a, [data-href]")) e.preventDefault();
+    const p = e.target.closest("[data-whp]");
+    if (p) return ((at = Number(p.dataset.whp)), draw());
+    if (e.target === ov || e.target.closest("[data-whx]")) close();
   });
   document.addEventListener("keydown", onKey, true);
-  draw();
+  window.addEventListener("resize", place);
   document.body.append(ov);
+  draw();
 }
 
 // ───────────────────────── 가입 7단계 ─────────────────────────
@@ -150,11 +168,10 @@ function onboardingView(host, data, opts) {
     invite: prof?.referrer
       ? grp(t("join.referrer"), "", -1, html`<p class="obcap" style="margin:0">${t("join.referred_by", { name: prof.referrer.displayName || t("join.unnamed") })}</p>`)
       : refEditable
-        ? grp(t("ob.invite_code"), "", 0, html`<input class="obin" data-obf="ref" maxlength="16" placeholder="${t("ob.invite_placeholder")}" value="${F.ref}" autocapitalize="characters" autocomplete="off"><p class="obcap" data-refinfo>${t("ob.invite_note")}</p>`)
+        ? grp(t("ob.invite_code"), "", 0, html`<input class="obin" data-obf="ref" maxlength="16" placeholder="${t("ob.invite_placeholder")}" value="${F.ref}" autocapitalize="characters" autocomplete="off"><p class="obcap" data-refinfo></p>`)
         : "",
     docsHtml: docsHtml(F, docs, { rejected: DOC_REJECTED }),
-    preview: S === last ? previewHtml(previewTc(F, profile, data.categories), F.yt) : "",
-    extra: canAccount(data) ? accountCard(data) : "",
+    preview: S === last ? pickerButton() : "",
   });
   const left = () => STEPS.slice(S).reduce((a, s) => a + s.m, 0);
   const frame = () => {
@@ -167,7 +184,7 @@ function onboardingView(host, data, opts) {
       <div class="obsc" id="obsc">
         ${prof?.status === "draft" && prof.reviewNote ? html`<div class="obalert"><b>${t("join.revoked")}</b><p>${prof.reviewNote}</p><p>${t("join.revoked_body")}</p></div>` : ""}
         ${prof?.status === "rejected" && prof.reviewNote ? html`<div class="obalert"><b>${t("join.reject_reason")}</b><p>${prof.reviewNote}</p></div>` : ""}
-        <div class="obq"><h2>${br(st.q)}</h2><p>${st.d}</p></div>${stepBody(F, S, ctx())}${errBox(errs)}
+        <div class="obq"><h2>${br(st.q)}</h2>${st.d ? html`<p>${st.d}</p>` : ""}</div>${stepBody(F, S, ctx())}${errBox(errs)}
         <div class="obft"><button type="button" class="obtmp" data-obtmp>${t("ob.save_draft")}</button><button type="button" class="obnext" data-obnext${ready(F, S, ctx()) ? "" : raw(" data-obno")}>${S === last ? t("join.apply") : t("common.next")}</button></div>
       </div></div>`;
   };
@@ -191,8 +208,6 @@ function onboardingView(host, data, opts) {
     el.querySelector("#obsc").scrollTop = y;
     if (errs.length) markErrors(el, errs);
     if (k) el.querySelector(`[data-obf="${k}"]`)?.focus();
-    const acctBox = el.querySelector("#pa");
-    if (acctBox) renderPayoutAccount(acctBox);
     if (S === 0 && el.querySelector("[data-refinfo]")) checkRef();
   };
   const goStep = (to) => {
@@ -295,8 +310,8 @@ function onboardingView(host, data, opts) {
     nextState();
   });
   el.addEventListener("click", async (e) => {
-    if (e.target.closest("[data-pvbig]")) return bigPreview(previewTc(F, profile, data.categories), F.yt);
-    if (e.target.closest("[data-obpv] a, [data-obpv] [data-href]")) return e.preventDefault();
+    // 고른 것은 바로 임시저장해 둔다(심사 신청할 때 함께 저장된다)
+    if (e.target.closest("[data-shopen]")) return openViewPicker({ F, profile, categories: data.categories, onClose: (changed) => (changed ? saveDraft().catch(() => {}) : null) });
     const del = e.target.closest("[data-deldoc]");
     if (del) {
       e.preventDefault();
@@ -305,6 +320,7 @@ function onboardingView(host, data, opts) {
     }
     const c = e.target.closest("button");
     if (!c || !el.contains(c)) return;
+    if (c.dataset.whb) return wherePopup(c.dataset.whb, F, (f) => previewTc(f, profile, data.categories), c);
     if ("obback" in c.dataset) return S > 0 ? goStep(S - 1) : go("/");
     if ("obtmp" in c.dataset)
       return busy(c, async () => {
@@ -313,10 +329,7 @@ function onboardingView(host, data, opts) {
       });
     if ("obnext" in c.dataset)
       return busy(c, async () => {
-        if (STEPS[S].k === "car") {
-          commitPending(F);
-          if (!hasCareer(F)) return careerPopup();
-        }
+        if (STEPS[S].k === "car" && !hasCareer(F)) return careerPopup();
         const m = missing(F, S, ctx());
         if (m.length) {
           errStep = S;
@@ -349,8 +362,5 @@ function submittedView(el, data) {
   document.body.classList.remove("onb");
   el.innerHTML = String(html`<div id="ob16" class="obA dn"><div class="obdone"><div class="ok">${check(34)}</div><h3>${t("ob.done_title")}</h3><p>${raw(t("o16.done_body"))}</p>
     <div class="nx"><b>${t("o16.done_next")}</b><ol><li>${t("ob.setup1")}</li>${data.acct?.available === false ? "" : html`<li>${t("ob.setup2")}</li>`}<li>${t("o16.done_market")}</li></ol></div>
-    ${canAccount(data) ? html`<div class="obdacc">${accountCard(data)}</div>` : ""}
     <p class="obwait">${t("o16.done_every_login")}</p></div></div>`);
-  const acctBox = el.querySelector("#pa");
-  if (acctBox) renderPayoutAccount(acctBox);
 }

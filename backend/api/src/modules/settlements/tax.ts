@@ -3,12 +3,13 @@
  * 세율은 코드에 두지 않고 tax_rules(소득 구분 · 기간별)에서 읽는다. 어느 소득으로 볼지는 선생님 세무 정보(expert_tax_profiles).
  * 2026-12-21 기획서 v1.0: 세율 · 소득 구분 · 절사 · 소액부징수 기준은 세무사 확인 전 임시다.
  */
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
-import { validBusinessNumber } from '../experts/business.js';
-import { encryptAccount } from '../payouts/crypto.js';
+import { validBusinessNumber } from '../../lib/businessNumber.js';
+import { encryptAccount } from '../../lib/crypto.js';
 import { parseRrn, rrnOpen } from './rrn.js';
 
 export type IncomeType = 'business' | 'other';
@@ -132,6 +133,8 @@ export async function createTaxRule(
   input: { incomeType: IncomeType; incomeRateBp: number; localRateBp: number; note?: string | undefined },
 ): Promise<TaxRule[]> {
   await db.transaction(async (tx) => {
+    // 아직 시작하지 않은 예정 세율은 지우고(지급에 붙은 적이 없다), 적용 중인 세율은 지금 끝낸다
+    await tx.query(`delete from tax_rules where income_type = $1 and effective_from > now()`, [input.incomeType]);
     await tx.query(
       `update tax_rules set effective_to = now() where income_type = $1 and (effective_to is null or effective_to > now())`,
       [input.incomeType],
@@ -142,10 +145,7 @@ export async function createTaxRule(
         [input.incomeType, input.incomeRateBp, input.localRateBp, input.note ?? null, adminId],
       )
     ).rows[0]!;
-    await tx.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'tax_rule.create', 'tax_rule', $2, $3)`,
-      [adminId, row.id, JSON.stringify(input)],
-    );
+    await audit(tx, { actorId: adminId, action: 'tax_rule.create', targetType: 'tax_rule', targetId: row.id, detail: input });
   });
   return listTaxRules(db);
 }
@@ -166,6 +166,7 @@ export function computeWithholding(taxableKrw: number, rule: { incomeRateBp: num
 // --- 선생님 세무 정보 -----------------------------------------------------------------------------
 
 export type TaxpayerKind = 'individual' | 'business';
+export type BizType = 'INDIVIDUAL_BUSINESS' | 'CORPORATE';
 export type TaxProfile = {
   incomeType: IncomeType;
   legalName: string;
@@ -175,6 +176,10 @@ export type TaxProfile = {
   rrnMasked: string | null;
   bizNumber: string | null;
   bizName: string | null;
+  /** 개인사업자 · 법인. 사업자가 아니면 null(예전에 등록한 사업자는 비어 있을 수 있다) */
+  bizType: BizType | null;
+  /** 대표자 이름 */
+  bizOwner: string | null;
   consentAt: string;
   updatedAt: string;
 };
@@ -185,6 +190,8 @@ type TaxProfileRow = {
   rrn_masked: string | null;
   biz_number: string | null;
   biz_name: string | null;
+  biz_type: BizType | null;
+  biz_owner: string | null;
   consent_at: string;
   updated_at: string;
 };
@@ -192,7 +199,7 @@ type TaxProfileRow = {
 export async function getTaxProfile(db: SqlExecutor, userId: string): Promise<TaxProfile | null> {
   const row = (
     await db.query<TaxProfileRow>(
-      `select income_type, legal_name, taxpayer_kind, rrn_masked, biz_number, biz_name, consent_at::text, updated_at::text from expert_tax_profiles where user_id = $1`,
+      `select income_type, legal_name, taxpayer_kind, rrn_masked, biz_number, biz_name, biz_type, biz_owner, consent_at::text, updated_at::text from expert_tax_profiles where user_id = $1`,
       [userId],
     )
   ).rows[0];
@@ -204,6 +211,8 @@ export async function getTaxProfile(db: SqlExecutor, userId: string): Promise<Ta
     rrnMasked: row.rrn_masked,
     bizNumber: row.biz_number,
     bizName: row.biz_name,
+    bizType: row.biz_type,
+    bizOwner: row.biz_owner,
     consentAt: row.consent_at,
     updatedAt: row.updated_at,
   };
@@ -218,7 +227,11 @@ export type TaxProfileInput = {
   rrn?: string | undefined;
   bizNumber?: string | undefined;
   bizName?: string | undefined;
+  bizType?: BizType | undefined;
+  bizOwner?: string | undefined;
 };
+
+type AccountBiz = { business_type: string; company_name: string | null; business_number: string | null; representative_name: string | null };
 
 /**
  * 소득 구분 · 실명 · 원천징수 동의와 신고에 쓸 번호를 저장한다. 승인된 선생님만.
@@ -227,17 +240,29 @@ export type TaxProfileInput = {
 export async function saveTaxProfile(db: Db, accountKey: Buffer | undefined, userId: string, input: TaxProfileInput): Promise<TaxProfile> {
   const st = (await db.query<{ status: string }>('select status from expert_profiles where user_id = $1', [userId])).rows[0];
   if (st?.status !== 'approved') throw new ApiError(403, 'expert.not_approved', '승인된 선생님만 세무 정보를 등록할 수 있어요.');
-  // 예전 앱은 구분을 보내지 않는다 → 이미 등록한 구분 · 사업자 정보를 그대로 둔다
-  const before = input.taxpayerKind ? null : await getTaxProfile(db, userId);
-  const kind = input.taxpayerKind ?? before?.taxpayerKind ?? 'individual';
-  let biz: { number: string; name: string } | null = null;
+  // 구분 · 사업자 정보를 보내지 않으면 이미 등록한 세무 정보, 그것도 없으면 계좌를 등록할 때 고른 값을 쓴다(예전 앱은 구분을 보내지 않는다)
+  const before = await getTaxProfile(db, userId);
+  const acct = (
+    await db.query<AccountBiz>(
+      `select business_type, company_name, business_number, representative_name from payout_accounts where expert_id = $1 and is_active and provider = 'bank'`,
+      [userId],
+    )
+  ).rows[0];
+  const acctBiz = acct && acct.business_type !== 'INDIVIDUAL' ? acct : null;
+  const kind = input.taxpayerKind ?? before?.taxpayerKind ?? (acctBiz ? 'business' : 'individual');
+  let biz: { number: string; name: string; type: BizType | null; owner: string | null } | null = null;
   let rrn: ReturnType<typeof parseRrn> = null;
   if (kind === 'business') {
-    const number = (input.bizNumber ?? before?.bizNumber ?? '').replace(/-/g, '');
+    const number = (input.bizNumber ?? before?.bizNumber ?? acctBiz?.business_number ?? '').replace(/-/g, '');
     if (!validBusinessNumber(number)) throw new ApiError(400, 'business.invalid_number', '사업자등록번호를 다시 확인해 주세요.');
-    const name = input.bizName ?? before?.bizName;
+    const name = input.bizName ?? before?.bizName ?? acctBiz?.company_name;
     if (!name) throw new ApiError(400, 'validation', '상호를 넣어 주세요.');
-    biz = { number, name };
+    biz = {
+      number,
+      name,
+      type: input.bizType ?? before?.bizType ?? (acctBiz ? (acctBiz.business_type as BizType) : null),
+      owner: input.bizOwner?.trim() || before?.bizOwner || acctBiz?.representative_name || null,
+    };
   } else if (input.rrn) {
     if (!(await rrnOpen(db))) throw new ApiError(503, 'tax.rrn_closed', '주민등록번호는 아직 받지 않아요. 열리면 정산 화면에서 등록할 수 있어요.');
     if (!accountKey) throw new ApiError(503, 'payout.unavailable', '세무 정보 등록은 준비 중이에요.');
@@ -247,11 +272,17 @@ export async function saveTaxProfile(db: Db, accountKey: Buffer | undefined, use
   const enc = rrn && accountKey ? encryptAccount(accountKey, rrn.digits) : null;
   await db.transaction(async (tx) => {
     await tx.query(
-      `insert into expert_tax_profiles (user_id, income_type, legal_name, consent_at, taxpayer_kind, biz_number, biz_name, rrn_enc, rrn_masked, is_foreigner, rrn_collected_at)
-       values ($1, $2, $3, now(), $4, $5, $6, $7, $8, $9, case when $7::text is null then null else now() end)
+      `insert into expert_tax_profiles (user_id, income_type, legal_name, consent_at, taxpayer_kind, biz_number, biz_name, rrn_enc, rrn_masked, is_foreigner, rrn_collected_at, biz_type, biz_owner)
+       values ($1, $2, $3, now(), $4, $5, $6, $7, $8, $9, case when $7::text is null then null else now() end, $10, $11)
        on conflict (user_id) do update set income_type = excluded.income_type, legal_name = excluded.legal_name, consent_at = now(),
-         taxpayer_kind = excluded.taxpayer_kind, biz_number = excluded.biz_number, biz_name = excluded.biz_name`,
-      [userId, input.incomeType, input.legalName, kind, biz?.number ?? null, biz?.name ?? null, enc, rrn?.masked ?? null, rrn?.foreigner ?? null],
+         taxpayer_kind = excluded.taxpayer_kind, biz_number = excluded.biz_number, biz_name = excluded.biz_name, biz_type = excluded.biz_type, biz_owner = excluded.biz_owner`,
+      [userId, input.incomeType, input.legalName, kind, biz?.number ?? null, biz?.name ?? null, enc, rrn?.masked ?? null, rrn?.foreigner ?? null, biz?.type ?? null, biz?.owner ?? null],
+    );
+    // 계좌에 적힌 구분도 같은 값으로 맞춘다(구분이 두 곳에서 달라지지 않게)
+    await tx.query(
+      `update payout_accounts set business_type = $2, company_name = $3, business_number = $4, representative_name = $5
+        where expert_id = $1 and is_active and provider = 'bank'`,
+      [userId, biz ? (biz.type ?? 'INDIVIDUAL_BUSINESS') : 'INDIVIDUAL', biz?.name ?? null, biz?.number ?? null, biz?.owner ?? null],
     );
     if (kind === 'business')
       await tx.query(`update expert_tax_profiles set rrn_enc = null, rrn_masked = null, is_foreigner = null, rrn_collected_at = null where user_id = $1`, [userId]);

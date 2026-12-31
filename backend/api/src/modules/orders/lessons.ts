@@ -6,7 +6,7 @@ import { transitionOrder } from './orderStates.js';
 import { ROOM_WINDOW_KEYS, roomWindowFrom } from '../video/service.js';
 import type { RoomWindow } from '../video/service.js';
 import { expertCancelLesson, listChangeRequests } from '../lessons/changes.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 import { postOrderSystemMessage } from '../chat/service.js';
 import { recordNoResponse } from './noResponse.js';
 import type { PaymentDeps } from '../payments/service.js';

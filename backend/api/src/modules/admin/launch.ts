@@ -22,7 +22,7 @@ export const REQUIRED_POLICIES = [
   'file_retention_days',
 ] as const;
 
-const SWITCHES = ['trade_open', 'bank_auto_transfer_enabled', 'tax_rrn_open', 'business_teacher_withholding', 'tax_business_code', 'payment_test_mode', 'lesson_room_test_mode', 'teacher_preregistration_open', 'self_settlement_enabled', 'payout_account_open', 'teacher_business_required'] as const;
+const SWITCHES = ['text_alerts_enabled', 'trade_open', 'bank_auto_transfer_enabled', 'tax_rrn_open', 'business_teacher_withholding', 'tax_business_code', 'payment_test_mode', 'lesson_room_test_mode', 'teacher_preregistration_open', 'self_settlement_enabled', 'payout_account_open', 'payout_identity_required', 'teacher_business_required'] as const;
 
 export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   const s = await getSettings(deps.db, [...REQUIRED_POLICIES, ...SWITCHES]);
@@ -60,11 +60,22 @@ export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   const hub = deps.paypleHub;
   if (s.self_settlement_enabled === true) {
     add('정산', 'payout.provider', '선생님 지급', deps.bankPayout ? 'warn' : 'todo', deps.bankPayout ? '자체 정산(회사 계좌 이체) — 실제 이체는 세무 · 법률 확인 뒤' : '자체 정산이 켜졌는데 계좌 암호화 키가 없어요', deps.bankPayout ? null : 'Secret SETTLEMENT_ACCOUNT_KEY');
-    const linked = !!deps.bankPayout?.transfer && deps.bankPayout.transfer.name !== 'test';
+    const linked = !!deps.bankPayout?.transfer && !['test', 'hyphen-test'].includes(deps.bankPayout.transfer.name);
     const on = linked && s.bank_auto_transfer_enabled === true;
-    add('정산', 'payout.auto_transfer', '자동 송금', on ? 'ok' : 'warn', on ? '켜짐 — 승인하면 바로 이체' : linked ? '업체는 연결됐지만 꺼져 있어요' : '송금 업체 연결 전 — 대량이체 파일로 보내요', on ? null : linked ? '관리자 정책에서 자동 송금 켜기' : '송금 업체 계약 뒤 API 연결');
+    add('정산', 'payout.auto_transfer', '자동 송금', on ? 'ok' : 'warn', on ? '켜짐 — 승인하면 바로 이체' : linked ? '업체는 연결됐지만 꺼져 있어요' : '송금 업체 연결 전 — 대량이체 파일로 보내요', on ? null : linked ? '관리자 정책에서 자동 송금 켜기' : '하이픈 계약 뒤 scripts/set-hyphen-keys.cmd');
     const holder = !!deps.bankPayout?.accountHolder;
     add('정산', 'payout.account_holder', '계좌 예금주 확인', holder ? 'ok' : 'todo', holder ? '있음 — 등록할 때 은행 이름과 비교해요' : '없음 — 실명과 예금주가 같은지만 봐요', holder ? null : '볼타 개발자센터에서 키 발급 → Secret BOLTA_API_KEY(scripts/set-bolta-key.cmd)');
+    const idc = deps.bankPayout?.identity;
+    const idReal = !!idc && idc.provider !== 'test';
+    const idOn = s.payout_identity_required === true;
+    add(
+      '정산',
+      'payout.identity',
+      '정산 계좌 본인인증',
+      idReal && idOn ? 'ok' : idOn ? 'todo' : 'warn',
+      idReal ? (idOn ? 'KG이니시스 통합인증 켜짐' : '업체는 연결됐지만 꺼져 있어요') : idc ? '연습용 — 적은 이름을 인증된 이름으로 봐요' : idOn ? '켜졌는데 인증 업체가 없어 계좌를 등록할 수 없어요' : '꺼짐 — 통장 사본으로 관리자가 확인해요',
+      idReal ? (idOn ? null : '관리자 정책에서 켜기') : 'KG이니시스 통합인증 계약 뒤 scripts/set-inicis-keys.cmd',
+    );
     add('세금', 'tax.rrn', '주민등록번호 받기', s.tax_rrn_open === true ? 'ok' : 'todo', s.tax_rrn_open === true ? '켜짐' : '꺼짐 — 지급명세서에 넣을 번호를 받지 않아요', s.tax_rrn_open === true ? null : '세무사 확인 + 처리방침에 항목 추가 · 시행 뒤 관리자 정책에서 켜기');
     const biz = s.business_teacher_withholding;
     add('세금', 'tax.business_teacher', '사업자 선생님 세금 처리', typeof biz === 'boolean' ? 'ok' : 'todo', biz === true ? '원천징수함' : biz === false ? '원천징수 안 함' : '정하지 않음 — 사업자 선생님 지급은 만들어지지 않아요', typeof biz === 'boolean' ? null : '세무사 확인 뒤 관리자 정책에서 정하기');
@@ -100,6 +111,9 @@ export async function launchChecks(deps: AppDeps): Promise<LaunchCheck[]> {
   const logins = [social?.kakao ? '카카오' : null, social?.naver ? '네이버' : null].filter(Boolean);
   add('운영', 'login', '소셜 로그인', logins.length === 2 ? 'ok' : 'todo', logins.length ? logins.join(' · ') : '없음', logins.length === 2 ? null : 'KAKAO_REST_API_KEY · NAVER_CLIENT_ID/SECRET');
   add('운영', 'push', '앱 알림(FCM)', deps.push ? 'ok' : 'warn', deps.push ? '있음' : '없음', null);
+  const text = deps.texts?.client;
+  const textReal = !!text && text.name !== 'test';
+  add('운영', 'texts', '알림톡 · 문자', textReal && s.text_alerts_enabled === true ? 'ok' : 'warn', !textReal ? '솔라피 키 없음 — 알림함 · 푸시만 가요' : s.text_alerts_enabled === true ? (text.alimtalk ? '켜짐' : '켜짐 — 카카오 채널이 없어 문자만') : '키는 있지만 꺼져 있어요', textReal ? (s.text_alerts_enabled === true ? null : '관리자 정책 › 알림톡 · 문자 자동 발송') : 'scripts/set-solapi-keys.cmd');
   add('운영', 'jobs', '예약 작업 토큰', deps.jobsToken ? 'ok' : 'todo', deps.jobsToken ? '있음 — Cloud Scheduler 등록은 콘솔에서 확인' : '없음 — 자동 확정 · 환불 · 정산이 안 돌아요', deps.jobsToken ? null : 'JOBS_TOKEN + Cloud Scheduler');
   return out;
 }

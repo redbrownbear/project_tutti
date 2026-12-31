@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import type { MiddlewareHandler } from 'hono';
+import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import type { AppDeps, AppEnv } from './lib/context.js';
 import { ApiError } from './lib/errors.js';
@@ -45,6 +47,11 @@ export const defaultCorsOrigins: (string | RegExp)[] = [
   /^https:\/\/((www|admin)\.)?lesson-link\.co$/,
 ];
 
+const shortCache: MiddlewareHandler = async (c, next) => {
+  await next();
+  if (c.res.status === 200) c.header('Cache-Control', 'public, max-age=60');
+};
+
 export function createApp(deps: AppDeps) {
   const app = new Hono<AppEnv>();
 
@@ -54,6 +61,8 @@ export function createApp(deps: AppDeps) {
     console.error(err);
     return fail(c, 500, 'internal', '잠시 후 다시 시도해 주세요.');
   });
+  // 주소에 널 문자가 들어 있으면 DB까지 보내지 않는다(검색어 · 거르기 값 모두)
+  app.use('*', async (c, next) => (/%00/.test(c.req.url) ? fail(c, 400, 'validation', '주소에 쓸 수 없는 글자가 있어요.') : next()));
   // 웹 · 관리자(Firebase Hosting)와 로컬 개발 주소만 허용한다. 추가 주소는 CORS_ORIGINS(쉼표 구분)로.
   const origins = deps.corsOrigins ?? defaultCorsOrigins;
   app.use(
@@ -62,11 +71,16 @@ export function createApp(deps: AppDeps) {
       origin: (origin) => (origins.some((o) => (o instanceof RegExp ? o.test(origin) : o === origin)) ? origin : null),
       allowHeaders: ['Authorization', 'Content-Type'],
       allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-      maxAge: 600,
+      // 브라우저가 주소마다 먼저 묻는 확인(preflight)을 2시간 기억하게 한다(크롬이 받아 주는 최대)
+      maxAge: 7200,
     }),
   );
 
+  // Cloud Run은 응답을 압축해 주지 않는다. JSON · 글자만 압축하고 1KB보다 짧으면 그대로 보낸다
+  app.use('*', compress());
   app.use('*', isoTimes);
+  // 누가 물어도 같고 자주 바뀌지 않는 공개 값은 브라우저가 1분 동안 다시 묻지 않는다(화면을 옮길 때마다 부른다)
+  for (const path of ['/categories', '/experts/regions', '/experts/category-counts', '/policies/*', '/faqs']) app.use(path, shortCache);
 
   app.notFound((c) => fail(c, 404, 'not_found', '찾을 수 없어요.'));
 

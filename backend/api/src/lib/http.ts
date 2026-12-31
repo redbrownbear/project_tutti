@@ -74,6 +74,14 @@ function issueText(issue: z.core.$ZodIssue | undefined): string {
   return `${label}${josa} 확인해 주세요.`;
 }
 
+/** 널 문자(\\u0000)를 지운다. PostgreSQL이 글자로 저장하지 못해 500이 난다 */
+export function stripNul(v: unknown): unknown {
+  if (typeof v === 'string') return v.includes('\0') ? v.replaceAll('\0', '') : v;
+  if (Array.isArray(v)) return v.map(stripNul);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, stripNul(x)]));
+  return v;
+}
+
 /** JSON 본문을 읽고 스키마로 확인한다. 틀리면 400. */
 export async function readBody<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   let raw: unknown;
@@ -82,7 +90,7 @@ export async function readBody<T>(c: Context, schema: z.ZodType<T>): Promise<T> 
   } catch {
     throw new BadRequest('JSON 본문이 필요해요.');
   }
-  const parsed = schema.safeParse(raw);
+  const parsed = schema.safeParse(stripNul(raw));
   if (!parsed.success) {
     throw new BadRequest(issueText(parsed.error.issues[0]));
   }

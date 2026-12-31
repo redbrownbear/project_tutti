@@ -4,6 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import { validBusinessNumber } from '../../lib/businessNumber.js';
 
 export type ExpertBusiness = {
   /** 숫자 10자리(하이픈 없음) */
@@ -18,17 +19,6 @@ export type ExpertBusiness = {
 /** 정책값 teacher_business_required — 켜져 있을 때만 확인한다(0072 기본 끔, 가입 화면을 만든 뒤 켠다) */
 export async function businessRequired(db: SqlExecutor): Promise<boolean> {
   return (await getSetting<boolean>(db, 'teacher_business_required')) === true;
-}
-
-/** 사업자등록번호 검증 숫자(국세청 규칙: 가중치 1,3,7,1,3,7,1,3,5) */
-export function validBusinessNumber(raw: string): boolean {
-  const d = raw.replace(/-/g, '');
-  if (!/^[0-9]{10}$/.test(d)) return false;
-  const n = [...d].map(Number);
-  const w = [1, 3, 7, 1, 3, 7, 1, 3, 5];
-  let sum = w.reduce((a, x, i) => a + x * n[i]!, 0);
-  sum += Math.floor((n[8]! * 5) / 10);
-  return (10 - (sum % 10)) % 10 === n[9];
 }
 
 type Row = { biz_number: string | null; biz_name: string | null; biz_owner: string | null; biz_file_id: string | null; biz_verified_at: string | null };

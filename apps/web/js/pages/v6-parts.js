@@ -1,8 +1,8 @@
 // 웹 v6 시안(허브 mock/web_v6 · F안) 공통 조각 — 선생님 카드(.w5cf) · 아이콘 · 사진 자리.
 // 사진 자리: 프로필 사진(웹 v15 가입 1단계)이 있으면 사진, 없으면 이름 첫 글자.
-import { teacherName } from "../labels.js";
+import { isProfRole, teacherName } from "../labels.js";
 import { html, raw } from "../shared/ui.js";
-import { specHtml } from "./teacher-view.js";
+import { specLines } from "./teacher-view.js";
 import { t, td } from "../shared/i18n.js";
 
 const svg = (body, attrs = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"') => `<svg ${attrs} aria-hidden="true">${body}</svg>`;
@@ -14,53 +14,72 @@ export const IC = {
   arrow: raw(svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')),
 };
 
-/** 공개 사진 주소(승인 · 이름 안 가린 선생님). 미리보기는 tc.photoUrl을 그대로 쓴다 */
-export function photoSrc(tc) {
+/** 공개 사진 주소(승인 · 이름 안 가린 선생님). 미리보기는 tc.photoUrl을 그대로 쓴다. w: 받을 가로 크기(320 · 640) */
+export function photoSrc(tc, w = 320) {
   if (tc?.photoUrl) return tc.photoUrl;
   if (!tc?.photoId || tc.anonymous || !tc.id) return null;
-  return `${window.APP_CONFIG?.apiBaseUrl ?? ""}/experts/${tc.id}/photo`;
+  return `${window.APP_CONFIG?.apiBaseUrl ?? ""}/experts/${tc.id}/photo?w=${w}`;
 }
 
 /** 사진 자리: 사진이 있으면 사진, 없으면 이름 첫 글자 */
 export function pic(tc, cls = "w5pic") {
   const name = tc?.displayName || "";
   const src = photoSrc(tc);
-  if (src) return html`<span class="${cls} ph" aria-hidden="true"><img src="${src}" alt="" loading="lazy"></span>`;
+  if (src) return html`<span class="${cls} ph" aria-hidden="true"><img src="${src}" alt="" loading="lazy" decoding="async"></span>`;
   return html`<span class="${cls} ini" aria-hidden="true">${tc?.anonymous ? "?" : name[0] ?? ""}</span>`;
 }
+
+/** 사진이 있는지 모르는 곳(악보마켓 · 주문)의 사진: 이름 첫 글자 위에 얹고, 공개 사진이 없으면(404) 지워서 글자만 남긴다 */
+export const facePhoto = (id) => (id ? html`<img src="${window.APP_CONFIG?.apiBaseUrl ?? ""}/experts/${id}/photo?w=320" alt="" loading="lazy" onerror="this.remove()">` : "");
 
 /** 교수 여부(카드 · 레일 공통) */
 export function isProfessor(tc) {
   const c = tc.career ?? {};
-  return tc.professorType === "professor" || (c.teaching ?? []).some((x) => x.role === "full" || x.role === "assoc");
+  return tc.professorType === "professor" || (c.teaching ?? []).some((x) => isProfRole(x.role));
 }
 
-/** 카드 둘째 줄: 확인된 대표 경력 한 줄 → 한 줄 소개 → 출강 학교 → 분야 */
+/** 이름 아래 한 줄(찜 목록): 한 줄 소개(상세 화면 이름 아래와 같은 문장, 12.27) → 출강 학교 → 분야 */
 export function shortLine(tc) {
-  return tc.careerLine || tc.headline || tc.teachingSchool || td((tc.categories ?? [])[0]?.name) || "";
+  return tc.headline || tc.teachingSchool || td((tc.categories ?? [])[0]?.name) || "";
 }
 
-/** 평점 · 코멘트 수 한 줄(시안 .mt: ★ 4.9 (38)  ♪ 126) */
+/** 카드 맨 아래 한 줄(12.27 B안): ★ 4.9 (38) | ♡ 찜 수. 코멘트 수는 보이지 않는다 */
 export function metaLine(tc) {
   const s = tc.stats ?? {};
-  return html`<span class="mt">${s.reviewCount
-    ? html`<i class="s">★</i>${Number(s.averageStars ?? 0).toFixed(1)} (${s.reviewCount})`
-    : html`<i class="s">★</i>${t("home.no_reviews")}`}${s.commentCount ? html`<i class="v" title="${t("find.comments")}">♪</i>${s.commentCount}` : ""}</span>`;
+  const n = Number(s.favoriteCount ?? 0);
+  return html`<span class="mt"><span><i class="s">★</i>${s.reviewCount ? `${Number(s.averageStars ?? 0).toFixed(1)} (${s.reviewCount})` : t("home.no_reviews")}</span><span class="fv" aria-label="${t("v17d.fav_n", { n })}">${IC.heart}<em data-favn>${n}</em></span></span>`;
 }
 
-/** 찜 하트(웹 v15): 평점 · 누적 코멘트 줄 오른쪽 끝. 로그인 전에는 회색 · 비활성(눌러도 안내만, 찜되지 않음) */
+/** 찜 하트(카드 오른쪽 위). 로그인 전에는 눌러도 로그인 안내만 나온다(찜되지 않음) */
 export function favButton(id, { fav = false, loggedIn = true } = {}) {
   return loggedIn
-    ? html`<button type="button" class="w5hv${fav ? " on" : ""}" data-fav="${id}" aria-pressed="${fav}" aria-label="${t("home.favorites")}">${IC.heart}</button>`
-    : html`<button type="button" class="w5hv off" data-fav="${id}" aria-disabled="true" title="${t("v15.fav_login")}" aria-label="${t("v15.fav_login")}">${IC.heart}</button>`;
+    ? html`<button type="button" class="w17eh${fav ? " on" : ""}" data-fav="${id}" aria-pressed="${String(fav)}" aria-label="${t("home.favorites")}">${IC.heart}</button>`
+    : html`<button type="button" class="w17eh" data-fav="${id}" aria-disabled="true" title="${t("v15.fav_login")}" aria-label="${t("v15.fav_login")}">${IC.heart}</button>`;
 }
 
-/** 시안 .w5cf 선생님 카드. 카드 어디를 눌러도 프로필로 간다(찜 버튼 빼고) — bindCards()로 붙인다 */
+/**
+ * 선생님 카드(12.27 B안): 동그란 사진 · 이름 · 한 줄 소개 · 경력 한 줄씩(최대 3) · 별점 | 찜 수 · 오른쪽 위 하트.
+ * 카드 어디를 눌러도 프로필로 간다(찜 버튼 빼고) — bindCards()로 붙인다
+ */
 export function teacherCard(tc, { fav = false, loggedIn = true } = {}) {
   const name = tc.displayName || t("home.no_name");
-  return html`<article class="w5cf" data-href="/teachers/${tc.id}">${pic(tc)}
-    <b><a href="/teachers/${tc.id}" aria-label="${t("home.card_label", { name: teacherName(name) })}">${name}</a>${tc.isNew ? html`<em class="nwt">NEW</em>` : ""}</b>
-    ${specHtml(tc) || html`<small>${shortLine(tc)}</small>`}<div class="mtr">${metaLine(tc)}${favButton(tc.id, { fav, loggedIn })}</div></article>`;
+  const lines = specLines(tc);
+  if (!lines.length) lines.push(td((tc.categories ?? [])[0]?.name) || ""); // 경력을 안 적은 선생님은 분야만
+  return html`<article class="w5cf w17cb" data-href="/teachers/${tc.id}">${favButton(tc.id, { fav, loggedIn })}${pic(tc)}
+    <b><a href="/teachers/${tc.id}" aria-label="${t("home.card_label", { name: teacherName(name) })}">${name}</a></b>
+    ${tc.anonymous ? html`<span class="w17ok">✓ ${t("v17e.id_ok")}</span>` : ""}<span class="qw">${tc.headline ? html`<q>${tc.headline}</q>` : ""}</span>
+    <p class="ds">${lines.map((x) => html`<span>${x}</span>`)}</p>${metaLine(tc)}</article>`;
+}
+
+/** 찜을 바꾼 뒤 화면의 같은 선생님 카드 전부에 반영한다(하트 · 찜 수) */
+export function markFav(root, id, on) {
+  for (const b of root.querySelectorAll(`[data-fav="${id}"]`)) {
+    if (b.classList.contains("on") === on) continue;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    const n = b.closest(".w5cf")?.querySelector("[data-favn]");
+    if (n) n.textContent = String(Math.max(0, Number(n.textContent) + (on ? 1 : -1)));
+  }
 }
 
 /** 카드 묶음에 클릭(프로필로) · 찜 버튼을 붙인다. onFav(id, on)는 찜을 바꾼 뒤 부른다 */

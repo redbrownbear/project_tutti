@@ -2,7 +2,9 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import { SENT_COMMENTS } from '../../lib/sql.js';
 import type { FileStorage } from '../../lib/storage.js';
+import { notHiddenSql } from '../experts/publicName.js';
 import { DOWNLOAD_URL_TTL_SEC, MEDIA_COLUMNS, M_COLUMNS, requireStorage, toMedia } from './service.js';
 import type { MediaRow } from './service.js';
 
@@ -24,13 +26,17 @@ export async function mediaAccess(
               (m.owner_id = $2
                or exists (select 1 from submissions s join orders o on o.id = s.order_id
                            -- 선생님은 수락한 주문의 자료만(수락 전에는 영상 · 악보를 못 본다)
-                           where m.id in (s.media_file_id, s.score_file_id)
+                           where (s.media_file_id = m.id or s.score_file_id = m.id)
                              and (o.buyer_id = $2 or (o.expert_id = $2 and o.review_started_at is not null)))
                or exists (select 1 from comments c join submissions s on s.id = c.submission_id
                             join orders o on o.id = s.order_id
-                           where m.id in (c.voice_file_id, c.attachment_file_id) and c.deleted_at is null
-                             -- 수강생은 피드백이 도착한 뒤에만(작성 중인 임시 저장은 선생님만)
-                             and (o.expert_id = $2 or (o.buyer_id = $2 and o.delivered_at is not null)))
+                           where (c.voice_file_id = m.id or c.attachment_file_id = m.id) and c.deleted_at is null
+                             and o.expert_id = $2)
+               -- 수강생은 피드백이 도착한 뒤에만(작성 중인 임시 저장 · 보완하며 고치는 중인 것은 선생님만)
+               or exists (select 1 from ${SENT_COMMENTS} c join submissions s on s.id = c.submission_id
+                            join orders o on o.id = s.order_id
+                           where (c.voice_file_id = m.id or c.attachment_file_id = m.id)
+                             and o.buyer_id = $2 and o.delivered_at is not null)
                -- 레슨 미리 볼 자료: 그 예약의 수강생 · 선생님
                or exists (select 1 from lesson_materials l join orders o on o.id = l.order_id
                            where l.media_file_id = m.id and $2 in (o.buyer_id, o.expert_id))
@@ -42,7 +48,7 @@ export async function mediaAccess(
                            where p.file_id = m.id and o.buyer_id = $2 and o.status in ('paid', 'completed'))
                -- 맛보기 이미지(서버가 만든 모자이크본): 판매 중이면 로그인한 누구나
                or exists (select 1 from comment_notes n
-                           where n.preview_file_id = m.id and n.status = 'on_sale')) as allowed,
+                           where n.preview_file_id = m.id and n.status = 'on_sale' and ${notHiddenSql('n.expert_id')})) as allowed,
               (m.expires_at is not null and m.expires_at <= now()) as expired
          from media_files m where m.id = $1`,
       [mediaId, userId],

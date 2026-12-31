@@ -18,16 +18,15 @@ describe('선생님 가입 v15 — 연락처 · 임시저장', () => {
     // 연락처는 프로필이 있어야
     expect((await w.call('PUT', '/experts/profile/contact', U, { phone: '010-1234-5678', email: 'a@b.co' })).status).toBe(404);
     const cat = (await w.db.query<any>(`select id from categories where slug = 'music-piano'`)).rows[0].id;
-    const made = await w.call('POST', '/experts/profile', U, { displayName: '윤서진', categoryIds: [cat], lessonGoals: ['major'], lessonModes: ['comment'] });
+    const made = await w.call('POST', '/experts/profile', U, { displayName: '윤서진', headline: '소리부터 해석까지', categoryIds: [cat], lessonGoals: ['major'], lessonModes: ['comment'] });
     expect(made.status, JSON.stringify(await w.json(made.clone()))).toBe(201);
     const c = await w.call('PUT', '/experts/profile/contact', U, { phone: '010-1234-5678', email: 'A@B.co' });
     expect((await w.json(c)).contact).toEqual({ phone: '01012345678', email: 'a@b.co', emailPublic: false });
     expect((await w.call('PUT', '/experts/profile/contact', U, { phone: '1234-5678', email: 'a@b.co' })).status).toBe(400);
-    // 이메일 공개는 승인된 선생님 공개 화면에서만, 켰을 때만
+    // 이메일은 공개 화면에 아무에게나 주지 않는다(켜면 코멘트를 받은 학생의 주문에만)
     await w.call('PUT', '/experts/profile/contact', 'w-expert', { phone: '01011112222', email: 'kim@coach.kr' });
-    expect((await w.json(await w.app.request(`/experts/${w.expertId}`))).expert.publicEmail).toBeNull();
     await w.call('PUT', '/experts/profile/contact', 'w-expert', { phone: '01011112222', email: 'kim@coach.kr', emailPublic: true });
-    expect((await w.json(await w.app.request(`/experts/${w.expertId}`))).expert.publicEmail).toBe('kim@coach.kr');
+    expect((await w.json(await w.app.request(`/experts/${w.expertId}`)))).not.toHaveProperty('expert.publicEmail');
     expect((await w.call('POST', '/experts/profile/submit', U)).status).toBe(200);
     expect((await w.json(await w.call('GET', '/experts/profile/onboarding', U))).draft).toBeNull();
     // 심사 중에는 임시저장 안 함

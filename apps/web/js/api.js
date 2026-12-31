@@ -8,7 +8,9 @@ export { ApiError } from "./shared/api/client.js";
 const client = createApiClient({
   baseUrl: window.APP_CONFIG?.apiBaseUrl ?? "",
   getIdToken,
-  onUnauthorized: () => {
+  onUnauthorized: ({ hadToken }) => {
+    // 로그인이 풀린 줄 모르고 먼저 그린 화면(session.js)에서 온 물음이면, 로그인 없이 보는 화면은 그대로 둔다
+    if (!hadToken && /^\/($|find|about|market|teachers\/|help|schedules|terms|privacy|refund)/.test(location.pathname)) return;
     if (!location.pathname.startsWith("/login")) go("/login");
   },
 });
@@ -76,8 +78,14 @@ export const api = {
   completeUpload: (body) => client.post("/uploads/complete", body),
   mediaAccess: (id, download = false) => client.get(`/media/${id}/access${download ? "?download=1" : ""}`),
   uploadStatus: (id) => client.get(`/uploads/${id}`),
+  uploadPolicy: () => client.get("/policies/upload", pub),
+  /** 코멘트 노트 PDF(파일 내용) */
+  commentNotePdf: (submissionId) => client.get(`/submissions/${submissionId}/note.pdf`, { blob: true }),
   pendingUploads: () => client.get("/uploads/pending"),
   submit: (orderId, body) => client.post(`/orders/${orderId}/submissions`, body),
+  // 악보 칸: IMSLP에서 곡 찾기 · 그 곡의 악보(판본)
+  imslpWorks: (q) => client.get("/imslp/works", { query: { q } }),
+  imslpScores: (page) => client.get("/imslp/scores", { query: { page } }),
   submissions: (orderId) => client.get(`/orders/${orderId}/submissions`),
   submission: (id) => client.get(`/submissions/${id}`),
   comments: (submissionId) => client.get(`/submissions/${submissionId}/comments`),
@@ -111,6 +119,11 @@ export const api = {
   settlements: () => client.get("/settlements"),
   selfSettlement: () => client.get("/settlements/self"),
   saveTaxProfile: (body) => client.put("/settlements/tax-profile", body),
+  addSettlementDocument: (body) => client.post("/settlements/documents", body),
+  // 정산 계좌 본인인증(PASS): 방금 한 인증 보기 · 시작 · 결과 확인
+  payoutIdentity: () => client.get("/settlements/identity"),
+  startPayoutIdentity: () => client.post("/settlements/identity/start", {}),
+  completePayoutIdentity: (body) => client.post("/settlements/identity/complete", body),
   payoutAccount: () => client.get("/payout-account"),
   savePayoutAccount: (body) => client.put("/payout-account", body),
   acceptQuota: () => client.get("/experts/profile/intake"),
@@ -164,7 +177,6 @@ export const api = {
   payments: (query) => client.get("/me/payments", { query }),
 
   // 앱 v14: 가입 질문 · 이용 안내 · 이름 가리기 · 채팅 · 악보마켓
-  markTutorial: (role) => client.post("/me/tutorial", { role }),
   anonymity: () => client.get("/experts/profile/anonymity"),
   requestAnonymity: (body) => client.post("/experts/profile/anonymity", body),
   cancelAnonymity: () => client.delete("/experts/profile/anonymity"),

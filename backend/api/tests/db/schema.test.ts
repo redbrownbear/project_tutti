@@ -89,6 +89,8 @@ describe('0001_init schema', () => {
     expect(rows).toEqual([
       // 2026-12-22 선생님 지급 · 세금(0089): 송금 업체 · 세무사 확인 전이라 끔
       { key: 'bank_auto_transfer_enabled', value: false },
+      // 0116 웹 시안 v17: 승인된 선생님이 고친 학력 · 경력은 확인한 뒤 공개
+      { key: 'career_edit_review', value: true },
       // 2026-12-10 작업 지시(웹 v4 #20): 코멘트 보완 요청 도착 후 7일 · 선생님 답 3일 · 주문당 1번(0030)
       { key: 'comment_fix_reply_days', value: 3 },
       { key: 'comment_fix_request_days', value: 7 },
@@ -102,6 +104,9 @@ describe('0001_init schema', () => {
       { key: 'crit_upload_before_pay', value: true },
       { key: 'curation_loved_min_reviews', value: 100 },
       { key: 'curation_new_expert', value: { maxDays: 90, maxComments: 40 } },
+      { key: 'customer_info_from', value: '2027-01-07T00:00:00+09:00' }, // 0118 처리방침 시행일
+      // 2026-12-27 시안: 고객정보가 있어야 코멘트 신청 · 악보 구매(0102)
+      { key: 'customer_info_required', value: true },
       // 2026-12-11 사용자 결정: 무응답 3번 경고 · 5번 휴면(0048)
       { key: 'expert_no_response_pause_count', value: 5 },
       { key: 'expert_no_response_warn_count', value: 3 },
@@ -143,12 +148,14 @@ describe('0001_init schema', () => {
       { key: 'order_auto_confirm_days', value: 7 },
       // 웹 v4 #27: 마감 미루기 한 번 · 24시간(0031)
       { key: 'order_deadline_extension', value: { maxCount: 1, hours: 24 } },
-      { key: 'order_feedback_deadline_hours', value: 168 },
+      { key: 'order_feedback_deadline_hours', value: 120 },
       // 2026-12-11 사용자 요청: 테스트 기간 결제 건너뛰기(0052) — 출시 전에 끈다
       // 2026-12-15 토스 심사 캡처를 위해 끔(0070)
       { key: 'payment_test_mode', value: false },
       // 2026-12-22 사용자 결정: 처리방침을 고치는 동안 정산 계좌 등록 닫기(0083)
       { key: 'payout_account_open', value: false },
+      // 2026-12-27 시안: 정산 계좌 본인인증(PASS). 인증 업체 계약 전이라 끔(0103)
+      { key: 'payout_identity_required', value: false },
       // 2026-12-10 회의 결정: 추천 보상 3%(0046). 이벤트 시작 · 끝은 미정이라 넣지 않는다
       // 2026-12-11 사용자 결정: 추천 이벤트는 지금부터, 끝은 나중에(0048)
       { key: 'referral_event_starts_at', value: '2026-12-11T00:00:00+09:00' },
@@ -158,6 +165,8 @@ describe('0001_init schema', () => {
       // 2026-12-21 자체 정산 기획서: 0075, 2026-12-22 사용자 결정으로 켬(0081)
       { key: 'self_settlement_enabled', value: true },
       { key: 'service_price_range', value: { min: 1000, max: 5000000 } },
+      { key: 'settlement_bankbook_doc_required', value: false },
+      { key: 'settlement_biz_doc_required', value: false },
       { key: 'settlement_payout_day', value: 10 },
       // 세무사 확인 · 처리방침 시행 뒤 켠다(0089)
       { key: 'tax_rrn_open', value: false },
@@ -165,6 +174,8 @@ describe('0001_init schema', () => {
       { key: 'teacher_business_required', value: false },
       // 2026-12-10 회의 결정: 출시 전 선생님 사전 등록 받는 중(0047)
       { key: 'teacher_preregistration_open', value: true },
+      // 알림톡 · 문자 자동 발송: 업체 키를 넣고 처리방침에 적은 뒤 켠다(0105)
+      { key: 'text_alerts_enabled', value: false },
       // 2026-12-22 사용자 결정: PG 연결 전까지 거래 닫기(0082)
       { key: 'trade_open', value: false },
       {

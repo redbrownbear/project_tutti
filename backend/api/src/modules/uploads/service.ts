@@ -3,6 +3,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { inspectImage } from '../../lib/images.js';
 import { getSetting } from '../../lib/settings.js';
+import { faceBlurAuto } from '../../lib/faceBlur.js';
 import type { FileStorage } from '../../lib/storage.js';
 
 export const FILE_TYPES = ['audio', 'video', 'image', 'document', 'other'] as const;
@@ -124,6 +125,20 @@ const EXT_MIME: Record<string, string> = {
 };
 
 /** 용도별로 받는 파일 유형 */
+/**
+ * 올리기 화면이 파일 고르기 창에 쓸 형식(유형별 MIME · 확장자). 받는 형식은 설정값 `upload_limits`라서 화면에 적어 두지 않고 여기서 알려 준다.
+ * 설정이 아직 없으면 빈 값(화면은 종류만으로 거른다).
+ */
+export async function uploadTypes(db: SqlExecutor): Promise<Partial<Record<FileType, Pick<UploadLimit, 'mimeTypes' | 'extensions'>>>> {
+  const limits = (await getSetting<UploadLimits>(db, 'upload_limits')) ?? {};
+  const out: Partial<Record<FileType, Pick<UploadLimit, 'mimeTypes' | 'extensions'>>> = {};
+  for (const t of FILE_TYPES) {
+    const l = limits[t];
+    if (l) out[t] = { mimeTypes: l.mimeTypes, extensions: l.extensions };
+  }
+  return out;
+}
+
 function allowedTypesFor(purpose: UploadPurpose): FileType[] {
   if (purpose === 'voice_feedback') return ['audio'];
   if (purpose === 'feedback_page' || purpose === 'note_page') return ['image'];
@@ -174,6 +189,7 @@ export async function presignUpload(
     durationMs?: number | undefined;
     /** 얼굴 자동 모자이크(제출용 영상만, 정책값 face_blur_auto_enabled가 켜져 있을 때만). 올리기가 끝나면 서버가 처리한 뒤에 쓸 수 있다 */
     faceBlur?: boolean | undefined;
+    pageCount?: number | undefined;
   },
 ) {
   const store = requireStorage(storage);
@@ -190,8 +206,8 @@ export async function presignUpload(
   if (faceBlur && (fileType !== 'video' || input.purpose !== 'submission')) {
     throw new ApiError(400, 'upload.face_blur_unsupported', '얼굴 모자이크는 제출하는 영상에만 쓸 수 있어요.');
   }
-  // 2026-12-10 회의: 자동 모자이크는 하지 않는다(정책값이 켜져 있을 때만). 모르고 얼굴이 그대로 올라가지 않게 조용히 무시하지 않고 막는다
-  if (faceBlur && (await getSetting<boolean>(db, 'face_blur_auto_enabled')) !== true) {
+  // 자동 모자이크는 켜져 있을 때만 받는다(정책값 face_blur_auto_enabled · DEV는 환경 값). 모르고 얼굴이 그대로 올라가지 않게 조용히 무시하지 않고 막는다
+  if (faceBlur && !(await faceBlurAuto(db))) {
     throw new ApiError(
       409,
       'upload.face_blur_off',
@@ -213,9 +229,9 @@ export async function presignUpload(
   const storagePath = `uploads/${ownerId}/${id}.${ext}`;
   const mimeType = resolvedMime;
   await db.query(
-    `insert into media_files (id, owner_id, purpose, storage_path, file_type, mime_type, file_size, face_blur)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [id, ownerId, input.purpose, storagePath, fileType, mimeType, input.sizeBytes, faceBlur],
+    `insert into media_files (id, owner_id, purpose, storage_path, file_type, mime_type, file_size, face_blur, file_name, page_count)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [id, ownerId, input.purpose, storagePath, fileType, mimeType, input.sizeBytes, faceBlur, input.fileName.trim(), input.pageCount ?? null],
   );
   const { url, headers } = await store.createUploadUrl(storagePath, {
     contentType: mimeType,

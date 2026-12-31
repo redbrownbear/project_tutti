@@ -8,6 +8,8 @@ describe('선생님 프로필 v14 · 필터', () => {
   const E = 'w-expert';
   beforeEach(async () => {
     w = await makeWorld();
+    // 고친 경력 확인(career-edit-review.test.ts)은 여기서 보지 않는다
+    await w.db.query(`update app_settings set value = 'false' where key = 'career_edit_review'`);
   });
   const list = async (qs: string) => (await w.json(await w.call('GET', `/experts?${qs}`))).experts as { id: string }[];
 
@@ -26,6 +28,7 @@ describe('선생님 프로필 v14 · 필터', () => {
       career: {
         degree: 'dr',
         education: [{ level: 'un', school: '서울대학교', major: '피아노' }, { level: 'dr', school: '줄리아드', status: 'graduated' }],
+        extraEducation: [{ course: 'Artist Diploma', school: 'Royal Academy of Music' }, { course: '', school: '모차르테움' }],
         teaching: [{ school: '서울대학교', role: 'full' }],
         awards: [{ title: '쇼팽 콩쿠르 2위', intl: true }],
         judging: ['서울 청소년 콩쿠르 심사'],
@@ -37,6 +40,11 @@ describe('선생님 프로필 v14 · 필터', () => {
     expect(me).toMatchObject({ englishName: 'Kim Coach', careerLine: '서울대 음대 교수', birthYear: 1985, lessonModes: ['comment', 'online'] });
     const pub = (await w.json(await w.call('GET', `/experts/${me.id}`))).expert;
     expect(pub.career.awards[0]).toMatchObject({ intl: true });
+    // 추가 학력(과정 · 학교): 공개 프로필에 보이고, 선생님 찾기에서 과정 · 학교 어느 쪽으로도 찾힌다. 학교 없이는 못 저장한다
+    expect(pub.career.extraEducation).toEqual([{ course: 'Artist Diploma', school: 'Royal Academy of Music' }, { course: '', school: '모차르테움' }]);
+    const found = async (q: string) => (await w.json(await w.call('GET', `/experts?q=${encodeURIComponent(q)}`))).experts.some((x: any) => x.id === me.id);
+    expect([await found('royal academy'), await found('artist diploma'), await found('모차르테움'), await found('없는 학교')]).toEqual([true, true, true, false]);
+    expect((await w.call('PATCH', '/experts/profile', E, { career: { extraEducation: [{ course: '마스터 클래스', school: ' ' }] } })).status).toBe(400);
     expect(pub.birthYear).toBeUndefined();
     // 대표 경력 한 줄은 운영팀 확인 전엔 공개 화면에 안 보인다(admin v7)
     expect(me.careerLineStatus).toBe('pending');

@@ -43,6 +43,12 @@ export async function toJpeg(data: Buffer): Promise<Buffer> {
   return sharp(data, { failOn: 'error' }).rotate().flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
 }
 
+/** 화면용으로 줄인 WebP(가로 width까지, 원본보다 키우지 않는다). 사진 방향(EXIF)은 바로 세우고 촬영 정보는 남기지 않는다 */
+export async function shrinkImage(data: Buffer, width: number): Promise<Buffer> {
+  const sharp = await lib();
+  return sharp(data, { failOn: 'error' }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+}
+
 // 맛보기 이미지 가로 크기. 화면에서 읽기에는 충분하고, 원본을 대신하기에는 작다
 const PREVIEW_WIDTH = 1200;
 // 모자이크 한 칸 크기(맛보기 가로 기준 픽셀). 음표 · 필기를 알아볼 수 없을 만큼

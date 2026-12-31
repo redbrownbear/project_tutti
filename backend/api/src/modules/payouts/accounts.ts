@@ -7,9 +7,8 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { TossError } from '../payments/toss.js';
-import type { BusinessType, SellerInput, SellerStatus, TossSeller } from './toss.js';
-import { PAYABLE_SELLER } from './service.js';
-import type { PayoutDeps } from './service.js';
+import type { BusinessType, PayoutDeps, SellerInput, SellerStatus, TossSeller } from './toss.js';
+import { PAYABLE_SELLER } from './toss.js';
 
 // --- 정산 계좌(셀러) ------------------------------------------------------------------------------
 
@@ -22,6 +21,9 @@ export type PayoutAccount = {
   accountMasked: string;
   holderName: string;
   companyName: string | null;
+  /** 자체 정산의 사업자 계좌만: 사업자등록번호(숫자 10자리) · 대표자 */
+  businessNumber?: string | null;
+  representativeName?: string | null;
   /** 토스: 셀러 상태, 페이플: VERIFIED | REVERIFY_REQUIRED */
   status: string | null;
   /** 지급 받을 수 있는 상태인지(본인인증까지 끝남) */

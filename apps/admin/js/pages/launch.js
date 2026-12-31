@@ -27,16 +27,16 @@ export async function launchPage(el) {
     (checks) => {
       const groups = [...new Set(checks.map((c) => c.group))];
       const n = (st) => checks.filter((c) => c.status === st).length;
-      return html`<div class="kpis">
-          <div class="kpi"><span>할 일</span><b>${n("todo")}</b><i>오픈 전에 꼭</i></div>
-          <div class="kpi"><span>확인</span><b>${n("warn")}</b><i>오픈할 때 바꾸거나 콘솔에서 확인</i></div>
-          <div class="kpi"><span>준비됨</span><b>${n("ok")}</b><i>${checks.length}개 중</i></div>
+      return html`<div class="g3">
+          <div class="stat"><span>할 일</span><b>${n("todo")}<small>개</small></b><i>오픈 전에 꼭</i></div>
+          <div class="stat"><span>확인</span><b>${n("warn")}<small>개</small></b><i>오픈할 때 바꾸거나 콘솔에서 확인</i></div>
+          <div class="stat"><span>준비됨</span><b>${n("ok")}<small>개</small></b><i>${checks.length}개 중</i></div>
         </div>
-        <div class="note" style="margin:10px 0 16px">이 화면은 지금 보고 있는 환경(DEV 또는 LIVE)의 값을 보여 줘요. 순서는 docs/architecture/launch.md에 있어요.</div>
+        <div class="bar"><span class="sp"></span><span class="cnt">지금 보고 있는 환경(DEV 또는 LIVE)의 값 · 순서는 docs/architecture/launch.md</span></div>
         ${groups.map(
-          (g) => html`<div class="sec"><h4>${g}</h4><div class="tw"><table class="t"><colgroup><col style="width:22%"><col style="width:10%"><col><col style="width:34%"></colgroup>
+          (g) => html`<div class="card"><h3>${g} <small>${checks.filter((c) => c.group === g).length}개</small></h3><div class="lis"><div class="tw" style="border:0;border-radius:0 0 16px 16px"><table class="t"><colgroup><col style="width:22%"><col style="width:10%"><col><col style="width:34%"></colgroup>
             <thead><tr><th>항목</th><th>상태</th><th>지금</th><th>할 일</th></tr></thead>
-            <tbody>${checks.filter((c) => c.group === g).map((c) => html`<tr><td><b>${c.label}</b></td><td><span class="chip ${CHIP[c.status][1]}">${CHIP[c.status][0]}</span></td><td style="white-space:normal">${c.detail}</td><td class="cnt" style="white-space:normal;word-break:break-all">${c.fix ?? "-"}</td></tr>`)}</tbody></table></div></div>`,
+            <tbody>${checks.filter((c) => c.group === g).map((c) => html`<tr><td><b>${c.label}</b></td><td><span class="chip ${CHIP[c.status][1]}">${CHIP[c.status][0]}</span></td><td style="white-space:normal">${c.detail}</td><td class="cnt" style="white-space:normal;word-break:break-all">${c.fix ?? "—"}</td></tr>`)}</tbody></table></div></div></div>`,
         )}`;
     },
   );

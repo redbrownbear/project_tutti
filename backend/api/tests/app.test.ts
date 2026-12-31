@@ -116,7 +116,7 @@ describe('categories', () => {
     const { categories } = (await res.json()) as { categories: { slug: string; parentId: string | null }[] };
     const top = categories.filter((c) => c.parentId === null).map((c) => c.slug);
     expect(top).toEqual(['music', 'sports', 'broadcast', 'acting', 'consult']);
-    expect(categories).toHaveLength(74);
+    expect(categories).toHaveLength(75); // 0091: 7개 더하고 안 쓰는 6개를 끔
     expect(categories.map((c) => c.slug)).not.toContain('music-hidden');
     expect(categories.find((c) => c.slug === 'music-voice')?.parentId).toBe(musicId);
   });
@@ -129,7 +129,7 @@ describe('categories', () => {
     };
     expect(category.slug).toBe('music');
     expect(category.children.map((c) => c.slug).slice(0, 4)).toEqual(['music-piano', 'music-voice', 'music-violin', 'music-cello']);
-    expect(category.children).toHaveLength(49);
+    expect(category.children).toHaveLength(50);
     expect(category.children[0]?.mediaTypes).toEqual(['audio', 'video', 'image', 'document']);
   });
 

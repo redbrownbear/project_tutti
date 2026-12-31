@@ -78,7 +78,12 @@ describe('결제(토스)', () => {
   it('결제 사이에 주문이 취소됐으면 승인 뒤 바로 전액 취소', async () => {
     const orderId = await newOrder();
     const { providerOrderId } = (await w.json(await prepare(orderId))).payment;
-    await w.call('POST', `/orders/${orderId}/cancel`, 'buyer1', {});
+    // 승인을 요청한 뒤 응답이 오기 전에 취소됐다
+    const confirm = t.toss.confirm;
+    t.toss.confirm = async (...args) => {
+      await w.call('POST', `/orders/${orderId}/cancel`, 'buyer1', {});
+      return confirm(...args);
+    };
     const res = await w.call('POST', '/payments/confirm', 'buyer1', { paymentKey: 'pk_1', orderId: providerOrderId, amount: 30000 });
     expect(await w.json(res)).toMatchObject({ status: 'canceled' });
     expect(t.calls.map((c) => c.op)).toEqual(['confirm', 'cancel']);
@@ -86,6 +91,15 @@ describe('결제(토스)', () => {
     expect(pay.status).toBe('canceled');
     expect(Number(pay.canceled_krw)).toBe(30000);
     expect(await orderStatus(orderId)).toBe('cancelled');
+  });
+
+  it('승인을 요청하기 전에 취소된 주문은 결제사를 부르지 않는다', async () => {
+    const orderId = await newOrder();
+    const { providerOrderId } = (await w.json(await prepare(orderId))).payment;
+    await w.call('POST', `/orders/${orderId}/cancel`, 'buyer1', {});
+    const res = await w.call('POST', '/payments/confirm', 'buyer1', { paymentKey: 'pk_1', orderId: providerOrderId, amount: 30000 });
+    expect(res.status).toBe(409);
+    expect(t.calls).toHaveLength(0);
   });
 
   it('웹훅: 본문 대신 토스에 다시 물어 반영하고, 같은 알림은 한 번만', async () => {

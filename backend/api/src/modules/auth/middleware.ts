@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import { audit } from '../../lib/audit.js';
 import type { AppDeps, AppEnv, VerifiedToken } from '../../lib/context.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { fail } from '../../lib/http.js';
@@ -10,7 +11,11 @@ import { findOrCreateUser } from '../users/service.js';
  * Google 로그인은 일반 회원도 쓴다(웹 v4 #22). 관리자 API는 requireAdmin이 회사 도메인 Google 계정인지 따로 확인한다.
  */
 export function requireUser(deps: AppDeps, opts: { adminRoute?: boolean } = {}): MiddlewareHandler<AppEnv> {
+  const scope = opts.adminRoute ? 'admin' : 'member';
   return async (c, next) => {
+    // '/orders'와 '/orders/*'에 함께 걸린 주소처럼 한 요청이 여러 번 지나갈 때는 처음 한 번만 확인한다(같은 요청 · 같은 토큰).
+    // 관리자용과 회원용은 조건이 달라 서로 대신하지 않는다
+    if (c.get('authScope') === scope) return next();
     const match = /^Bearer\s+(.+)$/i.exec(c.req.header('authorization') ?? '');
     const token = match?.[1]?.trim();
     if (!token) {
@@ -49,6 +54,7 @@ export function requireUser(deps: AppDeps, opts: { adminRoute?: boolean } = {}):
     }
     c.set('user', user);
     c.set('token', verified);
+    c.set('authScope', scope);
     await next();
   };
 }
@@ -131,10 +137,7 @@ async function acceptAdminInvite(db: SqlExecutor, userId: string, email: string)
     `insert into user_roles (user_id, role, granted_by) values ($1, 'admin', $2) on conflict do nothing`,
     [userId, row.invited_by],
   );
-  await db.query(
-    `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'admin.invite_accept', 'user', $2, $3)`,
-    [row.invited_by ?? userId, userId, JSON.stringify({ email })],
-  );
+  await audit(db, { actorId: row.invited_by ?? userId, action: 'admin.invite_accept', targetType: 'user', targetId: userId, detail: { email } });
   return true;
 }
 
@@ -144,9 +147,6 @@ async function grantBootstrapAdmin(db: SqlExecutor, userId: string, email: strin
     [userId],
   );
   if (added.rows.length) {
-    await db.query(
-      `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'admin.bootstrap_grant', 'user', $2, $3)`,
-      [userId, userId, JSON.stringify({ email })],
-    );
+    await audit(db, { actorId: userId, action: 'admin.bootstrap_grant', targetType: 'user', targetId: userId, detail: { email } });
   }
 }

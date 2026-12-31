@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { App, AppDeps } from '../../lib/context.js';
 import { fail } from '../../lib/http.js';
 import { dispatchPush } from '../push/service.js';
+import { dispatchTexts } from '../texts/service.js';
 import { collectCompetitions } from '../competitions/collect.js';
 import { runFileJobs } from './files.js';
 import { purgeRrn } from '../settlements/rrn.js';
@@ -16,7 +17,7 @@ import type { SharedData } from './sharedData.js';
  * 예약 작업 — Cloud Scheduler가 X-Jobs-Token 헤더(비밀 값)를 붙여 부른다. 토큰이 설정되지 않았으면 503.
  * 사용자 로그인과는 따로다(사람이 부르는 API가 아님).
  *  - /jobs/orders: 몇 분마다(마감 환불 · 자동 확정 · 환불 재시도 · 정산 · 레슨 요청 만료)
- *  - /jobs/push:   1분마다(알림 푸시 발송)
+ *  - /jobs/push:   1분마다(알림 푸시 · 알림톡 · 문자 발송)
  *  - /jobs/files:  하루 몇 번(파일 만료 · 원본 삭제)
  *  - /jobs/payouts: 30분~1시간마다(자동 송금 결과 · 지급대행 상태 확인 — 페이플 실행 · 결과 재확인, 토스 승인 반려 · 만료)
  *  - /jobs/competitions: 하루 한 번(콩쿠르 공식 페이지 → 일정 후보)
@@ -36,23 +37,39 @@ export function registerJobRoutes(app: App, deps: AppDeps) {
   app.post('/jobs/orders', async (c) => c.json(await runOrderJobs(deps.db, deps.payments)));
 
   app.post('/jobs/push', async (c) => {
-    if (!deps.push) return fail(c, 503, 'push.unavailable', '푸시 발송이 설정되지 않았어요.');
-    return c.json(await dispatchPush(deps.db, deps.push));
+    if (!deps.push && !deps.texts) return fail(c, 503, 'push.unavailable', '푸시 발송이 설정되지 않았어요.');
+    const push = deps.push ? await dispatchPush(deps.db, deps.push) : undefined;
+    // 알림톡 · 문자도 같은 주기로. 문자 쪽이 실패해도 푸시 결과는 그대로 돌려준다
+    const texts = await dispatchTexts(deps.db, deps.texts).catch((err: unknown) => {
+      console.error('text dispatch failed', err);
+      return { error: true };
+    });
+    return c.json({ ...push, texts });
   });
 
   app.post('/jobs/payouts', async (c) => {
     if (!deps.payouts && !deps.paypleHub && !deps.bankPayout?.transfer) return fail(c, 503, 'payout.unavailable', '지급대행이 설정되지 않았어요.');
     // 페이플(지금) · 토스(예전 지급이 남아 있으면) 둘 다 확인한다
-    const payple = deps.paypleHub ? await syncOpenPayplePayouts(deps.db, deps.paypleHub) : { checked: 0, errors: 0 };
-    const toss = deps.payouts ? await syncOpenPayouts(deps.db, deps.payouts) : { checked: 0, errors: 0 };
-    const bank = await syncBankTransfers(deps.db, deps.bankPayout);
-    return c.json({ checked: payple.checked + toss.checked + bank.checked, errors: payple.errors + toss.errors + bank.errors });
+    // 한 업체 확인이 통째로 실패해도 나머지는 그대로 확인한다
+    const sync = (name: string, run: () => Promise<{ checked: number; errors: number }>) =>
+      run().catch((err: unknown) => {
+        console.error('payout sync failed', name, err);
+        return { checked: 0, errors: 1 };
+      });
+    const { paypleHub, payouts } = deps;
+    const results = [
+      ...(paypleHub ? [await sync('payple', () => syncOpenPayplePayouts(deps.db, paypleHub))] : []),
+      ...(payouts ? [await sync('toss', () => syncOpenPayouts(deps.db, payouts))] : []),
+      await sync('bank', () => syncBankTransfers(deps.db, deps.bankPayout)),
+    ];
+    return c.json({ checked: results.reduce((a, r) => a + r.checked, 0), errors: results.reduce((a, r) => a + r.errors, 0) });
   });
 
   app.post('/jobs/files', async (c) => {
     if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
-    // 보관 기간이 지난 주민등록번호도 같이 지운다
-    return c.json({ ...(await runFileJobs(deps.db, deps.storage)), rrnPurged: await purgeRrn(deps.db) });
+    // 보관 기간이 지난 주민등록번호도 같이 지운다(파일 정리가 실패해도 지우도록 먼저)
+    const rrnPurged = await purgeRrn(deps.db);
+    return c.json({ ...(await runFileJobs(deps.db, deps.storage)), rrnPurged });
   });
 
   app.post('/jobs/competitions', async (c) => c.json(await collectCompetitions(deps.db, deps.fetchPage, { force: c.req.query('force') === '1' })));

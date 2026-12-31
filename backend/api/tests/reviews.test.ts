@@ -48,7 +48,8 @@ describe('리뷰 · 추가 질문', () => {
     const list = await w.json(await w.call('GET', '/admin/reviews', 'w-admin'));
     const target = list.reviews.find((x: any) => x.orderId === id);
     expect((await w.call('PATCH', `/admin/reviews/${target.id}`, 'buyer1', { isHidden: true })).status).toBe(403);
-    expect((await w.call('PATCH', `/admin/reviews/${target.id}`, 'w-admin', { isHidden: true })).status).toBe(200);
+    expect((await w.call('PATCH', `/admin/reviews/${target.id}`, 'w-admin', { isHidden: true })).status).toBe(400);
+    expect((await w.call('PATCH', `/admin/reviews/${target.id}`, 'w-admin', { isHidden: true, reason: '욕설 · 인신공격' })).status).toBe(200);
     expect((await w.json(await w.call('GET', `/experts/${w.expertId}/reviews`))).summary).toMatchObject({ averageStars: 5, reviewCount: 1 });
   });
 

@@ -39,6 +39,8 @@ export function won(n) {
   if (n == null || Number.isNaN(Number(n))) return "—";
   return t("common.won", { n: Number(n).toLocaleString("ko-KR") });
 }
+/** 큰 가격 표시: 숫자만 숫자 글씨체(.won)로 */
+export const wonHtml = (n) => raw(won(n).replace(/[\d,]+/, '<span class="won">$&</span>'));
 
 /** 날짜 · 시각은 보는 사람의 기기 시간대와 상관없이 한국 시간(KST, UTC+9)으로 보여 준다 */
 export function dateText(iso, withTime = false) {
@@ -138,8 +140,9 @@ export function toast(message) {
 }
 
 /** 확인 창. 확인을 누르면 true, 입력 칸이 있으면 그 값들을 돌려준다. 닫으면 null. */
-/** 받침에 맞는 목적격 조사(을/를). 한글이 아니면 '을(를)' */
-export function eulReul(word) {
+/** 받침에 맞는 목적격 조사(을/를). 뒤에 붙은 괄호 설명은 빼고, 한글이 아니면 '을(를)' */
+export function eulReul(label) {
+  const word = String(label).replace(/\s*\([^()]*\)\s*$/, "") || label;
   const c = String(word).trim().slice(-1).charCodeAt(0);
   if (!(c >= 0xac00 && c <= 0xd7a3)) return `${word}을(를)`;
   return `${word}${(c - 0xac00) % 28 ? "을" : "를"}`;
@@ -154,9 +157,9 @@ export function confirmDialog({ title, body = "", fields = [], ok = t("common.ok
     const ov = document.createElement("div");
     ov.className = "dialog-ov";
     ov.innerHTML = String(html`<div class="dialog" role="dialog" aria-modal="true" aria-label="${title}">
-      <h3>${title}</h3>${body ? html`<p class="sub">${raw(body)}</p>` : ""}
+      <button type="button" class="xbtn" data-x aria-label="${t("common.close")}" hidden></button><h3>${title}</h3>${body ? html`<p class="sub">${raw(body)}</p>` : ""}
       ${fields.map(
-        (f) => html`<label class="lab">${f.label}${f.required ? " *" : ""}
+        (f) => html`<label class="lab${f.label ? "" : " nl"}">${f.label}${f.required ? " *" : ""}
           ${f.type === "textarea"
             ? html`<textarea class="inp" data-k="${f.key}" placeholder="${f.placeholder ?? ""}">${f.value ?? ""}</textarea>`
             : f.type === "select"
@@ -165,11 +168,11 @@ export function confirmDialog({ title, body = "", fields = [], ok = t("common.ok
                 ? html`<input class="inp" data-k="${f.key}" type="file" accept="${f.accept ?? ""}">`
                 : f.type === "checkbox"
                   ? html`<span style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input data-k="${f.key}" type="checkbox"${f.value ? raw(" checked") : ""} style="margin-top:3px"><small class="note">${f.text ?? ""}</small></span>`
-                : html`<input class="inp" data-k="${f.key}" type="${f.type ?? "text"}" value="${f.value ?? ""}" placeholder="${f.placeholder ?? ""}">`}
+                : html`<input class="inp" data-k="${f.key}" type="${f.type ?? "text"}" value="${f.value ?? ""}" placeholder="${f.placeholder ?? ""}"${f.readonly ? raw(" readonly") : ""}>`}
         </label>`,
       )}
       <p class="err" data-err></p>
-      <div class="acts"><button type="button" class="b" data-x>${cancel}</button><button type="button" class="b ${danger ? "rd" : "dk"}" data-ok>${ok}</button></div>
+      <div class="acts">${cancel ? html`<button type="button" class="b" data-x>${cancel}</button>` : ""}<button type="button" class="b ${danger ? "rd" : "dk"}" data-ok>${ok}</button></div>
     </div>`);
     const onKey = (e) => {
       // Esc로 닫는다(QA M-8)

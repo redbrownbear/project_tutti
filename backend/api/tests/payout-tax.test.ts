@@ -198,7 +198,7 @@ describe('계좌 · 주민등록번호 · 세금 신고', () => {
     expect(report.rows).toHaveLength(1);
     expect(report.rows[0]).toMatchObject({ legalName: '김선생', rrnMasked: '900101-*******', payoutCount: 2, paidKrw: 40000, incomeTaxKrw: 1200, localTaxKrw: 120, netKrw: 38680 });
     expect(report.totals).toEqual([{ incomeType: 'business', people: 1, paidKrw: 40000, incomeTaxKrw: 1200, localTaxKrw: 120 }]);
-    expect(report.filings.map((f: any) => f.dueDate)).toEqual(['2027-01-10', '2027-01-31']);
+    expect(report.filings.map((f: any) => f.dueDate)).toEqual(['2027-01-10', '2027-01-10', '2027-01-31']);
     expect(JSON.stringify(report)).not.toContain('1234567');
 
     expect((await w.call('POST', '/admin/tax-reports/2026-12/export', A, {})).status).toBe(400);
@@ -215,7 +215,16 @@ describe('계좌 · 주민등록번호 · 세금 신고', () => {
     expect(done.report.filings[0]).toMatchObject({ filedAt: expect.any(String), note: '접수 1' });
     const undo = await w.json(await w.call('PUT', '/admin/tax-reports/2026-12/filings/withholding', A, { filed: false }));
     expect(undo.report.filings[0].filedAt).toBeNull();
+    const local = await w.json(await w.call('PUT', '/admin/tax-reports/2026-12/filings/local', A, { filed: true }));
+    expect(local.report.filings.map((f: any) => [f.kind, !!f.filedAt])).toEqual([['withholding', false], ['local', true], ['statement', false]]);
+    expect((await w.call('PUT', '/admin/tax-reports/2026-12/filings/etc', A, { filed: true })).status).toBe(400);
     expect(dueDate('2026-01', 'statement')).toBe('2026-02-28');
+
+    // 신고 정보가 없는 선생님은 이름도 같이 준다
+    expect(report).toMatchObject({ missingRrn: 0, missingRrnExperts: [] });
+    await w.db.query('update expert_tax_profiles set rrn_enc = null, rrn_masked = null, is_foreigner = null, rrn_collected_at = null');
+    const missing = (await w.json(await w.call('GET', '/admin/tax-reports/2026-12', A))).report;
+    expect(missing).toMatchObject({ missingRrn: 1, missingRrnExperts: [{ id: w.expertId, name: '김선생' }] });
   });
 
   it('탈퇴: 지급한 적이 없으면 주민등록번호를 바로, 있으면 보관 기간 뒤에 지운다', async () => {

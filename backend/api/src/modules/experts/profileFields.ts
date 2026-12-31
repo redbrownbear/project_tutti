@@ -9,6 +9,10 @@ export const LESSON_MODES = ['comment', 'online', 'offline'] as const;
 export const DEGREES = ['hs', 'un', 'ms', 'dr'] as const;
 /** 재직 · 출강 직위: 정교수 · 부교수/조교수 · 겸임교수 · 시간강사 · 예중/예고 출강 */
 export const TEACHING_ROLES = ['full', 'assoc', 'adjunct', 'lecturer', 'arts_school'] as const;
+/** 한 줄 소개 글자 수(12.27 시안: 40 → 24자 · 필수). 카드와 상세 화면의 이름 아래에 같은 문장으로 보인다. 화면 ob-form.js HEADLINE_MAX와 같은 값 */
+export const HEADLINE_MAX = 24;
+/** 재직 · 출강 직위 가운데 「교수」로 보이는 것(정교수 · 부교수 · 조교수). 그 밖은 「출강」 */
+export const PROFESSOR_ROLES = ['full', 'assoc'] as const;
 /** 전문 분야 태그(시안 12개 중 최대 5개) */
 export const SPECIALTIES = [
   '입시', '콩쿠르', '기초', '테크닉', '음악 해석', '초견', '이론 · 화성', '앙상블', '반주', '무대 · 오디션', '유학 준비', '취미 · 성인',
@@ -66,6 +70,8 @@ export const careerSchema = z
       )
       .max(6)
       .optional(),
+    /** 추가 학력(웹 v17): 과정 · 학교. 과정은 비워도 된다 */
+    extraEducation: z.array(z.object({ course: z.string().trim().max(40).optional(), school: line(60) }).strict()).max(6).optional(),
     teaching: z.array(z.object({ school: line(60), role: z.enum(TEACHING_ROLES) }).strict()).max(8).optional(),
     awards: z.array(z.object({ title: line(80), intl: z.boolean().optional(), year: z.number().int().min(1950).max(2100).optional() }).strict()).max(20).optional(),
     judging: z.array(line(80)).max(10).optional(),

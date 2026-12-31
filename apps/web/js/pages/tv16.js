@@ -1,8 +1,9 @@
 // 선생님 메뉴 공통 도우미 — 웹 시안 v16(2026-12-22). 날짜 · D-day · 팝업(#opm) · 주문에 딸린 자료 불러오기.
 // 날짜 계산은 한국 시간(KST) 달력 기준. 화면 값은 모두 서버에서 받은 것만 쓴다.
+import { imslpBox } from "../imslp.js";
 import { api } from "../api.js";
 import { t } from "../shared/i18n.js";
-import { html, raw } from "../shared/ui.js";
+import { html, raw, won } from "../shared/ui.js";
 
 const KST = 9 * 3600 * 1000;
 const kd = (iso) => new Date((iso instanceof Date ? iso.getTime() : Date.parse(iso)) + KST);
@@ -77,11 +78,19 @@ export function splitComments(comments = []) {
 }
 
 /** 진행 단계 막대(번호 동그라미). steps = [[이름, 'dn'|'cur'|'', 작은 글]] */
-export const flow = (steps) => html`<ol class="opflow">${steps.map(([n, c, s]) => html`<li class="${c}"><i></i><b>${n}</b><small>${s ?? ""}</small></li>`)}</ol>`;
+export const flow = (steps, cls = "") => html`<ol class="opflow ${cls}">${steps.map(([n, c, s]) => html`<li class="${c}"><i></i><b>${n}</b><small>${s ?? ""}</small></li>`)}</ol>`;
 
 /** 곡 이름: 제출에 적은 곡 → 없으면 상품 이름 */
-export const pieceTitle = (o, sub) => sub?.piece?.title || o.service?.title || "";
-export const whoText = (sub) => (sub?.anonymous ? t("po.anon") : "");
+export const pieceTitle = (o, sub) => sub?.piece?.title || o.piece?.title || o.service?.title || "";
+/** 취소 · 환불된 이유 → [칩, 한 줄] */
+export const cancelWhy = (o) => {
+  const k = { accept_timeout: "acc", deliver_timeout: "late", buyer: "self" }[o.endReason] ?? "etc";
+  return [t(`v17c.po_cx_${k}`), t(`v17c.po_cx_${k}_w`)];
+};
+/** 선생님 화면의 학생 이름: 익명 신청이면 「익명 학생」, 아니면 서버가 가운데를 가려 준 이름(o.studentName). 자료를 안 낸 주문은 빈칸 */
+export const whoText = (o, sub) => (o?.anonymous || sub?.anonymous ? t("po.anon") : (o?.studentName ?? ""));
+/** 아직 확정 전인 주문의 정산 예정 금액 줄(서버가 지금 수수료로 계산해 준다). 줄 수 없으면 빈 값 */
+export const expectedRow = (o) => (typeof o?.expectedNetKrw === "number" ? html`<dt>${t("po.accept_k_amount")}</dt><dd>${won(o.expectedNetKrw)}</dd>` : "");
 export { raw };
 
 const PURPOSE = { univ_exam: "purpose.univ_exam", arts_school_exam: "purpose.arts_school_exam", competition: "schedule.competition", recital: "purpose.recital", hobby: "purpose.hobby", other: "media.other" };
@@ -120,13 +129,15 @@ export function revisionPop(orderId, { again = false } = {}) {
 }
 
 /** 학생이 보낸 연주 · 악보 상자. 연주는 내려받은 파일을 열어 듣는다(서버가 흘려 보내지 않음, 2026-12-11 결정) */
-export function materialBox(s) {
+export function materialBox(s, part = "") {
   const m = s.media;
   const sec = m?.durationMs ? m.durationMs / 1000 : 0;
   const yt = s.youtube;
-  return html`<div class="cwpl"><span class="pl" aria-hidden="true">▶</span><div><b>${t("od.perf")} ${sec ? mediaText(m.fileType, sec) : ""}</b><small>${yt ? t("od.perf_yt") : m?.expired ? t("viewer.expired") : t("od.perf_note")}</small></div></div>
-    ${yt ? html`<p style="margin-top:10px"><a class="b sm" href="${yt.url}" target="_blank" rel="noopener">${t("viewer.open_youtube")}</a></p>` : m && !m.expired && ["video", "audio"].includes(m.fileType) ? html`<div class="cwdl"><button type="button" class="b sm" data-media-dl="${m.id}">${t("viewer.download")}</button><label class="b sm">${t("viewer.open_downloaded")}<input type="file" data-media-open accept="${m.fileType === "video" ? "video/*" : "audio/*"}" hidden></label></div><div data-media-play></div>` : ""}
-    ${s.score ? html`<div class="cwfile" style="margin-top:12px"><span>${s.score.mimeType === "application/pdf" ? "PDF" : "IMG"}</span><div><b>${t("od.score_file")}</b><small>${s.score.expired ? t("viewer.score_expired") : t("od.score_sub")}</small></div>${s.score.expired ? "" : html`<button type="button" class="b sm" data-score-dl="${s.score.id}">${t("od.dl")}</button>`}</div>` : ""}`;
+  const perf = html`<div class="cwpl"><span class="pl" aria-hidden="true">▶</span><div><b>${t("od.perf")} ${sec ? mediaText(m.fileType, sec) : ""}</b><small>${yt ? t("od.perf_yt") : m?.expired ? t("viewer.expired") : t("od.perf_note")}</small></div></div>
+    ${yt ? html`<p style="margin-top:10px"><a class="b sm" href="${yt.url}" target="_blank" rel="noopener">${t("viewer.open_youtube")}</a></p>` : m && !m.expired && ["video", "audio"].includes(m.fileType) ? html`<div class="cwdl"><button type="button" class="b sm" data-media-dl="${m.id}">${t("viewer.download")}</button><label class="b sm">${t("viewer.open_downloaded")}<input type="file" data-media-open accept="${m.fileType === "video" ? "video/*" : "audio/*"}" hidden></label></div><div data-media-play></div>` : ""}`;
+  if (part === "perf") return html`${perf}<div class="cwwv" aria-hidden="true">${raw("<i></i>".repeat(47))}</div>`;
+  const score = html`${s.score ? html`<div class="cwfile"${part ? "" : raw(' style="margin-top:12px"')}><span>${s.score.mimeType === "application/pdf" ? "PDF" : "IMG"}</span><div><b>${t("od.score_file")}</b><small>${s.score.expired ? t("viewer.score_expired") : [s.score.pageCount ? t("v17d.pages_n", { n: s.score.pageCount }) : "", t("od.score_sub")].filter(Boolean).join(" · ")}</small></div>${s.score.expired ? "" : html`<button type="button" class="b sm" data-score-dl="${s.score.id}">${t("od.dl")}</button>`}</div>` : imslpBox(s)}`;
+  return part ? score : html`${perf}${score}`;
 }
 /** materialBox 안 버튼 동작(내려받기 · 내려받은 파일 열기 · 악보 내려받기). root에 한 번만 건다 */
 export function bindMaterial(root) {
@@ -168,7 +179,7 @@ export function bindMaterial(root) {
 }
 
 /** 코멘트 노트 쪽 그림(작은 그림). hit = 강조할 쪽 번호 */
-export async function pageThumbs(pages) {
+export async function pageThumbs(pages, hit = null) {
   const urls = await Promise.all(pages.map((c) => api.mediaAccess(c.attachment.mediaId).then((a) => a.url).catch(() => null)));
-  return html`<div class="oppgs">${pages.map((c, i) => html`<div class="oppg">${urls[i] ? html`<a href="${urls[i]}" target="_blank" rel="noopener"><img src="${urls[i]}" alt="p.${c.pageNo}" loading="lazy"></a>` : ""}<small>p.${c.pageNo}</small></div>`)}</div>`;
+  return html`<div class="oppgs">${pages.map((c, i) => html`<div class="oppg${hit === c.pageNo ? " hit" : ""}">${urls[i] ? html`<a href="${urls[i]}" target="_blank" rel="noopener"><img src="${urls[i]}" alt="p.${c.pageNo}" loading="lazy"></a>` : ""}<small>p.${c.pageNo}${hit === c.pageNo ? ` · ${t("v17e.fix_page_hit")}` : ""}</small></div>`)}</div>`;
 }

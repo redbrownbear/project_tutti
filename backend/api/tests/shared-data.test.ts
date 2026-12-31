@@ -35,7 +35,8 @@ describe('공용 데이터 옮기기(DEV → LIVE)', () => {
     expect((await live.call('GET', '/jobs/shared-data')).status).toBe(401);
 
     const res = await live.json(await live.call('POST', '/jobs/shared-data', undefined, data, H));
-    expect(res.faqs).toEqual({ inserted: 1, updated: 0 });
+    // 기본 FAQ 3개는 두 환경에 같은 id로 있어 겹치지 않는다
+    expect(res.faqs).toEqual({ inserted: 1, updated: 3 });
     expect(res.schedules).toEqual({ inserted: 2, updated: 0 });
     const [ls] = await q<{ id: string; name: string }>(live, `select id, name from competition_sources where url = $1`, [srcUrl]);
     expect(ls!.name).toBe('DEV 출처');
@@ -55,7 +56,7 @@ describe('공용 데이터 옮기기(DEV → LIVE)', () => {
     expect(await q(live, `select 1 from schools where name = '테스트음대'`)).toHaveLength(1);
 
     const again = await live.json(await live.call('POST', '/jobs/shared-data', undefined, data, H));
-    expect(again.faqs).toEqual({ inserted: 0, updated: 1 });
+    expect(again.faqs).toEqual({ inserted: 0, updated: 4 });
     expect(await q(live, `select 1 from faqs`)).toHaveLength((await q(dev, `select 1 from faqs`)).length);
   }, 30_000);
 

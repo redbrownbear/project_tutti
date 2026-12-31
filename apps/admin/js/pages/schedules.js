@@ -1,7 +1,9 @@
 // 운영 메뉴 — 일정(콩쿠르 · 입시 · 오디션) 관리와 콩쿠르 일정 읽기 결과 확인.
 import { api } from "../api.js";
 import { busy, confirmDialog, html, state, toast, view } from "../shared/ui.js";
+import { catOptions } from "./catalog.js";
 
+const SCOPE = { international: "국제", domestic: "국내" };
 const SCHEDULE_KIND = { competition: "콩쿠르", admission: "입시", audition: "오디션", other: "기타" };
 export async function schedulesPage(el) {
   el.innerHTML = String(html`<div class="bar"><b>콩쿠르 자동 수집 후보</b><span class="cnt">공식 페이지를 하루 한 번 읽어 찾은 날짜예요. 확인하고 올려 주세요.</span><button type="button" class="btn" id="srcs" style="margin-left:auto">공식 페이지 목록</button></div>
@@ -24,6 +26,7 @@ export async function schedulesPage(el) {
       title: s.id ? "일정 바꾸기" : "일정 추가",
       fields: [
         { key: "kind", label: "종류", type: "select", options: Object.entries(SCHEDULE_KIND), value: s.kind ?? "competition" },
+        { key: "scope", label: "국제 · 국내(콩쿠르만 · 학생 「일정」의 묶음)", type: "select", options: [["", "정하지 않음"], ...Object.entries(SCOPE)], value: s.scope ?? "" },
         { key: "title", label: "이름", required: true, value: s.title ?? "" },
         { key: "categoryId", label: "분야", type: "select", options: [["", "전체"], ...catOptions(cats, s.categoryId)], value: s.categoryId ?? "" },
         { key: "startsOn", label: "시작일", type: "date", required: true, value: s.startsOn ?? "" },
@@ -32,6 +35,8 @@ export async function schedulesPage(el) {
         { key: "place", label: "장소", value: s.place ?? "" },
         { key: "url", label: "안내 주소(https://)", value: s.url ?? "" },
         { key: "note", label: "메모", type: "textarea", value: s.note ?? "" },
+        { key: "isEstimate", label: "날짜", type: "select", options: [["", "올해 공지에 나온 날짜"], ["1", "작년 기준(아직 공지 전 · 학생에게 「2월 · 작년 기준」으로 보여요)"]], value: s.isEstimate ? "1" : "" },
+        { key: "videoScreening", label: "영상 심사", type: "select", options: [["", "아니요"], ["1", "영상으로 심사해요(「영상 심사」 · 전문 녹화 신청 버튼)"]], value: s.videoScreening ? "1" : "" },
         ...(s.id ? [{ key: "isActive", label: "공개", type: "select", options: [["1", "보이기"], ["0", "숨기기"]], value: s.isActive ? "1" : "0" }] : []),
       ],
       ok: "저장",
@@ -39,6 +44,7 @@ export async function schedulesPage(el) {
   };
   const body = (v) => ({
     kind: v.kind,
+    scope: v.kind === "competition" ? v.scope || null : null,
     title: v.title,
     categoryId: v.categoryId || null,
     startsOn: v.startsOn,
@@ -47,14 +53,16 @@ export async function schedulesPage(el) {
     place: v.place || null,
     url: v.url || null,
     note: v.note || null,
+    isEstimate: v.isEstimate === "1",
+    videoScreening: v.videoScreening === "1",
     ...(v.isActive !== undefined ? { isActive: v.isActive === "1" } : {}),
   });
   const draw = () =>
     view(listEl, () => api.schedules(), ({ schedules }) => {
       rows = schedules;
       return schedules.length
-        ? html`<div class="tw"><table class="t"><thead><tr><th>날짜</th><th>종류</th><th>이름</th><th>분야</th><th>장소</th><th>상태</th><th></th></tr></thead><tbody>${schedules.map(
-            (s) => html`<tr data-id="${s.id}"><td>${s.startsOn}${s.endsOn && s.endsOn !== s.startsOn ? ` ~ ${s.endsOn}` : ""}${s.applyEndsOn ? html`<br><small class="sub">접수 마감 ${s.applyEndsOn}</small>` : ""}</td><td>${SCHEDULE_KIND[s.kind]}</td><td><b>${s.title}</b></td><td>${s.categoryName ?? "전체"}</td><td>${s.place ?? ""}</td><td><span class="chip ${s.isActive ? "g" : ""}">${s.isActive ? "공개" : "숨김"}</span></td><td><button type="button" class="btn d" data-sdel="${s.id}">지우기</button></td></tr>`,
+        ? html`<div class="tw"><table class="t"><colgroup><col style="width:220px"><col style="width:112px"><col><col style="width:12%"><col style="width:16%"><col style="width:84px"><col style="width:104px"></colgroup><thead><tr><th>날짜</th><th>종류</th><th>이름</th><th>분야</th><th>장소</th><th>상태</th><th></th></tr></thead><tbody>${schedules.map(
+            (s) => html`<tr data-id="${s.id}"><td>${s.startsOn}${s.endsOn && s.endsOn !== s.startsOn ? ` ~ ${s.endsOn}` : ""}${s.applyEndsOn ? html`<br><small class="sub">접수 마감 ${s.applyEndsOn}</small>` : ""}${s.isEstimate || s.videoScreening ? html`<br><small class="sub">${[s.isEstimate ? "작년 기준" : "", s.videoScreening ? "영상 심사" : ""].filter(Boolean).join(" · ")}</small>` : ""}</td><td>${s.kind === "competition" && SCOPE[s.scope] ? `${SCOPE[s.scope]} ` : ""}${SCHEDULE_KIND[s.kind]}</td><td><b>${s.title}</b></td><td>${s.categoryName ?? "전체"}</td><td>${s.place ?? ""}</td><td><span class="chip ${s.isActive ? "g" : ""}">${s.isActive ? "공개" : "숨김"}</span></td><td><button type="button" class="btn s d" data-sdel="${s.id}">지우기</button></td></tr>`,
           )}</tbody></table></div>`
         : state.empty("등록한 일정이 없어요");
     });
@@ -99,7 +107,7 @@ function renderCompetitionReview(el, onApproved) {
   const drawSources = () =>
     view(srcEl, () => api.competitionSources(), ({ sources: list }) => {
       sources = list;
-      return html`<div class="bar"><span class="cnt">모음 사이트는 쓰지 않고 대회 공식 페이지만 읽어요.</span><button type="button" class="btn p sm" id="addSrc" style="margin-left:auto">+ 공식 페이지 추가</button></div>
+      return html`<div class="bar"><span class="cnt">모음 사이트는 쓰지 않고 대회 공식 페이지만 읽어요.</span><button type="button" class="btn s p" id="addSrc" style="margin-left:auto">+ 공식 페이지 추가</button></div>
         <div class="tw"><table class="t"><thead><tr><th>이름</th><th>구분</th><th>주소</th><th>마지막 확인</th><th>상태</th></tr></thead><tbody>${list.map(
           (s) => html`<tr data-src="${s.id}"><td><b>${s.name}</b>${s.instruments.length ? html`<br><small class="sub">${s.instruments.join(", ")}</small>` : ""}</td><td>${s.scope === "domestic" ? "국내" : "국제"}</td>
             <td><a href="${s.url}" target="_blank" rel="noopener" class="sub">${s.url}</a></td><td>${s.lastCheckedAt ? s.lastCheckedAt.slice(0, 16) : "아직"}</td>
@@ -169,7 +177,7 @@ function renderCompetitionReview(el, onApproved) {
         });
     }
     if (di && (await confirmDialog({ title: "이 후보 버리기", body: "같은 날짜는 다시 후보로 만들지 않아요.", ok: "버리기", danger: true }))) {
-      await busy(di, async () => (await api.dismissCandidate(di.dataset.dismiss), drawCands()));
+      await busy(di, async () => (await api.dismissCandidate(di.dataset.dismiss), toast("버렸어요"), drawCands()));
     }
   };
 }

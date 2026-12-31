@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validBusinessNumber } from '../src/modules/experts/business.js';
+import { validBusinessNumber } from '../src/lib/businessNumber.js';
 import { makeWorld } from './fixtures.js';
 
 // 토스페이먼츠 입점 조건(2026-12-16): 사업자등록증이 있는 선생님만 심사 신청 · 승인
@@ -16,7 +16,7 @@ describe('선생님 사업자 정보', () => {
     await w.db.query(`update app_settings set value = 'true' where key = 'teacher_business_required'`);
     const uid = 'biz-t1';
     const cat = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
-    const created = await w.call('POST', '/experts/profile', uid, { displayName: '사업자선생님', categoryIds: [cat], lessonGoals: ['major'], lessonModes: ['comment'] });
+    const created = await w.call('POST', '/experts/profile', uid, { displayName: '사업자선생님', headline: '사업자 선생님 소개', categoryIds: [cat], lessonGoals: ['major'], lessonModes: ['comment'] });
     expect(created.status).toBe(201);
     const expertId = (await w.json(created)).profile.id as string;
 
@@ -59,7 +59,7 @@ describe('선생님 사업자 정보', () => {
     const w = await makeWorld();
     const uid = 'biz-t2';
     const cat = (await w.db.query<{ id: string }>(`select id from categories where slug = 'music-voice'`)).rows[0]!.id;
-    const expertId = (await w.json(await w.call('POST', '/experts/profile', uid, { displayName: '예전신청', categoryIds: [cat], lessonGoals: ['major'], lessonModes: ['comment'] }))).profile.id;
+    const expertId = (await w.json(await w.call('POST', '/experts/profile', uid, { displayName: '예전신청', headline: '예전 신청 소개', categoryIds: [cat], lessonGoals: ['major'], lessonModes: ['comment'] }))).profile.id;
     expect((await w.call('POST', '/experts/profile/submit', uid)).status).toBe(200);
     await w.db.query(`update app_settings set value = 'true' where key = 'teacher_business_required'`);
     const res = await w.call('POST', `/admin/experts/${expertId}/approve`, 'w-admin', {});

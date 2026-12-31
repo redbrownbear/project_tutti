@@ -2,12 +2,13 @@ import type { PGlite } from '@electric-sql/pglite';
 import { createApp } from '../src/app.js';
 import type { VerifyIdToken } from '../src/app.js';
 import { createMemoryStorage } from '../src/lib/storage.js';
+import type { TextDeps } from '../src/modules/texts/service.js';
 import type { PushSender } from '../src/modules/push/service.js';
 import { transitionOrder } from '../src/modules/orders/orderStates.js';
 import type { PaymentDeps } from '../src/modules/payments/service.js';
 import type { BankPayoutDeps } from '../src/modules/payouts/bank.js';
 import type { PaypleHubDeps } from '../src/modules/payouts/payple-service.js';
-import type { PayoutDeps } from '../src/modules/payouts/service.js';
+import type { PayoutDeps } from '../src/modules/payouts/toss.js';
 import { TossError } from '../src/modules/payments/toss.js';
 import type { TossClient, TossPayment } from '../src/modules/payments/toss.js';
 import { freshDb } from './helpers.js';
@@ -33,10 +34,13 @@ export type World = Awaited<ReturnType<typeof makeWorld>>;
  * 승인된 전문가 · 판매 중인 서비스(유형별) · 관리자가 있는 앱.
  * 주문은 결제가 아직 없어서 상태 전이표를 직접 거쳐 제출 대기로 옮긴다.
  */
-export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]; payments?: PaymentDeps; payouts?: PayoutDeps; paypleHub?: PaypleHubDeps; bankPayout?: BankPayoutDeps; jobsToken?: string; push?: PushSender; liveKit?: LiveKitConfig } = {}) {
+export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]; payments?: PaymentDeps; payouts?: PayoutDeps; paypleHub?: PaypleHubDeps; bankPayout?: BankPayoutDeps; jobsToken?: string; push?: PushSender; texts?: TextDeps; liveKit?: LiveKitConfig } = {}) {
   const db: PGlite = await freshDb();
+  // 원천징수 세율은 날짜에 따라 바뀐다(0100: 2027-01-01부터 2% + 0.2%). 테스트는 실행하는 날과 상관없도록 3% + 0.3% 하나로 고정한다
+  await db.query(`delete from tax_rules where income_type = 'business'`);
+  await db.query(`insert into tax_rules (income_type, income_rate_bp, local_rate_bp, note) values ('business', 300, 30, '테스트 고정값')`);
   const storage = createMemoryStorage();
-  const app = createApp({ verifyIdToken: fakeVerify, db, storage, corsOrigins: opts.corsOrigins, payments: opts.payments, payouts: opts.payouts, paypleHub: opts.paypleHub, bankPayout: opts.bankPayout, jobsToken: opts.jobsToken, push: opts.push, liveKit: opts.liveKit });
+  const app = createApp({ verifyIdToken: fakeVerify, db, storage, corsOrigins: opts.corsOrigins, payments: opts.payments, payouts: opts.payouts, paypleHub: opts.paypleHub, bankPayout: opts.bankPayout, jobsToken: opts.jobsToken, push: opts.push, texts: opts.texts, liveKit: opts.liveKit });
   // 마이그레이션이 영상 상한(0021)을 넣어 두므로 테스트 값으로 덮어쓴다
   if (opts.limits !== false) {
     await db.query(
@@ -50,6 +54,8 @@ export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]
 
   // 거래는 닫힌 채로 시작한다(0082). 거래를 보는 테스트가 대부분이라 여기서 연다 — 막힘은 trade-closed.test.ts
   await db.query(`update app_settings set value = 'true' where key = 'trade_open'`);
+  // 고객정보는 이미 받기 시작한 상태로(시행일 전은 customer-required.test에서 따로 본다)
+  await db.query(`update app_settings set value = '"2026-01-01T00:00:00+09:00"' where key = 'customer_info_from'`);
   // 정산 계좌 등록도 닫힌 채로 시작한다(0083). 막힘은 payout-account-closed.test.ts
   await db.query(`update app_settings set value = 'true' where key = 'payout_account_open'`);
   // 마이그레이션(0081)이 자체 정산을 켜 두므로, 지급대행을 보는 테스트에서는 끈다
@@ -107,26 +113,29 @@ export async function makeWorld(opts: { limits?: boolean; corsOrigins?: string[]
   async function upload(
     uid: string,
     /** data: 저장소에 넣을 실제 내용. 악보 쪽(note_page)은 서버가 내용을 읽으므로 주지 않으면 악보 모양 그림을 넣는다 */
-    file: { purpose?: string; fileName?: string; mimeType?: string; sizeBytes?: number; data?: Buffer } = {},
+    file: { purpose?: string; fileName?: string; mimeType?: string; sizeBytes?: number; pageCount?: number; data?: Buffer } = {},
   ): Promise<string> {
     const body = {
       purpose: file.purpose ?? 'submission',
       fileName: file.fileName ?? 'take1.mp3',
       mimeType: file.mimeType ?? 'audio/mpeg',
       sizeBytes: file.sizeBytes ?? 1000,
+      ...(file.pageCount ? { pageCount: file.pageCount } : {}),
     };
     const pres = await call('POST', '/uploads/presign', uid, body);
     if (pres.status !== 201) throw new Error(`presign ${pres.status} ${await pres.text()}`);
     const { mediaId } = await json<{ mediaId: string }>(pres);
     const path = (await db.query<{ storage_path: string }>('select storage_path from media_files where id = $1', [mediaId]))
       .rows[0]!.storage_path;
-    const data = file.data ?? (body.purpose === 'note_page' ? await sampleScore(body.mimeType) : undefined);
+    const data = file.data ?? (body.purpose === 'note_page' || body.purpose === 'feedback_page' ? await sampleScore(body.mimeType) : undefined);
     storage.put(path, body.sizeBytes, body.mimeType, data);
     const done = await call('POST', '/uploads/complete', uid, { mediaId });
     if (done.status !== 200) throw new Error(`complete ${done.status} ${await done.text()}`);
     return mediaId;
   }
 
+  // 준비하면서 쌓인 알림(선생님 승인 등)은 비우고 시작한다
+  await db.query('delete from notifications');
   return { db, app, storage, call, json, userId, expertId, adminId, services, orderReady, upload };
 }
 

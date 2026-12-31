@@ -29,7 +29,7 @@ function joinUrl(baseUrl, path, query) {
  * @param {object} opts
  * @param {string} opts.baseUrl API 주소(예: https://api.example.com)
  * @param {(forceRefresh?: boolean) => Promise<string|null>} [opts.getIdToken] 로그인 안 했으면 null
- * @param {() => void} [opts.onUnauthorized] 토큰을 새로 받아도 401이면 부른다(로그인 화면으로 보내기 등)
+ * @param {(info: { hadToken: boolean }) => void} [opts.onUnauthorized] 토큰을 새로 받아도 401이면 부른다(로그인 화면으로 보내기 등). hadToken: 로그인한 채로 보냈는지
  * @param {typeof fetch} [opts.fetchImpl]
  * @param {number} [opts.timeoutMs]
  */
@@ -65,9 +65,7 @@ export function createApiClient({
     }
   }
 
-  async function parse(res) {
-    if (res.status === 204) return null;
-    const text = await res.text();
+  function parse({ status, ok, text }) {
     let data = null;
     if (text) {
       try {
@@ -76,32 +74,53 @@ export function createApiClient({
         data = null;
       }
     }
-    if (res.ok) return data;
-    const code = data?.error?.code ?? `http_${res.status}`;
-    const message = data?.error?.message ?? t("common.request_failed", { status: res.status });
-    throw new ApiError(res.status, code, message);
+    if (ok) return data;
+    const code = data?.error?.code ?? `http_${status}`;
+    const message = data?.error?.message ?? t("common.request_failed", { status });
+    throw new ApiError(status, code, message);
+  }
+
+  // 한 화면의 여러 칸이 같은 것을 동시에 물으면(내 정보 · 분야 등) 한 번만 보내고 답을 나눠 쓴다.
+  // 답은 부른 쪽마다 따로 풀어 주므로(parse) 한쪽이 고쳐도 다른 쪽에 번지지 않는다. 끝난 답은 다시 쓰지 않고,
+  // 무언가를 바꾸는 요청이 끝나면 그 전에 떠난 물음은 나눠 쓰지 않는다(바꾸기 전 답일 수 있어서)
+  const flying = new Map();
+  function share(key, run) {
+    let p = flying.get(key);
+    if (!p) {
+      p = run().finally(() => flying.get(key) === p && flying.delete(key));
+      flying.set(key, p);
+    }
+    return p;
   }
 
   /**
    * @param {string} method
    * @param {string} path
-   * @param {{ body?: unknown, query?: Record<string, unknown>, auth?: boolean, signal?: AbortSignal }} [opts]
-   *   auth: false면 토큰을 붙이지 않는다(공개 API).
+   * @param {{ body?: unknown, query?: Record<string, unknown>, auth?: boolean, signal?: AbortSignal, blob?: boolean }} [opts]
+   *   auth: false면 토큰을 붙이지 않는다(공개 API). blob: true면 성공한 응답을 파일 내용(Blob)으로 돌려준다.
    */
-  async function request(method, path, { body, query, auth = true, signal } = {}) {
+  async function request(method, path, { body, query, auth = true, signal, blob = false } = {}) {
     if (!baseUrl) throw new ApiError(0, "config.missing_base_url", "API 주소가 설정되지 않았어요 (js/config.js의 apiBaseUrl).");
     const url = joinUrl(baseUrl, path, query);
+    const run = () => exchange(method, url, { body, auth, signal, blob });
+    const reading = method === "GET";
+    const res = await (reading && !signal && !blob ? share(`${auth} ${url}`, run) : run().finally(() => reading || flying.clear()));
+    return res.blob ?? parse(res);
+  }
+
+  async function exchange(method, url, { body, auth, signal, blob }) {
     const token = auth ? await getIdToken(false) : null;
     let res = await send(method, url, body, token, signal);
     if (res.status === 401 && token) {
       // 토큰이 막 만료됐을 수 있어 한 번만 새로 받아 다시 보낸다
       const fresh = await getIdToken(true);
       if (fresh) res = await send(method, url, body, fresh, signal);
-      if (res.status === 401) onUnauthorized();
+      if (res.status === 401) onUnauthorized({ hadToken: true });
     } else if (res.status === 401 && auth) {
-      onUnauthorized();
+      onUnauthorized({ hadToken: false });
     }
-    return parse(res);
+    if (blob && res.ok) return { blob: await res.blob() };
+    return { status: res.status, ok: res.ok, text: res.status === 204 ? "" : await res.text() };
   }
 
   return {

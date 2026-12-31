@@ -46,13 +46,7 @@ export function actions(o, subs) {
   // 웹 v15: 추가 질문하기는 없앴다(질문은 신청할 때 적고 코멘트에서 답한다)
   switch (o.status) {
     case "pending_payment":
-      // 코멘트는 영상을 먼저 올려야 금액이 정해진다
-      if ((o.service?.kind ?? "crit") === "crit" && !subs.length && !o.service?.payBeforeUpload) {
-        return html`<a class="b dk w" href="/orders/${o.id}/submit">${tr("orders.206", { mediaType: MEDIA_TYPE[o.service?.mediaType] ?? tr("orders.205") })}</a><p class="note">${tr("orders.207")}</p><button type="button" class="b w" data-act="pay">${tr("submit.pay_no_video", { amount: won(o.amountKrw) })}</button><p class="note">${tr("submit.pay_no_video_note")}</p><button type="button" class="b rd w" data-act="cancel">${tr("orders.073")}</button>`;
-      }
-      if ((o.service?.kind ?? "crit") === "crit" && !o.service?.payBeforeUpload) {
-        return html`<button type="button" class="b dk w" data-act="pay">${tr("orders.208", { amount: won(o.amountKrw) })}</button><a class="b w" href="/orders/${o.id}/submit">${tr("orders.209")}</a><p class="note">${tr("orders.210")}</p><button type="button" class="b rd w" data-act="cancel">${tr("orders.073")}</button>`;
-      }
+      // 결제 전 악보 코멘트는 여기까지 오지 않는다(올리기 화면 · 결제 내용 확인으로 간다)
       return html`<button type="button" class="b dk w" data-act="pay">${tr("orders.208", { amount: won(o.amountKrw) })}</button><button type="button" class="b rd w" data-act="cancel">${tr("orders.073")}</button>`;
     case "waiting_submission":
       return html`<a class="b dk w" href="/orders/${o.id}/submit">${tr("orders.211")}</a><p class="note">${tr("orders.212")}</p><button type="button" class="b w" data-act="refund">${tr("orders.181")}</button>`;
@@ -233,7 +227,7 @@ function lessonActionsMain(o) {
       return html`${future && openChange(o)?.requestedBy === "expert"
         ? html`<button type="button" class="b dk w" disabled>${tr("orders.087")}</button><p class="note">${tr("orders.316")}</p>`
         : future ? html`<button type="button" class="b dk w" data-act="lconfirm">${tr("orders.087")}</button>` : html`<p class="note">${tr("orders.317")}</p>`}
-        ${propose}<a class="b w" href="/chat?with=${o.buyerId}">${tr("orders.319")}</a><button type="button" class="b rd w" data-act="lreject">${tr("orders.320")}</button>
+        ${propose}<button type="button" class="b rd w" data-act="lreject">${tr("orders.320")}</button>
         <p class="note">${o.lesson.respondBy ? tr("orders.318", { respondBy: kstText(o.lesson.respondBy) }) : ""}</p>`;
     }
     if (o.status === "scheduled") {
@@ -252,7 +246,7 @@ function lessonActionsMain(o) {
     case "scheduled": {
       if (awaitingAccept(o)) {
         return html`<div class="alert gd" style="margin-bottom:4px"><b>${tr("orders.326")}</b><p style="margin-top:4px">${tr("orders.327")}${o.lesson.respondBy ? ` ${tr("orders.325", { respondBy: kstText(o.lesson.respondBy) })}` : ""}</p></div>
-          <a class="b w" href="/chat?with=${o.expertId}">${tr("orders.328")}</a><button type="button" class="b rd w" data-act="lcancel">${tr("orders.329")}</button>`;
+          <button type="button" class="b rd w" data-act="lcancel">${tr("orders.329")}</button>`;
       }
       const until = o.lesson?.freeCancelUntil;
       const started = Date.parse(o.lesson.startsAt) <= Date.now();

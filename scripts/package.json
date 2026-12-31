@@ -1,0 +1,9 @@
+{
+  "name": "lessonlink-web-build",
+  "private": true,
+  "type": "module",
+  "description": "호스팅 폴더를 만들 때(build-hosting.mjs) 화면 파일을 묶고 줄이는 도구. 화면 코드는 그대로 Vanilla JS다",
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}

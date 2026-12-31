@@ -11,7 +11,8 @@ import { DOWNLOAD_URL_TTL_SEC, requireStorage } from '../uploads/service.js';
 // A4 가로(pt). 쪽마다 이 너비에 맞추고 세로는 그림 비율대로
 const PAGE_WIDTH_PT = 595.28;
 
-async function buildPdf(storage: FileStorage, pages: { storage_path: string; mime_type: string }[], title: string): Promise<Buffer> {
+/** 쪽 이미지를 순서대로 한 PDF로 묶는다(산 악보 · 코멘트 노트가 같이 쓴다) */
+export async function buildPdf(storage: FileStorage, pages: { storage_path: string; mime_type: string }[], title: string): Promise<Buffer> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
   pdf.setProducer('LessonLink');

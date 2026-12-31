@@ -1,21 +1,41 @@
 // 로컬에서 로그인한 웹 · 관리자 화면을 띄워 보는 도구(클라우드 세션은 운영 주소에 못 닿는다).
 // PGlite DB + 가짜 토큰(ok:<uid>) + 가짜 토스로 서버를 띄우고, apps/web · apps/admin을 같은 포트에서 준다.
 // 실행: cd backend/api && npx tsx tests/local-web/server.mts [port]
+//   WEB_DIST=1 이면 원본 대신 배포할 묶음(dist/hosting)을 준다 — 먼저 node scripts/build-hosting.mjs
+//   REQUIRE_LOGIN=1 이면 개발 사이트처럼 로그인부터
 // 브라우저는 tests/local-web/browser.mjs 의 routeFakes()로 Firebase · 토스 SDK를 가짜로 바꿔야 한다.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fakeToss, makeWorld } from '../fixtures.js';
+import { createTestIdentityClient } from '../../src/modules/payouts/identity.js';
+import type { IdentityClient } from '../../src/modules/payouts/identity.js';
+import { createInicisIdentityClient } from '../../src/modules/payouts/inicis.js';
+import { createTestTextClient } from '../../src/modules/texts/solapi.js';
+import { seedCbcEncrypt } from '../../src/lib/seed.js';
 import { seedRich } from './seed.mjs';
 
 const PORT = Number(process.argv[2] ?? 5173);
-const ROOT = resolve(import.meta.dirname, '../../../../apps');
+const DIST = process.env.WEB_DIST === '1';
+const ROOT = resolve(import.meta.dirname, DIST ? '../../../../dist' : '../../../../apps');
 const t = fakeToss();
+// LOCAL_INICIS=1 이면 본인인증을 이니시스 창 방식으로(창은 브라우저 도구가 sa.inicis.com을 가로채 흉내 낸다. 늘 '김선생'으로 인증됨)
+const seedKey = Buffer.from('0123456789abcdef');
+const seedIv = 'local-seed-iv-16';
+const lock = (v: string) => seedCbcEncrypt(seedKey, Buffer.from(seedIv), Buffer.from(v)).toString('base64');
+let lastTx = '';
+const inicis = createInicisIdentityClient(
+  { mid: 'LOCALMID00', apiKey: 'local', seedIv, returnUrl: `http://127.0.0.1:${PORT}/__api/settlements/identity/return` },
+  (async () => new Response(JSON.stringify({ resultCode: '0000', txId: 'LOCALTX', mTxId: lastTx, userName: lock('김선생'), userBirthday: lock('19850302') }))) as unknown as typeof fetch,
+);
+const identity: IdentityClient =
+  process.env.LOCAL_INICIS === '1' ? { ...inicis, start: (uid, id) => ((lastTx = id), inicis.start(uid, id)) } : createTestIdentityClient();
 const w = await makeWorld({
   payments: { toss: t.toss, clientKey: 'test_ck_local' },
   // 가짜 은행: 접수만 하고, 조회하면 성공
-  bankPayout: { accountKey: Buffer.alloc(32, 7), transfer: { name: 'local', send: async () => ({ state: 'pending' as const }), lookup: async () => ({ state: 'success' as const, bankRef: 'LOCAL' }) } },
+  bankPayout: { accountKey: Buffer.alloc(32, 7), identity, webBaseUrl: `http://127.0.0.1:${PORT}`, transfer: { name: 'local', send: async () => ({ state: 'pending' as const }), lookup: async () => ({ state: 'success' as const, bankRef: 'LOCAL' }) } },
   jobsToken: 'local-jobs',
+  texts: { client: createTestTextClient(), webBaseUrl: `http://127.0.0.1:${PORT}`, testNumbersOnly: true },
   liveKit: { url: 'ws://127.0.0.1:7880', apiKey: 'devkey', apiSecret: 'secret-secret-secret-secret-secret' },
 });
 
@@ -61,6 +81,7 @@ const MIME: Record<string, string> = {
 const CONFIG = (adminWeb: boolean) => `window.APP_CONFIG = {
   firebase: { apiKey: "local", authDomain: "local", projectId: "local", appId: "local" },
   ${adminWeb ? 'firebaseAppName: "admin",' : ''}
+  requireLogin: ${process.env.REQUIRE_LOGIN === '1'},
   apiBaseUrl: "${`http://127.0.0.1:${PORT}/__api`}",
   business: { name: "로컬 테스트", ceo: "", bizNo: "", mailOrderNo: "", address: "", phone: "", email: "", privacyOfficer: "", hosting: "" },
 };`;
@@ -96,6 +117,7 @@ createServer(async (req, res) => {
       for await (const c of req) chunks.push(c as Buffer);
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+      headers.delete('accept-encoding'); // 아래에서 답을 글자로 고치므로 압축하지 않은 답을 받는다
       const r = await w.app.request(url.pathname.slice('/__api'.length) + url.search, {
         method: req.method ?? 'GET',
         headers,
@@ -133,6 +155,13 @@ createServer(async (req, res) => {
       res.end(f.body);
       return;
     }
+    // 개발용: 얼굴 모자이크 처리기가 끝낸 것처럼 둔다(로컬에는 처리기가 없다). 올린 원본이 그대로 「가린 영상」이 된다
+    if (url.pathname === '/__blur-done') {
+      const r = await w.db.query(`update media_files set status = 'uploaded', uploaded_at = now() where face_blur and status = 'processing' returning id`);
+      await w.db.query(`delete from media_jobs where kind = 'face_blur'`);
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ done: r.rows.length }));
+      return;
+    }
     // 개발용: 잡(자동 확정 · 정산 등)을 손으로 돌린다
     if (url.pathname === '/__jobs') {
       const r = await w.app.request('/jobs/orders', { method: 'POST', headers: { 'X-Jobs-Token': 'local-jobs' } });
@@ -141,7 +170,7 @@ createServer(async (req, res) => {
       return;
     }
     const admin = url.pathname === '/admin' || url.pathname.startsWith('/admin/');
-    const base = admin ? join(ROOT, 'admin') : join(ROOT, 'web');
+    const base = DIST ? join(ROOT, admin ? 'hosting/admin' : 'hosting') : join(ROOT, admin ? 'admin' : 'web');
     const rel = admin ? url.pathname.slice('/admin'.length) || '/' : url.pathname;
     if (rel === '/js/config.js') {
       res.writeHead(200, { 'content-type': MIME['.js']! });
@@ -150,7 +179,10 @@ createServer(async (req, res) => {
     }
     const p = normalize(join(base, rel));
     if (!p.startsWith(base)) throw new Error('bad path');
-    const body = (await file(p)) ?? (extname(p) ? null : await file(join(base, 'index.html')));
+    let body = (await file(p)) ?? (extname(p) ? null : await file(join(base, 'index.html')));
+    // 묶음은 설정이 index.html 안에 있어, 그 바로 뒤에서 로컬 값으로 덮는다
+    if (DIST && body && (!extname(p) || p.endsWith('.html')))
+      body = Buffer.from(body.toString('utf8').replace(/(<script data-config>[\s\S]*?<\/script>)/, (m) => `${m}<script>${CONFIG(admin)}</script>`));
     if (!body) {
       res.writeHead(404).end('not found');
       return;

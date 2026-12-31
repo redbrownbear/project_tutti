@@ -32,12 +32,13 @@ describe('선생님 경력 · 인증 서류 · 소개 영상 · 학교 · 검색
     expect((await w.call('POST', `/admin/expert-documents/${doc.id}/verify`, 'w-admin', {})).status).toBe(409);
 
     pub = await w.json(await w.call('GET', `/experts/${w.expertId}/credentials`));
-    expect(pub).toMatchObject({ verified: true, credentials: [{ kind: 'education', title: '서울대 음대 졸업' }] });
+    expect(pub).toMatchObject({ verified: true, credentials: [{ kind: 'education' }] });
+    expect(JSON.stringify(pub.credentials)).not.toContain('서울대 음대 졸업');
     expect((await w.json(await w.call('GET', `/experts/${w.expertId}`))).expert.verified).toBe(true);
     const n = await w.json(await w.call('GET', '/me/notifications', 'w-expert'));
     expect(n.notifications[0].title).toContain('경력 서류를 확인했어요');
     const logs = await w.db.query<{ action: string }>(`select action from audit_logs where target_type = 'expert_document'`);
-    expect(logs.rows.map((r) => r.action)).toEqual(['expert_document.verify']);
+    expect(logs.rows.map((r) => r.action)).toEqual(['expert_document.open', 'expert_document.verify']);
   });
 
   it('소개 영상은 유튜브 주소만, 승인된 것만 공개', async () => {
@@ -56,6 +57,7 @@ describe('선생님 경력 · 인증 서류 · 소개 영상 · 학교 · 검색
   });
 
   it('학교 · 나이대 · 교수 형태로 거르고 정렬한다', async () => {
+    await w.db.query(`update app_settings set value = 'false' where key = 'career_edit_review'`);
     const snu = await school('서울대학교');
     const kn = await school('한국예술종합학교');
     expect((await w.call('POST', '/admin/schools', 'w-admin', { name: '서울대학교' })).status).toBe(409);

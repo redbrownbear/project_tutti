@@ -7,6 +7,8 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID, 
 import { TossError } from '../payments/toss.js';
 
 export type SellerStatus = 'APPROVAL_REQUIRED' | 'PARTIALLY_APPROVED' | 'KYC_REQUIRED' | 'APPROVED';
+/** 지급을 요청할 수 있는 셀러 상태 */
+export const PAYABLE_SELLER: SellerStatus[] = ['PARTIALLY_APPROVED', 'APPROVED'];
 export type BusinessType = 'INDIVIDUAL' | 'INDIVIDUAL_BUSINESS' | 'CORPORATE';
 
 export type SellerInput = {
@@ -65,6 +67,9 @@ export type TossPayoutClient = {
   requestPayouts(items: PayoutRequest[], idempotencyKey: string): Promise<TossPayout[]>;
   getPayout(id: string): Promise<TossPayout>;
 };
+
+/** 토스 지급대행에 필요한 것(키가 없으면 AppDeps.payouts가 비어 있다) */
+export type PayoutDeps = { client: TossPayoutClient; securityKey: string };
 
 // --- JWE (compact, alg=dir, enc=A256GCM) ---------------------------------------------------------
 

@@ -56,7 +56,7 @@ const feedbackBody = z
   .strict();
 const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 const fixRequestBody = z
-  .object({ reasonCode: z.enum(FIX_REASONS), body: z.string().trim().max(1000).optional() })
+  .object({ reasonCode: z.enum(FIX_REASONS), body: z.string().trim().max(1000).optional(), pageNo: z.number().int().min(1).max(200).optional() })
   .strict();
 const fixReplyBody = z.object({ body: z.string().trim().min(1).max(2000) }).strict();
 const fixEscalateBody = z.object({ note: z.string().trim().max(1000).optional() }).strict();

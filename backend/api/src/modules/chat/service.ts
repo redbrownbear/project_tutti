@@ -6,7 +6,8 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { notify } from '../me/notify.js';
+import { orderKindSql } from '../../lib/sql.js';
+import { notify } from '../notifications/notify.js';
 
 export type ChatRole = 'buyer' | 'expert';
 
@@ -185,7 +186,7 @@ export async function openThread(db: Db, userId: string, otherId: string): Promi
       `select buyer_id, expert_id from orders
         where ((buyer_id = $1 and expert_id = $2) or (buyer_id = $2 and expert_id = $1))
           and status not in ('awaiting_confirmation', 'pending_payment', 'cancelled')
-          and coalesce(service_snapshot->>'kind', 'crit') <> 'note'
+          and ${orderKindSql()} <> 'note'
         order by created_at desc limit 1`,
       [userId, otherId],
     )
@@ -248,7 +249,7 @@ async function orderCards(db: SqlExecutor, ids: string[]): Promise<Map<string, C
       ch_to: string | null;
       ch_msg: string | null;
     }>(
-      `select o.id, coalesce(o.service_snapshot->>'kind', 'crit') as kind, o.service_snapshot->>'title' as title, o.status, o.amount_krw::text,
+      `select o.id, ${orderKindSql('o.')} as kind, o.service_snapshot->>'title' as title, o.status, o.amount_krw::text,
               b.mode, b.starts_at::text, b.duration_min, b.confirmed_at::text, b.respond_by::text,
               r.requested_by as ch_by, r.proposed_starts_at::text as ch_to, r.message as ch_msg
          from orders o

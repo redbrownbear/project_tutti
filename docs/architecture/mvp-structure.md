@@ -118,40 +118,41 @@ stateDiagram-v2
 | 정산 | (예정) `GET /settlements`, `/settlements/:id` | settlements, fee_policies, payout_accounts | 앱 전문가 › 정산 | ⬜ | 수수료율, 정산 주기 · 시점 |
 | 관리자 기본 | `GET /admin/experts`, `POST /admin/experts/:id/approve·reject` 외 (예정) users · orders · payments · settlements · reports · audit-logs · media/deletion-failures | audit_logs 외 전부 | 관리자 웹 | 🟡 전문가 검토만 | — |
 | 신고 | (예정) `POST /reports`, `/admin/reports` | reports | 앱 신고, 관리자 › 신고 | ⬜ | — |
-| 기본 푸시 | (예정) `POST /devices` + 상태 변경 때 발송 | devices | 앱 알림 권한 | ⬜ | Firebase 앱 등록(앱 ID 확정 뒤) |
+| 기본 푸시 | `POST·DELETE /me/push-tokens` + 예약 작업 `POST /jobs/push` | push_tokens, notifications | 앱 · 웹 알림 권한 | ✅ | — |
 
 후순위(기획서 17장): 추천 · AI 분석 · 자동 채점 · 랭킹 · 커뮤니티 · 화상 통화 · 실시간 채팅 · 구독 · 통계. 넣지 않는다.
 
-## 5. 백엔드 구조 (`backend/api`)
+## 5. 백엔드 구조 (`backend/api`, 2026-12-29 점검 때 고침)
 
 ```text
 src/
-  index.ts            서버 시작(환경 변수 → createApp)
-  app.ts              Hono 앱 조립: 오류 처리 · 모듈별 라우트 등록 순서
-  lib/
-    db/               migrate · pool · Db 타입
-    errors.ts         ApiError
-    http.ts           공통 응답 · 입력 검증(readBody · UUID · limit/cursor)
-    firebase.ts       ID 토큰 확인(firebase-admin)
-    storage.ts        (예정) 파일 저장소 인터페이스 — GCS 구현 · 테스트용 가짜
-  modules/
-    auth/             토큰 확인 미들웨어 · /auth/me
-    users/            사용자 찾기 · 만들기
-    categories/
-    experts/          전문가 프로필 · 공개 목록
-    services/         전문가 서비스(가격)
-    orders/           주문 · 상태 전이표
-    payments/         (자리만) 토스 결제 — 다른 PC 작업과 겹치지 않게 비워 둠
-    uploads/          (예정) presign · complete · media access
-    submissions/      (예정)
-    comments/         (예정)
-    admin/            관리자 API
-    jobs/             (예정) 만료 파일 정리 등 예약 작업
+  index.ts            서버 시작: 환경 변수 읽기 → 마이그레이션 → createApp. 바깥 서비스(결제 · 저장소 · 푸시 · 문자)는 여기서 만들어 넣는다
+  app.ts              Hono 앱 조립: 오류 처리 · 압축 · 캐시 · 모듈별 라우트 등록 순서
+  lib/                어느 모듈에도 속하지 않는 도구. modules/를 부르지 않는다
+    db/               migrate(동시에 켜져도 한 서버만 적용) · pool(연결 5개, 끊김 · 시간 초과 처리) · Db 타입
+    sql.ts            여러 모듈이 같이 쓰는 SQL 조각(한국 날짜 범위 · 주문 종류 · 실제 결제만)
+    kst.ts            한국 시간 날짜 계산
+    audit.ts          운영 기록(audit_logs)을 남기는 유일한 길
+    settings.ts       정책값 읽기(여러 개는 getSettings로 한 번에)
+    storage.ts        파일 저장소 인터페이스 — GCS 구현 · 테스트용 가짜
+    errors · http · firebase · crypto · csv · images · thumbs …
+  modules/            기능 하나 = 폴더 하나
+    auth users categories experts services orders lessons submissions comments
+    payments settlements payouts referrals notes(악보마켓) chat competitions
+    notifications(알림 만들기) push(앱 알림 보내기) texts(문자 · 알림톡) uploads video me settings
+    jobs/             예약 작업. 단계마다 따로 돌고, 하나가 실패해도 다음 단계로 넘어간다
+    admin/ · ops/     관리자 API(대시보드 · 통계 · 매출 · 파일 · 주문 · 회원)
 tests/                PGlite(PC 안 Postgres) + 가짜 토큰 · 가짜 저장소
 ```
 
-모듈마다 `service.ts`(DB · 규칙)와 `routes.ts`(입력 검증 · HTTP)를 나눈다. 라우트는 `app.ts`가 정한 순서로 등록한다
-(`/experts/profile`이 `/experts/:id`보다 먼저).
+지키는 규칙
+
+- `routes.ts`는 입력 검증 · HTTP만, `service.ts`는 DB · 규칙만 맡는다. 라우트는 `app.ts`가 정한 순서로 등록한다(`/experts/profile`이 `/experts/:id`보다 먼저).
+- 바깥 서비스는 인터페이스로 받는다(`AppDeps`). 업체를 바꾸면 구현만 바꾸고, 테스트는 가짜를 넣는다.
+- `lib/`는 `modules/`를 부르지 않고, 파일끼리 서로 부르는 고리를 만들지 않는다.
+- DB 트랜잭션 안에서 바깥 사이트를 부르지 않는다(응답을 기다리는 동안 연결을 잡고 있게 된다).
+- 목록은 한 번에 읽는다. 줄마다 조회를 하나씩 더 보내지 않는다.
+- 기간 조건은 열을 날짜로 바꾸지 않고 범위로 건다(`lib/sql.ts`의 `inKstDays`). 그래야 인덱스를 쓴다.
 
 ## 6. 화면 목록
 

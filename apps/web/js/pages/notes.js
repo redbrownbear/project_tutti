@@ -26,7 +26,7 @@ async function drawPages(box, pages) {
           (p, i) => html`<figure style="margin:0"><figcaption class="note">${t("notes.page_n", { n: p.pageNo })}${p.preview ? ` · ${t("market.preview")}` : ""}</figcaption>${
             urls[i]
               ? html`<a href="${urls[i]}" target="_blank" rel="noopener"><img src="${urls[i]}" alt="${t("notes.page_n", { n: p.pageNo })}" style="width:100%;border:1px solid var(--line)"></a>`
-              : html`<div style="aspect-ratio:3/4;border:1px solid var(--line);background:repeating-linear-gradient(45deg,#e4e3dc,#e4e3dc 8px,#f3f2ed 8px,#f3f2ed 16px);display:grid;place-items:center" class="note">${p.locked ? t("notes.unlock_on_buy") : t("notes.cannot_open")}</div>`
+              : html`<div style="aspect-ratio:3/4;border:1px solid var(--line);background:#f3f2ed;display:grid;place-items:center" class="note">${p.locked ? t("notes.unlock_on_buy") : t("notes.cannot_open")}</div>`
           }<span data-page="${p.pageNo}"></span></figure>`,
         )}</div>`
       : state.empty(t("notes.no_pages")),

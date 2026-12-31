@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
-import { kstDate } from '../../lib/kst.js';
+import { kstDate, YMD } from '../../lib/kst.js';
 import { requireUser } from '../auth/middleware.js';
 import { getMyPayoutAccount, savePayoutAccount } from './accounts.js';
 import { getMyBankAccount, saveBankAccount } from './bank.js';
@@ -54,13 +54,24 @@ const bankAccountBody = z
     holderName: z.string().trim().min(1).max(50),
     /** 계좌 수집 안내에 동의(웹). 예전 앱은 보내지 않는다 */
     consent: z.literal(true).optional(),
+    /** 개인 / 사업자. 사업자는 business가 있어야 한다 */
+    taxpayerKind: z.enum(['individual', 'business']).optional(),
+    business: z
+      .object({
+        type: z.enum(['INDIVIDUAL_BUSINESS', 'CORPORATE']),
+        number: z.string().max(20),
+        name: z.string().trim().min(1).max(100),
+        owner: z.string().trim().min(1).max(50),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
 const createBody = z
   .object({
     scheduleType: z.enum(['EXPRESS', 'SCHEDULED']),
-    payoutDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    payoutDate: z.string().regex(YMD).optional(),
   })
   .strict();
 

@@ -2,7 +2,8 @@
 // "내 레슨"(외부 일정), 빈 시간(60분 칸) 계산과 예약 겹침 검사. 시각은 모두 한국 시간(KST, UTC+9 · 일광절약 없음) 기준.
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
-import { DAY_MS, kstAt, kstDate, kstHourMin } from '../../lib/kst.js';
+import { DAY_MS, isYmd, kstAt, kstDate, kstHourMin } from '../../lib/kst.js';
+import { KST_TODAY } from '../../lib/sql.js';
 
 /** 슬롯 칸 길이(분). 시안: 60분 칸 */
 export const SLOT_MIN = 60;
@@ -11,7 +12,6 @@ export const MAX_RANGE_DAYS = 62;
 /** 예약 · 일정이 살아 있는 주문 상태(이 시간은 다른 예약을 막는다) */
 export const ACTIVE_LESSON_STATUSES = ['awaiting_confirmation', 'pending_payment', 'scheduled'] as const;
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function dayNo(date: string): number {
   return Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
@@ -25,9 +25,6 @@ function weekdayOf(date: string): number {
 /** 월요일 시작 주 번호 */
 function weekNo(date: string): number {
   return Math.floor((dayNo(date) + 3) / 7);
-}
-export function validDate(date: string): boolean {
-  return DATE_RE.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && addDays(date, 0) === date;
 }
 
 export type AvailabilitySlot = { weekday: number; hour: number; cycle: 'weekly' | 'biweekly' };
@@ -72,7 +69,7 @@ async function loadAvailability(
           [expertId, offRange.from, offRange.to],
         )
       : await db.query<{ day: string }>(
-          `select day::text from expert_availability_off where expert_id = $1 and day >= (now() at time zone 'Asia/Seoul')::date - 1 order by day`,
+          `select day::text from expert_availability_off where expert_id = $1 and day >= ${KST_TODAY} - 1 order by day`,
           [expertId],
         )
   ).rows.map((r) => r.day);
@@ -92,7 +89,7 @@ export async function saveAvailability(
   input: { slots: AvailabilitySlot[]; offDays: string[]; lessonFrom: string | null; lessonUntil: string | null; biweeklyAnchor?: string | undefined },
 ): Promise<Availability> {
   for (const d of [...input.offDays, input.lessonFrom, input.lessonUntil, input.biweeklyAnchor]) {
-    if (d != null && !validDate(d)) throw new ApiError(400, 'validation', '날짜가 올바르지 않아요.');
+    if (d != null && !isYmd(d)) throw new ApiError(400, 'validation', '날짜가 올바르지 않아요.');
   }
   if (input.lessonFrom && input.lessonUntil && input.lessonFrom > input.lessonUntil) {
     throw new ApiError(400, 'validation', '레슨 기간의 시작이 끝보다 늦어요.');
@@ -105,23 +102,22 @@ export async function saveAvailability(
   }
   await db.query(
     `insert into expert_lesson_settings (expert_id, lesson_from, lesson_until, biweekly_anchor)
-     values ($1, $2, $3, coalesce($4::date, (now() at time zone 'Asia/Seoul')::date))
+     values ($1, $2, $3, coalesce($4::date, ${KST_TODAY}))
      on conflict (expert_id) do update set lesson_from = excluded.lesson_from, lesson_until = excluded.lesson_until,
        biweekly_anchor = coalesce($4::date, expert_lesson_settings.biweekly_anchor)`,
     [expertId, input.lessonFrom, input.lessonUntil, input.biweeklyAnchor ?? null],
   );
   await db.query('delete from expert_availability where expert_id = $1', [expertId]);
-  for (const s of input.slots) {
-    await db.query('insert into expert_availability (expert_id, weekday, hour, cycle) values ($1, $2, $3, $4)', [
-      expertId,
-      s.weekday,
-      s.hour,
-      s.cycle,
-    ]);
+  if (input.slots.length) {
+    await db.query(
+      `insert into expert_availability (expert_id, weekday, hour, cycle)
+       select $1, s.weekday, s.hour, s.cycle from unnest($2::int[], $3::int[], $4::text[]) as s(weekday, hour, cycle)`,
+      [expertId, input.slots.map((s) => s.weekday), input.slots.map((s) => s.hour), input.slots.map((s) => s.cycle)],
+    );
   }
   await db.query(`delete from expert_availability_off where expert_id = $1`, [expertId]);
-  for (const d of new Set(input.offDays)) {
-    await db.query('insert into expert_availability_off (expert_id, day) values ($1, $2)', [expertId, d]);
+  if (input.offDays.length) {
+    await db.query('insert into expert_availability_off (expert_id, day) select distinct $1::uuid, d from unnest($2::date[]) d', [expertId, input.offDays]);
   }
   return readAvailability(db, expertId);
 }
@@ -327,7 +323,7 @@ export async function deleteBusyBlock(db: SqlExecutor, expertId: string, id: str
 }
 
 export function checkRange(from: string | undefined, to: string | undefined): { from: string; to: string } {
-  if (!from || !to || !validDate(from) || !validDate(to) || from > to) {
+  if (!from || !to || !isYmd(from) || !isYmd(to) || from > to) {
     throw new ApiError(400, 'validation', 'from · to 날짜(YYYY-MM-DD)가 필요해요.');
   }
   if (dayNo(to) - dayNo(from) >= MAX_RANGE_DAYS) throw new ApiError(400, 'validation', `한 번에 ${MAX_RANGE_DAYS}일까지 볼 수 있어요.`);

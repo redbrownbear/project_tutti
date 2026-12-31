@@ -47,7 +47,7 @@ describe('이름 가리기', () => {
     expect((await w.json(await w.call('GET', `/experts/${w.expertId}/credentials`))).media).toHaveLength(1);
     // 남은 관리자 기록
     const logs = (await w.db.query<{ action: string }>(`select action from audit_logs where action like 'anonymity.%' order by created_at`)).rows;
-    expect(logs.map((l) => l.action)).toEqual(['anonymity.reject', 'anonymity.approve']);
+    expect(logs.map((l) => l.action)).toEqual(['anonymity.open_file', 'anonymity.reject', 'anonymity.approve']);
   });
 
   it('운영팀은 승인된 이름 가리기를 실명으로 되돌릴 수 있고(이유 필수 · 알림 · 기록) 선생님은 다시 신청할 수 있다', async () => {

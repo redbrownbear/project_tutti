@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
 import { BadRequest, fail, idParam, readBody, UUID } from '../../lib/http.js';
-import { listMarket, marketDetail, MARKET_SORTS, setMarketCopy } from './market.js';
+import { sendThumb } from '../../lib/thumbs.js';
+import { listMarket, marketDetail, marketThumbPath, MARKET_SORTS, setMarketCopy } from './market.js';
 import { requireUser } from '../auth/middleware.js';
 import { notePdfDownload } from './pdf.js';
-import { adminNotePages, listNotesForAdmin, recentNotePurchases, reviewNote } from './admin.js';
+import { adminNotePages, listNotesForAdmin, noteTotals, recentNotePurchases, reviewNote } from './admin.js';
 import { getNoteOnSale, listNotesOnSale, listPurchasedNotes, notePagesFor, purchaseNote } from './sales.js';
 import { createNote, deleteNotePage, listMyNotes, notePricePolicy, setNotePage, setNoteSelling, submitNote, updateNote } from './service.js';
 import { NOTE_KINDS, PREVIEW_BARS } from './service.js';
@@ -93,6 +94,17 @@ export function registerNoteRoutes(app: App, deps: AppDeps) {
     if (!r.success) throw new BadRequest('검색 조건이 올바르지 않아요.');
     return c.json({ notes: await listMarket(deps.db, r.data) });
   });
+  // 목록의 악보 미리보기: <img src>로 바로 쓰도록 맛보기 이미지의 잠깐 쓰는 주소로 넘긴다(원본 쪽은 주지 않는다). ?w=320 · 640이면 줄인 이미지를 바로 준다
+  app.get('/market/notes/:id/thumb', async (c) => {
+    const nid = idParam(c, '미리보기가 없어요.');
+    const path = await marketThumbPath(deps.db, nid);
+    if (!path) return fail(c, 404, 'not_found', '미리보기가 없어요.');
+    if (!deps.storage) return fail(c, 503, 'storage.unavailable', '파일 저장소가 설정되지 않았어요.');
+    const small = await sendThumb(c, deps.storage, path);
+    if (small) return small;
+    c.header('Cache-Control', 'public, max-age=240');
+    return c.redirect(await deps.storage.createDownloadUrl(path, { expiresInSec: 300 }), 302);
+  });
   app.get('/market/notes/:id', async (c) => {
     const nid = idParam(c, '노트가 없어요.');
     const d = await marketDetail(deps.db, nid);
@@ -164,7 +176,7 @@ export function registerAdminNoteRoutes(app: App, deps: AppDeps) {
   app.get('/admin/notes', async (c) => {
     const status = c.req.query('status') ?? 'pending';
     if (!(STATUSES as readonly string[]).includes(status)) throw new BadRequest('status가 올바르지 않아요.');
-    return c.json({ notes: await listNotesForAdmin(deps.db, status as NoteStatus) });
+    return c.json({ notes: await listNotesForAdmin(deps.db, status as NoteStatus), totals: await noteTotals(deps.db) });
   });
   app.get('/admin/notes/:id/pages', async (c) => {
     const nid = idParam(c, '노트가 없어요.');
@@ -181,6 +193,7 @@ export function registerAdminNoteRoutes(app: App, deps: AppDeps) {
     const { note } = await readBody(c, noteBody);
     return c.json({ note: await reviewNote(deps.db, deps.storage, c.get('user').id, nid, 'approve', note) });
   });
+  app.post('/admin/notes/:id/resume', async (c) => c.json({ note: await reviewNote(deps.db, deps.storage, c.get('user').id, idParam(c, '노트가 없어요.'), 'resume') }));
   for (const action of ['reject', 'suspend'] as const) {
     app.post(`/admin/notes/:id/${action}`, async (c) => {
       const nid = idParam(c, '노트가 없어요.');

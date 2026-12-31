@@ -15,6 +15,7 @@ export const isoTimes: MiddlewareHandler = async (c, next) => {
   const body = await c.res.text();
   const fixed = toIsoTimes(body);
   const headers = new Headers(c.res.headers);
-  headers.delete('content-length');
+  // 길이를 알려야 아주 짧은 답은 압축하지 않는다(app.ts compress)
+  headers.set('content-length', String(Buffer.byteLength(fixed)));
   c.res = new Response(fixed, { status: c.res.status, headers });
 };

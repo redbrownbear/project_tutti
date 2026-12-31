@@ -10,9 +10,11 @@ describe('마감 미루기', () => {
   beforeEach(async () => {
     w = await makeWorld();
   });
-  async function submitted(): Promise<string> {
+  /** 수락한(작성 중) 주문 */
+  async function submitted(accept = true): Promise<string> {
     const id = await w.orderReady(B);
     expect((await w.call('POST', `/orders/${id}/submissions`, B, { mediaId: await w.upload(B) })).status).toBe(201);
+    if (accept) expect((await w.call('POST', `/orders/${id}/review/start`, E)).status).toBe(200);
     return id;
   }
   const order = async (id: string, uid = E) => (await w.json(await w.call('GET', `/orders/${id}`, uid))).order;
@@ -37,6 +39,20 @@ describe('마감 미루기', () => {
     expect((await w.call('POST', `/orders/${id}/extend-deadline`, E)).status).toBe(409);
     const admin = await w.json(await w.call('GET', `/admin/orders?q=${id}`, 'w-admin'));
     expect(admin.orders[0].deadlineExtendedAt).not.toBeNull();
+  });
+
+  it('수락 전에는 수락 기한(3일)을 미룰 수 없다', async () => {
+    const id = await submitted(false);
+    expect((await order(id)).deadlineExtendHours).toBeNull();
+    expect((await w.call('POST', `/orders/${id}/extend-deadline`, E)).status).toBe(409);
+  });
+
+  it('마감을 미뤄도 결제일은 그대로다', async () => {
+    const id = await submitted();
+    const before = await order(id);
+    await w.call('POST', `/orders/${id}/extend-deadline`, E);
+    const after = await order(id);
+    expect([after.paidAt, after.reviewStartedAt, after.createdAt]).toEqual([before.paidAt, before.reviewStartedAt, before.createdAt]);
   });
 
   it('보완 요청으로 멈춘 동안은 남은 시간에 더하고, 정책값이 없거나 마감이 없으면 못 미룬다', async () => {

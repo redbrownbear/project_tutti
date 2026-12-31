@@ -4,10 +4,11 @@ import type { Db } from './db/types.js';
 import type { FileStorage } from './storage.js';
 import type { SocialLoginDeps } from '../modules/auth/social.js';
 import type { PaymentDeps } from '../modules/payments/service.js';
-import type { PayoutDeps } from '../modules/payouts/service.js';
+import type { PayoutDeps } from '../modules/payouts/toss.js';
 import type { PaypleHubDeps } from '../modules/payouts/payple-service.js';
 import type { BankPayoutDeps } from '../modules/payouts/bank.js';
 import type { PushSender } from '../modules/push/service.js';
+import type { TextDeps } from '../modules/texts/service.js';
 import type { LiveKitConfig } from '../modules/video/livekit.js';
 
 /** 서버가 Firebase ID 토큰을 확인한 결과. 사용자 식별은 이 값만 쓴다. */
@@ -43,6 +44,8 @@ export type AppDeps = {
   bankPayout?: BankPayoutDeps | undefined;
   /** FCM 푸시 발송. 없으면 /jobs/push는 503(알림함에는 그대로 쌓인다) */
   push?: PushSender | undefined;
+  /** 알림톡 · 문자(솔라피). 없으면 문자는 나가지 않고 알림함 · 푸시만 */
+  texts?: TextDeps | undefined;
   /** LiveKit Cloud(화상 레슨). 없으면(키를 넣기 전) 입장 API는 503 '준비 중' */
   liveKit?: LiveKitConfig | undefined;
   /** 영상 처리기(얼굴 모자이크 Cloud Run Job) 깨우기. 없으면 예약 실행만 기다린다 */
@@ -76,6 +79,8 @@ export type AppEnv = {
   Variables: {
     user: CurrentUser;
     token: VerifiedToken;
+    /** requireUser를 이미 통과했는지(회원용 · 관리자용은 따로) */
+    authScope: 'member' | 'admin';
   };
 };
 

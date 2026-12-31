@@ -139,12 +139,17 @@ describe('my expert profile', () => {
   });
 
   describe('submit for review', () => {
-    it('needs name, category, lesson target and lesson mode (headline optional · app v14 7 steps)', async () => {
+    it('needs name, one-line intro (required since the 12.27 mock), category, lesson target and lesson mode', async () => {
       await call('POST', '/experts/profile', 'e-empty', {});
       const res = await call('POST', '/experts/profile/submit', 'e-empty');
       expect(res.status).toBe(400);
       expect(await json(res)).toMatchObject({ error: { code: 'expert.incomplete', message: expect.stringContaining('레슨 방식') } });
       await call('PATCH', '/experts/profile', 'e-empty', { displayName: '빈칸', categoryIds: [cat['acting-camera']], lessonGoals: ['hobby'] });
+      expect((await json<{ error: { message: string } }>(await call('POST', '/experts/profile/submit', 'e-empty'))).error.message).toBe('한 줄 소개 · 레슨 방식 항목을 먼저 채워 주세요.');
+      // 한 줄 소개는 24자까지(예전에 길게 적어 둔 것을 그대로 다시 보내는 것만 받는다)
+      const long = await call('PATCH', '/experts/profile', 'e-empty', { headline: '가'.repeat(25) });
+      expect([long.status, (await json<{ error: { code: string } }>(long)).error.code]).toEqual([400, 'expert.headline_too_long']);
+      expect((await call('PATCH', '/experts/profile', 'e-empty', { headline: '가'.repeat(24) })).status).toBe(200);
       const r2 = await call('POST', '/experts/profile/submit', 'e-empty');
       expect(r2.status).toBe(400);
       expect((await json<{ error: { message: string } }>(r2)).error.message).toBe('레슨 방식 항목을 먼저 채워 주세요.');

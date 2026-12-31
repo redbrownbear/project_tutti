@@ -1,5 +1,8 @@
 import { createBoltaClient } from './modules/payouts/accountHolder.js';
+import { hyphenFromEnv } from './modules/payouts/hyphen.js';
 import { createTestTransferClient } from './modules/payouts/testTransfer.js';
+import { createTestIdentityClient } from './modules/payouts/identity.js';
+import { createInicisIdentityClient } from './modules/payouts/inicis.js';
 import { serve } from '@hono/node-server';
 import { baseCorsOrigins, createApp } from './app.js';
 import { applyMigrations, loadMigrations } from './lib/db/migrate.js';
@@ -13,6 +16,9 @@ import { createTossPayoutClient } from './modules/payouts/toss.js';
 import { createPaypleHubClient } from './modules/payouts/payple.js';
 import { parseAccountKey } from './modules/payouts/bank.js';
 import { setTradeForcedOpen } from './lib/trade.js';
+import { setFaceBlurForcedOn } from './lib/faceBlur.js';
+import { createSolapiClient, createTestTextClient } from './modules/texts/solapi.js';
+import { applyPolicyPreset } from './modules/settings/preset.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -32,6 +38,8 @@ const db = createPool(databaseUrl);
 const env = (name: string) => process.env[name]?.trim() || undefined;
 // 거래를 늘 열어 두는 환경(DEV 전용). 정책 trade_open과 상관없이 주문 · 결제를 받는다
 setTradeForcedOpen(env('TRADE_OPEN') === '1');
+// 얼굴 자동 모자이크를 늘 켜 두는 환경(DEV 전용). 정책 face_blur_auto_enabled와 상관없이 올릴 때 맡길 수 있다
+setFaceBlurForcedOn(env('FACE_BLUR_AUTO') === '1');
 const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
 const kakaoKey = env('KAKAO_REST_API_KEY');
 const naverId = env('NAVER_CLIENT_ID');
@@ -104,18 +112,42 @@ const paypleHub =
 // 비어 있으면 자체 정산 계좌 등록 · 대량이체 파일은 503
 const accountKey = parseAccountKey(env('SETTLEMENT_ACCOUNT_KEY'));
 if (env('SETTLEMENT_ACCOUNT_KEY') && !accountKey) console.error('SETTLEMENT_ACCOUNT_KEY must be 32 bytes (hex 64 or base64)');
-// 자동 송금: 송금 업체와 계약하면 BankTransferClient(payouts/bankTransfer.ts)를 만들어 transfer로 넣는다.
+// 자동 송금: 하이픈 값(HYPHEN_*, scripts/set-hyphen-keys.cmd)이 모두 있으면 하이픈으로 보낸다. HYPHEN_ENV=test는 DEV에서만, live는 LIVE에서만 통한다.
 // BANK_TRANSFER_PROVIDER=test는 돈이 나가지 않는 연습용이라 DEV 접속 제한이 켜진 환경에서만 통한다.
 // BOLTA_API_KEY(볼타 개발자센터 키): 있으면 계좌를 등록할 때 은행에 등록된 예금주와 비교한다
 const testTransfer = env('BANK_TRANSFER_PROVIDER') === 'test' && env('DEV_ACCESS') === '1';
+// 정산 계좌 본인인증(PASS 포함): KG이니시스 통합인증 키가 모두 있으면 진짜 인증 창(scripts/set-inicis-keys.cmd).
+// 없을 때 IDENTITY_PROVIDER=test는 적은 이름을 그대로 인증된 것으로 치는 연습용이라 DEV 접속 제한이 켜진 환경에서만 통한다.
+const testIdentity = env('IDENTITY_PROVIDER') === 'test' && env('DEV_ACCESS') === '1';
+const saMid = env('INICIS_SA_MID');
+const saKey = env('INICIS_SA_API_KEY');
+const saIv = env('INICIS_SA_SEED_IV');
+const saReturn = env('INICIS_SA_RETURN_URL');
+const inicisIdentity = saMid && saKey && saIv && saReturn ? createInicisIdentityClient({ mid: saMid, apiKey: saKey, seedIv: saIv, returnUrl: saReturn }) : undefined;
 const boltaKey = env('BOLTA_API_KEY');
 const bankPayout = accountKey
   ? {
       accountKey,
-      transfer: testTransfer ? createTestTransferClient() : undefined,
+      transfer: hyphenFromEnv(env, db) ?? (testTransfer ? createTestTransferClient() : undefined),
       accountHolder: boltaKey ? createBoltaClient(boltaKey) : undefined,
+      identity: inicisIdentity ?? (testIdentity ? createTestIdentityClient() : undefined),
+      webBaseUrl: env('WEB_BASE_URL') ?? `https://${projectId}.web.app`,
     }
   : undefined;
+
+// 알림톡 · 문자(솔라피). 키 · 발신번호가 있으면 실제로 보내고(SOLAPI_PF_ID = 카카오 채널 연동 id, 없으면 문자만),
+// 없으면 DEV에서만 연습용(보내지 않고 기록만). 정책 text_alerts_enabled가 켜져 있어야 나간다
+const solapiKey = env('SOLAPI_API_KEY');
+const solapiSecret = env('SOLAPI_API_SECRET');
+const solapiFrom = env('SOLAPI_SENDER')?.replace(/\D/g, '');
+const devOnly = env('DEV_ACCESS') === '1';
+const textClient =
+  solapiKey && solapiSecret && solapiFrom
+    ? createSolapiClient({ apiKey: solapiKey, apiSecret: solapiSecret, from: solapiFrom, pfId: env('SOLAPI_PF_ID') })
+    : devOnly
+      ? createTestTextClient()
+      : undefined;
+const texts = textClient ? { client: textClient, webBaseUrl: env('WEB_BASE_URL') ?? `https://${projectId}.web.app`, testNumbersOnly: devOnly } : undefined;
 
 // LiveKit Cloud(화상 레슨). 비어 있으면 입장 API만 503 '준비 중'. 비밀은 Secret Manager에서
 const lkUrl = env('LIVEKIT_URL');
@@ -125,9 +157,13 @@ const liveKit = lkUrl && lkKey && lkSecret ? { url: lkUrl, apiKey: lkKey, apiSec
 
 // 개발 환경은 시작할 때 아직 적용하지 않은 마이그레이션을 적용한다(파일마다 트랜잭션 하나).
 if (process.env.MIGRATE_ON_START === '1') {
-  const applied = await applyMigrations(db, await loadMigrations());
+  const migrations = await loadMigrations();
+  const applied = await db.session((conn) => applyMigrations(conn, migrations));
   console.log(applied.length ? `migrations applied: ${applied.join(', ')}` : 'migrations up to date');
 }
+// 환경 초기값(DEV 전용): POLICY_PRESET에 적힌 정책값 · 수수료를 한 번 넣는다. LIVE에는 이 값을 두지 않는다
+const preset = await applyPolicyPreset(db, env('POLICY_PRESET'));
+if (preset.applied) console.log(`policy preset applied: settings [${preset.settings.join(', ')}] fees [${preset.fees.join(', ')}]`);
 
 const app = createApp({
   verifyIdToken: createFirebaseVerifier(projectId),
@@ -137,6 +173,7 @@ const app = createApp({
   payouts,
   paypleHub,
   bankPayout,
+  texts,
   liveKit,
   // 웹 푸시를 눌렀을 때 열 주소의 앞부분
   push: createFcmSender(projectId, env('WEB_BASE_URL') ?? `https://${projectId}.web.app/`),
@@ -170,6 +207,13 @@ const app = createApp({
   ],
 });
 
-serve({ fetch: app.fetch, port }, (info) => {
+const server = serve({ fetch: app.fetch, port }, (info) => {
   console.log(`api listening on :${info.port}`);
+});
+
+// 새 버전 배포 · 인스턴스 줄이기: Cloud Run은 SIGTERM을 보내고 10초 뒤 강제로 끈다. 받던 요청을 마저 끝내고 DB 연결을 돌려준다
+process.once('SIGTERM', () => {
+  console.log('shutting down');
+  setTimeout(() => process.exit(0), 9_000).unref();
+  server.close(() => void db.end().finally(() => process.exit(0)));
 });

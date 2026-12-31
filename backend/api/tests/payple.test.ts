@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PaypleError, createPaypleClient, kstDate, payGoodsName } from '../src/modules/payments/payple.js';
+import { PaypleError, createPaypleClient, kstCompactDate, payGoodsName } from '../src/modules/payments/payple.js';
 import type { PaypleClient, PaypleFields, PaypleTx } from '../src/modules/payments/payple.js';
 import { fakeToss, makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';
@@ -122,7 +122,7 @@ describe('결제(페이플)', () => {
     expect(await orderStatus(orderId)).toBe('waiting_submission');
     const row = await payRow(oid);
     expect(row).toMatchObject({ status: 'done', payment_key: `trade_${oid}` });
-    expect(kstDate(new Date(row.approved_at))).toBe('20261219');
+    expect(kstCompactDate(new Date(row.approved_at))).toBe('20261219');
     const again = await success(oid);
     expect(again.headers.get('location')).toBe(`${WEB}/?paid=${orderId}&done=1`);
     expect(p.calls.filter((c) => c.op === 'confirm')).toHaveLength(1);
@@ -183,11 +183,28 @@ describe('결제(페이플)', () => {
   it('결제 사이에 주문이 취소됐으면 승인 뒤 바로 전액 취소', async () => {
     const orderId = await newOrder();
     const { providerOrderId: oid } = await prepare(orderId);
-    await w.call('POST', `/orders/${orderId}/cancel`, 'buyer1', {});
+    // 승인을 요청한 뒤 응답이 오기 전에 취소됐다
+    const confirm = p.client.confirm;
+    p.client.confirm = async (input) => {
+      await w.call('POST', `/orders/${orderId}/cancel`, 'buyer1', {});
+      return confirm(input);
+    };
     const res = await success(oid);
     expect(res.headers.get('location')).toContain('payfail=');
     expect(p.calls.map((c) => c.op)).toEqual(['confirm', 'cancel']);
     expect(await payRow(oid)).toMatchObject({ status: 'canceled', canceled_krw: 30000 });
+  });
+
+  it('승인 전에 상품 판매가 멈췄거나 주문이 취소됐으면 결제사를 부르지 않는다', async () => {
+    const orderId = await newOrder();
+    const { providerOrderId: oid } = await prepare(orderId);
+    await w.call('PATCH', `/expert-services/${w.services.audio}`, 'w-expert', { status: 'paused' });
+    expect((await success(oid)).headers.get('location')).toContain('payfail=');
+    await w.call('PATCH', `/expert-services/${w.services.audio}`, 'w-expert', { status: 'active' });
+    await w.call('POST', `/orders/${orderId}/cancel`, 'buyer1', {});
+    expect((await success(oid)).headers.get('location')).toContain('payfail=');
+    expect(p.calls).toHaveLength(0);
+    expect(await payRow(oid)).toMatchObject({ status: 'ready' });
   });
 
   it('환불: 페이플로 남은 금액을 취소한다(원거래 결제일로)', async () => {

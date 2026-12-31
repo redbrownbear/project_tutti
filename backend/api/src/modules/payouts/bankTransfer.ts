@@ -1,6 +1,6 @@
 /**
  * 자동 송금 — 승인된 자체 정산 지급을 송금 업체 API(송금대행 · 펌뱅킹)로 보낸다. 업체와 상관없는 부분만 여기 있다.
- * 업체가 정해지면 BankTransferClient를 구현해 index.ts의 bankPayout.transfer에 넣는다.
+ * 업체는 BankTransferClient를 구현해 index.ts의 bankPayout.transfer에 넣는다(하이픈: hyphen.ts).
  *
  * 두 번 보내지 않는 규칙:
  *  1) 보내기 전에 지급을 processing으로 바꾸고 시도를 기록해 커밋한다 → 동시에 눌러도 한 번만 나간다.
@@ -73,7 +73,7 @@ export async function sendBankPayout(db: Db, deps: BankPayoutDeps | undefined, a
     r = await client.send(req);
   } catch (err) {
     // 돈이 나갔는지 알 수 없다 → 묶어 두고 조회로 확인
-    await record(db, id, { result: 'unknown', note: `송금 응답 없음 — ${errText(err)}` });
+    await record(db, id, { result: 'unknown', note: `송금 결과 확인 필요 — ${errText(err)}` });
     return getBankPayout(db, id);
   }
   await apply(db, id, r);
@@ -95,7 +95,7 @@ export async function syncBankTransfers(db: Db, deps: BankPayoutDeps | undefined
       const r = await client.lookup(p.id);
       if (r.state === 'success' || r.state === 'failed') await apply(db, p.id, r);
       else if (p.status === 'processing' && p.stale)
-        await record(db, p.id, { result: 'unknown', note: r.state === 'not_found' ? '송금 업체에서 거래를 찾지 못함' : `${STALE_MIN}분 넘게 처리 중` });
+        await record(db, p.id, { result: 'unknown', note: r.state === 'not_found' ? '송금 업체에서 거래를 찾지 못함' : `${STALE_MIN}분 넘게 처리 중${r.note ? ` — ${r.note}` : ''}` });
     } catch (err) {
       errors += 1;
       console.error('bank transfer sync', p.id, errText(err));

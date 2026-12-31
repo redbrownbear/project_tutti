@@ -42,13 +42,13 @@ describe('큰 분류 · 장르', () => {
   it('five top categories in order, dance · ceo off, consult soon', async () => {
     const { categories } = await json<{ categories: { slug: string; parentId: string | null; isOpen: boolean; genre: string | null; name: string }[] }>(await call('GET', '/categories'));
     const top = categories.filter((c) => !c.parentId);
-    expect(top.map((c) => c.name)).toEqual(['음악', '체육', '아나운서', '연기', '입시컨설팅']);
+    expect(top.map((c) => c.name)).toEqual(['음악', '체육', '언어튜터', '연기', '입시컨설팅']);
     expect(top.find((c) => c.slug === 'consult')?.isOpen).toBe(false);
     const gugak = categories.filter((c) => c.genre === 'gugak').map((c) => c.name);
-    expect(gugak).toEqual(['가야금', '거문고', '해금', '아쟁', '대금', '피리', '단소', '판소리', '민요', '정가', '장구', '북']);
+    expect(gugak).toEqual(['가야금', '거문고', '해금', '아쟁', '대금 · 소금', '피리', '단소', '판소리', '민요', '정가', '장구', '북', '국악 작곡']);
     expect(categories.find((c) => c.slug === 'music-piano')?.genre).toBe('classical');
-    expect(categories.filter((c) => c.genre === 'classical')).toHaveLength(23);
-    expect(categories.filter((c) => c.genre === 'popular')).toHaveLength(14);
+    expect(categories.filter((c) => c.genre === 'classical')).toHaveLength(24);
+    expect(categories.filter((c) => c.genre === 'popular')).toHaveLength(13);
   });
 
   it('filters experts by genre', async () => {
@@ -108,6 +108,7 @@ describe('선생님 프로필 항목', () => {
   });
 
   it('school status only on alumni schools', async () => {
+    await db.query(`update app_settings set value = 'false' where key = 'career_edit_review'`);
     await approvedExpert('pf-3', ['music-piano']);
     const school = (await db.query<{ id: string }>(`insert into schools (name) values ('테스트음대') returning id`)).rows[0]!.id;
     const r = await call('PUT', '/experts/profile/schools', 'pf-3', {
@@ -127,9 +128,9 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
   async function delivered(expertId: string, hours: number) {
     const o = (
       await db.query<{ id: string }>(
-        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, delivered_at)
-         select $1, $2, s.id, '{}', 1000, 'feedback_completed', now() from expert_services s where s.expert_id = $2 and s.kind = 'crit' limit 1 returning id`,
-        [buyer, expertId],
+        `insert into orders (buyer_id, expert_id, service_id, service_snapshot, amount_krw, status, delivered_at, submitted_at)
+         select $1, $2, s.id, '{}', 1000, 'feedback_completed', now(), now() - make_interval(hours => $3) from expert_services s where s.expert_id = $2 and s.kind = 'crit' limit 1 returning id`,
+        [buyer, expertId, hours],
       )
     ).rows[0]!.id;
     await db.query(`insert into order_status_history (order_id, to_status, created_at) values ($1, 'submitted', now() - make_interval(hours => $2))`, [o, hours]);
@@ -233,7 +234,7 @@ describe('선생님 찾기: 필터 · 정렬 · 큐레이션 줄 · 맞춤 추�
     const { expert } = await json(await call('GET', `/experts/${hobby}`));
     // 정책값이 남아 있어도 취미 가격은 내보내지 않는다
     expect(expert.hobby).toEqual({ reviewWords: ['곡 해석', '친절해요'] });
-    expect(expert.policies.order_feedback_deadline_hours).toBe(168);
+    expect(expert.policies.order_feedback_deadline_hours).toBe(120);
     expect(expert.stats.reviewCount).toBe(1);
     expect((await json(await call('GET', `/experts/${plain}`))).expert.hobby).toBeNull();
   });
@@ -318,6 +319,6 @@ describe('관리자: 분야 장르 · 선생님 프로필 항목', () => {
     for (const k of ['curation_loved_min_reviews', 'curation_new_expert', 'note_price_unit_krw', 'lesson_price_unit_krw']) expect(keys).toContain(k);
     expect(keys).not.toContain('hobby_comment_price');
     expect(settings.find((s: any) => s.key === 'curation_new_expert').value).toEqual({ maxDays: 90, maxComments: 40 });
-    expect((await call('PUT', '/admin/settings/hobby_comment_price', 'd-admin', { value: { ratio: 0.5, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000] } })).status).toBe(404);
+    expect((await call('PUT', '/admin/settings/hobby_comment_price', 'd-admin', { value: { ratio: 0.5, minKrw: 20000, roundKrw: 10000, optionsKrw: [20000] }, reason: '테스트' })).status).toBe(404);
   });
 });

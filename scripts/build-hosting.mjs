@@ -1,14 +1,16 @@
-// 호스팅에 올릴 폴더(dist/hosting)를 만든다: 웹(apps/web)을 그대로, 관리자(apps/admin)는 /admin 아래로.
+// 호스팅에 올릴 폴더(dist/hosting)를 만든다: 웹(apps/web)은 그 자리에, 관리자(apps/admin)는 /admin 아래로.
+// 화면 JS · CSS는 묶고 줄여서 assets/에 넣는다(bundle-web.mjs).
 // 관리자를 같은 도메인의 /admin 경로로 열기 위해서다(예: https://lesson-link.co/admin).
 // firebase.json의 predeploy가 배포 직전에 부른다. 로컬 확인 전에도 직접 실행한다.
 //
 // 환경(DEV / LIVE): APP_ENV=dev|live, 없으면 배포 대상 프로젝트(GCLOUD_PROJECT)로 고른다. 기본은 dev.
-//  - live: scripts/hosting-env.mjs의 LIVE 값(Firebase · API 주소)을 config.js 끝에 덧붙인다. 빈 값이 있으면 멈춘다.
+//  - live: scripts/hosting-env.mjs의 LIVE 값(Firebase · API 주소)을 config.js 끝에 덧붙인다(config.js는 index.html 안에 들어간다). 빈 값이 있으면 멈춘다.
 //  - dev: 검색 차단(robots.txt Disallow, <meta name="robots" content="noindex,nofollow">), 로그인부터(requireLogin),
 //         closedHosts(예: lesson-link.co)로 들어오면 /closed.html('준비 중')로 보낸다.
-import { appendFile, cp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bundleApp } from "./bundle-web.mjs";
 import { emptyPaths, hostingEnvs, pickHostingEnv } from "./hosting-env.mjs";
 
 const CLOSED_PAGE = `<!doctype html>
@@ -42,16 +44,15 @@ await cp(path.join(root, "apps/web"), out, { recursive: true, filter: skip });
 await cp(path.join(root, "apps/admin"), path.join(out, "admin"), { recursive: true, filter: skip });
 
 // 환경 표시 + 환경별 값 덧붙이기(config.js가 window.APP_CONFIG를 만든 뒤에 실행된다)
-for (const [dir, isWeb] of [[out, true], [path.join(out, "admin"), false]]) {
+for (const [app, dir, base, isWeb] of [["apps/web", out, "/", true], ["apps/admin", path.join(out, "admin"), "/admin/", false]]) {
   const extra = { env: envName, requireLogin: env.requireLogin === true };
   if (env.overrides) {
     const { webVapidKey, firebase, ...rest } = env.overrides;
     Object.assign(extra, rest, { firebase: isWeb ? { ...firebase, vapidKey: webVapidKey } : firebase });
   }
-  await appendFile(
-    path.join(dir, "js/config.js"),
-    `\n// build-hosting.mjs가 덧붙임(${envName})\nObject.assign(window.APP_CONFIG, ${JSON.stringify(extra)});\n`,
-  );
+  const src = path.join(root, app);
+  const config = `${await readFile(path.join(src, "js/config.js"), "utf8")}\nObject.assign(window.APP_CONFIG, ${JSON.stringify(extra)});`;
+  await bundleApp({ root, src, out: dir, base, config });
 }
 
 // 검색 노출: dev는 막고, live는 index.html 설정 그대로
@@ -64,9 +65,10 @@ if (!env.index) {
   await writeFile(path.join(out, "robots.txt"), "User-agent: *\nDisallow: /\n");
 }
 
-// 개발 사이트 표시: 화면 구석에 'DEV · TEST PAY' 띠(운영과 헷갈리지 않게, 결제는 토스 테스트 키)
+// 개발 사이트 표시: 화면 오른쪽 가장자리 가운데에 'DEV · TEST PAY' 띠(운영과 헷갈리지 않게, 결제는 테스트 키).
+// 아래 구석에 두면 모바일 아래 메뉴 · 관리자 왼쪽 메뉴의 마지막 줄을 가려서 가장자리 가운데로 옮겼다
 if (envName === "dev") {
-  const badge = `<div style="position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;background:#c0392b;color:#fff;font:600 11px/1 system-ui,sans-serif;letter-spacing:.06em;padding:6px 8px;border-radius:4px;opacity:.9">DEV · TEST PAY</div>`;
+  const badge = `<div style="position:fixed;right:0;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;z-index:2147483647;pointer-events:none;background:#c0392b;color:#fff;font:600 10px/1 system-ui,sans-serif;letter-spacing:.06em;padding:8px 4px;border-radius:4px 0 0 4px;opacity:.85">DEV · TEST PAY</div>`;
   for (const file of [indexHtml, path.join(out, "admin/index.html")]) {
     const html = await readFile(file, "utf8");
     const marked = html.replace(/<\/body>/, `  ${badge}\n  </body>`);

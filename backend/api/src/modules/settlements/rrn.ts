@@ -6,6 +6,7 @@
  */
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { getSetting } from '../../lib/settings.js';
+import { KST } from '../../lib/sql.js';
 
 export async function rrnOpen(db: SqlExecutor): Promise<boolean> {
   return (await getSetting<boolean>(db, 'tax_rrn_open')) === true;
@@ -53,7 +54,7 @@ export async function purgeRrn(db: SqlExecutor): Promise<number> {
            where o.expert_id = t.user_id and o.provider = 'bank'
              and (o.status in ('pending', 'reviewing', 'approved', 'processing', 'unknown')
                   or (o.status = 'completed'
-                      and date_trunc('year', o.completed_at at time zone 'Asia/Seoul') + make_interval(years => 1 + $1::int, months => 3) > now() at time zone 'Asia/Seoul')))
+                      and date_trunc('year', o.completed_at ${KST}) + make_interval(years => 1 + $1::int, months => 3) > now() ${KST})))
      returning t.user_id`,
     [years],
   );

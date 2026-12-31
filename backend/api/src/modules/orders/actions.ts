@@ -2,14 +2,16 @@
 // 주문 모델 · 조회 · 생성은 service.ts.
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
+import { audit } from '../../lib/audit.js';
 import { ApiError } from '../../lib/errors.js';
 import { refundOrder } from '../payments/service.js';
 import type { PaymentDeps } from '../payments/service.js';
-import { notify } from '../me/notify.js';
+import { notify } from '../notifications/notify.js';
 import { LESSON_CANCEL_REASONS, requireLessonFreeCancel } from './lessons.js';
 import type { LessonCancelReason } from './lessons.js';
-import { transitionOrder } from './orderStates.js';
+import { assertBeforeDeadline, transitionOrder } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
+import { assertHasComments } from './fixRequests.js';
 import { deadlineExtendHours, getOrderFor, getOrderRow } from './service.js';
 import type { OrderDetail } from './service.js';
 
@@ -77,6 +79,7 @@ export async function extendDeadline(db: Db, expertId: string, id: string): Prom
     await tx.query('select 1 from orders where id = $1 for update', [id]);
     const o = await getOrderRow(tx, id);
     if (!o || o.expertId !== expertId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+    await assertBeforeDeadline(tx, id);
     const hours = await deadlineExtendHours(tx, o);
     if (hours === null) throw new ApiError(409, 'order.deadline_not_extendable', '이 주문은 마감을 더 미룰 수 없어요.');
     const secs = Math.round(hours * 3600);
@@ -88,10 +91,7 @@ export async function extendDeadline(db: Db, expertId: string, id: string): Prom
         where id = $1`,
       [id, secs, expertId],
     );
-    const after = (await getOrderRow(tx, id))!;
-    const when = after.dueAt
-      ? new Date(after.dueAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-      : null;
+    const when = dueText((await getOrderRow(tx, id))!.dueAt);
     await notify(tx, o.buyerId, {
       kind: 'order',
       title: `선생님이 코멘트 마감을 ${hours % 24 === 0 ? `${hours / 24}일` : `${hours}시간`} 미뤘어요${when ? ` · 새 마감 ${when}` : ''}`,
@@ -102,10 +102,45 @@ export async function extendDeadline(db: Db, expertId: string, id: string): Prom
   return (await getOrderFor(db, expertId, id))!;
 }
 
-/** 선생님이 보완을 요청한다(접수 · 작성 중 → 보완 요청). 마감이 멈추고, 수강생이 다시 내면 이어진다. */
+const dueText = (dueAt: string | null) =>
+  dueAt ? new Date(dueAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : null;
+
+/**
+ * 운영자가 마감(수락 전이면 수락 기한)을 미룬다. 기한 초과 자동 환불도 새 마감을 따른다. 학생 · 선생님 모두에게 알린다.
+ * 선생님이 미룬 기록 · 횟수(deadline_extension_*)는 건드리지 않는다.
+ */
+export async function extendDeadlineByAdmin(db: Db, adminId: string, id: string, days: number, reason: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.query('select 1 from orders where id = $1 for update', [id]);
+    const o = await getOrderRow(tx, id);
+    if (!o) throw new ApiError(404, 'not_found', '주문이 없어요.');
+    const running = (o.status === 'submitted' || o.status === 'in_review') && o.dueAt !== null;
+    const paused = o.status === 'revision_requested' && o.deadlineRemainingSec !== null;
+    if (!running && !paused) throw new ApiError(409, 'order.deadline_not_extendable', '마감이 걸려 있는 주문이 아니에요.');
+    if (running && Date.parse(o.dueAt!) + days * 86400_000 <= Date.now()) {
+      throw new ApiError(409, 'order.deadline_still_past', '미뤄도 새 마감이 이미 지난 때예요. 일수를 늘려 주세요.');
+    }
+    await tx.query(
+      `update orders set due_at = due_at + make_interval(days => $2), deadline_remaining_s = deadline_remaining_s + $2 * 86400,
+              ops_extended_at = now(), ops_extended_days = ops_extended_days + $2 where id = $1`,
+      [id, days],
+    );
+    const after = (await getOrderRow(tx, id))!;
+    const when = dueText(after.dueAt);
+    const title = `운영팀이 ${o.status === 'submitted' ? '수락 기한' : '코멘트 마감'}을 ${days}일 미뤘어요${when ? ` · 새 ${o.status === 'submitted' ? '기한' : '마감'} ${when}` : ''}`;
+    for (const userId of [o.buyerId, o.expertId]) await notify(tx, userId, { kind: 'order', title, body: o.service.title, link: `#/orders/${id}` });
+    await audit(tx, { actorId: adminId, action: 'order.extend', targetType: 'order', targetId: id, detail: { days, before: o.dueAt, after: after.dueAt, reason } });
+  });
+}
+
+/** 선생님이 보완을 요청한다(수락한 뒤, 작성 중 → 보완 요청). 마감이 멈추고, 수강생이 다시 내면 이어진다. */
 export async function requestRevision(db: Db, expertId: string, id: string, reason: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
     await requireParty(tx, id, expertId, 'expert');
+    // 수락 전에는 자료를 볼 수 없다. 수락 없이 요청만 하면 3일 뒤 코멘트 없이 정산되는 구멍도 막는다
+    const o = (await tx.query<{ accepted: boolean }>('select review_started_at is not null as accepted from orders where id = $1 for update', [id])).rows[0];
+    if (!o?.accepted) throw new ApiError(409, 'order.not_accepted', '주문을 수락한 뒤에 자료를 다시 요청할 수 있어요.');
+    await assertBeforeDeadline(tx, id);
     await transitionOrder(tx, id, 'revision_requested', { actor: 'expert', userId: expertId, reason });
   });
   return (await getOrderFor(db, expertId, id))!;
@@ -128,6 +163,12 @@ export async function reportOrderIssue(db: Db, buyerId: string, id: string, reas
       throw new ApiError(409, 'order.invalid_transition', '피드백이 도착한 주문만 신고할 수 있어요.');
     }
     if (o.issue_reported_at) throw new ApiError(409, 'order.issue_already_reported', '이미 문제를 알려 주셨어요.');
+    // 보완 요청이 운영팀으로 넘어가 확인 중이면 새 신고를 만들지 않는다(처리 전인 신고는 주문마다 하나)
+    const open = await tx.query(
+      `select 1 from reports where reporter_id = $1 and target_type = 'order' and target_id = $2 and status in ('open', 'reviewing')`,
+      [buyerId, id],
+    );
+    if (open.rows.length) throw new ApiError(409, 'order.issue_already_reported', '운영팀이 이미 이 주문을 확인하고 있어요.');
     await tx.query('update orders set issue_reported_at = now() where id = $1', [id]);
     await tx.query(
       `insert into reports (reporter_id, target_type, target_id, reason) values ($1, 'order', $2, $3)`,
@@ -141,6 +182,8 @@ export async function reportOrderIssue(db: Db, buyerId: string, id: string, reas
 export async function startReview(db: Db, expertId: string, id: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
     await requireParty(tx, id, expertId, 'expert');
+    await tx.query('select 1 from orders where id = $1 for update', [id]);
+    await assertBeforeDeadline(tx, id);
     await transitionOrder(tx, id, 'in_review', { actor: 'expert', userId: expertId });
   });
   return (await getOrderFor(db, expertId, id))!;
@@ -150,14 +193,9 @@ export async function startReview(db: Db, expertId: string, id: string): Promise
 export async function finishReview(db: Db, expertId: string, id: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
     await requireParty(tx, id, expertId, 'expert');
-    const count = (
-      await tx.query<{ n: number }>(
-        `select count(*)::int as n from comments c join submissions s on s.id = c.submission_id
-          where s.order_id = $1 and c.deleted_at is null`,
-        [id],
-      )
-    ).rows[0]!.n;
-    if (count === 0) throw new ApiError(409, 'review.no_comments', '코멘트를 하나 이상 남긴 뒤 보낼 수 있어요.');
+    await tx.query('select 1 from orders where id = $1 for update', [id]);
+    await assertBeforeDeadline(tx, id);
+    await assertHasComments(tx, id);
     await transitionOrder(tx, id, 'feedback_completed', { actor: 'expert', userId: expertId });
   });
   return (await getOrderFor(db, expertId, id))!;
@@ -167,6 +205,11 @@ export async function finishReview(db: Db, expertId: string, id: string): Promis
 export async function completeOrder(db: Db, buyerId: string, id: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
     await requireParty(tx, id, buyerId, 'buyer');
+    await tx.query('select 1 from orders where id = $1 for update', [id]);
+    const o = await getOrderRow(tx, id);
+    // 보완 답을 기다리거나 운영팀이 확인하는 동안에는 확정(정산)되지 않는다 — 자동 확정과 같은 기준(웹 v17)
+    if (o?.opsReview) throw new ApiError(409, 'order.under_review', '운영팀 확인이 끝나면 확인할 수 있어요.');
+    if (o?.lastFix?.status === 'waiting') throw new ApiError(409, 'order.fix_waiting', '선생님이 보완 요청에 답한 뒤에 확인할 수 있어요.');
     await transitionOrder(tx, id, 'completed', { actor: 'buyer', userId: buyerId });
   });
   return (await getOrderFor(db, buyerId, id))!;

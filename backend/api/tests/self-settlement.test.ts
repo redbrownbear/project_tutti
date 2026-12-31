@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { decryptAccount } from '../src/modules/payouts/bank.js';
+import { freshDb } from './helpers.js';
+import { decryptAccount } from '../src/lib/crypto.js';
 import { computeWithholding } from '../src/modules/settlements/tax.js';
 import { fakeToss, makeWorld } from './fixtures.js';
 import type { World } from './fixtures.js';
@@ -227,5 +228,28 @@ describe('자체 정산(원천징수 · 검토 · 승인 · 대량이체 · 차�
     const rules = (await w.json(res)).rules.filter((r: any) => r.incomeType === 'business');
     expect(rules).toHaveLength(2);
     expect(rules.filter((r: any) => r.effectiveTo === null)).toHaveLength(1);
+  });
+
+  it('세율 인하(0100): 2027-01-01 지급분부터 사업소득 2% + 0.2%, 그 전은 3% + 0.3%, 기타소득은 그대로', async () => {
+    const db = await freshDb();
+    const at = async (type: string, t: string) =>
+      (
+        await db.query<{ income_rate_bp: number; local_rate_bp: number }>(
+          `select income_rate_bp, local_rate_bp from tax_rules
+            where income_type = $1 and effective_from <= $2::timestamptz and (effective_to is null or effective_to > $2::timestamptz)`,
+          [type, t],
+        )
+      ).rows;
+    expect(await at('business', '2027-01-01T00:00:00+09:00')).toEqual([{ income_rate_bp: 200, local_rate_bp: 20 }]);
+    expect(await at('business', '2030-06-01T00:00:00+09:00')).toEqual([{ income_rate_bp: 200, local_rate_bp: 20 }]);
+    if (Date.now() < Date.parse('2027-01-01T00:00:00+09:00')) expect(await at('business', '2026-12-31T23:59:59+09:00')).toEqual([{ income_rate_bp: 300, local_rate_bp: 30 }]);
+    expect((await db.query(`select 1 from tax_rules where income_type = 'business' and effective_to is null`)).rows).toHaveLength(1);
+    expect(await at('other', '2027-06-01T00:00:00+09:00')).toEqual([{ income_rate_bp: 800, local_rate_bp: 80 }]);
+
+    // 예정 세율이 있을 때 관리자가 세율을 바꾸면 예정분은 지우고 새 세율 하나만 열어 둔다
+    await w.db.query(`update tax_rules set effective_to = now() + interval '1 day' where income_type = 'business'`);
+    await w.db.query(`insert into tax_rules (income_type, income_rate_bp, local_rate_bp, effective_from) values ('business', 200, 20, now() + interval '1 day')`);
+    const rules = (await w.json(await w.call('POST', '/admin/tax-rules', A, { incomeType: 'business', incomeRateBp: 250, localRateBp: 25 }))).rules.filter((r: any) => r.incomeType === 'business');
+    expect(rules.map((r: any) => [r.incomeRateBp, r.effectiveTo === null])).toEqual([[250, true], [300, false]]);
   });
 });

@@ -10,6 +10,8 @@ import type { OrderStatus } from '../orders/orderStates.js';
 
 export type MyFile = {
   id: string;
+  /** 올릴 때의 파일 이름. 예전에 올린 것은 null */
+  fileName: string | null;
   fileType: string;
   mimeType: string;
   fileSize: number;
@@ -21,10 +23,14 @@ export type MyFile = {
   deletable: boolean;
 };
 
+/** 낸 파일을 지워도 되는 주문(결제 전이거나 끝난 주문) */
+const done = (s: OrderStatus | null) => s === null || ['pending_payment', 'completed', 'cancelled', 'refunded'].includes(s);
+
 /** 내가 제출용으로 올린 파일(연주 · 악보). 지운 것 · 올리다 만 것은 빼고 최신 먼저. */
 export async function listMyFiles(db: SqlExecutor, userId: string): Promise<MyFile[]> {
   const { rows } = await db.query<{
     id: string;
+    file_name: string | null;
     file_type: string;
     mime_type: string;
     file_size: string;
@@ -35,7 +41,7 @@ export async function listMyFiles(db: SqlExecutor, userId: string): Promise<MyFi
     title: string | null;
     order_status: OrderStatus | null;
   }>(
-    `select m.id, m.file_type, m.mime_type, m.file_size::text, m.status, m.uploaded_at::text, m.expires_at::text,
+    `select m.id, m.file_name, m.file_type, m.mime_type, m.file_size::text, m.status, m.uploaded_at::text, m.expires_at::text,
             o.id as order_id, o.service_snapshot->>'title' as title, o.status as order_status
        from media_files m
        left join lateral (
@@ -46,9 +52,9 @@ export async function listMyFiles(db: SqlExecutor, userId: string): Promise<MyFi
       order by m.created_at desc limit 200`,
     [userId],
   );
-  const done = (s: OrderStatus | null) => s === null || ['completed', 'cancelled', 'refunded'].includes(s);
   return rows.map((r) => ({
     id: r.id,
+    fileName: r.file_name,
     fileType: r.file_type,
     mimeType: r.mime_type,
     fileSize: Number(r.file_size),
@@ -65,7 +71,16 @@ export async function deleteMyFile(db: Db, storage: FileStorage | undefined, use
   const f = (await listMyFiles(db, userId)).find((x) => x.id === fileId);
   if (!f) throw new ApiError(404, 'not_found', '파일이 없어요.');
   if (!f.deletable) throw new ApiError(409, 'media.in_use', '진행 중인 주문에 낸 파일이라 지금은 지울 수 없어요.');
-  const path = (await db.query<{ storage_path: string }>('select storage_path from media_files where id = $1', [fileId])).rows[0]!.storage_path;
+  // 결제 전 신청에 낸 파일도 지울 수 있다. 지우는 사이에 결제되지 않게 주문을 잠그고 다시 본 뒤 만료로 바꾼다(결제 직전 확인이 막는다)
+  const path = await db.transaction(async (tx) => {
+    if (f.order) {
+      const o = (await tx.query<{ status: OrderStatus }>('select status from orders where id = $1 for update', [f.order.id])).rows[0];
+      if (o && !done(o.status)) throw new ApiError(409, 'media.in_use', '진행 중인 주문에 낸 파일이라 지금은 지울 수 없어요.');
+    }
+    return (
+      await tx.query<{ storage_path: string }>(`update media_files set status = 'expired' where id = $1 returning storage_path`, [fileId])
+    ).rows[0]!.storage_path;
+  });
   try {
     if (!storage) throw new Error('storage unavailable');
     await storage.delete(path);

@@ -4,20 +4,17 @@
  * 플랫폼은 돈을 직접 보내지 않는다. 선생님 계좌를 토스 셀러로 등록하고, 지급 대상 정산을 선생님별로 모아 토스에 지급을 요청한다.
  * 지급 결과(완료 · 실패)는 웹훅이나 관리자 '상태 확인'으로 토스에 다시 물어서 반영한다.
  */
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { TossError } from '../payments/toss.js';
-import type { SellerStatus, TossPayout, TossPayoutClient, TossPayoutStatus } from './toss.js';
-import { verifyWebhookSignature, jweDecrypt } from './toss.js';
+import type { PayoutDeps, SellerStatus, TossPayout, TossPayoutStatus } from './toss.js';
+import { jweDecrypt, PAYABLE_SELLER, verifyWebhookSignature } from './toss.js';
 import { applySeller } from './accounts.js';
-
-export type PayoutDeps = { client: TossPayoutClient; securityKey: string };
 
 /** 통장에 찍히는 적요(최대 7자) */
 const TRANSACTION_DESCRIPTION = '레슨링크정산';
-/** 지급을 요청할 수 있는 셀러 상태 */
-export const PAYABLE_SELLER: SellerStatus[] = ['PARTIALLY_APPROVED', 'APPROVED'];
 
 // --- 지급 -----------------------------------------------------------------------------------------
 
@@ -275,10 +272,7 @@ export async function createPayouts(db: Db, deps: PayoutDeps, adminId: string, i
       created.push(pid);
     }
     if (created.length > 0) {
-      await tx.query(
-        `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'payout.create', 'payout', null, $2)`,
-        [adminId, JSON.stringify({ payoutIds: created, ...input })],
-      );
+      await audit(tx, { actorId: adminId, action: 'payout.create', targetType: 'payout', detail: { payoutIds: created, ...input } });
     }
   });
 

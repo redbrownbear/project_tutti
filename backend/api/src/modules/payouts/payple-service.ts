@@ -6,6 +6,7 @@
  *       같은 그룹키를 한 번에 실행(ALL)한다. 실행 응답은 접수일 뿐이고 결과는 웹훅 · 건별 조회로 반영한다.
  * 지급 상태: creating(대기 등록 전 · 응답 못 받음) → requested(대기 등록됨, 실행 전) → in_progress(실행 접수) → completed / failed.
  */
+import { audit } from '../../lib/audit.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
@@ -309,10 +310,7 @@ export async function createPayplePayouts(db: Db, deps: PaypleHubDeps, adminId: 
       created.push(pid);
     }
     if (created.length > 0) {
-      await tx.query(
-        `insert into audit_logs (actor_id, action, target_type, target_id, detail) values ($1, 'payout.create', 'payout', null, $2)`,
-        [adminId, JSON.stringify({ payoutIds: created, provider: 'payple' })],
-      );
+      await audit(tx, { actorId: adminId, action: 'payout.create', targetType: 'payout', detail: { payoutIds: created, provider: 'payple' } });
     }
   });
 

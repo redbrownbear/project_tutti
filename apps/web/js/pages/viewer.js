@@ -1,6 +1,7 @@
 // 제출물 보기 · 코멘트 — 원본은 5분짜리 보기 주소로 재생하고, 영상 · 녹음 원본은 정해진 횟수만큼 내려받을 수 있다.
 // 선생님은 작성 중(in_review)일 때 시간 · 위치 · 일반 코멘트와 쪽별 필기 이미지 · 평점 · 한줄평을 남긴다.
 // 수강생은 코멘트가 도착한 뒤에 필기 이미지 · 평점을 본다(서버가 그 전에는 주지 않는다).
+import { imslpBox } from "../imslp.js";
 import { api } from "../api.js";
 import { MEDIA_TYPE } from "../labels.js";
 import { t as tr } from "../shared/i18n.js";
@@ -50,7 +51,7 @@ export async function viewerPage(el, { params }) {
         ${!s.youtube && !s.media.expired && (s.media.fileType === "video" || s.media.fileType === "audio") ? html`<p><button type="button" class="b sm" id="dl">${tr("viewer.download")}</button> <small class="note">${tr("viewer.download_note")}</small></p>` : ""}</div>
         <div class="cols"><div>
           <div class="pn player" id="player">${s.media.expired ? state.empty(tr("viewer.expired"), tr("viewer.expired_sub")) : state.loading(tr("viewer.opening"))}</div>
-          ${s.score ? html`<div class="pn"><h3>${tr("viewer.uploaded_score")}</h3><div id="score">${s.score.expired ? state.empty(tr("viewer.score_expired")) : state.loading(tr("viewer.score_opening"))}</div></div>` : ""}
+          ${s.score ? html`<div class="pn"><h3>${tr("viewer.uploaded_score")}</h3><div id="score">${s.score.expired ? state.empty(tr("viewer.score_expired")) : state.loading(tr("viewer.score_opening"))}</div></div>` : s.scoreImslp ? html`<div class="pn"><h3>${tr("viewer.uploaded_score")}</h3>${imslpBox(s, "margin:0")}</div>` : ""}
           <div class="pn"><h3>${tr("viewer.pages_title")}</h3><div id="pages"></div></div>
         </div><aside class="stick">
           <div class="pn"><h3>${tr("viewer.comments")} <small id="cnt"></small></h3><div id="list"></div></div>

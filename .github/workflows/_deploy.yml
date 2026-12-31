@@ -24,6 +24,8 @@ on:
       test_auto_approve_emails: { type: string, required: false }  # 심사 신청하면 바로 승인하는 테스트 선생님(PG 심사용)
       admin_bootstrap_emails: { type: string, required: false }  # 관리자 역할을 처음 받을 회사 Google 이메일(쉼표 구분). 관리자 웹에 들어올 때 준다
       trade_open: { type: string, required: false }          # "1"이면 정책 trade_open과 상관없이 거래를 늘 연다(TRADE_OPEN=1). DEV 전용, LIVE는 비운다
+      face_blur_auto: { type: string, required: false }      # "1"이면 정책 face_blur_auto_enabled와 상관없이 얼굴 자동 모자이크를 늘 켠다(FACE_BLUR_AUTO=1). DEV 전용, LIVE는 비운다
+      policy_preset: { type: string, required: false }       # 이 환경 DB에 한 번 넣을 정책값 · 수수료(JSON, POLICY_PRESET). DEV 전용, LIVE는 비운다. 값에 | 를 쓰지 않는다
       target: { type: string, default: "" }            # 수동 실행: all | api | web. 비면 바뀐 파일로 판단
 
 jobs:
@@ -64,7 +66,7 @@ jobs:
             api=false; web=false
             if echo "$files" | grep -qE '^(backend/api/|database/migrations/|infra/gcs/|Dockerfile$|\.gcloudignore$)'; then api=true; fi
             if echo "$files" | grep -qE '^\.github/workflows/(_deploy|deploy|deploy-live)\.yml$'; then api=true; web=true; fi
-            if echo "$files" | grep -qE '^(apps/web/|apps/admin/|i18n/|firebase\.json$|\.firebaserc$|scripts/(build-hosting|hosting-env)\.mjs$)'; then web=true; fi
+            if echo "$files" | grep -qE '^(apps/web/|apps/admin/|i18n/|firebase\.json$|\.firebaserc$|scripts/((build-hosting|bundle-web|hosting-env)\.mjs|package(-lock)?\.json)$)'; then web=true; fi
           fi
           echo "api=$api" >> "$GITHUB_OUTPUT"; echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "[$APP_ENV] API 배포: $api / 웹 배포: $web"
@@ -108,15 +110,19 @@ jobs:
           TEST_APPROVES: ${{ inputs.test_auto_approve_emails }}
           ADMIN_BOOTSTRAP: ${{ inputs.admin_bootstrap_emails }}
           TRADE_OPEN: ${{ inputs.trade_open }}
+          FACE_BLUR_AUTO: ${{ inputs.face_blur_auto }}
+          POLICY_PRESET: ${{ inputs.policy_preset }}
         run: |
           # 쉼표가 든 값이 있어서 구분자를 |로 바꾼다(^|^)
           vars="^|^CORS_ORIGINS=$CORS|WEB_BASE_URL=$WEB_BASE"
-          if [ -n "$DEV_ACCOUNTS" ]; then vars="$vars|BANK_TRANSFER_PROVIDER=test|DEV_ACCESS=1|DEV_ACCESS_ACCOUNTS=$DEV_ACCOUNTS|DEV_ADMIN_ACCOUNTS=$DEV_ADMINS"; fi
+          if [ -n "$DEV_ACCOUNTS" ]; then vars="$vars|BANK_TRANSFER_PROVIDER=test|IDENTITY_PROVIDER=test|DEV_ACCESS=1|DEV_ACCESS_ACCOUNTS=$DEV_ACCOUNTS|DEV_ADMIN_ACCOUNTS=$DEV_ADMINS"; fi
           if [ -n "$DEV_DOMAINS" ]; then vars="$vars|DEV_ACCESS_DOMAINS=$DEV_DOMAINS"; fi
           if [ -n "$TEST_LOGINS" ]; then vars="$vars|TEST_LOGIN_EMAILS=$TEST_LOGINS"; fi
           if [ -n "$TEST_APPROVES" ]; then vars="$vars|TEST_AUTO_APPROVE_EMAILS=$TEST_APPROVES"; fi
           if [ -n "$ADMIN_BOOTSTRAP" ]; then vars="$vars|ADMIN_BOOTSTRAP_EMAILS=$ADMIN_BOOTSTRAP"; fi
           if [ -n "$TRADE_OPEN" ]; then vars="$vars|TRADE_OPEN=$TRADE_OPEN"; fi
+          if [ -n "$FACE_BLUR_AUTO" ]; then vars="$vars|FACE_BLUR_AUTO=$FACE_BLUR_AUTO"; fi
+          if [ -n "$POLICY_PRESET" ]; then vars="$vars|POLICY_PRESET=$POLICY_PRESET"; fi
           gcloud run deploy lessonnote-api --source . --region "$REGION" --project "$PROJECT" --quiet \
             --update-env-vars "$vars"
           gcloud run services describe lessonnote-api --region "$REGION" --project "$PROJECT" \
@@ -142,6 +148,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # 묶기(build-hosting.mjs)는 없는 이름을 잡아내지 못하므로, 가져오지 않고 쓴 이름이 있으면 여기서 멈춘다
+      - name: 화면 JS 검사(없는 이름)
+        run: node scripts/check-web-js.mjs
+      - name: 화면 묶는 도구(esbuild)
+        run: npm ci --prefix scripts --no-audit --no-fund
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ inputs.wif_provider }}
