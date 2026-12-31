@@ -1,11 +1,12 @@
 // 추천인 순위 · 추천 보상(어드민 v8 12.27).
 // 순위: 선생님을 추천한 회원마다 추천한 선생님 수 · 그 선생님들의 매출(정산 확정분) · 추천 보상.
 // 보상 지급: 선생님을 직접 추천한 분에게 주는 보상(추천한 선생님 결제 금액의 %, 플랫폼 수수료에서).
-// 정산이 지급 대상이 되면 보상도 지급 대상이 된다. 실제 이체는 운영팀이 직접 하고 '지급 완료'로 기록한다
+// 정산이 지급 대상이 되면 보상도 지급 대상이 된다. 추천한 분마다 한 달 치를 모아 운영팀이 직접 이체하고,
+// 한 번에 '지급 완료'로 기록한다
 // (보상 받을 계좌 등록 방식은 아직 정하지 않음). 지급 전에 환불되면 자동으로 취소된다.
 import { api } from "../api.js";
 import { dateText } from "../dates.js";
-import { busy, confirmDialog, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
+import { busy, confirmDialog, esc, html, state, toast, view, won } from "../shared/ui.js";
 import { downloadCsv, instrumentOptions, krw, kstToday, link, MONTH_OPTIONS, onFilter, onTabs, select, tabsHtml, yearOptions } from "./kit.js";
 
 const TABS = [
@@ -85,43 +86,70 @@ async function rankList(el, query) {
   };
 }
 
+/** 이번 달부터 12달. 기본은 지난달(한 달이 끝난 뒤 그 달 치를 보낸다) */
+function payMonths() {
+  const { year, month } = kstToday();
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(year, month - 1 - i, 1));
+    return [d.toISOString().slice(0, 7), `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월까지`];
+  });
+}
+
 async function payList(el, query) {
   const tab = NAME[query.status] ? query.status : "payable";
-  el.innerHTML = String(html`<form class="bar">${select("status", "상태", TABS, tab)}</form>
-    <div id="list"></div><p style="margin-top:12px;font-size:13px;color:var(--dim)">보상 비율과 이벤트 기간은 <a class="lk" href="#/policies">정책</a>에서 바꿔요. 이벤트 기간 안에 결제된 주문만 보상해요.</p>`);
-  onFilter(el.querySelector("form"), (v) => (location.hash = link("/referrals", { tab: "pay", status: v.status })));
+  const months = payMonths();
+  const month = months.some(([k]) => k === query.month) ? query.month : months[1][0];
+  const paying = tab === "payable";
+  el.innerHTML = String(html`<form class="bar">${select("status", "상태", TABS, tab)}${paying ? select("month", "쌓인 달", months, month) : ""}</form>
+    <div id="list"></div><p style="margin-top:12px;font-size:13px;color:var(--dim)">${paying ? "추천한 분마다 고른 달까지 쌓인 보상을 모아 한 번에 보내요. 앞 달에 보내지 않은 보상도 함께 들어가요. " : ""}보상 비율과 이벤트 기간은 <a class="lk" href="#/policies">정책</a>에서 바꿔요. 이벤트 기간 안에 결제된 주문만 보상해요.</p>`);
+  onFilter(el.querySelector("form"), (v) => (location.hash = link("/referrals", { tab: "pay", status: v.status, month: v.month })));
   const listEl = el.querySelector("#list");
+  return paying ? payoutList(listEl, month, months.find(([k]) => k === month)[1]) : rewardList(listEl, tab);
+}
+
+async function payoutList(listEl, month, monthName) {
   let rows = [];
   const draw = () =>
-    view(listEl, () => api.referralRewards(tab), ({ rewards }) => {
-      rows = rewards;
-      if (!rewards.length) return state.empty(`${NAME[tab]} 보상이 없어요`);
-      const sum = rewards.reduce((a, r) => a + r.amountKrw, 0);
-      return html`<div class="bar"><span class="cnt">${rewards.length}건 · 보상 ${won(sum)}</span></div>
-        <div class="tw"><table class="t"><colgroup><col style="width:20%"><col style="width:14%"><col><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:9%"><col style="width:11%"></colgroup>
-        <thead><tr><th>추천한 분</th><th>선생님</th><th>주문</th><th>결제</th><th>수수료</th><th>보상</th><th>상태</th><th></th></tr></thead>
-        <tbody>${rewards.map((r) => html`<tr><td><b>${r.referrer.displayName || "(이름 없음)"}</b><br><span class="cnt">${r.referrer.email ?? ""}</span></td><td>${r.expert.displayName || "-"}</td>
-          <td>${r.orderTitle ?? "-"}<br><span class="cnt">${dateText(r.createdAt)}${r.paidAt ? ` · 지급 ${dateText(r.paidAt)}` : ""}${r.cancelledAt ? ` · 취소 ${dateText(r.cancelledAt)}` : ""}${r.paidNote ? ` · ${r.paidNote}` : ""}</span></td>
-          <td>${won(r.grossKrw)}</td><td>${won(r.feeKrw)}</td><td><b>${won(r.amountKrw)}</b><br><span class="cnt">${r.rewardPct}%</span></td>
-          <td><span class="chip ${CHIP[r.status] ?? ""}">${NAME[r.status] ?? r.status}</span></td>
-          <td>${r.status === "payable" ? html`<button type="button" class="btn" data-paid="${r.id}">지급 완료</button>` : raw("")}</td></tr>`)}</tbody></table></div>`;
+    view(listEl, () => api.referralPayouts(month), ({ payouts }) => {
+      rows = payouts;
+      if (!payouts.length) return state.empty(`${monthName} 쌓인 지급할 보상이 없어요`);
+      const sum = payouts.reduce((a, r) => a + r.amountKrw, 0);
+      return html`<div class="bar"><span class="cnt">${payouts.length}명 · 보상 ${won(sum)}</span></div>
+        <div class="tw"><table class="t"><colgroup><col><col style="width:18%"><col style="width:14%"><col style="width:18%"><col style="width:14%"></colgroup>
+        <thead><tr><th>추천한 분</th><th class="num">추천받은 선생님</th><th class="num">주문</th><th class="num">보낼 보상</th><th></th></tr></thead>
+        <tbody>${payouts.map((r) => html`<tr><td><b>${r.referrer.displayName || "(이름 없음)"}</b><br><span class="cnt">${r.referrer.email ?? ""}</span></td><td class="num">${r.teachers}명</td><td class="num">${r.count}건</td>
+          <td class="num"><b>${won(r.amountKrw)}</b></td><td><button type="button" class="btn" data-paid="${r.referrer.id}">지급 완료</button></td></tr>`)}</tbody></table></div>`;
     });
   await draw();
   listEl.onclick = async (e) => {
     const b = e.target.closest("[data-paid]");
-    const r = b && rows.find((x) => x.id === b.dataset.paid);
+    const r = b && rows.find((x) => x.referrer.id === b.dataset.paid);
     if (!r) return;
     const v = await confirmDialog({
       title: "추천 보상 지급 완료로 기록",
-      body: `${esc(r.referrer.displayName || r.referrer.email || "추천한 분")} · ${won(r.amountKrw)}<br>직접 이체를 마친 뒤에 눌러 주세요.`,
+      body: `${esc(r.referrer.displayName || r.referrer.email || "추천한 분")} · ${monthName} ${r.count}건 · ${won(r.amountKrw)}<br>직접 이체를 마친 뒤에 눌러 주세요.`,
       fields: [{ key: "note", label: "메모(이체 번호 등, 선택)", type: "textarea" }],
       ok: "지급 완료",
     });
     if (!v) return;
     await busy(b, async () => {
-      await api.markReferralRewardPaid(r.id, v.note?.trim() || undefined);
+      await api.markReferralPayoutPaid({ referrerId: r.referrer.id, month, amountKrw: r.amountKrw, note: v.note?.trim() || undefined });
       toast("지급 완료로 기록했어요");
       draw();
     });
   };
+}
+
+function rewardList(listEl, tab) {
+  return view(listEl, () => api.referralRewards(tab), ({ rewards }) => {
+    if (!rewards.length) return state.empty(`${NAME[tab]} 보상이 없어요`);
+    const sum = rewards.reduce((a, r) => a + r.amountKrw, 0);
+    return html`<div class="bar"><span class="cnt">${rewards.length}건 · 보상 ${won(sum)}</span></div>
+      <div class="tw"><table class="t"><colgroup><col style="width:22%"><col style="width:16%"><col><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup>
+      <thead><tr><th>추천한 분</th><th>선생님</th><th>주문</th><th>결제</th><th>수수료</th><th>보상</th><th>상태</th></tr></thead>
+      <tbody>${rewards.map((r) => html`<tr><td><b>${r.referrer.displayName || "(이름 없음)"}</b><br><span class="cnt">${r.referrer.email ?? ""}</span></td><td>${r.expert.displayName || "-"}</td>
+        <td>${r.orderTitle ?? "-"}<br><span class="cnt">${dateText(r.createdAt)}${r.paidAt ? ` · 지급 ${dateText(r.paidAt)}` : ""}${r.cancelledAt ? ` · 취소 ${dateText(r.cancelledAt)}` : ""}${r.paidNote ? ` · ${r.paidNote}` : ""}</span></td>
+        <td>${won(r.grossKrw)}</td><td>${won(r.feeKrw)}</td><td><b>${won(r.amountKrw)}</b><br><span class="cnt">${r.rewardPct}%</span></td>
+        <td><span class="chip ${CHIP[r.status] ?? ""}">${NAME[r.status] ?? r.status}</span></td></tr>`)}</tbody></table></div>`;
+  });
 }

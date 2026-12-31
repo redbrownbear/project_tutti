@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import type { App, AppDeps } from '../../lib/context.js';
-import { BadRequest, fail, idParam, readBody } from '../../lib/http.js';
+import { BadRequest, fail, readBody } from '../../lib/http.js';
 import { requireUser } from '../auth/middleware.js';
-import { findReferrer, listReferralRewardsForAdmin, markReferralRewardPaid, REFERRAL_REWARD_STATUSES } from './service.js';
+import { findReferrer, listReferralPayouts, listReferralRewardsForAdmin, markReferralPayoutPaid, REFERRAL_REWARD_STATUSES } from './service.js';
 import type { ReferralRewardStatus } from './service.js';
 
-const paidBody = z.object({ note: z.string().trim().max(500).optional() }).strict();
+const monthText = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
+const paidBody = z
+  .object({ referrerId: z.string().uuid(), month: monthText, amountKrw: z.number().int().positive(), note: z.string().trim().max(500).optional() })
+  .strict();
 
 /** 초대코드 확인(선생님 가입 화면에서 추천한 분 이름을 보여 줄 때). 내 추천 정보는 /me/referral. */
 export function registerReferralRoutes(app: App, deps: AppDeps) {
@@ -28,9 +31,14 @@ export function registerAdminReferralRoutes(app: App, deps: AppDeps) {
     return c.json({ rewards: await listReferralRewardsForAdmin(deps.db, status as ReferralRewardStatus | undefined) });
   });
 
-  app.post('/admin/referral-rewards/:id/mark-paid', async (c) => {
-    const id = idParam(c, '추천 보상이 없어요.');
-    const { note } = await readBody(c, paidBody);
-    return c.json({ reward: await markReferralRewardPaid(deps.db, c.get('user').id, id, note) });
+  app.get('/admin/referral-payouts', async (c) => {
+    const month = monthText.safeParse(c.req.query('month'));
+    if (!month.success) throw new BadRequest('month는 YYYY-MM 형식이어야 해요.');
+    return c.json({ payouts: await listReferralPayouts(deps.db, month.data) });
+  });
+
+  app.post('/admin/referral-payouts/mark-paid', async (c) => {
+    const input = await readBody(c, paidBody);
+    return c.json({ payout: await markReferralPayoutPaid(deps.db, c.get('user').id, input) });
   });
 }

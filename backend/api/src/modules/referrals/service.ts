@@ -4,6 +4,7 @@ import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSettings } from '../../lib/settings.js';
+import { kstDayStart } from '../../lib/sql.js';
 
 /**
  * 추천 보상(2026-12-10 회의 결정).
@@ -281,22 +282,62 @@ export async function listReferralRewardsForAdmin(db: SqlExecutor, status: Refer
   return rows.map(toAdmin);
 }
 
-/** 관리자가 직접 보낸 뒤 지급 완료로 기록한다(지급 대상만, 감사 로그). 보상 받을 계좌 등록 방식은 아직 미정. */
-export async function markReferralRewardPaid(db: Db, adminId: string, id: string, note?: string): Promise<AdminReferralReward> {
-  await db.transaction(async (tx) => {
-    const cur = (
-      await tx.query<{ status: ReferralRewardStatus }>('select status from referral_rewards where id = $1 for update', [id])
-    ).rows[0];
-    if (!cur) throw new ApiError(404, 'not_found', '추천 보상이 없어요.');
-    if (cur.status !== 'payable') {
-      throw new ApiError(409, 'referral_reward.not_payable', '지급 대상인 보상만 지급 완료로 바꿀 수 있어요.');
+/** 그 달(한국 시간, YYYY-MM)이 끝날 때까지 쌓인 지급 대상. 앞 달에 못 보낸 보상도 함께 나간다. $1 = 그 달 1일 */
+const PAYABLE_THROUGH = `rr.status = 'payable' and rr.created_at < ${kstDayStart(`$1::date + interval '1 month'`)}`;
+const monthStart = (month: string) => `${month}-01`;
+
+/** 추천한 분마다 모은 한 달 치 보상(2026-12-27 회의: 한 달 치를 모아 한 번에 지급). */
+export async function listReferralPayouts(db: SqlExecutor, month: string) {
+  const { rows } = await db.query<{ id: string; name: string | null; email: string | null; n: number; teachers: number; amount: string }>(
+    `select rr.referrer_id as id, u.display_name as name, u.email, count(*)::int as n,
+            count(distinct rr.expert_id)::int as teachers, sum(rr.amount_krw)::text as amount
+       from referral_rewards rr join users u on u.id = rr.referrer_id
+      where ${PAYABLE_THROUGH}
+      group by rr.referrer_id, u.display_name, u.email
+      order by sum(rr.amount_krw) desc, rr.referrer_id`,
+    [monthStart(month)],
+  );
+  return rows.map((r) => ({
+    referrer: { id: r.id, displayName: r.name, email: r.email },
+    count: r.n,
+    teachers: r.teachers,
+    amountKrw: Number(r.amount),
+  }));
+}
+
+/**
+ * 관리자가 한 분에게 한 달 치를 직접 보낸 뒤 한 번에 지급 완료로 기록한다(감사 로그). 보상 받을 계좌 등록 방식은 아직 미정.
+ * 화면에서 본 합계(amountKrw)와 지금 합계가 다르면(그사이 환불 · 추가) 아무것도 바꾸지 않는다.
+ */
+export async function markReferralPayoutPaid(
+  db: Db,
+  adminId: string,
+  input: { referrerId: string; month: string; amountKrw: number; note?: string | undefined },
+): Promise<{ count: number; amountKrw: number }> {
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.query<{ id: string; amount: string }>(
+      `select rr.id, rr.amount_krw::text as amount from referral_rewards rr
+        where ${PAYABLE_THROUGH} and rr.referrer_id = $2 order by rr.id for update`,
+      [monthStart(input.month), input.referrerId],
+    );
+    const amountKrw = rows.reduce((a, r) => a + Number(r.amount), 0);
+    if (!rows.length) throw new ApiError(409, 'referral_reward.not_payable', '지급할 추천 보상이 없어요. 목록을 다시 확인해 주세요.');
+    if (amountKrw !== input.amountKrw) {
+      throw new ApiError(409, 'referral_reward.amount_changed', '그사이 보상 금액이 바뀌었어요. 목록을 다시 확인해 주세요.');
     }
-    await tx.query(`update referral_rewards set status = 'paid', paid_at = now(), paid_by = $2, paid_note = $3 where id = $1`, [
-      id,
+    const ids = rows.map((r) => r.id);
+    await tx.query(`update referral_rewards set status = 'paid', paid_at = now(), paid_by = $2, paid_note = $3 where id = any($1::uuid[])`, [
+      ids,
       adminId,
-      note ?? null,
+      input.note || null,
     ]);
-    await audit(tx, { actorId: adminId, action: 'referral_reward.mark_paid', targetType: 'referral_reward', targetId: id, detail: { note: note ?? null } });
+    await audit(tx, {
+      actorId: adminId,
+      action: 'referral_reward.mark_paid',
+      targetType: 'user',
+      targetId: input.referrerId,
+      detail: { month: input.month, amountKrw, rewardIds: ids, note: input.note || null },
+    });
+    return { count: ids.length, amountKrw };
   });
-  return (await db.query<AdminRow>(`${ADMIN_SELECT} where rr.id = $1`, [id])).rows.map(toAdmin)[0]!;
 }

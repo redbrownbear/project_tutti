@@ -184,30 +184,49 @@ describe('추천 보상', () => {
     expect((await myReferral(FRIEND)).totals).toMatchObject({ pendingKrw: 0, cancelledKrw: 900 });
   });
 
-  it('정산이 지급 대상이 되면 보상도 지급 대상, 관리자가 지급 완료로 기록(감사 로그) · 그 뒤 환불은 그대로', async () => {
+  it('정산이 지급 대상이 되면 보상도 지급 대상, 관리자가 한 달 치를 한 번에 지급 완료로 기록(감사 로그) · 그 뒤 환불은 그대로', async () => {
     await myReferral(FRIEND);
     await referExpert();
     await setEvent(-24, 24);
     const orderId = await delivered();
-    const id = (await w.db.query<any>('select id from referral_rewards')).rows[0].id;
-    expect((await w.call('POST', `/admin/referral-rewards/${id}/mark-paid`, ADMIN, {})).status).toBe(409);
+    const second = await delivered();
+    const late = await delivered();
+    const { month, prev } = (await w.db.query<any>(
+      `select to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM') as month, to_char((now() at time zone 'Asia/Seoul') - interval '1 month', 'YYYY-MM') as prev`)).rows[0];
+    // 앞의 두 건은 지난달 마지막 순간 · 두 달 전, 나머지 한 건은 이번 달
+    await w.db.query(`update referral_rewards set created_at = ($2::date::timestamp at time zone 'Asia/Seoul') - interval '1 second' where order_id = $1`, [orderId, `${month}-01`]);
+    await w.db.query(`update referral_rewards set created_at = now() - interval '62 days' where order_id = $1`, [second]);
+    const referrerId = await w.userId(FRIEND);
+    const pay = (body: Record<string, unknown>) => w.call('POST', '/admin/referral-payouts/mark-paid', ADMIN, { referrerId, month: prev, amountKrw: 1800, ...body });
+    expect((await pay({})).status).toBe(409);
     await w.db.query(`update settlements set payable_at = now() - interval '1 minute'`);
     const job = await w.json(await w.call('POST', '/jobs/orders', undefined, undefined, { 'x-jobs-token': JOBS }));
-    expect(job).toMatchObject({ settlementsPayable: 1, referralRewardsPayable: 1 });
+    expect(job).toMatchObject({ settlementsPayable: 3, referralRewardsPayable: 3 });
     const list = await w.json(await w.call('GET', '/admin/referral-rewards?status=payable', ADMIN));
-    expect(list.rewards).toHaveLength(1);
+    expect(list.rewards).toHaveLength(3);
     expect(list.rewards[0]).toMatchObject({ amountKrw: 900, feeKrw: 10000, rewardPct: 3, expert: { id: w.expertId }, orderTitle: 'audio 피드백' });
     expect((await w.call('GET', '/admin/referral-rewards?status=nope', ADMIN)).status).toBe(400);
     expect((await w.call('GET', '/admin/referral-rewards', E)).status).toBe(403);
-    const paid = await w.call('POST', `/admin/referral-rewards/${id}/mark-paid`, ADMIN, { note: '직접 이체' });
-    expect(paid.status).toBe(200);
-    expect((await w.json(paid)).reward.status).toBe('paid');
-    expect((await myReferral(FRIEND)).totals).toMatchObject({ payableKrw: 0, paidKrw: 900 });
-    const log = await w.db.query<any>(`select action from audit_logs where target_id = $1`, [id]);
-    expect(log.rows).toEqual([{ action: 'referral_reward.mark_paid' }]);
+    const payouts = async (m: string) => (await w.json(await w.call('GET', `/admin/referral-payouts?month=${m}`, ADMIN))).payouts;
+    expect(await payouts(prev)).toMatchObject([{ referrer: { id: referrerId }, count: 2, teachers: 1, amountKrw: 1800 }]);
+    expect(await payouts(month)).toMatchObject([{ count: 3, amountKrw: 2700 }]);
+    expect((await w.call('GET', '/admin/referral-payouts?month=2026-13', ADMIN)).status).toBe(400);
+    expect((await w.call('GET', `/admin/referral-payouts?month=${prev}`, E)).status).toBe(403);
+    // 화면에서 본 금액과 다르면 아무것도 바꾸지 않는다
+    expect((await pay({ amountKrw: 900 })).status).toBe(409);
+    expect((await myReferral(FRIEND)).totals).toMatchObject({ payableKrw: 2700, paidKrw: 0 });
+    // 두 번 눌러도 한 번만
+    const twice = await Promise.all([pay({ note: '직접 이체' }), pay({ note: '직접 이체' })]);
+    expect(twice.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await myReferral(FRIEND)).totals).toMatchObject({ payableKrw: 900, paidKrw: 1800 });
+    expect(await payouts(prev)).toEqual([]);
+    const log = await w.db.query<any>(`select target_id, detail from audit_logs where action = 'referral_reward.mark_paid'`);
+    expect(log.rows).toMatchObject([{ target_id: referrerId, detail: { month: prev, amountKrw: 1800, note: '직접 이체' } }]);
+    expect(log.rows[0].detail.rewardIds).toHaveLength(2);
     const { transitionOrder } = await import('../src/modules/orders/orderStates.js');
     await w.db.transaction((tx: any) => transitionOrder(tx, orderId, 'refund_requested', { actor: 'admin', userId: null }));
-    expect((await rewards())[0].status).toBe('paid');
+    const byOrder = Object.fromEntries((await rewards()).map((r) => [r.order_id, r.status]));
+    expect(byOrder).toEqual({ [orderId]: 'paid', [second]: 'paid', [late]: 'payable' });
   });
 
   it('정책 화면: 비율은 15% 이하, 이벤트 시각은 시간대가 있는 ISO 형식', async () => {
