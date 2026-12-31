@@ -36,8 +36,40 @@ jobs:
           if [ -n "$direct" ]; then
             echo "::error::live에 직접 올린 커밋이 있어요. live에는 main 병합만 해야 해요:"; echo "$direct"; exit 1
           fi
-  live:
+  # 0108(devices 표 삭제)을 올리기 전에 한 번: LIVE DB에서 전달 문서 2장의 조회 2개를 읽기만 하고, 하나라도 0이 아니면 여기서 멈춘다.
+  # 지금 떠 있는 서버의 이미지 · 계정으로 잠깐 작업을 만들어 돌리고 지운다. devices 표가 이미 없으면 확인하지 않고 지나간다
+  preflight:
     needs: guard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.LIVE_WIF_PROVIDER || 'projects/855772049370/locations/global/workloadIdentityPools/github/providers/github' }}
+          service_account: ${{ vars.LIVE_DEPLOY_SA || 'github-deploy@project-masters-live.iam.gserviceaccount.com' }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: LIVE DB 확인(읽기만)
+        run: |
+          at="--region asia-northeast3 --project project-masters-live"
+          job="preflight-${GITHUB_RUN_ID}"
+          svc=$(gcloud run services describe lessonnote-api $at --format=json)
+          image=$(jq -r '.spec.template.spec.containers[0].image' <<<"$svc")
+          sa=$(jq -r '.spec.template.spec.serviceAccountName' <<<"$svc")
+          sql=$(jq -r '.spec.template.metadata.annotations["run.googleapis.com/cloudsql-instances"]' <<<"$svc")
+          secret=$(jq -r '.spec.template.spec.containers[0].env[] | select(.name=="DATABASE_URL") | .valueFrom.secretKeyRef | .name + ":" + .key' <<<"$svc")
+          code="eval(Buffer.from('$(base64 -w0 scripts/live-preflight.cjs)','base64').toString())"
+          trap 'gcloud run jobs delete "$job" $at --quiet || true' EXIT
+          gcloud run jobs create "$job" $at --quiet --image "$image" --service-account "$sa" --set-cloudsql-instances "$sql" \
+            --set-secrets "DATABASE_URL=$secret" --max-retries 0 --task-timeout 120s --command node --args="^|^-e|$code"
+          ok=0; gcloud run jobs execute "$job" $at --wait --quiet || ok=1
+          sleep 10
+          gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$job AND textPayload:preflight" --project project-masters-live --limit 5 --format='value(textPayload)' || true
+          exit $ok
+  live:
+    needs: preflight
     uses: ./.github/workflows/_deploy.yml
     permissions:
       contents: read
