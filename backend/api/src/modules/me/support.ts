@@ -80,16 +80,50 @@ export async function createReport(
   return { id: rows[0]!.id, status: rows[0]!.status, createdAt: rows[0]!.created_at };
 }
 
-/** 답변 속 {{ACCEPT_DAYS}} · {{DELIVER_DAYS}}는 지금 정책값(일)으로 바꿔 내보낸다 — 정책을 바꾸면 FAQ도 따라간다 */
+const FAQ_POLICIES = [
+  'order_accept_hours',
+  'order_feedback_deadline_hours',
+  'material_fix_reply_days',
+  'comment_fix_request_days',
+  'comment_fix_request_max',
+  'comment_fix_reply_days',
+  'order_auto_confirm_days',
+  'order_deadline_extension',
+  'crit_included_minutes',
+  'media_max_duration_sec',
+  'upload_limits',
+] as const;
+
+/** 답변에 쓸 수 있는 자리표({{이름}} + 단위). 정책이 비어 있으면 단위까지 `none`으로 바꾼다 */
+function faqValues(s: Record<(typeof FAQ_POLICIES)[number], unknown>): Record<string, { value: number | null; unit: string; none: string }> {
+  const num = (v: unknown, per = 1) => (typeof v === 'number' && v > 0 ? Math.max(1, Math.round(v / per)) : null);
+  const ext = s.order_deadline_extension as { maxCount?: number; hours?: number } | null;
+  const upload = s.upload_limits as { video?: { maxBytes?: number } } | null;
+  const day = (v: number | null) => ({ value: v, unit: '일', none: '정해진 기한' });
+  return {
+    ACCEPT_DAYS: day(num(s.order_accept_hours, 24)),
+    DELIVER_DAYS: day(num(s.order_feedback_deadline_hours, 24)),
+    MATERIAL_DAYS: day(num(s.material_fix_reply_days)),
+    FIX_DAYS: day(num(s.comment_fix_request_days)),
+    FIX_REPLY_DAYS: day(num(s.comment_fix_reply_days)),
+    CONFIRM_DAYS: day(num(s.order_auto_confirm_days)),
+    FIX_COUNT: { value: num(s.comment_fix_request_max), unit: '번', none: '정해진 횟수' },
+    EXTEND_COUNT: { value: num(ext?.maxCount), unit: '번', none: '정해진 횟수' },
+    EXTEND_HOURS: { value: num(ext?.hours), unit: '시간', none: '정해진 시간' },
+    INCLUDED_MINUTES: { value: num(s.crit_included_minutes), unit: '분', none: '정해진 길이' },
+    VIDEO_MINUTES: { value: num(s.media_max_duration_sec, 60), unit: '분', none: '정해진 길이' },
+    VIDEO_GB: { value: num(upload?.video?.maxBytes, 1024 ** 3), unit: 'GB', none: '정해진 용량' },
+  };
+}
+
+/** 답변 속 자리표({{ACCEPT_DAYS}}일 등)는 지금 정책값으로 바꿔 내보낸다 — 정책을 바꾸면 FAQ도 따라간다 */
 export async function listFaqs(db: SqlExecutor) {
   const { rows } = await db.query<{ id: string; category: string; question: string; answer: string }>(
     'select id, category, question, answer from faqs where is_active order by sort_order, created_at',
   );
   if (!rows.some((r) => r.answer.includes('{{'))) return rows;
-  const s = await getSettings(db, ['order_accept_hours', 'order_feedback_deadline_hours']);
-  const days = (h: unknown) => (typeof h === 'number' && h > 0 ? `${Math.max(1, Math.round(h / 24))}일` : '정해진 기한');
-  return rows.map((r) => ({
-    ...r,
-    answer: r.answer.replaceAll('{{ACCEPT_DAYS}}일', days(s.order_accept_hours)).replaceAll('{{DELIVER_DAYS}}일', days(s.order_feedback_deadline_hours)),
-  }));
+  const values = Object.entries(faqValues(await getSettings(db, FAQ_POLICIES)));
+  const fill = (text: string) =>
+    values.reduce((out, [name, v]) => out.replaceAll(`{{${name}}}${v.unit}`, v.value === null ? v.none : `${v.value}${v.unit}`), text);
+  return rows.map((r) => ({ ...r, answer: fill(r.answer) }));
 }

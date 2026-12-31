@@ -264,13 +264,21 @@ describe('마이 페이지', () => {
     expect((await w.call('POST', `/admin/reports/${list.reports[0].id}/resolve`, 'w-admin', { status: 'dismissed', note: '확인했어요' })).status).toBe(200);
     expect((await w.call('POST', `/admin/reports/${list.reports[0].id}/resolve`, 'w-admin', { status: 'resolved', note: '또' })).status).toBe(409);
 
-    // 기본 FAQ 3개: 정책값(수락 · 완료 기한)이 답에 들어간다
+    // 기본 FAQ 18개(0119): 정책값이 답에 들어가고, 정하지 않은 값은 숫자 없이 쓴다
     await w.db.query(`update app_settings set value = '48' where key = 'order_accept_hours'`);
     await w.db.query(`update app_settings set value = '120' where key = 'order_feedback_deadline_hours'`);
     const base = (await w.json(await w.call('GET', '/faqs'))).faqs;
-    expect(base).toHaveLength(3);
-    expect(base[0].answer).toContain('결제 후 2일 안에 수락하고, 수락한 날부터 5일 안에');
+    expect(base).toHaveLength(18);
+    const answer = (q: string) => base.find((f: any) => f.question.startsWith(q)).answer;
+    expect(answer('필기한 악보는')).toContain('결제 후 2일 안에 수락하고, 수락한 날부터 5일 안에');
+    expect(answer('영상은 얼마나')).toContain('90분 · 1GB까지'); // 테스트 설정(fixtures)의 영상 상한은 1GB
+    expect(answer('받은 코멘트에')).toContain('7일 안에 1번까지');
+    expect(answer('주문이 들어오면')).toContain('주문마다 1번까지, 한 번에 24시간');
     expect(JSON.stringify(base)).not.toContain('{{');
+    await w.db.query(`delete from app_settings where key in ('material_fix_reply_days', 'order_deadline_extension')`);
+    const unset = (await w.json(await w.call('GET', '/faqs'))).faqs;
+    expect(unset.find((f: any) => f.question.startsWith('선생님이 자료를')).answer).toContain('정해진 기한 안에 올리지 않으면');
+    expect(JSON.stringify(unset)).not.toContain('{{');
     await w.db.query('delete from faqs');
     await w.call('POST', '/admin/faqs', 'w-admin', { category: '결제', question: '환불은?', answer: '작성 전까지 전액', sortOrder: 1, isActive: true });
     const hidden = await w.json(await w.call('POST', '/admin/faqs', 'w-admin', { category: '기타', question: '숨김', answer: 'x', sortOrder: 2, isActive: true }));

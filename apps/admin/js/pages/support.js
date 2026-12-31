@@ -123,7 +123,7 @@ async function faqList(el, onCount) {
       fields: [
         { key: "category", label: "분류", type: "select", options: [...FAQ_CAT, ...(f && !INQ_CAT[f.category] ? [[f.category, f.category]] : [])], value: f?.category ?? "order" },
         { key: "question", label: "질문", required: true, value: f?.question ?? "" },
-        { key: "answer", label: "답({{ACCEPT_DAYS}} · {{DELIVER_DAYS}}는 정책의 수락 · 도착 기한 숫자로 바뀌어요)", type: "textarea", required: true, value: f?.answer ?? "" },
+        { key: "answer", label: "답({{ACCEPT_DAYS}}처럼 중괄호로 적힌 곳은 정책에서 정한 숫자로 바뀌어요 · 그대로 두세요)", type: "textarea", required: true, value: f?.answer ?? "" },
         { key: "sortOrder", label: "순서(숫자)", type: "number", value: f?.sortOrder ?? rows.length + 1 },
         { key: "isActive", label: "노출", type: "select", options: [["1", "보임"], ["0", "숨김"]], value: f && !f.isActive ? "0" : "1" },
       ],
