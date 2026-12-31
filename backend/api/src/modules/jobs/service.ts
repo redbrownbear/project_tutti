@@ -6,7 +6,7 @@ import { recordNoResponse } from '../orders/noResponse.js';
 import { escalateOverdueFixRequests } from '../orders/fixRequests.js';
 import { expireLessonRequests, refundUnacceptedLessons } from '../orders/lessons.js';
 import { expireLessonChanges } from '../lessons/changes.js';
-import { transitionOrder } from '../orders/orderStates.js';
+import { materialFixStaleSql, transitionOrder } from '../orders/orderStates.js';
 import { processRefund, refundOrder } from '../payments/service.js';
 import type { PaymentDeps } from '../payments/service.js';
 import { runSettlementJobs } from '../settlements/service.js';
@@ -51,9 +51,7 @@ const AUTO_CONFIRMABLE = `status = 'feedback_completed'
       <= now() - make_interval(secs => $1)`;
 
 /** 자료 보완 요청(마지막 요청)부터 정책 기간이 지났는데 학생이 다시 올리지 않음. $1 = 기간(초) */
-const MATERIAL_FIX_STALE = `status = 'revision_requested'
-  and (select max(h.created_at) from order_status_history h where h.order_id = orders.id and h.to_status = 'revision_requested')
-      <= now() - make_interval(secs => $1)`;
+const MATERIAL_FIX_STALE = materialFixStaleSql('$1');
 
 /** 단계 하나의 결과: 처리한 수와 실패한 수 */
 type StepCount = { done: number; errors: number };

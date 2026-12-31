@@ -1276,7 +1276,7 @@ orders.110,어떤 점이 아직 맞지 않나요? (선택),What still isn't righ
 orders.111,운영팀에 보내기,Send to our team,運営チームに送る,
 orders.112,운영팀에 보냈어요,Sent to our team,運営チームに送りました,
 orders.113,답장 보내기,Send reply,返信を送る,
-orders.114,학생이 답장에 동의하지 않으면 운영팀이 확인해요.,"If the student disagrees with your reply, our team will review it.",生徒が返信に同意しない場合は、運営チームが確認します。,
+orders.114,학생이 답장에 동의하지 않으면 운영팀이 확인해요. 고치던 코멘트는 학생에게 가지 않고 처음 보낸 내용으로 돌아가요.,"If the student disagrees with your reply, our team will review it. Any edits are discarded and the comments go back to what you first sent.",生徒が返信に同意しない場合は、運営チームが確認します。修正中のコメントは届かず、最初に送った内容に戻ります。,
 orders.115,답장,Reply,返信,
 orders.116,답장을 보냈어요,Reply sent,返信を送りました,
 orders.117,고친 코멘트 다시 보내기,Resend revised comments,修正したコメントを再送,
@@ -4047,6 +4047,7 @@ od.fix_reply,답장만 보내기,Just reply,返信だけ送る,웹 v16 12-22
 od.fix_reply_sub,고칠 필요가 없을 때 이유를 적어 보내요.,Explain why no fix is needed.,修正の必要がない場合、理由を書いて送ります。,웹 v16 12-22
 od.reply_ph,예: 3번은 2쪽 31마디 첫 박이에요. 영상 1:42부터예요.,"e.g. No. 3 is the first beat of bar 31 on page 2, from 1:42 in the video.",例：3番は2ページ31小節の1拍目です。動画の1:42からです。,웹 v16 12-22
 od.reply_go,답장 보내기,Send reply,返信を送る,웹 v16 12-22
+od.reply_keep,답장만 보내면 고치던 코멘트는 학생에게 가지 않고 처음 보낸 내용으로 돌아가요.,"If you only reply, your edits are discarded and the comments go back to what you first sent.",返信だけを送ると、修正中のコメントは生徒に届かず、最初に送った内容に戻ります。,QA-011 12-31
 od.reply_due,답 기한 {d}까지 ({dd}),Reply by {d} ({dd}),返信期限 {d}まで ({dd}),웹 v16 12-22
 od.reply_short,답장을 5자 이상 적어 주세요,Please write at least 5 characters,返信を5文字以上で入力してください,웹 v16 12-22
 od.reply_sent,답장을 보냈어요 · 학생에게 알림이 가요,Reply sent · the student has been notified,返信を送りました・生徒に通知が届きます,웹 v16 12-22

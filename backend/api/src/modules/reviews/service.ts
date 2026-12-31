@@ -17,9 +17,10 @@ export type Review = {
   createdAt: string;
 };
 
-type ReviewRow = { id: string; order_id: string; stars: number; tags: string[]; body: string | null; author: string | null; title: string | null; created_at: string };
+type ReviewRow = { id: string; order_id: string; stars: number; tags: string[]; body: string | null; author: string | null; anonymous: boolean; title: string | null; created_at: string };
 const REVIEW_SELECT = `
-  select r.id, r.order_id, r.stars, r.tags, r.body, u.display_name as author, o.service_snapshot->>'title' as title, r.created_at::text
+  select r.id, r.order_id, r.buyer_id, r.stars, r.tags, r.body, u.display_name as author, o.service_snapshot->>'title' as title, r.created_at::text,
+         coalesce((select s.anonymous from submissions s where s.order_id = r.order_id order by s.seq desc limit 1), false) as anonymous
     from reviews r join users u on u.id = r.buyer_id join orders o on o.id = r.order_id`;
 
 const mask = (name: string | null) => (name ? `${[...name][0]}**` : '수강생');
@@ -29,7 +30,8 @@ const toReview = (r: ReviewRow, masked = true): Review => ({
   stars: r.stars,
   tags: r.tags,
   body: r.body,
-  author: masked ? mask(r.author) : (r.author ?? '수강생'),
+  // 익명 신청이면 첫 글자도 주지 않는다
+  author: masked ? mask(r.anonymous ? null : r.author) : (r.author ?? '수강생'),
   serviceTitle: r.title ?? '',
   createdAt: r.created_at,
 });
@@ -67,9 +69,10 @@ export async function writeReview(db: Db, buyerId: string, orderId: string, inpu
   });
 }
 
-export async function getOrderReview(db: SqlExecutor, orderId: string) {
-  const r = (await db.query<ReviewRow>(`${REVIEW_SELECT} where r.order_id = $1`, [orderId])).rows[0];
-  return r ? toReview(r, false) : null;
+/** 주문의 리뷰. 이름은 쓴 학생 본인에게만 그대로 주고 선생님에게는 가린다 */
+export async function getOrderReview(db: SqlExecutor, orderId: string, viewerId: string) {
+  const r = (await db.query<ReviewRow & { mine: boolean }>(`select x.*, x.buyer_id = $2 as mine from (${REVIEW_SELECT} where r.order_id = $1) x`, [orderId, viewerId])).rows[0];
+  return r ? toReview(r, !r.mine) : null;
 }
 
 /** 선생님 공개 리뷰 · 평균 별점 · 리뷰 수 · 받은 코멘트 수 */

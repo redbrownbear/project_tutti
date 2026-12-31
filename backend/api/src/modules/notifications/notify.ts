@@ -7,6 +7,8 @@ import type { TextEvent } from '../texts/events.js';
 /** event가 있으면 알림톡 · 문자로도 보낸다(texts/events.ts) */
 type Msg = { to: 'buyer' | 'expert'; title: string; event?: TextEvent; /** 결제 · 환불 알림(알림함의 「결제」 이름표) */ pay?: true };
 
+const RESUBMITTED: Msg = { to: 'expert', title: '학생이 보완한 자료를 다시 보냈어요', event: 'order_resubmitted' };
+
 /** 상태 → 누구에게 무슨 알림. from이 필요한 경우만 함수로. */
 function messagesFor(from: OrderStatus, to: OrderStatus, o: { kind: string; pendingAccept: boolean; won: string; teacher: string | null }): Msg[] {
   const { kind, pendingAccept, won, teacher } = o;
@@ -33,9 +35,12 @@ function messagesFor(from: OrderStatus, to: OrderStatus, o: { kind: string; pend
             { to: 'buyer', title: '레슨이 확정됐어요' },
             { to: 'expert', title: '레슨 결제가 완료돼 예약이 확정됐어요' },
           ];
+    // 수락한 뒤 자료를 다시 요청한 주문은 접수가 아니라 작성 중으로 돌아간다
+    case 'in_review':
+      return from === 'revision_requested' ? [RESUBMITTED] : [];
     case 'submitted':
       return from === 'revision_requested'
-        ? [{ to: 'expert', title: '학생이 보완한 자료를 다시 보냈어요', event: 'order_resubmitted' }]
+        ? [RESUBMITTED]
         : [{ to: 'expert', title: '새 코멘트 요청이 접수됐어요', event: 'order_new' }];
     case 'revision_requested':
       return [{ to: 'buyer', title: '선생님이 자료 보완을 요청했어요', event: 'materials_requested' }];

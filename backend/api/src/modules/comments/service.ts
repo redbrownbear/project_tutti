@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
+import { SENT_COMMENTS } from '../../lib/sql.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import type { FileStorage } from '../../lib/storage.js';
@@ -73,14 +74,17 @@ type CommentRow = {
   updated_at: string;
 };
 
-const SELECT = `
+const selectFrom = (comments: string) => `
   select c.id, c.submission_id, c.author_id, c.target_type, c.at_ms, c.end_ms, c.position_x, c.position_y,
          c.body, c.voice_file_id, v.duration_ms as voice_duration_ms,
          c.attachment_file_id, a.width as attachment_width, a.height as attachment_height, c.page_no, c.question_no,
          c.created_at::text, c.updated_at::text
-    from comments c
+    from ${comments} c
     left join media_files v on v.id = c.voice_file_id
     left join media_files a on a.id = c.attachment_file_id`;
+const SELECT = selectFrom('comments');
+/** 학생이 보는 코멘트(보완 중에는 보낸 내용 그대로) */
+const SELECT_SENT = selectFrom(SENT_COMMENTS);
 
 function toComment(r: CommentRow): Comment {
   return {
@@ -258,7 +262,7 @@ export async function commentNotePdf(db: SqlExecutor, storage: FileStorage | und
   const store = requireStorage(storage);
   const { rows } = await db.query<{ storage_path: string; mime_type: string }>(
     `select m.storage_path, m.mime_type
-       from comments c join media_files m on m.id = c.attachment_file_id
+       from ${ctx.expert_id === userId ? 'comments' : SENT_COMMENTS} c join media_files m on m.id = c.attachment_file_id
       where c.submission_id = $1 and c.deleted_at is null and c.page_no is not null
         and m.status = 'uploaded' and (m.expires_at is null or m.expires_at > now())
       order by c.page_no`,
@@ -279,7 +283,7 @@ export async function listComments(db: SqlExecutor, userId: string, submissionId
   // 수강생은 선생님이 보내기 전(작성 중 · 임시 저장)에는 보지 못한다
   if (ctx.expert_id !== userId && !ctx.delivered) return [];
   const { rows } = await db.query<CommentRow>(
-    `${SELECT} where c.submission_id = $1 and c.deleted_at is null
+    `${ctx.expert_id === userId ? SELECT : SELECT_SENT} where c.submission_id = $1 and c.deleted_at is null
       order by c.page_no nulls last, c.at_ms nulls last, c.created_at, c.id`,
     [submissionId],
   );

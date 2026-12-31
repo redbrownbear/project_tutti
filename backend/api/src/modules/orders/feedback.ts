@@ -66,10 +66,17 @@ export async function saveOrderFeedback(
   return (await readFeedback(db, orderId))!;
 }
 
-export async function readFeedback(db: SqlExecutor, orderId: string): Promise<OrderFeedback | null> {
+/** 평점 · 한줄평. sent = 학생이 볼 내용(보완 요청에 답하려고 고치는 동안에는 보낸 내용 그대로) */
+export async function readFeedback(db: SqlExecutor, orderId: string, sent = false): Promise<OrderFeedback | null> {
   const row = (
     await db.query<{ rating: string | null; headline: string | null; scores: Scores | null; updated_at: string }>(
-      'select rating::text, headline, scores, updated_at::text from order_feedbacks where order_id = $1',
+      sent
+        ? `select r.rating::text, r.headline, r.scores, coalesce(r.updated_at, x.created_at)::text as updated_at
+             from comment_fix_snapshots x, jsonb_populate_record(null::order_feedbacks, x.feedback) r where x.order_id = $1 and x.feedback is not null
+           union all
+           select rating::text, headline, scores, updated_at::text from order_feedbacks
+            where order_id = $1 and not exists (select 1 from comment_fix_snapshots where order_id = $1)`
+        : 'select rating::text, headline, scores, updated_at::text from order_feedbacks where order_id = $1',
       [orderId],
     )
   ).rows[0];

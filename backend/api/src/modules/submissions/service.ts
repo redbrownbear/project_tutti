@@ -1,7 +1,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
-import { transitionOrder } from '../orders/orderStates.js';
+import { materialFixStaleSql, transitionOrder } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import type { FileType } from '../uploads/service.js';
 import { critPricing, lengthPrice, totalWithLength } from '../orders/critPricing.js';
@@ -229,6 +229,7 @@ export async function createSubmission(db: Db, buyerId: string, orderId: string,
       throw new ApiError(409, 'order.invalid_transition', '지금 주문 상태에서는 제출할 수 없어요.');
     }
 
+    if (order.status === 'revision_requested') await assertMaterialInTime(tx, orderId);
     const prev = order.status === 'revision_requested' ? await latestForCarry(tx, orderId) : null;
     if (!hasNewSource(input)) {
       if (!prev || !hasNewScore(input)) {
@@ -253,6 +254,14 @@ export async function createSubmission(db: Db, buyerId: string, orderId: string,
     return submissionId;
   });
   return (await getSubmissionFor(db, buyerId, id))!;
+}
+
+/** 다시 올릴 기한이 지났으면 받지 않는다(곧 예약 작업이 코멘트 없이 마무리한다). 기한 정책이 없으면 막지 않는다 */
+async function assertMaterialInTime(tx: SqlExecutor, orderId: string): Promise<void> {
+  const days = await getSetting<number>(tx, 'material_fix_reply_days');
+  if (typeof days !== 'number' || days <= 0) return;
+  const { rows } = await tx.query(`select 1 from orders where id = $2 and ${materialFixStaleSql('$1')}`, [Math.round(days * 86400), orderId]);
+  if (rows.length) throw new ApiError(409, 'order.material_deadline_passed', '자료를 다시 올릴 기한이 지났어요.');
 }
 
 const hasNewSource = (input: SubmissionInput) => input.mediaId !== undefined || input.youtubeUrl !== undefined;

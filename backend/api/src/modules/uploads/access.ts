@@ -2,6 +2,7 @@
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
+import { SENT_COMMENTS } from '../../lib/sql.js';
 import type { FileStorage } from '../../lib/storage.js';
 import { notHiddenSql } from '../experts/publicName.js';
 import { DOWNLOAD_URL_TTL_SEC, MEDIA_COLUMNS, M_COLUMNS, requireStorage, toMedia } from './service.js';
@@ -30,8 +31,12 @@ export async function mediaAccess(
                or exists (select 1 from comments c join submissions s on s.id = c.submission_id
                             join orders o on o.id = s.order_id
                            where (c.voice_file_id = m.id or c.attachment_file_id = m.id) and c.deleted_at is null
-                             -- 수강생은 피드백이 도착한 뒤에만(작성 중인 임시 저장은 선생님만)
-                             and (o.expert_id = $2 or (o.buyer_id = $2 and o.delivered_at is not null)))
+                             and o.expert_id = $2)
+               -- 수강생은 피드백이 도착한 뒤에만(작성 중인 임시 저장 · 보완하며 고치는 중인 것은 선생님만)
+               or exists (select 1 from ${SENT_COMMENTS} c join submissions s on s.id = c.submission_id
+                            join orders o on o.id = s.order_id
+                           where (c.voice_file_id = m.id or c.attachment_file_id = m.id)
+                             and o.buyer_id = $2 and o.delivered_at is not null)
                -- 레슨 미리 볼 자료: 그 예약의 수강생 · 선생님
                or exists (select 1 from lesson_materials l join orders o on o.id = l.order_id
                            where l.media_file_id = m.id and $2 in (o.buyer_id, o.expert_id))

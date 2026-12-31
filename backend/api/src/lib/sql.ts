@@ -22,3 +22,14 @@ export const REAL_PAID = `p.status in ('done', 'canceled', 'partial_canceled') a
 
 /** 매출로 세는 정산만(취소된 정산 · 테스트 정산 제외). 정산 테이블 별칭은 st */
 export const REAL_SETTLED = `st.status <> 'cancelled' and not st.is_test`;
+
+/**
+ * 학생에게 보이는 코멘트(comments와 같은 행). 선생님이 보완 요청에 답하려고 고치는 동안에는 담아 둔 '보낸 내용'이, 그 밖에는 지금 내용이 나온다.
+ * from 절에 별칭을 붙여 쓴다. 담고 지우는 일은 orders/fixSnapshot.ts.
+ */
+export const SENT_COMMENTS = `(
+  select c0.* from comments c0
+   where c0.deleted_at is null
+     and not exists (select 1 from comment_fix_snapshots x join submissions s0 on s0.order_id = x.order_id where s0.id = c0.submission_id)
+  union all
+  select r.* from comment_fix_snapshots x cross join lateral jsonb_populate_recordset(null::comments, x.comments) r)`;

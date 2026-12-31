@@ -6,6 +6,7 @@ import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting, getSettings } from '../../lib/settings.js';
 import { notify } from '../notifications/notify.js';
+import { dropFixSnapshot, restoreFixSnapshot, saveFixSnapshot } from './fixSnapshot.js';
 
 export const FIX_REASONS = ['position', 'answer', 'marking', 'other'] as const;
 export type FixReason = (typeof FIX_REASONS)[number];
@@ -134,11 +135,13 @@ export async function createFixRequest(
     }
     const hours = await getSetting<number>(tx, 'comment_fix_reply_days');
     const respondBy = typeof hours === 'number' && hours > 0 ? `now() + make_interval(secs => ${Math.round(hours * 86400)})` : 'null';
-    await tx.query(
+    const fix = await tx.query<{ id: string }>(
       `insert into comment_fix_requests (order_id, buyer_id, expert_id, reason_code, body, page_no, respond_by)
-       values ($1, $2, $3, $4, $5, $6, ${respondBy})`,
+       values ($1, $2, $3, $4, $5, $6, ${respondBy}) returning id`,
       [orderId, buyerId, o.expert_id, input.reasonCode, body, input.pageNo ?? null],
     );
+    // 선생님이 고치는 동안 학생은 지금까지 받은 코멘트를 그대로 본다
+    await saveFixSnapshot(tx, orderId, fix.rows[0]!.id);
     await notify(tx, o.expert_id, {
       kind: 'order',
       event: 'fix_requested',
@@ -165,20 +168,32 @@ async function lockWaiting(tx: SqlExecutor, orderId: string, expertId: string) {
   return { order: o, fixId: f.id };
 }
 
+/** 보낼 코멘트가 하나도 없으면 막는다(처음 보낼 때 · 고쳐서 다시 보낼 때) */
+export async function assertHasComments(tx: SqlExecutor, orderId: string): Promise<void> {
+  const { rows } = await tx.query(
+    `select 1 from comments c join submissions s on s.id = c.submission_id where s.order_id = $1 and c.deleted_at is null limit 1`,
+    [orderId],
+  );
+  if (!rows.length) throw new ApiError(409, 'review.no_comments', '코멘트를 하나 이상 남긴 뒤 보낼 수 있어요.');
+}
+
 /** 선생님: 코멘트를 고친 뒤 다시 보낸다(고치는 것은 요청이 열려 있는 동안 코멘트 API로). */
 export async function resendFixRequest(db: Db, expertId: string, orderId: string): Promise<FixRequest> {
   await db.transaction(async (tx) => {
     const { order, fixId } = await lockWaiting(tx, orderId, expertId);
+    await assertHasComments(tx, orderId);
+    await dropFixSnapshot(tx, orderId);
     await tx.query(`update comment_fix_requests set status = 'resent', resolved_at = now() where id = $1`, [fixId]);
     await notify(tx, order.buyer_id, { kind: 'order', event: 'fix_answered', title: '선생님이 코멘트를 고쳐 다시 보냈어요', body: order.title, link: `#/orders/${orderId}` });
   });
   return (await latestFixRequest(db, orderId))!;
 }
 
-/** 선생님: 고치지 않고 답장한다(글 필수). */
+/** 선생님: 고치지 않고 답장한다(글 필수). 고치다 만 내용은 버린다. */
 export async function replyFixRequest(db: Db, expertId: string, orderId: string, reply: string): Promise<FixRequest> {
   await db.transaction(async (tx) => {
     const { order, fixId } = await lockWaiting(tx, orderId, expertId);
+    await restoreFixSnapshot(tx, orderId);
     await tx.query(`update comment_fix_requests set status = 'replied', reply_body = $2, resolved_at = now() where id = $1`, [fixId, reply]);
     await notify(tx, order.buyer_id, { kind: 'order', event: 'fix_answered', title: '선생님이 보완 요청에 답했어요', body: order.title, link: `#/orders/${orderId}` });
   });
@@ -193,6 +208,7 @@ async function escalate(tx: SqlExecutor, fixId: string, by: 'buyer' | 'system', 
       [fixId],
     )
   ).rows[0]!;
+  await restoreFixSnapshot(tx, f.order_id);
   const reason = by === 'system' ? '코멘트 보완 요청 · 선생님 답 기한 지남' : '코멘트 보완 요청 · 학생 이견';
   const detail = [
     `사유: ${FIX_REASON_LABEL[f.reason_code]}`,
@@ -302,10 +318,11 @@ export async function listFixRequestsForAdmin(db: SqlExecutor, status?: FixStatu
 export async function closeFixRequest(db: Db, adminId: string, id: string, note: string): Promise<void> {
   await db.transaction(async (tx) => {
     const f = (
-      await tx.query<{ status: FixStatus; report_id: string | null }>('select status, report_id from comment_fix_requests where id = $1 for update', [id])
+      await tx.query<{ status: FixStatus; report_id: string | null; order_id: string }>('select status, report_id, order_id from comment_fix_requests where id = $1 for update', [id])
     ).rows[0];
     if (!f) throw new ApiError(404, 'not_found', '보완 요청이 없어요.');
     if (f.status === 'closed') throw new ApiError(409, 'fix_request.closed', '이미 처리를 마친 요청이에요.');
+    await restoreFixSnapshot(tx, f.order_id);
     await tx.query(
       `update comment_fix_requests set status = 'closed', closed_by = $2, closed_note = $3, resolved_at = now() where id = $1`,
       [id, adminId, note],

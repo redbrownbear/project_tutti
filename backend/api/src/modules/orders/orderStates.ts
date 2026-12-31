@@ -1,3 +1,4 @@
+import { restoreFixSnapshot } from './fixSnapshot.js';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import { ApiError } from '../../lib/errors.js';
 import { getSetting } from '../../lib/settings.js';
@@ -62,6 +63,20 @@ export const TRANSITIONS: Partial<Record<OrderStatus, Partial<Record<OrderStatus
   refund_requested: { refunded: ['admin', 'system'] },
 };
 
+/**
+ * 마감(수락 전이면 수락 기한)이 지난 주문은 선생님이 더 진행할 수 없다. 자동 환불(예약 작업)이 돌기 전 몇 분 사이에
+ * 자료를 다시 요청해 환불을 피하는 일을 막는다. 주문을 잠근 뒤에 부른다.
+ */
+export async function assertBeforeDeadline(tx: SqlExecutor, orderId: string): Promise<void> {
+  const { rows } = await tx.query(`select 1 from orders where id = $1 and status in ('submitted', 'in_review') and due_at <= now()`, [orderId]);
+  if (rows.length) throw new ApiError(409, 'order.deadline_passed', '마감이 지나 자동 환불되는 주문이에요.');
+}
+
+/** 자료를 다시 올릴 기한이 지난 주문. seconds = 기한(정책 material_fix_reply_days)이 담긴 SQL 자리(예: '$1') */
+export const materialFixStaleSql = (seconds: string) => `status = 'revision_requested'
+  and (select max(h.created_at) from order_status_history h where h.order_id = orders.id and h.to_status = 'revision_requested')
+      <= now() - make_interval(secs => ${seconds})`;
+
 export function canTransition(from: OrderStatus, to: OrderStatus, actor: Actor): boolean {
   return TRANSITIONS[from]?.[to]?.includes(actor) ?? false;
 }
@@ -121,10 +136,6 @@ async function timingUpdate(tx: SqlExecutor, from: OrderStatus, to: OrderStatus)
 }
 
 /**
- * 주문 상태를 바꾸고 기록을 남긴다. 반드시 트랜잭션 안에서 부른다 — 행을 잠그고 지금 상태를 다시 읽어,
- * 두 요청이 동시에 와도 한쪽만 통과한다.
- */
-/**
  * 결제 전 코멘트(영상 올리기 · 금액 확인 · 결제 단계)는 아직 주문이 아니다(2026-12-15 사용자: 실제로 결제해야 주문).
  * 행은 영상 · 금액을 붙이려고 남기지만 주문 목록 · 집계 · 진행 중 주문 검사에서는 뺀다. a: 테이블 별칭(예: 'o.')
  */
@@ -138,6 +149,26 @@ export async function cancelCritDrafts(tx: SqlExecutor, who: 'buyer_id' | 'exper
   return rows.length;
 }
 
+/** 환불하면 이 주문의 열린 보완 요청과 신고를 함께 닫는다(운영팀 할 일에 남지 않게). 학생은 환불 알림을 따로 받는다 */
+async function closeDisputes(tx: SqlExecutor, orderId: string, actorId: string | null): Promise<void> {
+  await restoreFixSnapshot(tx, orderId);
+  const note = '주문이 환불돼 함께 닫혔어요.';
+  await tx.query(
+    `update comment_fix_requests set status = 'closed', closed_by = $2, closed_note = $3, resolved_at = now()
+      where order_id = $1 and status in ('waiting', 'escalated')`,
+    [orderId, actorId, note],
+  );
+  await tx.query(
+    `update reports set status = 'resolved', resolved_by = $2, resolved_at = now(), resolution_note = $3, resolution_action = '환불'
+      where target_type = 'order' and target_id = $1 and status in ('open', 'reviewing')`,
+    [orderId, actorId, note],
+  );
+}
+
+/**
+ * 주문 상태를 바꾸고 기록을 남긴다. 반드시 트랜잭션 안에서 부른다 — 행을 잠그고 지금 상태를 다시 읽어,
+ * 두 요청이 동시에 와도 한쪽만 통과한다.
+ */
 export async function transitionOrder(
   tx: SqlExecutor,
   orderId: string,
@@ -166,7 +197,10 @@ export async function transitionOrder(
   // 정산: 학생이 확인하거나 자동 확정(도착 후 정책 기간)될 때 확정(웹 v15 12.20 — 보낼 때가 아님).
   // 악보마켓 · 레슨은 완료(completed)되는 순간. 환불로 가면 지급 전 정산은 취소
   if (to === 'completed') await createSettlement(tx, orderId);
-  if (to === 'refund_requested') await cancelSettlementForRefund(tx, orderId);
+  if (to === 'refund_requested') {
+    await cancelSettlementForRefund(tx, orderId);
+    await closeDisputes(tx, orderId, by.userId);
+  }
   await notifyOrderTransition(tx, orderId, cur.status, to);
   return { from: cur.status, to };
 }

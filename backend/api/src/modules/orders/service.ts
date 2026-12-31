@@ -288,7 +288,7 @@ type OrderableService = {
   per_minute_krw: number | null;
 };
 
-/** 주문할 수 있는 상품(판매 중 · 승인된 선생님). 아니면 404 */
+/** 주문할 수 있는 상품(판매 중 · 승인된 선생님 · 열린 분야). 아니면 404 */
 async function orderableService(tx: SqlExecutor, serviceId: string): Promise<OrderableService> {
   const svc = (
     await tx.query<OrderableService>(
@@ -299,7 +299,7 @@ async function orderableService(tx: SqlExecutor, serviceId: string): Promise<Ord
          join expert_profiles p on p.user_id = s.expert_id
          join users u on u.id = s.expert_id
          join categories c on c.id = s.category_id
-        where s.id = $1 and s.status = 'active' and ${PUBLIC_WHERE}`,
+        where s.id = $1 and s.status = 'active' and c.is_active and c.is_open and ${PUBLIC_WHERE}`,
       [serviceId],
     )
   ).rows[0];
@@ -457,10 +457,10 @@ export async function getOrderFor(db: Db, userId: string, id: string): Promise<O
          from order_status_history where order_id = $1 order by id`,
       [id],
     ),
-    isBuyer && !order.deliveredAt ? null : readFeedback(db, id),
+    isBuyer && !order.deliveredAt ? null : readFeedback(db, id, isBuyer),
     getSetting<{ max: number; step: number }>(db, 'feedback_rating'),
     readLessonBooking(db, id),
-    getOrderReview(db, id),
+    getOrderReview(db, id, userId),
     getOrderQuestion(db, id),
     latestFixRequest(db, id),
     isBuyer ? fixRequestOpenUntil(db, id) : null,
@@ -588,7 +588,8 @@ export async function deadlineExtendHours(db: SqlExecutor, o: Order): Promise<nu
   const p = await getSetting<DeadlineExtensionPolicy>(db, 'order_deadline_extension');
   if (!p || !(p.hours > 0) || !(p.maxCount > 0)) return null;
   if (!o.reviewStartedAt) return null;
-  const running = (o.status === 'submitted' || o.status === 'in_review') && o.dueAt !== null;
+  // 마감이 이미 지났으면 미룰 수 없다(자동 환불 대상)
+  const running = (o.status === 'submitted' || o.status === 'in_review') && o.dueAt !== null && Date.parse(o.dueAt) > Date.now();
   const paused = o.status === 'revision_requested' && o.deadlineRemainingSec !== null;
   return (running || paused) && o.deadlineExtensionCount < p.maxCount ? p.hours : null;
 }

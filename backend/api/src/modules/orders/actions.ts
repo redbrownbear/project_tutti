@@ -9,8 +9,9 @@ import type { PaymentDeps } from '../payments/service.js';
 import { notify } from '../notifications/notify.js';
 import { LESSON_CANCEL_REASONS, requireLessonFreeCancel } from './lessons.js';
 import type { LessonCancelReason } from './lessons.js';
-import { transitionOrder } from './orderStates.js';
+import { assertBeforeDeadline, transitionOrder } from './orderStates.js';
 import type { OrderStatus } from './orderStates.js';
+import { assertHasComments } from './fixRequests.js';
 import { deadlineExtendHours, getOrderFor, getOrderRow } from './service.js';
 import type { OrderDetail } from './service.js';
 
@@ -78,6 +79,7 @@ export async function extendDeadline(db: Db, expertId: string, id: string): Prom
     await tx.query('select 1 from orders where id = $1 for update', [id]);
     const o = await getOrderRow(tx, id);
     if (!o || o.expertId !== expertId) throw new ApiError(404, 'not_found', '주문이 없어요.');
+    await assertBeforeDeadline(tx, id);
     const hours = await deadlineExtendHours(tx, o);
     if (hours === null) throw new ApiError(409, 'order.deadline_not_extendable', '이 주문은 마감을 더 미룰 수 없어요.');
     const secs = Math.round(hours * 3600);
@@ -138,6 +140,7 @@ export async function requestRevision(db: Db, expertId: string, id: string, reas
     // 수락 전에는 자료를 볼 수 없다. 수락 없이 요청만 하면 3일 뒤 코멘트 없이 정산되는 구멍도 막는다
     const o = (await tx.query<{ accepted: boolean }>('select review_started_at is not null as accepted from orders where id = $1 for update', [id])).rows[0];
     if (!o?.accepted) throw new ApiError(409, 'order.not_accepted', '주문을 수락한 뒤에 자료를 다시 요청할 수 있어요.');
+    await assertBeforeDeadline(tx, id);
     await transitionOrder(tx, id, 'revision_requested', { actor: 'expert', userId: expertId, reason });
   });
   return (await getOrderFor(db, expertId, id))!;
@@ -179,6 +182,8 @@ export async function reportOrderIssue(db: Db, buyerId: string, id: string, reas
 export async function startReview(db: Db, expertId: string, id: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
     await requireParty(tx, id, expertId, 'expert');
+    await tx.query('select 1 from orders where id = $1 for update', [id]);
+    await assertBeforeDeadline(tx, id);
     await transitionOrder(tx, id, 'in_review', { actor: 'expert', userId: expertId });
   });
   return (await getOrderFor(db, expertId, id))!;
@@ -188,14 +193,9 @@ export async function startReview(db: Db, expertId: string, id: string): Promise
 export async function finishReview(db: Db, expertId: string, id: string): Promise<OrderDetail> {
   await db.transaction(async (tx) => {
     await requireParty(tx, id, expertId, 'expert');
-    const count = (
-      await tx.query<{ n: number }>(
-        `select count(*)::int as n from comments c join submissions s on s.id = c.submission_id
-          where s.order_id = $1 and c.deleted_at is null`,
-        [id],
-      )
-    ).rows[0]!.n;
-    if (count === 0) throw new ApiError(409, 'review.no_comments', '코멘트를 하나 이상 남긴 뒤 보낼 수 있어요.');
+    await tx.query('select 1 from orders where id = $1 for update', [id]);
+    await assertBeforeDeadline(tx, id);
+    await assertHasComments(tx, id);
     await transitionOrder(tx, id, 'feedback_completed', { actor: 'expert', userId: expertId });
   });
   return (await getOrderFor(db, expertId, id))!;
