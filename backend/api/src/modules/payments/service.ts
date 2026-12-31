@@ -3,6 +3,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { SqlExecutor } from '../../lib/db/migrate.js';
 import type { Db } from '../../lib/db/types.js';
 import { ApiError } from '../../lib/errors.js';
+import { PUBLIC_WHERE } from '../experts/service.js';
+import { assertCustomerInfo } from '../me/customer.js';
 import { transitionOrder } from '../orders/orderStates.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import { getSetting } from '../../lib/settings.js';
@@ -78,8 +80,34 @@ async function assertLessonNotStarted(db: SqlExecutor, orderId: string): Promise
 }
 
 /**
+ * 주문을 만든 뒤 결제하기까지 바뀐 것을 본다: 선생님 활동 중 · 상품(분야)이나 악보가 아직 판매 중 · 낸 파일이 남아 있음.
+ * 영상 없이 결제하는 코멘트 신청은 낸 파일이 없어 그대로 지나간다.
+ */
+async function assertStillOrderable(tx: SqlExecutor, orderId: string): Promise<void> {
+  const row = (
+    await tx.query<{ orderable: boolean; files_ok: boolean }>(
+      `select (${PUBLIC_WHERE})
+              and (o.service_id is null or exists (
+                select 1 from expert_services s join categories c on c.id = s.category_id
+                 where s.id = o.service_id and s.status = 'active' and c.is_active and c.is_open))
+              and (o.note_id is null or exists (select 1 from comment_notes n where n.id = o.note_id and n.status = 'on_sale')) as orderable,
+              not exists (
+                select 1 from (select media_file_id, score_file_id from submissions where order_id = o.id order by seq desc limit 1) s
+                  join media_files m on m.id in (s.media_file_id, s.score_file_id)
+                 where m.status <> 'uploaded' or m.expires_at <= now()) as files_ok
+         from orders o join expert_profiles p on p.user_id = o.expert_id join users u on u.id = p.user_id
+        where o.id = $1`,
+      [orderId],
+    )
+  ).rows[0];
+  if (!row?.orderable) throw new ApiError(409, 'payment.not_orderable', '지금은 신청을 받지 않는 상품이에요. 주문을 취소하고 다른 상품을 골라 주세요.');
+  if (!row.files_ok) throw new ApiError(409, 'submission.media_not_ready', '낸 파일의 보관 기간이 지났거나 지워졌어요. 파일을 다시 올린 뒤 결제해 주세요.');
+}
+
+/**
  * 결제(실제 · 테스트) 전에 주문을 잠그고 결제할 수 있는지 본다:
- * 본인 주문 · 결제 전 · 레슨이면 시작 전 · 금액 있음.
+ * 본인 주문 · 결제 전 · 레슨이면 시작 전 · 금액 있음 · 아직 판매 중 · 파일 있음 · 고객정보 있음.
+ * 결제창을 열 때와 카드 승인 직전에 같은 확인을 한다.
  */
 async function lockPayableOrder(tx: SqlExecutor, buyerId: string, orderId: string): Promise<{ amount: number; title: string | null }> {
   await assertTradeOpen(tx);
@@ -96,7 +124,24 @@ async function lockPayableOrder(tx: SqlExecutor, buyerId: string, orderId: strin
   // 코멘트를 영상 없이 결제하면 기본 금액(주문 금액)을 받는다 — 길이 추가는 결제 전에 낸 영상에만 붙는다(2026-12-15 사용자)
   const amount = Number(order.amount_krw);
   if (amount <= 0) throw new ApiError(409, 'payment.zero_amount', '결제 금액이 없는 주문이에요.');
+  await assertStillOrderable(tx, orderId);
+  await assertCustomerInfo(tx, buyerId);
   return { amount, title: order.title };
+}
+
+/**
+ * 카드 승인 직전 확인. 결제창을 연 뒤 바뀐 것이 있으면 승인하지 않는다(승인 전이라 청구되지 않는다).
+ * 같은 승인이 거의 동시에 두 번 와서 그 사이 결제가 끝났으면 false(이미 끝남).
+ */
+async function assertPayableNow(db: Db, buyerId: string, pay: { id: string; order_id: string; amount_krw: string | number }): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.query('select 1 from orders where id = $1 for update', [pay.order_id]);
+    const now = (await tx.query<{ status: PaymentStatus }>('select status from payments where id = $1', [pay.id])).rows[0];
+    if (now?.status === 'done') return false;
+    const { amount } = await lockPayableOrder(tx, buyerId, pay.order_id);
+    if (amount !== Number(pay.amount_krw)) throw new ApiError(409, 'payment.amount_changed', '주문 금액이 바뀌었어요. 주문 화면에서 다시 결제해 주세요.');
+    return true;
+  });
 }
 
 /**
@@ -206,8 +251,7 @@ export async function confirmPayment(
     throw new ApiError(400, 'payment.amount_mismatch', '결제 금액이 주문 금액과 달라요.');
   }
 
-  // 결제창을 연 뒤 레슨 시작 시각이 지났으면 승인하지 않는다(카드 승인 전이라 청구되지 않는다)
-  await assertLessonNotStarted(db, pay.order_id);
+  if (!(await assertPayableNow(db, buyerId, pay))) return { orderId: pay.order_id, status: 'done' };
   let result: TossPayment;
   try {
     result = await toss.confirm(
@@ -405,9 +449,11 @@ export async function handlePaypleResult(db: Db, deps: PaymentDeps, body: Record
   // 승인 전에 금액 확인 — 다르면 승인하지 않는다(카드 승인 전이라 청구되지 않는다)
   if (Number(str(body.PCD_PAY_TOTAL)) !== Number(pay.amount_krw)) return fail('결제 금액이 주문 금액과 달라요.');
   try {
-    await assertLessonNotStarted(db, pay.order_id);
+    const buyer = (await db.query<{ buyer_id: string }>('select buyer_id from orders where id = $1', [pay.order_id])).rows[0]!.buyer_id;
+    if (!(await assertPayableNow(db, buyer, pay))) return { orderId: pay.order_id, ok: true, message: null };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : '결제할 수 없는 주문이에요.');
+    if (!(err instanceof ApiError)) throw err;
+    return fail(err.message);
   }
 
   let r: PaypleFields;
