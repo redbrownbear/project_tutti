@@ -139,10 +139,14 @@ export function registerAdminCompetitionRoutes(app: App, deps: AppDeps) {
 
   app.post('/admin/schedule-candidates/:id/dismiss', async (c) => {
     const id = idParam(c, '후보가 없어요.');
-    const r = await deps.db.query(
+    const r = await deps.db.transaction(async (tx) => {
+      const done = await tx.query(
       `update schedule_candidates set status = 'dismissed', decided_by = $2, decided_at = now() where id = $1 and status = 'pending' returning id`,
       [id, c.get('user').id],
-    );
+      );
+      if (done.rows.length) await audit(tx, { actorId: c.get('user').id, action: 'schedule_candidate.dismiss', targetType: 'schedule_candidate', targetId: id });
+      return done;
+    });
     if (!r.rows.length) return fail(c, 404, 'not_found', '처리할 후보가 없어요.');
     return c.json({ ok: true });
   });

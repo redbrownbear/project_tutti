@@ -235,7 +235,7 @@ export async function openUser(id, redraw) {
     const suspend = b.dataset.act === "suspend";
     const v = await confirmDialog(
       suspend
-        ? { title: "이용 정지", body: "정지하면 바로 로그인 · 주문 · 코멘트 작성이 모두 막혀요.", fields: reasonFields(["부정 결제 의심", "욕설 · 비방 반복", "서비스 밖 거래 유도", "보호자 요청", "기타"], { label: "사유(기록에 남아요)" }), ok: "이용 정지", danger: true, validate: maxText(500) }
+        ? { title: "이용 정지", body: "정지하면 바로 로그인 · 주문 · 코멘트 작성이 모두 막혀요. 활동 중인 선생님이면 적은 사유가 본인 알림으로도 가요.", fields: reasonFields(["부정 결제 의심", "욕설 · 비방 반복", "서비스 밖 거래 유도", "보호자 요청", "기타"], { label: "사유(기록에 남아요)" }), ok: "이용 정지", danger: true, validate: maxText(500) }
         : { title: "정지 해제", body: "다시 서비스를 쓸 수 있게 돼요.", fields: [{ key: "reason", label: "메모(선택)", type: "textarea" }], ok: "해제" },
     );
     if (!v) return;

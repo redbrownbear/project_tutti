@@ -11,6 +11,7 @@ import type { Cursor } from '../../lib/pagination.js';
 import type { ExpertStatus } from '../experts/service.js';
 import type { OrderStatus } from '../orders/orderStates.js';
 import type { Role } from '../users/service.js';
+import { notify } from '../notifications/notify.js';
 import { ageOn } from '../me/service.js';
 import { critDraftSql } from '../orders/orderStates.js';
 
@@ -284,6 +285,16 @@ export async function setUserStatus(
       targetId: userId,
       detail: { from: cur.status, to: next, reason: reason ?? null },
     });
+    // 활동 중인 선생님이면 본인에게 알린다(받은 주문이 있을 수 있다)
+    const teacher = await tx.query(`select 1 from expert_profiles where user_id = $1 and status = 'approved'`, [userId]);
+    if (teacher.rows.length) {
+      await notify(tx, userId, {
+        kind: 'notice',
+        title: next === 'suspended' ? '계정 이용이 정지됐어요' : '계정 이용 정지가 풀렸어요',
+        body: next === 'suspended' ? `${reason} · 궁금한 점은 고객센터로 알려 주세요.` : '다시 신청을 받을 수 있어요.',
+        link: '#/help',
+      });
+    }
   });
   return (await getUserForAdmin(db, userId))!;
 }

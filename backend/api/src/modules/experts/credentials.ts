@@ -129,8 +129,8 @@ export async function getPublicCredentials(db: SqlExecutor, expertId: string, op
   const verified = own.documents.filter((d) => d.status === 'verified');
   return {
     verified: verified.length > 0,
-    // 서류 제목에는 파일 이름이 들어 있어, 뺀 항목이 있는 종류는 제목을 주지 않는다
-    credentials: verified.filter((d) => !offKinds.has(d.kind)).map((d) => ({ kind: d.kind, title: d.title })),
+    // 서류 제목에는 올린 파일 이름(실명 등)이 들어 있어 종류만 준다
+    credentials: verified.filter((d) => !offKinds.has(d.kind)).map((d) => ({ kind: d.kind })),
     media: noVideo ? [] : own.media.filter((m) => m.status === 'approved' && !m.hiddenAt).map((m) => ({ id: m.id, url: m.url, title: m.title })),
     schools: shown.map(({ shortName: _s, ...s }) => s),
     ageBand: ageBand(own.details.birthYear),

@@ -212,13 +212,15 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     const b = await readBody(c, scheduleBody);
     // 끝나는 날이 시작일보다 빠르면 DB 제약에서 500이 나던 것(QA M-11)
     if (b.endsOn && b.endsOn < b.startsOn) throw new BadRequest('끝나는 날이 시작일보다 빨라요.');
-    const row = (
-      await deps.db.query<{ id: string }>(
+    const row = await deps.db.transaction(async (tx) => {
+      const s = (await tx.query<{ id: string }>(
         `insert into schedules (category_id, kind, title, starts_on, ends_on, apply_ends_on, place, url, note, is_active, created_by, scope, is_estimate, video_screening)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
         [b.categoryId ?? null, b.kind, b.title, b.startsOn, b.endsOn ?? null, b.applyEndsOn ?? null, b.place ?? null, b.url ?? null, b.note ?? null, b.isActive ?? true, c.get('user').id, b.scope ?? null, b.isEstimate ?? false, b.videoScreening ?? false],
-      )
-    ).rows[0]!;
+      )).rows[0]!;
+      await audit(tx, { actorId: c.get('user').id, action: 'schedule.create', targetType: 'schedule', targetId: s.id, detail: b });
+      return s;
+    });
     return c.json({ id: row.id }, 201);
   });
   app.patch('/admin/schedules/:id', async (c) => {
@@ -242,7 +244,11 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
     const params: unknown[] = [id];
     const sets = cols.filter(([k]) => b[k] !== undefined).map(([k, col]) => (params.push(b[k]), `${col} = $${params.length}`));
     if (!sets.length) throw new BadRequest('바꿀 값이 없어요.');
-    const r = await deps.db.query(`update schedules set ${sets.join(', ')} where id = $1 returning id`, params).catch((err: { code?: string }) => {
+    const r = await deps.db.transaction(async (tx) => {
+      const updated = await tx.query(`update schedules set ${sets.join(', ')} where id = $1 returning id`, params);
+      if (updated.rows.length) await audit(tx, { actorId: c.get('user').id, action: 'schedule.update', targetType: 'schedule', targetId: id, detail: b });
+      return updated;
+    }).catch((err: { code?: string }) => {
       if (err?.code === '23514') throw new BadRequest('끝나는 날이 시작일보다 빨라요.');
       throw err;
     });
@@ -253,7 +259,11 @@ export function registerAdminOpsRoutes(app: App, deps: AppDeps) {
   // QA L-3: 일정 지우기(수강생이 담아 둔 것도 함께 빠진다)
   app.delete('/admin/schedules/:id', async (c) => {
     const id = idParam(c, '일정이 없어요.');
-    const r = await deps.db.query('delete from schedules where id = $1 returning id', [id]);
+    const r = await deps.db.transaction(async (tx) => {
+      const gone = await tx.query<{ title: string; starts_on: string }>('delete from schedules where id = $1 returning title, starts_on::text', [id]);
+      if (gone.rows[0]) await audit(tx, { actorId: c.get('user').id, action: 'schedule.delete', targetType: 'schedule', targetId: id, detail: { title: gone.rows[0].title, startsOn: gone.rows[0].starts_on } });
+      return gone;
+    });
     if (!r.rows.length) return fail(c, 404, 'not_found', '일정이 없어요.');
     return c.json({ ok: true });
   });

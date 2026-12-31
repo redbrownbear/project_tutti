@@ -256,6 +256,16 @@ async function replaceCategories(tx: SqlExecutor, userId: string, categoryIds: s
       throw new ApiError(400, 'validation', '없는 분야가 들어 있어요.');
     }
   }
+  // 빼려는 분야에 판매 중인 상품이 있으면 막는다(분야만 빠지고 상품은 계속 팔리지 않게)
+  const selling = (
+    await tx.query<{ name: string }>(
+      `select distinct c.name from expert_services s join categories c on c.id = s.category_id
+        where s.expert_id = $1 and s.status = 'active' and s.category_id <> all($2::uuid[])
+          and exists (select 1 from expert_categories ec where ec.expert_id = $1 and ec.category_id = s.category_id) order by c.name`,
+      [userId, unique],
+    )
+  ).rows.map((r) => r.name);
+  if (selling.length) throw new ApiError(409, 'expert.category_in_use', `판매 중인 상품이 있는 분야는 뺄 수 없어요(${selling.join(' · ')}). 상품을 먼저 멈춰 주세요.`);
   await tx.query('delete from expert_categories where expert_id = $1', [userId]);
   if (unique.length > 0) {
     await tx.query(

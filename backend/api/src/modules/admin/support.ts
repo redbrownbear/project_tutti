@@ -143,29 +143,40 @@ export function registerAdminSupportRoutes(app: App, deps: AppDeps) {
   );
   app.post('/admin/faqs', async (c) => {
     const f = await readBody(c, faqBody);
-    const { rows } = await deps.db.query(
+    const { rows } = await deps.db.transaction(async (tx) => {
+      const r = await tx.query<{ id: string }>(
       `insert into faqs (category, question, answer, sort_order, is_active) values ($1, $2, $3, $4, $5) returning ${FAQ_COLS}`,
       [f.category, f.question, f.answer, f.sortOrder, f.isActive],
-    );
+      );
+      await audit(tx, { actorId: c.get('user').id, action: 'faq.create', targetType: 'faq', targetId: r.rows[0]!.id, detail: f });
+      return r;
+    });
     return c.json({ faq: rows[0] }, 201);
   });
   app.patch('/admin/faqs/:id', async (c) => {
     const id = idParam(c, '질문이 없어요.');
     const f = await readBody(c, faqBody.partial());
-    const { rows } = await deps.db.query(
+    const { rows } = await deps.db.transaction(async (tx) => {
+      const r = await tx.query(
       `update faqs set category = coalesce($2, category), question = coalesce($3, question), answer = coalesce($4, answer),
               sort_order = coalesce($5, sort_order), is_active = coalesce($6, is_active)
         where id = $1 returning ${FAQ_COLS}`,
       [id, f.category ?? null, f.question ?? null, f.answer ?? null, f.sortOrder ?? null, f.isActive ?? null],
-    );
+      );
+      if (r.rows.length) await audit(tx, { actorId: c.get('user').id, action: 'faq.update', targetType: 'faq', targetId: id, detail: f });
+      return r;
+    });
     if (!rows[0]) throw new ApiError(404, 'not_found', '질문이 없어요.');
     return c.json({ faq: rows[0] });
   });
   // QA L-3: 자주 묻는 질문 지우기(다른 데서 쓰지 않아 바로 지운다)
   app.delete('/admin/faqs/:id', async (c) => {
     const id = idParam(c, '질문이 없어요.');
-    const r = await deps.db.query('delete from faqs where id = $1 returning id', [id]);
-    if (!r.rows.length) throw new ApiError(404, 'not_found', '질문이 없어요.');
+    await deps.db.transaction(async (tx) => {
+      const r = await tx.query<{ question: string }>('delete from faqs where id = $1 returning question', [id]);
+      if (!r.rows[0]) throw new ApiError(404, 'not_found', '질문이 없어요.');
+      await audit(tx, { actorId: c.get('user').id, action: 'faq.delete', targetType: 'faq', targetId: id, detail: { question: r.rows[0].question } });
+    });
     return c.json({ ok: true });
   });
 

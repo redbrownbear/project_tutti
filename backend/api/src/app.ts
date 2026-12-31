@@ -61,6 +61,8 @@ export function createApp(deps: AppDeps) {
     console.error(err);
     return fail(c, 500, 'internal', '잠시 후 다시 시도해 주세요.');
   });
+  // 주소에 널 문자가 들어 있으면 DB까지 보내지 않는다(검색어 · 거르기 값 모두)
+  app.use('*', async (c, next) => (/%00/.test(c.req.url) ? fail(c, 400, 'validation', '주소에 쓸 수 없는 글자가 있어요.') : next()));
   // 웹 · 관리자(Firebase Hosting)와 로컬 개발 주소만 허용한다. 추가 주소는 CORS_ORIGINS(쉼표 구분)로.
   const origins = deps.corsOrigins ?? defaultCorsOrigins;
   app.use(

@@ -227,13 +227,18 @@ export async function updateService(
 ): Promise<ExpertService> {
   await db.transaction(async (tx) => {
     const cur = (
-      await tx.query<{ expert_id: string; status: ServiceStatus; kind: ServiceKind; media_type: MediaType }>(
-        'select expert_id, status, kind, media_type from expert_services where id = $1 for update',
+      await tx.query<{ expert_id: string; status: ServiceStatus; kind: ServiceKind; media_type: MediaType; in_category: boolean }>(
+        `select expert_id, status, kind, media_type,
+                exists (select 1 from expert_categories ec where ec.expert_id = s.expert_id and ec.category_id = s.category_id) as in_category
+           from expert_services s where id = $1 for update`,
         [serviceId],
       )
     ).rows[0];
     if (!cur || cur.expert_id !== expertId || cur.status === 'deleted') {
       throw new ApiError(404, 'not_found', '서비스가 없어요.');
+    }
+    if (input.status === 'active' && cur.status !== 'active' && !cur.in_category) {
+      throw new ApiError(409, 'service.category_removed', '내 분야에서 뺀 분야의 상품이에요. 분야를 다시 더한 뒤 판매할 수 있어요.');
     }
     if (input.perMinuteKrw !== undefined) {
       assertPerMinute(cur.kind, cur.media_type, input.perMinuteKrw);

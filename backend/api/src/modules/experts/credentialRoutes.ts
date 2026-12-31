@@ -193,6 +193,7 @@ export function registerAdminCredentialRoutes(app: App, deps: AppDeps) {
          on conflict (name) do nothing returning id, name, short_name, name_en, region, is_active`,
         [b.name, b.shortName ?? null, b.nameEn ?? null, b.region ?? 'domestic', b.isActive ?? true],
       );
+      if (added.rows[0]) await audit(tx, { actorId: c.get('user').id, action: 'school.create', targetType: 'school', targetId: added.rows[0].id, detail: b });
       if (added.rows[0] && linkName) await linkSchoolNameIn(tx, c.get('user').id, added.rows[0].id, linkName);
       return added;
     });
@@ -215,7 +216,14 @@ export function registerAdminCredentialRoutes(app: App, deps: AppDeps) {
     if (b.isActive !== undefined) put('is_active', b.isActive);
     if (!sets.length) throw new BadRequest('바꿀 값이 없어요.');
     const r = await deps.db
-      .query<Parameters<typeof toSchool>[0]>(`update schools set ${sets.join(', ')} where id = $1 returning id, name, short_name, name_en, region, is_active`, params)
+      .transaction(async (tx) => {
+        const updated = await tx.query<Parameters<typeof toSchool>[0]>(
+          `update schools set ${sets.join(', ')} where id = $1 returning id, name, short_name, name_en, region, is_active`,
+          params,
+        );
+        if (updated.rows.length) await audit(tx, { actorId: c.get('user').id, action: 'school.update', targetType: 'school', targetId: id, detail: b });
+        return updated;
+      })
       .catch((e: unknown) => {
         if (String((e as Error).message).includes('unique')) throw new ApiError(409, 'school.exists', '같은 이름의 학교가 있어요.');
         throw e;

@@ -288,6 +288,12 @@ export async function revokeExpert(db: Db, adminId: string, expertId: string, re
       targetId: expertId,
       detail: { from: cur.status, to: 'draft', reason, pausedServices: services.rows.length, pausedNotes: notes.rows.length },
     });
+    await notify(tx, expertId, {
+      kind: 'notice',
+      title: '선생님 자격이 해제됐어요',
+      body: `${reason} · 상품과 악보 판매를 멈췄어요. 내용을 고쳐 다시 신청할 수 있어요.`,
+      link: '#/join',
+    });
     return { status: 'draft' as ExpertStatus };
   });
 }

@@ -32,7 +32,8 @@ describe('선생님 경력 · 인증 서류 · 소개 영상 · 학교 · 검색
     expect((await w.call('POST', `/admin/expert-documents/${doc.id}/verify`, 'w-admin', {})).status).toBe(409);
 
     pub = await w.json(await w.call('GET', `/experts/${w.expertId}/credentials`));
-    expect(pub).toMatchObject({ verified: true, credentials: [{ kind: 'education', title: '서울대 음대 졸업' }] });
+    expect(pub).toMatchObject({ verified: true, credentials: [{ kind: 'education' }] });
+    expect(JSON.stringify(pub.credentials)).not.toContain('서울대 음대 졸업');
     expect((await w.json(await w.call('GET', `/experts/${w.expertId}`))).expert.verified).toBe(true);
     const n = await w.json(await w.call('GET', '/me/notifications', 'w-expert'));
     expect(n.notifications[0].title).toContain('경력 서류를 확인했어요');
