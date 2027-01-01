@@ -2068,6 +2068,7 @@ export default {
  "o16.su1_ph2": "Amount (KRW)",
  "o16.su1_price_sub": "You write directly on the score while watching the video. Set a fair price for the time it takes.|In 1,000 KRW steps · you're paid the amount after fees",
  "o16.su1_q": "Set up the comments|you'll take",
+ "o16.su1_reco": "Suggested {won} KRW",
  "o16.su1_same": "Same for all teachers",
  "o16.su1_week": "Comments per week",
  "o16.su1_week_sub": "Requests close automatically for the week once you hit it · change it later in My services",

@@ -94,7 +94,10 @@ export async function setupView(host, data, n, back) {
     const cats = data.profile.categories ?? [];
     // 이미 만든 상품이 있으면(뒤로 돌아왔을 때) 그 값을 고친다
     const cur = (mine?.services ?? []).find((s) => s.kind === "crit" && s.status === "active" && s.mediaType === "video");
-    const d = { p1: priceText(cur?.priceKrw ?? 0), p2: priceText(cur?.perMinuteKrw ?? 0), cap: intake?.intake?.weeklyLimit ?? 0 };
+    // 처음 만들 때는 추천 금액을 미리 채워 둔다(시안 기본값 50,000 · 10,000). 선생님이 바꿀 수 있다
+    const RECO = { p1: 50000, p2: 10000 };
+    const reco = (k) => html`<small class="w15reco">${t("o16.su1_reco", { won: priceText(RECO[k]) })}</small>`;
+    const d = { p1: priceText(cur ? cur.priceKrw : RECO.p1), p2: priceText(cur ? (cur.perMinuteKrw ?? 0) : RECO.p2), cap: intake?.intake?.weeklyLimit ?? 0 };
     const unit = exp?.expert?.policies?.crit_price_unit_krw ?? 1000;
     const probs = () => ({ p1: priceProblem(num(d.p1), { unit }), p2: priceProblem(num(d.p2), { unit }) });
     const valid = () => !probs().p1 && !probs().p2;
@@ -105,8 +108,8 @@ export async function setupView(host, data, n, back) {
     el.innerHTML = String(frame(html`<h2>${br(t("o16.su1_q"))}</h2><p class="sub">${t("o16.su1_d")}</p>${howHtml()}
       <div class="card"><h3>${t("ob.p_price")} <em class="rq">${t("join.required")}</em></h3><p class="sm">${br(t("o16.su1_price_sub"))}</p>
         ${cats.length > 1 && !cur ? html`<label class="one" style="margin:14px 0 12px"><span>${t("pro.041")}</span><select class="w15in" id="cat">${cats.map((c) => html`<option value="${c.id}">${td(c.name)}</option>`)}</select></label>` : ""}
-        <div class="g2"><label><span>${base}</span><input class="w15in" data-f="p1" value="${d.p1}" placeholder="${t("o16.su1_ph1")}" inputmode="numeric" maxlength="11" autocomplete="off">${hint("p1")}</label>
-          <label><span>${per}</span><input class="w15in" data-f="p2" value="${d.p2}" placeholder="${t("o16.su1_ph2")}" inputmode="numeric" maxlength="11" autocomplete="off">${hint("p2")}</label></div></div>
+        <div class="g2"><label><span>${base}</span><input class="w15in" data-f="p1" value="${d.p1}" placeholder="${t("o16.su1_ph1")}" inputmode="numeric" maxlength="11" autocomplete="off">${hint("p1")}${reco("p1")}</label>
+          <label><span>${per}</span><input class="w15in" data-f="p2" value="${d.p2}" placeholder="${t("o16.su1_ph2")}" inputmode="numeric" maxlength="11" autocomplete="off">${hint("p2")}${reco("p2")}</label></div></div>
       <div class="card"><h3>${t("o16.su1_week")}</h3><p class="sm">${t("o16.su1_week_sub")}</p><div class="ch">${[...new Set([0, 3, 5, 10, d.cap])].map((x) => html`<button type="button" class="${d.cap === x ? "on" : ""}" data-cap="${x}">${x ? t("ob.p_week_n", { n: x }) : t("ob.p_unlimited")}</button>`)}</div></div>
       <div class="card"><h3>${t("ob.p_items")} <small>${t("o16.su1_same")}</small></h3><ul class="w15ul"><li>${t("o16.kit1")}</li><li>${t("o16.kit2")}</li><li>${t("o16.kit3")}</li></ul></div>`,
       html`<button type="button" class="pri" data-nx${valid() ? "" : raw(" disabled")}>${t("common.next")}</button>`));
