@@ -3289,7 +3289,10 @@ o16.su1_base,연주 영상 {min}분까지,Video up to {min} min,演奏動画{min
 o16.su1_per,{min}분이 넘으면 1분마다,Per minute over {min} min,{min}分を超えると1分ごと,웹 v16 12-22 온보딩
 o16.su1_ph1,금액 (원),Amount (KRW),金額（ウォン）,웹 v17 시작 준비
 o16.su1_ph2,금액 (원),Amount (KRW),金額（ウォン）,웹 v17 시작 준비
-o16.su1_reco,추천 가격 {won}원,Suggested {won} KRW,おすすめ {won}ウォン,코멘트 상품 추천 가격 01-01
+o16.su1_reco,얼마로 할지 고민되면 이 가격으로 시작해 보세요,Not sure what to charge? Start with this price,いくらにするか迷ったら、この価格から始めてみてください,코멘트 상품 추천 가격 01-01
+o16.su1_reco_why,영상을 보고 악보에 코멘트를 적는 작업에 이 정도면 적당해요.,It's a fair price for watching a video and writing comments on the score.,動画を見て楽譜にコメントを書く作業には、このくらいが適当です。,코멘트 상품 추천 가격 01-01
+o16.su1_reco_ex,예) {min}분 영상이면 학생이 {won}원을 내요.,"Example: for a {min}-min video, the student pays {won} KRW.",例）{min}分の動画なら、生徒は{won}ウォンを支払います。,코멘트 상품 추천 가격 01-01
+o16.su1_reco_later,가격은 나중에 상품 관리에서 언제든 바꿀 수 있어요.,You can change the price anytime in My services.,価格は後から商品管理でいつでも変更できます。,코멘트 상품 추천 가격 01-01
 o16.su1_week,한 주에 받을 코멘트,Comments per week,週に受けるコメント,웹 v16 12-22 온보딩
 o16.su1_week_sub,넘으면 그 주는 접수가 자동으로 닫혀요 · 나중에 상품 관리에서 바꿀 수 있어요,Requests close automatically for the week once you hit it · change it later in My services,超えるとその週は受付が自動で締め切られます・後で商品管理で変更できます,웹 v16 12-22 온보딩
 o16.su1_same,모든 선생님 같음,Same for all teachers,全ての先生で共通,웹 v16 12-22 온보딩
