@@ -7,6 +7,7 @@ import { api } from "../api.js";
 import { refreshMe, session } from "../session.js";
 import { t, td } from "../shared/i18n.js";
 import { busy, html, raw, toast, view, won } from "../shared/ui.js";
+import { RECO_PRICE } from "../price-input.js";
 import { noteChip } from "./notes.js";
 import { md, pop, popClose, popHead } from "./tv16.js";
 
@@ -65,13 +66,20 @@ export async function proServicesPage(el, { query = {} } = {}) {
   draw();
 
   const pricePop = (s) => {
-    const P = { a: s ? String(s.priceKrw) : "", b: s?.perMinuteKrw ? String(s.perMinuteKrw) : "" };
+    // 처음 만들 때는 시작 준비와 같이 추천 금액을 미리 채운다
+    const P = s ? { a: String(s.priceKrw), b: s.perMinuteKrw ? String(s.perMinuteKrw) : "" } : { a: String(RECO_PRICE.base), b: String(RECO_PRICE.perMinute) };
+    // 추천 금액 그대로면 시작 준비와 같은 안내, 다른 가격이면 추천 금액을 알려 준다. 학생이 내는 금액은 바로 아래 예시 표가 보여 준다
+    const reco = () => {
+      const same = num(P.a) === RECO_PRICE.base && num(P.b) === RECO_PRICE.perMinute;
+      const title = same ? t("o16.su1_reco") : t("ps.reco_other", { base: RECO_PRICE.base.toLocaleString("ko-KR"), per: RECO_PRICE.perMinute.toLocaleString("ko-KR") });
+      return html`<b>${title}</b><span>${t("o16.su1_reco_why")}</span>${s ? "" : html`<span>${t("o16.su1_reco_later")}</span>`}`;
+    };
     const incl = data.incl;
     const ok = () => num(P.a) >= 1000 && num(P.a) % 1000 === 0 && (!P.b || (num(P.b) >= 1000 && num(P.b) % 1000 === 0));
     const ex = () => (!ok() ? html`<p class="er">${t("ob.p_unit")}</p>` : incl == null ? "" : html`<dl class="ex">${[incl, incl + 3, incl + 6].map((m) => html`<dt>${t("ps.ex_min", { n: m })}</dt><dd>${won(num(P.a) + Math.max(0, m - incl) * num(P.b))}</dd>`)}</dl>`);
     const box = pop(String(html`${popHead(s ? t("ps.price_title") : t("ob.p_make"))}<div class="bd"><p class="nt" style="margin-top:0">${t("ps.price_intro")}</p><label class="lb" for="ppa">${lbBase()}</label><div class="pf"><input id="ppa" inputmode="numeric" value="${P.a ? num(P.a).toLocaleString("ko-KR") : ""}" autocomplete="off"><span>${t("ps.won")}</span></div>
       <label class="lb" for="ppb">${lbPer()}</label><div class="pf"><input id="ppb" inputmode="numeric" value="${P.b ? num(P.b).toLocaleString("ko-KR") : ""}" autocomplete="off"><span>${t("ps.won")}</span></div>
-      <p class="lb2">${t("ps.ex_title")}</p><div id="ppex">${ex()}</div><p class="er" id="pperr"></p><p class="nt">${t("ps.price_note")}</p></div>
+      <div class="w15reco" id="ppreco">${reco()}</div><p class="lb2">${t("ps.ex_title")}</p><div id="ppex">${ex()}</div><p class="er" id="pperr"></p>${s ? html`<p class="nt">${t("ps.price_note")}</p>` : ""}</div>
       <div class="ft"><button type="button" class="b" data-opx>${t("common.cancel")}</button><button type="button" class="b dk" data-pp-save${ok() ? "" : raw(" disabled")}>${t("common.save")}</button></div>`), { small: true });
     box.addEventListener("input", (e) => {
       if (!e.target.matches("#ppa, #ppb")) return;
@@ -79,6 +87,7 @@ export async function proServicesPage(el, { query = {} } = {}) {
       e.target.value = n ? n.toLocaleString("ko-KR") : "";
       P[e.target.id === "ppa" ? "a" : "b"] = n ? String(n) : "";
       box.querySelector("#ppex").innerHTML = String(ex());
+      box.querySelector("#ppreco").innerHTML = String(reco());
       box.querySelector("[data-pp-save]").disabled = !ok();
     });
     box.querySelector("[data-pp-save]").addEventListener("click", async (e) => {

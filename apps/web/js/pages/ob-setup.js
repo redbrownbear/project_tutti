@@ -7,7 +7,7 @@ import { refreshMe, session } from "../session.js";
 import { t, td } from "../shared/i18n.js";
 import { busy, html, raw, toast } from "../shared/ui.js";
 import { uploadOne } from "../upload.js";
-import { formatPriceInput, priceNumber, priceProblem, priceText } from "../price-input.js";
+import { formatPriceInput, priceNumber, priceProblem, priceText, RECO_PRICE } from "../price-input.js";
 import { br, check } from "./ob-form.js";
 import { PDF_MAX_PAGES, pdfToImages } from "../pdf-pages.js";
 import { BANKS, BANK_NAME, identityStep, openTaxDialog, renderPayoutAccount } from "./pro-settle.js";
@@ -94,9 +94,8 @@ export async function setupView(host, data, n, back) {
     const cats = data.profile.categories ?? [];
     // 이미 만든 상품이 있으면(뒤로 돌아왔을 때) 그 값을 고친다
     const cur = (mine?.services ?? []).find((s) => s.kind === "crit" && s.status === "active" && s.mediaType === "video");
-    // 처음 만들 때는 추천 금액을 미리 채워 둔다(시안 기본값 50,000 · 10,000). 선생님이 바꿀 수 있다
-    const RECO = { p1: 50000, p2: 10000 };
-    const d = { p1: priceText(cur ? cur.priceKrw : RECO.p1), p2: priceText(cur ? (cur.perMinuteKrw ?? 0) : RECO.p2), cap: intake?.intake?.weeklyLimit ?? 0 };
+    // 처음 만들 때는 추천 금액을 미리 채워 둔다. 선생님이 바꿀 수 있다
+    const d = { p1: priceText(cur ? cur.priceKrw : RECO_PRICE.base), p2: priceText(cur ? (cur.perMinuteKrw ?? 0) : RECO_PRICE.perMinute), cap: intake?.intake?.weeklyLimit ?? 0 };
     const unit = exp?.expert?.policies?.crit_price_unit_krw ?? 1000;
     const probs = () => ({ p1: priceProblem(num(d.p1), { unit }), p2: priceProblem(num(d.p2), { unit }) });
     const valid = () => !probs().p1 && !probs().p2;
@@ -106,7 +105,7 @@ export async function setupView(host, data, n, back) {
     const touched = new Set(Object.keys(d).filter((k) => k !== "cap" && d[k]));
     // 가격 칸 아래 안내: 추천 금액 그대로일 때만 「이 정도면 적당해요」, 학생이 내는 금액 예시는 적은 가격을 따라간다
     const recoHtml = () => {
-      const isReco = num(d.p1) === RECO.p1 && num(d.p2) === RECO.p2;
+      const isReco = num(d.p1) === RECO_PRICE.base && num(d.p2) === RECO_PRICE.perMinute;
       return html`${isReco ? html`<b>${t("o16.su1_reco")}</b><span>${t("o16.su1_reco_why")}</span>` : ""}${withMin && valid() ? html`<span>${t("o16.su1_reco_ex", { min: incl + 3, won: priceText(num(d.p1) + 3 * num(d.p2)) })}</span>` : ""}<span>${t("o16.su1_reco_later")}</span>`;
     };
     el.innerHTML = String(frame(html`<h2>${br(t("o16.su1_q"))}</h2><p class="sub">${t("o16.su1_d")}</p>${howHtml()}

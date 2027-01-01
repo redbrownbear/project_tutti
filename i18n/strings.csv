@@ -4196,6 +4196,7 @@ ps.no_notes,올린 악보가 아직 없어요,No scores uploaded yet,アップ�
 ps.no_notes_sub,"아래 코멘트 노트 보관함에서 바로 올리거나, 새 악보를 올려 보세요","List one from the comment note archive below, or upload a new score",下のコメントノート保管箱からそのまま出すか、新しい楽譜をアップロードしてみてください,웹 v16 12-22
 ps.price_title,코멘트 가격 바꾸기,Change comment price,コメント価格を変更,웹 v16 12-22
 ps.won,원,KRW,ウォン,웹 v16 12-22
+ps.reco_other,"얼마로 할지 고민되면 {base}원, 1분마다 {per}원을 추천해요","Not sure what to charge? We suggest {base} KRW, plus {per} KRW per extra minute","いくらにするか迷ったら、{base}ウォン・1分ごと{per}ウォンがおすすめです",코멘트 상품 추천 가격 01-01
 ps.ex_title,학생이 내는 금액 예시,What the student pays (examples),生徒が支払う金額の例,웹 v16 12-22
 ps.ex_min,{n}분 영상,{n}-min video,{n}分の動画,웹 v16 12-22
 ps.price_note,바꾼 가격은 새 주문부터 적용돼요. 이미 받은 주문은 그대로예요.,The new price applies to new orders. Orders you already have stay the same.,変更した価格は新しい注文から適用されます。すでに受けた注文はそのままです。,웹 v16 12-22

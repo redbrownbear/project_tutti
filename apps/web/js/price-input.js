@@ -2,6 +2,9 @@
 import { t } from "./shared/i18n.js";
 import { won } from "./shared/ui.js";
 
+/** 코멘트 상품을 처음 만들 때 미리 채우는 추천 금액(시안 기본값 50,000 · 1분마다 10,000). 시작 준비와 상품 관리 팝업이 같이 쓴다 */
+export const RECO_PRICE = { base: 50000, perMinute: 10000 };
+
 /** "３０,000원" → 30000 (숫자가 없으면 0) */
 export function priceNumber(v) {
   const half = String(v ?? "").replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));

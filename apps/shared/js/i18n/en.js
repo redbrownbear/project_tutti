@@ -3230,6 +3230,7 @@ export default {
  "ps.rcv_off": "Comment requests paused · students see “Closed”",
  "ps.rcv_on": "Taking comment requests again",
  "ps.rcv_sub": "When off, students see “Closed” · orders you already have continue",
+ "ps.reco_other": "Not sure what to charge? We suggest {base} KRW, plus {per} KRW per extra minute",
  "ps.required": "Required",
  "ps.reviewing": "Under review",
  "ps.selling": "Scores on sale",

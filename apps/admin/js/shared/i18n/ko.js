@@ -3230,6 +3230,7 @@ export default {
  "ps.rcv_off": "코멘트 접수를 잠시 멈췄어요 · 학생에게 「접수 마감」으로 보여요",
  "ps.rcv_on": "코멘트 접수를 다시 받아요",
  "ps.rcv_sub": "끄면 학생에게 「접수 마감」으로 보여요 · 받은 주문은 그대로 진행돼요",
+ "ps.reco_other": "얼마로 할지 고민되면 {base}원, 1분마다 {per}원을 추천해요",
  "ps.required": "필수",
  "ps.reviewing": "운영팀 확인 중",
  "ps.selling": "판매 중인 악보",

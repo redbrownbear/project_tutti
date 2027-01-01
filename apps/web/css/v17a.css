@@ -294,9 +294,9 @@
 /* ── 시작 준비(12.27): 가격 칸 아래 이유 · 예시, 「다음」 위에 확인할 칸 ── */
 #ob16su .w15ph { display: block; margin: 6px 0 0; font-size: 13px; font-weight: 500; line-height: 1.5; color: #C0322B; word-break: keep-all; }
 #ob16su .w15ph[hidden], #ob16su .w15why[hidden] { display: none; }
-#ob16su .w15reco { margin: 14px 0 0; padding: 13px 15px; border-radius: 8px; background: #F6F5F1; font-size: 13.5px; line-height: 1.6; color: #55554F; word-break: keep-all; }
-#ob16su .w15reco b { display: block; margin: 0 0 3px; font-size: 14px; font-weight: 700; color: #191917; }
-#ob16su .w15reco span { display: block; text-wrap: balance; }
+:is(#ob16su, #opm) .w15reco { margin: 14px 0 0; padding: 13px 15px; border-radius: 8px; background: #F6F5F1; font-size: 13.5px; line-height: 1.6; color: #55554F; word-break: keep-all; }
+:is(#ob16su, #opm) .w15reco b { display: block; margin: 0 0 3px; font-size: 14px; font-weight: 700; color: #191917; }
+:is(#ob16su, #opm) .w15reco span { display: block; text-wrap: balance; }
 #ob16su .w15in:has(+ .w15ph:not([hidden])) { border-color: #D9483F; }
 #ob16su .w15why { margin: 20px 0 -8px; font-size: 14px; line-height: 1.6; color: #55554F; word-break: keep-all; }
 #ob16su .w15why b { color: #191917; }
