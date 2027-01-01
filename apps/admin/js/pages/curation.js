@@ -1,12 +1,13 @@
-// 선생님 찾기 · 큐레이션(어드민 v8) — 찾기 화면 구성 · 내 맞춤 필터(안내) · 선생님 기본 순서(악기마다 정해 저장).
+// 선생님 찾기 · 큐레이션(어드민 v8) — 찾기 화면 구성 · 내 맞춤 필터(안내) · 선생님 기본 순서(악기마다 정해 저장) · 인기 순서(변수 · 점수).
 import { api } from "../api.js";
 import { GENRE } from "../labels.js";
 import { busy, html, state, toast, view } from "../shared/ui.js";
 import { fillCounts, link, onTabs, select, tabsHtml } from "./kit.js";
+import { rankingTab } from "./ranking.js";
 
 const SECTIONS = [
   ["①", "내 맞춤 선생님", "필터에 맞는 선생님", "나에게 맞는 순", "필터만 · 정렬 없음"],
-  ["②", "인기 선생님", "고른 악기의 선생님 모두", "최근 30일 신청 많은 순", "「모두 보기」에서 정렬"],
+  ["②", "인기 선생님", "고른 악기의 선생님 모두", "「인기 순서」에서 정한 점수 순 · 저장하기 전에는 최근 30일 신청 많은 순", "「모두 보기」에서 정렬"],
   ["③", "최근 등록한 선생님", "고른 악기의 선생님 · 최대 8명", "최신 등록 순", "없음"],
   ["검색했을 때", "검색 결과", "고른 악기의 모든 선생님에서", "선생님 기본 순서 (이 메뉴에서 정함)", "정렬: 인기 많은 순 · 후기 많은 순 · 최신 등록 순"],
 ];
@@ -32,12 +33,13 @@ const QUESTIONS = [
 const table = (head, rows, { strong = 0, cols = [] } = {}) => html`<div class="tw"><table class="t">${cols.length ? html`<colgroup>${cols.map((w) => html`<col${w ? html` style="width:${w}"` : ""}>`)}</colgroup>` : ""}<thead><tr>${head.map((h) => html`<th>${h}</th>`)}</tr></thead><tbody>${rows.map((r) => html`<tr>${r.map((c, i) => html`<td class="wr">${i === strong ? html`<b>${c}</b>` : c}</td>`)}</tr>`)}</tbody></table></div>`;
 
 export async function curationPage(el, { query }) {
-  const tab = ["filters", "order"].includes(query.tab) ? query.tab : "sections";
-  el.innerHTML = String(html`${tabsHtml([["sections", "찾기 화면", SECTIONS.length], ["filters", "내 맞춤 필터", FILTERS.length], ["order", "선생님 기본 순서"]], tab)}<div id="body"></div>`);
+  const tab = ["filters", "order", "ranking"].includes(query.tab) ? query.tab : "sections";
+  el.innerHTML = String(html`${tabsHtml([["sections", "찾기 화면", SECTIONS.length], ["filters", "내 맞춤 필터", FILTERS.length], ["order", "선생님 기본 순서"], ["ranking", "인기 순서"]], tab)}<div id="body"></div>`);
   onTabs(el, (k) => (location.hash = link("/curation", { tab: k === "sections" ? "" : k })));
   const body = el.querySelector("#body");
   countOrdered(el);
   if (tab === "order") return orderTab(body, query.category);
+  if (tab === "ranking") return rankingPage(body, query.category);
   body.innerHTML = String(tab === "sections"
     ? html`${table(["순서", "섹션", "보이는 선생님", "순서", "필터 · 정렬"], SECTIONS, { strong: 1, cols: ["120px", "18%", "20%", "24%"] })}`
     : html`${table(["필터", "고를 수 있는 값", "어디서 오는 값", "메모"], FILTERS, { cols: ["20%", "32%", "22%"] })}
@@ -48,13 +50,29 @@ export async function curationPage(el, { query }) {
 const countOrdered = (el) =>
   api.categories().then(({ categories }) => fillCounts(el, { order: categories.filter((c) => c.parentId && c.isActive && c.isOpen && c.expertCount).length }), () => {});
 
+/** 공개 중인 음악 악기 */
+async function openInstruments() {
+  const { categories } = await api.categories();
+  const music = categories.find((c) => c.slug === "music");
+  return categories.filter((c) => c.parentId && c.isActive && c.isOpen && (!music || c.parentId === music.id));
+}
+
+async function rankingPage(el, category) {
+  let cats;
+  try {
+    cats = await openInstruments();
+  } catch (e) {
+    return void (el.innerHTML = String(state.error(e)));
+  }
+  if (!cats.length) return void (el.innerHTML = String(state.empty("열린 악기가 없어요")));
+  return rankingTab(el, { cats, category });
+}
+
 /** 악기마다 선생님 순서. 옮기기는 화면에서만 바뀌고 「저장」을 눌러야 학생 화면에 반영된다 */
 async function orderTab(el, categoryId) {
   let cats;
   try {
-    const { categories } = await api.categories();
-    const music = categories.find((c) => c.slug === "music");
-    cats = categories.filter((c) => c.parentId && c.isActive && c.isOpen && (!music || c.parentId === music.id));
+    cats = await openInstruments();
   } catch (e) {
     return void (el.innerHTML = String(state.error(e)));
   }

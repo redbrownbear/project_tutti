@@ -248,7 +248,7 @@ export async function findPage(el, ctx) {
   async function load(key, query, offset = 0) {
     const r = await api.experts({ ...query, count: 1, ...(offset ? { offset } : {}) });
     const was = offset ? lists[key].experts : [];
-    return { experts: was.concat(r.experts ?? []), total: r.total ?? (r.experts ?? []).length, next: r.nextOffset ?? null };
+    return { experts: was.concat(r.experts ?? []), total: r.total ?? (r.experts ?? []).length, next: r.nextOffset ?? null, ranking: r.ranking ?? null };
   }
   const queryOf = (key) => {
     if (key === "mine") return mineQuery();
@@ -279,6 +279,14 @@ export async function findPage(el, ctx) {
   const card = (x) => teacherCard(x, { fav: favIds.has(x.id), loggedIn: !!session.user });
   const row = (id, list) => html`<div class="rt" id="rl-${id}">${list.map(card)}</div>${raw(RAIL_BAR)}`;
   const rail = (id, title, all, list) => (list.length ? html`<section class="w5rl"><div class="rh"><h2>${title}</h2>${all}</div>${row(id, list)}</section>` : "");
+  // 「순서 기준」: 서버가 점수로 정한 순서일 때만 무엇을 보는지 알린다(설정 전에는 아무 말도 하지 않는다)
+  const RANK_KEYS = ["recent", "rating", "keep", "again", "heart", "speed", "review", "total", "accept", "nofix", "sheet"];
+  const whyPopular = (r) => {
+    if (!r) return "";
+    const names = (r.keys ?? []).filter((k) => RANK_KEYS.includes(k)).map((k) => t(`v17f.rk_${k}`));
+    if (r.mode !== "shuffle" && !names.length) return "";
+    return html`<details class="w17why"><summary>${t("v17f.why")}</summary><div><b>${t("v17f.why_t")}</b><p>${r.mode === "shuffle" ? t("v17f.why_shuffle") : t("v17f.why_score", { list: names.join(", ") })}</p></div></details>`;
+  };
   const noMatch = (tag = "w5e") => html`<div class="${tag}"><b>${t("v17a.no_match")}</b><span>${t(tag === "w5e" ? "v17a.no_match_q" : "v17a.no_match_sub")}</span></div>`;
   function sortMenu() {
     const q1 = !!search.q;
@@ -302,7 +310,7 @@ export async function findPage(el, ctx) {
       const m = lists.mine;
       out = html`<section class="w5rl w17me"><div class="rh"><h2>${t("v17a.mine")}</h2>${m.experts.length ? html`<button type="button" class="al" data-view="mine">${t("v17a.see_all_n", { n: m.total })} ›</button>` : ""}</div>
           <div id="fbar">${filterBar()}</div>${m.experts.length ? row("me", m.experts) : noMatch("w17no")}</section>
-        ${rail("pop", t("find.rail_popular"), html`<button type="button" class="al" data-view="pop">${t("v15.see_all")} ›</button>`, lists.pop.experts)}${rail("new", t("v15.rail_recent"), "", lists.recent.experts)}`;
+        ${rail("pop", t("find.rail_popular"), html`${whyPopular(lists.pop.ranking)}<button type="button" class="al" data-view="pop">${t("v15.see_all")} ›</button>`, lists.pop.experts)}${rail("new", t("v15.rail_recent"), "", lists.recent.experts)}`;
     }
     const keep = bodyEl.offsetHeight;
     bodyEl.style.minHeight = `${keep}px`; // 다시 그리는 동안 화면이 위로 튀지 않게

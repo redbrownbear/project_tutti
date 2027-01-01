@@ -22,6 +22,10 @@ export const api = {
   // 선생님 기본 순서(찾기에서 정렬을 고르지 않았을 때)
   expertOrder: (category) => client.get("/admin/expert-order", { query: { category } }),
   saveExpertOrder: (category, expertIds) => client.put(`/admin/expert-order?category=${encodeURIComponent(category)}`, { expertIds }),
+  // 인기 순서(변수 · 점수). 서버에 아직 없으면 404
+  ranking: () => client.get("/admin/ranking"),
+  saveRanking: (config, reason) => client.put("/admin/ranking", { config, reason }),
+  previewRanking: (config, categoryId) => client.post("/admin/ranking/preview", { config, categoryId }),
   experts: (status = "pending", preregistered = false) => client.get("/admin/experts", { query: preregistered ? { status, preregistered: "1" } : { status } }),
   approveExpert: (id, note) => client.post(`/admin/experts/${id}/approve`, note ? { note } : {}),
   rejectExpert: (id, reason) => client.post(`/admin/experts/${id}/reject`, { reason }),

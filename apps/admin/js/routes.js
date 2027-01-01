@@ -68,7 +68,7 @@ export const MENU = [
     items: [
       { path: "/policies", label: "정책", desc: "수수료 · 기한 · 점수 · 선생님 찾기 기준. 바꾸면 새 주문부터 적용", page: policiesPage },
       { path: "/fields", label: "큰 분류 · 분야", desc: "음악 · 체육 · 언어튜터 · 연기 · 입시컨설팅의 오픈 여부와 악기 목록", page: fieldsPage },
-      { path: "/curation", label: "선생님 찾기 · 큐레이션", desc: "찾기 화면 섹션 · 내 맞춤 필터 · 선생님 기본 순서", page: curationPage },
+      { path: "/curation", label: "선생님 찾기 · 큐레이션", desc: "찾기 화면 섹션 · 내 맞춤 필터 · 선생님 기본 순서 · 인기 순서", page: curationPage },
       { path: "/categories", label: "장르 · 악기", desc: "장르(클래식 · 실용음악 · 국악) → 악기 · 노출 순서 · 오픈 여부", page: categoriesPage },
       { path: "/schools", label: "출강 학교", desc: "학교 목록(국내 · 해외 · 약칭) · 목록에 없는 학교", page: schoolsPage },
       { path: "/expert-items", label: "선생님 가입 항목", desc: "가입 7단계 · 필수 / 선택 · 학생 필터와 검색에 걸리는 곳", page: onboardingItemsPage },

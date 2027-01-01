@@ -103,7 +103,7 @@ table.t.pchk { min-width: 840px; }
 .dn.red { color: var(--r); }
 .note { font-size: 13px; line-height: 1.65; color: var(--sub); background: var(--bg); border-radius: 12px; padding: 13px 16px; margin-bottom: 16px; text-wrap: pretty; }
 .note b { color: var(--ink); }
-.note a, .cnt a, .sub a { color: var(--g); font-weight: 700; }
+.note a, .cnt a, .sub a, .rkm a { color: var(--g); font-weight: 700; }
 .lk { color: var(--g); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .neg { color: var(--r); }
 .act { white-space: nowrap; }
@@ -403,3 +403,22 @@ h5.ob8 { margin: 14px 0 4px; font-size: 13px; font-weight: 700; color: var(--sub
   .kpis.k5 > * { grid-column: span 2; }
   .kpis.k5 > :nth-child(n + 4) { grid-column: span 3; }
 }
+
+/* 인기 순서(큐레이션) */
+.rkg { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.rkr { display: grid; grid-template-columns: minmax(0, 1fr) 138px 92px 56px; gap: 10px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.rkr.rkh { padding: 4px 0 8px; font-size: 12px; color: var(--dim); }
+.rkr b, .rkl b { font-size: 13.5px; }
+.rkr small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--sub); word-break: keep-all; text-wrap: pretty; }
+.rkn { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); white-space: nowrap; }
+.rkn .in { width: 62px; height: 34px; padding: 0 8px; text-align: right; }
+.rkf { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 13px; font-size: 13.5px; }
+.rkf .bad, .rkf small, .rkd { color: var(--r); }
+.rku { color: var(--ok); }
+.rkl { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); word-break: keep-all; }
+.rkl > span { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.rkm { margin-top: 12px; font-size: 12.5px; line-height: 1.6; color: var(--sub); word-break: keep-all; text-wrap: pretty; }
+.rks { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; font-size: 14px; }
+.cnt.rkc { white-space: normal; }
+@media (max-width: 1180px) { .rkg { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+@media (max-width: 560px) { .rkr { grid-template-columns: minmax(0, 1fr) auto auto; } .rkr > div:first-child { grid-column: 1 / -1; } .rkr.rkh { display: none; } }
