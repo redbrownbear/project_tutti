@@ -87,6 +87,10 @@ table.t { width: 100%; min-width: 860px; border-collapse: collapse; table-layout
 .t td a, .mini td a, .kv dd a, .quote a { color: var(--g); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .t td a.btn, .kv dd a.btn { color: inherit; font-weight: 600; text-decoration: none; }
 .mono { font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em; }
+/* 본인 · 계좌 확인: 서로 다른 값 */
+b.bad { color: var(--r); font-weight: 800; }
+table.t.pchk { min-width: 840px; }
+.t.pchk td { line-height: 1.5; }
 .t tbody tr.on td { background: var(--gS); }
 .chip { display: inline-block; font-size: 12px; font-weight: 600; line-height: 20px; padding: 1px 8px; border-radius: 6px; background: var(--bg3); color: var(--sub); white-space: nowrap; }
 .chip.g { color: var(--ok); background: var(--okS); }

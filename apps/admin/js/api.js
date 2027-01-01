@@ -100,6 +100,8 @@ export const api = {
   bankPayoutEvents: (id) => client.get(`/admin/bank-payouts/${id}/events`),
   settlementAdjustments: (status) => client.get("/admin/settlement-adjustments", { query: status ? { status } : {} }),
   syncBankPayouts: () => client.post("/admin/bank-payouts/sync", {}),
+  /** 본인인증 이름 · 예금주 · 세무 실명 · 생년월일 견주기. 서버에 아직 없으면 404 */
+  payoutChecks: () => client.get("/admin/payout-checks"),
   settlementDocuments: (status = "pending") => client.get("/admin/settlement-documents", { query: { status } }),
   settlementDocumentFile: (id) => client.get(`/admin/settlement-documents/${id}/file`),
   verifySettlementDocument: (id) => client.post(`/admin/settlement-documents/${id}/verify`, {}),

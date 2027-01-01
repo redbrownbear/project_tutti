@@ -4,13 +4,14 @@
 import { api } from "../api.js";
 import { dateText } from "../dates.js";
 import { bankPayoutsList } from "./bank-payouts.js";
+import { payoutChecksList } from "./payout-checks.js";
 import { settlementDocsList } from "./settlement-docs.js";
 import { BIZ, KIND, SETTLEMENT_STATUS } from "../labels.js";
 import { busy, confirmDialog, esc, html, raw, state, toast, view, won } from "../shared/ui.js";
 import { fillCounts, link, mini, onFilter, onTabs, select, tabsHtml, WEEKDAY } from "./kit.js";
 import { openPanel } from "./panel.js";
 
-const TABS = [["batches", "정산 묶음"], ["experts", "선생님별 명세"], ["items", "건별 정산 · 지급"], ["payouts", "지급 요청 내역"], ["bank", "자체 정산 지급"], ["docs", "정산 서류"]];
+const TABS = [["batches", "정산 묶음"], ["experts", "선생님별 명세"], ["items", "건별 정산 · 지급"], ["payouts", "지급 요청 내역"], ["checks", "본인 · 계좌 확인"], ["bank", "자체 정산 지급"], ["docs", "정산 서류"]];
 /** 세금 신고 · 원천징수 세율은 「세무 자료」로 옮겼다(예전 주소는 그쪽으로 보낸다) */
 const MOVED = { taxreport: "report", tax: "rules" };
 const ITEMS = ["payable", "processing", "pending", "paid", "held", "failed", "cancelled", "adjusted"];
@@ -45,6 +46,7 @@ export async function settlementsPage(el, { query }) {
   if (tab === "experts") return expertList(listEl, query);
   if (tab === "payouts") return payoutsList(listEl);
   if (tab === "bank") return bankPayoutsList(listEl);
+  if (tab === "checks") return payoutChecksList(listEl);
   if (tab === "docs") return settlementDocsList(listEl);
   return itemList(listEl, status);
 }
