@@ -4094,7 +4094,7 @@ export default {
  "v17a.py_flow_d0": "Comments are settled when the student confirms. Score sales are settled right after payment.",
  "v17a.py_holder": "Account holder {name}",
  "v17a.py_how": "How you get paid",
- "v17a.py_ind": "Individual (3.3% withheld)",
+ "v17a.py_ind": "Individual (2.2% withheld)",
  "v17a.py_locked": "You can enter your account after verification.",
  "v17a.py_need_both": "Identity verification and payout account",
  "v17a.py_num": "Account number",
