@@ -3750,7 +3750,7 @@ v17c.n_ing,선생님이 {a}에 수락하고 코멘트를 쓰고 있어요. [{d}�
 v17c.n_ing0,선생님이 코멘트를 쓰고 있어요.,The teacher is writing your comments.,先生がコメントを書いています。,웹 v17 코멘트 신청 · 주문
 v17c.n_ext,선생님이 마감을 미뤄 늘어난 날짜예요.,This date includes the teacher's extension.,先生が締切を延ばした後の日付です。,웹 v17 코멘트 신청 · 주문
 v17c.n_fx,선생님이 자료를 다시 올려 달라고 했어요. 다시 올릴 때까지 코멘트 마감은 멈춰 있어요. [{d}까지] 올리지 않으면 코멘트 없이 끝나고 환불되지 않아요.,"The teacher asked you to upload your files again. The comment deadline is paused until you do. If you don't upload [by {d}], it ends without comments and isn't refunded.",先生が資料の再アップを依頼しました。再アップするまでコメントの締切は止まっています。[{d}まで]にアップしないとコメントなしで終わり、返金されません。,웹 v17 코멘트 신청 · 주문
-v17c.n_fx0,선생님이 자료를 다시 올려 달라고 했어요. 다시 올릴 때까지 코멘트 마감은 멈춰 있어요.,The teacher asked you to upload your files again. The comment deadline is paused until you do.,先生が資料の再アップを依頼しました。再アップするまでコメントの締切は止まっています。,웹 v17 코멘트 신청 · 주문
+v17c.n_fx0,선생님이 자료를 다시 올려 달라고 했어요. 다시 올릴 때까지 기다리고, 코멘트 마감은 멈춰 있어요. 올리기 어려운 사정이 있으면 고객센터로 알려 주세요.,"The teacher asked you to upload your files again. We'll wait until you do, and the comment deadline is paused. If something prevents you from uploading, please contact support.",先生が資料の再アップを依頼しました。再アップするまでお待ちし、コメントの締切は止まっています。アップが難しい事情がある場合はサポートへお知らせください。,웹 v17 코멘트 신청 · 주문
 v17c.n_fw,{a}에 자료를 다시 올렸어요. 선생님이 확인하고 이어서 써요. [{d}까지] 도착해요. 아직 부족하면 한 번 더 요청이 올 수 있어요.,"You re-uploaded your files on {a}. The teacher will check them and keep writing. It arrives [by {d}]. If something is still missing, they may ask once more.",{a}に資料を再アップしました。先生が確認して続けます。[{d}まで]に届きます。まだ足りなければもう一度お願いすることがあります。,웹 v17 코멘트 신청 · 주문
 v17c.n_rv,보낸 보완 요청을 선생님이 [{d}까지] 고쳐 보내거나 답장해요. 그동안 자동 확인은 멈춰요. 그때까지 답이 없으면 운영팀이 확인해요.,"The teacher will fix or reply to your request [by {d}]. Auto-confirm is paused meanwhile. If there's no reply by then, our team steps in.",送った補足依頼に先生が[{d}まで]に修正または返信します。その間、自動確認は止まります。返答がなければ運営チームが確認します。,웹 v17 코멘트 신청 · 주문
 v17c.n_rv0,보낸 보완 요청에 선생님이 답할 때까지 자동 확인은 멈춰요.,Auto-confirm is paused until the teacher answers your request.,先生が補足依頼に答えるまで自動確認は止まります。,웹 v17 코멘트 신청 · 주문
@@ -4014,7 +4014,7 @@ od.rr_cut,연주가 끝까지 담기지 않았어요,The recording doesn't go to
 od.rr_mixed,한 영상에 다른 곡이 섞여 있어요,Another piece is mixed into the video,1つの動画に別の曲が混ざっています,웹 v16 12-22
 od.rr_sound,소리가 너무 작거나 들리지 않아요,The sound is too quiet or inaudible,音が小さすぎるか聞こえません,웹 v16 12-22
 od.rr_title,자료 보완 요청하기,Request files again,資料の補足をリクエスト,웹 v16 12-22
-od.rr_note,학생이 다시 올릴 때까지 마감이 멈춰요. 다시 올리면 주문 관리에 「새 자료 도착」으로 보여요. 기한 안에 안 올리면 코멘트 없이 그대로 정산 확정돼요.,"The deadline pauses until the student uploads again. When they do, the order shows “New files arrived”. If they miss the due date, the order settles without comments.",生徒が再提出するまで締切が止まります。再提出されると注文管理に「新しい資料が到着」と表示されます。期限までに再提出されない場合は、コメントなしでそのまま精算が確定します。,웹 v16 12-22
+od.rr_note,학생이 다시 올릴 때까지 마감이 멈춰요. 다시 올리면 주문 관리에 「새 자료 도착」으로 보여요. 올리는 기한은 없고, 기다리는 동안 정산은 확정되지 않아요. 너무 오래 걸리면 고객센터로 알려 주세요.,"The deadline pauses until the student uploads again. When they do, the order shows “New files arrived”. There is no due date for the student, and your payout isn't finalized while waiting. If it takes too long, contact support.",生徒が再提出するまで締切が止まります。再提出されると注文管理に「新しい資料が到着」と表示されます。再提出に期限はなく、待っている間は精算が確定しません。長くかかる場合はサポートへお知らせください。,웹 v16 12-22
 od.rr_go,보완 요청 보내기,Send request,補足リクエストを送る,웹 v16 12-22
 od.rr_done,자료 보완을 요청했어요 · 마감이 멈췄어요,Requested files again · the deadline is paused,資料の補足をリクエストしました・締切が止まりました,웹 v16 12-22
 od.rr_again_title,다시 보완 요청하기,Request again,もう一度補足をリクエスト,웹 v16 12-22

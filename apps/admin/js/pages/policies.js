@@ -32,7 +32,7 @@ const META = {
   service_price_range: ["금액", "코멘트 · 레슨 가격 범위", "범위를 벗어나면 상품을 올릴 수 없어요"],
   order_accept_hours: ["코멘트", "선생님 수락 기한", "결제한 때부터. 지나면 자동 취소 · 전액 환불. 수락 전에는 학생이 취소할 수 있어요", "시간"],
   order_feedback_deadline_hours: ["코멘트", "코멘트 도착 기한", "선생님이 수락한 때부터. 넘기면 자동 전액 환불 · 정산 없음", "시간"],
-  material_fix_reply_days: ["코멘트", "자료 다시 올리기 기한", "선생님이 자료를 다시 요청하면 마감이 멈춰요. 안 올리면 코멘트 없이 정산 확정", "일"],
+  material_fix_reply_days: ["코멘트", "자료 다시 올리기 기한", "비우면 학생이 올릴 때까지 기한 없이 기다리고 운영팀이 직접 정리해요. 값을 넣으면 그 일수 뒤 코멘트 없이 자동 정산돼요", "일"],
   order_deadline_extension: ["코멘트", "마감 미루기", "선생님이 미루면 학생에게 알림이 가요"],
   order_auto_confirm_days: ["코멘트", "자동 확정", "코멘트가 도착한 뒤. 보완 요청 · 운영팀 확인 중에는 멈춰요", "일"],
   comment_fix_request_max: ["코멘트", "학생 보완 요청 횟수", "주문 한 건에", "번"],
@@ -94,6 +94,7 @@ const sameValue = (a, b) => (a && b && typeof a === "object" && typeof b === "ob
 const kstInput = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 16) : "");
 
 function valueText(key, v) {
+  if (v == null && key === "material_fix_reply_days") return "기한 없음(계속 기다림)";
   if (v == null) return html`<span class="cnt">${key === "lesson_recording_enabled" ? "정하지 않음(켬)" : "정하지 않음"}</span>`;
   if (key === "feedback_rating") return `${v.max}점 만점 · ${v.step}점 단위`;
   if (key === "note_price_range" || key === "service_price_range") return `${won(v.min)} ~ ${won(v.max)}`;

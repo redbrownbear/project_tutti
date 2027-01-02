@@ -111,7 +111,7 @@ function rules(settings, fees) {
     "악보 코멘트 가격은 선생님이 정해요",
     `수수료 — 코멘트 ${fee("crit")} · 악보마켓 ${fee("note")}`,
     `결제 후 ${days(v.order_accept_hours)} 안에 수락 → 수락한 날부터 ${days(v.order_feedback_deadline_hours)} 안에 도착, 넘으면 자동 전액 환불`,
-    "자료를 다시 요청하면 마감이 멈춰요",
+    v.material_fix_reply_days ? `자료를 다시 요청하면 마감이 멈추고, ${v.material_fix_reply_days}일 안에 안 올리면 코멘트 없이 정산` : "자료를 다시 요청하면 학생이 올릴 때까지 기한 없이 기다려요",
     "정산 확정은 학생 확인 또는 자동 확정 때 · 악보마켓은 결제 즉시",
     payCycle(v),
   ].map((t, i) => html`${i ? raw("<br>") : ""}${t}`);

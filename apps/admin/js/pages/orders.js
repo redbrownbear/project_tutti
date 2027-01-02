@@ -111,7 +111,10 @@ function chips(o) {
 function dueCell(o) {
   if (o.status === "submitted") return html`<small>수락</small> ${dday(o.dueAt)}`;
   if (o.status === "in_review") return html`${dday(o.dueAt)}${o.deadlineExtendedAt ? html`<br><small>하루 미룸</small>` : ""}`;
-  if (o.status === "revision_requested") return html`<span class="cnt">마감 멈춤</span>`;
+  if (o.status === "revision_requested") {
+    const n = daysBetween(o.materialRequestedAt, new Date().toISOString());
+    return html`<span class="cnt">마감 멈춤</span>${n == null ? "" : html`<br><small>자료 ${n ? `${n}일째 기다림` : "오늘 요청"}</small>`}`;
+  }
   if (o.opsReview) return html`<span class="cnt">자동 확정 멈춤</span>`;
   if (o.deliveredAt) {
     const n = daysBetween(o.acceptedAt, o.deliveredAt);
@@ -209,7 +212,7 @@ function orderPanel(o) {
         ${crit && r ? html`<dt>신청한 것</dt><dd>코멘트 노트${r.wantScores ? html` + 점수 · 한마디 ${scoreCell(o)}` : html` <small>점수 · 한마디는 요청 안 함</small>`}</dd>` : ""}
         <dt>접수</dt><dd>${dateText(o.createdAt, true)}</dd>${row("결제", o.paidAt && dateText(o.paidAt, true))}${row("수락", o.acceptedAt && dateText(o.acceptedAt, true))}
         ${o.dueAt && ["submitted", "in_review"].includes(o.status) ? html`<dt>${o.status === "submitted" ? "수락 기한" : "마감"}</dt><dd>${dateText(o.dueAt, true)} ${dday(o.dueAt)}</dd>` : ""}
-        ${o.status === "revision_requested" ? html`<dt>마감</dt><dd>자료를 기다리는 동안 멈춤${o.deadlineRemainingSec != null ? html` <small>다시 올리면 ${Math.max(1, Math.round(o.deadlineRemainingSec / 3600))}시간 남음</small>` : ""}</dd><dt>자료 요청</dt><dd>${dateText(o.materialRequestedAt, true)}${o.materialRequestNote ? ` · ${o.materialRequestNote}` : ""}</dd>${o.order?.materialDueAt ? html`<dt>다시 올릴 기한</dt><dd>${dateText(o.order.materialDueAt, true)} ${dday(o.order.materialDueAt)} <small>지나면 코멘트 없이 종료</small></dd>` : ""}` : ""}
+        ${o.status === "revision_requested" ? html`<dt>마감</dt><dd>학생이 자료를 다시 올릴 때까지 멈춤${o.deadlineRemainingSec != null ? html` <small>다시 올리면 ${Math.max(1, Math.round(o.deadlineRemainingSec / 3600))}시간 남음</small>` : ""}</dd><dt>자료 요청</dt><dd>${dateText(o.materialRequestedAt, true)}${o.materialRequestNote ? ` · ${o.materialRequestNote}` : ""}</dd>${o.order?.materialDueAt ? html`<dt>다시 올릴 기한</dt><dd>${dateText(o.order.materialDueAt, true)} ${dday(o.order.materialDueAt)} <small>지나면 코멘트 없이 종료</small></dd>` : ""}` : ""}
         ${row("다시 올림", o.order?.resubmittedAt && dateText(o.order.resubmittedAt, true))}${row("도착", o.deliveredAt && dateText(o.deliveredAt, true))}
         ${o.completedAt ? html`<dt>확정</dt><dd>${dateText(o.completedAt, true)} <small>${o.noComment ? "자료를 다시 올리지 않아 코멘트 없이 종료" : { buyer: "학생이 확인", system: "자동 확정", admin: "운영팀 확정" }[o.completedBy] ?? ""}</small></dd>` : ""}
         ${o.expired ? html`<dt>기한 초과</dt><dd>${o.expired === "accept" ? "수락 기한이 지나" : "도착 마감이 지나"} 자동 전액 환불</dd>` : END_REASON[o.order?.endReason] ? html`<dt>끝난 이유</dt><dd>${END_REASON[o.order.endReason]}</dd>` : ""}
